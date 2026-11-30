@@ -50,6 +50,7 @@ export interface PiyasaFiyatArastirmasiDashboardProps {
 export interface DagitimBelgeleriKartlariProps {
   handleOpenSablonByDosyaAdi: (targetKey: string, firmData?: any) => void
   handleOpenEkapSorgu?: (firma?: any) => void
+  hideHeader?: boolean
 }
 
 export interface KazananKararPaneliProps {

@@ -506,7 +506,30 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                 onClick={(): void => setIsDagitimExpanded((prev) => !prev)}
                 className="flex items-center justify-between p-3.5 bg-gradient-to-r from-slate-50 via-white to-indigo-50/20 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/20 cursor-pointer select-none hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
+                  {/* Solda Gizle / Göster Butonu */}
+                  <button
+                    type="button"
+                    onClick={(e): void => {
+                      e.stopPropagation();
+                      setIsDagitimExpanded((prev) => !prev);
+                    }}
+                    className={cn(
+                      "flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs border shrink-0",
+                      isDagitimExpanded
+                        ? "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700"
+                        : "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-indigo-500/20"
+                    )}
+                    title={isDagitimExpanded ? "Bölümü gizle" : "Belgeleri göster"}
+                  >
+                    <span>{isDagitimExpanded ? "Gizle" : "Göster"}</span>
+                    {isDagitimExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+
                   <div
                     className={cn(
                       "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-xs",
@@ -536,39 +559,31 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                             {invitedFirms.length} Firma Kayıtlı
                           </span>
                         )}
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium hidden sm:inline">
+                        (Genel ve İstekliye Özel Formlar)
+                      </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {hasPricesEntered
-                        ? "Teklif mektupları ve çizelgeleri hazır. İhtiyaç halinde tekrar açıp yazdırabilirsiniz."
+                        ? "Teklif mektupları ve çizelgeleri hazır. İhtiyaç halinde açıp yazdırabilirsiniz."
                         : "Firmalara gönderilecek teklif isteme mektuplarını ve dağıtım çizelgesini buradan hazırlayıp yazdırabilirsiniz."}
                     </p>
                   </div>
                 </div>
 
-                {/* Aç / Kapa Butonu */}
-                <button
-                  type="button"
-                  onClick={(e): void => {
-                    e.stopPropagation();
-                    setIsDagitimExpanded((prev) => !prev);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
-                >
-                  <Printer className="w-3.5 h-3.5 text-slate-500" />
-                  <span>
-                    {isDagitimExpanded ? "Gizle" : "Belgeleri Göster & Yazdır"}
-                  </span>
-                  {isDagitimExpanded
-                    ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
-                    : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
-                </button>
+                {/* Sağ Taraf: Belge Sayısı Rozeti */}
+                <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  <Printer className="w-3.5 h-3.5 text-slate-400" />
+                  <span>4 Hazır Şablon</span>
+                </div>
               </div>
 
-              {/* Genişletilmiş Dağıtım Kartları */}
+              {/* Genişletilmiş Dağıtım Kartları (Tekilleştirilmiş / Tek Başlık) */}
               {isDagitimExpanded && (
                 <div className="p-4 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-950/50 animate-in fade-in duration-150">
                   <DagitimBelgeleriKartlari
                     handleOpenSablonByDosyaAdi={handleOpenSablonByDosyaAdi}
+                    hideHeader={true}
                   />
                 </div>
               )}
@@ -580,7 +595,30 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                 onClick={(): void => setIsFirmsExpanded((prev) => !prev)}
                 className="flex items-center justify-between p-3.5 bg-gradient-to-r from-slate-50 via-white to-blue-50/20 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/20 cursor-pointer select-none hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
+                  {/* Solda Gizle / Göster Butonu */}
+                  <button
+                    type="button"
+                    onClick={(e): void => {
+                      e.stopPropagation();
+                      setIsFirmsExpanded((prev) => !prev);
+                    }}
+                    className={cn(
+                      "flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs border shrink-0",
+                      isFirmsExpanded
+                        ? "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700"
+                        : "bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-blue-500/20"
+                    )}
+                    title={isFirmsExpanded ? "Listeyi gizle" : "Firmaları göster"}
+                  >
+                    <span>{isFirmsExpanded ? "Gizle" : "Göster"}</span>
+                    {isFirmsExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+
                   <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-xs">
                     <Building2 className="w-4 h-4" />
                   </div>
@@ -623,38 +661,18 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                   </div>
                 </div>
 
-                {/* Sağ Aksiyon: Hızlı Ekle veya Göster / Gizle Butonu */}
+                {/* Sağ Aksiyon: Hızlı Ekle Butonu */}
                 <div className="flex items-center gap-2">
-                  {invitedFirms.length === 0 && (
-                    <button
-                      type="button"
-                      onClick={(e): void => {
-                        e.stopPropagation();
-                        if (setIsFirmModalOpen) setIsFirmModalOpen(true);
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all cursor-pointer shadow-2xs border-0"
-                    >
-                      <Building2 className="w-3.5 h-3.5" />
-                      <span>Firma Ekle</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={(e): void => {
                       e.stopPropagation();
-                      setIsFirmsExpanded((prev) => !prev);
+                      if (setIsFirmModalOpen) setIsFirmModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all cursor-pointer shadow-2xs border-0"
                   >
-                    <Building2 className="w-3.5 h-3.5 text-slate-500" />
-                    <span>
-                      {isFirmsExpanded
-                        ? "Listeyi Gizle"
-                        : `Firmaları Göster (${invitedFirms.length})`}
-                    </span>
-                    {isFirmsExpanded
-                      ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
-                      : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>Firma Ekle</span>
                   </button>
                 </div>
               </div>
