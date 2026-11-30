@@ -70,11 +70,11 @@ export function useStepGuards(activeDosyaId: number | null): StepGuardState {
       const firmalar = canonical.firmalar || []
       const teklifMap = canonical.bidsMap || {}
 
-      // 2. Belge Snapshot Kayıtları
+      // 2. Belge Snapshot Kayıtları (DATA_TeminBelgeSnapshot tablosunda kolon 'dosya_id'dir)
       const snapRes = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT sablon_kodu FROM DATA_TeminBelgeSnapshot WHERE (dosya_id = ? OR temin_dosya_id = ?) AND (is_deleted = 0 OR is_deleted IS NULL)',
-        [activeDosyaId, activeDosyaId]
+        'SELECT sablon_kodu FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
+        [activeDosyaId]
       )
       const snapshots: string[] = Array.isArray(snapRes?.data)
         ? snapRes.data.map((s: any) => String(s.sablon_kodu || '').trim())
