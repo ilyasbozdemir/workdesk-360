@@ -495,21 +495,82 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                           )}
                         >
                           <td className="p-3 text-center">
-                            <input
-                              type="checkbox"
-                              checked={selectedIds.has(item.id)}
-                              onChange={() => handleToggleSelectRow(item.id)}
-                              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                            />
+                            <div className="flex items-center justify-center gap-1">
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.has(item.id)}
+                                onChange={() => handleToggleSelectRow(item.id)}
+                                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                              />
+                              <span className="font-mono text-[10px] text-slate-400 w-3">{idx + 1}</span>
+                              {state.handleMoveItem && (
+                                <div className="flex flex-col -space-y-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => state.handleMoveItem(idx, idx - 1)}
+                                    disabled={idx === 0}
+                                    title="Yukarı Taşı"
+                                    className="text-slate-400 hover:text-blue-600 disabled:opacity-20 cursor-pointer text-[9px]"
+                                  >
+                                    ▲
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => state.handleMoveItem(idx, idx + 1)}
+                                    disabled={idx === state.items.length - 1}
+                                    title="Aşağı Taşı"
+                                    className="text-slate-400 hover:text-blue-600 disabled:opacity-20 cursor-pointer text-[9px]"
+                                  >
+                                    ▼
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </td>
                           <td className="p-3">
-                            <div className="font-bold text-slate-850 dark:text-slate-100">
-                              {item.kalem_adi}
-                            </div>
-                            {item.aciklama && (
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                                {item.aciklama}
+                            {isEditing ? (
+                              <div className="space-y-1.5 py-1">
+                                <div>
+                                  <label className="text-[10px] font-bold text-blue-600 uppercase block mb-0.5">
+                                    Malzeme Adı
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={state.editKalemAdi}
+                                    onChange={(e) => state.setEditKalemAdi(e.target.value)}
+                                    placeholder="Malzeme Adı"
+                                    className="w-full px-2 py-1 border border-blue-400 rounded-lg text-xs font-bold bg-white dark:bg-slate-900"
+                                    autoFocus
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">
+                                    Teknik Özellik / Açıklama
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={state.editAciklama}
+                                    onChange={(e) => state.setEditAciklama(e.target.value)}
+                                    placeholder="Özellik / Açıklama"
+                                    className="w-full px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-900"
+                                  />
+                                </div>
                               </div>
+                            ) : (
+                              <>
+                                <div className="font-bold text-slate-850 dark:text-slate-100">
+                                  {item.kalem_adi}
+                                </div>
+                                {item.aciklama ? (
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                    <span className="font-semibold text-slate-400">Özellik:</span> {item.aciklama}
+                                  </div>
+                                ) : (
+                                  <div className="text-[10px] text-slate-400/60 italic mt-0.5">
+                                    (Özellik girilmemiş)
+                                  </div>
+                                )}
+                              </>
                             )}
                           </td>
                           <td className="p-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">

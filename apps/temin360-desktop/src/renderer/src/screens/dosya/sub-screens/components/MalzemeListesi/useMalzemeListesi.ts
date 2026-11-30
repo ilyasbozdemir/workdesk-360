@@ -43,12 +43,24 @@ export interface UseMalzemeListesiReturn {
   setLibSearchQuery: React.Dispatch<React.SetStateAction<string>>
   editingId: number | null
   setEditingId: React.Dispatch<React.SetStateAction<number | null>>
+  editKalemAdi: string
+  setEditKalemAdi: React.Dispatch<React.SetStateAction<string>>
+  editAciklama: string
+  setEditAciklama: React.Dispatch<React.SetStateAction<string>>
   editMiktar: number
   setEditMiktar: React.Dispatch<React.SetStateAction<number>>
   editBirim: string
   setEditBirim: React.Dispatch<React.SetStateAction<string>>
   editKdv: number
   setEditKdv: React.Dispatch<React.SetStateAction<number>>
+  isExcelMode: boolean
+  setIsExcelMode: React.Dispatch<React.SetStateAction<boolean>>
+  hasSnapshots: boolean
+  snapshotCount: number
+  handleMoveItem: (fromIndex: number, toIndex: number) => Promise<void>
+  handleReorderItems: (newItems: any[]) => Promise<void>
+  handleSyncItemFromLibrary: (item: any) => Promise<boolean>
+  handleSaveAllExcelRows: (updatedRows: any[]) => Promise<boolean>
   handleAiAçiklama: () => Promise<void>
   handleSelectSuggestion: (item: any) => void
   handleAddItem: (e: React.FormEvent) => Promise<void>
@@ -117,9 +129,16 @@ export function useMalzemeListesi(
 
   // Edit states
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [editKalemAdi, setEditKalemAdi] = useState('')
+  const [editAciklama, setEditAciklama] = useState('')
   const [editMiktar, setEditMiktar] = useState(1)
   const [editBirim, setEditBirim] = useState('')
   const [editKdv, setEditKdv] = useState(20)
+
+  // Excel / Hızlı Düzenleme Modu & Belge Snapshot Durumu
+  const [isExcelMode, setIsExcelMode] = useState(false)
+  const [hasSnapshots, setHasSnapshots] = useState(false)
+  const [snapshotCount, setSnapshotCount] = useState(0)
 
   // Dosya türü değiştiğinde tipi ve birim varsayılanlarını güncelle
   useEffect(() => {
@@ -137,6 +156,8 @@ export function useMalzemeListesi(
   const loadData = async (): Promise<void> => {
     if (!isValidDosyaId(activeDosyaId)) {
       setItems([])
+      setHasSnapshots(false)
+      setSnapshotCount(0)
       setLoading(false)
       return
     }
@@ -146,7 +167,7 @@ export function useMalzemeListesi(
     try {
       const resItems = await (window as any).electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY id ASC',
+        'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY COALESCE(sira_no, id) ASC, id ASC',
         [currentTargetId]
       )
       const resUnits = await (window as any).electron.ipcRenderer.invoke(
@@ -158,10 +179,21 @@ export function useMalzemeListesi(
         'SELECT * FROM TANIM_Kalem WHERE aktif_mi = 1 ORDER BY kalem_adi ASC'
       )
 
+      // Belge Snapshot Kontrolü (Resmî evrak oluşturulmuş/yazdırılmış mı?)
+      const resSnap = await (window as any).electron.ipcRenderer.invoke(
+        'db:query',
+        'SELECT COUNT(*) as cnt FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
+        [currentTargetId]
+      )
+      const snapCnt = Number(resSnap?.data?.[0]?.cnt || 0)
+
       // Yarış durumu koruması: Asenkron sorgu tamamlandığında dosya değiştiyse önceki dosyanın verisiyle state'i ezme
       if (activeDosyaIdRef.current !== currentTargetId) {
         return
       }
+
+      setHasSnapshots(snapCnt > 0)
+      setSnapshotCount(snapCnt)
 
       if (resItems.success) setItems(resItems.data || [])
       if (resUnits.success) setUnits(resUnits.data || [])
@@ -170,6 +202,8 @@ export function useMalzemeListesi(
       console.error('Malzeme listesi yüklenirken hata:', err)
       if (activeDosyaIdRef.current === currentTargetId) {
         setItems([])
+        setHasSnapshots(false)
+        setSnapshotCount(0)
       }
     } finally {
       if (activeDosyaIdRef.current === currentTargetId) {
@@ -339,9 +373,11 @@ export function useMalzemeListesi(
 
   const handleStartEdit = (item: any): void => {
     setEditingId(item.id)
-    setEditMiktar(item.miktar)
-    setEditBirim(item.birim)
-    setEditKdv(item.kdv_orani)
+    setEditKalemAdi(item.kalem_adi || '')
+    setEditAciklama(item.aciklama || '')
+    setEditMiktar(item.miktar || 1)
+    setEditBirim(item.birim || 'Adet')
+    setEditKdv(item.kdv_orani ?? 20)
   }
 
   const handleSaveEdit = async (id: number): Promise<void> => {
@@ -349,11 +385,33 @@ export function useMalzemeListesi(
       alert('Hata: Kalem düzenlemek için geçerli bir dosya seçilmiş olmalıdır.')
       return
     }
+
+    const trimmedName = editKalemAdi.trim()
+    if (!trimmedName) {
+      alert('Malzeme / Kalem adı boş bırakılamaz.')
+      return
+    }
+
+    const currentItem = items.find((it) => it.id === id)
+    if (
+      hasSnapshots &&
+      currentItem &&
+      currentItem.kalem_adi &&
+      currentItem.kalem_adi.trim().toLowerCase() !== trimmedName.toLowerCase()
+    ) {
+      const confirmed = confirm(
+        '⚠️ DİKKAT: Bu dosya için resmî evrak çıktısı / snapshot kaydı bulunmaktadır!\n\n' +
+          'Malzeme adını değiştirmeniz durumunda, daha önce alınan veya sistemde kayıtlı resmî evraklardaki malzeme adı ile güncel ihtiyaç listesi arasında isim farklılığı oluşabilir.\n\n' +
+          'Yine de devam etmek ve malzeme adını güncellemek istiyor musunuz?'
+      )
+      if (!confirmed) return
+    }
+
     try {
       const res = await (window as any).electron.ipcRenderer.invoke(
         'db:run',
-        'UPDATE DATA_TeminKalem SET miktar = ?, birim = ?, kdv_orani = ? WHERE id = ? AND temin_dosya_id = ?',
-        [editMiktar, editBirim, editKdv, id, activeDosyaId]
+        'UPDATE DATA_TeminKalem SET kalem_adi = ?, aciklama = ?, miktar = ?, birim = ?, kdv_orani = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND temin_dosya_id = ?',
+        [trimmedName, editAciklama.trim() || null, editMiktar, editBirim, editKdv, id, activeDosyaId]
       )
       if (res.success) {
         setEditingId(null)
@@ -361,10 +419,148 @@ export function useMalzemeListesi(
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        alert(res.error)
+        alert('Kalem kaydedilirken hata: ' + (res.error || 'Bilinmeyen hata'))
       }
     } catch (err: any) {
       alert(err.message)
+    }
+  }
+
+  const handleMoveItem = async (fromIndex: number, toIndex: number): Promise<void> => {
+    if (!isValidDosyaId(activeDosyaId)) return
+    if (fromIndex < 0 || fromIndex >= items.length || toIndex < 0 || toIndex >= items.length) return
+    if (fromIndex === toIndex) return
+
+    const reordered = [...items]
+    const [moved] = reordered.splice(fromIndex, 1)
+    reordered.splice(toIndex, 0, moved)
+    await handleReorderItems(reordered)
+  }
+
+  const handleReorderItems = async (newItems: any[]): Promise<void> => {
+    if (!isValidDosyaId(activeDosyaId)) return
+    setItems(newItems)
+    try {
+      const queries = newItems.map((item, idx) => ({
+        sql: 'UPDATE DATA_TeminKalem SET sira_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND temin_dosya_id = ?',
+        params: [idx + 1, item.id, activeDosyaId]
+      }))
+      await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
+      emitAppEvent('items:changed', { dosyaId: activeDosyaId })
+    } catch (err) {
+      console.error('Sıralama güncellenirken hata:', err)
+      await loadData()
+    }
+  }
+
+  const handleSyncItemFromLibrary = async (item: any): Promise<boolean> => {
+    if (!isValidDosyaId(activeDosyaId)) return false
+    try {
+      let targetLibItem: any = null
+      if (item.tasinir_kodu) {
+        targetLibItem = libraryItems.find(
+          (lib) => lib.tasinir_kodu && lib.tasinir_kodu.trim() === item.tasinir_kodu.trim()
+        )
+      }
+      if (!targetLibItem && item.kalem_adi) {
+        targetLibItem = libraryItems.find(
+          (lib) =>
+            lib.kalem_adi &&
+            lib.kalem_adi.trim().toLowerCase() === item.kalem_adi.trim().toLowerCase()
+        )
+      }
+
+      if (!targetLibItem) {
+        alert('Kütüphanede (TANIM_Kalem) bu kaleme karşılık gelen kayıt bulunamadı.')
+        return false
+      }
+
+      const confirmed = confirm(
+        `Kütüphaneden Senkronizasyon:\n\n` +
+          `Kütüphane Adı: ${targetLibItem.kalem_adi}\n` +
+          `Birim: ${targetLibItem.birim || item.birim}\n` +
+          `Taşınır Kodu: ${targetLibItem.tasinir_kodu || item.tasinir_kodu || '-'}\n` +
+          `OKAS: ${targetLibItem.okas_kodu || item.okas_kodu || '-'}\n\n` +
+          `Bu dosyadaki kalemi kütüphanedeki standart bilgilerle güncellemek istiyor musunuz?`
+      )
+      if (!confirmed) return false
+
+      await (window as any).electron.ipcRenderer.invoke(
+        'db:run',
+        `UPDATE DATA_TeminKalem SET 
+          kalem_adi = ?, 
+          tasinir_kodu = COALESCE(?, tasinir_kodu), 
+          okas_kodu = COALESCE(?, okas_kodu), 
+          birim = COALESCE(?, birim), 
+          tipi = COALESCE(?, tipi),
+          kdv_orani = COALESCE(?, kdv_orani),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND temin_dosya_id = ?`,
+        [
+          targetLibItem.kalem_adi,
+          targetLibItem.tasinir_kodu || null,
+          targetLibItem.okas_kodu || null,
+          targetLibItem.birim || null,
+          targetLibItem.tipi || null,
+          targetLibItem.kdv_orani ?? null,
+          item.id,
+          activeDosyaId
+        ]
+      )
+
+      await loadData()
+      emitAppEvent('items:changed', { dosyaId: activeDosyaId })
+      emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+      return true
+    } catch (err: any) {
+      alert('Kütüphane senkronizasyon hatası: ' + err.message)
+      return false
+    }
+  }
+
+  const handleSaveAllExcelRows = async (updatedRows: any[]): Promise<boolean> => {
+    if (!isValidDosyaId(activeDosyaId)) return false
+    try {
+      const queries = updatedRows.map((row, idx) => ({
+        sql: `UPDATE DATA_TeminKalem SET 
+          sira_no = ?, 
+          kalem_adi = ?, 
+          aciklama = ?, 
+          miktar = ?, 
+          birim = ?, 
+          kdv_orani = ?, 
+          tasinir_kodu = ?, 
+          okas_kodu = ?, 
+          tipi = ?,
+          updated_at = CURRENT_TIMESTAMP 
+        WHERE id = ? AND temin_dosya_id = ?`,
+        params: [
+          idx + 1,
+          row.kalem_adi?.trim() || 'İsimsiz Kalem',
+          row.aciklama?.trim() || null,
+          Number(row.miktar) > 0 ? Number(row.miktar) : 1,
+          row.birim || 'Adet',
+          row.kdv_orani !== undefined ? Number(row.kdv_orani) : 20,
+          row.tasinir_kodu?.trim() || null,
+          row.okas_kodu?.trim() || null,
+          row.tipi || 'Mal',
+          row.id,
+          activeDosyaId
+        ]
+      }))
+      const res = await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
+      if (res?.success) {
+        await loadData()
+        emitAppEvent('items:changed', { dosyaId: activeDosyaId })
+        emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+        return true
+      } else {
+        alert('Kaydetme hatası: ' + (res?.error || 'Bilinmeyen hata'))
+        return false
+      }
+    } catch (err: any) {
+      alert('Toplu kaydetme hatası: ' + err.message)
+      return false
     }
   }
 
@@ -817,12 +1013,24 @@ export function useMalzemeListesi(
     setLibSearchQuery,
     editingId,
     setEditingId,
+    editKalemAdi,
+    setEditKalemAdi,
+    editAciklama,
+    setEditAciklama,
     editMiktar,
     setEditMiktar,
     editBirim,
     setEditBirim,
     editKdv,
     setEditKdv,
+    isExcelMode,
+    setIsExcelMode,
+    hasSnapshots,
+    snapshotCount,
+    handleMoveItem,
+    handleReorderItems,
+    handleSyncItemFromLibrary,
+    handleSaveAllExcelRows,
     handleAiAçiklama,
     handleSelectSuggestion,
     handleAddItem,

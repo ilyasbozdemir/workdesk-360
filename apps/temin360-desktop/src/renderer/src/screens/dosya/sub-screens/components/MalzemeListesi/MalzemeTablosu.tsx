@@ -45,12 +45,24 @@ export function MalzemeTablosu({
     setIsAddModalOpen,
     editingId,
     setEditingId,
+    editKalemAdi,
+    setEditKalemAdi,
+    editAciklama,
+    setEditAciklama,
     editMiktar,
     setEditMiktar,
     editBirim,
     setEditBirim,
     editKdv,
     setEditKdv,
+    isExcelMode,
+    setIsExcelMode,
+    hasSnapshots,
+    snapshotCount,
+    handleMoveItem,
+    handleReorderItems,
+    handleSyncItemFromLibrary,
+    handleSaveAllExcelRows,
     handleStartEdit,
     handleSaveEdit,
     handleDeleteItem,
@@ -153,6 +165,10 @@ export function MalzemeTablosu({
         handleTriggerKatalogSync={() => handleTriggerKatalogSync()}
         onOpenIhtiyacRaporuModal={() => setIsIhtiyacModalOpen(true)}
         hasLinkedIhtiyacRaporu={hasLinkedIhtiyacRaporu}
+        isExcelMode={isExcelMode}
+        setIsExcelMode={setIsExcelMode}
+        hasSnapshots={hasSnapshots}
+        snapshotCount={snapshotCount}
       />
 
       {/* 1. Aşama Süreç & Ekler Rehberi (Mevzuat & Deneyim Notu) */}
@@ -171,6 +187,10 @@ export function MalzemeTablosu({
         handleToggleSelectRow={handleToggleSelectRow}
         editingId={editingId}
         setEditingId={setEditingId}
+        editKalemAdi={editKalemAdi}
+        setEditKalemAdi={setEditKalemAdi}
+        editAciklama={editAciklama}
+        setEditAciklama={setEditAciklama}
         editMiktar={editMiktar}
         setEditMiktar={setEditMiktar}
         editBirim={editBirim}
@@ -182,6 +202,13 @@ export function MalzemeTablosu({
         handleStartEdit={handleStartEdit}
         handleDeleteItem={handleDeleteItem}
         handleTriggerKatalogSync={handleTriggerKatalogSync}
+        isExcelMode={isExcelMode}
+        setIsExcelMode={setIsExcelMode}
+        hasSnapshots={hasSnapshots}
+        handleMoveItem={handleMoveItem}
+        handleReorderItems={handleReorderItems}
+        handleSyncItemFromLibrary={handleSyncItemFromLibrary}
+        handleSaveAllExcelRows={handleSaveAllExcelRows}
       />
 
       {/* Katalog Senkronizasyon Modalı */}
