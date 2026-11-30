@@ -1,7 +1,11 @@
 import { useState, useCallback, useEffect } from 'react'
 import { BiddingFirm, PoolFirm, BiddingKalem } from './types'
 import { emitAppEvent, useAppEventListener } from '../../../../../../utils/appEvents'
-import { upsertKalemBidPrice } from '../../../../../../services/dossier/dossierPriceSyncService'
+import {
+  upsertKalemBidPrice,
+  normalizeHesaplamaEsasi,
+  HESAPLAMA_ESASI_ORTALAMA
+} from '../../../../../../services/dossier/dossierPriceSyncService'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
 
 export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: string) {
@@ -75,7 +79,7 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
 
       const resDosya = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT dosya_acilis_tarihi, temin_no, evrak_sayisi, hesaplama_esasi, komisyon_takdiri, temin_tarihi, firma_id, piyasa_fiyat_onay_durumu, piyasa_fiyat_onay_tarihi, maliyet_cetveli_tarihi FROM DATA_TeminDosyasi WHERE id = ?',
+        'SELECT dosya_acilis_tarihi, temin_no, evrak_sayisi, hesaplama_esasi, yaklasik_maliyet_hesaplamasi, komisyon_takdiri, temin_tarihi, firma_id, piyasa_fiyat_onay_durumu, piyasa_fiyat_onay_tarihi, maliyet_cetveli_tarihi FROM DATA_TeminDosyasi WHERE id = ?',
         [activeDosyaId]
       )
 
@@ -139,7 +143,11 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
           setMaliyetCetveliTarihi(defaultDate)
         }
 
-        setHesaplamaEsasiState(resDosya.data[0].hesaplama_esasi || 'Ortalama fiyat esasına göre')
+        const canonicalEsas = normalizeHesaplamaEsasi(
+          resDosya.data[0].hesaplama_esasi ||
+          resDosya.data[0].yaklasik_maliyet_hesaplamasi
+        )
+        setHesaplamaEsasiState(canonicalEsas)
         setKomisyonTakdiri(
           resDosya.data[0].komisyon_takdiri || 'Sadece araştırma fiyatları dikkate alınacak'
         )

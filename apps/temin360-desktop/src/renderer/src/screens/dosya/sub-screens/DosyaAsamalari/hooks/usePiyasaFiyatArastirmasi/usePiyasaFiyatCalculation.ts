@@ -4,6 +4,10 @@ import { BiddingFirm, BiddingKalem } from './types'
 import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
 import { executeSetWinnerTransaction } from '../../../../../../services/dossier/winnerSyncService'
+import {
+  normalizeHesaplamaEsasi,
+  HESAPLAMA_ESASI_EN_DUSUK
+} from '../../../../../../services/dossier/dossierPriceSyncService'
 
 export function calculateEstimatedCost(
   items: BiddingKalem[],
@@ -107,11 +111,11 @@ export function usePiyasaFiyatCalculation(
 
   const handleSetHesaplamaEsasi = useCallback(
     async (newEsas: string): Promise<void> => {
-      setHesaplamaEsasiState(newEsas)
+      const canonicalEsas = normalizeHesaplamaEsasi(newEsas)
+      setHesaplamaEsasiState(canonicalEsas)
       if (!activeDosyaId) return
       try {
-        const isLowestBasis =
-          newEsas?.toLowerCase().includes('en düşük') || newEsas?.toLowerCase().includes('en dusuk')
+        const isLowestBasis = canonicalEsas === HESAPLAMA_ESASI_EN_DUSUK
         const total = calculateEstimatedCost(
           items,
           isLowestBasis,
@@ -123,9 +127,13 @@ export function usePiyasaFiyatCalculation(
         await window.electron.ipcRenderer.invoke(
           'db:run',
           'UPDATE DATA_TeminDosyasi SET hesaplama_esasi = ?, yaklasik_maliyet = CASE WHEN ? > 0 THEN ? ELSE yaklasik_maliyet END WHERE id = ?',
-          [newEsas, total, total, activeDosyaId]
+          [canonicalEsas, total, total, activeDosyaId]
         )
+        try {
+          documentPreloadService.invalidateCache(activeDosyaId)
+        } catch {}
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+        emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
       } catch (err) {
         console.error('Error updating hesaplama esasi:', err)
       }

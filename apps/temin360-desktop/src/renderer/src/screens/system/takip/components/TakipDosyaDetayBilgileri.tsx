@@ -28,6 +28,11 @@ import {
 } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import {
+  normalizeHesaplamaEsasi,
+  HESAPLAMA_ESASI_ORTALAMA,
+  HESAPLAMA_ESASI_EN_DUSUK
+} from '../../../../services/dossier/dossierPriceSyncService'
 import { groupUniqueCommissioners } from '../../../../utils/commissionGrouping'
 import { applyInstitutionalTemplateToDossier } from '../../../../services/commission/commissionSeedService'
 import { fetchCanonicalDossierPricing } from '../../../../services/dossier/dossierPriceSyncService'
@@ -338,13 +343,13 @@ export function TakipDosyaDetayBilgileri({
                 <Calculator className="w-3 h-3 text-amber-600 dark:text-amber-400" />
               </div>
               <select
-                value={d.hesaplama_esasi || 'Ortalama fiyat esasına göre'}
+                value={normalizeHesaplamaEsasi(d.hesaplama_esasi)}
                 onChange={(e) => handleChangeHesaplamaEsasi(e.target.value)}
                 className="w-full text-[11px] font-bold px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-amber-700 text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500"
                 title="Yaklaşık Maliyet ve Teklif Hesaplama Esasını Değiştir"
               >
-                <option value="En Düşük fiyat esasına göre">⚙️ En Düşük Fiyat Esası</option>
-                <option value="Ortalama fiyat esasına göre">⚙️ Ortalama Fiyat Esası</option>
+                <option value={HESAPLAMA_ESASI_EN_DUSUK}>⚙️ En Düşük Fiyat Esası</option>
+                <option value={HESAPLAMA_ESASI_ORTALAMA}>⚙️ Ortalama Fiyat Esası</option>
               </select>
             </div>
           </div>

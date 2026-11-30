@@ -1,6 +1,26 @@
 import Decimal from 'decimal.js'
 import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
 
+export const HESAPLAMA_ESASI_ORTALAMA = 'Ortalama fiyat esasına göre' as const
+export const HESAPLAMA_ESASI_EN_DUSUK = 'En Düşük fiyat esasına göre' as const
+
+export type CanonicalHesaplamaEsasi =
+  | typeof HESAPLAMA_ESASI_ORTALAMA
+  | typeof HESAPLAMA_ESASI_EN_DUSUK
+
+/**
+ * Dosya hesaplama esasını kanonik formata ('Ortalama fiyat esasına göre' | 'En Düşük fiyat esasına göre') dönüştürür.
+ * Veritabanındaki 'ortalama', 'en_dusuk', 'En Düşük', 'Ortalama', 'burada' vb. tüm varyasyonları güvenle çözer.
+ */
+export function normalizeHesaplamaEsasi(val: unknown): CanonicalHesaplamaEsasi {
+  if (!val) return HESAPLAMA_ESASI_ORTALAMA
+  const str = String(val).trim().toLowerCase()
+  if (str.includes('düşük') || str.includes('dusuk')) {
+    return HESAPLAMA_ESASI_EN_DUSUK
+  }
+  return HESAPLAMA_ESASI_ORTALAMA
+}
+
 export interface SqlExecutor extends WinnerSyncDbExecutor {
   run: (sql: string, params?: any[]) => Promise<{ success: boolean; error?: string }>
 }
@@ -224,10 +244,11 @@ export async function upsertKalemBidPrice(params: {
     const items = itemsRes.success && Array.isArray(itemsRes.data) ? itemsRes.data : []
     const rawBids = bidsRes.success && Array.isArray(bidsRes.data) ? bidsRes.data : []
     const firms = firmsRes.success && Array.isArray(firmsRes.data) ? firmsRes.data : []
-    const hesaplamaEsasi =
-      dosyaRes.success && dosyaRes.data?.[0]?.hesaplama_esasi
-        ? String(dosyaRes.data[0].hesaplama_esasi)
-        : 'Ortalama fiyat esasına göre'
+    const hesaplamaEsasi = normalizeHesaplamaEsasi(
+      dosyaRes.success && dosyaRes.data?.[0]
+        ? dosyaRes.data[0].hesaplama_esasi || dosyaRes.data[0].yaklasik_maliyet_hesaplamasi
+        : null
+    )
 
     // Son kaydı esas alan teklif haritası
     const latestBids = new Map<string, number>()
@@ -405,7 +426,9 @@ export async function fetchCanonicalDossierPricing(
 
   const dosya = dosyaRes.data[0]
   const isDogrudanTemin = isDogrudanTeminDosyasi(dosya)
-  const hesaplamaEsasi = String(dosya.hesaplama_esasi || 'Ortalama fiyat esasına göre')
+  const hesaplamaEsasi = normalizeHesaplamaEsasi(
+    dosya.hesaplama_esasi || dosya.yaklasik_maliyet_hesaplamasi
+  )
   const dosyaKdv = Number.isFinite(Number(dosya.kdv)) && Number(dosya.kdv) >= 0 ? Number(dosya.kdv) : 20
 
   const rawItems = itemsRes.success && Array.isArray(itemsRes.data) ? itemsRes.data : []

@@ -30,6 +30,11 @@ import { SonucBelgesiKartlari } from "./components/PiyasaFiyatArastirmasi/SonucB
 import { usePiyasaFiyatArastirmasiDashboard } from "./components/PiyasaFiyatArastirmasi/usePiyasaFiyatArastirmasiDashboard";
 import { usePiyasaFiyatArastirmasiLogic } from "./hooks/usePiyasaFiyatArastirmasi";
 import { useSettingsStore } from "../../../../store/settingsStore";
+import {
+  normalizeHesaplamaEsasi,
+  HESAPLAMA_ESASI_ORTALAMA,
+  HESAPLAMA_ESASI_EN_DUSUK,
+} from "../../../../services/dossier/dossierPriceSyncService";
 
 export function PiyasaFiyatArastirmasi(): React.JSX.Element {
   const logic = usePiyasaFiyatArastirmasiLogic();
@@ -233,9 +238,10 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
     lowestBidFirm,
   } = dashboardHelpers;
 
-  const normalizedEsas = hesaplamaEsasi || "Ortalama fiyat esasına göre";
-  const isLowestBasis = normalizedEsas.toLowerCase().includes("en düşük") ||
-    normalizedEsas.toLowerCase().includes("en dusuk");
+  const normalizedEsas = useMemo(() => {
+    return normalizeHesaplamaEsasi(hesaplamaEsasi);
+  }, [hesaplamaEsasi]);
+  const isLowestBasis = normalizedEsas === HESAPLAMA_ESASI_EN_DUSUK;
 
   // En uygun teklif veren isteklinin halihazırda kazanan olup olmadığını kontrol et
   const isLowestAlreadyWinner = useMemo(() => {
@@ -319,19 +325,20 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                       <select
                         value={normalizedEsas}
                         onChange={(e): void => {
+                          const val = e.target.value;
                           handleProtectedAction(() => {
                             if (setHesaplamaEsasi) {
-                              setHesaplamaEsasi(e.target.value);
+                              setHesaplamaEsasi(val);
                             }
                           });
                         }}
                         className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300/80 dark:border-slate-700 focus:outline-none cursor-pointer"
                         title="Dosya Hesaplama Esasını Değiştir"
                       >
-                        <option value="Ortalama fiyat esasına göre">
+                        <option value={HESAPLAMA_ESASI_ORTALAMA}>
                           ⚙️ Ortalama Fiyat Esası
                         </option>
-                        <option value="En Düşük fiyat esasına göre">
+                        <option value={HESAPLAMA_ESASI_EN_DUSUK}>
                           ⚙️ En Düşük Fiyat Esası
                         </option>
                       </select>
