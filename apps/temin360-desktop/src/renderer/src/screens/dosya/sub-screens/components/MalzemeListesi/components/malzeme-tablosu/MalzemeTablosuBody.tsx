@@ -593,21 +593,17 @@ export function MalzemeTablosuBody({
                       </>
                     ) : (
                       <>
-                        {handleSyncItemFromLibrary && (
-                          <button
-                            type="button"
-                            onClick={() => handleSyncItemFromLibrary(item)}
-                            className="p-1.5 bg-slate-50 hover:bg-indigo-50 dark:bg-slate-950 dark:hover:bg-indigo-950/40 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 rounded-lg transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 flex items-center justify-center"
-                            title="Malzeme Kütüphanesindeki Kayıtla Eşitle / Güncelle"
-                          >
-                            <Database className="w-3.5 h-3.5" />
-                          </button>
-                        )}
                         <button
                           type="button"
-                          onClick={() => handleTriggerKatalogSync(item)}
+                          onClick={() => {
+                            if (handleTriggerKatalogSync) {
+                              handleTriggerKatalogSync(item)
+                            } else if (handleSyncItemFromLibrary) {
+                              handleSyncItemFromLibrary(item)
+                            }
+                          }}
                           className="p-1.5 bg-slate-50 hover:bg-sky-50 dark:bg-slate-950 dark:hover:bg-sky-955/30 border border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-900/50 text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 rounded-lg transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 flex items-center justify-center"
-                          title="Kütüphane / Katalog ile Karşılaştır & Eşitle"
+                          title="Kütüphane / Katalog ile Eşitle"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                         </button>
