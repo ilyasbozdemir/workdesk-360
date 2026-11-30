@@ -1,5 +1,7 @@
 import React from 'react'
 import {
+  Check,
+  Edit3,
   FileSpreadsheet,
   History as HistoryIcon,
   Link2,
@@ -103,7 +105,7 @@ export function MalzemeTablosuToolbar({
       </div>
 
       <div className="flex items-center gap-2 relative flex-wrap">
-        {/* Excel / Hızlı Düzenleme Modu Butonu */}
+        {/* Hızlı Tablo Düzenleme Butonu */}
         <button
           type="button"
           onClick={() => setIsExcelMode?.(!isExcelMode)}
@@ -112,10 +114,19 @@ export function MalzemeTablosuToolbar({
               ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-sm'
               : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750'
           }`}
-          title="Excel benzeri tüm satırları doğrudan düzenleme modunu aç/kapat"
+          title={isExcelMode ? 'Düzenleme modunu kapat ve tabloyu görüntüle' : 'Tüm satırları doğrudan düzenle'}
         >
-          <TableProperties className="w-3.5 h-3.5 shrink-0" />
-          <span>{isExcelMode ? 'Normal Tablo' : 'Excel Düzenleme'}</span>
+          {isExcelMode ? (
+            <>
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>Düzenlemeyi Bitir</span>
+            </>
+          ) : (
+            <>
+              <Edit3 className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span>Düzenle</span>
+            </>
+          )}
         </button>
         {onOpenIhtiyacRaporuModal && (
           <button

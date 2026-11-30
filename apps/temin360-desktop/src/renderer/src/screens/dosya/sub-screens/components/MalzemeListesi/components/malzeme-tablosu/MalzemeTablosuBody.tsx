@@ -169,15 +169,15 @@ export function MalzemeTablosuBody({
   if (isExcelMode) {
     return (
       <div className="flex flex-col flex-1 gap-2.5">
-        {/* Excel Bar */}
+        {/* Tablo Düzenleme Bildirim ve Kaydetme Çubuğu */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl text-xs">
           <div className="flex items-center gap-2">
             <span className="font-bold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
-              Excel / Hızlı Düzenleme Modu Aktif
+              Tablo Düzenleme Modu Aktif
             </span>
-            <span className="text-slate-500 text-[11px]">
-              Tüm alanları doğrudan hücrelere tıklayarak değiştirebilirsiniz.
+            <span className="text-slate-500 text-[11px] hidden sm:inline">
+              Tüm hücreleri doğrudan düzenleyebilir ve tek tıkla kaydedebilirsiniz.
             </span>
           </div>
 
@@ -189,7 +189,7 @@ export function MalzemeTablosuBody({
               className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition-all shadow-xs cursor-pointer disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{isExcelSaving ? 'Kaydediliyor...' : 'Tüm Değişiklikleri Kaydet'}</span>
+              <span>{isExcelSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}</span>
             </button>
 
             <button
