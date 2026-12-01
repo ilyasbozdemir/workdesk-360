@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copyToClipboard } from '../../../utils/copyToClipboard'
+import { formatMoney } from '@renderer/utils/formatters'
 
 export interface TableStat {
   tableName: string
@@ -359,14 +360,6 @@ export function useDosyaScreenData() {
       default:
         return '1. İhtiyaç Listesi & Maliyet & Onay'
     }
-  }
-
-  const formatMoney = (val: number | null | undefined) => {
-    if (val === null || val === undefined) return '0,00'
-    return val.toLocaleString('tr-TR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })
   }
 
   const rawJson = activeMeta

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { formatTRY } from "@renderer/utils/formatters";
 import {
   Check,
   Edit2,
@@ -841,11 +842,7 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
 
                               {Number(item.tahmini_birim_fiyat) > 0 && (
                                 <div className="text-[10px] text-slate-500">
-                                  Tahmini: {Number(item.tahmini_birim_fiyat)
-                                    .toLocaleString("tr-TR", {
-                                      style: "currency",
-                                      currency: "TRY",
-                                    })}
+                                  Tahmini: {formatTRY(Number(item.tahmini_birim_fiyat))}
                                 </div>
                               )}
                             </div>

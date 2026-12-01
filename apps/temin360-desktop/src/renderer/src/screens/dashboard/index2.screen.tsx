@@ -15,9 +15,13 @@ import { AiAdvisorCard } from './components/AiAdvisorCard'
 import { AnnouncementsCardV2 } from './components/AnnouncementsCardV2'
 import { AiMissingModal } from './components/AiMissingModal'
 import { KikLimitVeBirimAnalizSection } from './components/KikLimitVeBirimAnalizSection'
-import { formatCurrency, getDtFileColor, getDtFileText } from './components/dashboardV2.helpers'
+import { getDtFileColor, getDtFileText } from './components/dashboardV2.helpers'
 import { useDashboardV2Logic } from './components/useDashboardV2Logic'
 import { APP_ROUTES } from '../../constants/routeConstants'
+import { formatTRY } from '@renderer/utils/formatters'
+
+const formatCurrency = (value: number): string =>
+  formatTRY(value || 0, { maximumFractionDigits: 0 })
 
 export default function DashboardScreenV2(): React.JSX.Element {
   const {

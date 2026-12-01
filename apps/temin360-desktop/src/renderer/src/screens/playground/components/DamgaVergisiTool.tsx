@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import { Coins } from 'lucide-react'
-import { calculateDamgaVergisi, formatCurrency } from '../../../utils/turkishCalculationUtils'
+import { calculateDamgaVergisi } from '../../../utils/turkishCalculationUtils'
+import { formatTL as formatCurrency } from '@renderer/utils/formatters'
 
 export function DamgaVergisiTool(): React.JSX.Element {
   const [damgaMatrahInput, setDamgaMatrahInput] = useState<string>('250000')

@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { formatMoney } from '@renderer/utils/formatters'
 import {
   Building2,
   Calendar,
@@ -147,14 +148,6 @@ export function MalzemeDosyalariPopover({
     setOpen(false)
     setActiveDosyaId(dosyaId)
     navigate({ to: APP_ROUTES.TAKIP })
-  }
-
-  const formatMoney = (val?: number | null): string => {
-    if (!val) return '0,00'
-    return Number(val).toLocaleString('tr-TR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })
   }
 
   // İstatistik hesaplamaları

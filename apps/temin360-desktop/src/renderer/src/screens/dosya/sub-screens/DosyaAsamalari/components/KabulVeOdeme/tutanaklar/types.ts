@@ -1,4 +1,5 @@
 import { FirmaStats, KabulTutanakItem, KomisyonUye } from '../types'
+import { formatTRY } from '@renderer/utils/formatters'
 
 export type TutanakTipi = 'mal' | 'hizmet' | 'yapim'
 
@@ -66,10 +67,7 @@ export interface KabulTutanaklariListCardProps {
 
 export const defaultFormatCurrency = (n: number | null | undefined): string => {
   if (n == null) return '0,00 ₺'
-  return new Intl.NumberFormat('tr-TR', {
-    style: 'currency',
-    currency: 'TRY'
-  }).format(n)
+  return formatTRY(n, { fallback: '0,00 ₺' })
 }
 
 export const defaultFormatDate = (dateStr: string | null | undefined): string => {

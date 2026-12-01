@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { formatMoney } from '@renderer/utils/formatters'
 import {
   Building2,
   Calendar,
@@ -93,14 +94,6 @@ export function MalzemeDosyaAramaModal({
     onClose()
     setActiveDosyaId(dosyaId)
     navigate({ to: APP_ROUTES.TAKIP })
-  }
-
-  const formatMoney = (val?: number | null): string => {
-    if (!val) return '0,00'
-    return Number(val).toLocaleString('tr-TR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })
   }
 
   return (
