@@ -2,8 +2,12 @@ import React, { useEffect, useState } from "react";
 import { formatTRY } from "@renderer/utils/formatters";
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Edit2,
   FileText,
+  FolderOpen,
+  Layers,
   Package,
   Plus,
   Search,
@@ -14,6 +18,7 @@ import {
 import { YeniDosyaTabProps } from "../types";
 import { useMalzemeListesi } from "../../dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi";
 import { MalzemeEkleModal } from "../../dosya/sub-screens/components/MalzemeListesi/MalzemeEkleModal";
+import { MalzemeDosyalariPopover } from "../../malzemeler/components/MalzemeDosyalariPopover";
 import { cn } from "../../../utils/cn";
 import { useSetSelection } from "../../../hooks/useSetSelection";
 import {
@@ -25,6 +30,7 @@ import {
 interface RelatedReport {
   rapor: IhtiyacRaporu;
   matchedItems: IhtiyacRaporuKalem[];
+  companionItems: IhtiyacRaporuKalem[];
 }
 
 /**
@@ -50,6 +56,7 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
   const state = useMalzemeListesi(targetDosyaId);
 
   const [relatedReports, setRelatedReports] = useState<RelatedReport[]>([]);
+  const [expandedReportIds, setExpandedReportIds] = useState<Set<number>>(new Set());
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [linkedRapor, setLinkedRapor] = useState<IhtiyacRaporu | null>(null);
   const [isCreatingRapor, setIsCreatingRapor] = useState(false);
@@ -270,7 +277,14 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
               return Boolean(nameMatched || codeMatched);
             });
 
-            return matchedItems.length > 0 ? { rapor, matchedItems } : null;
+            const matchedIdSet = new Set(matchedItems.map((m) => m.id));
+            const companionItems = kalemler.filter(
+              (raporKalemi) => !matchedIdSet.has(raporKalemi.id),
+            );
+
+            return matchedItems.length > 0
+              ? { rapor, matchedItems, companionItems }
+              : null;
           }),
         );
 
@@ -559,9 +573,20 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                               </div>
                             ) : (
                               <>
-                                <div className="font-bold text-slate-850 dark:text-slate-100">
-                                  {item.kalem_adi}
-                                </div>
+                                <MalzemeDosyalariPopover
+                                  malzeme={item}
+                                  currentDosyaId={targetDosyaId}
+                                  align="start"
+                                  trigger={
+                                    <button
+                                      type="button"
+                                      className="font-bold text-slate-850 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 text-left cursor-pointer hover:underline decoration-blue-400/70 underline-offset-2 transition-colors"
+                                      title="Bu kalemin hangi dosyalarda ve hangi kalemlerle birlikte geçtiğini gör"
+                                    >
+                                      {item.kalem_adi}
+                                    </button>
+                                  }
+                                />
                                 {item.aciklama ? (
                                   <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
                                     <span className="font-semibold text-slate-400">Özellik:</span> {item.aciklama}
@@ -667,6 +692,20 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                               )
                               : (
                                 <div className="flex items-center justify-end gap-1">
+                                  <MalzemeDosyalariPopover
+                                    malzeme={item}
+                                    currentDosyaId={targetDosyaId}
+                                    align="end"
+                                    trigger={
+                                      <button
+                                        type="button"
+                                        className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors cursor-pointer"
+                                        title="Dosya Geçmişi & Birlikte Alınan Kalemler"
+                                      >
+                                        <FolderOpen size={14} />
+                                      </button>
+                                    }
+                                  />
                                   <button
                                     type="button"
                                     onClick={() => state.handleStartEdit(item)}
@@ -770,7 +809,9 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
               : relatedReports.length > 0
               ? (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {relatedReports.map(({ rapor, matchedItems }) => (
+                  {relatedReports.map(({ rapor, matchedItems, companionItems }) => {
+                    const isReportExpanded = expandedReportIds.has(rapor.id);
+                    return (
                     <div
                       key={rapor.id}
                       className="p-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
@@ -813,6 +854,12 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                             <span>
                               {matchedItems.length} eşleşen kalem
                             </span>
+
+                            {companionItems.length > 0 && (
+                              <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                                +{companionItems.length} birlikte istenen kalem
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -821,10 +868,10 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                         {matchedItems.map((item) => (
                           <div
                             key={item.id}
-                            className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800"
+                            className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/70"
                           >
                             <div className="min-w-0">
-                              <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 truncate">
+                              <div className="text-[11px] font-semibold text-blue-800 dark:text-blue-200 truncate">
                                 {item.kalem_adi}
                               </div>
 
@@ -848,9 +895,65 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                             </div>
                           </div>
                         ))}
+
+                        {companionItems.length > 0 && (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpandedReportIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(rapor.id)) next.delete(rapor.id);
+                                  else next.add(rapor.id);
+                                  return next;
+                                });
+                              }}
+                              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <Layers size={12} />
+                              <span>
+                                Bu raporda birlikte geçen diğer kalemler ({companionItems.length})
+                              </span>
+                              {isReportExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                            </button>
+
+                            {isReportExpanded && (
+                              <div className="mt-1.5 space-y-1 pl-2 border-l-2 border-indigo-200 dark:border-indigo-800">
+                                {companionItems.map((cItem) => (
+                                  <div
+                                    key={cItem.id}
+                                    className="flex items-center justify-between gap-3 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300 truncate">
+                                        {cItem.kalem_adi}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400 mt-0.5">
+                                        {[cItem.tasinir_kodu, cItem.okas_kodu]
+                                          .filter(Boolean)
+                                          .join(" • ") || cItem.tipi}
+                                      </div>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                      <div className="text-[11px] font-bold font-mono text-slate-600 dark:text-slate-300">
+                                        {cItem.miktar} {cItem.birim}
+                                      </div>
+                                      {Number(cItem.tahmini_birim_fiyat) > 0 && (
+                                        <div className="text-[10px] text-slate-500">
+                                          Tahmini: {formatTRY(Number(cItem.tahmini_birim_fiyat))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               )
               : (

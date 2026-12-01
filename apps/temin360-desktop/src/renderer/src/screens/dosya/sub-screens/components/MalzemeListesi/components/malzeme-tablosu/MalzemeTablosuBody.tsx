@@ -6,6 +6,7 @@ import {
   Database,
   Edit2,
   FileText,
+  FolderOpen,
   GripVertical,
   Package,
   RefreshCw,
@@ -14,6 +15,8 @@ import {
   X
 } from 'lucide-react'
 import { cn } from '../../../../../../../utils/cn'
+import { useWorkspaceStore } from '../../../../../../../store/workspaceStore'
+import { MalzemeDosyalariPopover } from '../../../../../../malzemeler/components/MalzemeDosyalariPopover'
 
 interface MalzemeTablosuBodyProps {
   loading: boolean
@@ -81,6 +84,9 @@ export function MalzemeTablosuBody({
   handleSyncItemFromLibrary,
   handleSaveAllExcelRows
 }: MalzemeTablosuBodyProps): React.JSX.Element {
+  // Aktif dosya ID (Dosya geçmişi & birlikte alınan kalemler popover'ında aktif dosyayı işaretlemek için)
+  const activeDosyaId = useWorkspaceStore((s) => s.activeDosyaId)
+
   // Sürükle - Bırak (Drag and Drop) Durumu
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
@@ -341,7 +347,7 @@ export function MalzemeTablosuBody({
             <th className="p-3 text-center w-24">Miktar</th>
             <th className="p-3 w-24">Birim</th>
             <th className="p-3 text-center w-20">KDV (%)</th>
-            <th className="p-3 text-right pr-4 w-36">İşlemler</th>
+            <th className="p-3 text-right pr-4 w-44">İşlemler</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -466,9 +472,20 @@ export function MalzemeTablosuBody({
                     </div>
                   ) : (
                     <div className="py-0.5">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                        {item.kalem_adi}
-                      </div>
+                      <MalzemeDosyalariPopover
+                        malzeme={item}
+                        currentDosyaId={activeDosyaId}
+                        align="start"
+                        trigger={
+                          <button
+                            type="button"
+                            className="font-bold text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 text-xs text-left cursor-pointer hover:underline decoration-blue-400/70 underline-offset-2 transition-colors"
+                            title="Bu kalemin hangi dosyalarda ve hangi kalemlerle birlikte geçtiğini gör"
+                          >
+                            {item.kalem_adi}
+                          </button>
+                        }
+                      />
 
                       {/* Özellik Kısmı */}
                       {item.aciklama ? (
@@ -593,6 +610,20 @@ export function MalzemeTablosuBody({
                       </>
                     ) : (
                       <>
+                        <MalzemeDosyalariPopover
+                          malzeme={item}
+                          currentDosyaId={activeDosyaId}
+                          align="end"
+                          trigger={
+                            <button
+                              type="button"
+                              className="p-1.5 bg-slate-50 hover:bg-indigo-50 dark:bg-slate-950 dark:hover:bg-indigo-950/40 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 rounded-lg transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 flex items-center justify-center"
+                              title="Dosya Geçmişi & Birlikte Alınan Kalemler"
+                            >
+                              <FolderOpen className="w-3.5 h-3.5" />
+                            </button>
+                          }
+                        />
                         <button
                           type="button"
                           onClick={() => {
