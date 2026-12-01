@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FolderOpen, FolderTree, HardHat, PackageSearch, Plus, Tag, Trash2 } from 'lucide-react'
 import { APP_ROUTES } from '../../../constants/routeConstants'
