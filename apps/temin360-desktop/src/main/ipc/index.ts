@@ -13,6 +13,7 @@ import { registerArchiveHandlers } from '../archive'
 import { registerKutuphaneIpc } from './kutuphane.ipc'
 import { registerFinanceServiceHandlers } from './finance/financeServiceHandlers'
 import { registerWorkflowHandlers } from './workflow/workflowHandlers'
+import { registerProcurementIpc } from './procurement.ipc'
 
 export interface IpcRegistrationOptions {
   closeAllSecondaryWindows: () => void
@@ -47,4 +48,5 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Kutuphane', () => registerKutuphaneIpc())
   safeRegister('Finance', () => registerFinanceServiceHandlers())
   safeRegister('Workflow', () => registerWorkflowHandlers())
+  safeRegister('Procurement', () => registerProcurementIpc())
 }

@@ -1,9 +1,9 @@
+import { AppError, type Result } from "@worksuite-360/core";
 import type { DirectProcurementService } from "./DirectProcurementService";
 import type { DirectProcurementFacade } from "../application/services/DirectProcurementFacade";
 import type { EnterQuoteCommand } from "../application/usecases/EnterQuote";
 import type { AcceptanceLine } from "../domain/file/AcceptanceRecord";
 import type { PrintJobOptions } from "../application/ports/IPrinterPort";
-import type { CreateProcurementFileDto } from "../application/dto/procurement-file/ProcurementFileDto";
 
 /**
  * Electron Main IPC Arabirimi
@@ -20,6 +20,27 @@ export interface IpcMainLike {
  */
 export interface IpcRendererLike {
     invoke(channel: string, ...args: any[]): Promise<any>;
+}
+
+/**
+ * IPC sınırından güvenle taşınabilen düzleştirilmiş hata nesnesi
+ */
+export interface SerializedIpcError {
+    code: string;
+    message: string;
+    details?: Record<string, unknown>;
+}
+
+/**
+ * Tüm `procurement:*` IPC kanallarının tek tip yanıt sözleşmesi
+ */
+export type ProcurementIpcResponse<T> =
+    | { success: true; data: T }
+    | { success: false; error: SerializedIpcError };
+
+export interface RegisterProcurementIpcOptions {
+    /** Her kanal çalıştırılmadan önce güvenlik/gönderici doğrulaması çalıştırmak için kanca */
+    onBeforeHandle?: (event: unknown, channel: string) => void;
 }
 
 export const IPC_PROCUREMENT_CHANNELS = {
@@ -39,118 +60,203 @@ export const IPC_PROCUREMENT_CHANNELS = {
     GENERATE_EKAP_FORM: "procurement:generate-ekap-form",
 } as const;
 
+export type ProcurementIpcChannel =
+    (typeof IPC_PROCUREMENT_CHANNELS)[keyof typeof IPC_PROCUREMENT_CHANNELS];
+
 /**
- * Electron Main Sürecinde IPC İşleyicilerini Kaydeder.
- * Renderer sürecinden gelen çağrıları `DirectProcurementService` üzerinden yürütür.
+ * `AppError` veya bilinmeyen hataları Electron structured-clone uyumlu düz nesneye çevirir.
+ */
+export function serializeIpcError(err: unknown): SerializedIpcError {
+    if (err instanceof AppError) {
+        return {
+            code: err.code,
+            message: err.message,
+            ...(err.details ? { details: err.details } : {}),
+        };
+    }
+    if (err && typeof err === "object") {
+        const maybe = err as { code?: unknown; message?: unknown; details?: unknown };
+        if (typeof maybe.message === "string") {
+            return {
+                code: typeof maybe.code === "string" ? maybe.code : "IPC_ERROR",
+                message: maybe.message,
+                ...(maybe.details && typeof maybe.details === "object"
+                    ? { details: maybe.details as Record<string, unknown> }
+                    : {}),
+            };
+        }
+    }
+    return {
+        code: "IPC_ERROR",
+        message: err instanceof Error ? err.message : String(err),
+    };
+}
+
+/**
+ * `Result<T, AppError>` değerini IPC üzerinden taşınabilir standart yanıta dönüştürür.
+ */
+export function serializeIpcResult<T>(
+    result: Result<T, AppError>,
+): ProcurementIpcResponse<T> {
+    if (result.success) {
+        return { success: true, data: result.data };
+    }
+    return { success: false, error: serializeIpcError(result.error) };
+}
+
+function registerSafeHandler<TArgs extends any[], TResult>(
+    ipcMain: IpcMainLike,
+    channel: string,
+    handler: (...args: TArgs) => Promise<Result<TResult, AppError>> | Result<TResult, AppError>,
+    options?: RegisterProcurementIpcOptions,
+): void {
+    ipcMain.handle(channel, async (event, ...args: TArgs) => {
+        try {
+            options?.onBeforeHandle?.(event, channel);
+            const result = await handler(...args);
+            return serializeIpcResult(result);
+        } catch (err) {
+            return {
+                success: false,
+                error: serializeIpcError(err),
+            } satisfies ProcurementIpcResponse<TResult>;
+        }
+    });
+}
+
+/**
+ * Electron Main Sürecinde çekirdek `DirectProcurementService` IPC işleyicilerini kaydeder.
  */
 export function registerProcurementIpcHandlers(
     ipcMain: IpcMainLike,
     service: DirectProcurementService,
+    options?: RegisterProcurementIpcOptions,
 ): void {
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.GET_FILE,
-        async (_event, fileId: number) => {
-            return service.getFile(fileId);
-        },
+        (fileId: number) => service.getFile(fileId),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.ENTER_QUOTE,
-        async (_event, command: EnterQuoteCommand) => {
-            return service.enterQuote(command);
-        },
+        (command: EnterQuoteCommand) => service.enterQuote(command),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.SELECT_WINNER,
-        async (_event, fileId: number, at?: string) => {
-            return service.selectWinner(fileId, at);
-        },
+        (fileId: number, at?: string) => service.selectWinner(fileId, at),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.APPROVE_RESULT,
-        async (_event, fileId: number, at?: string) => {
-            return service.approveResult(fileId, at);
-        },
+        (fileId: number, at?: string) => service.approveResult(fileId, at),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.RECORD_ACCEPTANCE,
-        async (
-            _event,
-            params: { fileId: number; lines: AcceptanceLine[]; date?: string },
-        ) => {
-            return service.recordAcceptance(params);
-        },
+        (params: { fileId: number; lines: AcceptanceLine[]; date?: string }) =>
+            service.recordAcceptance(params),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.APPROVE_ACCEPTANCE,
-        async (
-            _event,
-            params: { fileId: number; seqNo: number; at?: string },
-        ) => {
-            return service.approveAcceptance(params);
-        },
+        (params: { fileId: number; seqNo: number; at?: string }) =>
+            service.approveAcceptance(params),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.CALCULATE_DEDUCTIONS,
-        async (_event, fileId: number, date?: string) => {
-            return service.calculateDeductions(fileId, date);
-        },
+        (fileId: number, date?: string) => service.calculateDeductions(fileId, date),
+        options,
     );
 }
 
 /**
- * DirectProcurementFacade için IPC İşleyicilerini Kaydeder.
+ * DirectProcurementFacade için ek görünüm, yazıcı ve dışa aktarım IPC işleyicilerini kaydeder.
+ * Not: `registerAllProcurementIpcHandlers` ile birlikte çağrıldığında çakışmayı önlemek için
+ * `includeGetFile` parametresiyle `GET_FILE` kaydı kontrol edilebilir.
  */
 export function registerProcurementFacadeIpcHandlers(
     ipcMain: IpcMainLike,
     facade: DirectProcurementFacade,
+    options?: RegisterProcurementIpcOptions & { includeGetFile?: boolean },
 ): void {
-    ipcMain.handle(
-        IPC_PROCUREMENT_CHANNELS.GET_FILE,
-        async (_event, fileId: number) => {
-            return facade.getFile(fileId);
-        },
-    );
+    if (options?.includeGetFile !== false) {
+        registerSafeHandler(
+            ipcMain,
+            IPC_PROCUREMENT_CHANNELS.GET_FILE,
+            (fileId: number) => facade.getFile(fileId),
+            options,
+        );
+    }
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.GET_FILE_LIST_ITEM,
-        async (_event, fileId: number) => {
-            return facade.getFileListItem(fileId);
-        },
+        (fileId: number) => facade.getFileListItem(fileId),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.GET_FILE_DETAIL_VIEW,
-        async (_event, fileId: number) => {
-            return facade.getFileDetailView(fileId);
-        },
+        (fileId: number) => facade.getFileDetailView(fileId),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.GET_PRINTERS,
-        async () => {
-            return facade.listAvailablePrinters();
-        },
+        () => facade.listAvailablePrinters(),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.PRINT_DOCUMENT,
-        async (_event, title: string, html: string, options?: PrintJobOptions) => {
-            return facade.printDocument(title, html, options);
-        },
+        (title: string, html: string, printOptions?: PrintJobOptions) =>
+            facade.printDocument(title, html, printOptions),
+        options,
     );
 
-    ipcMain.handle(
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.GENERATE_EKAP_FORM,
-        async (_event, fileId: number, extra?: any) => {
-            return facade.generateEkapForm(fileId, extra);
-        },
+        (fileId: number, extra?: any) => facade.generateEkapForm(fileId, extra),
+        options,
     );
+}
+
+/**
+ * Hem `DirectProcurementService` hem de `DirectProcurementFacade` kanallarını
+ * çakışmasız (tekil kanal garantisiyle) kaydeden birleşik Main IPC kayıt noktası.
+ */
+export function registerAllProcurementIpcHandlers(
+    ipcMain: IpcMainLike,
+    deps: {
+        service: DirectProcurementService;
+        facade: DirectProcurementFacade;
+    },
+    options?: RegisterProcurementIpcOptions,
+): void {
+    registerProcurementIpcHandlers(ipcMain, deps.service, options);
+    registerProcurementFacadeIpcHandlers(ipcMain, deps.facade, {
+        ...options,
+        includeGetFile: false,
+    });
 }
 
 /**
@@ -158,60 +264,50 @@ export function registerProcurementFacadeIpcHandlers(
  */
 export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
     return {
-        async getFile(fileId: number) {
+        async getFile(fileId: number): Promise<ProcurementIpcResponse<any>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_FILE, fileId);
         },
-        async enterQuote(command: EnterQuoteCommand) {
-            return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.ENTER_QUOTE,
-                command,
-            );
+        async enterQuote(command: EnterQuoteCommand): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.ENTER_QUOTE, command);
         },
-        async selectWinner(fileId: number, at?: string) {
-            return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.SELECT_WINNER,
-                fileId,
-                at,
-            );
+        async selectWinner(fileId: number, at?: string): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.SELECT_WINNER, fileId, at);
         },
-        async approveResult(fileId: number, at?: string) {
-            return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.APPROVE_RESULT,
-                fileId,
-                at,
-            );
+        async approveResult(fileId: number, at?: string): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.APPROVE_RESULT, fileId, at);
         },
         async recordAcceptance(params: {
             fileId: number;
             lines: AcceptanceLine[];
             date?: string;
-        }) {
-            return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.RECORD_ACCEPTANCE,
-                params,
-            );
+        }): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.RECORD_ACCEPTANCE, params);
         },
         async approveAcceptance(params: {
             fileId: number;
             seqNo: number;
             at?: string;
-        }) {
-            return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.APPROVE_ACCEPTANCE,
-                params,
-            );
+        }): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.APPROVE_ACCEPTANCE, params);
         },
-        async calculateDeductions(fileId: number, date?: string) {
+        async calculateDeductions(
+            fileId: number,
+            date?: string,
+        ): Promise<ProcurementIpcResponse<any[]>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.CALCULATE_DEDUCTIONS,
                 fileId,
                 date,
             );
         },
-        async getPrinters() {
+        async getPrinters(): Promise<ProcurementIpcResponse<any[]>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_PRINTERS);
         },
-        async printDocument(title: string, html: string, options?: PrintJobOptions) {
+        async printDocument(
+            title: string,
+            html: string,
+            options?: PrintJobOptions,
+        ): Promise<ProcurementIpcResponse<any>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.PRINT_DOCUMENT,
                 title,
@@ -219,19 +315,16 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 options,
             );
         },
-        async getFileListItem(fileId: number) {
-            return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.GET_FILE_LIST_ITEM,
-                fileId,
-            );
+        async getFileListItem(fileId: number): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_FILE_LIST_ITEM, fileId);
         },
-        async getFileDetailView(fileId: number) {
-            return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.GET_FILE_DETAIL_VIEW,
-                fileId,
-            );
+        async getFileDetailView(fileId: number): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_FILE_DETAIL_VIEW, fileId);
         },
-        async generateEkapForm(fileId: number, extra?: any) {
+        async generateEkapForm(
+            fileId: number,
+            extra?: any,
+        ): Promise<ProcurementIpcResponse<any>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.GENERATE_EKAP_FORM,
                 fileId,

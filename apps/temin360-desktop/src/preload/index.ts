@@ -237,6 +237,20 @@ const allowedChannels = new Set([
   'workflow:get-notifications',
   'workflow:mark-notification-read',
   'workflow:mark-all-notifications-read',
+  // Direct Procurement Core Channels (@temin360/direct-procurement-core)
+  'procurement:get-file',
+  'procurement:enter-quote',
+  'procurement:select-winner',
+  'procurement:approve-result',
+  'procurement:record-acceptance',
+  'procurement:approve-acceptance',
+  'procurement:calculate-deductions',
+  'procurement:get-printers',
+  'procurement:print-document',
+  'procurement:get-file-list-item',
+  'procurement:get-file-detail-view',
+  'procurement:check-compliance',
+  'procurement:generate-ekap-form',
   // Native Electron Dialog Sync Channels (Issue #20400 Focus Lock Fix)
   'dialog:alert-sync',
   'dialog:confirm-sync'
