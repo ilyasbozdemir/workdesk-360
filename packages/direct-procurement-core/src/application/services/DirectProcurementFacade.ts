@@ -8,6 +8,16 @@ import type { ProcurementFileService } from "./ProcurementFileService";
 import type { RequirementService } from "./RequirementService";
 import type { CommissionService } from "./CommissionService";
 import type { PriceResearchService } from "./PriceResearchService";
+import type { DossierFirmService } from "./DossierFirmService";
+import type {
+    CreateAndInviteFirmResult,
+    CreatePoolFirmInput,
+    DossierFirmRecord,
+    InviteFirmsResult,
+    PoolFirmRecord,
+    RemoveDossierFirmResult,
+    UpdateDossierFirmInput,
+} from "../contracts/IDossierFirmRepository";
 import type { ApprovalService } from "./ApprovalService";
 import type { DocumentService } from "./DocumentService";
 import type { PrinterService } from "./PrinterService";
@@ -34,6 +44,7 @@ export interface DirectProcurementFacadeDeps {
     requirementService: RequirementService;
     commissionService: CommissionService;
     priceResearchService: PriceResearchService;
+    dossierFirmService?: DossierFirmService;
     approvalService: ApprovalService;
     documentService: DocumentService;
     printerService: PrinterService;
@@ -208,5 +219,54 @@ export class DirectProcurementFacade {
         format: "pdf" | "docx" | "udf" | "html" = "pdf",
     ) {
         return this.deps.exportService.prepareExportPayload(documentTitle, htmlContent, format);
+    }
+
+    // ─── 5. DOSYA-FİRMA İLİŞKİLERİ & FİRMA HAVUZU (ADIM 4) ──────────────────
+
+    private requireDossierFirmService(): DossierFirmService {
+        if (!this.deps.dossierFirmService) {
+            throw new AppError({
+                code: "DOSSIER_FIRM_SERVICE_NOT_CONFIGURED",
+                message: "DossierFirmService konteynere kayıtlı değil.",
+            });
+        }
+        return this.deps.dossierFirmService;
+    }
+
+    async listPoolFirms(): Promise<Result<PoolFirmRecord[], AppError>> {
+        return this.requireDossierFirmService().listPoolFirms();
+    }
+
+    async listDossierFirms(dosyaId: number): Promise<Result<DossierFirmRecord[], AppError>> {
+        return this.requireDossierFirmService().listDossierFirms(dosyaId);
+    }
+
+    async invitePoolFirms(
+        dosyaId: number,
+        firmaIds: number[],
+    ): Promise<Result<InviteFirmsResult, AppError>> {
+        return this.requireDossierFirmService().invitePoolFirms(dosyaId, firmaIds);
+    }
+
+    async createAndInviteFirm(
+        dosyaId: number | null,
+        input: CreatePoolFirmInput,
+    ): Promise<Result<CreateAndInviteFirmResult, AppError>> {
+        return this.requireDossierFirmService().createAndInviteFirm(dosyaId, input);
+    }
+
+    async updateDossierFirm(
+        dosyaId: number,
+        teminFirmaId: number,
+        patch: UpdateDossierFirmInput,
+    ): Promise<Result<DossierFirmRecord, AppError>> {
+        return this.requireDossierFirmService().updateDossierFirm(dosyaId, teminFirmaId, patch);
+    }
+
+    async removeDossierFirm(
+        dosyaId: number,
+        teminFirmaId: number,
+    ): Promise<Result<RemoveDossierFirmResult, AppError>> {
+        return this.requireDossierFirmService().removeDossierFirm(dosyaId, teminFirmaId);
     }
 }

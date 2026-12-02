@@ -4,6 +4,15 @@ import type { DirectProcurementFacade } from "../application/services/DirectProc
 import type { EnterQuoteCommand } from "../application/usecases/EnterQuote";
 import type { AcceptanceLine } from "../domain/file/AcceptanceRecord";
 import type { PrintJobOptions } from "../application/ports/IPrinterPort";
+import type {
+    CreateAndInviteFirmResult,
+    CreatePoolFirmInput,
+    DossierFirmRecord,
+    InviteFirmsResult,
+    PoolFirmRecord,
+    RemoveDossierFirmResult,
+    UpdateDossierFirmInput,
+} from "../application/contracts/IDossierFirmRepository";
 
 /**
  * Electron Main IPC Arabirimi
@@ -58,6 +67,13 @@ export const IPC_PROCUREMENT_CHANNELS = {
     GET_FILE_DETAIL_VIEW: "procurement:get-file-detail-view",
     CHECK_COMPLIANCE: "procurement:check-compliance",
     GENERATE_EKAP_FORM: "procurement:generate-ekap-form",
+    // Dosya-Firma CRUD ve Firma Havuzu Kanalları (Aşama 8 / Adım 4)
+    LIST_POOL_FIRMS: "procurement:firms:list-pool",
+    LIST_DOSSIER_FIRMS: "procurement:firms:list-dossier",
+    INVITE_FIRMS: "procurement:firms:invite",
+    CREATE_AND_INVITE_FIRM: "procurement:firms:create-and-invite",
+    UPDATE_DOSSIER_FIRM: "procurement:firms:update",
+    REMOVE_DOSSIER_FIRM: "procurement:firms:remove",
 } as const;
 
 export type ProcurementIpcChannel =
@@ -238,6 +254,56 @@ export function registerProcurementFacadeIpcHandlers(
         (fileId: number, extra?: any) => facade.generateEkapForm(fileId, extra),
         options,
     );
+
+    // Dosya-Firma CRUD İşleyicileri
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.LIST_POOL_FIRMS,
+        () => facade.listPoolFirms(),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.LIST_DOSSIER_FIRMS,
+        (dosyaId: number) => facade.listDossierFirms(dosyaId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.INVITE_FIRMS,
+        (params: { dosyaId: number; firmaIds: number[] }) =>
+            facade.invitePoolFirms(params.dosyaId, params.firmaIds),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.CREATE_AND_INVITE_FIRM,
+        (params: { dosyaId: number | null; input: CreatePoolFirmInput }) =>
+            facade.createAndInviteFirm(params.dosyaId, params.input),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_FIRM,
+        (params: {
+            dosyaId: number;
+            teminFirmaId: number;
+            patch: UpdateDossierFirmInput;
+        }) => facade.updateDossierFirm(params.dosyaId, params.teminFirmaId, params.patch),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.REMOVE_DOSSIER_FIRM,
+        (params: { dosyaId: number; teminFirmaId: number }) =>
+            facade.removeDossierFirm(params.dosyaId, params.teminFirmaId),
+        options,
+    );
 }
 
 /**
@@ -330,6 +396,53 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 fileId,
                 extra,
             );
+        },
+        // Dosya-Firma CRUD İstemci Metotları
+        async listPoolFirms(): Promise<ProcurementIpcResponse<PoolFirmRecord[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_POOL_FIRMS);
+        },
+        async listDossierFirms(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DossierFirmRecord[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_DOSSIER_FIRMS, dosyaId);
+        },
+        async inviteFirms(
+            dosyaId: number,
+            firmaIds: number[],
+        ): Promise<ProcurementIpcResponse<InviteFirmsResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.INVITE_FIRMS, {
+                dosyaId,
+                firmaIds,
+            });
+        },
+        async createAndInviteFirm(
+            dosyaId: number | null,
+            input: CreatePoolFirmInput,
+        ): Promise<ProcurementIpcResponse<CreateAndInviteFirmResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.CREATE_AND_INVITE_FIRM, {
+                dosyaId,
+                input,
+            });
+        },
+        async updateDossierFirm(
+            dosyaId: number,
+            teminFirmaId: number,
+            patch: UpdateDossierFirmInput,
+        ): Promise<ProcurementIpcResponse<DossierFirmRecord>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_FIRM, {
+                dosyaId,
+                teminFirmaId,
+                patch,
+            });
+        },
+        async removeDossierFirm(
+            dosyaId: number,
+            teminFirmaId: number,
+        ): Promise<ProcurementIpcResponse<RemoveDossierFirmResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.REMOVE_DOSSIER_FIRM, {
+                dosyaId,
+                teminFirmaId,
+            });
         },
     };
 }

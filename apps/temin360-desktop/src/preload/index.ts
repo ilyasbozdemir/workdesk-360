@@ -251,6 +251,12 @@ const allowedChannels = new Set([
   'procurement:get-file-detail-view',
   'procurement:check-compliance',
   'procurement:generate-ekap-form',
+  'procurement:firms:list-pool',
+  'procurement:firms:list-dossier',
+  'procurement:firms:invite',
+  'procurement:firms:create-and-invite',
+  'procurement:firms:update',
+  'procurement:firms:remove',
   // Native Electron Dialog Sync Channels (Issue #20400 Focus Lock Fix)
   'dialog:alert-sync',
   'dialog:confirm-sync'
