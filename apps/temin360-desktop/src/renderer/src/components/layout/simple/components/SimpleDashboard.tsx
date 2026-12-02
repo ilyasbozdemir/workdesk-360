@@ -1,5 +1,6 @@
 import React from 'react'
 import { SimpleFile } from '../types'
+import { formatTRY } from '@renderer/utils/formatters'
 
 export interface SimpleDashboardProps {
   files: SimpleFile[]
@@ -22,12 +23,7 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
   onSelectFile,
   onOpenNewFileModal
 }) => {
-  const money = (n: number) =>
-    new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 0
-    }).format(n)
+  const money = (n: number) => formatTRY(n, { maximumFractionDigits: 0 })
 
   const statusClass = (s: string) =>
     s === 'Tamamlandı' ? 's-green' : s === 'Onay bekliyor' ? 's-orange' : s === 'Hazırlanıyor' ? 's-blue' : 's-gray'

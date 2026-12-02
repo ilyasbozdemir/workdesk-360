@@ -12,7 +12,8 @@ import { cn } from "../../../../utils/cn";
 import { formatDosyaNo } from "../../../../utils/formatDosyaNo";
 import { DosyaListItem } from "../teminSelector.types";
 import { TUR_COLOR, TUR_LABEL } from "../teminSelector.constants";
-import { formatMoney, getMevzuatBadgeInfo } from "../teminSelector.utils";
+import { getMevzuatBadgeInfo } from "../teminSelector.utils";
+import { formatMoney } from "@renderer/utils/formatters";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { useWorkspaceStore } from "../../../../store/workspaceStore";
 

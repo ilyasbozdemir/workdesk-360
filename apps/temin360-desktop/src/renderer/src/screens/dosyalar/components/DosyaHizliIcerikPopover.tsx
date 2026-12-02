@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { formatMoney } from '@renderer/utils/formatters'
 import {
   Building2,
   ChevronRight,
@@ -191,14 +192,6 @@ export function DosyaHizliIcerikPopover({
     setOpen(false)
     setActiveDosyaId(dosya.id)
     navigate({ to: APP_ROUTES.TAKIP })
-  }
-
-  const formatMoney = (val?: number | null): string => {
-    if (!val) return '0,00'
-    return Number(val).toLocaleString('tr-TR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })
   }
 
   const totalQuantity = kalemler.reduce((acc, k) => acc + (Number(k.miktar) || 0), 0)

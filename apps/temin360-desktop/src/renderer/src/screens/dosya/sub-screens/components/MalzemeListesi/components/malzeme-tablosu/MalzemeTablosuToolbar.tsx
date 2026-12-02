@@ -1,5 +1,15 @@
 import React from 'react'
-import { FileSpreadsheet, History as HistoryIcon, Link2, Package, Plus } from 'lucide-react'
+import {
+  Check,
+  Edit3,
+  FileSpreadsheet,
+  History as HistoryIcon,
+  Link2,
+  Lock,
+  Package,
+  Plus,
+  TableProperties
+} from 'lucide-react'
 import { PrintDropdownButton } from '@renderer/screens/dosya/components/PrintDropdownButton'
 import { MalzemeTabloPopover } from '../MalzemeTabloPopover'
 
@@ -30,6 +40,10 @@ interface MalzemeTablosuToolbarProps {
   handleTriggerKatalogSync: () => void
   onOpenIhtiyacRaporuModal?: () => void
   hasLinkedIhtiyacRaporu?: boolean
+  isExcelMode?: boolean
+  setIsExcelMode?: (val: boolean) => void
+  hasSnapshots?: boolean
+  snapshotCount?: number
 }
 
 export function MalzemeTablosuToolbar({
@@ -58,22 +72,62 @@ export function MalzemeTablosuToolbar({
   handleExportToLibrary,
   handleTriggerKatalogSync,
   onOpenIhtiyacRaporuModal,
-  hasLinkedIhtiyacRaporu
+  hasLinkedIhtiyacRaporu,
+  isExcelMode,
+  setIsExcelMode,
+  hasSnapshots,
+  snapshotCount = 0
 }: MalzemeTablosuToolbarProps): React.JSX.Element {
   return (
-    <div className="flex items-center justify-between mb-4">
-      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-        <Package className="w-4 h-4 text-blue-600" />
-        {isYapim
-          ? 'Dosyadaki İmalat / İş Kalemleri (Pozlar)'
-          : isHizmet
-            ? 'Dosyadaki Hizmet Kalemleri'
-            : 'Dosyadaki İhtiyaç Kalemleri'}
-        <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full font-bold">
-          {items.length}
-        </span>
-      </h3>
-      <div className="flex items-center gap-2 relative">
+    <div className="flex items-center justify-between mb-4 flex-wrap gap-2.5">
+      <div className="flex items-center gap-2 flex-wrap">
+        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+          <Package className="w-4 h-4 text-blue-600" />
+          {isYapim
+            ? 'Dosyadaki İmalat / İş Kalemleri (Pozlar)'
+            : isHizmet
+              ? 'Dosyadaki Hizmet Kalemleri'
+              : 'Dosyadaki İhtiyaç Kalemleri'}
+          <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full font-bold">
+            {items.length}
+          </span>
+        </h3>
+
+        {hasSnapshots && (
+          <span
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 shadow-2xs"
+            title="Bu dosyaya ait resmî evrak çıktısı / snapshot kaydı bulunmaktadır. Malzeme adı veya özellik değişiklikleri evraklarla tutarsızlık oluşturabilir."
+          >
+            <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>Resmî Evrak Kaydı Mevcut ({snapshotCount})</span>
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 relative flex-wrap">
+        {/* Hızlı Tablo Düzenleme Butonu */}
+        <button
+          type="button"
+          onClick={() => setIsExcelMode?.(!isExcelMode)}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-semibold border transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-98 ${
+            isExcelMode
+              ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-sm'
+              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750'
+          }`}
+          title={isExcelMode ? 'Düzenleme modunu kapat ve tabloyu görüntüle' : 'Tüm satırları doğrudan düzenle'}
+        >
+          {isExcelMode ? (
+            <>
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>Düzenlemeyi Bitir</span>
+            </>
+          ) : (
+            <>
+              <Edit3 className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span>Düzenle</span>
+            </>
+          )}
+        </button>
         {onOpenIhtiyacRaporuModal && (
           <button
             type="button"
