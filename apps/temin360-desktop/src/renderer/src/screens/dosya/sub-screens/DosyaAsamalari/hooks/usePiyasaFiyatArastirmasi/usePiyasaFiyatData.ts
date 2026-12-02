@@ -3,10 +3,10 @@ import { BiddingFirm, PoolFirm, BiddingKalem } from './types'
 import { emitAppEvent, useAppEventListener } from '../../../../../../utils/appEvents'
 import {
   upsertKalemBidPrice,
-  normalizeHesaplamaEsasi,
-  HESAPLAMA_ESASI_ORTALAMA
+  normalizeHesaplamaEsasi
 } from '../../../../../../services/dossier/dossierPriceSyncService'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
+import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
 
 export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: string) {
   const [invitedFirms, setInvitedFirms] = useState<BiddingFirm[]>([])
@@ -37,33 +37,11 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
     if (!activeDosyaId) return
     setLoading(true)
     try {
-      const resInvited = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT
-           df.*,
-           COALESCE(
-             NULLIF(df.unvan, ''),
-             NULLIF(f.unvan, ''),
-             'İstekli Firma'
-           ) as unvan,
-           COALESCE(
-             NULLIF(df.ilgili_kisi, ''),
-             NULLIF(f.ilgili_adi, '')
-           ) as yetkili_ad_soyad,
-           COALESCE(NULLIF(df.telefon, ''), NULLIF(f.telefon, '')) as telefon,
-           COALESCE(NULLIF(df.email, ''), NULLIF(f.email, '')) as email,
-           COALESCE(NULLIF(df.email, ''), NULLIF(f.email, '')) as eposta
-         FROM DATA_TeminFirma df
-         LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
-         WHERE df.temin_dosya_id = ? AND df.aktif_mi = 1
-         ORDER BY df.id ASC`,
-        [activeDosyaId]
-      )
-
-      const resPool = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_Firma WHERE aktif_mi = 1 ORDER BY unvan ASC'
-      )
+      const procurementClient = getProcurementClient()
+      const [resInvited, resPool] = await Promise.all([
+        procurementClient.listDossierFirms(activeDosyaId),
+        procurementClient.listPoolFirms()
+      ])
 
       const resItems = await window.electron.ipcRenderer.invoke(
         'db:query',
@@ -84,27 +62,10 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
       )
 
       if (resInvited.success) {
-        const rawInvited: BiddingFirm[] = resInvited.data || []
-        const seenInvited = new Set<string>()
-        setInvitedFirms(
-          rawInvited.filter((f) => {
-            const key = f.id ? `id_${f.id}` : f.firma_id ? `fid_${f.firma_id}` : `unvan_${f.unvan}`
-            if (seenInvited.has(key)) return false
-            seenInvited.add(key)
-            return true
-          })
-        )
+        setInvitedFirms((resInvited.data || []) as unknown as BiddingFirm[])
       }
       if (resPool.success) {
-        const rawPool: PoolFirm[] = resPool.data || []
-        const seenPool = new Set<number>()
-        setAllPoolFirms(
-          rawPool.filter((p) => {
-            if (seenPool.has(p.id)) return false
-            seenPool.add(p.id)
-            return true
-          })
-        )
+        setAllPoolFirms((resPool.data || []) as unknown as PoolFirm[])
       }
       if (resItems.success) setItems(resItems.data || [])
       let defaultDate = ''
@@ -222,32 +183,11 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
       return
     }
     try {
-      for (const fId of selectedFirmIds) {
-        const poolFirm = allPoolFirms.find((pf) => pf.id === fId)
-        if (!poolFirm) continue
-
-        const checkRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND firma_id = ? AND aktif_mi = 1',
-          [targetDosyaId, poolFirm.id]
-        )
-        if (checkRes.success && checkRes.data && checkRes.data.length > 0) {
-          continue
-        }
-
-        const firmUnvan = poolFirm.unvan || (poolFirm as any).firma_adi || 'İstekli Firma'
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, vergi_no, telefon, email, davet_edildi_mi, teklif_durumu, aktif_mi) VALUES (?, ?, ?, ?, ?, ?, 1, 'Davet Edildi', 1)`,
-          [
-            targetDosyaId,
-            poolFirm.id,
-            firmUnvan,
-            poolFirm.vergi_no || '',
-            poolFirm.telefon || '',
-            poolFirm.email || (poolFirm as any).eposta || ''
-          ]
-        )
+      const procurementClient = getProcurementClient()
+      const res = await procurementClient.inviteFirms(targetDosyaId, selectedFirmIds)
+      if (!res.success) {
+        alert('Hata: ' + res.error.message)
+        return
       }
       setSelectedFirmIds([])
       setIsFirmModalOpen(false)
@@ -272,78 +212,14 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
       return
     }
     try {
-      let existingId: number | null = null
-      // 1. Önce vergi numarası ile eşleşen var mı kontrol et
-      if (firmaData.vergi_no?.trim()) {
-        const checkRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id FROM TANIM_Firma WHERE vergi_no = ? AND vergi_no != \'\' LIMIT 1',
-          [firmaData.vergi_no.trim()]
-        )
-        if (checkRes.success && checkRes.data?.length > 0) {
-          existingId = checkRes.data[0].id
-        }
-      }
-
-      // 2. VKN yoksa veya eşleşmediyse, gelen unvan metni ile havuzdaki firmayı case-insensitive eşle
-      if (!existingId && firmaData.unvan?.trim()) {
-        const checkRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id, unvan FROM TANIM_Firma WHERE LOWER(TRIM(unvan)) = LOWER(TRIM(?)) LIMIT 1',
-          [firmaData.unvan.trim()]
-        )
-        if (checkRes.success && checkRes.data?.length > 0) {
-          existingId = checkRes.data[0].id
-        }
-      }
-
-      if (!existingId) {
-        const countRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT COUNT(*) as cnt FROM TANIM_Firma'
-        )
-        const nextNum = (countRes.success && countRes.data?.[0]?.cnt ? countRes.data[0].cnt : 0) + 1
-        const firmaKodu = nextNum.toString().padStart(4, '0')
-
-        const insertRes = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO TANIM_Firma (firma_kodu, unvan, vergi_no, telefon, email, il, aktif_mi)
-           VALUES (?, ?, ?, ?, ?, ?, 1)`,
-          [
-            firmaKodu,
-            firmaData.unvan.trim(),
-            firmaData.vergi_no?.trim() || '',
-            firmaData.telefon?.trim() || '',
-            firmaData.email?.trim() || '',
-            firmaData.sehir?.trim() || ''
-          ]
-        )
-        if (insertRes.success) {
-          existingId = insertRes.data?.lastInsertRowid || insertRes.lastInsertRowid
-        }
-      }
-
-      if (targetDosyaId && existingId) {
-        const checkLink = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND (firma_id = ? OR unvan = ?) AND aktif_mi = 1',
-          [targetDosyaId, existingId, firmaData.unvan.trim()]
-        )
-        if (!checkLink.success || !checkLink.data?.length) {
-          await window.electron.ipcRenderer.invoke(
-            'db:run',
-            `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, vergi_no, telefon, email, davet_edildi_mi, teklif_durumu, aktif_mi)
-             VALUES (?, ?, ?, ?, ?, ?, 1, 'Davet Edildi', 1)`,
-            [
-              targetDosyaId,
-              existingId,
-              firmaData.unvan.trim(),
-              firmaData.vergi_no?.trim() || '',
-              firmaData.telefon?.trim() || '',
-              firmaData.email?.trim() || ''
-            ]
-          )
-        }
+      const procurementClient = getProcurementClient()
+      const res = await procurementClient.createAndInviteFirm(
+        targetDosyaId || null,
+        firmaData
+      )
+      if (!res.success) {
+        alert('Firma eklenirken hata oluştu: ' + res.error.message)
+        return
       }
 
       await loadData()
@@ -361,28 +237,12 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
       return
     }
     try {
-      const checkRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND firma_id = ? AND aktif_mi = 1',
-        [targetDosyaId, poolFirm.id]
-      )
-      if (checkRes.success && checkRes.data && checkRes.data.length > 0) {
+      const procurementClient = getProcurementClient()
+      const res = await procurementClient.inviteFirms(targetDosyaId, [poolFirm.id])
+      if (!res.success) {
+        alert('Hata: ' + res.error.message)
         return
       }
-
-      const firmUnvan = poolFirm.unvan || (poolFirm as any).firma_adi || 'İstekli Firma'
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, vergi_no, telefon, email, davet_edildi_mi, teklif_durumu, aktif_mi) VALUES (?, ?, ?, ?, ?, ?, 1, 'Davet Edildi', 1)`,
-        [
-          targetDosyaId,
-          poolFirm.id,
-          firmUnvan,
-          poolFirm.vergi_no || '',
-          poolFirm.telefon || '',
-          poolFirm.email || (poolFirm as any).eposta || ''
-        ]
-      )
       await loadData()
       emitAppEvent('bids:changed', { dosyaId: targetDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: targetDosyaId })
@@ -392,6 +252,7 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
   }
 
   const handleRemoveFirm = async (teminFirmaId: number): Promise<void> => {
+    if (!activeDosyaId) return
     if (
       !window.confirm(
         'Bu firmayı dosyadan ve ilişkili tekliflerden kaldırmak istediğinize emin misiniz?'
@@ -400,20 +261,14 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
       return
     }
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminKalemTeklif WHERE temin_firma_id = ? AND temin_dosya_id = ?',
-        [teminFirmaId, activeDosyaId]
-      )
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminFirma WHERE id = ? AND temin_dosya_id = ?',
-        [teminFirmaId, activeDosyaId]
-      )
+      const procurementClient = getProcurementClient()
+      const res = await procurementClient.removeDossierFirm(activeDosyaId, teminFirmaId)
       if (res.success) {
         await loadData()
         emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+      } else {
+        alert('Hata: ' + res.error.message)
       }
     } catch (err: any) {
       alert('Hata: ' + err.message)
@@ -443,39 +298,10 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
         birimFiyat: price
       })
 
-      const resInvited = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-           df.*,
-           COALESCE(
-             NULLIF(df.unvan, ''),
-             NULLIF(f.unvan, ''),
-             'İstekli Firma'
-           ) as unvan,
-           COALESCE(
-             NULLIF(df.ilgili_kisi, ''),
-             NULLIF(f.ilgili_adi, '')
-           ) as yetkili_ad_soyad,
-           COALESCE(NULLIF(df.telefon, ''), NULLIF(f.telefon, '')) as telefon,
-           COALESCE(NULLIF(df.email, ''), NULLIF(f.email, '')) as eposta,
-           COALESCE(NULLIF(df.email, ''), NULLIF(f.email, '')) as email
-         FROM DATA_TeminFirma df
-         LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
-         WHERE df.temin_dosya_id = ? AND df.aktif_mi = 1
-         ORDER BY df.id ASC`,
-        [activeDosyaId]
-      )
+      const procurementClient = getProcurementClient()
+      const resInvited = await procurementClient.listDossierFirms(activeDosyaId)
       if (resInvited.success) {
-        const currentInvitedFirms: BiddingFirm[] = resInvited.data || []
-        const seenInvited = new Set<string>()
-        setInvitedFirms(
-          currentInvitedFirms.filter((f) => {
-            const key = f.id ? `id_${f.id}` : f.firma_id ? `fid_${f.firma_id}` : `unvan_${f.unvan}`
-            if (seenInvited.has(key)) return false
-            seenInvited.add(key)
-            return true
-          })
-        )
+        setInvitedFirms((resInvited.data || []) as unknown as BiddingFirm[])
       }
 
       documentPreloadService.invalidateCache(activeDosyaId)

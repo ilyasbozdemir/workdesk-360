@@ -14,6 +14,24 @@ const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof
 type DatabaseSync = InstanceType<typeof DatabaseSync>
 
 const TEST_SCHEMA = `
+  CREATE TABLE TANIM_Firma (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    firma_kodu TEXT,
+    unvan TEXT NOT NULL,
+    vergi_no TEXT,
+    vergi_dairesi TEXT,
+    ilgili_adi TEXT,
+    telefon TEXT,
+    email TEXT,
+    adres TEXT,
+    il TEXT,
+    ilce TEXT,
+    istigal_konusu TEXT,
+    kara_liste INTEGER DEFAULT 0,
+    kara_liste_neden TEXT,
+    deneyim_skoru REAL DEFAULT 0,
+    aktif_mi INTEGER DEFAULT 1
+  );
   CREATE TABLE DATA_TeminDosyasi (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     konu TEXT,
@@ -41,12 +59,19 @@ const TEST_SCHEMA = `
     firma_id INTEGER,
     unvan TEXT,
     vergi_no TEXT,
+    ilgili_kisi TEXT,
+    telefon TEXT,
+    email TEXT,
+    davet_edildi_mi INTEGER DEFAULT 1,
     aktif_mi INTEGER DEFAULT 1,
     kazandi_mi INTEGER DEFAULT 0,
     kazanan_mi INTEGER DEFAULT 0,
-    teklif_toplami REAL,
-    teklif_verdi_mi INTEGER,
-    teklif_durumu TEXT
+    teklif_toplami REAL DEFAULT 0,
+    para_birimi TEXT DEFAULT 'TRY',
+    teklif_verdi_mi INTEGER DEFAULT 0,
+    teklif_durumu TEXT DEFAULT 'Davet Edildi',
+    yasaklilik_durumu TEXT,
+    yasaklilik_belgesi TEXT
   );
   CREATE TABLE DATA_TeminKalemTeklif (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,7 +98,7 @@ function createMockIpcPair(eventOverride?: unknown): {
   ipcRenderer: IpcRendererLike
   channels: string[]
 } {
-  const handlers = new Map<string, (event: unknown, ...args: any[]) => Promise<any> | any>()
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown> | unknown>()
 
   const ipcMain: IpcMainLike = {
     handle(channel, listener) {
@@ -110,15 +135,18 @@ describe('Main Composition Root & Procurement IPC Bridge', () => {
   let db: DatabaseSync
   let workspace: WorkspaceLike
   let saveSpy: ReturnType<typeof vi.fn<() => void>>
+  let mutatedTables: string[]
 
   beforeEach(() => {
     db = new DatabaseSync(':memory:')
     db.exec(TEST_SCHEMA)
     let dirty = false
+    mutatedTables = []
     saveSpy = vi.fn()
     workspace = {
       getDb: () => db as unknown as MainDb,
-      recordMutation: () => {
+      recordMutation: (tableName) => {
+        mutatedTables.push(tableName)
         dirty = true
       },
       isDirty: () => dirty,
@@ -129,7 +157,7 @@ describe('Main Composition Root & Procurement IPC Bridge', () => {
     }
   })
 
-  it('registers all procurement IPC channels once without duplicate collision', () => {
+  it('registers all procurement and firm IPC channels once without duplicate collision', () => {
     const mock = createMockIpcPair()
     registerProcurementIpc({ ipc: mock.ipcMain, workspace })
     const channels = mock.channels
@@ -138,6 +166,12 @@ describe('Main Composition Root & Procurement IPC Bridge', () => {
     expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.ENTER_QUOTE)
     expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.SELECT_WINNER)
     expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.GET_FILE_DETAIL_VIEW)
+    expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.LIST_POOL_FIRMS)
+    expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.LIST_DOSSIER_FIRMS)
+    expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.INVITE_FIRMS)
+    expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.CREATE_AND_INVITE_FIRM)
+    expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_FIRM)
+    expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.REMOVE_DOSSIER_FIRM)
     expect(new Set(channels).size).toBe(channels.length)
   })
 
@@ -185,6 +219,103 @@ describe('Main Composition Root & Procurement IPC Bridge', () => {
     }
   })
 
+  it('executes full Firma CRUD lifecycle over IPC while preserving other firms offers and pool data', async () => {
+    const { ipcMain, ipcRenderer } = createMockIpcPair()
+    registerProcurementIpc({ ipc: ipcMain, workspace })
+    const client = createProcurementIpcClient(ipcRenderer)
+
+    const fileId = Number(
+      db
+        .prepare(
+          "INSERT INTO DATA_TeminDosyasi (konu, dosya_acilis_tarihi, ihale_tipi) VALUES ('Yazılım ve Donanım', '2026-12-02', 'Doğrudan Temin')"
+        )
+        .run().lastInsertRowid
+    )
+    const itemId = Number(
+      db
+        .prepare(
+          "INSERT INTO DATA_TeminKalem (temin_dosya_id, sira_no, kalem_adi, miktar, birim, kdv_orani) VALUES (?, 1, 'SSD Disk', 4, 'Adet', 20)"
+        )
+        .run(fileId).lastInsertRowid
+    )
+
+    // 1. Create & invite Firm A over IPC
+    const createA = await client.createAndInviteFirm(fileId, {
+      unvan: 'Kuzey Teknoloji Ltd.',
+      vergi_no: '7778889990',
+      telefon: '0312 444 00 11',
+      email: 'kuzey@example.com'
+    })
+    expect(createA.success).toBe(true)
+    if (!createA.success || !createA.data.dossierFirm) return
+    const firmALinkId = createA.data.dossierFirm.temin_firma_id
+    const firmAPoolId = createA.data.poolFirm.id
+
+    // 2. Create Firm B in pool and invite via inviteFirms
+    const createB = await client.createAndInviteFirm(null, {
+      unvan: 'Güney Bilişim A.Ş.',
+      vergi_no: '1112223334'
+    })
+    expect(createB.success).toBe(true)
+    if (!createB.success) return
+
+    const inviteB = await client.inviteFirms(fileId, [createB.data.poolFirm.id])
+    expect(inviteB.success).toBe(true)
+    if (!inviteB.success) return
+    expect(inviteB.data.firms).toHaveLength(2)
+    const firmBLinkId = inviteB.data.added[0].temin_firma_id
+
+    // 3. Enter quotes for both firms via IPC
+    const qA = await client.enterQuote({
+      fileId,
+      itemId,
+      bidderId: firmALinkId,
+      unitPriceTL: '3200.00',
+      at: '2026-12-02'
+    })
+    const qB = await client.enterQuote({
+      fileId,
+      itemId,
+      bidderId: firmBLinkId,
+      unitPriceTL: '2950.00',
+      at: '2026-12-02'
+    })
+    expect(qA.success).toBe(true)
+    expect(qB.success).toBe(true)
+
+    // 4. Update Firm B prohibition status & document over IPC
+    const updB = await client.updateDossierFirm(fileId, firmBLinkId, {
+      yasaklilik_durumu: 'Temiz',
+      yasaklilik_belgesi: 'attachments/guney-ekap.pdf'
+    })
+    expect(updB.success).toBe(true)
+    if (!updB.success) return
+    expect(updB.data.yasaklilik_durumu).toBe('Temiz')
+    expect(updB.data.yasaklilik_belgesi).toBe('attachments/guney-ekap.pdf')
+    expect(updB.data.offer_count).toBe(1)
+
+    // 5. Remove Firm A -> Firm A's offer removed, Firm B's offer + Firm A pool record preserved
+    const remA = await client.removeDossierFirm(fileId, firmALinkId)
+    expect(remA.success).toBe(true)
+    if (!remA.success) return
+    expect(remA.data.deletedOfferCount).toBe(1)
+    expect(remA.data.firms).toHaveLength(1)
+    expect(remA.data.firms[0].temin_firma_id).toBe(firmBLinkId)
+    expect(remA.data.firms[0].offer_count).toBe(1)
+
+    const poolRes = await client.listPoolFirms()
+    expect(poolRes.success).toBe(true)
+    if (poolRes.success) {
+      expect(poolRes.data.some((p) => p.id === firmAPoolId)).toBe(true)
+    }
+
+    // Verify MainSqlExecutor recorded mutations & persisted workspace
+    expect(mutatedTables).toContain('TANIM_Firma')
+    expect(mutatedTables).toContain('DATA_TeminFirma')
+    expect(mutatedTables).toContain('DATA_TeminKalemTeklif')
+    expect(saveSpy).toHaveBeenCalled()
+  })
+
   it('returns serialized error envelope when file does not exist', async () => {
     const { ipcMain, ipcRenderer } = createMockIpcPair()
     registerProcurementIpc({ ipc: ipcMain, workspace })
@@ -207,7 +338,7 @@ describe('Main Composition Root & Procurement IPC Bridge', () => {
     registerProcurementIpc({ ipc: ipcMain, workspace })
     const client = createProcurementIpcClient(ipcRenderer)
 
-    const res = await client.getFile(1)
+    const res = await client.listPoolFirms()
     expect(res.success).toBe(false)
     if (!res.success) {
       expect(res.error.message).toContain('IPC Security')
