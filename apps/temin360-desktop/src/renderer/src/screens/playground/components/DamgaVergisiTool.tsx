@@ -1,22 +1,22 @@
-import React, { useState, useMemo } from 'react'
-import { Coins } from 'lucide-react'
-import { calculateDamgaVergisi } from '../../../utils/turkishCalculationUtils'
-import { formatTL as formatCurrency } from '@renderer/utils/formatters'
+import React, { useMemo, useState } from "react";
+import { Coins } from "lucide-react";
+import { calculateDamgaVergisi } from "../../../utils/turkishCalculationUtils";
+import { formatTL as formatCurrency } from "@renderer/utils/formatters";
 
 export function DamgaVergisiTool(): React.JSX.Element {
-  const [damgaMatrahInput, setDamgaMatrahInput] = useState<string>('250000')
-  const [incKararPulu, setIncKararPulu] = useState<boolean>(true)
-  const [incSozlesmeDamga, setIncSozlesmeDamga] = useState<boolean>(true)
-  const [incKikPayi, setIncKikPayi] = useState<boolean>(true)
+  const [damgaMatrahInput, setDamgaMatrahInput] = useState<string>("250000");
+  const [incKararPulu, setIncKararPulu] = useState<boolean>(true);
+  const [incSozlesmeDamga, setIncSozlesmeDamga] = useState<boolean>(true);
+  const [incKikPayi, setIncKikPayi] = useState<boolean>(true);
 
   const damgaSonuc = useMemo(() => {
-    const matrah = parseFloat(damgaMatrahInput.replace(',', '.')) || 0
+    const matrah = parseFloat(damgaMatrahInput.replace(",", ".")) || 0;
     return calculateDamgaVergisi(matrah, {
       includeKararPulu: incKararPulu,
       includeSozlesmeDamga: incSozlesmeDamga,
-      includeKikPayi: incKikPayi
-    })
-  }, [damgaMatrahInput, incKararPulu, incSozlesmeDamga, incKikPayi])
+      includeKikPayi: incKikPayi,
+    });
+  }, [damgaMatrahInput, incKararPulu, incSozlesmeDamga, incKikPayi]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -163,7 +163,9 @@ export function DamgaVergisiTool(): React.JSX.Element {
                 )}
                 {incKikPayi && (
                   <tr className="bg-slate-50/50 dark:bg-slate-800/30">
-                    <td className="p-3 text-slate-700 dark:text-slate-300">KİK Payı (‰ 0,5)</td>
+                    <td className="p-3 text-slate-700 dark:text-slate-300">
+                      KİK Payı (‰ 0,5)
+                    </td>
                     <td className="p-3 font-semibold text-red-600 dark:text-red-400 text-right">
                       - {formatCurrency(damgaSonuc.kikPayi)}
                     </td>
@@ -183,5 +185,5 @@ export function DamgaVergisiTool(): React.JSX.Element {
         </div>
       </div>
     </div>
-  )
+  );
 }

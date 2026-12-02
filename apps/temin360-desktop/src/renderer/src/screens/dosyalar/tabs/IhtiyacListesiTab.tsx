@@ -56,7 +56,9 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
   const state = useMalzemeListesi(targetDosyaId);
 
   const [relatedReports, setRelatedReports] = useState<RelatedReport[]>([]);
-  const [expandedReportIds, setExpandedReportIds] = useState<Set<number>>(new Set());
+  const [expandedReportIds, setExpandedReportIds] = useState<Set<number>>(
+    new Set(),
+  );
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [linkedRapor, setLinkedRapor] = useState<IhtiyacRaporu | null>(null);
   const [isCreatingRapor, setIsCreatingRapor] = useState(false);
@@ -80,8 +82,6 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
     );
     return null;
   };
-
-
 
   const handleCreateOrSyncIhtiyacRaporu = async (): Promise<void> => {
     const dId = await ensureDosyaId();
@@ -517,12 +517,15 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                                 onChange={() => handleToggleSelectRow(item.id)}
                                 className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                               />
-                              <span className="font-mono text-[10px] text-slate-400 w-3">{idx + 1}</span>
+                              <span className="font-mono text-[10px] text-slate-400 w-3">
+                                {idx + 1}
+                              </span>
                               {state.handleMoveItem && (
                                 <div className="flex flex-col -space-y-1">
                                   <button
                                     type="button"
-                                    onClick={() => state.handleMoveItem(idx, idx - 1)}
+                                    onClick={() =>
+                                      state.handleMoveItem(idx, idx - 1)}
                                     disabled={idx === 0}
                                     title="Yukarı Taşı"
                                     className="text-slate-400 hover:text-blue-600 disabled:opacity-20 cursor-pointer text-[9px]"
@@ -531,7 +534,8 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => state.handleMoveItem(idx, idx + 1)}
+                                    onClick={() =>
+                                      state.handleMoveItem(idx, idx + 1)}
                                     disabled={idx === state.items.length - 1}
                                     title="Aşağı Taşı"
                                     className="text-slate-400 hover:text-blue-600 disabled:opacity-20 cursor-pointer text-[9px]"
@@ -543,61 +547,70 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                             </div>
                           </td>
                           <td className="p-3">
-                            {isEditing ? (
-                              <div className="space-y-1.5 py-1">
-                                <div>
-                                  <label className="text-[10px] font-bold text-blue-600 uppercase block mb-0.5">
-                                    Malzeme Adı
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={state.editKalemAdi}
-                                    onChange={(e) => state.setEditKalemAdi(e.target.value)}
-                                    placeholder="Malzeme Adı"
-                                    className="w-full px-2 py-1 border border-blue-400 rounded-lg text-xs font-bold bg-white dark:bg-slate-900"
-                                    autoFocus
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">
-                                    Teknik Özellik / Açıklama
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={state.editAciklama}
-                                    onChange={(e) => state.setEditAciklama(e.target.value)}
-                                    placeholder="Özellik / Açıklama"
-                                    className="w-full px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-900"
-                                  />
-                                </div>
-                              </div>
-                            ) : (
-                              <>
-                                <MalzemeDosyalariPopover
-                                  malzeme={item}
-                                  currentDosyaId={targetDosyaId}
-                                  align="start"
-                                  trigger={
-                                    <button
-                                      type="button"
-                                      className="font-bold text-slate-850 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 text-left cursor-pointer hover:underline decoration-blue-400/70 underline-offset-2 transition-colors"
-                                      title="Bu kalemin hangi dosyalarda ve hangi kalemlerle birlikte geçtiğini gör"
-                                    >
-                                      {item.kalem_adi}
-                                    </button>
-                                  }
-                                />
-                                {item.aciklama ? (
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                                    <span className="font-semibold text-slate-400">Özellik:</span> {item.aciklama}
+                            {isEditing
+                              ? (
+                                <div className="space-y-1.5 py-1">
+                                  <div>
+                                    <label className="text-[10px] font-bold text-blue-600 uppercase block mb-0.5">
+                                      Malzeme Adı
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={state.editKalemAdi}
+                                      onChange={(e) =>
+                                        state.setEditKalemAdi(e.target.value)}
+                                      placeholder="Malzeme Adı"
+                                      className="w-full px-2 py-1 border border-blue-400 rounded-lg text-xs font-bold bg-white dark:bg-slate-900"
+                                      autoFocus
+                                    />
                                   </div>
-                                ) : (
-                                  <div className="text-[10px] text-slate-400/60 italic mt-0.5">
-                                    (Özellik girilmemiş)
+                                  <div>
+                                    <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">
+                                      Teknik Özellik / Açıklama
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={state.editAciklama}
+                                      onChange={(e) =>
+                                        state.setEditAciklama(e.target.value)}
+                                      placeholder="Özellik / Açıklama"
+                                      className="w-full px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-900"
+                                    />
                                   </div>
-                                )}
-                              </>
-                            )}
+                                </div>
+                              )
+                              : (
+                                <>
+                                  <MalzemeDosyalariPopover
+                                    malzeme={item}
+                                    currentDosyaId={targetDosyaId}
+                                    align="start"
+                                    trigger={
+                                      <button
+                                        type="button"
+                                        className="font-bold text-slate-850 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 text-left cursor-pointer hover:underline decoration-blue-400/70 underline-offset-2 transition-colors"
+                                        title="Bu kalemin hangi dosyalarda ve hangi kalemlerle birlikte geçtiğini gör"
+                                      >
+                                        {item.kalem_adi}
+                                      </button>
+                                    }
+                                  />
+                                  {item.aciklama
+                                    ? (
+                                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                        <span className="font-semibold text-slate-400">
+                                          Özellik:
+                                        </span>{" "}
+                                        {item.aciklama}
+                                      </div>
+                                    )
+                                    : (
+                                      <div className="text-[10px] text-slate-400/60 italic mt-0.5">
+                                        (Özellik girilmemiş)
+                                      </div>
+                                    )}
+                                </>
+                              )}
                           </td>
                           <td className="p-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                             {item.tasinir_kodu || item.okas_kodu || "-"}
@@ -809,151 +822,168 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
               : relatedReports.length > 0
               ? (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {relatedReports.map(({ rapor, matchedItems, companionItems }) => {
-                    const isReportExpanded = expandedReportIds.has(rapor.id);
-                    return (
-                    <div
-                      key={rapor.id}
-                      className="p-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                              {rapor.rapor_no}
-                            </span>
+                  {relatedReports.map(
+                    ({ rapor, matchedItems, companionItems }) => {
+                      const isReportExpanded = expandedReportIds.has(rapor.id);
+                      return (
+                        <div
+                          key={rapor.id}
+                          className="p-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                                  {rapor.rapor_no}
+                                </span>
 
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                              {rapor.durum === "onaylandi"
-                                ? "Onaylandı"
-                                : rapor.durum === "dosyaya_aktarildi"
-                                ? "Dosyaya Aktarıldı"
-                                : rapor.durum === "inceleniyor"
-                                ? "İnceleniyor"
-                                : rapor.durum === "iptal"
-                                ? "İptal"
-                                : "Taslak"}
-                            </span>
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                  {rapor.durum === "onaylandi"
+                                    ? "Onaylandı"
+                                    : rapor.durum === "dosyaya_aktarildi"
+                                    ? "Dosyaya Aktarıldı"
+                                    : rapor.durum === "inceleniyor"
+                                    ? "İnceleniyor"
+                                    : rapor.durum === "iptal"
+                                    ? "İptal"
+                                    : "Taslak"}
+                                </span>
+                              </div>
+
+                              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1.5">
+                                {rapor.baslik}
+                              </h4>
+
+                              <div className="flex items-center gap-3 mt-1.5 text-[10px] text-slate-500 flex-wrap">
+                                <span>
+                                  Tarih: {rapor.tarih || "-"}
+                                </span>
+
+                                {rapor.birim_adi && (
+                                  <span>
+                                    Birim: {rapor.birim_adi}
+                                  </span>
+                                )}
+
+                                <span>
+                                  {matchedItems.length} eşleşen kalem
+                                </span>
+
+                                {companionItems.length > 0 && (
+                                  <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                                    +{companionItems.length}{" "}
+                                    birlikte istenen kalem
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
-                          <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1.5">
-                            {rapor.baslik}
-                          </h4>
+                          <div className="mt-3 space-y-1.5">
+                            {matchedItems.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/70"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-[11px] font-semibold text-blue-800 dark:text-blue-200 truncate">
+                                    {item.kalem_adi}
+                                  </div>
 
-                          <div className="flex items-center gap-3 mt-1.5 text-[10px] text-slate-500 flex-wrap">
-                            <span>
-                              Tarih: {rapor.tarih || "-"}
-                            </span>
+                                  <div className="text-[10px] text-slate-500 mt-0.5">
+                                    {[item.tasinir_kodu, item.okas_kodu]
+                                      .filter(Boolean)
+                                      .join(" • ") || item.tipi}
+                                  </div>
+                                </div>
 
-                            {rapor.birim_adi && (
-                              <span>
-                                Birim: {rapor.birim_adi}
-                              </span>
-                            )}
+                                <div className="text-right shrink-0">
+                                  <div className="text-[11px] font-bold font-mono text-slate-700 dark:text-slate-300">
+                                    {item.miktar} {item.birim}
+                                  </div>
 
-                            <span>
-                              {matchedItems.length} eşleşen kalem
-                            </span>
+                                  {Number(item.tahmini_birim_fiyat) > 0 && (
+                                    <div className="text-[10px] text-slate-500">
+                                      Tahmini: {formatTRY(
+                                        Number(item.tahmini_birim_fiyat),
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
 
                             {companionItems.length > 0 && (
-                              <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
-                                +{companionItems.length} birlikte istenen kalem
-                              </span>
+                              <div className="pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setExpandedReportIds((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(rapor.id)) {
+                                        next.delete(rapor.id);
+                                      } else next.add(rapor.id);
+                                      return next;
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  <Layers size={12} />
+                                  <span>
+                                    Bu raporda birlikte geçen diğer kalemler
+                                    ({companionItems.length})
+                                  </span>
+                                  {isReportExpanded
+                                    ? <ChevronUp size={13} />
+                                    : <ChevronDown size={13} />}
+                                </button>
+
+                                {isReportExpanded && (
+                                  <div className="mt-1.5 space-y-1 pl-2 border-l-2 border-indigo-200 dark:border-indigo-800">
+                                    {companionItems.map((cItem) => (
+                                      <div
+                                        key={cItem.id}
+                                        className="flex items-center justify-between gap-3 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800"
+                                      >
+                                        <div className="min-w-0">
+                                          <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300 truncate">
+                                            {cItem.kalem_adi}
+                                          </div>
+                                          <div className="text-[10px] text-slate-400 mt-0.5">
+                                            {[
+                                              cItem.tasinir_kodu,
+                                              cItem.okas_kodu,
+                                            ]
+                                              .filter(Boolean)
+                                              .join(" • ") || cItem.tipi}
+                                          </div>
+                                        </div>
+                                        <div className="text-right shrink-0">
+                                          <div className="text-[11px] font-bold font-mono text-slate-600 dark:text-slate-300">
+                                            {cItem.miktar} {cItem.birim}
+                                          </div>
+                                          {Number(cItem.tahmini_birim_fiyat) >
+                                              0 && (
+                                            <div className="text-[10px] text-slate-500">
+                                              Tahmini: {formatTRY(
+                                                Number(
+                                                  cItem.tahmini_birim_fiyat,
+                                                ),
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             )}
                           </div>
                         </div>
-                      </div>
-
-                      <div className="mt-3 space-y-1.5">
-                        {matchedItems.map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/70"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-semibold text-blue-800 dark:text-blue-200 truncate">
-                                {item.kalem_adi}
-                              </div>
-
-                              <div className="text-[10px] text-slate-500 mt-0.5">
-                                {[item.tasinir_kodu, item.okas_kodu]
-                                  .filter(Boolean)
-                                  .join(" • ") || item.tipi}
-                              </div>
-                            </div>
-
-                            <div className="text-right shrink-0">
-                              <div className="text-[11px] font-bold font-mono text-slate-700 dark:text-slate-300">
-                                {item.miktar} {item.birim}
-                              </div>
-
-                              {Number(item.tahmini_birim_fiyat) > 0 && (
-                                <div className="text-[10px] text-slate-500">
-                                  Tahmini: {formatTRY(Number(item.tahmini_birim_fiyat))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-
-                        {companionItems.length > 0 && (
-                          <div className="pt-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setExpandedReportIds((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(rapor.id)) next.delete(rapor.id);
-                                  else next.add(rapor.id);
-                                  return next;
-                                });
-                              }}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 px-2 py-1 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Layers size={12} />
-                              <span>
-                                Bu raporda birlikte geçen diğer kalemler ({companionItems.length})
-                              </span>
-                              {isReportExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                            </button>
-
-                            {isReportExpanded && (
-                              <div className="mt-1.5 space-y-1 pl-2 border-l-2 border-indigo-200 dark:border-indigo-800">
-                                {companionItems.map((cItem) => (
-                                  <div
-                                    key={cItem.id}
-                                    className="flex items-center justify-between gap-3 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800"
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300 truncate">
-                                        {cItem.kalem_adi}
-                                      </div>
-                                      <div className="text-[10px] text-slate-400 mt-0.5">
-                                        {[cItem.tasinir_kodu, cItem.okas_kodu]
-                                          .filter(Boolean)
-                                          .join(" • ") || cItem.tipi}
-                                      </div>
-                                    </div>
-                                    <div className="text-right shrink-0">
-                                      <div className="text-[11px] font-bold font-mono text-slate-600 dark:text-slate-300">
-                                        {cItem.miktar} {cItem.birim}
-                                      </div>
-                                      {Number(cItem.tahmini_birim_fiyat) > 0 && (
-                                        <div className="text-[10px] text-slate-500">
-                                          Tahmini: {formatTRY(Number(cItem.tahmini_birim_fiyat))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                  })}
+                      );
+                    },
+                  )}
                 </div>
               )
               : (
