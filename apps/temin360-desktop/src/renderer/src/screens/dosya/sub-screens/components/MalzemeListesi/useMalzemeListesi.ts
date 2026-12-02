@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { emitAppEvent, useAppEventListener } from '../../../../../utils/appEvents'
+import { useSettingsStore } from '../../../../../store/settingsStore'
+import {
+  buildDossierDocumentStatuses,
+  describeEditedFields,
+  evaluateItemChangeImpact,
+  type DossierDocumentSnapshotStatus,
+  type ItemChangeImpactResult,
+  type RecentChangeNotice
+} from './utils/itemChangeGuard'
 
 export function isValidDosyaId(id: unknown): id is number {
   return typeof id === 'number' && !isNaN(id) && id > 0
@@ -57,6 +66,11 @@ export interface UseMalzemeListesiReturn {
   setIsExcelMode: React.Dispatch<React.SetStateAction<boolean>>
   hasSnapshots: boolean
   snapshotCount: number
+  snapshotDocuments: DossierDocumentSnapshotStatus[]
+  activeQuoteCount: number
+  recentChangeNotice: RecentChangeNotice | null
+  dismissChangeNotice: () => void
+  notifyAfterImpactedChange: (operationLabel: string, impact: ItemChangeImpactResult) => void
   handleMoveItem: (fromIndex: number, toIndex: number) => Promise<void>
   handleReorderItems: (newItems: any[]) => Promise<void>
   handleSyncItemFromLibrary: (item: any) => Promise<boolean>
@@ -139,6 +153,28 @@ export function useMalzemeListesi(
   const [isExcelMode, setIsExcelMode] = useState(false)
   const [hasSnapshots, setHasSnapshots] = useState(false)
   const [snapshotCount, setSnapshotCount] = useState(0)
+  const [snapshotDocuments, setSnapshotDocuments] = useState<DossierDocumentSnapshotStatus[]>(() =>
+    buildDossierDocumentStatuses([])
+  )
+  const [activeQuoteCount, setActiveQuoteCount] = useState(0)
+  const [recentChangeNotice, setRecentChangeNotice] = useState<RecentChangeNotice | null>(null)
+
+  const dismissChangeNotice = (): void => setRecentChangeNotice(null)
+
+  const notifyAfterImpactedChange = (
+    operationLabel: string,
+    impact: ItemChangeImpactResult
+  ): void => {
+    if (!impact.shouldWarn) return
+    setRecentChangeNotice({
+      operationLabel,
+      detail: impact.noticeSummary,
+      affectedDocuments: impact.affectedDocuments,
+      affectsQuotes: impact.affectsQuotes,
+      quoteCount: impact.quoteCount,
+      timestamp: Date.now()
+    })
+  }
 
   // Dosya türü değiştiğinde tipi ve birim varsayılanlarını güncelle
   useEffect(() => {
@@ -158,6 +194,9 @@ export function useMalzemeListesi(
       setItems([])
       setHasSnapshots(false)
       setSnapshotCount(0)
+      setSnapshotDocuments(buildDossierDocumentStatuses([]))
+      setActiveQuoteCount(0)
+      setRecentChangeNotice(null)
       setLoading(false)
       return
     }
@@ -165,27 +204,45 @@ export function useMalzemeListesi(
     const currentTargetId = activeDosyaId
     setLoading(true)
     try {
-      const resItems = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY COALESCE(sira_no, id) ASC, id ASC',
-        [currentTargetId]
-      )
-      const resUnits = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT ad FROM TANIM_OlcuBirimi WHERE aktif_mi = 1 ORDER BY ad ASC'
-      )
-      const resLib = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_Kalem WHERE aktif_mi = 1 ORDER BY kalem_adi ASC'
-      )
+      const [resItems, resUnits, resLib, resSnapRows, resQuotes] = await Promise.all([
+        (window as any).electron.ipcRenderer.invoke(
+          'db:query',
+          'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY COALESCE(sira_no, id) ASC, id ASC',
+          [currentTargetId]
+        ),
+        (window as any).electron.ipcRenderer.invoke(
+          'db:query',
+          'SELECT ad FROM TANIM_OlcuBirimi WHERE aktif_mi = 1 ORDER BY ad ASC'
+        ),
+        (window as any).electron.ipcRenderer.invoke(
+          'db:query',
+          'SELECT * FROM TANIM_Kalem WHERE aktif_mi = 1 ORDER BY kalem_adi ASC'
+        ),
+        (window as any).electron.ipcRenderer.invoke(
+          'db:query',
+          `SELECT
+             s.sablon_kodu,
+             s.updated_at,
+             s.created_at,
+             t.ad AS sablon_adi,
+             t.dosya_adi AS sablon_dosya_adi
+           FROM DATA_TeminBelgeSnapshot s
+           LEFT JOIN TANIM_Sablon t ON s.sablon_id = t.id
+           WHERE s.dosya_id = ? AND (s.is_deleted = 0 OR s.is_deleted IS NULL)
+           ORDER BY s.updated_at DESC, s.id DESC`,
+          [currentTargetId]
+        ),
+        (window as any).electron.ipcRenderer.invoke(
+          'db:query',
+          'SELECT COUNT(*) as cnt FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ? AND COALESCE(birim_fiyat, 0) > 0',
+          [currentTargetId]
+        )
+      ])
 
-      // Belge Snapshot Kontrolü (Resmî evrak oluşturulmuş/yazdırılmış mı?)
-      const resSnap = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT COUNT(*) as cnt FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-        [currentTargetId]
-      )
-      const snapCnt = Number(resSnap?.data?.[0]?.cnt || 0)
+      const rawSnapRows = resSnapRows?.success && Array.isArray(resSnapRows.data) ? resSnapRows.data : []
+      const builtDocs = buildDossierDocumentStatuses(rawSnapRows)
+      const snapCnt = rawSnapRows.length
+      const quoteCnt = Number(resQuotes?.data?.[0]?.cnt || 0)
 
       // Yarış durumu koruması: Asenkron sorgu tamamlandığında dosya değiştiyse önceki dosyanın verisiyle state'i ezme
       if (activeDosyaIdRef.current !== currentTargetId) {
@@ -194,6 +251,8 @@ export function useMalzemeListesi(
 
       setHasSnapshots(snapCnt > 0)
       setSnapshotCount(snapCnt)
+      setSnapshotDocuments(builtDocs)
+      setActiveQuoteCount(quoteCnt)
 
       if (resItems.success) setItems(resItems.data || [])
       if (resUnits.success) setUnits(resUnits.data || [])
@@ -204,6 +263,8 @@ export function useMalzemeListesi(
         setItems([])
         setHasSnapshots(false)
         setSnapshotCount(0)
+        setSnapshotDocuments(buildDossierDocumentStatuses([]))
+        setActiveQuoteCount(0)
       }
     } finally {
       if (activeDosyaIdRef.current === currentTargetId) {
@@ -214,16 +275,23 @@ export function useMalzemeListesi(
 
   useEffect(() => {
     activeDosyaIdRef.current = activeDosyaId
+    setRecentChangeNotice(null)
     if (!isValidDosyaId(activeDosyaId)) {
       setItems([])
+      setHasSnapshots(false)
+      setSnapshotCount(0)
+      setSnapshotDocuments(buildDossierDocumentStatuses([]))
+      setActiveQuoteCount(0)
       setLoading(false)
       return
     }
     loadData()
   }, [activeDosyaId])
 
-  useAppEventListener(['items:changed', 'dossier:updated'], (e) => {
-    if (isValidDosyaId(activeDosyaId) && e.payload?.dosyaId === activeDosyaId) {
+  useAppEventListener(['items:changed', 'dossier:updated', 'documents:changed', 'bids:changed'], (e) => {
+    if (!isValidDosyaId(activeDosyaId)) return
+    const eventDosyaId = e.payload?.dosyaId
+    if (eventDosyaId == null || eventDosyaId === activeDosyaId) {
       loadData()
     }
   })
@@ -348,7 +416,23 @@ export function useMalzemeListesi(
       alert('Hata: Kalem silmek için geçerli bir dosya seçilmiş olmalıdır.')
       return
     }
-    if (!confirm('Bu kalemi silmek istediğinize emin misiniz?')) return
+    const targetItem = items.find((it) => it.id === id)
+    const impact = evaluateItemChangeImpact({
+      operation: 'delete',
+      changeSummary: targetItem?.kalem_adi
+        ? `"${targetItem.kalem_adi}" kalemi silinecek`
+        : 'Seçili ihtiyaç kalemi silinecek',
+      snapshotDocuments,
+      activeQuoteCount,
+      settings: useSettingsStore.getState().itemChangeAlertSettings
+    })
+
+    if (impact.shouldWarn) {
+      if (!confirm(impact.confirmMessage)) return
+    } else if (!confirm('Bu kalemi silmek istediğinize emin misiniz?')) {
+      return
+    }
+
     try {
       // İlgili kalem silinirken tekliflerini de dosya bazlı temizle
       await (window as any).electron.ipcRenderer.invoke(
@@ -362,6 +446,7 @@ export function useMalzemeListesi(
         [id, activeDosyaId]
       )
       if (res.success) {
+        notifyAfterImpactedChange('Kalem Silme', impact)
         await loadData()
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
@@ -393,17 +478,35 @@ export function useMalzemeListesi(
     }
 
     const currentItem = items.find((it) => it.id === id)
-    if (
-      hasSnapshots &&
-      currentItem &&
-      currentItem.kalem_adi &&
-      currentItem.kalem_adi.trim().toLowerCase() !== trimmedName.toLowerCase()
-    ) {
-      const confirmed = confirm(
-        '⚠️ DİKKAT: Bu dosya için resmî evrak çıktısı / snapshot kaydı bulunmaktadır!\n\n' +
-          'Malzeme adını değiştirmeniz durumunda, daha önce alınan veya sistemde kayıtlı resmî evraklardaki malzeme adı ile güncel ihtiyaç listesi arasında isim farklılığı oluşabilir.\n\n' +
-          'Yine de devam etmek ve malzeme adını güncellemek istiyor musunuz?'
-      )
+    const editedFieldLabels = describeEditedFields(currentItem, {
+      kalem_adi: trimmedName,
+      aciklama: editAciklama.trim() || null,
+      miktar: editMiktar,
+      birim: editBirim,
+      kdv_orani: editKdv
+    })
+
+    const impact =
+      editedFieldLabels.length > 0
+        ? evaluateItemChangeImpact({
+            operation: 'edit',
+            changeSummary: editedFieldLabels.join(', '),
+            snapshotDocuments,
+            activeQuoteCount,
+            settings: useSettingsStore.getState().itemChangeAlertSettings
+          })
+        : {
+            shouldWarn: false,
+            severity: 'none' as const,
+            affectedDocuments: [],
+            affectsQuotes: false,
+            quoteCount: 0,
+            confirmMessage: '',
+            noticeSummary: ''
+          }
+
+    if (impact.shouldWarn) {
+      const confirmed = confirm(impact.confirmMessage)
       if (!confirmed) return
     }
 
@@ -415,6 +518,7 @@ export function useMalzemeListesi(
       )
       if (res.success) {
         setEditingId(null)
+        notifyAfterImpactedChange('Kalem Düzenleme', impact)
         await loadData()
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
@@ -475,14 +579,25 @@ export function useMalzemeListesi(
         return false
       }
 
-      const confirmed = confirm(
+      const impact = evaluateItemChangeImpact({
+        operation: 'catalog-sync',
+        changeSummary: `"${item.kalem_adi}" → "${targetLibItem.kalem_adi}" kütüphane verisi ile güncellenecek`,
+        snapshotDocuments,
+        activeQuoteCount,
+        settings: useSettingsStore.getState().itemChangeAlertSettings
+      })
+
+      const syncPrompt =
         `Kütüphaneden Senkronizasyon:\n\n` +
-          `Kütüphane Adı: ${targetLibItem.kalem_adi}\n` +
-          `Birim: ${targetLibItem.birim || item.birim}\n` +
-          `Taşınır Kodu: ${targetLibItem.tasinir_kodu || item.tasinir_kodu || '-'}\n` +
-          `OKAS: ${targetLibItem.okas_kodu || item.okas_kodu || '-'}\n\n` +
-          `Bu dosyadaki kalemi kütüphanedeki standart bilgilerle güncellemek istiyor musunuz?`
-      )
+        `Kütüphane Adı: ${targetLibItem.kalem_adi}\n` +
+        `Birim: ${targetLibItem.birim || item.birim}\n` +
+        `Taşınır Kodu: ${targetLibItem.tasinir_kodu || item.tasinir_kodu || '-'}\n` +
+        `OKAS: ${targetLibItem.okas_kodu || item.okas_kodu || '-'}\n\n` +
+        (impact.shouldWarn
+          ? `${impact.confirmMessage}`
+          : `Bu dosyadaki kalemi kütüphanedeki standart bilgilerle güncellemek istiyor musunuz?`)
+
+      const confirmed = confirm(syncPrompt)
       if (!confirmed) return false
 
       await (window as any).electron.ipcRenderer.invoke(
@@ -508,6 +623,7 @@ export function useMalzemeListesi(
         ]
       )
 
+      notifyAfterImpactedChange('Katalog Senkronizasyonu', impact)
       await loadData()
       emitAppEvent('items:changed', { dosyaId: activeDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
@@ -521,6 +637,44 @@ export function useMalzemeListesi(
   const handleSaveAllExcelRows = async (updatedRows: any[]): Promise<boolean> => {
     if (!isValidDosyaId(activeDosyaId)) return false
     try {
+      const changedCount = updatedRows.filter((row, idx) => {
+        const prev = items.find((it) => it.id === row.id)
+        if (!prev) return true
+        return (
+          Number(prev.sira_no ?? idx + 1) !== idx + 1 ||
+          String(prev.kalem_adi || '').trim() !== String(row.kalem_adi || '').trim() ||
+          String(prev.aciklama || '').trim() !== String(row.aciklama || '').trim() ||
+          Number(prev.miktar ?? 0) !== (Number(row.miktar) > 0 ? Number(row.miktar) : 1) ||
+          String(prev.birim || '') !== String(row.birim || 'Adet') ||
+          Number(prev.kdv_orani ?? 20) !== (row.kdv_orani !== undefined ? Number(row.kdv_orani) : 20) ||
+          String(prev.tasinir_kodu || '').trim() !== String(row.tasinir_kodu || '').trim() ||
+          String(prev.okas_kodu || '').trim() !== String(row.okas_kodu || '').trim()
+        )
+      }).length
+
+      const impact =
+        changedCount > 0
+          ? evaluateItemChangeImpact({
+              operation: 'excel-save',
+              changeSummary: `Hızlı tablo düzenlemesiyle ${changedCount} kalem güncellenecek`,
+              snapshotDocuments,
+              activeQuoteCount,
+              settings: useSettingsStore.getState().itemChangeAlertSettings
+            })
+          : {
+              shouldWarn: false,
+              severity: 'none' as const,
+              affectedDocuments: [],
+              affectsQuotes: false,
+              quoteCount: 0,
+              confirmMessage: '',
+              noticeSummary: ''
+            }
+
+      if (impact.shouldWarn && !confirm(impact.confirmMessage)) {
+        return false
+      }
+
       const queries = updatedRows.map((row, idx) => ({
         sql: `UPDATE DATA_TeminKalem SET 
           sira_no = ?, 
@@ -550,6 +704,7 @@ export function useMalzemeListesi(
       }))
       const res = await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
       if (res?.success) {
+        notifyAfterImpactedChange('Hızlı Tablo Düzenleme', impact)
         await loadData()
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
@@ -922,6 +1077,14 @@ export function useMalzemeListesi(
   // Seçilen güncellemeleri dosyadaki DATA_TeminKalem kayıtlarına uygula
   const handleApplyKatalogUpdates = async (selectedDiffs: any[]): Promise<void> => {
     if (!activeDosyaId || selectedDiffs.length === 0) return
+    const impact = evaluateItemChangeImpact({
+      operation: 'catalog-sync',
+      changeSummary: `${selectedDiffs.length} adet kalem katalog verisiyle güncellenecek`,
+      snapshotDocuments,
+      activeQuoteCount,
+      settings: useSettingsStore.getState().itemChangeAlertSettings
+    })
+    if (impact.shouldWarn && !confirm(impact.confirmMessage)) return
     try {
       for (const diff of selectedDiffs) {
         const yeni = diff.yeniKatalogVerisi
@@ -957,6 +1120,7 @@ export function useMalzemeListesi(
         )
       }
 
+      notifyAfterImpactedChange('Katalog Senkronizasyonu', impact)
       await loadData()
       emitAppEvent('items:changed', { dosyaId: activeDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
@@ -1027,6 +1191,11 @@ export function useMalzemeListesi(
     setIsExcelMode,
     hasSnapshots,
     snapshotCount,
+    snapshotDocuments,
+    activeQuoteCount,
+    recentChangeNotice,
+    dismissChangeNotice,
+    notifyAfterImpactedChange,
     handleMoveItem,
     handleReorderItems,
     handleSyncItemFromLibrary,

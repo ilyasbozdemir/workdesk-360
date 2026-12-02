@@ -145,6 +145,8 @@ export function BaseLuzumMuzekkeresiOnayEki(
                   unvan={talepEdenUnvan}
                   nameField="talepEdenPersonelAdi"
                   unvanField="talepEdenPersonelUnvan"
+                  placeholderName="Talep Eden / Hazırlayan"
+                  placeholderUnvan="Unvanı"
                   align="center"
                   marginTop={0}
                   marginBottom={0}

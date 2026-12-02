@@ -154,6 +154,10 @@ export function DocumentPreviewCanvas({
         null
       : null,
     olurYazisi: formData.olurYazisi !== false,
+    kurumIci:
+      (formData as any).kurumIci !== undefined
+        ? (formData as any).kurumIci !== false
+        : useSettingsStore.getState().defaultKurumIci,
     orientation,
   };
 

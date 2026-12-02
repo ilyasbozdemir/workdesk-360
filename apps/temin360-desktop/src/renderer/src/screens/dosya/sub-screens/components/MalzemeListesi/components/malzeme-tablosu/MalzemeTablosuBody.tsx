@@ -659,10 +659,11 @@ export function MalzemeTablosuBody({
                             trigger={
                               <button
                                 type="button"
-                                className="p-1.5 bg-slate-50 hover:bg-indigo-50 dark:bg-slate-950 dark:hover:bg-indigo-950/40 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 rounded-lg transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 flex items-center justify-center"
+                                className="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 rounded-lg text-[11px] font-bold transition-all cursor-pointer shadow-2xs hover:scale-[1.02] active:scale-95 whitespace-nowrap"
                                 title="Dosya Geçmişi & Birlikte Alınan Kalemler"
                               >
-                                <FolderOpen className="w-3.5 h-3.5" />
+                                <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+                                <span>Geçmiş</span>
                               </button>
                             }
                           />

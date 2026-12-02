@@ -142,19 +142,9 @@ export class DefaultDocumentResolver
           }
         }
 
-        // Genel Personel Fallback
-        if (!hazirlayanAdi) {
-          const fbRows = await queryExecutor(
-            "SELECT ad_soyad, unvan, telefon, eposta FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY ad_soyad ASC LIMIT 1",
-            [],
-          );
-          if (fbRows && fbRows[0]) {
-            hazirlayanAdi = fbRows[0].ad_soyad || "";
-            hazirlayanUnvan = fbRows[0].unvan || "";
-            hazirlayanTel = fbRows[0].telefon || "";
-            hazirlayanMail = fbRows[0].eposta || "";
-          }
-        }
+        // Rol İzolasyonu (Tebliğ 40666): Dosyada Hazırlayan/Talep Eden atanmamışsa
+        // TANIM_Personel'den rastgele ilk kişiyi (örn. Belediye Başkanı / Harcama Yetkilisi)
+        // otomatik çekme; boş bırak ki kullanıcı manuel veya personel seçiciden belirlesin.
       } catch {
         // Fallback error safely ignored
       }
@@ -194,29 +184,42 @@ export class DefaultDocumentResolver
       evrakSayisi: headerData.evrakSayisi || (baseData.evrakSayisi as string) ||
         "",
       sunulacakMakamAdi: (() => {
-        const hMakam = (headerData.sunulacakMakamAdi || headerData.sunulacakMakam)
-          ? String(headerData.sunulacakMakamAdi || headerData.sunulacakMakam).trim()
-          : '';
-        const bMakam = baseData.sunulacakMakamAdi ? String(baseData.sunulacakMakamAdi).trim() : '';
-        const kAdi = headerData.kurumAdi ? String(headerData.kurumAdi).trim() : '';
-        const sKurum = (headerData as any).sunulacakKurumAdi ? String((headerData as any).sunulacakKurumAdi).trim() : '';
+        const hMakam =
+          (headerData.sunulacakMakamAdi || headerData.sunulacakMakam)
+            ? String(headerData.sunulacakMakamAdi || headerData.sunulacakMakam)
+              .trim()
+            : "";
+        const bMakam = baseData.sunulacakMakamAdi
+          ? String(baseData.sunulacakMakamAdi).trim()
+          : "";
+        const kAdi = headerData.kurumAdi
+          ? String(headerData.kurumAdi).trim()
+          : "";
+        const sKurum = (headerData as any).sunulacakKurumAdi
+          ? String((headerData as any).sunulacakKurumAdi).trim()
+          : "";
 
         const isBareB = !bMakam ||
           bMakam === kAdi ||
           bMakam === sKurum ||
-          (kAdi && bMakam.toLocaleLowerCase('tr-TR') === kAdi.toLocaleLowerCase('tr-TR')) ||
-          (sKurum && bMakam.toLocaleLowerCase('tr-TR') === sKurum.toLocaleLowerCase('tr-TR')) ||
-          (hMakam && hMakam.toLocaleUpperCase('tr-TR').includes('MAKAM') &&
-            !bMakam.toLocaleUpperCase('tr-TR').includes('MAKAM') &&
-            !bMakam.toLocaleUpperCase('tr-TR').endsWith('NE') &&
-            !bMakam.toLocaleUpperCase('tr-TR').endsWith('NA'));
+          (kAdi &&
+            bMakam.toLocaleLowerCase("tr-TR") ===
+              kAdi.toLocaleLowerCase("tr-TR")) ||
+          (sKurum &&
+            bMakam.toLocaleLowerCase("tr-TR") ===
+              sKurum.toLocaleLowerCase("tr-TR")) ||
+          (hMakam && hMakam.toLocaleUpperCase("tr-TR").includes("MAKAM") &&
+            !bMakam.toLocaleUpperCase("tr-TR").includes("MAKAM") &&
+            !bMakam.toLocaleUpperCase("tr-TR").endsWith("NE") &&
+            !bMakam.toLocaleUpperCase("tr-TR").endsWith("NA"));
 
         if (hMakam && isBareB) {
           return hMakam;
         }
-        return bMakam || hMakam || (headerData.harcamaYetkilisiUnvan
-          ? `${headerData.harcamaYetkilisiUnvan.toUpperCase()}`
-          : "HARCAMA YETKİLİSİ MAKAMINA");
+        return bMakam || hMakam ||
+          (headerData.harcamaYetkilisiUnvan
+            ? `${headerData.harcamaYetkilisiUnvan.toUpperCase()}`
+            : "HARCAMA YETKİLİSİ MAKAMINA");
       })(),
       hazirlayanPersonelAdi: hazirlayanAdi,
       hazirlayanPersonelUnvan: hazirlayanUnvan,

@@ -395,7 +395,8 @@ export async function resolveTableArray(
     const item: Record<string, any> = {
       ...row,
       id: row.id,
-      siraNo: row.sira_no || idx + 1,
+      siraNo: idx + 1,
+      sira_no: idx + 1,
       kodu: row.poz_no || row.tasinir_kodu || row.hizmet_kodu || "",
       tasinirKodu: row.tasinir_kodu || "",
       pozNo: row.poz_no || "",
@@ -419,6 +420,7 @@ export async function resolveTableArray(
 
     if (rule.altEslestirme) {
       for (const [templateKey, dbColumn] of Object.entries(rule.altEslestirme)) {
+        if (templateKey === "siraNo" || templateKey === "sira_no") continue;
         item[templateKey] = row[dbColumn] ?? row[templateKey] ??
           item[templateKey] ?? "";
       }

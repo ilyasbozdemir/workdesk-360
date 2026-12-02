@@ -136,7 +136,9 @@ export const DocumentTable = React.forwardRef<
                     >
                       {activeColumns.map((col) => {
                         const colKey = String(col.key);
-                        const value = resolveRowCellValue(row, colKey, rowNum);
+                        const value = resolveRowCellValue(row, colKey, rowNum, {
+                          autoIndex: col.autoIndex,
+                        });
 
                         let rendered = col.render
                           ? col.render(value, row, rowIdx)

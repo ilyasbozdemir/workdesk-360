@@ -898,7 +898,13 @@ export function DocumentPreviewSidebar({
               <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg">
                 <button
                   type="button"
-                  onClick={() => setFormData((prev: any) => ({ ...prev, kurumIci: true }))}
+                  onClick={() =>
+                    setFormData((prev: any) => ({
+                      ...prev,
+                      kurumIci: true,
+                      _kurumIciManualOverride: true
+                    }))
+                  }
                   className={`px-2 py-1.5 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                     (formData as any).kurumIci !== false
                       ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-2xs'
@@ -910,7 +916,13 @@ export function DocumentPreviewSidebar({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFormData((prev: any) => ({ ...prev, kurumIci: false }))}
+                  onClick={() =>
+                    setFormData((prev: any) => ({
+                      ...prev,
+                      kurumIci: false,
+                      _kurumIciManualOverride: true
+                    }))
+                  }
                   className={`px-2 py-1.5 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                     (formData as any).kurumIci === false
                       ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs'
@@ -921,11 +933,24 @@ export function DocumentPreviewSidebar({
                   <span>🌐 Kurum Dışı</span>
                 </button>
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-                {(formData as any).kurumIci !== false
-                  ? 'Kurum içi evrak: İletişim alt bilgisi basılmaz.'
-                  : 'Kurum dışı evrak: Sayfa altında resmi iletişim alt bilgisi basılır.'}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
+                  {(formData as any).kurumIci !== false
+                    ? 'Kurum içi evrak: İletişim alt bilgisi basılmaz.'
+                    : 'Kurum dışı evrak: Sayfa altında resmi iletişim alt bilgisi basılır.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const currentVal = (formData as any).kurumIci !== false
+                    void useSettingsStore.getState().setDefaultKurumIci(currentVal)
+                  }}
+                  className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 cursor-pointer"
+                  title="Mevcut seçimi tüm yeni belgeler için varsayılan yap"
+                >
+                  Varsayılan Yap
+                </button>
+              </div>
             </div>
           </div>
 

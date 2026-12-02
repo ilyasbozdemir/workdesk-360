@@ -59,6 +59,10 @@ export function MalzemeTablosu({
     setIsExcelMode,
     hasSnapshots,
     snapshotCount,
+    snapshotDocuments,
+    activeQuoteCount,
+    recentChangeNotice,
+    dismissChangeNotice,
     handleMoveItem,
     handleReorderItems,
     handleSyncItemFromLibrary,
@@ -169,6 +173,10 @@ export function MalzemeTablosu({
         setIsExcelMode={setIsExcelMode}
         hasSnapshots={hasSnapshots}
         snapshotCount={snapshotCount}
+        snapshotDocuments={snapshotDocuments}
+        activeQuoteCount={activeQuoteCount}
+        recentChangeNotice={recentChangeNotice}
+        onDismissChangeNotice={dismissChangeNotice}
       />
 
       {/* 1. Aşama Süreç & Ekler Rehberi (Mevzuat & Deneyim Notu) */}

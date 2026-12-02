@@ -134,7 +134,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
                 [
                     data.procurementNumber ?? null,
                     data.documentNumber ?? null,
-                    data.subject,
+                    data.subject?.trim() || "Doğrudan Temin Alımı",
                     data.procurementType,
                     data.status ?? ProcurementFileStatus.Draft,
                     data.budgetYear ?? new Date().getFullYear(),

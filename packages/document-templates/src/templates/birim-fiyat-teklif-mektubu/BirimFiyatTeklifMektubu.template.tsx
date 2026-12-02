@@ -501,7 +501,7 @@ export function BirimFiyatTeklifMektubu({
                       textAlign: "center",
                     }}
                   >
-                    {item.siraNo || rowNum}
+                    {rowNum}
                   </td>
                   <td
                     style={{

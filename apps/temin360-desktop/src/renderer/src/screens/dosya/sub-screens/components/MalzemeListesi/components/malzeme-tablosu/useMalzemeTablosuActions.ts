@@ -5,7 +5,10 @@ import { KalemDiffItem } from '../KatalogSenkronizasyonModal'
 import { findSablonByAlias } from '../../../../DosyaAsamalari/constants/sablonAliases'
 import { exportDogrudanTeminMasterExcel } from '../../../../../../../services/excelExportService'
 import { useGlobalDocumentPreviewStore } from '../../../../../../../store/globalDocumentPreviewStore'
+import { useSettingsStore } from '../../../../../../../store/settingsStore'
+import { emitAppEvent } from '../../../../../../../utils/appEvents'
 import { seedDossierCommission } from '../../../../../../../services/commission/commissionSeedService'
+import { evaluateItemChangeImpact } from '../../utils/itemChangeGuard'
 
 interface UseMalzemeTablosuActionsProps {
   state: any
@@ -67,7 +70,19 @@ export function useMalzemeTablosuActions({
       alert('Lütfen silinecek ihtiyaç kalemlerini seçin.')
       return
     }
-    if (!confirm(`Seçilen ${ids.length} kalemi silmek istediğinize emin misiniz?`)) return
+    const impact = evaluateItemChangeImpact({
+      operation: 'bulk-delete',
+      changeSummary: `Seçilen ${ids.length} ihtiyaç kalemi toplu olarak silinecek`,
+      snapshotDocuments: state.snapshotDocuments || [],
+      activeQuoteCount: state.activeQuoteCount || 0,
+      settings: useSettingsStore.getState().itemChangeAlertSettings
+    })
+
+    if (impact.shouldWarn) {
+      if (!confirm(impact.confirmMessage)) return
+    } else if (!confirm(`Seçilen ${ids.length} kalemi silmek istediğinize emin misiniz?`)) {
+      return
+    }
 
     try {
       for (const id of ids) {
@@ -86,7 +101,12 @@ export function useMalzemeTablosuActions({
         )
       }
       setSelectedIds(new Set())
-      if (loadData) loadData()
+      state.notifyAfterImpactedChange?.('Toplu Kalem Silme', impact)
+      if (loadData) await loadData()
+      if (activeDosyaId) {
+        emitAppEvent('items:changed', { dosyaId: activeDosyaId })
+        emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+      }
     } catch (err: any) {
       alert('Silme işleminde hata oluştu: ' + err.message)
     }

@@ -712,10 +712,11 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                                     trigger={
                                       <button
                                         type="button"
-                                        className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors cursor-pointer"
+                                        className="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
                                         title="Dosya Geçmişi & Birlikte Alınan Kalemler"
                                       >
-                                        <FolderOpen size={14} />
+                                        <FolderOpen size={13} className="shrink-0" />
+                                        <span>Geçmiş</span>
                                       </button>
                                     }
                                   />

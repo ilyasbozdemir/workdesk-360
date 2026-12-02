@@ -216,9 +216,17 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             const Component = routeComponents[cleanPath];
             if (!Component) return null;
 
+            const isDossierScopedTab =
+              cleanPath === "/dosya" ||
+              cleanPath.startsWith("/dosya/") ||
+              cleanPath.startsWith("/rota-yonetimi");
+            const tabKey = isDossierScopedTab
+              ? `${tab.path}::dosya_${activeDosyaId ?? "none"}`
+              : tab.path;
+
             return (
               <div
-                key={tab.path}
+                key={tabKey}
                 style={{ display: isActive ? "block" : "none" }}
                 aria-hidden={!isActive ? "true" : undefined}
                 className={cleanPath === APP_ROUTES.BELGE_ONIZLEME

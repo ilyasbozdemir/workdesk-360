@@ -439,7 +439,7 @@ export const YaklasikMaliyetCetveli: React.FC<Props> = ({
         <tbody>
           {items.map((kalem, idx) => {
             const actualIdx = startIndex + idx;
-            const rowNum = kalem.siraNo ?? actualIdx + 1;
+            const rowNum = actualIdx + 1;
             return (
               <React.Fragment key={actualIdx}>
                 <tr>

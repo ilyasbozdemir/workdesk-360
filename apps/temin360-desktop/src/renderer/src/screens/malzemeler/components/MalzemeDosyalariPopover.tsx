@@ -383,172 +383,211 @@ export function MalzemeDosyalariPopover({
       <PopoverContent
         align={align}
         side={side}
-        sideOffset={6}
-        className="w-[500px] max-w-[95vw] p-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl z-[100] overflow-hidden text-slate-800 dark:text-slate-100 animate-in fade-in zoom-in-95 duration-150"
+        sideOffset={8}
+        className="w-[640px] max-w-[96vw] p-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10 z-[100] overflow-hidden text-slate-800 dark:text-slate-100 animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-3.5 bg-slate-50 dark:bg-slate-950/90 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-              <span className="text-[10px] font-mono font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 flex items-center gap-1">
-                <Package size={11} />
-                <span>Dosya Geçmişi &amp; Birlikte Alınanlar</span>
-              </span>
-              {tasinirKodu && (
-                <span className="text-[10px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-200/50">
-                  T: {tasinirKodu}
+        <div className="px-4 py-3.5 bg-gradient-to-r from-slate-50 via-blue-50/40 to-indigo-50/50 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
+                <span className="text-[11px] font-bold bg-indigo-600 text-white dark:bg-indigo-500 px-2 py-0.5 rounded-md shadow-2xs flex items-center gap-1.5">
+                  <Package size={12} />
+                  <span>Dosya Geçmişi &amp; Birlikte Alınanlar</span>
                 </span>
-              )}
-              {pozNo && (
-                <span className="text-[10px] font-mono font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded border border-amber-200/50">
-                  Poz: {pozNo}
-                </span>
-              )}
+                {tasinirKodu && (
+                  <span className="text-[11px] font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
+                    Taşınır: {tasinirKodu}
+                  </span>
+                )}
+                {pozNo && (
+                  <span className="text-[11px] font-mono font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800">
+                    Poz: {pozNo}
+                  </span>
+                )}
+              </div>
+              <h4
+                className="text-sm font-extrabold text-slate-900 dark:text-white line-clamp-2 leading-snug"
+                title={kalemAdi}
+              >
+                {kalemAdi || 'İhtiyaç Kalemi'}
+              </h4>
             </div>
-            <h4
-              className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-snug"
-              title={kalemAdi}
+
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 p-1.5 rounded-lg hover:bg-white/80 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-all cursor-pointer shrink-0"
+              title="Kapat"
             >
-              {kalemAdi || 'İhtiyaç Kalemi'}
-            </h4>
+              <X size={15} />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-          >
-            <X size={14} />
-          </button>
+          {/* Özet Metrik Şeridi */}
+          {!isLoading && dosyalar.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 mt-3">
+              <div className="px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Geçtiği Dosya
+                </span>
+                <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400">
+                  {dosyalar.length} adet
+                </span>
+              </div>
+              <div className="px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Birlikte Kalem
+                </span>
+                <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+                  {coOccurringSummary.length} kalem
+                </span>
+              </div>
+              <div className="px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {avgPrice > 0 ? 'Ort. Fiyat' : 'Top. Miktar'}
+                </span>
+                <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
+                  {avgPrice > 0
+                    ? `₺${formatMoney(avgPrice)}`
+                    : `${totalMiktar} ${malzeme.birim || 'Adet'}`}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Tab Butonları */}
-        <div className="flex border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 px-3 pt-2 gap-3 text-xs overflow-x-auto">
+        {/* Sekme Çubuğu (Segmented Pill Tabs) */}
+        <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center gap-1.5 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('dosyalar')}
             className={cn(
-              'pb-2 px-1 font-bold flex items-center gap-1.5 transition-all relative cursor-pointer text-xs whitespace-nowrap',
+              'px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer text-xs whitespace-nowrap',
               activeTab === 'dosyalar'
-                ? 'text-blue-600 dark:text-blue-400'
-                : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
             )}
           >
             <FolderOpen size={13} />
-            <span>Dosyalar</span>
+            <span>Dosya Geçmişi</span>
             <span
               className={cn(
-                'text-[10px] px-1.5 py-0.2 rounded-full font-extrabold',
-                dosyalar.length > 0
-                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold leading-none',
+                activeTab === 'dosyalar'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300'
               )}
             >
               {dosyalar.length}
             </span>
-            {activeTab === 'dosyalar' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400 rounded-t-full" />
-            )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('birlikte')}
             className={cn(
-              'pb-2 px-1 font-bold flex items-center gap-1.5 transition-all relative cursor-pointer text-xs whitespace-nowrap',
+              'px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer text-xs whitespace-nowrap',
               activeTab === 'birlikte'
-                ? 'text-indigo-600 dark:text-indigo-400'
-                : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
             )}
           >
             <Layers size={13} />
             <span>Birlikte Alınanlar</span>
             <span
               className={cn(
-                'text-[10px] px-1.5 py-0.2 rounded-full font-extrabold',
-                coOccurringSummary.length > 0
-                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold leading-none',
+                activeTab === 'birlikte'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300'
               )}
             >
               {coOccurringSummary.length}
             </span>
-            {activeTab === 'birlikte' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-t-full" />
-            )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('istatistik')}
             className={cn(
-              'pb-2 px-1 font-bold flex items-center gap-1.5 transition-all relative cursor-pointer text-xs whitespace-nowrap',
+              'px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer text-xs whitespace-nowrap',
               activeTab === 'istatistik'
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
             )}
           >
             <TrendingUp size={13} />
-            <span>Fiyat Özeti</span>
-            {activeTab === 'istatistik' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-t-full" />
-            )}
+            <span>Fiyat &amp; Özet</span>
           </button>
         </div>
 
         {/* Hızlı Arama */}
         {(activeTab === 'dosyalar' || activeTab === 'birlikte') && dosyalar.length > 0 && (
-          <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 placeholder={
                   activeTab === 'dosyalar'
-                    ? 'Dosya no, konu, birim veya birlikte geçen kalem ara...'
-                    : 'Birlikte alınan kalem veya dosya ara...'
+                    ? 'Dosya no, konu, birim, yüklenici veya birlikte alınan kalem ara...'
+                    : 'Birlikte alınan kalem adı, taşınır kodu veya dosya no ara...'
                 }
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
-                className="w-full pl-8 pr-3 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full pl-9 pr-8 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 transition-all"
               />
+              {searchFilter && (
+                <button
+                  type="button"
+                  onClick={() => setSearchFilter('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  title="Aramayı temizle"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
           </div>
         )}
 
         {/* İçerik Alanı */}
-        <div className="max-h-[380px] overflow-y-auto custom-scrollbar p-3 space-y-2.5">
+        <div className="max-h-[480px] overflow-y-auto custom-scrollbar p-3.5 space-y-3 bg-slate-50/40 dark:bg-slate-950/30">
           {isLoading ? (
-            <div className="py-10 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-2">
-              <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-              <span>Doğrudan temin dosyaları ve kalem ilişkileri taranıyor...</span>
+            <div className="py-12 text-center text-xs text-slate-500 flex flex-col items-center justify-center gap-2.5">
+              <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+              <span className="font-medium">
+                Doğrudan temin dosyaları ve kalem ilişkileri taranıyor...
+              </span>
             </div>
           ) : activeTab === 'dosyalar' ? (
             dosyalar.length === 0 ? (
-              <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-center">
+              <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-center">
                 <FolderOpen
-                  size={28}
-                  className="mx-auto text-slate-300 dark:text-slate-600 mb-1.5"
+                  size={32}
+                  className="mx-auto text-slate-300 dark:text-slate-600 mb-2"
                 />
                 <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   Bu malzeme henüz hiçbir doğrudan temin dosyasında kullanılmamış.
                 </p>
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[11px] text-slate-400 mt-1">
                   Yeni bir satın alma dosyası açtığınızda bu kalemi kütüphaneden seçerek doğrudan
                   ekleyebilirsiniz.
                 </p>
               </div>
             ) : filteredDosyalar.length === 0 ? (
-              <div className="p-4 text-center text-xs text-slate-400">
+              <div className="p-6 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800">
                 Aramanızla eşleşen doğrudan temin dosyası bulunamadı.
               </div>
             ) : (
               filteredDosyalar.map((d) => {
                 const dossierItems = dosyaKalemMap.get(d.dosya_id) || []
-                const companionCount = dossierItems.filter(
+                const companionItems = dossierItems.filter(
                   (it) => !isTargetItem(it, d.temin_kalem_id)
-                ).length
+                )
+                const companionCount = companionItems.length
                 const isExpanded = expandedDosyaIds.has(d.dosya_id)
                 const isCurrent = currentDosyaId != null && d.dosya_id === currentDosyaId
 
@@ -556,100 +595,136 @@ export function MalzemeDosyalariPopover({
                   <div
                     key={d.dosya_id}
                     className={cn(
-                      'p-3 bg-white dark:bg-slate-950/40 border rounded-xl transition-all',
+                      'p-3.5 bg-white dark:bg-slate-900 border rounded-xl shadow-2xs transition-all',
                       isCurrent
-                        ? 'border-blue-300 dark:border-blue-700 bg-blue-50/20 dark:bg-blue-950/15'
-                        : 'border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700'
+                        ? 'border-blue-400 dark:border-blue-600 ring-1 ring-blue-500/20'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700'
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-1.5">
+                    <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800">
+                        <span className="font-mono font-extrabold text-[11px] px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                           {d.temin_no || `DT-${d.dosya_id}`}
                         </span>
                         {isCurrent && (
-                          <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
                             Aktif Dosya
                           </span>
                         )}
                         {d.tur && (
-                          <span className="text-[9px] uppercase font-bold text-slate-500 dark:text-slate-400 px-1 py-0.2 rounded border border-slate-200 dark:border-slate-800">
+                          <span className="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md">
                             {d.tur}
                           </span>
                         )}
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
-                          {d.harcama_birimi}
-                        </span>
+                        {(d.temin_tarihi || d.dosya_acilis_tarihi) && (
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                            · {d.temin_tarihi || d.dosya_acilis_tarihi}
+                          </span>
+                        )}
                       </div>
 
                       <button
                         type="button"
                         onClick={(e) => handleOpenDosya(e, d.dosya_id)}
-                        className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 px-2 py-0.5 rounded-md border border-blue-200/70 dark:border-blue-800/70 flex items-center gap-0.5 cursor-pointer shrink-0 transition-colors"
+                        className="text-[11px] font-bold text-white bg-blue-600 hover:bg-blue-700 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs transition-colors"
                         title="Bu doğrudan temin dosyasını aç"
                       >
                         <span>Dosyayı Aç</span>
-                        <ChevronRight size={11} />
+                        <ChevronRight size={12} />
                       </button>
                     </div>
 
                     <h5
                       onClick={(e) => toggleDosyaExpand(e, d.dosya_id)}
-                      className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2 hover:text-blue-600 dark:hover:text-blue-400 transition-colors mb-2 cursor-pointer"
+                      className="text-[13px] font-bold text-slate-900 dark:text-slate-100 leading-snug hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors mb-1 cursor-pointer"
                     >
                       {d.konu}
                     </h5>
+                    {d.harcama_birimi && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5 truncate">
+                        Birim: {d.harcama_birimi}
+                      </div>
+                    )}
 
-                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 dark:bg-slate-900/60 p-2 rounded-lg border border-slate-100 dark:border-slate-800/60">
+                    <div className="grid grid-cols-2 gap-2.5 text-xs bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
                       <div>
-                        <span className="text-[10px] text-slate-400 block">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 block">
                           Talep Edilen Miktar
                         </span>
-                        <span className="font-bold text-slate-700 dark:text-slate-200">
+                        <span className="font-extrabold text-slate-800 dark:text-slate-100">
                           {d.miktar} {d.birim || 'Adet'}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 block">Birim Fiyat</span>
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 block">
+                          Birim Fiyat
+                        </span>
+                        <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
                           {d.birim_fiyat ? `₺${formatMoney(d.birim_fiyat)}` : 'Belirlenmedi'}
                         </span>
                       </div>
                     </div>
 
                     {d.kazanan_firma_unvan && (
-                      <div className="mt-2 flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 rounded-md border border-amber-200/50">
-                        <Trophy size={11} className="text-amber-600 shrink-0" />
-                        <span className="truncate font-semibold">
+                      <div className="mt-2 flex items-center gap-2 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 rounded-lg border border-amber-200/70 dark:border-amber-800/60">
+                        <Trophy size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span className="truncate font-bold">
                           Yüklenici: {d.kazanan_firma_unvan}
                         </span>
                       </div>
                     )}
 
-                    {/* Dosyadaki Tüm Kalemler (Birlikte Alınanlar) Açılır Detay Çubuğu */}
-                    <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                    {/* Birlikte Alınan Kalemler Hızlı Önizleme + Açılır Detay */}
+                    <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                      {!isExpanded && companionItems.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap mb-2">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase">
+                            Birlikte:
+                          </span>
+                          {companionItems.slice(0, 3).map((ci, cIdx) => (
+                            <span
+                              key={`${d.dosya_id}_preview_${ci.temin_kalem_id}_${cIdx}`}
+                              className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 truncate max-w-[190px]"
+                              title={ci.kalem_adi}
+                            >
+                              {ci.kalem_adi}
+                            </span>
+                          ))}
+                          {companionItems.length > 3 && (
+                            <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                              +{companionItems.length - 3} kalem daha
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       <button
                         type="button"
                         onClick={(e) => toggleDosyaExpand(e, d.dosya_id)}
-                        className="w-full flex items-center justify-between text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                        className={cn(
+                          'w-full flex items-center justify-between text-xs font-bold px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer',
+                          isExpanded
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                            : 'bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/70 hover:bg-indigo-100/80 dark:hover:bg-indigo-950/60'
+                        )}
                       >
                         <span className="flex items-center gap-1.5">
-                          <Layers size={12} />
+                          <Layers size={13} />
                           <span>
                             {isLoadingCompanions
                               ? 'Dosya kalemleri yükleniyor...'
                               : companionCount > 0
-                                ? `Bu dosyada birlikte alınan ${companionCount} kalem daha var (Toplam ${dossierItems.length})`
+                                ? `Bu dosyada birlikte alınan ${companionCount} kalem daha (Toplam ${dossierItems.length} kalem)`
                                 : `Bu dosyadaki kalem detayı (${dossierItems.length || 1} kalem)`}
                           </span>
                         </span>
-                        {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                       </button>
 
                       {isExpanded && (
-                        <div className="mt-2 space-y-1.5 pl-1">
+                        <div className="mt-2.5 space-y-1.5">
                           {dossierItems.length === 0 ? (
-                            <div className="text-[10px] text-slate-400 italic px-2 py-1">
+                            <div className="text-xs text-slate-400 italic px-2.5 py-1.5">
                               Bu dosya için ek kalem kaydı bulunamadı.
                             </div>
                           ) : (
@@ -659,47 +734,47 @@ export function MalzemeDosyalariPopover({
                                 <div
                                   key={`${d.dosya_id}_${cItem.temin_kalem_id}_${idx}`}
                                   className={cn(
-                                    'px-2.5 py-1.5 rounded-lg border text-[11px] flex items-start justify-between gap-2',
+                                    'px-3 py-2 rounded-xl border text-xs flex items-start justify-between gap-2.5',
                                     isCurrentMaterial
-                                      ? 'bg-blue-50/80 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800'
-                                      : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-150 dark:border-slate-800'
+                                      ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-300 dark:border-blue-700'
+                                      : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800'
                                   )}
                                 >
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-[10px] font-mono text-slate-400 font-bold">
+                                      <span className="text-[11px] font-mono text-slate-400 font-bold">
                                         {idx + 1}.
                                       </span>
                                       <span
                                         className={cn(
-                                          'font-bold truncate',
+                                          'font-bold leading-snug',
                                           isCurrentMaterial
-                                            ? 'text-blue-700 dark:text-blue-300'
-                                            : 'text-slate-700 dark:text-slate-200'
+                                            ? 'text-blue-800 dark:text-blue-200'
+                                            : 'text-slate-800 dark:text-slate-100'
                                         )}
                                         title={cItem.kalem_adi}
                                       >
                                         {cItem.kalem_adi}
                                       </span>
                                       {isCurrentMaterial && (
-                                        <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-blue-600 text-white">
+                                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-600 text-white leading-none">
                                           Bu Kalem
                                         </span>
                                       )}
                                     </div>
                                     {cItem.aciklama && (
-                                      <div className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5 pl-4">
+                                      <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 pl-4">
                                         {cItem.aciklama}
                                       </div>
                                     )}
                                   </div>
 
                                   <div className="text-right shrink-0">
-                                    <div className="text-[10px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                    <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
                                       {cItem.miktar} {cItem.birim || 'Adet'}
                                     </div>
                                     {Number(cItem.birim_fiyat) > 0 && (
-                                      <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                                      <div className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                                         ₺{formatMoney(cItem.birim_fiyat)}
                                       </div>
                                     )}
@@ -718,67 +793,68 @@ export function MalzemeDosyalariPopover({
           ) : activeTab === 'birlikte' ? (
             /* Birlikte Alınan Kalemler Özeti Sekmesi */
             isLoadingCompanions ? (
-              <div className="py-10 text-center text-xs text-slate-400">
+              <div className="py-12 text-center text-xs text-slate-500">
                 Birlikte alınan kalemler analiz ediliyor...
               </div>
             ) : coOccurringSummary.length === 0 ? (
-              <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-center">
-                <Layers size={26} className="mx-auto text-slate-300 dark:text-slate-600 mb-1.5" />
+              <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-center">
+                <Layers size={30} className="mx-auto text-slate-300 dark:text-slate-600 mb-2" />
                 <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   Bu kalemle aynı dosyada yer alan başka bir kalem bulunamadı.
                 </p>
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[11px] text-slate-400 mt-1">
                   Bu malzeme yalnızca tek kalemli dosyalarda yer almış veya henüz dosyalara
                   eklenmemiş.
                 </p>
               </div>
             ) : filteredCoOccurring.length === 0 ? (
-              <div className="p-4 text-center text-xs text-slate-400">
+              <div className="p-6 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800">
                 Aramanızla eşleşen birlikte alınan kalem bulunamadı.
               </div>
             ) : (
               filteredCoOccurring.map((item) => (
                 <div
                   key={item.key}
-                  className="p-2.5 bg-white dark:bg-slate-950/40 border border-slate-200/80 dark:border-slate-800 rounded-xl space-y-1.5"
+                  className="p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl shadow-2xs space-y-2 transition-all"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                      <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100 leading-snug">
                         {item.kalem_adi}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-400">
-                        <span>Birim: {item.birim}</span>
+                      <div className="flex items-center gap-2.5 mt-1 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap">
+                        <span className="font-medium">Birim: {item.birim}</span>
                         {item.tasinir_kodu && (
-                          <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                          <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
                             T: {item.tasinir_kodu}
                           </span>
                         )}
                         {item.avgPrice > 0 && (
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
                             Ort. ₺{formatMoney(item.avgPrice)}
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 shrink-0">
+                    <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shrink-0">
                       {item.count} dosyada birlikte
                     </span>
                   </div>
 
                   {/* Ortak Dosya Kısayol Çipleri */}
-                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                  <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
                     {item.dosyalar.map((dos) => (
                       <button
                         key={dos.dosya_id}
                         type="button"
                         onClick={(e) => handleOpenDosya(e, dos.dosya_id)}
                         title={`${dos.temin_no} — ${dos.konu} (Açmak için tıklayın)`}
-                        className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/60 dark:hover:text-blue-300 border border-slate-200/70 dark:border-slate-700 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 border border-slate-200 dark:border-slate-700 hover:border-blue-600 transition-colors cursor-pointer max-w-[260px]"
                       >
-                        <FolderOpen size={10} />
-                        <span>{dos.temin_no}</span>
+                        <FolderOpen size={11} className="shrink-0" />
+                        <span className="font-mono font-bold shrink-0">{dos.temin_no}</span>
+                        <span className="truncate opacity-80">{dos.konu}</span>
                       </button>
                     ))}
                   </div>

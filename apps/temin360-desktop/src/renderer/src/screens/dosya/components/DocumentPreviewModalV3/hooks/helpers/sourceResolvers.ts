@@ -9,6 +9,7 @@ import { TEMPLATE_OPTIONS, TemplateOptionItem } from '../../templateResolver'
 import { ihtiyacRaporuService } from '../../../../../../services/ihtiyacRaporuService'
 import { mapRaporToLuzumMuzekkeresiData } from '../../../../../../services/ihtiyacRaporuAdapter'
 import { kurumService } from '../../../../../../services/kurumService'
+import { useSettingsStore } from '../../../../../../store/settingsStore'
 
 export const IHTIYAC_RAPORU_TEMPLATES: TemplateOptionItem[] = [
   {
@@ -119,9 +120,21 @@ export const dosyaResolver: DocumentResolver = {
     })
 
     const headerObj = (docRecord.headerData || {}) as Record<string, unknown>
-    const dataObj = {
+    const rawDocData = (docRecord.data || {}) as Record<string, unknown>
+    const hasSavedSnapshot = Boolean(docRecord.isExisting)
+    const defaultKurumIci = useSettingsStore.getState().defaultKurumIci
+
+    const dataObj: Record<string, unknown> = {
       ...headerObj,
-      ...((docRecord.data || {}) as Record<string, unknown>)
+      ...rawDocData,
+      _hasSavedSnapshot: hasSavedSnapshot,
+      _isBaseDefaultAntet: !hasSavedSnapshot,
+      // Kayıtlı snapshot yoksa (veya eski snapshot'ta kurumIci kaydedilmemişse)
+      // data.mapping.ts'deki sabit true yerine Kurum Ayarları'ndaki varsayılan tercihi uygula
+      kurumIci:
+        hasSavedSnapshot && rawDocData.kurumIci !== undefined
+          ? Boolean(rawDocData.kurumIci)
+          : defaultKurumIci
     }
     const currentMakam = String(dataObj.sunulacakMakamAdi || dataObj.sunulacakMakam || '').trim()
     const headerMakam = String(docRecord.headerData?.sunulacakMakam || '').trim()
@@ -299,9 +312,18 @@ export const ihtiyacRaporuResolver: DocumentResolver = {
       }
     }
 
+    const defaultKurumIci = useSettingsStore.getState().defaultKurumIci
+    const hasSavedSnapshot = Boolean(savedSnapshotOverlay)
     const docData: Record<string, any> = savedSnapshotOverlay
       ? { ...baseDocData, ...savedSnapshotOverlay }
       : { ...baseDocData }
+
+    docData._hasSavedSnapshot = hasSavedSnapshot
+    docData._isBaseDefaultAntet = !hasSavedSnapshot
+    docData.kurumIci =
+      hasSavedSnapshot && savedSnapshotOverlay?.kurumIci !== undefined
+        ? Boolean(savedSnapshotOverlay.kurumIci)
+        : defaultKurumIci
 
     const fallbackPersonel = rapor.talep_eden_personel
       ? [

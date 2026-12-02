@@ -239,7 +239,7 @@ export function useYaklasikMaliyetCetveli(
     // 7. Process items and offers
     const processedKalemler: ProcessedKalem[] = rawKalemler.map(
       (kalem: any, idx: number) => {
-        const rowNum = kalem.siraNo ?? idx + 1;
+        const rowNum = idx + 1;
         const malzemeAdi =
           kalem.malzemeAdi ||
           kalem.kalem_adi ||

@@ -5,6 +5,7 @@ import { TemplateKey, resolveTemplateKey } from '@temin360/document-templates'
 import { DocumentRenderer, DocumentEngine } from '@worksuite-360/document-engine'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
+import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { buildExportFileName } from '../../../../../../utils/exportFileName'
 import { formatDateString } from '../../../../contextBuilder/dateHelpers'
 import { Personel } from '../../types'
@@ -69,6 +70,10 @@ export function compileDocumentHtml({
     solLogo: localShowLogoLeft ? activeSolLogo : null,
     sagLogo: localShowLogoRight ? activeSagLogo : null,
     olurYazisi: formData.olurYazisi !== false,
+    kurumIci:
+      formData.kurumIci !== undefined
+        ? formData.kurumIci !== false
+        : storeSettings.defaultKurumIci,
     orientation
   }
 
@@ -180,6 +185,7 @@ export async function saveDocumentToDb({
     showLogoLeft: localShowLogoLeft,
     showLogoRight: localShowLogoRight,
     olurYazisi: formData.olurYazisi !== false,
+    kurumIci: formData.kurumIci !== false,
     orientation
   }
   const jsonStr = JSON.stringify(dataToSave)
@@ -191,6 +197,7 @@ export async function saveDocumentToDb({
     data: dataToSave,
     validateBeforeSave: false
   })
+  emitAppEvent('documents:changed', { dosyaId: activeDosyaId, documentId: resolvedId })
 
   // Önbelleği güncel kaydetme verisiyle senkronize et ve eski önbelleğin yeni veriyi ezmesini önle
   documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, dataToSave)

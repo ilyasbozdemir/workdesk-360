@@ -826,9 +826,10 @@ export class InstitutionalHeaderProvider
         }
       })
 
+      // Rol İzolasyonu (Tebliğ 40666): Boş bir personel ID'si için asla başka rolün (örn. Onaylayan/Başkan)
+      // kaydına geri düşülmez; yalnızca açıkça eşleşen ID döndürülür.
       const getPersonel = (id: any) => {
         if (id && pMap.has(Number(id))) return pMap.get(Number(id))
-        if (pRows.length === 1) return pRows[0]
         return null
       }
 
