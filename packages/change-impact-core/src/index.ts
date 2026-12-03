@@ -3,3 +3,7 @@ export * from './domain/registry';
 export * from './domain/policies';
 export * from './domain/events';
 export * from './domain/analyzer';
+export * from './application/ports';
+export * from './application/use-cases';
+export * from './application/gateways';
+export * from './infrastructure/proposal-store';
