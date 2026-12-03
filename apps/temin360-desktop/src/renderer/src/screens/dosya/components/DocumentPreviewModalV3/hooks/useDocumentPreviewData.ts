@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IhtiyacListesiType } from "@temin360/document-templates";
+import {
+  applyRefreshPolicy,
+  IhtiyacListesiType,
+  isMuayeneOrKabulTemplate,
+} from "@temin360/document-templates";
 import { DocumentEngine } from "@worksuite-360/document-engine";
 import { useWorkspaceStore } from "../../../../../store/workspaceStore";
 import { useSettingsStore } from "../../../../../store/settingsStore";
@@ -13,10 +17,10 @@ import {
 import { documentPreloadService } from "../../../../../services/documentPreloadService";
 import { ihtiyacRaporuService } from "../../../../../services/ihtiyacRaporuService";
 import {
+  getDirectRotaConfig,
   getRotaConfigForTemplate,
   resolveTemplateRouteForDocument,
 } from "../../../../../services/rotaDefaultsService";
-import { applyRefreshPolicy } from "@temin360/document-templates";
 import {
   compileDocumentHtml,
   exportDocumentDocx,
@@ -40,6 +44,10 @@ export function buildComparableSnapshot(
     _hasSavedSnapshot: _ignoreHasSavedSnapshot,
     _isBaseDefaultAntet: _ignoreIsBaseDefaultAntet,
     _kurumIciManualOverride: _ignoreKurumIciManualOverride,
+    _hasLiveDossierCommission: _ignoreHasLiveDossierCommission,
+    _liveFiyatKomisyonu: _ignoreLiveFiyatKomisyonu,
+    _liveMuayeneKomisyonu: _ignoreLiveMuayeneKomisyonu,
+    _liveCommissionOfficers: _ignoreLiveCommissionOfficers,
     ...rest
   } = data || {};
   return JSON.stringify({
@@ -107,6 +115,30 @@ export function useDocumentPreviewData({
       );
     };
   }, [isOpen, propSource?.kind]);
+
+  // Dosya kadrosu (DATA_TeminKomisyon) değiştiğinde açık olan önizlemeyi anında tazele
+  useEffect(() => {
+    const handleCommissionsChanged = (e: Event): void => {
+      if (!isOpen || propSource?.kind === "ihtiyacRaporu") return;
+      const changedDosyaId = (e as CustomEvent<{ dosyaId?: number | null }>)
+        ?.detail?.dosyaId;
+      if (
+        !changedDosyaId ||
+        Number(changedDosyaId) === Number(storeDosyaId) ||
+        Number(changedDosyaId) === Number(propDosyaId) ||
+        Number(changedDosyaId) === Number(syncedStoreDosyaId)
+      ) {
+        setReloadNonce((n) => n + 1);
+      }
+    };
+    window.addEventListener("commissions:changed", handleCommissionsChanged);
+    return () => {
+      window.removeEventListener(
+        "commissions:changed",
+        handleCommissionsChanged,
+      );
+    };
+  }, [isOpen, propSource?.kind, storeDosyaId, propDosyaId, syncedStoreDosyaId]);
 
   const activeDosyaId = syncedStoreDosyaId ||
     (propSource?.kind === "dosya" ? propSource.dosyaId : null) ||
@@ -214,17 +246,44 @@ export function useDocumentPreviewData({
     }
 
     // Canlı Komisyon Senkronizasyonu:
-    // Eğer Rota Yönetimi'nde henüz özel komisyon üyeleri tanımlanmamışsa,
-    // dosyanın DATA_TeminKomisyon masasındaki güncel personellerini kullan (bayat/silinmiş snapshot üyelerini temizle)
+    // Dosyanın DATA_TeminKomisyon tablosunda kendi kadrosu varsa ve kullanıcı bu belgede
+    // manuel komisyon slot override'ı yapmamışsa, bayat localStorage / snapshot verisi yerine
+    // daima canlı kadroyu (Piyasa vs Muayene ayrımı korunarak) uygula.
+    const hasManualKomisyonOverride =
+      Array.isArray(baseData?.routeOverrides) &&
+      baseData.routeOverrides.some(
+        (o: any) =>
+          o &&
+          (o.slotId === "komisyon" ||
+            o.slotId === "fiyatArastirmaGorevlileri" ||
+            o.slotId === "muayeneKomisyonu"),
+      );
+
     if (
-      (!Array.isArray(defaultRotaConf?.komisyonUyeleri) ||
-        defaultRotaConf.komisyonUyeleri.length === 0) &&
+      !hasManualKomisyonOverride &&
       Array.isArray((baseData as any)?._liveCommissionOfficers) &&
       (baseData as any)._liveCommissionOfficers.length > 0
     ) {
+      const isMuayene = isMuayeneOrKabulTemplate(targetTemplate);
       const liveList = (baseData as any)._liveCommissionOfficers;
+      const liveFiyat = Array.isArray((baseData as any)._liveFiyatKomisyonu)
+        ? (baseData as any)._liveFiyatKomisyonu
+        : !isMuayene
+          ? liveList
+          : undefined;
+      const liveMuayene = Array.isArray((baseData as any)._liveMuayeneKomisyonu)
+        ? (baseData as any)._liveMuayeneKomisyonu
+        : isMuayene
+          ? liveList
+          : undefined;
+
       (enrichedData as any).komisyonUyeleri = liveList;
-      (enrichedData as any).fiyatKomisyonu = liveList;
+      if (liveFiyat && liveFiyat.length > 0) {
+        (enrichedData as any).fiyatKomisyonu = liveFiyat;
+      }
+      if (liveMuayene && liveMuayene.length > 0) {
+        (enrichedData as any).muayeneKomisyonu = liveMuayene;
+      }
       (enrichedData as any).gorevlendirilenler = liveList;
       (enrichedData as any).gorevliler = liveList;
       (enrichedData as any).dagitimListesi = liveList;
@@ -568,16 +627,21 @@ export function useDocumentPreviewData({
           ...(conf.olurYazisi !== undefined
             ? { olurYazisi: conf.olurYazisi }
             : {}),
-          ...(Array.isArray(conf.komisyonUyeleri) &&
-              conf.komisyonUyeleri.length > 0
-            ? {
-              komisyonUyeleri: conf.komisyonUyeleri,
-              fiyatKomisyonu: conf.komisyonUyeleri,
-              gorevlendirilenler: conf.komisyonUyeleri,
-              gorevliler: conf.komisyonUyeleri,
-              dagitimListesi: conf.komisyonUyeleri,
-            }
-            : {}),
+          ...(
+            !prev?._hasLiveDossierCommission &&
+            Array.isArray(conf.komisyonUyeleri) &&
+            conf.komisyonUyeleri.length > 0
+              ? {
+                komisyonUyeleri: conf.komisyonUyeleri,
+                ...(isMuayeneOrKabulTemplate(targetTpl)
+                  ? { muayeneKomisyonu: conf.komisyonUyeleri }
+                  : { fiyatKomisyonu: conf.komisyonUyeleri }),
+                gorevlendirilenler: conf.komisyonUyeleri,
+                gorevliler: conf.komisyonUyeleri,
+                dagitimListesi: conf.komisyonUyeleri,
+              }
+              : {}
+          ),
         };
         return applyDefaultRotaToFormData(nextBase, targetTpl, activeDosyaId);
       });

@@ -5,6 +5,7 @@ import {
 } from "@worksuite-360/document-engine";
 import { TemplateResolver } from "../../resolver/TemplateResolver";
 import { getTemplateMapping } from "../../registry";
+import { isMuayeneOrKabulTemplate } from "../../services/commissionResolver";
 
 export type ProcessMappingProvider = (processPath: string) => any;
 
@@ -162,8 +163,25 @@ export class DefaultDocumentResolver
       (baseData.items as any[]) ||
       [];
 
+    const isMuayeneTpl = isMuayeneOrKabulTemplate(templateKey);
+    const activeCommissionList = isMuayeneTpl
+      ? (Array.isArray(baseData.muayeneKomisyonu) ? baseData.muayeneKomisyonu : undefined)
+      : (Array.isArray(baseData.fiyatKomisyonu) ? baseData.fiyatKomisyonu : undefined);
+
     return {
       ...baseData,
+      ...(activeCommissionList && activeCommissionList.length > 0
+        ? {
+            gorevlendirilenler:
+              Array.isArray(baseData.gorevlendirilenler) && baseData.gorevlendirilenler.length > 0
+                ? baseData.gorevlendirilenler
+                : activeCommissionList,
+            dagitimListesi:
+              Array.isArray(baseData.dagitimListesi) && baseData.dagitimListesi.length > 0
+                ? baseData.dagitimListesi
+                : activeCommissionList,
+          }
+        : {}),
       dosyaId: dosyaId || 0,
       dosyaNo: (baseData.dosyaNo as string) ||
         (baseData.teminNo as string) ||

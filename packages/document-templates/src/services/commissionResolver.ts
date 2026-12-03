@@ -1,6 +1,131 @@
 import type { CommissionSignatureType } from '@temin360/contracts';
+import { normalizeTemplateKey, toCanonicalDocId } from '../constants/template-constants';
+import { cleanPersonelName } from '../utils/textHelpers';
 
 export type CommissionCategory = 'maliyet' | 'muayene' | 'ihale' | 'unmapped';
+
+/**
+ * Komisyon tablosundaki `unvan` sütununa yanlışlıkla yazılabilen komisyon içi rol adları.
+ * Belgede parantez içinde personelin gerçek kadro unvanı (Tekniker, Memur, Mühendis vb.) gösterilmelidir.
+ */
+const COMMITTEE_ROLE_ONLY_TITLES = new Set([
+  'komisyon başkanı',
+  'komisyon baskani',
+  'başkan',
+  'baskan',
+  'üye',
+  'uye',
+  'asil üye',
+  'asil uye',
+  'yedek üye',
+  'yedek uye',
+  'komisyon üyesi',
+  'komisyon uyesi',
+  'fiyat araştırma görevlisi',
+  'fiyat arastirma gorevlisi',
+  'piyasa fiyat araştırma görevlisi',
+  'piyasa fiyat arastirma gorevlisi',
+  'yaklaşık maliyet görevlisi',
+  'yaklasik maliyet gorevlisi',
+  'muayene kabul başkanı',
+  'muayene kabul baskani',
+  'muayene kabul görevlisi',
+  'muayene kabul gorevlisi',
+  'muayene ve kabul komisyon başkanı',
+  'muayene ve kabul komisyon baskani',
+  'muayene komisyon başkanı',
+  'muayene komisyon baskani',
+]);
+
+/**
+ * Türkçe karakter (İ/I/ı/i) ve çoklu boşluk duyarlı kanonik personel isim anahtarı üretir.
+ */
+export function normalizePersonelLookupKey(name?: string | null): string {
+  const cleaned = cleanPersonelName(name || '');
+  if (!cleaned) return '';
+  return cleaned.replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
+}
+
+/**
+ * Komisyon satırındaki unvan bilgisini komisyon rol etiketlerinden ("Üye", "Komisyon Başkanı" vb.)
+ * arındırır ve gerekiyorsa `TANIM_Personel`'deki gerçek kadro unvanına yedeklenir.
+ */
+export function sanitizeCommissionMemberUnvan(
+  rawUnvan?: string | null,
+  fallbackPersonelUnvan?: string | null
+): string {
+  const candidate = String(rawUnvan || '').trim();
+  const fallback = String(fallbackPersonelUnvan || '').trim();
+
+  if (candidate && !COMMITTEE_ROLE_ONLY_TITLES.has(candidate.toLocaleLowerCase('tr-TR'))) {
+    return candidate;
+  }
+  if (fallback && !COMMITTEE_ROLE_ONLY_TITLES.has(fallback.toLocaleLowerCase('tr-TR'))) {
+    return fallback;
+  }
+  return '';
+}
+
+/**
+ * Verilen şablon anahtarının Muayene ve Kabul Komisyonu / Kabul Tutanağı belgesi olup olmadığını belirler.
+ * ("kabul-edilen-teklif" sipariş mektubu olduğu için muayene kapsamına girmez.)
+ */
+export function isMuayeneOrKabulTemplate(templateId?: string | null): boolean {
+  if (!templateId) return false;
+  const clean = String(templateId)
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+    .replace(/_/g, '-');
+  if (!clean || clean === '__global__' || clean.includes('kabul-edilen-teklif')) {
+    return false;
+  }
+  return (
+    clean.includes('muayene') ||
+    clean.includes('kabul-komisyonu') ||
+    clean.includes('kabul-tutanagi') ||
+    clean.includes('gecici-kabul') ||
+    clean.includes('kesin-kabul') ||
+    clean.startsWith('kik048') ||
+    clean.startsWith('kik049') ||
+    clean.startsWith('kik050') ||
+    clean.startsWith('kik051')
+  );
+}
+
+/**
+ * Harcama Yetkilisi, Gerçekleştirme Görevlisi, Muhasebe Yetkilisi gibi idari/onay makamlarının
+ * komisyon görevlisi (Fiyat Araştırma Görevlisi / Muayene Üyesi) listesine sızmasını engeller.
+ * Yalnızca üyenin komisyondaki görevini (`gorev` / `gorevi`) denetler; açıkça görevli atanmış
+ * personelin kadro unvanı nedeniyle yanlışlıkla elenmesini önler.
+ */
+export function isAdministrativeNonCommissionRole(
+  member: Record<string, any> | null | undefined
+): boolean {
+  if (!member || typeof member !== 'object') return false;
+
+  const explicitDuty = String(
+    member.gorev ?? member.gorevi ?? member.gorev_adi ?? member.komisyonGorevi ?? member.role ?? ''
+  )
+    .trim()
+    .toLocaleLowerCase('tr-TR');
+
+  const checkText = explicitDuty || String(member.unvan ?? '').trim().toLocaleLowerCase('tr-TR');
+  if (!checkText) return false;
+
+  return (
+    checkText.includes('harcama yetkili') ||
+    checkText.includes('satın alma harcama') ||
+    checkText.includes('satin alma harcama') ||
+    checkText.includes('gerçekleştirme') ||
+    checkText.includes('gerceklestirme') ||
+    checkText.includes('muhasebe') ||
+    checkText.includes('mutemet') ||
+    checkText.includes('onaylayan') ||
+    checkText.includes('talep eden') ||
+    checkText.includes('hazırlayan personel') ||
+    checkText.includes('dosyayı hazırlayan')
+  );
+}
 
 export interface CommissionResolutionInput {
   komisyon_id?: number | string | null;
@@ -155,15 +280,21 @@ export function formatCommissionMemberForDocument(
   member: Record<string, any>,
   defaultRole = 'Üye'
 ): FormattedCommissionMember {
-  const rawName = String(
-    member.adSoyad ?? member.ad_soyad ?? member.name ?? member.a ?? ''
-  )
-    .split('(')[0]
-    .trim();
+  const rawName = cleanPersonelName(
+    String(
+      member.resolved_ad_soyad ??
+        member.adSoyad ??
+        member.ad_soyad ??
+        member.name ??
+        member.a ??
+        ''
+    )
+  );
 
   const rawUnvan = String(
     member.vekalet_unvani ||
       member.vekaletUnvani ||
+      member.resolved_unvan ||
       member.unvan ||
       member.personel_unvan ||
       member.title ||
@@ -459,4 +590,236 @@ export function isTaskEligibleForMuayene(
     }
   }
   return true;
+}
+
+export interface ResolveDossierCommissionOptions {
+  /** Hedef şablon anahtarı (örn. 'piyasa-fiyat-arastirma-gorevlendirmesi', 'muayene-kabul-komisyonu') */
+  templateId?: string | null;
+  /** Açık kategori zorlaması ('maliyet' -> Piyasa/Yaklaşık Maliyet, 'muayene' -> Muayene & Kabul) */
+  targetCategory?: 'maliyet' | 'muayene';
+  /** Gerçek kadro unvanı ve birim bilgisini zenginleştirmek için TANIM_Personel listesi */
+  personelList?: Array<Record<string, any>>;
+  /** Onaylayan / Harcama Yetkilisi adı (komisyon görevlileri listesinden çıkarılır) */
+  onaylayanAdi?: string | null;
+  /** Yedek üyeleri zorunlu dahil et / hariç tut (varsayılan: görevlendirme olurlarında dahil, tutanaklarda hariç) */
+  includeReserves?: boolean;
+}
+
+/**
+ * TEK MERKEZÎ KOMİSYON ÇÖZÜMLEYİCİSİ (Single Source of Truth)
+ *
+ * Dosya Kadrosu (`DATA_TeminKomisyon`), Rota Yönetimi Canlı Önizleme, `DocumentPreviewModalV3`
+ * (`sourceResolvers`) ve `DefaultDocumentResolver` (`resolveTableArray`) aynı kurallarla
+ * bu fonksiyonu çağırır:
+ * 1. Piyasa Fiyat Araştırması (`maliyet`) ile Muayene & Kabul (`muayene`) üyelerini kesin olarak ayırır;
+ *    Muayene üyeleri Piyasa belgelerine, Piyasa üyeleri Muayene belgelerine ASLA sızmaz.
+ * 2. Harcama Yetkilisi, Gerçekleştirme Görevlisi ve Muhasebe Yetkilisi idari rollerini ayıklar.
+ * 3. `TANIM_Personel` üzerinden gerçek kadro unvanını (`Tekniker`, `Memur` vb.) çözümler;
+ *    `"Üye"`, `"Komisyon Başkanı"`, `"Fiyat Araştırma Görevlisi"` gibi görev adlarını unvan alanına taşımaz.
+ * 4. Mükerrer kayıtları `personel_id` ve Türkçe normalize edilmiş `adSoyad` üzerinden tekilleştirir.
+ */
+export function resolveDossierCommissionForTemplate(
+  rawMembers: ReadonlyArray<Record<string, any>> | null | undefined,
+  options: ResolveDossierCommissionOptions = {}
+): FormattedCommissionMember[] {
+  if (!Array.isArray(rawMembers) || rawMembers.length === 0) {
+    return [];
+  }
+
+  const {
+    templateId = null,
+    targetCategory,
+    personelList = [],
+    onaylayanAdi = null,
+    includeReserves,
+  } = options;
+
+  const effectiveCategory: 'maliyet' | 'muayene' =
+    targetCategory ?? (isMuayeneOrKabulTemplate(templateId) ? 'muayene' : 'maliyet');
+
+  // Personel zenginleştirme indeksleri (hem ID hem Türkçe isim anahtarıyla)
+  const personelById = new Map<number, Record<string, any>>();
+  const personelByName = new Map<string, Record<string, any>>();
+  if (Array.isArray(personelList)) {
+    for (const p of personelList) {
+      if (!p || typeof p !== 'object') continue;
+      const pid = Number(p.id);
+      if (Number.isFinite(pid) && pid > 0) {
+        personelById.set(pid, p);
+      }
+      const pKey = normalizePersonelLookupKey(p.ad_soyad ?? p.adSoyad ?? p.name);
+      if (pKey && !personelByName.has(pKey)) {
+        personelByName.set(pKey, p);
+      }
+    }
+  }
+
+  // görünür aday satırlar
+  const visibleRows = rawMembers.filter((row) => {
+    if (!row || typeof row !== 'object') return false;
+    if (
+      row.belgede_goster === 0 ||
+      row.belgede_goster === '0' ||
+      row.belgede_goster === false ||
+      row.belgedeGoster === false
+    ) {
+      return false;
+    }
+    const scope = String(row.belge_kapsami ?? row.belgeKapsami ?? '').trim().toLowerCase();
+    if (scope === 'gizli' || scope === 'none') {
+      return false;
+    }
+    if (templateId && templateId !== '__global__') {
+      const cleanTpl = normalizeTemplateKey(templateId);
+      const canonicalTpl = toCanonicalDocId(templateId);
+      const rawTargets = row.belgeSablonIds ?? row.belge_sablon_ids ?? row.hedef_belgeler ?? row.hedefBelgeler;
+      if (rawTargets !== undefined && rawTargets !== null) {
+        let parsedTargets: string[] | null = null;
+        if (Array.isArray(rawTargets)) {
+          parsedTargets = rawTargets.map(String);
+        } else if (typeof rawTargets === 'string' && rawTargets.trim() !== '') {
+          try {
+            const parsed = JSON.parse(rawTargets);
+            parsedTargets = Array.isArray(parsed) ? parsed.map(String) : [rawTargets];
+          } catch {
+            parsedTargets = [rawTargets];
+          }
+        }
+        if (Array.isArray(parsedTargets)) {
+          if (parsedTargets.length === 0) return false;
+          const isWildcard = parsedTargets.includes('*') || parsedTargets.includes('all');
+          if (!isWildcard) {
+            const matches = parsedTargets.some((t) => {
+              const ct = normalizeTemplateKey(t);
+              const can = toCanonicalDocId(t);
+              return (
+                t === templateId ||
+                ct === cleanTpl ||
+                can === canonicalTpl ||
+                ct === canonicalTpl
+              );
+            });
+            if (!matches) return false;
+          }
+        }
+      }
+    }
+    return true;
+  });
+
+  const hasAnyCategorizedMaliyet = visibleRows.some(
+    (r) => resolveCommissionCategory(r) === 'maliyet'
+  );
+
+  // Kategori izolasyonu: Muayene <-> Piyasa sızıntısını %100 engelle
+  const categoryFiltered = visibleRows.filter((row) => {
+    const cat = resolveCommissionCategory(row);
+    if (effectiveCategory === 'muayene') {
+      return cat === 'muayene';
+    }
+    if (cat === 'maliyet') {
+      return true;
+    }
+    if (cat === 'muayene' || cat === 'ihale') {
+      return false;
+    }
+    // Yalnızca eski/kategorisiz kayıtlarda hiç 'maliyet' satırı yoksa 'unmapped' kabul edilir
+    return !hasAnyCategorizedMaliyet;
+  });
+
+  const normalizedOnaylayan = normalizePersonelLookupKey(onaylayanAdi);
+  const defaultRole =
+    effectiveCategory === 'muayene' ? 'Üye' : 'Fiyat Araştırma Görevlisi';
+
+  const result: FormattedCommissionMember[] = [];
+  const seenPersonelIds = new Set<number>();
+  const seenNames = new Set<string>();
+
+  for (const row of categoryFiltered) {
+    if (isAdministrativeNonCommissionRole(row)) {
+      continue;
+    }
+
+    const rawPid = Number(row.personel_id ?? row.personelId ?? 0);
+    const matchedPersonel =
+      (Number.isFinite(rawPid) && rawPid > 0 ? personelById.get(rawPid) : undefined) ||
+      personelByName.get(
+        normalizePersonelLookupKey(
+          row.resolved_ad_soyad ?? row.adSoyad ?? row.ad_soyad ?? row.name ?? row.a
+        )
+      );
+
+    const candidateName = cleanPersonelName(
+      String(
+        row.resolved_ad_soyad ??
+          row.adSoyad ??
+          row.ad_soyad ??
+          matchedPersonel?.ad_soyad ??
+          matchedPersonel?.adSoyad ??
+          row.name ??
+          row.a ??
+          ''
+      )
+    );
+    const nameKey = normalizePersonelLookupKey(candidateName);
+    if (!nameKey) continue;
+
+    // Onaylayan (Harcama Yetkilisi) komisyon üyesi olamaz
+    if (normalizedOnaylayan && nameKey === normalizedOnaylayan) {
+      continue;
+    }
+
+    if (
+      !isReserveMemberEligibleForDocument(row, templateId, {
+        includeReserves,
+      })
+    ) {
+      continue;
+    }
+
+    const effectivePid =
+      Number.isFinite(rawPid) && rawPid > 0
+        ? rawPid
+        : matchedPersonel?.id && Number(matchedPersonel.id) > 0
+          ? Number(matchedPersonel.id)
+          : null;
+
+    if (effectivePid && seenPersonelIds.has(effectivePid)) {
+      continue;
+    }
+    if (seenNames.has(nameKey)) {
+      continue;
+    }
+
+    const cleanUnvan = sanitizeCommissionMemberUnvan(
+      row.vekalet_unvani ?? row.vekaletUnvani ?? row.resolved_unvan ?? row.unvan,
+      matchedPersonel?.unvan ?? row.personel_unvan
+    );
+
+    const enrichedRow: Record<string, any> = {
+      ...row,
+      personel_id: effectivePid ?? row.personel_id ?? null,
+      personelId: effectivePid ?? row.personelId ?? null,
+      resolved_ad_soyad: candidateName,
+      adSoyad: candidateName,
+      ad_soyad: candidateName,
+      resolved_unvan: cleanUnvan,
+      unvan: cleanUnvan,
+      vekalet_unvani: row.vekalet_unvani || row.vekaletUnvani ? cleanUnvan : undefined,
+      vekaletUnvani: undefined,
+      birim_id: row.birim_id ?? row.birimId ?? matchedPersonel?.birim_id ?? null,
+      birim: row.resolved_birim ?? row.birim ?? matchedPersonel?.birim ?? undefined,
+    };
+
+    const formatted = formatCommissionMemberForDocument(enrichedRow, defaultRole);
+    formatted.unvan = cleanUnvan;
+
+    if (effectivePid) {
+      seenPersonelIds.add(effectivePid);
+    }
+    seenNames.add(nameKey);
+    result.push(formatted);
+  }
+
+  return result;
 }

@@ -1,4 +1,5 @@
 import type { TableColumnMapping } from "../types";
+import { resolveDossierCommissionForTemplate } from "../../services/commissionResolver";
 
 /**
  * İzin verilen güvenli SQLite tabloları allowlist'i.
@@ -281,6 +282,42 @@ export async function resolveTableArray(
         throw subqueryErr;
       }
     }
+  } else if (safeTable === "DATA_TeminKomisyon") {
+    try {
+      rows = await queryExecutor(
+        `SELECT tk.*,
+                COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as resolved_ad_soyad,
+                p.unvan as personel_unvan,
+                COALESCE(NULLIF(tk.birim, ''), NULLIF(p.birim, ''), '') as resolved_birim
+         FROM ${safeTable} tk
+         LEFT JOIN TANIM_Personel p ON (
+           (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
+           OR
+           ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
+         )
+         WHERE tk.${safeIliskiliId} = ? AND (tk.belgede_goster = 1 OR tk.belgede_goster IS NULL)
+         ORDER BY tk.id ASC`,
+        [activeDosyaId],
+      );
+    } catch {
+      rows = await queryExecutor(
+        `SELECT * FROM ${safeTable} WHERE ${safeIliskiliId} = ? ORDER BY id ASC`,
+        [activeDosyaId],
+      );
+    }
+
+    const explicitCategory =
+      sablonDegiskeni === "muayeneKomisyonu"
+        ? "muayene"
+        : sablonDegiskeni === "fiyatKomisyonu"
+          ? "maliyet"
+          : undefined;
+
+    resolvedPayload[sablonDegiskeni] = resolveDossierCommissionForTemplate(rows, {
+      templateId,
+      targetCategory: explicitCategory,
+    });
+    return;
   } else {
     rows = await queryExecutor(
       `SELECT * FROM ${safeTable} WHERE ${safeIliskiliId} = ? ORDER BY id ASC`,
