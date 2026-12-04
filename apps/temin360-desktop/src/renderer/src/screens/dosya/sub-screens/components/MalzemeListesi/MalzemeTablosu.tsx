@@ -8,7 +8,6 @@ import { useMalzemeTablosuActions } from './components/malzeme-tablosu/useMalzem
 import { MalzemeTablosuToolbar } from './components/malzeme-tablosu/MalzemeTablosuToolbar'
 import { MalzemeTablosuRehber } from './components/malzeme-tablosu/MalzemeTablosuRehber'
 import { MalzemeTablosuBody } from './components/malzeme-tablosu/MalzemeTablosuBody'
-import { DosyaSurecHaritasiModal } from '../../../components/ProcessStepper'
 
 export function MalzemeTablosu({
   state,
@@ -80,7 +79,6 @@ export function MalzemeTablosu({
 
   const [isIhtiyacModalOpen, setIsIhtiyacModalOpen] = useState(false)
   const [hasLinkedIhtiyacRaporu, setHasLinkedIhtiyacRaporu] = useState(false)
-  const [isSurecHaritasiOpen, setIsSurecHaritasiOpen] = useState(false)
 
   useEffect(() => {
     let isMounted = true
@@ -179,7 +177,6 @@ export function MalzemeTablosu({
         activeQuoteCount={activeQuoteCount}
         recentChangeNotice={recentChangeNotice}
         onDismissChangeNotice={dismissChangeNotice}
-        onOpenSurecHaritasi={() => setIsSurecHaritasiOpen(true)}
       />
 
       {/* 1. Aşama Süreç & Ekler Rehberi (Mevzuat & Deneyim Notu) */}
@@ -252,14 +249,6 @@ export function MalzemeTablosu({
           onSuccess={handleIhtiyacSuccess}
         />
       )}
-      {/* 4 Adım Tam Ekran Süreç Haritası & Kilit Komuta Merkezi Modalı */}
-      <DosyaSurecHaritasiModal
-        isOpen={isSurecHaritasiOpen}
-        onClose={() => setIsSurecHaritasiOpen(false)}
-        activeDosyaId={effectiveDosyaId}
-        activeDosya={activeDosya}
-        currentStepId={1}
-      />
     </div>
   )
 }

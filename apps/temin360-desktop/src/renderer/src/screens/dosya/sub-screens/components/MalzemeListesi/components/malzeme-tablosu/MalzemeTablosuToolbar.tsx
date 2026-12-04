@@ -3,7 +3,6 @@ import {
   Check,
   Edit3,
   FileSpreadsheet,
-  Gamepad2,
   History as HistoryIcon,
   Link2,
   Lock,
@@ -53,7 +52,6 @@ interface MalzemeTablosuToolbarProps {
   activeQuoteCount?: number
   recentChangeNotice?: RecentChangeNotice | null
   onDismissChangeNotice?: () => void
-  onOpenSurecHaritasi?: () => void
 }
 
 export function MalzemeTablosuToolbar({
@@ -90,8 +88,7 @@ export function MalzemeTablosuToolbar({
   snapshotDocuments = [],
   activeQuoteCount = 0,
   recentChangeNotice = null,
-  onDismissChangeNotice,
-  onOpenSurecHaritasi
+  onDismissChangeNotice
 }: MalzemeTablosuToolbarProps): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2.5 mb-2">
@@ -121,22 +118,6 @@ export function MalzemeTablosuToolbar({
         </div>
 
         <div className="flex items-center gap-2 relative flex-wrap">
-        {/* 4 Adım Süreç Haritası & Kilit Komuta Merkezi Butonu */}
-        {onOpenSurecHaritasi && (
-          <button
-            type="button"
-            onClick={onOpenSurecHaritasi}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/90 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 dark:text-indigo-200 dark:border-indigo-700/70 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-98"
-            title="4 Adım Süreç Haritası ve Zaman Çizelgesini Tam Ekran Aç"
-          >
-            <Gamepad2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
-            <span>4 Adım Süreç</span>
-            <span className="px-1.5 py-0.2 rounded-md text-[10px] font-black bg-indigo-600/10 text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200 border border-indigo-300/60 dark:border-indigo-500/40">
-              HARİTA
-            </span>
-          </button>
-        )}
-
         {/* Hızlı Tablo Düzenleme Butonu */}
         <button
           type="button"

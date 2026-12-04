@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Edit3,
   FileSpreadsheet,
   FileText,
   Lock,
@@ -16,6 +17,7 @@ import {
   Table,
   Trophy,
   Unlock,
+  X,
 } from "lucide-react";
 import { cn } from "@renderer/utils/cn";
 import { SubScreen } from "../../SubScreens.screen";
@@ -147,6 +149,9 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
   const [activeSection, setActiveSection] = useState<"matrix" | "firms">(
     "matrix",
   );
+  // Fiyat girişi düzenleme modu: kayıtlı fiyat varsa varsayılan olarak kibar özet gösterilir,
+  // kullanıcı "Fiyatları Düzenle" veya "Kilidi Aç & Düzenle" demedikçe giriş matrisi açılmaz.
+  const [isEditingPrices, setIsEditingPrices] = useState<boolean>(false);
 
   // Koruma / Değişiklik Önlem Modalı Durumu
   const [isWarningModalOpen, setIsWarningModalOpen] = useState(false);
@@ -154,6 +159,11 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
   const isApproved = piyasaFiyatOnayDurumu === "onaylandi";
+  const showEditableMatrix =
+    !isApproved &&
+    invitedFirms.length > 0 &&
+    items.length > 0 &&
+    (isEditingPrices || !hasPricesEntered);
 
   // Onaylı durumdayken fiyat veya kazanan değiştirilmek istendiğinde güvenlik kontrolü
   const handleProtectedAction = (action: () => void): void => {
@@ -477,50 +487,81 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                   )}
                 </div>
 
-                {/* Sağ: Onay Durumuna Göre Tek Net Aksiyon Grubu */}
+                {/* Sağ: Onay ve Düzenleme Durumuna Göre Tek Net Aksiyon Grubu */}
                 <div className="flex flex-wrap items-center gap-2">
                   {!isApproved ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={(): void => {
-                          if (setIsFirmModalOpen) setIsFirmModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 h-8 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                        title="İstekli firma ekle"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Firma Ekle</span>
-                      </button>
+                    showEditableMatrix ? (
+                      <>
+                        {hasPricesEntered && (
+                          <button
+                            type="button"
+                            onClick={(): void => setIsEditingPrices(false)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 h-8 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-xs border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                            title="Düzenlemeyi kapat ve özet görünüme dön"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Özete Dön</span>
+                          </button>
+                        )}
 
-                      {invitedFirms.length > 0 && items.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={(): void => {
-                            void handleSaveToDosya("save_only");
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors cursor-pointer border-0 shadow-2xs"
-                          title="Girilen teklif fiyatlarını kaydet"
-                        >
-                          <Save className="w-3.5 h-3.5" />
-                          <span>Fiyatları Kaydet</span>
-                        </button>
-                      )}
-
-                      {hasPricesEntered && (
                         <button
                           type="button"
                           onClick={async (): Promise<void> => {
-                            await togglePiyasaFiyatOnay();
+                            await handleSaveToDosya("save_only");
+                            setIsEditingPrices(false);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer border-0 shadow-2xs"
-                          title="Araştırmayı onayla ve fiyat düzenlemeyi kilitle"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors cursor-pointer border-0 shadow-2xs"
+                          title="Girilen teklif fiyatlarını kaydet ve özet görünüme dön"
                         >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Onayla &amp; Kilitle</span>
+                          <Save className="w-3.5 h-3.5" />
+                          <span>Kaydet &amp; Bitir</span>
                         </button>
-                      )}
-                    </>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(): void => {
+                            if (setIsFirmModalOpen) setIsFirmModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 h-8 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                          title="İstekli firma ekle"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Firma Ekle</span>
+                        </button>
+
+                        {invitedFirms.length > 0 && items.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={(): void => {
+                              setActiveSection("matrix");
+                              setIsEditingPrices(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors cursor-pointer border-0 shadow-2xs"
+                            title="Teklif fiyat giriş matrisini aç"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Fiyatları Düzenle</span>
+                          </button>
+                        )}
+
+                        {hasPricesEntered && (
+                          <button
+                            type="button"
+                            onClick={async (): Promise<void> => {
+                              setIsEditingPrices(false);
+                              await togglePiyasaFiyatOnay();
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer border-0 shadow-2xs"
+                            title="Araştırmayı onayla ve fiyat düzenlemeyi kilitle"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <span>Onayla &amp; Kilitle</span>
+                          </button>
+                        )}
+                      </>
+                    )
                   ) : (
                     <button
                       type="button"
@@ -528,13 +569,14 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                         setIsWarningModalOpen(true);
                         setPendingAction(() => () => {
                           setActiveSection("matrix");
+                          setIsEditingPrices(true);
                         });
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700 font-bold text-xs transition-colors cursor-pointer"
                       title="Onay kilidini kaldır ve fiyat düzenlemeyi aç"
                     >
                       <Unlock className="w-3.5 h-3.5" />
-                      <span>Kilidi Aç &amp; Fiyatları Düzenle</span>
+                      <span>Kilidi Aç &amp; Düzenle</span>
                     </button>
                   )}
                 </div>
@@ -568,7 +610,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                       <span>İstekli Firma Ekle</span>
                     </button>
                   </div>
-                ) : !isApproved && items.length > 0 ? (
+                ) : showEditableMatrix ? (
                   <TeklifMatrisi
                     invitedFirms={invitedFirms}
                     items={items}
@@ -589,7 +631,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>
                             Araştırma onaylı ve kilitli. Fiyatları değiştirmek için üstten{" "}
-                            <strong>Kilidi Aç &amp; Fiyatları Düzenle</strong> butonunu kullanın.
+                            <strong>Kilidi Aç &amp; Düzenle</strong> butonunu kullanın.
                           </span>
                         </span>
                       </div>
@@ -604,6 +646,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                       onManageFirmsClick={(): void => {
                         handleProtectedAction(() => {
                           setActiveSection("matrix");
+                          setIsEditingPrices(true);
                         });
                       }}
                     />
@@ -629,6 +672,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                   onFiyatGir={(): void => {
                     handleProtectedAction(() => {
                       setActiveSection("matrix");
+                      setIsEditingPrices(true);
                     });
                   }}
                   onEkapSorgula={handleOpenEkapSorgu}

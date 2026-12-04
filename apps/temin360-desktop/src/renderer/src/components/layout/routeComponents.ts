@@ -98,6 +98,10 @@ export const routeComponents: Record<string, () => React.ReactElement> = {
     () => import("../../screens/dosya/SubScreens.screen"),
     "HazirlikVeIhtiyac",
   ),
+  "/dosya/surec-haritasi": lazyRoute(
+    () => import("../../screens/dosya/components/ProcessStepper/DosyaSurecHaritasiModal"),
+    "DosyaSurecHaritasiScreen",
+  ),
   "/dosya/piyasa-fiyat-arastirmasi": lazyRoute(
     () => import("../../screens/dosya/SubScreens.screen"),
     "PiyasaFiyatArastirmasi",
