@@ -19,6 +19,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from '../../../utils/cn'
 import { APP_ROUTES } from '../../../constants/routeConstants'
+import { MalzemeDosyaAramaModal } from './MalzemeDosyaAramaModal'
 
 export interface MalzemeDosyalariPopoverProps {
   malzeme: {
@@ -94,6 +95,7 @@ export function MalzemeDosyalariPopover({
   side = 'bottom'
 }: MalzemeDosyalariPopoverProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
+  const [isFullModalOpen, setIsFullModalOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<'dosyalar' | 'birlikte' | 'istatistik'>('dosyalar')
   const [searchFilter, setSearchFilter] = useState('')
   const [expandedDosyaIds, setExpandedDosyaIds] = useState<Set<number>>(new Set())
@@ -361,6 +363,7 @@ export function MalzemeDosyalariPopover({
   })
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <div onClick={(e) => e.stopPropagation()} className="inline-flex">
@@ -384,11 +387,13 @@ export function MalzemeDosyalariPopover({
         align={align}
         side={side}
         sideOffset={8}
-        className="w-[640px] max-w-[96vw] p-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10 z-[100] overflow-hidden text-slate-800 dark:text-slate-100 animate-in fade-in zoom-in-95 duration-150"
+        collisionPadding={16}
+        sticky="partial"
+        className="w-[620px] max-w-[calc(100vw-32px)] max-h-[min(560px,calc(var(--radix-popover-content-available-height)-16px))] flex flex-col p-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10 z-[100] overflow-hidden text-slate-800 dark:text-slate-100 animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 py-3.5 bg-gradient-to-r from-slate-50 via-blue-50/40 to-indigo-50/50 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="shrink-0 px-4 py-3 bg-gradient-to-r from-slate-50 via-blue-50/40 to-indigo-50/50 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30 border-b border-slate-200/80 dark:border-slate-800">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
@@ -459,7 +464,7 @@ export function MalzemeDosyalariPopover({
         </div>
 
         {/* Sekme Çubuğu (Segmented Pill Tabs) */}
-        <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center gap-1.5 overflow-x-auto">
+        <div className="shrink-0 px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center gap-1.5 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('dosyalar')}
@@ -525,7 +530,7 @@ export function MalzemeDosyalariPopover({
 
         {/* Hızlı Arama */}
         {(activeTab === 'dosyalar' || activeTab === 'birlikte') && dosyalar.length > 0 && (
-          <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="shrink-0 px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -554,7 +559,7 @@ export function MalzemeDosyalariPopover({
         )}
 
         {/* İçerik Alanı */}
-        <div className="max-h-[480px] overflow-y-auto custom-scrollbar p-3.5 space-y-3 bg-slate-50/40 dark:bg-slate-950/30">
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3.5 space-y-3 bg-slate-50/40 dark:bg-slate-950/30">
           {isLoading ? (
             <div className="py-12 text-center text-xs text-slate-500 flex flex-col items-center justify-center gap-2.5">
               <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
@@ -925,7 +930,7 @@ export function MalzemeDosyalariPopover({
         </div>
 
         {/* Footer */}
-        <div className="p-2.5 bg-slate-50 dark:bg-slate-950/90 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="shrink-0 p-2.5 bg-slate-50 dark:bg-slate-950/90 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
           <span>
             {dosyalar.length} dosya · {coOccurringSummary.length} birlikte alınan kalem
           </span>
@@ -933,15 +938,23 @@ export function MalzemeDosyalariPopover({
             type="button"
             onClick={() => {
               setOpen(false)
-              navigate({ to: APP_ROUTES.DOSYALAR })
+              setIsFullModalOpen(true)
             }}
             className="text-blue-600 dark:text-blue-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+            title="Bu kalemin geçtiği tüm dosyaları geniş ekranda incele"
           >
-            <span>Tüm Dosyalar Ekranı</span>
+            <span>Kalemin Geçtiği Dosyalar Ekranı</span>
             <ExternalLink size={11} />
           </button>
         </div>
       </PopoverContent>
     </Popover>
+
+    <MalzemeDosyaAramaModal
+      isOpen={isFullModalOpen}
+      onClose={() => setIsFullModalOpen(false)}
+      initialQuery={kalemAdi || tasinirKodu || pozNo}
+    />
+    </>
   )
 }

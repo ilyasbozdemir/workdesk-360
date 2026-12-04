@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { formatMoney } from "@renderer/utils/formatters";
 import {
   Calendar,
@@ -53,6 +53,12 @@ export function MalzemeDosyaAramaModal({
 }: MalzemeDosyaAramaModalProps): React.JSX.Element {
   const [searchTerm, setSearchTerm] = useState(initialQuery);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (isOpen) {
+      setSearchTerm(initialQuery || "");
+    }
+  }, [isOpen, initialQuery]);
   const { setActiveDosyaId } = useWorkspaceStore();
   const navigate = useNavigate();
 
