@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  FileSpreadsheet,
   FileText,
   Lock,
   PackageSearch,
@@ -26,7 +27,7 @@ import { PiyasaFiyatArastirmasiForm } from "./components/PiyasaFiyatArastirmasiF
 import { FiyatIstenenFirmalarınSecilmesi } from "./components/FiyatIstenenFirmalarınSecilmesi";
 import { DagitimBelgeleriKartlari } from "./components/PiyasaFiyatArastirmasi/DagitimBelgeleriKartlari";
 import { PricesSummaryDashboard } from "./components/PricesSummaryDashboard";
-import { SonucBelgesiKartlari } from "./components/PiyasaFiyatArastirmasi/SonucBelgesiKartlari";
+import { MalzemeTabloPopover } from "../components/MalzemeListesi/components/MalzemeTabloPopover";
 import { usePiyasaFiyatArastirmasiDashboard } from "./components/PiyasaFiyatArastirmasi/usePiyasaFiyatArastirmasiDashboard";
 import { usePiyasaFiyatArastirmasiLogic } from "./hooks/usePiyasaFiyatArastirmasi";
 import { useSettingsStore } from "../../../../store/settingsStore";
@@ -156,9 +157,6 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
   const [isMatrixExpanded, setIsMatrixExpanded] = useState<boolean>(
     () => hasPricesEntered,
   );
-  const [isSonucExpanded, setIsSonucExpanded] = useState<boolean>(
-    () => hasPricesEntered,
-  );
 
   // Koruma / Değişiklik Önlem Modalı Durumu
   const [isWarningModalOpen, setIsWarningModalOpen] = useState(false);
@@ -275,6 +273,74 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
       {!isFormOpen
         ? (
           <div className="flex flex-col gap-4 animate-in fade-in duration-200 pb-16">
+            {/* ÜST SONUÇ & BELGE İŞLEM ÇUBUĞU (Sade, tek satır, doğrudan erişim) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-2xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={(): void =>
+                    handleOpenSablonByDosyaAdi("yaklasik-maliyet-cetveli")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/80 transition-all shadow-2xs cursor-pointer active:scale-98"
+                  title="Yaklaşık Maliyet Hesap Cetveli Önizle / Yazdır"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                  <span>Yaklaşık Maliyet Hesap Cetveli</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={(): void =>
+                    handleOpenSablonByDosyaAdi(
+                      "piyasa-fiyat-arastirma-tutanagi",
+                    )}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border border-indigo-200/90 dark:border-indigo-800/80 transition-all shadow-2xs cursor-pointer active:scale-98"
+                  title="Piyasa Fiyat Araştırma Tutanağı Önizle / Yazdır"
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span>Piyasa Fiyat Araştırma Tutanağı</span>
+                </button>
+              </div>
+
+              <MalzemeTabloPopover
+                step={2}
+                buttonLabel="Tablo & Belge İşlemleri"
+                disableDocumentGuidance={disableDocumentGuidance}
+                onYaklasikMaliyetHesapCetveli={(): void =>
+                  handleOpenSablonByDosyaAdi("yaklasik-maliyet-cetveli")}
+                onPiyasaArastirmaTutanagi={(): void =>
+                  handleOpenSablonByDosyaAdi("piyasa-fiyat-arastirma-tutanagi")}
+                onSonAlimCetveli={(): void =>
+                  handleOpenSablonByDosyaAdi("son-alim-fiyat-cetveli")}
+                onPiyasaSonucCetveli={(): void =>
+                  handleOpenSablonByDosyaAdi(
+                    "dogrudan-temin-sonuc-onay-belgesi",
+                  )}
+                onTeklifIstemeMektubu={(): void =>
+                  handleOpenSablonByDosyaAdi("arastirma-mektubu")}
+                onTeklifMektubuDagitim={(): void =>
+                  handleOpenSablonByDosyaAdi("fiyat-arastirma-mektubu")}
+                onTeklifMektubuKarma={(): void =>
+                  handleOpenSablonByDosyaAdi("birim-fiyat-teklif-mektubu")}
+                onFirmalarTeklifCetveli={(): void =>
+                  handleOpenSablonByDosyaAdi("firmalar-teklif-cetveli")}
+                onYasaklilikSorgulama={(): void => handleOpenEkapSorgu()}
+                onOnayBelgesi={(): void =>
+                  handleOpenSablonByDosyaAdi("dogrudan-temin-onay-belgesi")}
+                onPiyasaArastirmaGorevlendirmesi={(): void =>
+                  handleOpenSablonByDosyaAdi(
+                    "piyasa-fiyat-arastirma-gorevlendirmesi",
+                  )}
+                onMuayeneKabulKomisyonu={(): void =>
+                  handleOpenSablonByDosyaAdi("muayene-kabul-komisyonu")}
+                onGorevlendirmeOnayi={(): void =>
+                  handleOpenSablonByDosyaAdi("komisyon-gorevlendirme-onayi")}
+                onGorevlendirmeOnayEki={(): void =>
+                  handleOpenSablonByDosyaAdi(
+                    "komisyon-gorevlendirme-onayi-eki",
+                  )}
+              />
+            </div>
+
             {/* 1. ÜST KART: KAZANAN / YÜKLENİCİ VE ONAY KARTI */}
             <div
               className={cn(
@@ -798,62 +864,6 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
                 </div>
               )}
             </div>
-
-            {/* 5. SONUÇ ÇIKTILARI (Piyasa Tutanağı & Yaklaşık Maliyet Cetveli) */}
-            {hasPricesEntered && (
-              <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs overflow-hidden transition-all">
-                <div
-                  onClick={(): void => setIsSonucExpanded((prev) => !prev)}
-                  className="flex items-center justify-between p-3.5 bg-gradient-to-r from-slate-50 via-white to-purple-50/20 dark:from-slate-900 dark:via-slate-900 dark:to-purple-950/20 cursor-pointer select-none hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 shadow-xs">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                          Sonuç &amp; Resmî Evrak Çıktıları
-                        </h3>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                          Tutanak ve Cetvel Hazır
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        Piyasa Fiyat Araştırma Tutanağı ve Yaklaşık Maliyet
-                        Hesap Cetveli resmi evrakları.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e): void => {
-                      e.stopPropagation();
-                      setIsSonucExpanded((prev) => !prev);
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-slate-500" />
-                    <span>
-                      {isSonucExpanded ? "Gizle" : "Belgeleri Göster"}
-                    </span>
-                    {isSonucExpanded
-                      ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
-                      : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
-                  </button>
-                </div>
-
-                {isSonucExpanded && (
-                  <div className="p-4 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/20 dark:bg-slate-950/20 animate-in fade-in duration-150">
-                    <SonucBelgesiKartlari
-                      handleOpenSablonByDosyaAdi={handleOpenSablonByDosyaAdi}
-                      handleNewDocument={handleNewDocument}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
 
             {/* GÜVENLİK / DEĞİŞİKLİK ÖNLEM VE UYARI MODALI */}
             {isWarningModalOpen && (
