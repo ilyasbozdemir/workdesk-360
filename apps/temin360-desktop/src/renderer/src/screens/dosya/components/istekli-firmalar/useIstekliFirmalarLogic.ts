@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DossierFirmRecord, PoolFirmRecord } from '@temin360/direct-procurement-core'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
-import { dialogs } from '../../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../../components/ui/alertDialogContext'
 import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 import { emitAppEvent, useAppEventListener } from '../../../../utils/appEvents'
 

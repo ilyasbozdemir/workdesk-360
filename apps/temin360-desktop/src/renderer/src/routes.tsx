@@ -188,6 +188,10 @@ const DosyaEvrakAkisi = lazyRoute(
   () => import("./screens/dosya/SubScreens.screen"),
   "DosyaEvrakAkisiScreen",
 );
+const DosyaBelgeYonetimi = lazyRoute(
+  () => import("./screens/dosya/SubScreens.screen"),
+  "DosyaBelgeYonetimiScreen",
+);
 
 const rootRoute = createRootRoute({
   component: PageWrapper,
@@ -568,6 +572,12 @@ const dosyaEvrakAkisiRoute = createRoute({
   component: DosyaEvrakAkisi,
 });
 
+const dosyaBelgeYonetimiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: APP_ROUTES.DOSYA_BELGE_YONETIMI,
+  component: DosyaBelgeYonetimi,
+});
+
 const dosyaSurecHaritasiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: APP_ROUTES.DOSYA_SUREC_HARITASI,
@@ -687,6 +697,7 @@ const routeTree = rootRoute.addChildren([
   faturaVeIrsaliyeRoute,
   imzaliBelgelerRoute,
   dosyaEvrakAkisiRoute,
+  dosyaBelgeYonetimiRoute,
   dosyaSurecHaritasiRoute,
   hakedisRoute,
   notlarRoute,

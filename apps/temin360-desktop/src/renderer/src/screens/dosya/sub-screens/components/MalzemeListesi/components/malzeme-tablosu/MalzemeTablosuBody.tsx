@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -91,29 +91,49 @@ export function MalzemeTablosuBody({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  // Excel Modu Satırları
-  const [excelRows, setExcelRows] = useState<any[]>([]);
+  // Excel Modu Satırları (items/isExcelMode ile senkronize taslak state)
+  const [excelDraft, setExcelDraft] = useState<{
+    items: MalzemeTablosuBodyProps["items"];
+    isExcelMode: boolean;
+    rows: MalzemeTablosuBodyProps["items"];
+  } | null>(null);
   const [isExcelSaving, setIsExcelSaving] = useState(false);
 
-  useEffect(() => {
-    setExcelRows(items.map((it) => ({ ...it })));
-  }, [items, isExcelMode]);
+  const excelRows = useMemo((): MalzemeTablosuBodyProps["items"] => {
+    if (
+      excelDraft &&
+      excelDraft.items === items &&
+      excelDraft.isExcelMode === isExcelMode
+    ) {
+      return excelDraft.rows;
+    }
+    return items.map((it) => ({ ...it }));
+  }, [excelDraft, items, isExcelMode]);
 
-  const handleUpdateExcelCell = (idx: number, field: string, val: any) => {
-    setExcelRows((prev) => {
-      const clone = [...prev];
+  const handleUpdateExcelCell = (
+    idx: number,
+    field: string,
+    val: string | number,
+  ): void => {
+    setExcelDraft((prev) => {
+      const baseRows =
+        prev && prev.items === items && prev.isExcelMode === isExcelMode
+          ? prev.rows
+          : items.map((it) => ({ ...it }));
+      const clone = [...baseRows];
       clone[idx] = { ...clone[idx], [field]: val };
-      return clone;
+      return { items, isExcelMode, rows: clone };
     });
   };
 
-  const handleSaveExcel = async () => {
+  const handleSaveExcel = async (): Promise<void> => {
     if (!handleSaveAllExcelRows) return;
     setIsExcelSaving(true);
     const success = await handleSaveAllExcelRows(excelRows);
     setIsExcelSaving(false);
-    if (success && setIsExcelMode) {
-      setIsExcelMode(false);
+    if (success) {
+      setExcelDraft(null);
+      setIsExcelMode?.(false);
     }
   };
 
@@ -206,7 +226,10 @@ export function MalzemeTablosuBody({
 
             <button
               type="button"
-              onClick={() => setIsExcelMode?.(false)}
+              onClick={() => {
+                setExcelDraft(null);
+                setIsExcelMode?.(false);
+              }}
               className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-semibold cursor-pointer"
             >
               Vazgeç

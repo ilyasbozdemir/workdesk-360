@@ -75,6 +75,7 @@ export const APP_ROUTES = {
   HIZLI_DOSYA_EKLE: "/hizli-dosya-ekle",
   DOSYA_KUNYE: "/dosya/kunye",
   DOSYA_EVRAK_AKISI: "/dosya/evrak-akisi",
+  DOSYA_BELGE_YONETIMI: "/dosya/belge-yonetimi",
   DOSYA_SUREC_HARITASI: "/dosya/surec-haritasi",
   BELGE_ONIZLEME: "/dosya/belge-onizleme",
   MODUL_MAGAZASI: "/modul-magazasi",

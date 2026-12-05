@@ -7,7 +7,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { logActivity } from '../../../utils/logger'
 import { formatDosyaNo } from '../../../utils/formatDosyaNo'
 import { formatMoney } from '@renderer/utils/formatters'
-import { dialogs } from '../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 
 export function useDosyalarScreenLogic() {

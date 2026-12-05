@@ -13,6 +13,7 @@ export const STEPS: StepConfig[] = [
     docTemplates: [
       "ihtiyac-listesi",
       "dogrudan-temin-onay-belgesi",
+      "piyasa-fiyat-arastirma-gorevlendirmesi",
       "komisyon-gorevlendirme-onayi",
       "luzum-muzekkeresi",
     ],
