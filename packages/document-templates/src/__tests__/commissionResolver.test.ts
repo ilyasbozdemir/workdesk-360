@@ -2,13 +2,17 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  enrichCommissionMembersFromPersonel,
   isMuayeneOrKabulTemplate,
   resolveCommissionCategory,
   resolveDossierCommissionForTemplate,
 } from '../services/commissionResolver';
+import { applyRefreshPolicy } from '../previewData/refreshPolicy';
+import { TemplateEditProvider } from '../document/TemplateEditContext';
 import { TemplateRegistryService } from '../services/templateRegistryService';
 import { PiyasaFiyatArastirmaGorevlendirmesi } from '../templates/piyasa-fiyat-arastirma-gorevlendirmesi/PiyasaFiyatArastirmaGorevlendirmesi.template';
 import { MuayeneKabulKomisyonu } from '../templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.template';
+import { YaklasikMaliyetCetveli } from '../templates/yaklasik-maliyet-cetveli/YaklasikMaliyetCetveli.template';
 
 describe('Stage 7 — Commission Resolver & TemplateRegistryService Workflow Tests', () => {
   describe('1. Central Commission Classification (resolveCommissionCategory)', () => {
@@ -171,6 +175,91 @@ describe('Stage 7 — Commission Resolver & TemplateRegistryService Workflow Tes
       expect(html).toContain('Muhammet GÜNEŞ');
       expect(html).toContain('Mehmet MUTLU');
       expect(html).not.toContain('Hasan EROĞLU');
+    });
+
+    it('enriches Mustafa ÇALIŞKAN (Memur) and Mehmet MUTLU (Bld. Personeli) even with role-polluted/missing unvan and Turkish casing, and renders personnel <select> in YaklasikMaliyetCetveli edit mode', () => {
+      const personelPool = [
+        { id: 1, ad_soyad: 'Mustafa ÇALIŞKAN', unvan: 'Memur' },
+        { id: 2, ad_soyad: 'Hasan EROĞLU', unvan: 'Tekniker' },
+        { id: 3, ad_soyad: 'Mustafa TUNCER', unvan: 'Tekniker' },
+        { id: 4, ad_soyad: 'Mehmet MUTLU', unvan: 'Bld. Personeli' },
+        { id: 5, ad_soyad: 'Ahmet ARI', unvan: 'Belediye Başkanı' },
+      ];
+
+      const staleCommission = [
+        { adSoyad: 'MUSTAFA ÇALIŞKAN', unvan: '', gorevi: 'Fiyat Araştırma Görevlisi' },
+        { adSoyad: 'HASAN EROĞLU', unvan: 'Tekniker', gorevi: 'Fiyat Araştırma Görevlisi' },
+        { adSoyad: 'MUSTAFA TUNCER', unvan: 'Tekniker', gorevi: 'Fiyat Araştırma Görevlisi' },
+        { adSoyad: 'MEHMET MUTLU', unvan: 'Fiyat Araştırma Görevlisi', gorevi: 'Fiyat Araştırma Görevlisi' },
+      ];
+
+      const enriched = enrichCommissionMembersFromPersonel(staleCommission, personelPool);
+      expect(enriched.map((m) => m.unvan)).toEqual([
+        'Memur',
+        'Tekniker',
+        'Tekniker',
+        'Bld. Personeli',
+      ]);
+
+      const editHtml = renderToStaticMarkup(
+        React.createElement(
+          TemplateEditProvider,
+          {
+            isEditing: true,
+            personelListesi: personelPool,
+            onFieldChange: () => {},
+            data: {
+              isAdi: 'Lisans Sözleşmesi',
+              komisyon: staleCommission,
+              baskanAdi: 'Ahmet ARI',
+              baskanUnvan: 'Belediye Başkanı',
+              personelListesi: personelPool,
+            },
+          },
+          React.createElement(YaklasikMaliyetCetveli, {
+            data: {
+              isAdi: 'Lisans Sözleşmesi',
+              komisyon: staleCommission,
+              baskanAdi: 'Ahmet ARI',
+              baskanUnvan: 'Belediye Başkanı',
+              personelListesi: personelPool,
+              ihtiyacKalemleri: [{ siraNo: 1, malzemeAdi: 'Yazılım Lisansı', miktar: 1, birimi: 'Adet' }],
+            },
+          }),
+        ),
+      );
+
+      expect(editHtml).toContain('Memur');
+      expect(editHtml).toContain('Bld. Personeli');
+      // Edit mode'da hem komisyon üyeleri hem OLUR yetkilisi için <select> dropdown olmalı
+      expect((editHtml.match(/<select/g) || []).length).toBeGreaterThanOrEqual(5);
+    });
+
+    it('applyRefreshPolicy overwrites stale personnel unvans and dot-key overrides when overwritePersonnel is true', () => {
+      const freshSource = {
+        komisyon: [
+          { adSoyad: 'Mustafa ÇALIŞKAN', unvan: 'Memur', gorevi: 'Fiyat Araştırma Görevlisi' },
+          { adSoyad: 'Mehmet MUTLU', unvan: 'Bld. Personeli', gorevi: 'Fiyat Araştırma Görevlisi' },
+        ],
+        baskanAdi: 'Ahmet ARI',
+        baskanUnvan: 'Belediye Başkanı',
+      };
+      const staleSnapshot = {
+        komisyon: [
+          { adSoyad: 'Mustafa ÇALIŞKAN', unvan: '', gorevi: 'Fiyat Araştırma Görevlisi' },
+          { adSoyad: 'Mehmet MUTLU', unvan: '', gorevi: 'Fiyat Araştırma Görevlisi' },
+        ],
+        'komisyon.0.unvan': '',
+        'komisyon.3.unvan': '',
+        baskanAdi: 'Ahmet ARI',
+        baskanUnvan: 'Harcama Yetkilisi',
+      };
+
+      const refreshed = applyRefreshPolicy(freshSource, staleSnapshot, { overwritePersonnel: true });
+      expect(refreshed.komisyon[0].unvan).toBe('Memur');
+      expect(refreshed.komisyon[1].unvan).toBe('Bld. Personeli');
+      expect(refreshed['komisyon.0.unvan']).toBeUndefined();
+      expect(refreshed.baskanUnvan).toBe('Belediye Başkanı');
     });
   });
 });

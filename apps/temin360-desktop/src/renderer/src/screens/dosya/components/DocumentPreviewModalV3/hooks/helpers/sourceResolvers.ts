@@ -1,7 +1,9 @@
 import { DocumentEngine } from '@worksuite-360/document-engine'
 import {
   isMuayeneOrKabulTemplate,
-  resolveDossierCommissionForTemplate
+  normalizePersonelLookupKey,
+  resolveDossierCommissionForTemplate,
+  sanitizeCommissionMemberUnvan
 } from '@temin360/document-templates'
 import {
   DocumentResolver,
@@ -47,7 +49,7 @@ async function queryRows(sql: string, params: unknown[] = []): Promise<any[]> {
   }
 }
 
-async function loadDosyaLists(dosyaId: number) {
+export async function loadDosyaLists(dosyaId: number) {
   const [personel, birim, firma, komisyonRows] = await Promise.all([
     queryRows(
       "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
@@ -184,16 +186,42 @@ export const dosyaResolver: DocumentResolver = {
 
       if (liveMaliyet.length > 0) {
         ;(dataObj as any).fiyatKomisyonu = liveMaliyet
+        ;(dataObj as any).fiyatArastirmaGorevlileri = liveMaliyet
       }
       if (liveMuayene.length > 0) {
         ;(dataObj as any).muayeneKomisyonu = liveMuayene
       }
       if (targetOfficers.length > 0) {
+        ;(dataObj as any).komisyon = targetOfficers
         ;(dataObj as any).komisyonUyeleri = targetOfficers
         ;(dataObj as any).gorevlendirilenler = targetOfficers
         ;(dataObj as any).gorevliler = targetOfficers
         ;(dataObj as any).dagitimListesi = targetOfficers
       }
+    }
+
+    // Yetkili personel unvanlarını TANIM_Personel üzerinden zenginleştir (boş/stajyer/eksik unvan varsa doldur)
+    if (Array.isArray(lists.personel) && lists.personel.length > 0) {
+      const pByName = new Map<string, any>()
+      for (const p of lists.personel) {
+        const key = normalizePersonelLookupKey(p?.ad_soyad || p?.adSoyad)
+        if (key && !pByName.has(key)) pByName.set(key, p)
+      }
+      const enrichRole = (adiKey: string, unvanKey: string, extraUnvanKey?: string) => {
+        const nameVal = String(dataObj[adiKey] || '').trim()
+        if (!nameVal) return
+        const matched = pByName.get(normalizePersonelLookupKey(nameVal))
+        const curUnvan = String(dataObj[unvanKey] || '').trim()
+        const resolved = sanitizeCommissionMemberUnvan(curUnvan, matched?.unvan)
+        if (resolved && (!curUnvan || (resolved !== curUnvan && curUnvan === 'Harcama Yetkilisi' && matched?.unvan))) {
+          dataObj[unvanKey] = resolved
+          if (extraUnvanKey) dataObj[extraUnvanKey] = resolved
+        }
+      }
+      enrichRole('onaylayanPersonelAdi', 'onaylayanPersonelUnvan', 'baskanUnvan')
+      enrichRole('baskanAdi', 'baskanUnvan')
+      enrichRole('harcamaYetkilisiAdi', 'harcamaYetkilisiUnvan')
+      enrichRole('hazirlayanPersonelAdi', 'hazirlayanPersonelUnvan')
     }
 
     return {

@@ -5,13 +5,21 @@ import {
   buildMergedPersonelList,
   cleanPersonelName,
 } from "../../../document/ApprovalSignature";
+import {
+  normalizePersonelLookupKey,
+  sanitizeCommissionMemberUnvan,
+} from "../../../services/commissionResolver";
 
 interface PiyasaFiyatGorevlilerProps {
   displayKomisyon: any[];
+  showTitle?: boolean;
+  title?: string;
 }
 
 export const PiyasaFiyatGorevliler: React.FC<PiyasaFiyatGorevlilerProps> = ({
   displayKomisyon,
+  showTitle = true,
+  title = "Piyasa Fiyat Araştırması Görevlisi / Görevlileri",
 }) => {
   const { isEditing, onFieldChange, personelListesi, data } = useTemplateEdit();
   const personelList = buildMergedPersonelList(personelListesi, data);
@@ -25,16 +33,28 @@ export const PiyasaFiyatGorevliler: React.FC<PiyasaFiyatGorevlilerProps> = ({
       if (i !== idx) return u;
       if (!p) return { ...u, adSoyad: "", ad_soyad: "", unvan: "" };
       const cName = cleanPersonelName(p.ad_soyad);
+      const resolvedUnvan = sanitizeCommissionMemberUnvan(
+        p.unvan || (p as any).gorev,
+        u.unvan,
+      );
       return {
         ...u,
         id: p.id,
+        personelId: p.id,
+        personel_id: p.id,
         adSoyad: cName,
         ad_soyad: cName,
-        unvan: p.unvan || u.unvan || "",
+        unvan: resolvedUnvan,
       };
     });
     onFieldChange("fiyatArastirmaGorevlileri", updated);
     onFieldChange("komisyon", updated);
+    onFieldChange("fiyatKomisyonu", updated);
+    onFieldChange("komisyonUyeleri", updated);
+    onFieldChange("gorevlendirilenler", updated);
+    // Varsa noktalı alan override'larını da temizle / güncelle
+    onFieldChange(`komisyon.${idx}.adSoyad`, undefined);
+    onFieldChange(`komisyon.${idx}.unvan`, undefined);
   };
 
   return (
@@ -45,15 +65,17 @@ export const PiyasaFiyatGorevliler: React.FC<PiyasaFiyatGorevlilerProps> = ({
         pageBreakInside: "avoid",
       }}
     >
-      <div
-        style={{
-          fontWeight: "bold",
-          fontSize: "9.5pt",
-          marginBottom: "15px",
-        }}
-      >
-        Piyasa Fiyat Araştırması Görevlisi / Görevlileri
-      </div>
+      {showTitle && (
+        <div
+          style={{
+            fontWeight: "bold",
+            fontSize: "9.5pt",
+            marginBottom: "15px",
+          }}
+        >
+          {title}
+        </div>
+      )}
 
       <div
         style={{
@@ -64,22 +86,27 @@ export const PiyasaFiyatGorevliler: React.FC<PiyasaFiyatGorevlilerProps> = ({
         }}
       >
         {displayKomisyon.map((uye: any, idx: number) => {
-          const memberName = uye.adSoyad || uye.ad_soyad || "";
+          const memberName = uye.adSoyad || uye.ad_soyad || uye.ad || "";
+          const memberKey = normalizePersonelLookupKey(memberName);
           const matched = personelList.find(
             (p: any) =>
               p.ad_soyad &&
-              cleanPersonelName(p.ad_soyad).toLowerCase() ===
-                cleanPersonelName(memberName).toLowerCase(),
+              normalizePersonelLookupKey(p.ad_soyad) === memberKey,
           );
           const selectedValue = matched
             ? String(matched.id || matched.ad_soyad)
             : "";
 
+          const resolvedMemberUnvan = sanitizeCommissionMemberUnvan(
+            uye.unvan || uye.personel_unvan,
+            matched?.unvan || (matched as any)?.gorev,
+          );
+
           return (
             <div
               key={idx}
               style={{
-                width: "22%",
+                width: `${Math.max(18, Math.min(30, 90 / (displayKomisyon.length || 1)))}%`,
                 minWidth: "120px",
                 padding: "5px",
                 fontSize: "9pt",
@@ -129,7 +156,7 @@ export const PiyasaFiyatGorevliler: React.FC<PiyasaFiyatGorevlilerProps> = ({
               <span>
                 <EditableField
                   name={`komisyon.${idx}.unvan`}
-                  value={uye.unvan || ""}
+                  value={resolvedMemberUnvan}
                   placeholder="Unvanı"
                 />
               </span>

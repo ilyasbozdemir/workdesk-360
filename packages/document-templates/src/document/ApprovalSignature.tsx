@@ -222,15 +222,15 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
         (f: any) =>
           f.unvan &&
           effectiveAdSoyad &&
-          String(f.unvan).trim().toLowerCase() ===
-            cleanPersonelName(effectiveAdSoyad).toLowerCase(),
+          String(f.unvan).trim().toLocaleLowerCase("tr-TR") ===
+            cleanPersonelName(effectiveAdSoyad).toLocaleLowerCase("tr-TR"),
       )
     : personelList.find(
         (p: any) =>
           p.ad_soyad &&
           effectiveAdSoyad &&
-          cleanPersonelName(p.ad_soyad).toLowerCase() ===
-            cleanPersonelName(effectiveAdSoyad).toLowerCase(),
+          cleanPersonelName(p.ad_soyad).toLocaleLowerCase("tr-TR") ===
+            cleanPersonelName(effectiveAdSoyad).toLocaleLowerCase("tr-TR"),
       );
 
   const selectedValue = matched
@@ -485,8 +485,8 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
   const matched = olurPool.find(
     (p: any) =>
       p.ad_soyad &&
-      cleanPersonelName(p.ad_soyad).toLowerCase() ===
-        cleanPersonelName(effectiveAdSoyad).toLowerCase(),
+      cleanPersonelName(p.ad_soyad).toLocaleLowerCase("tr-TR") ===
+        cleanPersonelName(effectiveAdSoyad).toLocaleLowerCase("tr-TR"),
   );
   const selectedValue = matched ? String(matched.id || matched.ad_soyad) : "";
 

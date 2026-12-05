@@ -31,6 +31,8 @@ export const PRESERVE_FIELDS = new Set([
   'harcamaYetkilisiUnvan',
   'onaylayanPersonelAdi',
   'onaylayanPersonelUnvan',
+  'baskanAdi',
+  'baskanUnvan',
   'hazirlayanPersonelAdi',
   'hazirlayanPersonelUnvan',
   'gerceklestirmeGorevlisiAdi',
@@ -67,6 +69,8 @@ export const COMMISSION_PERSONNEL_FIELDS = new Set([
   'harcamaYetkilisiUnvan',
   'onaylayanPersonelAdi',
   'onaylayanPersonelUnvan',
+  'baskanAdi',
+  'baskanUnvan',
   'hazirlayanPersonelAdi',
   'hazirlayanPersonelUnvan',
   'gerceklestirmeGorevlisiAdi',
@@ -123,6 +127,9 @@ export interface RefreshPolicyOptions {
  * @param options Yenileme politikası opsiyonları
  * @returns Refresh Policy kurallarına göre harmanlanmış nihai veri
  */
+const COMMISSION_DOT_OVERRIDE_REGEX =
+  /^(komisyon|fiyatKomisyonu|fiyatArastirmaGorevlileri|muayeneKomisyonu|komisyonUyeleri|gorevliler|gorevlendirilenler|dagitimListesi)\.\d+\./
+
 export function applyRefreshPolicy(
   sourceData: Record<string, any>,
   savedSnapshot?: Record<string, any> | null,
@@ -137,6 +144,10 @@ export function applyRefreshPolicy(
 
   for (const [key, val] of Object.entries(savedSnapshot)) {
     if (val === undefined || val === null) continue
+
+    if (shouldOverwritePersonnel && COMMISSION_DOT_OVERRIDE_REGEX.test(key)) {
+      continue
+    }
 
     const policy = getFieldRefreshPolicy(key)
 

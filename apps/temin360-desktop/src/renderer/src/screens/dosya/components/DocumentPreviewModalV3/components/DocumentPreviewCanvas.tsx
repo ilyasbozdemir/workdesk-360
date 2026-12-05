@@ -175,7 +175,12 @@ export function DocumentPreviewCanvas({
         isEditing={isEditingMode}
         onFieldChange={(key, val) =>
           setFormData((prev) => {
-            const updated = { ...prev, [key]: val };
+            const updated: Record<string, any> = { ...prev };
+            if (val === undefined) {
+              delete updated[key];
+            } else {
+              updated[key] = val;
+            }
             if (key === "onayaSunulanTarih" || key === "tarih") {
               const trVal = toTrDate(val);
               updated.tarih = trVal;

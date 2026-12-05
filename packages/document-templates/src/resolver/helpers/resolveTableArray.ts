@@ -306,6 +306,17 @@ export async function resolveTableArray(
       );
     }
 
+    let personelList: any[] = [];
+    try {
+      personelList = await queryExecutor(
+        `SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') as unvan, gorev, birim, birim_id
+         FROM TANIM_Personel`,
+        [],
+      );
+    } catch {
+      personelList = [];
+    }
+
     const explicitCategory =
       sablonDegiskeni === "muayeneKomisyonu"
         ? "muayene"
@@ -316,6 +327,7 @@ export async function resolveTableArray(
     resolvedPayload[sablonDegiskeni] = resolveDossierCommissionForTemplate(rows, {
       templateId,
       targetCategory: explicitCategory,
+      personelList,
     });
     return;
   } else {

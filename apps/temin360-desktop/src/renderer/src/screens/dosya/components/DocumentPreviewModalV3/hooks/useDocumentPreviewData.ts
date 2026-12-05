@@ -3,6 +3,7 @@ import {
   applyRefreshPolicy,
   IhtiyacListesiType,
   isMuayeneOrKabulTemplate,
+  resolveDossierCommissionForTemplate,
 } from "@temin360/document-templates";
 import { DocumentEngine } from "@worksuite-360/document-engine";
 import { useWorkspaceStore } from "../../../../../store/workspaceStore";
@@ -32,6 +33,7 @@ import {
   UseDocumentPreviewDataParams,
   useDocumentPreviewScale,
 } from "./helpers";
+import { loadDosyaLists } from "./helpers/sourceResolvers";
 
 export function buildComparableSnapshot(
   data: Record<string, any> | null | undefined,
@@ -277,9 +279,11 @@ export function useDocumentPreviewData({
           ? liveList
           : undefined;
 
+      (enrichedData as any).komisyon = liveList;
       (enrichedData as any).komisyonUyeleri = liveList;
       if (liveFiyat && liveFiyat.length > 0) {
         (enrichedData as any).fiyatKomisyonu = liveFiyat;
+        (enrichedData as any).fiyatArastirmaGorevlileri = liveFiyat;
       }
       if (liveMuayene && liveMuayene.length > 0) {
         (enrichedData as any).muayeneKomisyonu = liveMuayene;
@@ -858,14 +862,61 @@ export function useDocumentPreviewData({
 
       try {
         setIsLoading(true);
-        const baseData = await refreshDocumentFromDb({
-          activeDosyaId,
-          resolvedId,
-          currentFormData: formData,
-          overwritePersonnel: true,
-        });
+        const [baseData, freshLists] = await Promise.all([
+          refreshDocumentFromDb({
+            activeDosyaId,
+            resolvedId,
+            currentFormData: formData,
+            overwritePersonnel: true,
+          }),
+          loadDosyaLists(activeDosyaId),
+        ]);
+
+        if (freshLists) {
+          if (freshLists.personel) setPersonelListesi(freshLists.personel as Personel[]);
+          if (freshLists.birim) setBirimListesi(freshLists.birim);
+          if (freshLists.firma) setFirmaListesi(freshLists.firma);
+        }
 
         if (baseData) {
+          if (freshLists && Array.isArray(freshLists.komisyon) && freshLists.komisyon.length > 0) {
+            const isMuayene = isMuayeneOrKabulTemplate(resolvedId || selectedDocId);
+            const onaylayanAdi = String(
+              baseData.onaylayanPersonelAdi || baseData.harcamaYetkilisiAdi || baseData.baskanAdi || "",
+            ).trim();
+            const liveMaliyet = resolveDossierCommissionForTemplate(freshLists.komisyon, {
+              templateId: resolvedId || selectedDocId,
+              targetCategory: "maliyet",
+              personelList: freshLists.personel,
+              onaylayanAdi,
+            });
+            const liveMuayene = resolveDossierCommissionForTemplate(freshLists.komisyon, {
+              templateId: resolvedId || selectedDocId,
+              targetCategory: "muayene",
+              personelList: freshLists.personel,
+              onaylayanAdi,
+            });
+            const targetOfficers = isMuayene ? liveMuayene : liveMaliyet;
+            baseData._hasLiveDossierCommission = true;
+            baseData._liveFiyatKomisyonu = liveMaliyet;
+            baseData._liveMuayeneKomisyonu = liveMuayene;
+            baseData._liveCommissionOfficers = targetOfficers;
+            if (targetOfficers.length > 0) {
+              baseData.komisyon = targetOfficers;
+              baseData.komisyonUyeleri = targetOfficers;
+              baseData.gorevlendirilenler = targetOfficers;
+              baseData.gorevliler = targetOfficers;
+              baseData.dagitimListesi = targetOfficers;
+            }
+            if (liveMaliyet.length > 0) {
+              baseData.fiyatKomisyonu = liveMaliyet;
+              baseData.fiyatArastirmaGorevlileri = liveMaliyet;
+            }
+            if (liveMuayene.length > 0) {
+              baseData.muayeneKomisyonu = liveMuayene;
+            }
+          }
+
           const enriched = applyDefaultRotaToFormData(
             baseData,
             resolvedId || selectedDocId,

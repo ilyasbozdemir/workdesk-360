@@ -43,7 +43,11 @@ const COMMITTEE_ROLE_ONLY_TITLES = new Set([
 export function normalizePersonelLookupKey(name?: string | null): string {
   const cleaned = cleanPersonelName(name || '');
   if (!cleaned) return '';
-  return cleaned.replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
+  return cleaned
+    .toLocaleLowerCase('tr-TR')
+    .replace(/\u0307/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -822,4 +826,52 @@ export function resolveDossierCommissionForTemplate(
   }
 
   return result;
+}
+
+/**
+ * Şablon hook'larında (Yaklaşık Maliyet, Piyasa Araştırma Tutanağı vb.) komisyon dizisindeki
+ * her üyenin unvanını canlı `TANIM_Personel` havuzuyla zenginleştirir ve rol etiketlerini ayıklar.
+ */
+export function enrichCommissionMembersFromPersonel<T extends Record<string, any>>(
+  members: ReadonlyArray<T> | null | undefined,
+  personelList: ReadonlyArray<Record<string, any>> | null | undefined
+): T[] {
+  if (!Array.isArray(members) || members.length === 0) return [];
+
+  const personelById = new Map<number, Record<string, any>>();
+  const personelByName = new Map<string, Record<string, any>>();
+
+  if (Array.isArray(personelList)) {
+    for (const p of personelList) {
+      if (!p || typeof p !== 'object') continue;
+      const pid = Number(p.id ?? p.personelId ?? p.personel_id);
+      if (Number.isFinite(pid) && pid > 0 && !personelById.has(pid)) {
+        personelById.set(pid, p);
+      }
+      const pKey = normalizePersonelLookupKey(p.ad_soyad ?? p.adSoyad ?? p.name ?? p.ad);
+      if (pKey && !personelByName.has(pKey)) {
+        personelByName.set(pKey, p);
+      }
+    }
+  }
+
+  return members.map((m) => {
+    if (!m || typeof m !== 'object') return m;
+    const adSoyad = cleanPersonelName(String(m.adSoyad ?? m.ad_soyad ?? m.resolved_ad_soyad ?? m.ad ?? ''));
+    const pid = Number(m.personel_id ?? m.personelId ?? m.id ?? 0);
+    const matched =
+      (Number.isFinite(pid) && pid > 0 ? personelById.get(pid) : undefined) ||
+      personelByName.get(normalizePersonelLookupKey(adSoyad));
+
+    const rawUnvan = m.vekalet_unvani ?? m.vekaletUnvani ?? m.resolved_unvan ?? m.unvan ?? m.personel_unvan;
+    const fallbackUnvan = matched?.unvan ?? matched?.gorev;
+    const cleanUnvan = sanitizeCommissionMemberUnvan(rawUnvan, fallbackUnvan);
+
+    return {
+      ...m,
+      ...(matched?.id && !(m.personelId || m.personel_id) ? { personelId: matched.id, personel_id: matched.id } : {}),
+      ...(adSoyad ? { adSoyad, ad_soyad: adSoyad } : {}),
+      unvan: cleanUnvan,
+    };
+  });
 }

@@ -86,7 +86,8 @@ export const PersonelInlineSelect: React.FC<PersonelInlineSelectProps> = ({
   const matched = personelList.find(
     (p: any) =>
       p.ad_soyad &&
-      cleanPersonelName(p.ad_soyad).toLowerCase() === cleanVal.toLowerCase(),
+      cleanPersonelName(p.ad_soyad).toLocaleLowerCase("tr-TR") ===
+        cleanVal.toLocaleLowerCase("tr-TR"),
   );
   const selectedValue = matched ? String(matched.id || matched.ad_soyad) : "";
 
