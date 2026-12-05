@@ -1,193 +1,255 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  CheckCircle2,
-  ClipboardCheck,
-  FileText,
-  FolderOpen,
-  Layers,
-  SearchCheck,
-  Truck,
-} from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { useTabStore } from "../../../../store/tabStore";
 import { useWorkspaceStore } from "../../../../store/workspaceStore";
+import { useAppEventListener } from "../../../../utils/appEvents";
+import {
+  actionableDocs,
+  chronologyIssues,
+  type DataId,
+  type DocEval,
+  type DosyaContextDTO,
+  evaluateAll,
+  levelInfo,
+  type SnapshotMap,
+  totalXp,
+  unlockedAchievements,
+  validateConfig,
+} from "./belgeEngine";
+import {
+  INITIAL_CTX,
+  loadRealDossierBundle,
+  openLiveDossierDocument,
+} from "./dosyaBelgeAdapter";
+import type { DosyaBelgeWorkflowBundle } from "./types";
+import { TopBar } from "./components/TopBar";
+import { HeroCard } from "./components/HeroCard";
+import { ParallelTabs } from "./components/ParallelTabs";
+import { UpcomingStrip } from "./components/UpcomingStrip";
+import { DoneList } from "./components/DoneList";
+import { FillDrawer } from "./components/FillDrawer";
 
-interface StepColumnConfig {
-  step: number;
-  badge: string;
-  title: string;
-  subtitle: string;
-  route: string;
-  accentClasses: string;
-  badgeClasses: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const FOUR_STEP_COLUMNS: StepColumnConfig[] = [
-  {
-    step: 1,
-    badge: "1. AŞAMA",
-    title: "İhtiyaç & Hazırlık",
-    subtitle: "İhtiyaç Listesi, Talep Formu, Lüzum Müzekkeresi & Başlangıç Onayı",
-    route: APP_ROUTES.HAZIRLIK_VE_IHTIYAC,
-    accentClasses:
-      "border-blue-200/80 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20",
-    badgeClasses:
-      "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300",
-    icon: FileText,
-  },
-  {
-    step: 2,
-    badge: "2. AŞAMA",
-    title: "Piyasa Fiyat Araştırması",
-    subtitle: "Araştırma Görevlendirmesi, Teklif Mektubu, Yaklaşık Maliyet & PFA Tutanağı",
-    route: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI,
-    accentClasses:
-      "border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20",
-    badgeClasses:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300",
-    icon: SearchCheck,
-  },
-  {
-    step: 3,
-    badge: "3. AŞAMA",
-    title: "Yüklenici & Sipariş İşlemleri",
-    subtitle: "Onay Belgesi, Sözleşme / Sipariş Yazısı, Tebligat & Teminat Evrakları",
-    route: APP_ROUTES.SIPARIS_VE_SOZLESME,
-    accentClasses:
-      "border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20",
-    badgeClasses:
-      "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300",
-    icon: Truck,
-  },
-  {
-    step: 4,
-    badge: "4. AŞAMA",
-    title: "Muayene, Kabul & Ödeme",
-    subtitle: "Teslim Tesellüm / Kabul Tutanağı, TİF, Harcama Pusulası & MİF / ÖEB",
-    route: APP_ROUTES.KABUL_VE_ODEME,
-    accentClasses:
-      "border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-purple-950/20",
-    badgeClasses:
-      "bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300",
-    icon: ClipboardCheck,
-  },
-];
+const EMPTY_SNAPS: SnapshotMap = {};
 
 export function DosyaBelgeYonetimiScreen(): React.JSX.Element {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const search = useSearch({ strict: false }) as { dosyaId?: number | string };
   const { addTab } = useTabStore();
   const activeDosyaId = useWorkspaceStore((s) => s.activeDosyaId);
   const setActiveDosyaId = useWorkspaceStore((s) => s.setActiveDosyaId);
 
   const queryDosyaId = search?.dosyaId ? Number(search.dosyaId) : null;
-  const resolvedDosyaId =
-    queryDosyaId && !Number.isNaN(queryDosyaId) ? queryDosyaId : activeDosyaId;
+  const dosyaId = queryDosyaId && !Number.isNaN(queryDosyaId)
+    ? queryDosyaId
+    : activeDosyaId;
 
   useEffect(() => {
-    if (resolvedDosyaId && resolvedDosyaId !== activeDosyaId) {
-      setActiveDosyaId(resolvedDosyaId);
+    if (dosyaId && dosyaId !== activeDosyaId) {
+      setActiveDosyaId(dosyaId);
     }
-  }, [resolvedDosyaId, activeDosyaId, setActiveDosyaId]);
+  }, [dosyaId, activeDosyaId, setActiveDosyaId]);
 
-  const handleNavigate = (route: string): void => {
-    addTab(route);
-    navigate({ to: route });
-  };
+  const configIssues = useMemo(() => validateConfig(), []);
+
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerFocusField, setDrawerFocusField] = useState<DataId | null>(null);
+
+  const {
+    data: liveBundle,
+    isFetching: liveFetching,
+    refetch: refetchLive,
+  } = useQuery<DosyaBelgeWorkflowBundle>({
+    queryKey: ["dosya_belge_gated_live", dosyaId],
+    queryFn: async () => {
+      if (!dosyaId) return { ctx: INITIAL_CTX, snaps: {} };
+      return loadRealDossierBundle(dosyaId);
+    },
+    enabled: Boolean(dosyaId),
+    staleTime: 5_000,
+  });
+
+  useAppEventListener(
+    ["dossier:updated", "bids:changed", "items:changed", "documents:changed"],
+    () => {
+      if (dosyaId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["dosya_belge_gated_live", dosyaId],
+        });
+      }
+    },
+  );
+
+  const ctx = useMemo<DosyaContextDTO>(
+    () => liveBundle?.ctx ?? { ...INITIAL_CTX, dosyaId },
+    [liveBundle, dosyaId],
+  );
+
+  const snaps = useMemo<SnapshotMap>(
+    () => liveBundle?.snaps ?? EMPTY_SNAPS,
+    [liveBundle],
+  );
+
+  const evals = useMemo(() => evaluateAll(ctx, snaps), [ctx, snaps]);
+  const todo = useMemo(() => actionableDocs(evals), [evals]);
+  const hero = useMemo(() => {
+    if (selectedKey) {
+      const explicit = todo.find((e) => e.node.key === selectedKey);
+      if (explicit) return explicit;
+    }
+    return todo[0] ?? null;
+  }, [selectedKey, todo]);
+
+  const parallelDocs = useMemo(
+    () => (hero ? todo.filter((e) => e.node.key !== hero.node.key) : []),
+    [hero, todo],
+  );
+
+  const upcoming = useMemo(
+    () =>
+      evals.filter(
+        (e) =>
+          e.status !== "saved" && e.status !== "forbidden" &&
+          e.rootBlockers.length > 0,
+      ),
+    [evals],
+  );
+
+  const done = useMemo(() => evals.filter((e) => e.status === "saved"), [
+    evals,
+  ]);
+  const forbidden = useMemo(
+    () => evals.filter((e) => e.status === "forbidden"),
+    [evals],
+  );
+  const activeMandatory = useMemo(
+    () => evals.filter((e) => e.uyg === "zorunlu" && e.status !== "forbidden"),
+    [evals],
+  );
+  const finished = activeMandatory.length > 0 &&
+    activeMandatory.every((e) => e.status === "saved");
+
+  const activeDocKeys = useMemo(
+    () =>
+      new Set(
+        evals.filter((e) => e.status !== "forbidden").map((e) => e.node.key),
+      ),
+    [evals],
+  );
+
+  const xpInfo = useMemo(() => levelInfo(totalXp(evals)), [evals]);
+  const achievements = useMemo(() => unlockedAchievements(evals), [evals]);
+  const chronology = useMemo(() => chronologyIssues(snaps), [snaps]);
+
+  const go = useCallback(
+    (route: string): void => {
+      addTab(route);
+      navigate({ to: route });
+    },
+    [addTab, navigate],
+  );
+
+  const handleOpenDrawer = useCallback(
+    (focusField: DataId | null = null): void => {
+      setDrawerFocusField(focusField);
+      setDrawerOpen(true);
+    },
+    [],
+  );
+
+  const handleOpenDoc = useCallback(
+    (docEval: DocEval): void => {
+      if (docEval.status === "locked" || docEval.status === "forbidden") return;
+      openLiveDossierDocument(docEval, ctx, go);
+    },
+    [ctx, go],
+  );
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-5">
-      {/* Üst Başlık & Geri Dönüş */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => handleNavigate(APP_ROUTES.TAKIP)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Dosya Detayına Dön</span>
-          </button>
+    <div className="h-full w-full flex flex-col overflow-hidden bg-slate-50/50 dark:bg-slate-950/50">
+      <TopBar
+        dosyaId={dosyaId}
+        ctx={ctx}
+        evals={evals}
+        heroDocKey={hero?.node.key ?? null}
+        xpInfo={xpInfo}
+        achievements={achievements}
+        chronology={chronology}
+        notice={null}
+        isRefreshing={liveFetching}
+        onNavigateBack={() => go(APP_ROUTES.TAKIP)}
+        onNavigateStage={go}
+        onChangeAlimTuru={() => {}}
+        onRefresh={() => {
+          void refetchLive();
+        }}
+      />
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <FolderOpen className="w-4.5 h-4.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span>Belgeleri Düzenle &amp; Yönet</span>
-              </h1>
-              {resolvedDosyaId && (
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
-                  Aktif Dosya #{resolvedDosyaId}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 sm:px-4 py-3">
+        <div className="max-w-[1320px] mx-auto space-y-4">
+          {configIssues.length > 0 && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs text-red-800 dark:text-red-200 space-y-1"
+            >
+              <p className="font-bold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  Süreç konfigürasyonunda (belgeSurec.json) hatalar bulundu:
                 </span>
-              )}
+              </p>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {configIssues.map((iss, i) => (
+                  <li key={`${iss.code}-${i}`}>{iss.message}</li>
+                ))}
+              </ul>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Doğrudan temin sürecindeki 4 temel aşamaya ait belgeleri üretmek ve yönetmek için tanımlanan çalışma alanı.
-            </p>
+          )}
+
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+            <main className="space-y-4 min-w-0">
+              <HeroCard
+                docEval={hero}
+                finished={finished}
+                activeDocKeys={activeDocKeys}
+                onOpenDrawer={handleOpenDrawer}
+                onSelectDocKey={(docKey) => {
+                  const target = todo.find((d) => d.node.key === docKey);
+                  if (target) setSelectedKey(docKey);
+                }}
+                onExecuteHero={handleOpenDoc}
+              />
+
+              <ParallelTabs
+                docs={parallelDocs}
+                selectedKey={hero?.node.key ?? null}
+                onSelectDoc={(key) => setSelectedKey(key)}
+              />
+
+              <UpcomingStrip upcoming={upcoming} forbidden={forbidden} />
+            </main>
+
+            <DoneList
+              done={done}
+              forbidden={forbidden}
+              onOpenDoc={handleOpenDoc}
+              onRefreshDoc={handleOpenDoc}
+            />
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-            <Layers className="w-3.5 h-3.5 text-indigo-500" />
-            <span>4 Adımlı Belge Görünümü</span>
-          </span>
-        </div>
       </div>
 
-      {/* 4 Adımlı Ekran İskeleti */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        {FOUR_STEP_COLUMNS.map((col) => {
-          const Icon = col.icon;
-          return (
-            <section
-              key={col.step}
-              className={`rounded-2xl border p-4 flex flex-col justify-between gap-4 min-h-[340px] ${col.accentClasses}`}
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md ${col.badgeClasses}`}
-                  >
-                    {col.badge}
-                  </span>
-                  <Icon className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
-                </div>
-
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                    {col.title}
-                  </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                    {col.subtitle}
-                  </p>
-                </div>
-
-                {/* Belge üretim/yönetim kartları için ayrılmış içerik alanı */}
-                <div className="rounded-xl border border-dashed border-slate-300/90 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 p-4 text-xs text-slate-500 dark:text-slate-400 flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                  <span>
-                    {col.step}. adım belgeleri ve toplu üretim kontrolleri bu alanın içinde yapılandırılabilir.
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleNavigate(col.route)}
-                className="w-full inline-flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-              >
-                <span>{col.step}. Aşamaya Git</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-            </section>
-          );
-        })}
-      </div>
+      <FillDrawer
+        isOpen={drawerOpen}
+        docEval={hero}
+        ctx={ctx}
+        focusFieldId={drawerFocusField}
+        onClose={() => setDrawerOpen(false)}
+      />
     </div>
   );
 }

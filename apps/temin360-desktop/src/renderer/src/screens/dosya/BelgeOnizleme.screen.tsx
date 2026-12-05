@@ -1,11 +1,11 @@
-import React, { useMemo, useEffect } from 'react'
-import { Layers, Maximize2 } from 'lucide-react'
-import { useGlobalDocumentPreviewStore } from '../../store/globalDocumentPreviewStore'
-import { useTabStore } from '../../store/tabStore'
-import { useWorkspaceStore } from '../../store/workspaceStore'
-import { DocumentPreviewModalV3 } from './components/DocumentPreviewModalV3'
-import { APP_ROUTES } from '@renderer/constants/routeConstants'
-import type { DocumentSource } from './components/DocumentPreviewModalV3/types'
+import React, { useEffect, useMemo } from "react";
+import { Layers, Maximize2 } from "lucide-react";
+import { useGlobalDocumentPreviewStore } from "../../store/globalDocumentPreviewStore";
+import { useTabStore } from "../../store/tabStore";
+import { useWorkspaceStore } from "../../store/workspaceStore";
+import { DocumentPreviewModalV3 } from "./components/DocumentPreviewModalV3";
+import { APP_ROUTES } from "@renderer/constants/routeConstants";
+import type { DocumentSource } from "./components/DocumentPreviewModalV3/types";
 
 export function BelgeOnizlemeScreen(): React.JSX.Element | null {
   const {
@@ -16,36 +16,38 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
     switchTab,
     closeTab,
     openDocument,
-    closeDocument
-  } = useGlobalDocumentPreviewStore()
-  const { activeTabPath, closeTab: closeAppTab } = useTabStore()
-  const storeActiveDosyaId = useWorkspaceStore((s) => s.activeDosyaId)
+    closeDocument,
+  } = useGlobalDocumentPreviewStore();
+  const { activeTabPath, closeTab: closeAppTab } = useTabStore();
+  const storeActiveDosyaId = useWorkspaceStore((s) => s.activeDosyaId);
 
   // URL'den olası parametreleri oku
   const searchParams = useMemo(() => {
-    return new URLSearchParams(activeTabPath.split('?')[1] || '')
-  }, [activeTabPath])
+    return new URLSearchParams(activeTabPath.split("?")[1] || "");
+  }, [activeTabPath]);
 
-  const urlDocId = searchParams.get('doc') || searchParams.get('documentId') || null
-  const urlDosyaId =
-    storeActiveDosyaId || (searchParams.get('id') ? Number(searchParams.get('id')) : null)
-  const urlRaporId = searchParams.get('raporId') ? Number(searchParams.get('raporId')) : null
-  const urlSourceKind =
-    searchParams.get('sourceKind') ||
-    (urlRaporId ? 'ihtiyacRaporu' : urlDosyaId ? 'dosya' : undefined)
-  const urlTitle = searchParams.get('title')
-    ? decodeURIComponent(searchParams.get('title') || '')
-    : undefined
+  const urlDocId = searchParams.get("doc") || searchParams.get("documentId") ||
+    null;
+  const urlDosyaId = storeActiveDosyaId ||
+    (searchParams.get("id") ? Number(searchParams.get("id")) : null);
+  const urlRaporId = searchParams.get("raporId")
+    ? Number(searchParams.get("raporId"))
+    : null;
+  const urlSourceKind = searchParams.get("sourceKind") ||
+    (urlRaporId ? "ihtiyacRaporu" : urlDosyaId ? "dosya" : undefined);
+  const urlTitle = searchParams.get("title")
+    ? decodeURIComponent(searchParams.get("title") || "")
+    : undefined;
 
   const urlSource: DocumentSource | undefined = useMemo(() => {
-    if (urlSourceKind === 'ihtiyacRaporu' && urlRaporId) {
-      return { kind: 'ihtiyacRaporu', raporId: urlRaporId }
+    if (urlSourceKind === "ihtiyacRaporu" && urlRaporId) {
+      return { kind: "ihtiyacRaporu", raporId: urlRaporId };
     }
     if (urlDosyaId) {
-      return { kind: 'dosya', dosyaId: urlDosyaId }
+      return { kind: "dosya", dosyaId: urlDosyaId };
     }
-    return undefined
-  }, [urlSourceKind, urlRaporId, urlDosyaId])
+    return undefined;
+  }, [urlSourceKind, urlRaporId, urlDosyaId]);
 
   // Eğer store'da henüz sekme yoksa ama URL'de parametre varsa otomatik olarak store'a yükle
   useEffect(() => {
@@ -55,65 +57,73 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
         dosyaId: urlDosyaId,
         raporId: urlRaporId,
         source: urlSource,
-        documentTitle: urlTitle
-      })
+        documentTitle: urlTitle,
+      });
     }
-  }, [tabs.length, urlDocId, urlDosyaId, urlRaporId, urlSource, urlTitle, openDocument])
+  }, [
+    tabs.length,
+    urlDocId,
+    urlDosyaId,
+    urlRaporId,
+    urlSource,
+    urlTitle,
+    openDocument,
+  ]);
 
   const activeTab = useMemo(() => {
     if (activeTabId) {
-      const match = tabs.find((t) => t.tabId === activeTabId)
-      if (match) return match
+      const match = tabs.find((t) => t.tabId === activeTabId);
+      if (match) return match;
     }
     if (urlDocId) {
-      const match = tabs.find((t) => t.documentId === urlDocId)
-      if (match) return match
+      const match = tabs.find((t) => t.documentId === urlDocId);
+      if (match) return match;
     }
-    return tabs[0] || null
-  }, [tabs, activeTabId, urlDocId])
+    return tabs[0] || null;
+  }, [tabs, activeTabId, urlDocId]);
 
   // Aktif sekme değiştiğinde üst sekme başlığını güncelle
   useEffect(() => {
     if (activeTab && activeTabPath.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
-      const docTitle = activeTab.documentTitle || activeTab.documentId
-      useTabStore.getState().updateTabLabel(activeTabPath, `📄 ${docTitle}`)
+      const docTitle = activeTab.documentTitle || activeTab.documentId;
+      useTabStore.getState().updateTabLabel(activeTabPath, `📄 ${docTitle}`);
     }
-  }, [activeTab, activeTabPath])
+  }, [activeTab, activeTabPath]);
 
   // İç sekmeyi değiştirme
   const handleSwitchTab = (tabId: string): void => {
-    switchTab(tabId)
-    const target = tabs.find((t) => t.tabId === tabId)
+    switchTab(tabId);
+    const target = tabs.find((t) => t.tabId === tabId);
     if (target && activeTabPath.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
-      const docTitle = target.documentTitle || target.documentId
-      useTabStore.getState().updateTabLabel(activeTabPath, `📄 ${docTitle}`)
+      const docTitle = target.documentTitle || target.documentId;
+      useTabStore.getState().updateTabLabel(activeTabPath, `📄 ${docTitle}`);
     }
-  }
+  };
 
   // İç sekmeyi kapatma (son sekme kapandığında üst sekmeyi de kapat)
   const handleCloseInnerTab = (tabId: string): void => {
-    const isLastTab = tabs.length <= 1
-    closeTab(tabId)
+    const isLastTab = tabs.length <= 1;
+    closeTab(tabId);
     if (isLastTab) {
       if (activeTabPath.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
-        const nextPath = closeAppTab(activeTabPath)
-        if (nextPath && typeof window !== 'undefined') {
-          window.location.hash = nextPath
+        const nextPath = closeAppTab(activeTabPath);
+        if (nextPath && typeof window !== "undefined") {
+          window.location.hash = nextPath;
         }
       }
     }
-  }
+  };
 
   // Tüm önizleme ekranını kapatma
   const handleClose = (): void => {
-    closeDocument()
+    closeDocument();
     if (activeTabPath.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
-      const nextPath = closeAppTab(activeTabPath)
-      if (nextPath && typeof window !== 'undefined') {
-        window.location.hash = nextPath
+      const nextPath = closeAppTab(activeTabPath);
+      if (nextPath && typeof window !== "undefined") {
+        window.location.hash = nextPath;
       }
     }
-  }
+  };
 
   // Yüzen balon modundaysa, iki host'un aynı anda render edilmesini engelle
   if (isBalloon) {
@@ -127,8 +137,8 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
             Belge Yüzen Balon Modunda Açık
           </h3>
           <p className="text-xs text-slate-400 mt-1 max-w-sm">
-            {activeTab?.documentTitle || activeTab?.documentId || 'Belge'} ekranın sağ alt köşesinde
-            kompakt balon olarak görüntüleniyor.
+            {activeTab?.documentTitle || activeTab?.documentId || "Belge"}{" "}
+            ekranın sağ alt köşesinde kompakt balon olarak görüntüleniyor.
           </p>
         </div>
         <button
@@ -140,7 +150,7 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
           <span>Tam Boyuta Genişlet</span>
         </button>
       </div>
-    )
+    );
   }
 
   // Henüz sekme yüklenmemişse URL parametreleriyle tekil render et
@@ -150,7 +160,7 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
         <div className="h-full w-full flex items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-500 text-sm">
           Açık belge bulunamadı.
         </div>
-      )
+      );
     }
     return (
       <DocumentPreviewModalV3
@@ -168,20 +178,19 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
         isBalloon={false}
         onToggleBalloon={() => setIsBalloon(true)}
       />
-    )
+    );
   }
 
-  const effectiveSource =
-    activeTab.source ||
+  const effectiveSource = activeTab.source ||
     (activeTab.raporId
-      ? { kind: 'ihtiyacRaporu', raporId: activeTab.raporId }
+      ? { kind: "ihtiyacRaporu", raporId: activeTab.raporId }
       : activeTab.dosyaId
-        ? { kind: 'dosya', dosyaId: activeTab.dosyaId }
-        : undefined)
+      ? { kind: "dosya", dosyaId: activeTab.dosyaId }
+      : undefined);
 
   return (
     <DocumentPreviewModalV3
-      key={`${activeTab.tabId}::${activeTab.dosyaId ?? 'none'}`}
+      key={`${activeTab.tabId}::${activeTab.dosyaId ?? "none"}`}
       isOpen={true}
       documentId={activeTab.documentId}
       dosyaId={activeTab.dosyaId}
@@ -201,7 +210,7 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
       isBalloon={false}
       onToggleBalloon={() => setIsBalloon(true)}
     />
-  )
+  );
 }
 
-export default BelgeOnizlemeScreen
+export default BelgeOnizlemeScreen;
