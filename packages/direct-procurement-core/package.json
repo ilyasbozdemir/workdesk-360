@@ -8,6 +8,7 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./contracts": "./src/contracts/index.ts",
     "./hooks": "./src/presentation/hooks/index.ts",
     "./text": "./src/shared/text/index.ts"
   },
@@ -26,8 +27,8 @@
     }
   },
   "dependencies": {
-    "@temin360/domain": "workspace:*",
-    "@worksuite-360/core": "workspace:*"
+    "@worksuite-360/core": "workspace:*",
+    "decimal.js": "^10.6.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",

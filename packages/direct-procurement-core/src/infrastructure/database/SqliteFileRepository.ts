@@ -1,4 +1,4 @@
-import { Money } from "@temin360/domain";
+import { Money } from "../../domain/money";
 import type {
   FileRepository,
 } from "../../application/ports";

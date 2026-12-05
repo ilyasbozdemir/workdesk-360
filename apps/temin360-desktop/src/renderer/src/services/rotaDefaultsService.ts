@@ -8,7 +8,7 @@ import type {
   RouteAssignee,
   RouteOverride,
   RouteValues
-} from '@temin360/contracts'
+} from '@temin360/direct-procurement-core/contracts'
 import {
   resolveRoute,
   extractDocumentRouteValues,

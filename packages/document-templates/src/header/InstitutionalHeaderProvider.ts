@@ -8,7 +8,7 @@ import {
   HeaderLineDefinition,
   getHeaderLines,
   validateHeaderDefinition
-} from '@temin360/contracts'
+} from '@temin360/direct-procurement-core/contracts'
 
 export interface HeaderResolutionContext {
   settings?: Record<string, any>

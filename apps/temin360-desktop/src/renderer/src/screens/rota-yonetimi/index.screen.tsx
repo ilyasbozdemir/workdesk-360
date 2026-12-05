@@ -20,7 +20,7 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react'
-import type { RouteAssignee, RouteOverride, RouteValues } from '@temin360/contracts'
+import type { RouteAssignee, RouteOverride, RouteValues } from '@temin360/direct-procurement-core/contracts'
 import {
   buildMergedPersonelList,
   getTemplateRouteDefinition,

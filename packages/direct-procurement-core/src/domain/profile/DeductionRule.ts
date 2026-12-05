@@ -1,4 +1,4 @@
-import type { Money } from '@temin360/domain'
+import type { Money } from '../money'
 import { perMilleToFraction } from '../numeric'
 
 /**

@@ -100,7 +100,6 @@ export default defineConfig(({ mode, command }) => {
           exclude: [
             '@temin360/document-templates',
             '@worksuite-360/document-engine',
-            '@temin360/contracts',
             '@workdesk-360/workflow-engine',
             '@worksuite-360/core',
             '@temin360/direct-procurement-core'
@@ -115,7 +114,6 @@ export default defineConfig(({ mode, command }) => {
         sourcemap: false,
         externalizeDeps: {
           exclude: [
-            '@temin360/contracts',
             '@workdesk-360/workflow-engine',
             '@worksuite-360/core',
             '@temin360/direct-procurement-core'
@@ -132,6 +130,9 @@ export default defineConfig(({ mode, command }) => {
           '@worksuite-360/document-engine': resolve('../../packages/document-engine/src/index.ts'),
           '@temin360/document-templates': resolve('../../packages/document-templates/src/index.ts'),
           '@worksuite-360/core': resolve('../../packages/core/src/index.ts'),
+          '@temin360/direct-procurement-core/contracts': resolve('../../packages/direct-procurement-core/src/contracts/index.ts'),
+          '@temin360/direct-procurement-core/hooks': resolve('../../packages/direct-procurement-core/src/presentation/hooks/index.ts'),
+          '@temin360/direct-procurement-core/text': resolve('../../packages/direct-procurement-core/src/shared/text/index.ts'),
           '@temin360/direct-procurement-core': resolve('../../packages/direct-procurement-core/src/index.ts')
         }
       },

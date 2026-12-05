@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { Money } from "../../money";
+import { Money } from "../money";
 
 export function calculateLineTotal(
   quantity: string,

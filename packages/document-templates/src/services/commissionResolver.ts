@@ -1,4 +1,4 @@
-import type { CommissionSignatureType } from '@temin360/contracts';
+import type { CommissionSignatureType } from '@temin360/direct-procurement-core/contracts';
 import { normalizeTemplateKey, toCanonicalDocId } from '../constants/template-constants';
 import { cleanPersonelName } from '../utils/textHelpers';
 

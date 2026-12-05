@@ -21,6 +21,9 @@ export * from "@worksuite-360/core";
 // ─── 1. DOĞRUDAN TEMİN DOMAIN KATMANI (Saf İş Mantığı) ─────────────────
 export * from "./domain/money";
 export * from "./domain/numeric";
+export * from "./domain/kik/limits";
+export * from "./domain/kik/yuzde10";
+export * from "./domain/pricing/calculateLineTotal";
 export * from "./domain/procurement-file";
 export * from "./domain/procurement-file/ProcurementStageContext";
 export * from "./domain/archive/ArchiveChecklistRules";
@@ -78,3 +81,6 @@ export * from "./presentation";
 
 // ─── 5. DOĞRUDAN TEMİN COMPOSITION & DEPENDENCY INJECTION ─────────────
 export * from "./dependency-injection";
+
+// ─── 6. ORTAK BELGE, ROTA VE ALIM SÖZLEŞMELERİ (Contracts) ─────────────
+export * from "./contracts";

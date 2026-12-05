@@ -13,7 +13,7 @@ import {
 } from "../../document/DynamicPaginatedTable";
 import { IhtiyacListesiType } from "./IhtiyacListesi.schema";
 
-import { ALIM_USULLERI, KANUN_MADDELERI } from "@temin360/contracts";
+import { ALIM_USULLERI, KANUN_MADDELERI } from "@temin360/direct-procurement-core/contracts";
 
 export interface ProcessedIhtiyacKalem {
   id?: number | string;

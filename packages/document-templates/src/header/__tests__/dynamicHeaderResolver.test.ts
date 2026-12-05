@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InstitutionalHeaderProvider } from "../InstitutionalHeaderProvider";
-import { DEFAULT_OFFICIAL_HEADER, HeaderDefinition } from "@temin360/contracts";
+import { DEFAULT_OFFICIAL_HEADER, HeaderDefinition } from "@temin360/direct-procurement-core/contracts";
 
 describe("InstitutionalHeaderProvider - Dinamik Antet ve Logo Mimarisi Testleri (Codex)", () => {
   const mockSettings = {

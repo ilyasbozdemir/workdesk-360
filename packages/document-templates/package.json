@@ -5,7 +5,7 @@
   "types": "src/index.ts",
   "private": true,
   "dependencies": {
-    "@temin360/contracts": "workspace:*",
+    "@temin360/direct-procurement-core": "workspace:*",
     "@worksuite-360/document-engine": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
