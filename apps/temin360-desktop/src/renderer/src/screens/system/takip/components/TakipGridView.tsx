@@ -165,7 +165,7 @@ export function TakipGridView({
                 }}
                 onDoubleClick={() => onOpenSurec(dosya)}
                 className={`group relative flex flex-col justify-between p-4.5 rounded-2xl border transition-all duration-200 cursor-pointer select-none bg-white dark:bg-slate-900 shadow-2xs hover:shadow-md hover:-translate-y-0.5 ${
-                  openMenuId === dosya.id ? 'z-50' : 'z-auto'
+                  openMenuId === dosya.id ? 'z-50 overflow-visible' : 'z-auto'
                 } ${
                   isActive
                     ? 'border-blue-500 ring-2 ring-blue-500/20 dark:ring-blue-500/30 shadow-blue-500/10'

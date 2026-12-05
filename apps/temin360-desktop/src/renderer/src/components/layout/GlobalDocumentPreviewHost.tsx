@@ -33,7 +33,7 @@ export function GlobalDocumentPreviewHost(): React.JSX.Element | null {
 
   return (
     <DocumentPreviewModalV3
-      key={activeTab.tabId}
+      key={`${activeTab.tabId}::${activeTab.dosyaId ?? 'none'}`}
       isOpen={isOpen}
       documentId={activeTab.documentId}
       dosyaId={activeTab.dosyaId}

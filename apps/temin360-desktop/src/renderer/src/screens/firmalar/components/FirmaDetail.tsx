@@ -18,7 +18,7 @@ import {
   AlertTriangle
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { dialogs } from '../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { FirmaGecmisTeminler } from './FirmaGecmisTeminler'
 import { useFirmaNotlariHooks } from '../firmalar.hooks'
 import { cn } from '../../../utils/cn'

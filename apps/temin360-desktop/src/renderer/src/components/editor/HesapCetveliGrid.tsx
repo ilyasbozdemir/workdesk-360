@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { formatTRY } from '@renderer/utils/formatters'
 import {
   Calculator,
   Plus,
@@ -164,9 +165,7 @@ export function HesapCetveliGrid({
     ])
   }
 
-  const formatTL = (val: number) => {
-    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(val || 0)
-  }
+  const formatTL = (val: number) => formatTRY(val || 0)
 
   return (
     <div className="flex flex-col w-full h-full bg-slate-900 text-slate-100 rounded-xl overflow-hidden border border-slate-800 shadow-2xl">

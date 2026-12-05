@@ -38,17 +38,6 @@ export const hesaplaTevkifat = (kdvTutari: number, pay: number, payda: number = 
   return Math.round(((kdvTutari * pay) / payda) * 100) / 100
 }
 
-/**
- * Tutarı "1.234,56" şeklinde formatlar.
- */
-export const formatTutar = (tutar: number): string => {
-  if (isNaN(tutar)) return '0,00'
-  return new Intl.NumberFormat('tr-TR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(tutar)
-}
-
 export interface VergiOraniItem {
   id: string
   ad: string

@@ -95,7 +95,7 @@ export function TakipActiveDosyaSummary({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 select-none">
+        <div className="flex items-center justify-end gap-2.5 flex-wrap select-none">
           <div className="text-right mr-1">
             <div className="flex items-center justify-end gap-1.5">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
@@ -133,6 +133,19 @@ export function TakipActiveDosyaSummary({
           >
             <Edit size={14} />
             Düzenle
+          </button>
+
+          <button
+            onClick={() => {
+              const route = `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`;
+              addTab(route);
+              navigate({ to: route });
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white border border-indigo-200 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+            title="4 Adımda Dosya Belgelerini Üret &amp; Düzenle"
+          >
+            <Files size={14} />
+            Belgeleri Düzenle
           </button>
 
           <button
@@ -178,6 +191,19 @@ export function TakipActiveDosyaSummary({
                 >
                   <ExternalLink size={14} className="text-slate-400" />
                   Yeni Pencerede Aç
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    const route = `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`;
+                    addTab(route);
+                    navigate({ to: route });
+                  }}
+                  className="w-full text-left px-4 py-2.5 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-indigo-700 dark:text-indigo-300 flex items-center gap-2 transition-colors cursor-pointer border-0 bg-transparent font-semibold"
+                >
+                  <Files size={14} className="text-indigo-500" />
+                  Belgeleri Düzenle
                 </button>
 
                 <button

@@ -1,0 +1,162 @@
+import { useCallback, useMemo } from 'react'
+import {
+  PRICING_BASIS_EN_DUSUK,
+  calculateMatrixEstimatedCost,
+  findLowestTotalMatrixFirm,
+  getAverageMatrixBid,
+  getLowestMatrixBidInfo,
+  isLowestPriceBasis,
+  normalizePricingBasis
+} from '@temin360/direct-procurement-core'
+import { BiddingFirm, BiddingKalem } from './types'
+import { emitAppEvent } from '../../../../../../utils/appEvents'
+import { documentPreloadService } from '../../../../../../services/documentPreloadService'
+import { executeSetWinnerTransaction } from '../../../../../../services/dossier/winnerSyncService'
+
+export function calculateEstimatedCost(
+  items: BiddingKalem[],
+  isLowestBasis: boolean,
+  getLowestBidInfo: (kalemId: number) => { price: number; firmaId: number | null },
+  getAverageBid: (kalemId: number) => number,
+  lowestBidTotal?: number | null
+): number {
+  if (isLowestBasis && lowestBidTotal && lowestBidTotal > 0) {
+    return Math.round((lowestBidTotal + Number.EPSILON) * 100) / 100
+  }
+
+  let total = 0
+  items.forEach((item) => {
+    const price = isLowestBasis ? getLowestBidInfo(item.id).price : getAverageBid(item.id)
+    const m = Number(item.miktar) > 0 ? Number(item.miktar) : 1
+    total += m * price
+  })
+  return Math.round((total + Number.EPSILON) * 100) / 100
+}
+
+export function usePiyasaFiyatCalculation(
+  activeDosyaId: number | null,
+  invitedFirms: BiddingFirm[],
+  items: BiddingKalem[],
+  bids: Record<string, number>,
+  hesaplamaEsasi: string,
+  setHesaplamaEsasiState: (val: string) => void,
+  setManualWinnerFirmaId: (val: number | null) => void,
+  setSetLowestFirmAsWinner: (val: boolean) => void
+) {
+  const getLowestBidInfo = useCallback(
+    (kalemId: number): { price: number; firmaId: number | null } =>
+      getLowestMatrixBidInfo(invitedFirms, bids, kalemId),
+    [invitedFirms, bids]
+  )
+
+  const getAverageBid = useCallback(
+    (kalemId: number): number => getAverageMatrixBid(invitedFirms, bids, kalemId),
+    [invitedFirms, bids]
+  )
+
+  const lowestFirmSummary = useMemo(
+    () => findLowestTotalMatrixFirm(invitedFirms),
+    [invitedFirms]
+  )
+
+  const lowestBidFirmTotal = lowestFirmSummary.total
+  const lowestTotalFirmaId = lowestFirmSummary.firmaId
+
+  const getEstimatedCostTotal = useCallback((): number => {
+    return calculateMatrixEstimatedCost({
+      items,
+      firms: invitedFirms,
+      bids,
+      hesaplamaEsasi,
+      lowestBidFirmTotal
+    })
+  }, [items, invitedFirms, bids, hesaplamaEsasi, lowestBidFirmTotal])
+
+  const handleSetHesaplamaEsasi = useCallback(
+    async (newEsas: string): Promise<void> => {
+      const canonicalEsas = normalizePricingBasis(newEsas)
+      setHesaplamaEsasiState(canonicalEsas)
+      if (!activeDosyaId) return
+      try {
+        const total = calculateMatrixEstimatedCost({
+          items,
+          firms: invitedFirms,
+          bids,
+          hesaplamaEsasi: canonicalEsas,
+          lowestBidFirmTotal
+        })
+
+        await window.electron.ipcRenderer.invoke(
+          'db:run',
+          'UPDATE DATA_TeminDosyasi SET hesaplama_esasi = ?, yaklasik_maliyet = CASE WHEN ? > 0 THEN ? ELSE yaklasik_maliyet END WHERE id = ?',
+          [canonicalEsas, total, total, activeDosyaId]
+        )
+        try {
+          documentPreloadService.invalidateCache(activeDosyaId)
+        } catch {}
+        emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+        emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
+      } catch (err) {
+        console.error('Error updating hesaplama esasi:', err)
+      }
+    },
+    [activeDosyaId, items, invitedFirms, bids, setHesaplamaEsasiState, lowestBidFirmTotal]
+  )
+
+  const handleSetWinnerFirma = useCallback(
+    async (targetIdentifier: number | null): Promise<void> => {
+      if (!activeDosyaId) return
+      try {
+        const result = await executeSetWinnerTransaction({
+          activeDosyaId,
+          teminFirmaId: targetIdentifier
+        })
+
+        if (!result.success) {
+          console.error('Kazanan firma güncellenemedi:', result.error)
+          return
+        }
+
+        setManualWinnerFirmaId(result.masterFirmaId)
+        if (result.masterFirmaId !== null) {
+          setSetLowestFirmAsWinner(false)
+        }
+
+        if (targetIdentifier) {
+          const winnerFirma = invitedFirms.find(
+            (f) => f.id === targetIdentifier || f.firma_id === targetIdentifier
+          )
+          const isLowestBasis =
+            isLowestPriceBasis(hesaplamaEsasi) ||
+            normalizePricingBasis(hesaplamaEsasi) === PRICING_BASIS_EN_DUSUK
+
+          if (winnerFirma && winnerFirma.teklif_toplami && winnerFirma.teklif_toplami > 0) {
+            if (isLowestBasis) {
+              await window.electron.ipcRenderer.invoke(
+                'db:run',
+                'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = ? WHERE id = ?',
+                [winnerFirma.teklif_toplami, activeDosyaId]
+              )
+            }
+          }
+        }
+
+        documentPreloadService.invalidateCache(activeDosyaId)
+        emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+        emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
+      } catch (err) {
+        console.error('Error setting winner firma:', err)
+      }
+    },
+    [activeDosyaId, setManualWinnerFirmaId, setSetLowestFirmAsWinner, invitedFirms, hesaplamaEsasi]
+  )
+
+  return {
+    getLowestBidInfo,
+    getAverageBid,
+    getEstimatedCostTotal,
+    handleSetHesaplamaEsasi,
+    lowestTotalFirmaId,
+    handleSetWinnerFirma
+  }
+}

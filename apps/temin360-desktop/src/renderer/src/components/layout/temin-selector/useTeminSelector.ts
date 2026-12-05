@@ -145,8 +145,18 @@ export function useTeminSelector(): UseTeminSelectorReturn {
         } catch {
           // ignore
         }
-        addTab(APP_ROUTES.DOSYA_DETAY)
-        navigate({ to: APP_ROUTES.DOSYA_DETAY })
+        // Kullanıcı zaten bir dosya alt ekranında (örn. Belge Önizleme, İhtiyaç Listesi, Piyasa Fiyatı, Çıktı Merkezi)
+        // ise mevcut ekranda kal — tüm dosya sekmeleri ve açık belge modalları yeni aktif dosyadan otomatik yeniden yüklenir.
+        const cleanCurrentPath = currentPath.replace(/^#/, '').split('?')[0]
+        const isAlreadyInsideDosyaScreen =
+          cleanCurrentPath === '/dosya' ||
+          cleanCurrentPath.startsWith('/dosya/') ||
+          cleanCurrentPath.startsWith('/rota-yonetimi')
+
+        if (!isAlreadyInsideDosyaScreen) {
+          addTab(APP_ROUTES.DOSYA_DETAY)
+          navigate({ to: APP_ROUTES.DOSYA_DETAY })
+        }
       }
     },
     [setActiveDosyaId, navigate, addTab]

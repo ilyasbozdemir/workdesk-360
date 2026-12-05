@@ -1,8 +1,9 @@
 import React from 'react'
-import { Edit2, Trash2 } from 'lucide-react'
+import { Edit2, FolderOpen, Trash2 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
 import { Kalem } from '../malzemeler.hooks'
+import { MalzemeDosyalariPopover } from './MalzemeDosyalariPopover'
 
 interface MalzemeListCardProps {
   item: Kalem
@@ -89,13 +90,29 @@ export function MalzemeListCard({
           <span className="font-semibold text-slate-600 dark:text-slate-300 bg-slate-200/50 dark:bg-slate-800/50 px-2 py-1 rounded">
             {item.birim}
           </span>
+          <div onClick={(e) => e.stopPropagation()}>
+            <MalzemeDosyalariPopover malzeme={item} />
+          </div>
         </div>
       </div>
 
       <div
-        className="absolute right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-50/90 dark:bg-slate-950/90 p-1 rounded-lg backdrop-blur-sm"
+        className="absolute right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-50/90 dark:bg-slate-950/90 p-1 rounded-lg backdrop-blur-sm"
         onClick={(e) => e.stopPropagation()}
       >
+        <MalzemeDosyalariPopover
+          malzeme={item}
+          trigger={
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Kullanıldığı Doğrudan Temin Dosyaları"
+              className="h-8 w-8 p-0 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+            >
+              <FolderOpen className="w-4 h-4" />
+            </Button>
+          }
+        />
         <Button
           variant="ghost"
           size="sm"

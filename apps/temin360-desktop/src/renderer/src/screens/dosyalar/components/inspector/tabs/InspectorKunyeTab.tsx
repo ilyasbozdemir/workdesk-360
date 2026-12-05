@@ -1,6 +1,7 @@
 import React from 'react'
 import { Briefcase, Building2, DollarSign, Info } from 'lucide-react'
-import { formatDate, formatMoney, turLabelMap } from '../types'
+import { formatDate, turLabelMap } from '../types'
+import { formatMoney } from '@renderer/utils/formatters'
 
 interface InspectorKunyeTabProps {
   dosya: any

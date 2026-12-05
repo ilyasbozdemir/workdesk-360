@@ -32,7 +32,7 @@ import { FirmaModal } from "./components/FirmaModal";
 import { FirmaEslestirmeModal } from "./components/FirmaEslestirmeModal";
 import { ExcelActions } from "../../components/ui/ExcelActions";
 import { useQueryClient } from "@tanstack/react-query";
-import { useConfirm, useAlert } from "../../components/ui/AlertDialogProvider";
+import { useConfirm, useAlert } from "../../components/ui/alertDialogContext";
 
 const emptyFirma: FirmaInput = {
   firma_kodu: "",

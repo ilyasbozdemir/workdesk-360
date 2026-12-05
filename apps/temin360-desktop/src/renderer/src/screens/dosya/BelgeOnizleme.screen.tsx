@@ -2,6 +2,7 @@ import React, { useMemo, useEffect } from 'react'
 import { Layers, Maximize2 } from 'lucide-react'
 import { useGlobalDocumentPreviewStore } from '../../store/globalDocumentPreviewStore'
 import { useTabStore } from '../../store/tabStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { DocumentPreviewModalV3 } from './components/DocumentPreviewModalV3'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
 import type { DocumentSource } from './components/DocumentPreviewModalV3/types'
@@ -18,6 +19,7 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
     closeDocument
   } = useGlobalDocumentPreviewStore()
   const { activeTabPath, closeTab: closeAppTab } = useTabStore()
+  const storeActiveDosyaId = useWorkspaceStore((s) => s.activeDosyaId)
 
   // URL'den olası parametreleri oku
   const searchParams = useMemo(() => {
@@ -25,7 +27,8 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
   }, [activeTabPath])
 
   const urlDocId = searchParams.get('doc') || searchParams.get('documentId') || null
-  const urlDosyaId = searchParams.get('id') ? Number(searchParams.get('id')) : null
+  const urlDosyaId =
+    storeActiveDosyaId || (searchParams.get('id') ? Number(searchParams.get('id')) : null)
   const urlRaporId = searchParams.get('raporId') ? Number(searchParams.get('raporId')) : null
   const urlSourceKind =
     searchParams.get('sourceKind') ||
@@ -178,7 +181,7 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
 
   return (
     <DocumentPreviewModalV3
-      key={activeTab.tabId}
+      key={`${activeTab.tabId}::${activeTab.dosyaId ?? 'none'}`}
       isOpen={true}
       documentId={activeTab.documentId}
       dosyaId={activeTab.dosyaId}

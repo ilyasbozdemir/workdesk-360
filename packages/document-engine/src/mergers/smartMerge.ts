@@ -95,6 +95,8 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       'harcamaYetkilisiUnvan',
       'onaylayanPersonelAdi',
       'onaylayanPersonelUnvan',
+      'baskanAdi',
+      'baskanUnvan',
       'hazirlayanPersonelAdi',
       'hazirlayanPersonelUnvan',
       'gerceklestirmeGorevlisiAdi',

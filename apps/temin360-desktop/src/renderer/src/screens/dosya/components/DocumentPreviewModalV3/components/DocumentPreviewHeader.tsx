@@ -62,6 +62,8 @@ interface DocumentPreviewHeaderProps {
   onSelectTemplate?: (id: string) => void;
   isEditingMode?: boolean;
   setIsEditingMode?: (editing: boolean | ((prev: boolean) => boolean)) => void;
+  kurumIci?: boolean;
+  onChangeKurumIci?: (val: boolean) => void;
 }
 
 export function DocumentPreviewHeader({
@@ -100,6 +102,8 @@ export function DocumentPreviewHeader({
   onSelectTemplate,
   isEditingMode = false,
   setIsEditingMode,
+  kurumIci = true,
+  onChangeKurumIci,
 }: DocumentPreviewHeaderProps): React.JSX.Element {
   const { activeDosyaId: workspaceDosyaId } = useWorkspaceStore();
   const targetDosyaId = propDosyaId || workspaceDosyaId;
@@ -232,6 +236,39 @@ export function DocumentPreviewHeader({
             )}
           </div>
         </div>
+
+        {/* Orta: Yazışma Kapsamı & Alt Bilgi (Kurum İçi / Kurum Dışı) Hızlı Seçici */}
+        {onChangeKurumIci && (
+          <div
+            className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/70 rounded-xl p-0.5 shrink-0 h-8"
+            title="Yazışma Kapsamı & Alt Bilgi: Kurum İçi alt bilgisiz, Kurum Dışı resmi iletişim alt bilgili basılır"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeKurumIci(true)}
+              className={`h-7 px-2 sm:px-2.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                kurumIci !== false
+                  ? "bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-2xs ring-1 ring-amber-300/70 dark:ring-amber-700/60"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+              title="Kurum İçi: Sayfa altında iletişim/adres alt bilgisi basılmaz"
+            >
+              <span>🏢 Kurum İçi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeKurumIci(false)}
+              className={`h-7 px-2 sm:px-2.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                kurumIci === false
+                  ? "bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 shadow-2xs ring-1 ring-blue-300/70 dark:ring-blue-700/60"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+              title="Kurum Dışı: Sayfa altında adres, web, e-posta, KEP alt bilgisi basılır"
+            >
+              <span>🌐 Kurum Dışı</span>
+            </button>
+          </div>
+        )}
 
         {/* Sağ: Aksiyon Grupları */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
