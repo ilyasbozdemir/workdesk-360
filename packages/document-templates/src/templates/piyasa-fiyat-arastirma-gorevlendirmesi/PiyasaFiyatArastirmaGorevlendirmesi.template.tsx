@@ -137,46 +137,15 @@ export const PiyasaFiyatArastirmaGorevlendirmesi: React.FC<Props> = ({
           {kapanisMetni}
         </div>
 
-        {/* Hazırlayan (Sağ) - Eğer OLUR varsa teklif eden hazirlayan personel imza atar */}
-        {data.olurYazisi === true && (
-          <PersonelCard
-            adSoyad={data.hazirlayanPersonelAdi}
-            unvan={data.hazirlayanPersonelUnvan}
-            align="right"
-            marginTop={20}
-            marginBottom={30}
-            nameField="hazirlayanPersonelAdi"
-            unvanField="hazirlayanPersonelUnvan"
-          />
-        )}
-
-        {/* Görevlendirmeyi Yapan Yetkili / Harcama Yetkilisi İmzası (Sağ) */}
-        {data.olurYazisi !== true && (
-          <PersonelCard
-            adSoyad={onaylayanAdi}
-            unvan={onaylayanUnvan}
-            align="right"
-            marginTop={20}
-            marginBottom={30}
-            nameField="onaylayanPersonelAdi"
-            unvanField="onaylayanPersonelUnvan"
-          />
-        )}
-
-        {/* OLUR Onay Bloğu (Orta) */}
-        {data.olurYazisi === true && (
-          <ApprovalSignature
-            title={(data as any).olurBaslik || "OLUR"}
-            date={data.dosyaTarihi || data.tarih || ""}
-            adSoyad={onaylayanAdi}
-            unvan={onaylayanUnvan}
-            showSpace={true}
-            marginTop={25}
-            nameField="onaylayanPersonelAdi"
-            unvanField="onaylayanPersonelUnvan"
-            dateField="dosyaTarihi"
-          />
-        )}
+        <PersonelCard
+          adSoyad={onaylayanAdi}
+          unvan={onaylayanUnvan}
+          align="right"
+          marginTop={20}
+          marginBottom={30}
+          nameField="onaylayanPersonelAdi"
+          unvanField="onaylayanPersonelUnvan"
+        />
 
         {/* DAĞITIM (Sol Alt) */}
         {dagitimVar && (
@@ -200,7 +169,8 @@ export const PiyasaFiyatArastirmaGorevlendirmesi: React.FC<Props> = ({
             >
               {dagitimListesi.map((d, idx) => (
                 <li key={idx}>
-                  - {d.adSoyad}{d.unvan ? ` ${formatUnvan(d.unvan)}` : ""}
+                  - {d.adSoyad}
+                  {d.unvan ? ` ${formatUnvan(d.unvan)}` : ""}
                 </li>
               ))}
             </ul>
