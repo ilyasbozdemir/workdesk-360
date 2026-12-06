@@ -74,6 +74,7 @@
     "@tiptap/starter-kit": "^3.26.0",
     "@workdesk-360/workflow-engine": "workspace:*",
     "@worksuite-360/document-engine": "workspace:*",
+    "@worksuite-360/export": "workspace:*",
     "adm-zip": "^0.5.17",
     "better-sqlite3": "^12.10.0",
     "call-bind": "^1.0.9",

@@ -257,6 +257,11 @@ const allowedChannels = new Set([
   'procurement:firms:create-and-invite',
   'procurement:firms:update',
   'procurement:firms:remove',
+  // Unified Export Platform & Calendar (.ics)
+  'export:save-file',
+  'calendar:list-dossiers',
+  'calendar:build-ics-preview',
+  'calendar:export-ics',
   // Native Electron Dialog Sync Channels (Issue #20400 Focus Lock Fix)
   'dialog:alert-sync',
   'dialog:confirm-sync'
