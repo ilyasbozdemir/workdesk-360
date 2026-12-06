@@ -2,6 +2,7 @@ import { TemplateResolver, resolveTemplateKey, InstitutionalHeaderProvider } fro
 import { getDefaultMappingForProcess } from '../constants/mappings'
 import { resolveTemplateConfig } from '../screens/dosya/components/DocumentPreviewModalV3/templateResolver'
 import { TemplateRegistry } from '@worksuite-360/document-engine'
+import { onAppEvent, type AppEventMessage } from '../utils/appEvents'
 
 export interface PreloadedDocumentData {
   payloadData: any
@@ -14,30 +15,76 @@ class DocumentPreloadService {
   private inFlight: Map<string, Promise<PreloadedDocumentData | null>> = new Map()
   private stageWarmTimeout: any = null
   private hoverDebounce: Map<string, any> = new Map()
+  private unsubscribeAppEvents: (() => void) | null = null
+  private rotaUpdateHandler: (() => void) | null = null
 
   constructor() {
-    if (typeof window !== 'undefined') {
-      const invalidate = (e?: any) => {
-        const targetDosyaId = e?.detail?.dosyaId
-        this.invalidateCache(targetDosyaId)
-      }
+    this.init()
+  }
 
-      window.addEventListener('dossier:updated', invalidate)
-      window.addEventListener('items:changed', invalidate)
-      window.addEventListener('bids:changed', invalidate)
-      window.addEventListener('documents:changed', invalidate)
-      window.addEventListener('commissions:changed', invalidate)
-      window.addEventListener('settings:changed', invalidate)
-      window.addEventListener('status:changed', invalidate)
-      window.addEventListener('workspace:refreshed', invalidate)
-      window.addEventListener('temin360:rota-defaults-updated', invalidate)
+  /**
+   * Initialize event subscriptions idempotently (prevents duplicate listeners).
+   */
+  public init(): void {
+    if (typeof window === 'undefined') return
 
-      if (window.electron?.ipcRenderer) {
-        window.electron.ipcRenderer.on('db:invalidated', () => {
-          this.invalidateCache()
-        })
-      }
+    if (!this.unsubscribeAppEvents) {
+      this.unsubscribeAppEvents = onAppEvent(
+        [
+          'dossier:updated',
+          'items:changed',
+          'bids:changed',
+          'documents:changed',
+          'commissions:changed',
+          'settings:changed',
+          'status:changed',
+          'workspace:refreshed'
+        ],
+        (msg: AppEventMessage) => {
+          const isGlobalInstitutionEvent =
+            msg.type === 'settings:changed' || msg.type === 'workspace:refreshed'
+          const rawDosyaId = msg.payload?.dosyaId
+          const numericDosyaId =
+            rawDosyaId !== undefined && rawDosyaId !== null ? Number(rawDosyaId) : 0
+
+          if (isGlobalInstitutionEvent || !numericDosyaId || Number.isNaN(numericDosyaId)) {
+            this.invalidateCache(undefined, true)
+            return
+          }
+
+          this.invalidateCache(numericDosyaId, false)
+        }
+      )
     }
+
+    if (!this.rotaUpdateHandler) {
+      this.rotaUpdateHandler = () => {
+        this.invalidateCache(undefined, false)
+      }
+      window.addEventListener('temin360:rota-defaults-updated', this.rotaUpdateHandler)
+    }
+  }
+
+  /**
+   * Clean up event subscriptions and pending timers.
+   */
+  public destroy(): void {
+    if (this.unsubscribeAppEvents) {
+      this.unsubscribeAppEvents()
+      this.unsubscribeAppEvents = null
+    }
+    if (typeof window !== 'undefined' && this.rotaUpdateHandler) {
+      window.removeEventListener('temin360:rota-defaults-updated', this.rotaUpdateHandler)
+      this.rotaUpdateHandler = null
+    }
+    if (this.stageWarmTimeout) {
+      clearTimeout(this.stageWarmTimeout)
+      this.stageWarmTimeout = null
+    }
+    for (const timer of this.hoverDebounce.values()) {
+      clearTimeout(timer)
+    }
+    this.hoverDebounce.clear()
   }
 
   private getKey(documentId: string, dosyaId: number = 0): string {
@@ -241,12 +288,15 @@ class DocumentPreloadService {
   }
 
   /**
-   * Clear all or dossier-specific cache
+   * Clear all or dossier-specific cache.
+   * Dossier-scoped invalidations do not clear InstitutionalHeaderProvider unless clearHeader=true.
    */
-  public invalidateCache(dosyaId?: number): void {
-    try {
-      InstitutionalHeaderProvider.clearCache()
-    } catch {}
+  public invalidateCache(dosyaId?: number, clearHeader: boolean = !dosyaId): void {
+    if (clearHeader) {
+      try {
+        InstitutionalHeaderProvider.clearCache()
+      } catch {}
+    }
     if (dosyaId) {
       for (const key of Array.from(this.cache.keys())) {
         if (key.startsWith(`${dosyaId}_`)) {

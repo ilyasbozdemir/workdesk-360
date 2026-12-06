@@ -1,16 +1,16 @@
 {
   "totalFiles": 2159,
-  "totalLines": 383135,
-  "codeLines": 356393,
-  "nonBlankLines": 356393,
-  "blankLines": 26742,
+  "totalLines": 383075,
+  "codeLines": 356336,
+  "nonBlankLines": 356336,
+  "blankLines": 26739,
   "testFiles": 176,
   "testLines": 33279,
   "testNonBlankLines": 29262,
   "prodFiles": 1983,
-  "prodLines": 349856,
-  "prodNonBlankLines": 327131,
-  "timestamp": "2026-12-06T16:26:01.398Z",
+  "prodLines": 349796,
+  "prodNonBlankLines": 327074,
+  "timestamp": "2026-12-06T17:20:18.269Z",
   "scope": "app+deps",
   "breakdown": [
     {
@@ -62,16 +62,16 @@
       "name": "@temin360/document-templates",
       "path": "packages/document-templates",
       "files": 371,
-      "totalLines": 51397,
-      "codeLines": 47740,
-      "nonBlankLines": 47740,
-      "blankLines": 3657,
+      "totalLines": 51337,
+      "codeLines": 47683,
+      "nonBlankLines": 47683,
+      "blankLines": 3654,
       "testFiles": 75,
       "testLines": 11368,
       "testNonBlankLines": 10132,
       "prodFiles": 296,
-      "prodLines": 40029,
-      "prodNonBlankLines": 37608
+      "prodLines": 39969,
+      "prodNonBlankLines": 37551
     }
   ]
 }
