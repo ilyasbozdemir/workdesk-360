@@ -20,6 +20,23 @@ import {
 } from "./types/contracts";
 import { smartMergeDocumentData } from "./mergers/smartMerge";
 
+/** Merkezi şablon snapshot şema sürümü */
+export const DEFAULT_TEMPLATE_SNAPSHOT_VERSION = 1;
+
+/**
+ * Eski snapshot sürümlerini mevcut sürüme veri kaybı olmadan uyarlar.
+ */
+export function migrateSnapshotDataIfNeeded<T extends Record<string, unknown>>(
+  data: T,
+  fromVersion: number = DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+  toVersion: number = DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+): T {
+  if (!data || typeof data !== "object" || fromVersion >= toVersion) {
+    return data;
+  }
+  return { ...data };
+}
+
 export type HeaderResolverFn<THeader = unknown> = (
   contextOrDosyaId: DocumentHeaderContext | number,
   queryExecutor?: (sql: string, params: any[]) => Promise<any[]>,
@@ -337,7 +354,7 @@ export class DocumentEngine {
               dosyaId,
               templateKey: fallbackKey,
               data: storageRes.record.data as T,
-              sablonVersiyon: storageRes.record.sablonVersiyon || 1,
+              sablonVersiyon: storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
               createdAt: storageRes.record.createdAt,
               updatedAt: storageRes.record.updatedAt,
               isExisting: true,
@@ -376,15 +393,21 @@ export class DocumentEngine {
           string,
           unknown
         >;
-        const hasKalemler = (Array.isArray(existingData.ihtiyacKalemleri) &&
-          existingData.ihtiyacKalemleri.length > 0) ||
-          (Array.isArray(existingData.kalemler) &&
-            existingData.kalemler.length > 0) ||
-          (Array.isArray(existingData.malzemeler) &&
-            existingData.malzemeler.length > 0) ||
-          (Array.isArray(existingData.items) && existingData.items.length > 0);
+        const sourceVersion = storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION;
+        const migratedExistingData = migrateSnapshotDataIfNeeded(
+          existingData,
+          sourceVersion,
+          DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+        );
+        const hasKalemler = (Array.isArray(migratedExistingData.ihtiyacKalemleri) &&
+          migratedExistingData.ihtiyacKalemleri.length > 0) ||
+          (Array.isArray(migratedExistingData.kalemler) &&
+            migratedExistingData.kalemler.length > 0) ||
+          (Array.isArray(migratedExistingData.malzemeler) &&
+            migratedExistingData.malzemeler.length > 0) ||
+          (Array.isArray(migratedExistingData.items) && migratedExistingData.items.length > 0);
 
-        let finalData = storageRes.record.data as T;
+        let finalData = migratedExistingData as T;
 
         // Mevcut snapshot varsa da açılışta antet ve güncel komisyon/yetkili personel kadrosunu
         // veritabanından otomatik tazele; kullanıcının manuel metin düzenlemelerini koru.
@@ -424,7 +447,7 @@ export class DocumentEngine {
           dosyaId,
           templateKey: canonicalKey,
           data: finalData,
-          sablonVersiyon: storageRes.record.sablonVersiyon || 1,
+          sablonVersiyon: storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
           createdAt: storageRes.record.createdAt,
           updatedAt: storageRes.record.updatedAt,
           isExisting: true,
@@ -447,7 +470,7 @@ export class DocumentEngine {
           dosyaId,
           templateKey: canonicalKey,
           data: initialData as Record<string, unknown>,
-          sablonVersiyon: 1,
+          sablonVersiyon: DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
         });
 
         return {
@@ -489,7 +512,7 @@ export class DocumentEngine {
       dosyaId,
       templateKey,
       data,
-      sablonVersiyon = 1,
+      sablonVersiyon = DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
       validateBeforeSave = true,
     } = params;
     const canonicalKey = this.resolveKey(templateKey);

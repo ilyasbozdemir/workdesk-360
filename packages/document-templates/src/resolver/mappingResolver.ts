@@ -13,6 +13,7 @@ import { resolveFormula } from "./helpers/resolveFormula";
 import { resolveTableArray } from "./helpers/resolveTableArray";
 import { resolveCommissionMembers } from "./helpers/resolveCommissionMembers";
 import { resolveSingleColumn } from "./helpers/resolveSingleColumn";
+import { templateLogger } from "../utils/logger";
 
 export {
   formatDateTR,
@@ -174,10 +175,7 @@ export async function resolveTemplateData(
         }
       }
     } catch (err) {
-      console.warn(
-        "[resolveTemplateData] Kurum logoları çekilemedi:",
-        err instanceof Error ? err.message : String(err),
-      );
+      templateLogger.warnFallback("resolveTemplateData", "Kurum logoları çekilemedi", err);
     }
 
     // Fallback: settings table for both left & right logos in a single query
@@ -206,9 +204,10 @@ export async function resolveTemplateData(
           if (clean) resolvedPayload["sagLogo"] = logoVal;
         }
       } catch (err) {
-        console.warn(
-          "[resolveTemplateData] Ayarlar tablosundan logolar çekilemedi:",
-          err instanceof Error ? err.message : String(err),
+        templateLogger.warnFallback(
+          "resolveTemplateData",
+          "Ayarlar tablosundan logolar çekilemedi",
+          err,
         );
       }
     }
@@ -228,10 +227,7 @@ export async function resolveTemplateData(
       );
     }
   } catch (err) {
-    console.warn(
-      "[resolveTemplateData] Dosya tarihi çekilemedi:",
-      err instanceof Error ? err.message : String(err),
-    );
+    templateLogger.warnFallback("resolveTemplateData", "Dosya tarihi çekilemedi", err);
   }
 
   for (const key of Object.keys(resolvedPayload)) {

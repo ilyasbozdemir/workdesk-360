@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import { MuayeneKabulKomisyonuData } from "./MuayeneKabulKomisyonu.schema";
-import { formatOfficialEvrakSayisi } from "../../resolver/helpers/resolveEvrakSayisi";
+import { resolveFormattedEvrakNo } from "../../resolver/helpers/resolveEvrakSayisi";
 import { cleanKanunMaddesi } from "../../utils/textHelpers";
 import { useTemplateEdit } from "../../document/TemplateEditContext";
 import {
   buildMergedPersonelList,
   cleanPersonelName,
 } from "../../document/ApprovalSignature";
+import { resolvePersonelPool } from "../../services/commissionResolver";
 
 export interface MuayeneOfficerInfo {
   adSoyad: string;
@@ -181,11 +182,11 @@ export function useMuayeneKabulKomisyonu(
       return [];
     })();
 
-    const activePersonelList =
-      paramPersonelListesi ||
-      (Array.isArray((data as any).personelListesi) && (data as any).personelListesi.length > 0
-        ? (data as any).personelListesi
-        : editContext?.personelListesi);
+    const activePersonelList = resolvePersonelPool(
+      paramPersonelListesi,
+      (data as any).personelListesi,
+      editContext?.personelListesi,
+    );
 
     const mergedPersonelList = buildMergedPersonelList(
       activePersonelList,
@@ -384,18 +385,7 @@ export function useMuayeneKabulKomisyonu(
       return gorevlendirilenler;
     })();
 
-    const evrakNo =
-      data.evrakSayisi && String(data.evrakSayisi).startsWith("E-") &&
-        !String(data.evrakSayisi).includes("/")
-        ? data.evrakSayisi
-        : formatOfficialEvrakSayisi({
-          evrakSayisi: data.evrakSayisi,
-          detsisNo: data.detsisNo,
-          tur: (data as any)?.tur,
-          sayisi: (data as any)?.sayisi,
-          teminNo: (data as any)?.teminNo || (data as any)?.dosyaNo ||
-            (data as any)?.dosyaSayisi,
-        });
+    const evrakNo = resolveFormattedEvrakNo(data);
 
     const konuMetni = "Muayene ve Kabul Komisyonu";
     const isinAdiMetni = data.isinAdi ?? (data as any)?.konu ??

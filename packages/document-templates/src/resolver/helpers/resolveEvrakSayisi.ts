@@ -45,6 +45,28 @@ export function formatOfficialEvrakSayisi(options: {
 }
 
 /**
+ * Şablon verisinden resmi EBYS/DETSIS evrak sayısını tek merkezden çözer.
+ * Eğer `evrakSayisi` zaten `E-...` formatında (ve `/` içermeden) geliyorsa aynen korur;
+ * aksi halde `formatOfficialEvrakSayisi` ile üretir.
+ */
+export function resolveFormattedEvrakNo(data: Record<string, any> = {}): string {
+  if (
+    data.evrakSayisi &&
+    String(data.evrakSayisi).startsWith('E-') &&
+    !String(data.evrakSayisi).includes('/')
+  ) {
+    return String(data.evrakSayisi);
+  }
+  return formatOfficialEvrakSayisi({
+    evrakSayisi: data.evrakSayisi,
+    detsisNo: data.detsisNo,
+    tur: data.tur ?? data.alimTuru,
+    sayisi: data.sayisi ?? data.siraNo,
+    teminNo: data.teminNo || data.dosyaNo || data.dosyaSayisi,
+  });
+}
+
+/**
  * Resolves official document number in standard İhtiyaç Listesi format e.g. 0000000-934.01-0001
  */
 export async function resolveEvrakSayisi(

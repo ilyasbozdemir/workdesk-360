@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { ColumnDef } from "../../document/DocumentTable";
 import { toTrDate } from "../../document/ApprovalSignature";
-import { paginateData } from "../../document/DynamicPaginatedTable";
+import { computeDocumentPagination } from "../../services/documentViewModelService";
+import { normalizeProcurementItems } from "../../normalizers/itemNormalizer";
 import {
   LuzumMuzekkeresiOnayEkiType,
   LuzumOnayEkiKalemType,
@@ -53,27 +54,14 @@ export function getKurumName(
 
 export function normalizeOnayEkiKalemleri(items?: LuzumOnayEkiKalemType[]): any[] {
   if (!items || !Array.isArray(items)) return [];
-  return items.map((item, idx) => ({
-    ...item,
-    siraNo: idx + 1,
-    kodu:
-      item.kodu ||
-      item.tasinirKodu ||
-      item.pozNo ||
-      item.hizmetKodu ||
-      "-",
-    malzemeAdi:
-      item.malzemeAdi ||
-      item.kalemAdi ||
-      item.hizmetAdi ||
-      item.imalatAdi ||
-      item.danismanlikKonusu ||
-      "-",
-    ozelligi: item.ozelligi || item.teknikTarifi || item.aciklama || "-",
-    birimi: item.birimi || item.birim || item.olcuBirimi || "Adet",
-    kdvOrani: item.kdvOrani ?? 20,
-    miktar: item.miktar ?? 0,
-  }));
+  return normalizeProcurementItems(items, {
+    defaultMiktar: 0,
+    emptyTextFallback: "-",
+    preserveSiraNo: false,
+    keepRawMiktar: true,
+    kdvPrefixPercent: false,
+    kdvFallback: "20",
+  });
 }
 
 export function useLuzumMuzekkeresiOnayEki(params: UseLuzumMuzekkeresiOnayEkiParams) {
@@ -85,23 +73,20 @@ export function useLuzumMuzekkeresiOnayEki(params: UseLuzumMuzekkeresiOnayEkiPar
     columns = DEFAULT_ONAY_EKI_COLUMNS,
   } = params;
 
-  const limits = useMemo(
-    () => ({
-      firstPage: firstPageLimit ?? 15,
-      middle: middlePageLimit ?? 18,
-      lastPage: lastPageLimit ?? 12,
-    }),
-    [firstPageLimit, middlePageLimit, lastPageLimit],
-  );
-
   const normalizedItems = useMemo(
     () => normalizeOnayEkiKalemleri(data.ihtiyacKalemleri),
     [data.ihtiyacKalemleri],
   );
 
-  const pages = useMemo(
-    () => paginateData(normalizedItems, limits),
-    [normalizedItems, limits],
+  const { limits, pages, getStartIndex } = useMemo(
+    () =>
+      computeDocumentPagination(normalizedItems, {
+        baseLimits: { firstPage: 15, middle: 18, lastPage: 12 },
+        firstPageLimit,
+        middlePageLimit,
+        lastPageLimit,
+      }),
+    [normalizedItems, firstPageLimit, middlePageLimit, lastPageLimit],
   );
 
   const defaultToday = useMemo(
@@ -126,11 +111,6 @@ export function useLuzumMuzekkeresiOnayEki(params: UseLuzumMuzekkeresiOnayEkiPar
     data.talepEdenPersonelAdi || data.hazirlayanPersonelAdi || "";
   const talepEdenUnvan =
     data.talepEdenPersonelUnvan || data.hazirlayanPersonelUnvan || "";
-
-  const getStartIndex = (pageIdx: number) => {
-    if (pageIdx === 0) return 0;
-    return limits.firstPage + (pageIdx - 1) * limits.middle;
-  };
 
   return {
     tableColumns: columns,

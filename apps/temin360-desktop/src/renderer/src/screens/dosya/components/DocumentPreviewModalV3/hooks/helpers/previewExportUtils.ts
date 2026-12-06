@@ -195,7 +195,7 @@ export async function saveDocumentToDb({
     dosyaId: activeDosyaId,
     templateKey: resolvedId,
     data: dataToSave,
-    validateBeforeSave: false
+    validateBeforeSave: true
   })
   emitAppEvent('documents:changed', { dosyaId: activeDosyaId, documentId: resolvedId })
 

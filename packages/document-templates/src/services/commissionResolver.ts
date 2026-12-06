@@ -929,3 +929,75 @@ export function enrichCommissionMembersFromPersonel<T extends Record<string, any
     };
   });
 }
+
+/**
+ * Farklı kaynaklardan (params, data, TemplateEditContext, window.__activePersonelListesi)
+ * gelen personel havuzunu tek noktadan çözer.
+ */
+export function resolvePersonelPool(
+  ...pools: Array<ReadonlyArray<Record<string, any>> | null | undefined>
+): Record<string, any>[] {
+  for (const pool of pools) {
+    if (Array.isArray(pool) && pool.length > 0) {
+      return [...pool];
+    }
+  }
+  if (typeof window !== 'undefined' && Array.isArray((window as any).__activePersonelListesi)) {
+    return (window as any).__activePersonelListesi;
+  }
+  return [];
+}
+
+export interface NormalizedCommissionItem {
+  adSoyad: string;
+  unvan: string;
+  gorevi: string;
+  pozisyonu?: string;
+}
+
+/**
+ * Komisyon üye listesini tekilleştirir, opsiyonel dışlama filtresinden geçirir ve
+ * `{ adSoyad, unvan, gorevi, pozisyonu }` standart yapısına normalize eder.
+ */
+export function normalizeCommissionMemberList(
+  rawList: ReadonlyArray<any> | null | undefined,
+  options?: {
+    isExcluded?: (member: any) => boolean;
+    defaultGorev?: string;
+    personelPool?: ReadonlyArray<Record<string, any>> | null;
+  }
+): NormalizedCommissionItem[] {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  const defaultGorev = options?.defaultGorev ?? KOMISYON_GOREVLERI.UYE;
+  const seen = new Set<string>();
+  const normalized: NormalizedCommissionItem[] = [];
+
+  for (const raw of rawList) {
+    if (options?.isExcluded?.(raw)) continue;
+    if (typeof raw === 'string') {
+      const adSoyad = raw.trim();
+      const key = normalizePersonelLookupKey(adSoyad);
+      if (!adSoyad || !key || seen.has(key)) continue;
+      seen.add(key);
+      normalized.push({ adSoyad, unvan: '', gorevi: defaultGorev });
+      continue;
+    }
+    if (!raw || typeof raw !== 'object') continue;
+    const adSoyad = String(raw.adSoyad || raw.ad_soyad || raw.adi || raw.ad || '').trim();
+    const key = normalizePersonelLookupKey(adSoyad);
+    if (!adSoyad || !key || seen.has(key)) continue;
+    seen.add(key);
+    const unvan = String(raw.unvan || raw.unvani || '').trim();
+    normalized.push({
+      adSoyad,
+      unvan,
+      gorevi: String(raw.gorevi || raw.gorev || defaultGorev).trim(),
+      pozisyonu: String(raw.pozisyonu || unvan).trim(),
+    });
+  }
+
+  if (options?.personelPool && options.personelPool.length > 0) {
+    return enrichCommissionMembersFromPersonel(normalized, options.personelPool);
+  }
+  return normalized;
+}

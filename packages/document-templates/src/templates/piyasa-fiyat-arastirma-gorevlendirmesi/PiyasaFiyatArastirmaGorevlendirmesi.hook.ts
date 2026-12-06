@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import { PiyasaFiyatArastirmaGorevlendirmesiData } from "./PiyasaFiyatArastirmaGorevlendirmesi.schema";
-import { formatOfficialEvrakSayisi } from "../../resolver/helpers/resolveEvrakSayisi";
+import { resolveFormattedEvrakNo } from "../../resolver/helpers/resolveEvrakSayisi";
 import { useTemplateEdit } from "../../document/TemplateEditContext";
 import {
   isAdministrativeNonCommissionRole,
   normalizePersonelLookupKey,
   resolveCommissionCategory,
+  resolvePersonelPool,
   sanitizeCommissionMemberUnvan,
 } from "../../services/commissionResolver";
 import { cleanPersonelName } from "../../utils/textHelpers";
@@ -109,11 +110,10 @@ export function usePiyasaFiyatArastirmaGorevlendirmesi(
   const { data = {} } = params;
 
   return useMemo(() => {
-    const personelPool: any[] = Array.isArray((data as any).personelListesi)
-      ? (data as any).personelListesi
-      : Array.isArray(editContext?.personelListesi)
-        ? editContext.personelListesi
-        : [];
+    const personelPool = resolvePersonelPool(
+      (data as any).personelListesi,
+      editContext?.personelListesi,
+    );
 
     const personelUnvanByName = new Map<string, string>();
     const personelUnvanById = new Map<number, string>();
@@ -245,18 +245,7 @@ export function usePiyasaFiyatArastirmaGorevlendirmesi(
       return gorevlendirilenler;
     })();
 
-    const evrakNo =
-      data.evrakSayisi && String(data.evrakSayisi).startsWith("E-") &&
-        !String(data.evrakSayisi).includes("/")
-        ? data.evrakSayisi
-        : formatOfficialEvrakSayisi({
-          evrakSayisi: data.evrakSayisi,
-          detsisNo: data.detsisNo,
-          tur: (data as any)?.tur,
-          sayisi: (data as any)?.sayisi,
-          teminNo: (data as any)?.teminNo || (data as any)?.dosyaNo ||
-            (data as any)?.dosyaSayisi,
-        });
+    const evrakNo = resolveFormattedEvrakNo(data);
 
     const fallbackKurum = data.altKurumBizim || data.kurumBizim || "İdaremiz";
     const kurumumuzMetni =

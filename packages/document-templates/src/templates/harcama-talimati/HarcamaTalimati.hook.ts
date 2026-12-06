@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { HarcamaTalimatiType } from "./HarcamaTalimati.schema";
 import { formatCurrency, getDativeSuffix } from "../../utils/textHelpers";
-import { formatOfficialEvrakSayisi } from "../../resolver/helpers/resolveEvrakSayisi";
+import { resolveFormattedEvrakNo } from "../../resolver/helpers/resolveEvrakSayisi";
 
 export const HARCAMA_BUDGET_PRESETS = [
   { kod: "03.2.1.01", ad: "Kırtasiye ve Büro Malzemesi Alımları" },
@@ -61,8 +61,6 @@ export function useHarcamaTalimati(
       data.muhasebeYetkilisi ||
       data.mutemetAdi ||
       "";
-
-    console.log(data);
 
     const muhasebeYetkilisiAdi = typeof rawMuhasebe === "string"
       ? rawMuhasebe.split("(")[0].trim()
@@ -124,16 +122,7 @@ export function useHarcamaTalimati(
         "",
     ).trim();
 
-    const evrakNo = data.evrakSayisi &&
-        String(data.evrakSayisi).startsWith("E-") &&
-        !String(data.evrakSayisi).includes("/")
-      ? String(data.evrakSayisi)
-      : formatOfficialEvrakSayisi({
-        evrakSayisi: data.evrakSayisi,
-        detsisNo: data.detsisNo,
-        sayisi: data.sayisi ?? data.siraNo,
-        teminNo: data.teminNo,
-      });
+    const evrakNo = resolveFormattedEvrakNo(data);
 
     const formattedTeminSekli = formatGerceklestirmeUsulu(
       data.teminSekli || data.ihaleSekli || data.kanunMaddesi || data.maddeNo,

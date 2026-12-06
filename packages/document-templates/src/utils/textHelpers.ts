@@ -193,6 +193,53 @@ export function formatMoney(val: any): string {
 }
 
 /**
+ * Sayısal miktar ve tutarları Türkçe sayı formatına (binlik nokta, ondalık virgül) çevirir.
+ * Örn: 1000 -> "1.000", 1250.5 -> "1.250,5"
+ */
+export function formatTurkishNumber(val: unknown): string {
+  if (val === undefined || val === null || val === "") return "0";
+
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (trimmed.includes(".") && trimmed.includes(",")) {
+      return trimmed;
+    }
+    const parsed = Number(trimmed.replace(",", "."));
+    if (!Number.isNaN(parsed)) {
+      return parsed.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+    }
+    return trimmed;
+  }
+
+  if (typeof val === "number") {
+    return Number.isNaN(val)
+      ? "0"
+      : val.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  }
+
+  return String(val);
+}
+
+/**
+ * KDV oranını veri veya görünüm formatına göre normalize eder ("20" veya "%20").
+ */
+export function normalizeKdvOrani(
+  val: unknown,
+  options?: { prefixPercent?: boolean; fallback?: string }
+): string {
+  const prefixPercent = options?.prefixPercent ?? false;
+  const fallback = options?.fallback ?? (prefixPercent ? "%20" : "20");
+  if (val === undefined || val === null || val === "") {
+    return fallback;
+  }
+  const clean = String(val).replace("%", "").trim();
+  if (!clean || clean === "-") {
+    return fallback === "-" ? "-" : clean || fallback;
+  }
+  return prefixPercent ? `%${clean}` : clean;
+}
+
+/**
  * GG.AA.YYYY formatındaki Türkçe tarihi ISO YYYY-MM-DD formatına dönüştürür.
  */
 export function toIsoDate(trDateStr?: string | null): string {
