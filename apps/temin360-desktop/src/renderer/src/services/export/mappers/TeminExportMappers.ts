@@ -1,6 +1,7 @@
 import type {
   IExportMapper,
   OdsSheetInput,
+  OdtDocumentInput,
   VCardContact,
 } from '@worksuite-360/export'
 
@@ -191,3 +192,73 @@ export const personelVCardMapper = new PersonelVCardMapper()
 export const kurumVCardMapper = new KurumVCardMapper()
 export const firmaOdsMapper = new FirmaOdsMapper()
 export const personelOdsMapper = new PersonelOdsMapper()
+
+export interface DosyaExportSource {
+  id: number
+  temin_no?: string | null
+  konu: string
+  tur?: string | null
+  status?: string | null
+  birim?: string | null
+  birim_adi?: string | null
+  butce_yili?: number | string | null
+  dosya_acilis_tarihi?: string | null
+  yaklasik_maliyet?: number | null
+}
+
+export class DosyalarOdsMapper implements IExportMapper<DosyaExportSource[], OdsSheetInput> {
+  public map(dosyalar: DosyaExportSource[]): OdsSheetInput {
+    return {
+      name: 'Doğrudan Temin Dosyaları',
+      columns: [
+        { key: 'temin_no', header: 'Dosya No' },
+        { key: 'konu', header: 'Konu / İşin Adı' },
+        { key: 'tur', header: 'Alım Türü' },
+        { key: 'birim', header: 'Birim' },
+        { key: 'durum', header: 'Durum' },
+        { key: 'tarih', header: 'Açılış Tarihi' },
+        { key: 'maliyet', header: 'Yaklaşık Maliyet (TL)', type: 'number' },
+      ],
+      rows: dosyalar.map((d) => ({
+        temin_no: d.temin_no || `#${d.id}`,
+        konu: d.konu || '',
+        tur: d.tur || 'Mal',
+        birim: d.birim_adi || d.birim || '',
+        durum: d.status || '',
+        tarih: d.dosya_acilis_tarihi || '',
+        maliyet: Number(d.yaklasik_maliyet ?? 0),
+      })),
+    }
+  }
+}
+
+export class DosyalarOdtMapper implements IExportMapper<DosyaExportSource[], OdtDocumentInput> {
+  public map(dosyalar: DosyaExportSource[]): OdtDocumentInput {
+    return {
+      title: 'Doğrudan Temin Dosyaları Özet Raporu',
+      subtitle: `Toplam ${dosyalar.length} dosya — TEMİN 360 Açık Belge Çıktısı`,
+      author: 'TEMİN 360',
+      sections: [
+        {
+          heading: 'Dosya Listesi',
+          paragraphs: [
+            'Bu belge OASIS OpenDocument Text (.odt) açık standardında üretilmiştir.',
+          ],
+          table: {
+            headers: ['Dosya No', 'Konu', 'Alım Türü', 'Durum', 'Açılış Tarihi'],
+            rows: dosyalar.map((d) => [
+              d.temin_no || `#${d.id}`,
+              d.konu || '',
+              d.tur || 'Mal',
+              d.status || '',
+              d.dosya_acilis_tarihi || '-',
+            ]),
+          },
+        },
+      ],
+    }
+  }
+}
+
+export const dosyalarOdsMapper = new DosyalarOdsMapper()
+export const dosyalarOdtMapper = new DosyalarOdtMapper()

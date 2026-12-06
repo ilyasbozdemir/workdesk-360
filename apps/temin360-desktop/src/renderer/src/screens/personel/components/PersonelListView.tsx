@@ -1,8 +1,10 @@
 import React from 'react'
-import { Edit, Plus, Shield, Trash2, Users } from 'lucide-react'
+import { Contact, Edit, FileSpreadsheet, Plus, Shield, Trash2, Users } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { DataViewMode, ViewToggle } from '../../../components/ui/ViewToggle'
 import { ExcelActions } from '../../../components/ui/ExcelActions'
+import { exportService } from '../../../services/export/exportPlatform'
+import { personelOdsMapper, personelVCardMapper } from '../../../services/export/mappers/TeminExportMappers'
 import { Personel, Rol } from '../personel.hooks'
 
 interface PersonelListViewProps {
@@ -48,6 +50,45 @@ export function PersonelListView({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const contacts = personelList.map((p) => personelVCardMapper.map(p))
+              await exportService.exportAndDeliver({
+                format: 'vcard',
+                data: contacts,
+                options: {
+                  version: '4.0',
+                  fileNameBase: 'personel-iletisim',
+                  sourceModule: 'temin360.personel',
+                },
+              })
+            }}
+            className="gap-1.5 border-slate-300 dark:border-slate-700 text-xs px-3 py-2 cursor-pointer"
+            title="Personel iletişim kartlarını vCard (.vcf) olarak dışa aktar"
+          >
+            <Contact className="w-4 h-4 text-emerald-600" />
+            <span className="hidden lg:inline">vCard (.vcf)</span>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const sheet = personelOdsMapper.map(personelList)
+              await exportService.exportAndDeliver({
+                format: 'ods',
+                data: sheet,
+                options: {
+                  fileNameBase: 'personel-listesi',
+                  sourceModule: 'temin360.personel',
+                },
+              })
+            }}
+            className="gap-1.5 border-slate-300 dark:border-slate-700 text-xs px-3 py-2 cursor-pointer"
+            title="Personel listesini OpenDocument (.ods) olarak dışa aktar"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-blue-600" />
+            <span className="hidden lg:inline">OpenDocument (.ods)</span>
+          </Button>
           <ExcelActions tableName="TANIM_Personel" title="Personeller" uniqueCol="id" />
           <ViewToggle viewMode={dataViewMode} onChange={setDataViewMode} />
           <Button

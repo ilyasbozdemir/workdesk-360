@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { AITextGeneratorModal } from '../../components/ui/AITextGeneratorModal'
 import { IcsExportModal } from '../../components/ui/IcsExportModal'
+import { exportService } from '../../services/export/exportPlatform'
+import { dosyalarOdsMapper, dosyalarOdtMapper } from '../../services/export/mappers/TeminExportMappers'
 import { logActivity } from '../../utils/logger'
 import { formatDate } from '@renderer/utils/formatters'
 import { DosyalarPageHeader } from './components/DosyalarPageHeader'
@@ -75,6 +77,26 @@ export default function DosyalarScreen(): React.ReactNode {
         viewMode={viewMode}
         setViewMode={setViewMode}
         onOpenCalendarExport={() => setCalendarModalOpen(true)}
+        onExportOdt={() => {
+          void exportService.exportAndDeliver({
+            format: 'odt',
+            data: dosyalarOdtMapper.map(filteredDosyalar as any),
+            options: {
+              fileNameBase: 'dogrudan-temin-dosyalari',
+              sourceModule: 'temin360.dosyalar'
+            }
+          })
+        }}
+        onExportOds={() => {
+          void exportService.exportAndDeliver({
+            format: 'ods',
+            data: dosyalarOdsMapper.map(filteredDosyalar as any),
+            options: {
+              fileNameBase: 'dogrudan-temin-dosyalari',
+              sourceModule: 'temin360.dosyalar'
+            }
+          })
+        }}
         onOpenAI={() => {
           setSelectedFileForAI({
             konu: 'Genel Mevzuat Danışmanlığı',
