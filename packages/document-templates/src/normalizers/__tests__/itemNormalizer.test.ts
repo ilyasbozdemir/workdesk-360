@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractRawItems, normalizeProcurementItems } from "../itemNormalizer";
 
-describe("Faz 2 — Merkezi ItemNormalizer", () => {
+describe("Faz 2 & Uyumluluk — Merkezi ItemNormalizer", () => {
   it("farklı kalem dizi kaynaklarını (ihtiyacKalemleri, kalemler, malzemeler, items) çözer", () => {
     expect(extractRawItems({ kalemler: [{ ad: "A" }] })).toHaveLength(1);
     expect(extractRawItems({ malzemeler: [{ ad: "B" }] })).toHaveLength(1);
@@ -32,17 +32,82 @@ describe("Faz 2 — Merkezi ItemNormalizer", () => {
     expect(result[0].kdvOrani).toBe("10");
   });
 
-  it("KDV yüzde öneki ve boş fallback seçeneklerini belgelere göre korur", () => {
-    const luzum = normalizeProcurementItems(
-      { items: [{ malzemeAdi: "Kalem" }] },
+  it("miktar ayrıştırmada Türkçe binlik/ondalık, sıfır, boş, null, undefined ve geçersiz değerleri doğru işler", () => {
+    const items = normalizeProcurementItems(
+      {
+        ihtiyacKalemleri: [
+          { malzemeAdi: "A", miktar: 1250.5 },
+          { malzemeAdi: "B", miktar: "1250.50" },
+          { malzemeAdi: "C", miktar: "1.250,5" },
+          { malzemeAdi: "D", miktar: "1.250,50" },
+          { malzemeAdi: "E", miktar: "0" },
+          { malzemeAdi: "F", miktar: 0 },
+          { malzemeAdi: "G", miktar: "" },
+          { malzemeAdi: "H", miktar: null },
+          { malzemeAdi: "I", miktar: undefined },
+          { malzemeAdi: "J", miktar: "geçersiz" },
+        ],
+      },
+      { defaultMiktar: 1 },
+    );
+
+    expect(items[0].miktarRaw).toBe(1250.5);
+    expect(items[1].miktarRaw).toBe(1250.5);
+    expect(items[2].miktarRaw).toBe(1250.5);
+    expect(items[3].miktarRaw).toBe(1250.5);
+    expect(items[4].miktarRaw).toBe(0);
+    expect(items[4].miktar).toBe("0");
+    expect(items[5].miktarRaw).toBe(0);
+    expect(items[5].miktar).toBe("0");
+    expect(items[6].miktarRaw).toBe(1);
+    expect(items[6].miktar).toBe("1");
+    expect(items[7].miktarRaw).toBe(1);
+    expect(items[8].miktarRaw).toBe(1);
+    expect(items[9].miktarRaw).toBe(1);
+    expect(items[9].miktar).toBe("1");
+  });
+
+  it("KDV alias önceliğini (kdvOrani -> kdv_orani -> kdv) ve 0 değerini korur", () => {
+    const res = normalizeProcurementItems(
+      {
+        items: [
+          { malzemeAdi: "A", kdvOrani: 0 },
+          { malzemeAdi: "B", kdv_orani: 10 },
+          { malzemeAdi: "C", kdv: 8 },
+          { malzemeAdi: "D" },
+        ],
+      },
       { kdvPrefixPercent: true, kdvFallback: "%20" },
     );
-    expect(luzum[0].kdvOrani).toBe("%20");
+    expect(res[0].kdvOrani).toBe("%0");
+    expect(res[1].kdvOrani).toBe("%10");
+    expect(res[2].kdvOrani).toBe("%8");
+    expect(res[3].kdvOrani).toBe("%20");
+  });
 
-    const teslim = normalizeProcurementItems(
-      { items: [{ malzemeAdi: "Kalem" }] },
-      { kdvPrefixPercent: true, kdvFallback: "-" },
-    );
-    expect(teslim[0].kdvOrani).toBe("-");
+  it("ozelligiPriority ve keepRawMiktar seçeneklerini şablon sözleşmesine göre korur", () => {
+    const sample = {
+      items: [
+        {
+          malzemeAdi: "Kalem",
+          ozelligi: "Özellik Metni",
+          teknikTarifi: "Teknik Tarif Metni",
+          miktar: 0,
+        },
+      ],
+    };
+
+    const ihtiyacStyle = normalizeProcurementItems(sample, {
+      ozelligiPriority: "teknikFirst",
+    });
+    expect(ihtiyacStyle[0].ozelligi).toBe("Teknik Tarif Metni");
+
+    const luzumStyle = normalizeProcurementItems(sample, {
+      ozelligiPriority: "ozelligiFirst",
+      keepRawMiktar: true,
+    });
+    expect(luzumStyle[0].ozelligi).toBe("Özellik Metni");
+    expect(luzumStyle[0].miktar).toBe(0);
+    expect(luzumStyle[0].miktarRaw).toBe(0);
   });
 });

@@ -4,6 +4,8 @@ import {
   TemplateRegistry,
   InvalidTemplateKeyError,
   DocumentEngine,
+  DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+  migrateSnapshotDataIfNeeded,
   smartMergeDocumentData,
   DocumentStorageAdapter
 } from '../index'
@@ -289,6 +291,68 @@ describe('@worksuite-360/document-engine', () => {
       expect(document.data.hazirlayanPersonelAdi).toBe('Ahmet Yılmaz')
       expect(document.data.onaylayanPersonelAdi).toBe('Mehmet Demir')
       expect(document.headerData?.kurumAdi).toBe('TEST KURUMU')
+    })
+  })
+
+  describe('4. Snapshot Sürümleme ve Pass-Through Güvenliği', () => {
+    it('migrateSnapshotDataIfNeeded mevcut veriyi korur, null/0/gelecek sürüm numaralarını bozmaz', async () => {
+      const original = { dosyaKonusu: 'Özel Not', kalemSayisi: 3 }
+      expect(migrateSnapshotDataIfNeeded(original, 1, 1)).toEqual(original)
+      expect(migrateSnapshotDataIfNeeded(original, 99, DEFAULT_TEMPLATE_SNAPSHOT_VERSION)).toEqual(original)
+
+      const mockStorage: DocumentStorageAdapter = {
+        getDocument: vi.fn().mockResolvedValue({
+          success: true,
+          exists: true,
+          record: {
+            id: 77,
+            dosyaId: 1,
+            templateKey: 'test_doc',
+            data: { ...original },
+            sablonVersiyon: 99
+          }
+        }),
+        saveDocument: vi.fn(),
+        deleteDocument: vi.fn(),
+        resetDocument: vi.fn()
+      }
+      DocumentEngine.setStorageAdapter(mockStorage)
+      TemplateRegistry.register({
+        templateKey: 'test_doc',
+        name: 'TestDoc',
+        title: 'Test Belgesi',
+        category: 'test',
+        categoryLabel: 'Test',
+        orientation: 'portrait',
+        resolver: { resolve: vi.fn(async () => ({})) },
+        renderer: () => React.createElement('div', null, 'Test')
+      })
+
+      const loadedFuture = await DocumentEngine.loadOrCreateDocument({
+        dosyaId: 1,
+        templateKey: 'test_doc'
+      })
+      expect(loadedFuture.sablonVersiyon).toBe(99)
+      expect(loadedFuture.data.dosyaKonusu).toBe('Özel Not')
+
+      // sablonVersiyon = 0 / null durumunda DEFAULT_TEMPLATE_SNAPSHOT_VERSION kullanılır
+      ;(mockStorage.getDocument as any).mockResolvedValueOnce({
+        success: true,
+        exists: true,
+        record: {
+          id: 78,
+          dosyaId: 1,
+          templateKey: 'test_doc',
+          data: { ...original },
+          sablonVersiyon: 0
+        }
+      })
+      const loadedZero = await DocumentEngine.loadOrCreateDocument({
+        dosyaId: 1,
+        templateKey: 'test_doc'
+      })
+      expect(loadedZero.sablonVersiyon).toBe(DEFAULT_TEMPLATE_SNAPSHOT_VERSION)
+      expect(loadedZero.data.dosyaKonusu).toBe('Özel Not')
     })
   })
 

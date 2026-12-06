@@ -40,6 +40,31 @@ export interface ItemNormalizationOptions {
   preserveSiraNo?: boolean;
   /** Miktarın formatlı string yerine ham sayı olarak bırakılması gerekirse */
   keepRawMiktar?: boolean;
+  /** Özellik/tarif/açıklama öncelik sırası (varsayılan: "teknikFirst") */
+  ozelligiPriority?: "teknikFirst" | "ozelligiFirst";
+}
+
+/**
+ * Türkçe ("1.250,50") veya standart ("1250.50") miktar değerini sıfırı koruyarak sayıya çevirir.
+ * Geçersiz veya boş değerlerde `defaultMiktar` döndürür.
+ */
+function parseMiktarValue(raw: unknown, defaultMiktar: number): number {
+  if (raw === undefined || raw === null) return defaultMiktar;
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) ? raw : defaultMiktar;
+  }
+  const trimmed = String(raw).trim();
+  if (trimmed === "") return defaultMiktar;
+
+  let normalized = trimmed;
+  if (trimmed.includes(",")) {
+    normalized = trimmed.replace(/\./g, "").replace(",", ".");
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(trimmed)) {
+    normalized = trimmed.replace(/\./g, "");
+  }
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : defaultMiktar;
 }
 
 /**
@@ -81,18 +106,23 @@ export function normalizeProcurementItems(
   const preserveSiraNo = options.preserveSiraNo ?? true;
 
   return rawList.map((k: any, idx: number) => {
-    const rawMiktarVal = k?.miktar ?? defaultMiktar;
-    const miktarRaw =
-      typeof rawMiktarVal === "number"
-        ? rawMiktarVal
-        : Number(String(rawMiktarVal || defaultMiktar).replace(",", ".")) ||
-          defaultMiktar;
+    const rawMiktarVal = k?.miktar;
+    const miktarRaw = parseMiktarValue(rawMiktarVal, defaultMiktar);
 
     const miktarFormatted = options.keepRawMiktar
-      ? (rawMiktarVal as any)
-      : formatTurkishNumber(rawMiktarVal);
+      ? ((rawMiktarVal !== undefined && rawMiktarVal !== null && String(rawMiktarVal).trim() !== ""
+          ? rawMiktarVal
+          : defaultMiktar) as any)
+      : formatTurkishNumber(miktarRaw);
 
-    const kdvOrani = normalizeKdvOrani(k?.kdvOrani, {
+    const rawKdv =
+      k?.kdvOrani !== undefined && k?.kdvOrani !== null && String(k.kdvOrani).trim() !== ""
+        ? k.kdvOrani
+        : k?.kdv_orani !== undefined && k?.kdv_orani !== null && String(k.kdv_orani).trim() !== ""
+          ? k.kdv_orani
+          : k?.kdv;
+
+    const kdvOrani = normalizeKdvOrani(rawKdv, {
       prefixPercent: options.kdvPrefixPercent ?? false,
       fallback: options.kdvFallback,
     });
@@ -118,12 +148,19 @@ export function normalizeProcurementItems(
       emptyTextFallback;
 
     const ozellikVal =
-      k?.teknikTarifi ||
-      k?.kapsam ||
-      k?.ozelligi ||
-      k?.aciklama ||
-      k?.tanim ||
-      emptyTextFallback;
+      options.ozelligiPriority === "ozelligiFirst"
+        ? k?.ozelligi ||
+          k?.aciklama ||
+          k?.teknikTarifi ||
+          k?.kapsam ||
+          k?.tanim ||
+          emptyTextFallback
+        : k?.teknikTarifi ||
+          k?.kapsam ||
+          k?.ozelligi ||
+          k?.aciklama ||
+          k?.tanim ||
+          emptyTextFallback;
 
     const birimVal = k?.olcuBirimi || k?.birimi || k?.birim || "Adet";
 

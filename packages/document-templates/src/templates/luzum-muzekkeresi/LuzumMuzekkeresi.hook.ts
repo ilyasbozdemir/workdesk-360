@@ -69,6 +69,7 @@ export function normalizeLuzumKalemleri(
   return normalizeProcurementItems(data, {
     kdvPrefixPercent: true,
     kdvFallback: "%20",
+    ozelligiPriority: "ozelligiFirst",
   });
 }
 

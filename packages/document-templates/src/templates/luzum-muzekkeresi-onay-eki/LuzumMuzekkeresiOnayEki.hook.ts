@@ -61,6 +61,7 @@ export function normalizeOnayEkiKalemleri(items?: LuzumOnayEkiKalemType[]): any[
     keepRawMiktar: true,
     kdvPrefixPercent: false,
     kdvFallback: "20",
+    ozelligiPriority: "ozelligiFirst",
   });
 }
 

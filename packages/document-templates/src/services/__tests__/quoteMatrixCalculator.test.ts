@@ -138,4 +138,45 @@ describe("Faz 3 & İş 2 — Merkezi QuoteMatrixCalculator Kenar Durumları ve G
     expect(yaklasikHtml).toContain("45.000,00");
     expect(yaklasikHtml).toContain("50.000,00");
   });
+
+  it("istekliUnvani, istekli_unvani, calculatedTeklifler, bids ve string/number firma ID eşleşmesini korur", () => {
+    const fromCalculated = calculateQuoteMatrix({
+      calculatedTeklifler: [
+        { id: "123", istekliUnvani: "Calculated Firma 1" },
+        { id: 456, istekli_unvani: "Calculated Firma 2" },
+      ],
+      ihtiyacKalemleri: [
+        {
+          malzemeAdi: "Monitör",
+          miktar: 1,
+          bids: [
+            { firmaId: 123, birimFiyat: 3500 },
+            { firmaId: "456", birimFiyat: 3200 },
+          ],
+        },
+      ],
+    });
+    expect(fromCalculated.displayFirmalar[0].unvan).toBe("Calculated Firma 1");
+    expect(fromCalculated.displayFirmalar[1].unvan).toBe("Calculated Firma 2");
+    expect(fromCalculated.processedKalemler[0].enUygunFirmaAdi).toBe("Calculated Firma 2");
+    expect(fromCalculated.processedKalemler[0].enDusukFiyat).toBe("3.200,00");
+
+    // Yalnızca kalem.bids üzerinden firma çıkarımı ve boş/null ID koruması
+    const fromBidsOnly = calculateQuoteMatrix({
+      ihtiyacKalemleri: [
+        {
+          malzemeAdi: "Klavye",
+          miktar: 2,
+          bids: [
+            { firmaId: "", istekliUnvani: "Boş ID Firma A", birimFiyat: 500 },
+            { firmaId: null, istekli_unvani: "Null ID Firma B", birimFiyat: 400 },
+          ],
+        },
+      ],
+    });
+    expect(fromBidsOnly.displayFirmalar).toHaveLength(2);
+    expect(fromBidsOnly.processedKalemler[0].firmOffers).toEqual(["500,00", "400,00"]);
+    expect(fromBidsOnly.processedKalemler[0].enUygunFirmaAdi).toBe("Null ID Firma B");
+    expect(fromBidsOnly.processedKalemler[0].toplamBedel).toBe("800,00");
+  });
 });

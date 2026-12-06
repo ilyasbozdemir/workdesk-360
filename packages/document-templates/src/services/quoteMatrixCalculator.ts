@@ -39,11 +39,27 @@ export function getQuoteFirmTitle(f: any, idx: number): string {
     f?.firma_unvan ||
     f?.firmaAdi ||
     f?.firma_adi ||
+    f?.istekliUnvani ||
+    f?.istekli_unvani ||
     f?.ad ||
     f?.name ||
     f?.title ||
     `Firma ${idx + 1}`
   );
+}
+
+function normalizeComparableFirmId(val: unknown): string | null {
+  if (val === undefined || val === null) return null;
+  const trimmed = String(val).trim();
+  if (
+    !trimmed ||
+    trimmed === "0" ||
+    trimmed === "null" ||
+    trimmed === "undefined"
+  ) {
+    return null;
+  }
+  return trimmed;
 }
 
 /**
@@ -92,23 +108,43 @@ export function extractQuoteFirms(
     raw.fileFirms,
     raw.istekliler,
     raw.firmaListesi,
-    raw.calculatedTeklifler,
   ];
   for (const list of candidates) {
     if (Array.isArray(list) && list.length > 0) {
       return list;
     }
   }
+  if (
+    Array.isArray(raw.calculatedTeklifler) &&
+    raw.calculatedTeklifler.length > 0
+  ) {
+    return raw.calculatedTeklifler.map((t: any, i: number) => ({
+      ...t,
+      unvan:
+        t?.istekliUnvani ||
+        t?.istekli_unvani ||
+        t?.unvan ||
+        t?.firmaUnvan ||
+        `Firma ${i + 1}`,
+    }));
+  }
   if (rawKalemler.length > 0) {
     const firstOffers =
       rawKalemler[0]?.firmaTeklifleriDetay ||
       rawKalemler[0]?.firmaTeklifleri ||
       rawKalemler[0]?.teklifler ||
+      rawKalemler[0]?.bids ||
       [];
     if (Array.isArray(firstOffers) && firstOffers.length > 0) {
       return firstOffers.map((tf: any, i: number) => ({
         id: tf.firmaId || tf.id,
-        unvan: tf.firmaUnvan || tf.unvan || tf.firmaAdi || `Firma ${i + 1}`,
+        unvan:
+          tf.firmaUnvan ||
+          tf.unvan ||
+          tf.firmaAdi ||
+          tf.istekliUnvani ||
+          tf.istekli_unvani ||
+          `Firma ${i + 1}`,
       }));
     }
   }
@@ -189,18 +225,20 @@ export function calculateQuoteMatrix(
       let minIdx = -1;
 
       const firmOffers = displayFirmalar.map((firm: any, fIdx: number) => {
-        const firmId = firm?.id ?? firm?.temin_firma_id ?? firm?.firma_id;
+        const normFirmId = normalizeComparableFirmId(
+          firm?.id ?? firm?.temin_firma_id ?? firm?.firma_id,
+        );
         const firmTitle = getQuoteFirmTitle(firm, fIdx);
         let priceVal: any = undefined;
 
         if (Array.isArray(offersList) && offersList.length > 0) {
-          if (firmId !== undefined && firmId !== null) {
+          if (normFirmId !== null) {
             const match = offersList.find(
               (t: any) =>
-                t.firmaId === firmId ||
-                t.temin_firma_id === firmId ||
-                t.firma_id === firmId ||
-                t.id === firmId,
+                normalizeComparableFirmId(t.firmaId) === normFirmId ||
+                normalizeComparableFirmId(t.temin_firma_id) === normFirmId ||
+                normalizeComparableFirmId(t.firma_id) === normFirmId ||
+                normalizeComparableFirmId(t.id) === normFirmId,
             );
             if (match) priceVal = extractOfferPrice(match);
           }
@@ -213,7 +251,9 @@ export function calculateQuoteMatrix(
                 t.unvan ||
                 t.firma_unvan ||
                 t.firmaAdi ||
-                t.firma_adi;
+                t.firma_adi ||
+                t.istekliUnvani ||
+                t.istekli_unvani;
               return (
                 tTitle && String(tTitle).trim().toLowerCase() === normalizedTitle
               );

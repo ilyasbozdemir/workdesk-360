@@ -70,6 +70,7 @@ export function normalizeTeslimKalemleri(
   return normalizeProcurementItems(data, {
     kdvPrefixPercent: true,
     kdvFallback: "-",
+    ozelligiPriority: "ozelligiFirst",
   });
 }
 
