@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { HarcamaTalimatiType } from "./HarcamaTalimati.schema";
 import { formatCurrency, getDativeSuffix } from "../../utils/textHelpers";
+import { formatOfficialEvrakSayisi } from "../../resolver/helpers/resolveEvrakSayisi";
 
 export const HARCAMA_BUDGET_PRESETS = [
   { kod: "03.2.1.01", ad: "Kırtasiye ve Büro Malzemesi Alımları" },
@@ -25,8 +26,8 @@ export interface UseHarcamaTalimatiParams {
 }
 
 export interface UseHarcamaTalimatiResult {
-  cleanMutemet: string;
-  mutemetSuffix: string;
+  muhasebeYetkilisiAdi: string;
+  muhasebeYetkilisiSuffix: string;
   formattedYaklasikMaliyet: string;
   formattedIsTutari: string;
   shouldHideHeader: boolean;
@@ -37,27 +38,43 @@ export interface UseHarcamaTalimatiResult {
   gerceklestirmeGorevlisiAdi: string;
   gerceklestirmeGorevlisiUnvani: string;
   mutemetAdi: string;
+  evrakNo: string;
+  formattedTeminSekli: string;
+}
+
+export function formatGerceklestirmeUsulu(raw?: unknown): string {
+  const text = String(raw ?? "").trim();
+  if (!text) return "";
+  if (/4734|doğrudan temin|dogrudan temin/i.test(text)) {
+    return text;
+  }
+  return `4734 Sayılı Kanunun ${text} maddesi gereğince Doğrudan Temin`;
 }
 
 export function useHarcamaTalimati(
-  params: UseHarcamaTalimatiParams = {}
+  params: UseHarcamaTalimatiParams = {},
 ): UseHarcamaTalimatiResult {
   const { data = {}, hideHeader, hideFooter } = params;
 
   return useMemo(() => {
-    const rawMutemet =
-      data.mutemetAdi ||
-      data.muhasebeYetkilisiAdi ||
+    const rawMuhasebe = data.muhasebeYetkilisiAdi ||
       data.muhasebeYetkilisi ||
+      data.mutemetAdi ||
       "";
-    const cleanMutemet = typeof rawMutemet === "string"
-      ? rawMutemet.split("(")[0].trim()
+
+    console.log(data);
+
+    const muhasebeYetkilisiAdi = typeof rawMuhasebe === "string"
+      ? rawMuhasebe.split("(")[0].trim()
       : "";
-    const mutemetSuffix = cleanMutemet ? getDativeSuffix(cleanMutemet) : "’a";
+    const muhasebeYetkilisiSuffix = getDativeSuffix(
+      muhasebeYetkilisiAdi || "Muhasebe Yetkilisi",
+    );
 
     const rawYaklasikMaliyet = data.yaklasikMaliyet;
     const formattedYaklasikMaliyet =
-      rawYaklasikMaliyet !== undefined && rawYaklasikMaliyet !== null && rawYaklasikMaliyet !== ""
+      rawYaklasikMaliyet !== undefined && rawYaklasikMaliyet !== null &&
+        rawYaklasikMaliyet !== ""
         ? `${formatCurrency(rawYaklasikMaliyet)} TL`
         : "-";
 
@@ -67,48 +84,64 @@ export function useHarcamaTalimati(
         ? formatCurrency(rawTutari, "")
         : "";
 
-    const shouldHideHeader =
-      hideHeader !== undefined
-        ? hideHeader
-        : (data as any)?.hideHeader !== undefined
-        ? (data as any).hideHeader
-        : true;
+    const shouldHideHeader = hideHeader !== undefined
+      ? hideHeader
+      : (data as any)?.hideHeader !== undefined
+      ? (data as any).hideHeader
+      : true;
 
-    const shouldHideFooter =
-      hideFooter !== undefined
-        ? hideFooter
-        : (data as any)?.hideFooter !== undefined
-        ? (data as any).hideFooter
-        : true;
+    const shouldHideFooter = hideFooter !== undefined
+      ? hideFooter
+      : (data as any)?.hideFooter !== undefined
+      ? (data as any).hideFooter
+      : true;
 
-    const idareAdi =
-      data.idareAdi ||
+    const idareAdi = data.idareAdi ||
       (data.antetSatirlari && data.antetSatirlari[1]) ||
       "KURUM / BİRİM ADI";
 
     const harcamaYetkilisiAdi = String(
-      data.harcamaYetkilisiAdi || data.onaylayanPersonelAdi || data.baskanAdi || ""
+      data.harcamaYetkilisiAdi || data.onaylayanPersonelAdi || data.baskanAdi ||
+        "",
     ).trim();
 
     const harcamaYetkilisiUnvani = String(
-      data.harcamaYetkilisiUnvani || data.onaylayanPersonelUnvan || "Harcama Yetkilisi"
+      data.harcamaYetkilisiUnvani || data.onaylayanPersonelUnvan ||
+        "Harcama Yetkilisi",
     ).trim();
 
     const gerceklestirmeGorevlisiAdi = String(
-      data.gerceklestirmeGorevlisiAdi || data.hazirlayanPersonelAdi || ""
+      data.gerceklestirmeGorevlisiAdi || data.hazirlayanPersonelAdi || "",
     ).trim();
 
     const gerceklestirmeGorevlisiUnvani = String(
-      data.gerceklestirmeGorevlisiUnvani || data.hazirlayanPersonelUnvan || "Gerçekleştirme Görevlisi"
+      data.gerceklestirmeGorevlisiUnvani || data.hazirlayanPersonelUnvan ||
+        "Gerçekleştirme Görevlisi",
     ).trim();
 
     const mutemetAdi = String(
-      data.mutemetAdi || data.muhasebeYetkilisiAdi || data.muhasebeYetkilisi || ""
+      data.mutemetAdi || data.muhasebeYetkilisiAdi || data.muhasebeYetkilisi ||
+        "",
     ).trim();
 
+    const evrakNo = data.evrakSayisi &&
+        String(data.evrakSayisi).startsWith("E-") &&
+        !String(data.evrakSayisi).includes("/")
+      ? String(data.evrakSayisi)
+      : formatOfficialEvrakSayisi({
+        evrakSayisi: data.evrakSayisi,
+        detsisNo: data.detsisNo,
+        sayisi: data.sayisi ?? data.siraNo,
+        teminNo: data.teminNo,
+      });
+
+    const formattedTeminSekli = formatGerceklestirmeUsulu(
+      data.teminSekli || data.ihaleSekli || data.kanunMaddesi || data.maddeNo,
+    );
+
     return {
-      cleanMutemet,
-      mutemetSuffix,
+      muhasebeYetkilisiAdi,
+      muhasebeYetkilisiSuffix,
       formattedYaklasikMaliyet,
       formattedIsTutari,
       shouldHideHeader,
@@ -119,6 +152,8 @@ export function useHarcamaTalimati(
       gerceklestirmeGorevlisiAdi,
       gerceklestirmeGorevlisiUnvani,
       mutemetAdi,
+      evrakNo,
+      formattedTeminSekli,
     };
   }, [data, hideHeader, hideFooter]);
 }

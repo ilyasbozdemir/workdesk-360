@@ -27,6 +27,7 @@ class DocumentPreloadService {
       window.addEventListener('bids:changed', invalidate)
       window.addEventListener('documents:changed', invalidate)
       window.addEventListener('commissions:changed', invalidate)
+      window.addEventListener('settings:changed', invalidate)
       window.addEventListener('status:changed', invalidate)
       window.addEventListener('workspace:refreshed', invalidate)
       window.addEventListener('temin360:rota-defaults-updated', invalidate)

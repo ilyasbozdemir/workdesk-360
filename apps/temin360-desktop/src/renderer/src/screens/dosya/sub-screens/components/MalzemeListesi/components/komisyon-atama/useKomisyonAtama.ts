@@ -11,6 +11,7 @@ import {
   getLastDossierCommissions,
   applyCommissionToAllDossiers
 } from '@renderer/services/commission/commissionSeedService'
+import { syncDossierCommissionSnapshots } from '@renderer/services/commission/syncCommissionSnapshots'
 
 interface UseKomisyonAtamaParams {
   isOpen: boolean
@@ -620,6 +621,7 @@ export function useKomisyonAtama({
       }
 
       if (activeDosyaId) {
+        await syncDossierCommissionSnapshots(activeDosyaId)
         documentPreloadService.invalidateCache(activeDosyaId)
         emitAppEvent('commissions:changed', { dosyaId: activeDosyaId })
       }

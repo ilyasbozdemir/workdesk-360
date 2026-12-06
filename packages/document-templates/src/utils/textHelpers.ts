@@ -2,39 +2,7 @@
  * TÜRKÇE DİL BİLGİSİ VE METİN YARDIMCILARI
  */
 
-/**
- * İsmin yönelme durumuna (-e / -a / -ye / -ya) göre kesme işaretli ek üretir.
- * Örnek: "İlyas Bozdemir" -> "’e", "Mustafa" -> "’ya", "Ahmet" -> "’e", "Ali" -> "’ye"
- */
-export function getDativeSuffix(name?: string): string {
-  if (!name || typeof name !== "string") return "’a";
-  const trimmed = name.split("(")[0].trim();
-  if (!trimmed || trimmed.includes(".")) return "’a";
-
-  const vowels = "aıoueiöüAIOUEİÖÜ";
-  const backVowels = "aıouAIOU";
-
-  let lastVowel = "";
-  for (let i = trimmed.length - 1; i >= 0; i--) {
-    const char = trimmed[i];
-    if (vowels.includes(char)) {
-      lastVowel = char;
-      break;
-    }
-  }
-
-  if (!lastVowel) return "’a";
-
-  const lastChar = trimmed[trimmed.length - 1];
-  const endsWithVowel = vowels.includes(lastChar);
-  const isBack = backVowels.includes(lastVowel);
-
-  if (isBack) {
-    return endsWithVowel ? "’ya" : "’a";
-  } else {
-    return endsWithVowel ? "’ye" : "’e";
-  }
-}
+export { getDativeSuffix, withDativeSuffix } from "@temin360/direct-procurement-core";
 
 /**
  * Kurum / Birim adının tamlayan (ilgi/iyelik) ekini (-in / -ın / -un / -ün / -nin / -nın vb.) türetir.

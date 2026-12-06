@@ -1,5 +1,9 @@
 import { TemplateRegistryService } from '../../services/templateRegistryService';
-import { resolveCommissionCategory } from '../../services/commissionResolver';
+import {
+  KOMISYON_GOREVLERI,
+  findMemberByCommissionRole,
+  resolveCommissionCategory,
+} from '../../services/commissionResolver';
 
 export async function resolveCommissionMembers(
   sablonDegiskeni: string,
@@ -46,6 +50,79 @@ export async function resolveCommissionMembers(
     };
 
     if (fileKomRows && fileKomRows.length > 0) {
+      // Dosyanın Piyasa Fiyat Araştırması komisyonundan Muhasebe Yetkilisi sabit görev tanımıyla çözülür.
+      const muhasebeMember = findMemberByCommissionRole(
+        fileKomRows,
+        KOMISYON_GOREVLERI.MUHASEBE_YETKILISI,
+        'maliyet',
+      );
+      if (muhasebeMember) {
+        const mName = String(
+          muhasebeMember.resolved_ad_soyad || muhasebeMember.ad_soyad || ''
+        )
+          .split('(')[0]
+          .trim();
+        if (mName) {
+          resolvedPayload.muhasebeYetkilisiAdi = mName;
+          resolvedPayload.muhasebeYetkilisi = mName;
+          resolvedPayload.mutemetAdi = mName;
+          const mUnvan = String(
+            muhasebeMember.resolved_unvan || muhasebeMember.unvan || ''
+          ).trim();
+          if (mUnvan) {
+            resolvedPayload.muhasebeYetkilisiUnvan = mUnvan;
+            resolvedPayload.mutemetUnvan = mUnvan;
+          }
+        }
+      }
+
+      const gerceklestirmeMember = findMemberByCommissionRole(
+        fileKomRows,
+        KOMISYON_GOREVLERI.GERCEKLESTIRME_GOREVLISI,
+        'maliyet',
+      );
+      if (gerceklestirmeMember) {
+        const gName = String(
+          gerceklestirmeMember.resolved_ad_soyad || gerceklestirmeMember.ad_soyad || ''
+        )
+          .split('(')[0]
+          .trim();
+        if (gName) {
+          resolvedPayload.gerceklestirmeGorevlisiAdi = gName;
+          const gUnvan = String(
+            gerceklestirmeMember.resolved_unvan || gerceklestirmeMember.unvan || ''
+          ).trim();
+          if (gUnvan) {
+            resolvedPayload.gerceklestirmeGorevlisiUnvan = gUnvan;
+            resolvedPayload.gerceklestirmeGorevlisiUnvani = gUnvan;
+          }
+        }
+      }
+
+      const harcamaMember = findMemberByCommissionRole(
+        fileKomRows,
+        KOMISYON_GOREVLERI.HARCAMA_YETKILISI,
+        'maliyet',
+      );
+      if (harcamaMember) {
+        const hName = String(
+          harcamaMember.resolved_ad_soyad || harcamaMember.ad_soyad || ''
+        )
+          .split('(')[0]
+          .trim();
+        if (hName) {
+          resolvedPayload.harcamaYetkilisiAdi = hName;
+          resolvedPayload.onaylayanPersonelAdi = hName;
+          const hUnvan = String(
+            harcamaMember.resolved_unvan || harcamaMember.unvan || ''
+          ).trim();
+          if (hUnvan) {
+            resolvedPayload.harcamaYetkilisiUnvan = hUnvan;
+            resolvedPayload.onaylayanPersonelUnvan = hUnvan;
+          }
+        }
+      }
+
       const visibleRows = fileKomRows.filter(isVisibleMember);
       const pool = visibleRows.length > 0 ? visibleRows : [];
       if (

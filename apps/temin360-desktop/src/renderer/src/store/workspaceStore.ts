@@ -3,6 +3,17 @@ import { InstitutionalHeaderProvider } from '@temin360/document-templates'
 import { create } from 'zustand'
 import { documentPreloadService } from '../services/documentPreloadService'
 import { useGlobalDocumentPreviewStore } from './globalDocumentPreviewStore'
+import { usePrintQueueStore } from './printQueueStore'
+import { useTabStore } from './tabStore'
+import { clearGlobalQueryCache } from '../utils/appEvents'
+
+function clearRendererWorkspaceCaches(): void {
+  clearGlobalQueryCache()
+  documentPreloadService.invalidateCache()
+  useGlobalDocumentPreviewStore.getState().closeAllTabs()
+  useTabStore.getState().clearTabs()
+  usePrintQueueStore.getState().clearAllQueue()
+}
 
 export interface WorkspaceMeta {
   dtal_version: string
@@ -286,6 +297,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       }
 
       if (result.success) {
+        clearRendererWorkspaceCaches()
         const actualFilePath = result.newFilePath || filePath
         const isSameFile = sessionStorage.getItem('workspace_path') === actualFilePath
         const wasAuth = sessionStorage.getItem('workspace_auth') === 'true'
@@ -296,6 +308,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
         if (!keepAuth) {
           sessionStorage.removeItem('workspace_dosya_id')
+          clearRendererWorkspaceCaches()
         }
 
         const isReadOnly = Boolean(result.meta?.is_read_only)
@@ -355,6 +368,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         adminPassword || ''
       )
       if (result.success) {
+        clearRendererWorkspaceCaches()
         const actualFilePath = result.newFilePath || filePath
         sessionStorage.setItem('workspace_path', actualFilePath)
         sessionStorage.setItem('workspace_auth', 'true')
@@ -396,6 +410,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   closeWorkspace: async () => {
     await window.electron.ipcRenderer.invoke('workspace:close')
+    clearRendererWorkspaceCaches()
     sessionStorage.removeItem('workspace_path')
     sessionStorage.removeItem('workspace_auth')
     sessionStorage.removeItem('workspace_dosya_id')
@@ -406,7 +421,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       fileName: 'Veri Dosyası Seçilmedi',
       isAuthenticated: false,
       isDirty: false,
+      isCreatingDosya: false,
       activeMeta: null,
+      activeStarredDocs: [],
       isReadOnly: false,
       isTampered: false,
       tamperReason: undefined,

@@ -1,5 +1,9 @@
 import type { TableColumnMapping } from "../types";
-import { resolveDossierCommissionForTemplate } from "../../services/commissionResolver";
+import {
+  KOMISYON_GOREVLERI,
+  findMemberByCommissionRole,
+  resolveDossierCommissionForTemplate,
+} from "../../services/commissionResolver";
 
 /**
  * İzin verilen güvenli SQLite tabloları allowlist'i.
@@ -329,6 +333,32 @@ export async function resolveTableArray(
       targetCategory: explicitCategory,
       personelList,
     });
+
+    // Dosyanın Piyasa Fiyat Araştırması komisyonundan Muhasebe Yetkilisi sabit görev tanımıyla çözülür.
+    const muhasebeMember = findMemberByCommissionRole(
+      rows,
+      KOMISYON_GOREVLERI.MUHASEBE_YETKILISI,
+      "maliyet",
+    );
+    if (muhasebeMember) {
+      const mName = String(
+        muhasebeMember.resolved_ad_soyad || muhasebeMember.ad_soyad || "",
+      )
+        .split("(")[0]
+        .trim();
+      if (mName) {
+        resolvedPayload.muhasebeYetkilisiAdi = mName;
+        resolvedPayload.muhasebeYetkilisi = mName;
+        resolvedPayload.mutemetAdi = mName;
+        const mUnvan = String(
+          muhasebeMember.unvan || muhasebeMember.personel_unvan || "",
+        ).trim();
+        if (mUnvan) {
+          resolvedPayload.muhasebeYetkilisiUnvan = mUnvan;
+          resolvedPayload.mutemetUnvan = mUnvan;
+        }
+      }
+    }
     return;
   } else {
     rows = await queryExecutor(

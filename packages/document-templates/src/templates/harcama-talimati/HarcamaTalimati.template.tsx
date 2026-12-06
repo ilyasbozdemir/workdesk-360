@@ -53,7 +53,9 @@ function HarcamaTalimatiButceHelper({
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-        <span style={{ fontWeight: "bold", color: "#1d4ed8", whiteSpace: "nowrap" }}>
+        <span
+          style={{ fontWeight: "bold", color: "#1d4ed8", whiteSpace: "nowrap" }}
+        >
           ⚡ Bütçe Tertibi Seç:
         </span>
         <select
@@ -70,7 +72,9 @@ function HarcamaTalimatiButceHelper({
             color: "#1e293b",
           }}
         >
-          <option value="" disabled>Hazır analitik bütçe tertiplerinden ekle...</option>
+          <option value="" disabled>
+            Hazır analitik bütçe tertiplerinden ekle...
+          </option>
           {HARCAMA_BUDGET_PRESETS.map((p) => (
             <option key={p.kod} value={`${p.kod} ${p.ad}`}>
               {p.kod} - {p.ad}
@@ -78,7 +82,14 @@ function HarcamaTalimatiButceHelper({
           ))}
         </select>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginTop: "2px" }}>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "4px",
+          marginTop: "2px",
+        }}
+      >
         {HARCAMA_BUDGET_PRESETS.slice(0, 4).map((p) => (
           <button
             key={p.kod}
@@ -128,14 +139,22 @@ export function HarcamaTalimati({
   hideFooter,
 }: HarcamaTalimatiProps) {
   const {
-    cleanMutemet,
-    mutemetSuffix,
+    muhasebeYetkilisiAdi,
+    muhasebeYetkilisiSuffix,
     formattedYaklasikMaliyet,
     formattedIsTutari,
     shouldHideHeader,
     shouldHideFooter,
     idareAdi,
-  } = useHarcamaTalimati({ data, pageSize, orientation, hideHeader, hideFooter });
+    evrakNo,
+    formattedTeminSekli,
+  } = useHarcamaTalimati({
+    data,
+    pageSize,
+    orientation,
+    hideHeader,
+    hideFooter,
+  });
 
   const renderArrayOrString = (val: any, fallback = "-") => {
     if (!val) return fallback;
@@ -145,7 +164,6 @@ export function HarcamaTalimati({
     }
     return String(val);
   };
-
 
   return (
     <DocumentLayout
@@ -206,7 +224,7 @@ export function HarcamaTalimati({
                 Sayı:{" "}
                 <EditableField
                   name="evrakSayisi"
-                  value={data.evrakSayisi}
+                  value={evrakNo}
                   placeholder="E-00000000-934.01-0001"
                 />
               </td>
@@ -222,7 +240,7 @@ export function HarcamaTalimati({
                 Tarih:{" "}
                 <DateEditableField
                   name="tarih"
-                  value={data.tarih}
+                  value={data.dosyaTarihi || data.tarih}
                   placeholder="GG.AA.YYYY"
                 />
               </td>
@@ -414,7 +432,7 @@ export function HarcamaTalimati({
               >
                 <EditableField
                   name="teminSekli"
-                  value={data.teminSekli}
+                  value={formattedTeminSekli}
                   placeholder="Gerçekleştirme Usulü"
                 />
               </td>
@@ -497,14 +515,12 @@ export function HarcamaTalimati({
               >
                 <EditableField
                   name="butceTertibi"
-                  value={
-                    Array.isArray(data.butceTertibi)
-                      ? data.butceTertibi.join("\n")
-                      : data.butceTertibi !== undefined &&
-                          data.butceTertibi !== null
-                      ? String(data.butceTertibi)
-                      : ""
-                  }
+                  value={Array.isArray(data.butceTertibi)
+                    ? data.butceTertibi.join("\n")
+                    : data.butceTertibi !== undefined &&
+                        data.butceTertibi !== null
+                    ? String(data.butceTertibi)
+                    : ""}
                   multiline
                   placeholder="Ödeneğin Bütçe Tertibi (Satır satır bütçe tertiplerini giriniz...)"
                   style={{ width: "100%", display: "block" }}
@@ -639,15 +655,10 @@ export function HarcamaTalimati({
               >
                 Yukarıda belirtilen harcamanın yaptırılması için harcama
                 yetkilisi mutemedi{" "}
-                <strong>
-                  <PersonelInlineSelect
-                    nameField="mutemetAdi"
-                    unvanField="mutemetUnvan"
-                    value={cleanMutemet}
-                    placeholder="Mutemet / Muhasebe Yetkilisi"
-                  />
+                <strong title="Komisyonda Muhasebe Yetkilisi kimse o gelir buraya.">
+                  {muhasebeYetkilisiAdi || "Muhasebe Yetkilisi"}
                 </strong>
-                {mutemetSuffix}, işin tutarı,{" "}
+                {muhasebeYetkilisiSuffix}, işin tutarı,{" "}
                 <strong>
                   <EditableField
                     name="isTutari"
@@ -688,25 +699,46 @@ export function HarcamaTalimati({
                   Teklif Eden Yetkili<br />
                   <DateEditableField
                     name="sunumTarihi"
-                    value={data.sunumTarihi || data.tarih}
+                    value={data.sunumTarihi || data.dosyaTarihi || data.tarih}
                     placeholder="GG.AA.YYYY"
                   />
                 </div>
-                <PersonelCard
-                  adSoyad={data.teklifEdenPersonelAdi ||
-                    data.hazirlayanPersonelAdi ||
-                    data.gerceklestirmeGorevlisiAdi}
-                  unvan={data.teklifEdenPersonelUnvan ||
-                    data.hazirlayanPersonelUnvan ||
-                    data.gerceklestirmeGorevlisiUnvan ||
-                    "Gerçekleştirme Görevlisi"}
-                  nameField="teklifEdenPersonelAdi"
-                  unvanField="teklifEdenPersonelUnvan"
-                  placeholderName="Teklif Eden Yetkili"
-                  placeholderUnvan="Unvanı"
-                  marginTop={4}
-                  marginBottom={0}
-                />
+                <div
+                  title="Komisyonda Gerçekleştirme Görevlisi kimse o gelir buraya."
+                  style={{
+                    display: "flex",
+                    width: "100%",
+                    justifyContent: "center",
+                    marginTop: "4px",
+                  }}
+                >
+                  <div
+                    style={{
+                      textAlign: "center",
+                      minWidth: "180px",
+                      maxWidth: "100%",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <div style={{ fontWeight: "bold", fontSize: "11pt" }}>
+                      {data.gerceklestirmeGorevlisiAdi ||
+                        data.teklifEdenPersonelAdi ||
+                        data.hazirlayanPersonelAdi ||
+                        "Gerçekleştirme Görevlisi"}
+                    </div>
+                    <div style={{ fontSize: "11pt" }}>
+                      {(data.gerceklestirmeGorevlisiAdi
+                        ? data.gerceklestirmeGorevlisiUnvan ||
+                          data.gerceklestirmeGorevlisiUnvani
+                        : undefined) ||
+                        data.teklifEdenPersonelUnvan ||
+                        data.hazirlayanPersonelUnvan ||
+                        data.gerceklestirmeGorevlisiUnvan ||
+                        data.gerceklestirmeGorevlisiUnvani ||
+                        "Gerçekleştirme Görevlisi"}
+                    </div>
+                  </div>
+                </div>
               </td>
               <td
                 style={{
@@ -722,22 +754,43 @@ export function HarcamaTalimati({
                   Harcama Yetkilisi<br />
                   <DateEditableField
                     name="olurTarihi"
-                    value={data.olurTarihi || data.onayTarihi || data.tarih}
+                    value={data.olurTarihi || data.onayTarihi ||
+                      data.dosyaTarihi || data.tarih}
                     placeholder="GG.AA.YYYY"
                   />
                 </div>
-                <PersonelCard
-                  adSoyad={data.onaylayanPersonelAdi ||
-                    data.harcamaYetkilisiAdi}
-                  unvan={data.onaylayanPersonelUnvan ||
-                    data.harcamaYetkilisiUnvan || "Harcama Yetkilisi"}
-                  nameField="onaylayanPersonelAdi"
-                  unvanField="onaylayanPersonelUnvan"
-                  placeholderName="Harcama Yetkilisi"
-                  placeholderUnvan="Unvanı"
-                  marginTop={4}
-                  marginBottom={0}
-                />
+                <div
+                  title="Komisyonda Harcama Yetkilisi kimse o gelir buraya."
+                  style={{
+                    display: "flex",
+                    width: "100%",
+                    justifyContent: "center",
+                    marginTop: "4px",
+                  }}
+                >
+                  <div
+                    style={{
+                      textAlign: "center",
+                      minWidth: "180px",
+                      maxWidth: "100%",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <div style={{ fontWeight: "bold", fontSize: "11pt" }}>
+                      {data.harcamaYetkilisiAdi ||
+                        data.onaylayanPersonelAdi ||
+                        "Harcama Yetkilisi"}
+                    </div>
+                    <div style={{ fontSize: "11pt" }}>
+                      {(data.harcamaYetkilisiAdi
+                        ? data.harcamaYetkilisiUnvan
+                        : undefined) ||
+                        data.onaylayanPersonelUnvan ||
+                        data.harcamaYetkilisiUnvan ||
+                        "Harcama Yetkilisi"}
+                    </div>
+                  </div>
+                </div>
               </td>
             </tr>
           </tbody>

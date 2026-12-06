@@ -118,9 +118,9 @@ export function useDocumentPreviewData({
     };
   }, [isOpen, propSource?.kind]);
 
-  // Dosya kadrosu (DATA_TeminKomisyon) değiştiğinde açık olan önizlemeyi anında tazele
+  // Dosya kadrosu, kalemler, teklifler veya dosya/kurum ayarları değiştiğinde açık olan önizlemeyi anında tazele
   useEffect(() => {
-    const handleCommissionsChanged = (e: Event): void => {
+    const handleLiveDataChanged = (e: Event): void => {
       if (!isOpen || propSource?.kind === "ihtiyacRaporu") return;
       const changedDosyaId = (e as CustomEvent<{ dosyaId?: number | null }>)
         ?.detail?.dosyaId;
@@ -133,12 +133,20 @@ export function useDocumentPreviewData({
         setReloadNonce((n) => n + 1);
       }
     };
-    window.addEventListener("commissions:changed", handleCommissionsChanged);
+    const liveEvents = [
+      "commissions:changed",
+      "items:changed",
+      "bids:changed",
+      "dossier:updated",
+      "settings:changed",
+    ] as const;
+    for (const evt of liveEvents) {
+      window.addEventListener(evt, handleLiveDataChanged);
+    }
     return () => {
-      window.removeEventListener(
-        "commissions:changed",
-        handleCommissionsChanged,
-      );
+      for (const evt of liveEvents) {
+        window.removeEventListener(evt, handleLiveDataChanged);
+      }
     };
   }, [isOpen, propSource?.kind, storeDosyaId, propDosyaId, syncedStoreDosyaId]);
 

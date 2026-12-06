@@ -5,6 +5,60 @@ import { cleanPersonelName } from '../utils/textHelpers';
 export type CommissionCategory = 'maliyet' | 'muayene' | 'ihale' | 'unmapped';
 
 /**
+ * Sistem genelindeki standart komisyon türleri (`DATA_TeminKomisyon.komisyon_turu`).
+ */
+export const KOMISYON_TURLERI = {
+  PIYASA_FIYAT_ARASTIRMA: 'Piyasa Fiyat Araştırması',
+  MUAYENE_VE_KABUL: 'Muayene ve Kabul Komisyonu',
+} as const;
+
+/**
+ * Sistem genelindeki standart komisyon içi görev tanımları (`DATA_TeminKomisyon.gorev`).
+ */
+export const KOMISYON_GOREVLERI = {
+  HARCAMA_YETKILISI: 'Harcama Yetkilisi',
+  SATIN_ALMA_HARCAMA_YETKILISI: 'Satın Alma Harcama Yetkilisi',
+  GERCEKLESTIRME_GOREVLISI: 'Gerçekleştirme Görevlisi',
+  MUHASEBE_YETKILISI: 'Muhasebe Yetkilisi',
+  FIYAT_ARASTIRMA_GOREVLISI: 'Fiyat Araştırma Görevlisi',
+  KOMISYON_BASKANI: 'Komisyon Başkanı',
+  UYE: 'Üye',
+} as const;
+
+export type KomisyonGorevi = (typeof KOMISYON_GOREVLERI)[keyof typeof KOMISYON_GOREVLERI];
+
+/**
+ * Komisyon satırları içinden belirtilen komisyon görevine (`KOMISYON_GOREVLERI`) ve
+ * istenirse komisyon kategorisine (`'maliyet'` = Piyasa Fiyat Araştırması, `'muayene'` = Muayene & Kabul)
+ * uyan üyeyi bulur.
+ */
+export function findMemberByCommissionRole<T extends Record<string, any>>(
+  rows: T[] | null | undefined,
+  targetGorev: string,
+  targetCategory?: Exclude<CommissionCategory, 'unmapped'>,
+): T | undefined {
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+  const normalizedTarget = targetGorev.trim().toLocaleLowerCase('tr-TR');
+  const matchesCategory = (r: T) => {
+    if (!targetCategory) return true;
+    const kt = String(
+      r.komisyon_turu ?? r.komisyon_tur_kodu ?? r.komisyon_turu_adi ?? ''
+    ).toLocaleLowerCase('tr-TR');
+    return targetCategory === 'maliyet' ? !kt.includes('muayene') : kt.includes('muayene');
+  };
+  const getDutyText = (r: T) =>
+    [r.gorev, r.gorevi, r.gorev_adi, r.rol, r.rol_kodu]
+      .filter(Boolean)
+      .map((v) => String(v).trim().toLocaleLowerCase('tr-TR'))
+      .join(' ');
+
+  return (
+    rows.find((r) => matchesCategory(r) && getDutyText(r) === normalizedTarget) ??
+    rows.find((r) => matchesCategory(r) && getDutyText(r).includes(normalizedTarget))
+  );
+}
+
+/**
  * Komisyon tablosundaki `unvan` sütununa yanlışlıkla yazılabilen komisyon içi rol adları.
  * Belgede parantez içinde personelin gerçek kadro unvanı (Tekniker, Memur, Mühendis vb.) gösterilmelidir.
  */

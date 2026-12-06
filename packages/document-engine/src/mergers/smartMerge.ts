@@ -103,15 +103,23 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       'hazirlayanPersonelAdi',
       'hazirlayanPersonelUnvan',
       'gerceklestirmeGorevlisiAdi',
+      'gerceklestirmeGorevlisiUnvan',
       'gerceklestirmeGorevlisiUnvani',
+      'muhasebeYetkilisiAdi',
+      'muhasebeYetkilisi',
+      'muhasebeYetkilisiUnvan',
+      'mutemetAdi',
+      'mutemetUnvan',
       'slots',
       'rota',
       'routeOverrides'
     ]
     for (const cpf of commissionPersonnelFields) {
-      if (freshSourceData[cpf] !== undefined && freshSourceData[cpf] !== null) {
-        merged[cpf] = freshSourceData[cpf]
-      }
+      const freshVal = freshSourceData[cpf]
+      if (freshVal === undefined || freshVal === null) continue
+      if (typeof freshVal === 'string' && freshVal.trim() === '') continue
+      if (Array.isArray(freshVal) && freshVal.length === 0) continue
+      merged[cpf] = freshVal
     }
   }
 

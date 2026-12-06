@@ -44,6 +44,14 @@ const CUSTOM_EVENT_NAME = 'temin360_app_event'
 let globalQueryClient: QueryClient | null = null
 let broadcastChannel: BroadcastChannel | null = null
 
+export function clearGlobalQueryCache(): void {
+  try {
+    globalQueryClient?.clear()
+  } catch {
+    // ignore
+  }
+}
+
 export function setGlobalQueryClient(client: QueryClient): void {
   globalQueryClient = client
 }

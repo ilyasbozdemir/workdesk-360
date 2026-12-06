@@ -9,3 +9,4 @@ export * from "./trSortKey";
 export * from "./trCollator";
 export * from "./matchesSearch";
 export * from "./sqliteTextFunctions";
+export * from "./turkishGrammar";

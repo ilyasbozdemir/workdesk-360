@@ -132,6 +132,19 @@ export async function resolveTemplateData(
 
     // 4. Single table columns or JSON array of strings
     if (rule.tablo && rule.sutun && rule.sutun !== "*") {
+      // DATA_TeminKomisyon tablosundaki rol bazlı tekil alanlar (muhasebeYetkilisiAdi, mutemetAdi vb.)
+      // körü körüne ilk satırı (LIMIT 1) almamalıdır; resolveCommissionMembers / resolveTableArray çözer.
+      if (
+        rule.tablo === "DATA_TeminKomisyon" &&
+        (sablonDegiskeni === "muhasebeYetkilisiAdi" ||
+          sablonDegiskeni === "muhasebeYetkilisi" ||
+          sablonDegiskeni === "mutemetAdi" ||
+          sablonDegiskeni === "mutemetUnvan" ||
+          sablonDegiskeni === "gerceklestirmeGorevlisiAdi" ||
+          sablonDegiskeni === "gerceklestirmeGorevlisiUnvan")
+      ) {
+        continue;
+      }
       await resolveSingleColumn(
         rule,
         sablonDegiskeni,
