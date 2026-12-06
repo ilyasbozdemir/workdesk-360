@@ -11,7 +11,7 @@ import { piyasaFiyatRoute } from "./templates/piyasa-fiyat-arastirma-tutanagi/ro
 import { yaklasikMaliyetRoute } from "./templates/yaklasik-maliyet-cetveli/route.definition";
 import { onayBelgesiRoute } from "./templates/dogrudan-temin-onay-belgesi/route.definition";
 import { komisyonGorevlendirmeRoute } from "./templates/komisyon-gorevlendirme-onayi/route.definition";
-import { muayeneKabulRoute } from "./templates/muayene-kabul-komisyonu/route.definition";
+import { muayeneKabulRoute } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/route.definition";
 import { luzumMuzekkeresiRoute } from "./templates/luzum-muzekkeresi/route.definition";
 import { luzumMuzekkeresiOnayEkiRoute } from "./templates/luzum-muzekkeresi-onay-eki/route.definition";
 import { luzumMuzekkeresiTeslimTesellumRoute } from "./templates/luzum-muzekkeresi-teslim-tesellum/route.definition";

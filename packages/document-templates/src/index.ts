@@ -200,10 +200,10 @@ export * from "./templates/komisyon-gorevlendirme-onayi-eki/KomisyonGorevlendirm
 export * from "./templates/komisyon-gorevlendirme-onayi-eki/KomisyonGorevlendirmeOnayiEki.schema";
 export * from "./templates/komisyon-gorevlendirme-onayi-eki/KomisyonGorevlendirmeOnayiEki.template";
 
-export * from "./templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.hook";
-export * from "./templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.schema";
-export * from "./templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.template";
-export * from "./templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonuGorevlendirmesi.template";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonu.hook";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonu.schema";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonu.template";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonuGorevlendirmesi.template";
 
 export * from "./templates/muayene-kabul-tutanagi/MuayeneKabulTutanagi.schema";
 export * from "./templates/muayene-kabul-tutanagi/MuayeneKabulTutanagi.template";

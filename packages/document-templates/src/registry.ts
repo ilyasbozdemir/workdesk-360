@@ -25,7 +25,7 @@ import { DogrudanTeminOnayBelgesi } from "./templates/dogrudan-temin-onay-belges
 import { ButceSorgusu } from "./templates/butce-sorgusu";
 import { DogrudanTeminSozlesmesi } from "./templates/dogrudan-temin-sozlesmesi";
 import { SozlesmeyeDavet } from "./templates/sozlesmeye-davet";
-import { MuayeneKabulKomisyonu } from "./templates/muayene-kabul-komisyonu";
+import { MuayeneKabulKomisyonu } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi";
 import { MuayeneKabulTutanagi } from "./templates/muayene-kabul-tutanagi";
 import { HarcamaPusulasi } from "./templates/harcama-pusulasi";
 import { OdemeYazisi } from "./templates/odeme-yazisi";
@@ -67,7 +67,7 @@ import { dataMapping as dogrudanTeminOnayBelgesiMapping } from "./templates/dogr
 import { dataMapping as butceSorgusuMapping } from "./templates/butce-sorgusu/data.mapping";
 import { dataMapping as dogrudanTeminSozlesmesiMapping } from "./templates/dogrudan-temin-sozlesmesi/data.mapping";
 import { dataMapping as sozlesmeyeDavetMapping } from "./templates/sozlesmeye-davet/data.mapping";
-import { dataMapping as muayeneKabulKomisyonuMapping } from "./templates/muayene-kabul-komisyonu/data.mapping";
+import { dataMapping as muayeneKabulKomisyonuMapping } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/data.mapping";
 import { dataMapping as muayeneKabulTutanagiMapping } from "./templates/muayene-kabul-tutanagi/data.mapping";
 import { dataMapping as harcamaPusulasiMapping } from "./templates/harcama-pusulasi/data.mapping";
 import { dataMapping as odemeYazisiMapping } from "./templates/odeme-yazisi/data.mapping";

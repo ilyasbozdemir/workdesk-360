@@ -11,7 +11,7 @@ import { applyRefreshPolicy } from '../previewData/refreshPolicy';
 import { TemplateEditProvider } from '../document/TemplateEditContext';
 import { TemplateRegistryService } from '../services/templateRegistryService';
 import { PiyasaFiyatArastirmaGorevlendirmesi } from '../templates/piyasa-fiyat-arastirma-gorevlendirmesi/PiyasaFiyatArastirmaGorevlendirmesi.template';
-import { MuayeneKabulKomisyonu } from '../templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.template';
+import { MuayeneKabulKomisyonu } from '../templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonu.template';
 import { YaklasikMaliyetCetveli } from '../templates/yaklasik-maliyet-cetveli/YaklasikMaliyetCetveli.template';
 
 describe('Stage 7 — Commission Resolver & TemplateRegistryService Workflow Tests', () => {
