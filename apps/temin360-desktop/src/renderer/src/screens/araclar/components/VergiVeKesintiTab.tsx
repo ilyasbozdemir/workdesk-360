@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Coins, Check, Clipboard } from 'lucide-react'
-import { hesaplaMaliKesintiler, KDV_TEVKIFAT_KATALOGU, formatTL } from '../../../utils/ihale'
+import { hesaplaMaliKesintiler, KDV_TEVKIFAT_KATALOGU } from '../../../utils/ihale'
+import { formatTL } from '@renderer/utils/formatters'
 
 export function VergiVeKesintiTab(): React.JSX.Element {
   const [vergiTutar, setVergiTutar] = useState<number>(500000)

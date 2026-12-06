@@ -1,9 +1,10 @@
-﻿import React from 'react'
+import React, { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { FolderTree, HardHat, PackageSearch, Plus, Tag, Trash2 } from 'lucide-react'
+import { FolderOpen, FolderTree, HardHat, PackageSearch, Plus, Tag, Trash2 } from 'lucide-react'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 import { Button } from '../../../components/ui/Button'
 import { ExcelActions } from '../../../components/ui/ExcelActions'
+import { MalzemeDosyaAramaModal } from './MalzemeDosyaAramaModal'
 
 interface MalzemelerHeaderProps {
   totalCount: number
@@ -16,8 +17,14 @@ export function MalzemelerHeader({
   selectedCount,
   onDeleteSelected
 }: MalzemelerHeaderProps): React.JSX.Element {
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false)
+
   return (
     <div className="flex flex-col gap-6 border-b border-slate-200 dark:border-slate-800 pb-6 shrink-0">
+      <MalzemeDosyaAramaModal
+        isOpen={isSearchModalOpen}
+        onClose={() => setIsSearchModalOpen(false)}
+      />
       <div className="w-full">
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-850 dark:text-slate-100">
           <PackageSearch className="w-8 h-8 text-blue-605" />
@@ -93,6 +100,15 @@ export function MalzemelerHeader({
               <span className="whitespace-nowrap font-bold">Seçilenleri Sil ({selectedCount})</span>
             </Button>
           )}
+          <Button
+            variant="outline"
+            onClick={() => setIsSearchModalOpen(true)}
+            className="shrink-0 gap-2 border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 hover:border-blue-300 dark:hover:border-blue-800 flex items-center px-3.5 py-2 text-sm justify-center transition-colors shadow-2xs font-bold"
+            title="Tüm doğrudan temin dosyalarındaki kalemleri ara ve fiyat geçmişini gör"
+          >
+            <FolderOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="whitespace-nowrap">Temin Dosyalarında Ara</span>
+          </Button>
           <ExcelActions
             tableName="TANIM_Kalem"
             title="Malzemeler / Kalemler"

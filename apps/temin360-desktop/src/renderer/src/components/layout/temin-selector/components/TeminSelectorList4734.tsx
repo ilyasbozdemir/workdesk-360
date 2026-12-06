@@ -2,7 +2,8 @@ import React from 'react'
 import { FileText, FolderClosed, Gavel, Plus, TrendingUp } from 'lucide-react'
 import { formatDosyaNo } from '../../../../utils/formatDosyaNo'
 import { TUR_COLOR, TUR_LABEL } from '../teminSelector.constants'
-import { formatMoney, getMevzuatBadgeInfo, isIhaleOrYapim } from '../teminSelector.utils'
+import { getMevzuatBadgeInfo, isIhaleOrYapim } from '../teminSelector.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 import { DosyaListItem } from '../teminSelector.types'
 
 interface TeminSelectorList4734Props {

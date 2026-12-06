@@ -2,6 +2,7 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MuayeneKabulKomisyonu } from "../MuayeneKabulKomisyonu.template";
+import { MuayeneKabulKomisyonuGorevlendirmesi } from "../MuayeneKabulKomisyonuGorevlendirmesi.template";
 import { getTemplateDefinition } from "../../../registry";
 import { dataMapping } from "../data.mapping";
 
@@ -206,5 +207,50 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
     expect(html).toContain("Mehmet MUTLU");
     expect(html).toContain("Fen İşleri Md. Yrd.");
     expect(html).not.toContain("(Üye)");
+  });
+
+  it("9. Veritabanında unvanı NULL olan personel için belediye ortamında 'Bld. Personeli' tamamlanır ve virgül öncesi boşluk kalmaz", () => {
+    const mockData = {
+      kurumumuz: "Güneyyurt Belediyesi",
+      isinAdi: "Lisans Sözleşmesi",
+      muayeneKomisyonu: [
+        { adSoyad: "Mustafa ÇALIŞKAN", unvan: "Komisyon Başkanı" },
+        { adSoyad: "Muhammet GÜNEŞ", unvan: "Memur" },
+      ],
+      personelListesi: [
+        { ad_soyad: "Mustafa ÇALIŞKAN", unvan: null },
+        { ad_soyad: "Muhammet GÜNEŞ", unvan: "Memur" },
+        { ad_soyad: "İlyas BOZDEMİR", unvan: "Bld. Personeli" },
+      ],
+    };
+
+    const html = renderToStaticMarkup(<MuayeneKabulKomisyonu data={mockData} />);
+
+    expect(html).toContain("Mustafa ÇALIŞKAN");
+    expect(html).toContain("(Bld. Personeli)");
+    expect(html).not.toContain("Mustafa ÇALIŞKAN ,");
+  });
+
+  it("7. MuayeneKabulKomisyonuGorevlendirmesi Onay Yazısı formatında çizilir (OLUR bloğu içermez)", () => {
+    const html = renderToStaticMarkup(
+      <MuayeneKabulKomisyonuGorevlendirmesi
+        data={{
+          evrakSayisi: "E-10234521-934.01-0010",
+          dosyaTarihi: "20.11.2026",
+          isinAdi: "Sarf Malzeme Alımı",
+          onaylayanPersonelAdi: "Ahmet YILMAZ",
+          onaylayanPersonelUnvan: "Harcama Yetkilisi",
+          muayeneKomisyonu: [
+            { adSoyad: "Mustafa ÇALIŞKAN", unvan: "Mühendis" },
+            { adSoyad: "Muhammet GÜNEŞ", unvan: "Memur" },
+          ],
+        }}
+      />,
+    );
+
+    expect(html).toContain("Muayene ve Kabul Komisyonunda görevlendirilmiş olup");
+    expect(html).toContain("Ahmet YILMAZ");
+    expect(html).toContain("Mustafa ÇALIŞKAN");
+    expect(html).not.toContain(">OLUR<");
   });
 });

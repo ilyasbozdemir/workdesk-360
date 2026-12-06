@@ -5,7 +5,7 @@
  * Ortak rota paneli (DocumentPreviewRotaSection & RotaYonetimiScreen) seçili
  * şablonun buradaki tanımına göre dinamik form üretir.
  */
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 import { ihtiyacListesiRoute } from "./templates/ihtiyac-listesi/route.definition";
 import { piyasaFiyatRoute } from "./templates/piyasa-fiyat-arastirma-tutanagi/route.definition";
 import { yaklasikMaliyetRoute } from "./templates/yaklasik-maliyet-cetveli/route.definition";

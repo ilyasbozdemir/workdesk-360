@@ -428,11 +428,3 @@ export function calculateGecikmeCezasi(
     kalanSozlesmeBedeli
   }
 }
-
-/**
- * Para formatlama yardımcısı (12.345,67 ₺)
- */
-export function formatCurrency(amount: number, currencySuffix = '₺'): string {
-  if (isNaN(amount)) return `0,00 ${currencySuffix}`
-  return `${amount.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencySuffix}`.trim()
-}

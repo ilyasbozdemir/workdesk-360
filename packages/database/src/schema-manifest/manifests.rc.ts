@@ -1,3 +1,16 @@
+import rc52 from "./versions/rc/rc.52";
+import rc51 from "./versions/rc/rc.51";
+import rc50 from "./versions/rc/rc.50";
+import rc49 from "./versions/rc/rc.49";
+import rc48 from "./versions/rc/rc.48";
+import rc47 from "./versions/rc/rc.47";
+import rc46 from "./versions/rc/rc.46";
+import rc45 from "./versions/rc/rc.45";
+import rc44 from "./versions/rc/rc.44";
+import rc43 from "./versions/rc/rc.43";
+import rc42 from "./versions/rc/rc.42";
+import rc40 from "./versions/rc/rc.40";
+import rc39 from "./versions/rc/rc.39";
 import rc38 from "./versions/rc/rc.38";
 import rc37 from "./versions/rc/rc.37";
 import rc36 from "./versions/rc/rc.36";
@@ -42,6 +55,19 @@ import rc6 from "./versions/rc/rc.6";
 import rc7 from "./versions/rc/rc.7";
 
 export const rcManifests: any[] = [
+  rc52,
+  rc51,
+  rc50,
+  rc49,
+  rc48,
+  rc47,
+  rc46,
+  rc45,
+  rc44,
+  rc43,
+  rc42,
+  rc40,
+  rc39,
   rc38,
   rc37,
   rc36,

@@ -1,5 +1,5 @@
 import type { ProcessMapping } from "./resolver/types";
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 import { ANCILLARY_MAPPINGS } from "./constants/ancillary-mappings";
 import { toCanonicalDocId } from "./constants/template-constants";
 import type React from "react";

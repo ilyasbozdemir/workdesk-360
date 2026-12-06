@@ -191,8 +191,20 @@ export function HizliGridTable({
                 </div>
               </th>
 
-              {/* Açıklama */}
-              <th className="min-w-[140px] px-2.5 py-2.5">Açıklama / Not</th>
+              {/* Açıklama / Özellik */}
+              <th className="min-w-[170px] px-2.5 py-2.5">
+                <div className="flex items-center justify-between">
+                  <span>Teknik Özellik / Açıklama</span>
+                  <button
+                    type="button"
+                    onClick={() => handleFillColumnDown('aciklama', 0)}
+                    title="1. Satırdaki Özelliği Tüm Satırlara Doldur"
+                    className="p-0.5 text-slate-400 hover:text-blue-600 rounded transition-colors cursor-pointer"
+                  >
+                    <ArrowDownToLine className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </th>
 
               {/* Aksiyon */}
               <th className="w-14 px-2 py-2.5 text-center"></th>
@@ -372,7 +384,7 @@ export function HizliGridTable({
                     value={row.aciklama || ''}
                     onChange={(e) => handleUpdateRow(row.id, 'aciklama', e.target.value)}
                     onKeyDown={(e) => handleCellKeyDown(e, idx, 'aciklama')}
-                    placeholder="Özellik, standart, marka..."
+                    placeholder="Örn: 80 gr/m², A4, TSE belgeli, teknik özellik..."
                     className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   />
                 </td>
