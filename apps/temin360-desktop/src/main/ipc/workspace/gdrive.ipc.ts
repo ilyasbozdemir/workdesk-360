@@ -1,4 +1,4 @@
-import { ipcMain, app, BrowserWindow, net } from 'electron'
+import { ipcMain, app, BrowserWindow } from 'electron'
 import { basename, join, dirname } from 'path'
 import { homedir, tmpdir } from 'os'
 import fs from 'fs'
@@ -10,28 +10,12 @@ import { atomicReplaceWorkspaceFile } from '../../database/workspace/DtmWorkspac
 import { allExtensions, defaultFormat } from '../../config/fileFormats'
 import { getDeviceInfo } from '../../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../../utils/anonymousDevice'
+import { fetchWithRetry, isNetworkOnline, isOfflineError } from '../../utils/networkStatus'
 import { isBackupManifest, type BackupManifest } from '../../../shared/types/backupManifest'
-
-const OFFLINE_ERROR_CODES = new Set([
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'ENETUNREACH',
-  'EHOSTUNREACH',
-  'ECONNREFUSED',
-  'ERR_NETWORK_IO_SUSPENDED'
-])
-
-function isOfflineError(err: unknown): boolean {
-  if (!net.isOnline()) return true
-  if (!err || typeof err !== 'object') return false
-  const record = err as { code?: string; cause?: { code?: string } }
-  const code = record.code ?? record.cause?.code
-  return Boolean(code && OFFLINE_ERROR_CODES.has(code))
-}
 
 // Shared Google Drive Token Refresh Helper (DB'den dinamik okunur, asla hardcoded değil)
 async function tryRefreshToken(db: any): Promise<string | null> {
-  if (!net.isOnline()) return null
+  if (!isNetworkOnline()) return null
   try {
     const refreshRow = db
       .prepare("SELECT value FROM settings WHERE key = 'gdriveRefreshToken'")
@@ -93,49 +77,6 @@ async function tryRefreshToken(db: any): Promise<string | null> {
     }
   }
   return null
-}
-
-async function fetchWithRetry(
-  url: string,
-  options?: RequestInit,
-  maxRetries = 3
-): Promise<Response> {
-  if (!net.isOnline()) {
-    throw Object.assign(new Error('İnternet bağlantısı yok (çevrimdışı mod).'), {
-      code: 'ENETUNREACH'
-    })
-  }
-  let attempt = 0
-  let delay = 500
-  while (attempt < maxRetries) {
-    try {
-      const res = await fetch(url, options)
-      if ((res.status >= 500 && res.status < 600) || res.status === 429) {
-        attempt++
-        if (attempt >= maxRetries) return res
-        console.warn(
-          `[Google Drive API] Geçici sunucu hatası (${res.status}), ${delay}ms sonra tekrar deneniyor... (Deneme ${attempt}/${maxRetries})`
-        )
-        await new Promise((r) => setTimeout(r, delay))
-        delay *= 2
-        continue
-      }
-      return res
-    } catch (err) {
-      if (isOfflineError(err)) {
-        throw err
-      }
-      attempt++
-      if (attempt >= maxRetries) throw err
-      console.warn(
-        `[Google Drive API] Ağ hatası, ${delay}ms sonra tekrar deneniyor... (Deneme ${attempt}/${maxRetries})`,
-        err
-      )
-      await new Promise((r) => setTimeout(r, delay))
-      delay *= 2
-    }
-  }
-  return fetch(url, options!)
 }
 
 async function pruneOldBackups(
@@ -1040,9 +981,13 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
     }
   )
 
+  ipcMain.handle('network:is-online', () => {
+    return { online: isNetworkOnline() }
+  })
+
   ipcMain.handle('workspace:list-gdrive-files', async (_, args?: { token?: string }) => {
     try {
-      if (!net.isOnline()) {
+      if (!isNetworkOnline()) {
         return {
           success: false,
           offline: true,

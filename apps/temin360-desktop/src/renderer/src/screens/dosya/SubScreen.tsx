@@ -102,14 +102,15 @@ export function SubScreen({
               <button
                 type="button"
                 onClick={() => {
-                  addTab(APP_ROUTES.DOSYA_SUREC_HARITASI);
-                  navigate({ to: APP_ROUTES.DOSYA_SUREC_HARITASI });
+                  const route = `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosyaId}`;
+                  addTab(route);
+                  navigate({ to: route });
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/80 dark:bg-indigo-950/50 text-xs font-bold text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all cursor-pointer shadow-xs"
-                title="Alım Türüne Özel Süreç Haritası ve Zaman Çizelgesini Sekmede Aç"
+                title="Bu dosyanın 4 aşamadaki resmî belgelerini üretin ve yönetin"
               >
                 <GitBranch className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300" />
-                <span>Süreç Haritası</span>
+                <span>Dosya &amp; Evrak Hazırlama</span>
               </button>
 
               <button

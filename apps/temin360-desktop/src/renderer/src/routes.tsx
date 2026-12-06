@@ -561,11 +561,6 @@ const imzaliBelgelerRoute = createRoute({
   component: ImzaliBelgeler,
 });
 
-const DosyaSurecHaritasiScreen = lazyRoute(
-  () => import("./screens/dosya/components/ProcessStepper/DosyaSurecHaritasiModal"),
-  "DosyaSurecHaritasiScreen",
-);
-
 const dosyaEvrakAkisiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: APP_ROUTES.DOSYA_EVRAK_AKISI,
@@ -581,7 +576,7 @@ const dosyaBelgeYonetimiRoute = createRoute({
 const dosyaSurecHaritasiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: APP_ROUTES.DOSYA_SUREC_HARITASI,
-  component: DosyaSurecHaritasiScreen,
+  component: DosyaBelgeYonetimi,
 });
 
 const hakedisRoute = createRoute({

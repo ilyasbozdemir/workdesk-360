@@ -121,7 +121,7 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.DOSYA_KUNYE)) return 'Dosya Detayı'
   if (path.startsWith(APP_ROUTES.DOSYA_EVRAK_AKISI)) return '📂 Evrak Akışı & İnceleme'
   if (path.startsWith(APP_ROUTES.DOSYA_BELGE_YONETIMI)) return 'Dosya & Evrak Hazırlama'
-  if (path.startsWith(APP_ROUTES.DOSYA_SUREC_HARITASI)) return 'Süreç Haritası'
+  if (path.startsWith(APP_ROUTES.DOSYA_SUREC_HARITASI)) return 'Dosya & Evrak Hazırlama'
   if (path.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
     const query = fullPath.split('?')[1] || ''
     const sp = new URLSearchParams(query)
