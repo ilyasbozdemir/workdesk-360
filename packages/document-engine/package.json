@@ -1,6 +1,6 @@
 {
   "name": "@worksuite-360/document-engine",
-  "version": "1.0.0-rc.52",
+  "version": "1.0.0-rc.54",
   "private": true,
   "main": "src/index.ts",
   "types": "src/index.ts",
