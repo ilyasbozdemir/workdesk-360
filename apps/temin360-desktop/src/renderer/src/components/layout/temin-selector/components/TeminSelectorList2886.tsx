@@ -1,7 +1,8 @@
 import React from 'react'
 import { FolderClosed, Landmark, Plus, TrendingUp } from 'lucide-react'
 import { Dosya2886Item } from '../teminSelector.types'
-import { formatMoney, get2886IslemTuruBadge, get2886MevzuatBadge } from '../teminSelector.utils'
+import { get2886IslemTuruBadge, get2886MevzuatBadge } from '../teminSelector.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 
 interface TeminSelectorList2886Props {
   filtered2886Dosyalar: Dosya2886Item[]

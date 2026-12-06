@@ -5,6 +5,8 @@ import { Input } from "../../components/ui/Input";
 import {
   Building2,
   ChevronDown,
+  Contact,
+  FileSpreadsheet,
   Layers,
   Plus,
   RefreshCw,
@@ -31,8 +33,10 @@ import { FirmaList } from "./components/FirmaList";
 import { FirmaModal } from "./components/FirmaModal";
 import { FirmaEslestirmeModal } from "./components/FirmaEslestirmeModal";
 import { ExcelActions } from "../../components/ui/ExcelActions";
+import { exportService } from "../../services/export/exportPlatform";
+import { firmaOdsMapper, firmVCardMapper } from "../../services/export/mappers/TeminExportMappers";
 import { useQueryClient } from "@tanstack/react-query";
-import { useConfirm, useAlert } from "../../components/ui/AlertDialogProvider";
+import { useConfirm, useAlert } from "../../components/ui/alertDialogContext";
 
 const emptyFirma: FirmaInput = {
   firma_kodu: "",
@@ -367,6 +371,67 @@ export default function FirmalarScreen(): React.JSX.Element {
                   <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                     Taslak/kısa unvanlı firmaları ana havuza bağlar ve geçmiş
                     temin ilişkilerini birleştirir.
+                  </p>
+                </div>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
+
+              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
+
+              <DropdownMenuItem
+                onClick={async () => {
+                  const contacts = filtered.map((f: any) => firmVCardMapper.map(f));
+                  const res = await exportService.exportAndDeliver({
+                    format: "vcard",
+                    data: contacts,
+                    options: {
+                      version: "4.0",
+                      fileNameBase: "firmalar-iletisim",
+                      sourceModule: "temin360.firmalar",
+                    },
+                  });
+                  if (!res.success) {
+                    await alert(res.error.message);
+                  }
+                }}
+                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Contact className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                    vCard Olarak Dışa Aktar (.vcf)
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    Listelenen firmaları standart vCard 4.0 kartları olarak kaydeder.
+                  </p>
+                </div>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onClick={async () => {
+                  const sheet = firmaOdsMapper.map(filtered as any);
+                  const res = await exportService.exportAndDeliver({
+                    format: "ods",
+                    data: sheet,
+                    options: {
+                      fileNameBase: "firmalar-listesi",
+                      sourceModule: "temin360.firmalar",
+                    },
+                  });
+                  if (!res.success) {
+                    await alert(res.error.message);
+                  }
+                }}
+                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                    OpenDocument Tablo (.ods)
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    LibreOffice Calc / açık standart tablo formatında kaydeder.
                   </p>
                 </div>
               </DropdownMenuItem>

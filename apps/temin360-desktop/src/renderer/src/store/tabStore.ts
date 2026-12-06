@@ -120,6 +120,8 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.HARCAMA_MERKEZI)) return 'Harcama Merkezi & İhale'
   if (path.startsWith(APP_ROUTES.DOSYA_KUNYE)) return 'Dosya Detayı'
   if (path.startsWith(APP_ROUTES.DOSYA_EVRAK_AKISI)) return '📂 Evrak Akışı & İnceleme'
+  if (path.startsWith(APP_ROUTES.DOSYA_BELGE_YONETIMI)) return 'Dosya & Evrak Hazırlama'
+  if (path.startsWith(APP_ROUTES.DOSYA_SUREC_HARITASI)) return 'Dosya & Evrak Hazırlama'
   if (path.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
     const query = fullPath.split('?')[1] || ''
     const sp = new URLSearchParams(query)
@@ -143,8 +145,16 @@ export function getTabLabel(fullPath: string): string {
     if (tab === 'mevzuat') return 'BKMYBS — Mevzuat & Parametreler'
     return 'BKMYBS & Mali Yönetim (Beta)'
   }
-  if (path.startsWith(APP_ROUTES.DOSYA_DETAY)) return 'Dosya Detayları'
-  if (path.startsWith(APP_ROUTES.TAKIP)) return 'Takip & Durum'
+  if (
+    path === '/dosya' ||
+    path.startsWith(APP_ROUTES.DOSYA_DETAY) ||
+    path.startsWith(APP_ROUTES.TAKIP) ||
+    path.startsWith('/dosya/detay') ||
+    path.startsWith('/dosya/takip') ||
+    /^\/dosya\/\d+(\/|$)/.test(path)
+  ) {
+    return 'Dosya Detayları'
+  }
   if (path.startsWith(APP_ROUTES.RAPORLAR)) return 'Raporlar'
   if (path.startsWith(APP_ROUTES.TEMA)) return 'Tema Ayarları'
   if (path.startsWith(APP_ROUTES.TASINIR_KOD)) return 'Taşınır Kodları'
@@ -303,6 +313,46 @@ export const useTabStore = create<TabState>((set, get) => ({
           label,
           history: newHistory,
           currentIndex: newHistory.length - 1
+        }
+        set({ tabs: updatedTabs, activeTabPath: path })
+        return
+      }
+    }
+
+    // Dosya Takip & Detay sekmeleri tekil sekmede birleştirilir (aynı ekran için "Yeni Sekme" / mükerrer sekme açılmaz)
+    const isDosyaDetayFamily = (p: string): boolean => {
+      const c = p.split('?')[0]
+      return (
+        c === '/dosya' ||
+        c.startsWith(APP_ROUTES.TAKIP) ||
+        c.startsWith(APP_ROUTES.DOSYA_DETAY) ||
+        c.startsWith(APP_ROUTES.DOSYA_KUNYE) ||
+        c.startsWith('/dosya/detay') ||
+        c.startsWith('/dosya/takip') ||
+        /^\/dosya\/\d+(\/|$)/.test(c)
+      )
+    }
+
+    if (isDosyaDetayFamily(cleanPath)) {
+      const existingDetayIndex = tabs.findIndex((t) => isDosyaDetayFamily(t.path))
+      if (existingDetayIndex > -1) {
+        const firstTab = tabs[existingDetayIndex]
+        const updatedTabs = tabs.filter(
+          (t, idx) => idx === existingDetayIndex || !isDosyaDetayFamily(t.path)
+        )
+        const newHistory = firstTab.history.slice(0, firstTab.currentIndex + 1)
+        if (firstTab.path !== path) {
+          newHistory.push(path)
+        }
+        const targetIdx = updatedTabs.findIndex((t) => isDosyaDetayFamily(t.path))
+        if (targetIdx > -1) {
+          updatedTabs[targetIdx] = {
+            ...firstTab,
+            path,
+            label: 'Dosya Detayları',
+            history: newHistory,
+            currentIndex: newHistory.length - 1
+          }
         }
         set({ tabs: updatedTabs, activeTabPath: path })
         return

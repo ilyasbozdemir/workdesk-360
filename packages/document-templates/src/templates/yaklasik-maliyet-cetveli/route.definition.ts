@@ -1,4 +1,4 @@
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 
 export const yaklasikMaliyetRoute: TemplateRouteDefinition = {
   templateId: "yaklasik-maliyet-cetveli",

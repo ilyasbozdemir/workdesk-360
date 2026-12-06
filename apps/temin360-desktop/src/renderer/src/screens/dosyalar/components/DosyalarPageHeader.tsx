@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { cn } from "../../../utils/cn";
 import {
+  Calendar,
   ChevronDown,
   ClipboardList,
   FileDown,
@@ -18,11 +19,17 @@ export function DosyalarPageHeader({
   viewMode,
   setViewMode,
   onOpenAI,
+  onOpenCalendarExport,
+  onExportOdt,
+  onExportOds,
 }: {
   viewMode: "grid" | "list" | "table";
   setViewMode: (mode: "grid" | "list" | "table") => void;
   onOpenAI: () => void;
   onOpenWizard?: () => void;
+  onOpenCalendarExport?: () => void;
+  onExportOdt?: () => void;
+  onExportOds?: () => void;
 }): React.JSX.Element {
   const navigate = useNavigate();
   const [importMenuOpen, setImportMenuOpen] = useState(false);
@@ -99,6 +106,44 @@ export function DosyalarPageHeader({
             );
           })}
         </div>
+
+        {/* AÇIK BELGE (.odt / .ods) */}
+        {onExportOdt && (
+          <button
+            type="button"
+            onClick={onExportOdt}
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10"
+            title="Listelenen dosyaları OpenDocument Text (.odt) formatında dışa aktar"
+          >
+            <FileText size={15} className="text-indigo-600 dark:text-indigo-400" />
+            <span className="hidden xl:inline">.odt</span>
+          </button>
+        )}
+
+        {onExportOds && (
+          <button
+            type="button"
+            onClick={onExportOds}
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10"
+            title="Listelenen dosyaları OpenDocument Spreadsheet (.ods) formatında dışa aktar"
+          >
+            <FileSpreadsheet size={15} className="text-emerald-600 dark:text-emerald-400" />
+            <span className="hidden xl:inline">.ods</span>
+          </button>
+        )}
+
+        {/* TAKVİME AKTAR (.ics) */}
+        {onOpenCalendarExport && (
+          <button
+            type="button"
+            onClick={onOpenCalendarExport}
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10"
+            title="Doğrudan temin dosyalarını .ics takvim formatında dışa aktar"
+          >
+            <Calendar size={15} className="text-blue-600 dark:text-blue-400" />
+            <span className="hidden md:inline">Takvim (.ics)</span>
+          </button>
+        )}
 
         {/* GENEL YAPAY ZEKA BUTONU */}
         <button

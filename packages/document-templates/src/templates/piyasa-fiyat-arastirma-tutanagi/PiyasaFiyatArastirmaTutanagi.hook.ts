@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { PiyasaFiyatArastirmaTutanagiData } from "./PiyasaFiyatArastirmaTutanagi.schema";
 import { formatMoney } from "../../utils/textHelpers";
+import { useTemplateEdit } from "../../document/TemplateEditContext";
+import { enrichCommissionMembersFromPersonel } from "../../services/commissionResolver";
 
 export interface ProcessedPiyasaKalem {
   siraNo: number;
@@ -40,8 +42,17 @@ export interface UsePiyasaFiyatArastirmaTutanagiResult {
 export function usePiyasaFiyatArastirmaTutanagi(
   data?: Partial<PiyasaFiyatArastirmaTutanagiData> & Record<string, any>
 ): UsePiyasaFiyatArastirmaTutanagiResult {
+  const editContext = useTemplateEdit();
+  const contextPersonelListesi = editContext?.personelListesi;
+
   return useMemo(() => {
     const raw = data || {};
+    const personelPool =
+      Array.isArray(raw.personelListesi) && raw.personelListesi.length > 0
+        ? raw.personelListesi
+        : Array.isArray(contextPersonelListesi)
+          ? contextPersonelListesi
+          : [];
 
     const idareAdi =
       raw.idareAdi || raw.kurumAdi || raw.ustKurumAdi || raw.kurum_adi || "";
@@ -94,8 +105,8 @@ export function usePiyasaFiyatArastirmaTutanagi(
         ? "Alınan Malın Adı, Niteliği:"
         : "Yapılan İş / Mal / Hizmetin Adı, Niteliği:";
 
-    // Komisyon çözümleme
-    const displayKomisyon = (raw.fiyatArastirmaGorevlileri &&
+    // Komisyon çözümleme (Canlı TANIM_Personel unvan zenginleştirmesi ile)
+    const rawCommissionList = (raw.fiyatArastirmaGorevlileri &&
       Array.isArray(raw.fiyatArastirmaGorevlileri) &&
       raw.fiyatArastirmaGorevlileri.length > 0)
       ? raw.fiyatArastirmaGorevlileri
@@ -124,6 +135,16 @@ export function usePiyasaFiyatArastirmaTutanagi(
           raw.personelListesi.length > 0)
       ? raw.personelListesi.slice(0, 2)
       : [];
+
+    const displayKomisyon = enrichCommissionMembersFromPersonel(
+      rawCommissionList,
+      personelPool,
+    ).map((m: any, idx: number) => ({
+      ...m,
+      adSoyad: raw[`komisyon.${idx}.adSoyad`] ?? m.adSoyad ?? m.ad_soyad ?? "",
+      unvan: raw[`komisyon.${idx}.unvan`] ?? m.unvan ?? "",
+      gorevi: raw[`komisyon.${idx}.gorevi`] ?? m.gorevi ?? m.gorev ?? "",
+    }));
 
     const rawKalemler = (raw.ihtiyacKalemleri &&
       Array.isArray(raw.ihtiyacKalemleri) &&
@@ -401,5 +422,5 @@ export function usePiyasaFiyatArastirmaTutanagi(
       olurYazisi: raw.olurYazisi !== false,
       formatMoney,
     };
-  }, [data]);
+  }, [data, contextPersonelListesi]);
 }

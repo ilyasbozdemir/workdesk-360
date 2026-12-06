@@ -1,6 +1,8 @@
 import { resolveEvrakSayisi } from '@temin360/document-templates'
 import { InstitutionalHeaderProvider } from '@temin360/document-templates'
 import { create } from 'zustand'
+import { documentPreloadService } from '../services/documentPreloadService'
+import { useGlobalDocumentPreviewStore } from './globalDocumentPreviewStore'
 
 export interface WorkspaceMeta {
   dtal_version: string
@@ -144,10 +146,32 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set({ isAuthenticated: auth })
   },
   setActiveDosyaId: (id) => {
+    const previousDosyaId = get().activeDosyaId
+    const isChanged = previousDosyaId !== id
+
+    // Tüm antet ve belge önizleme önbelleklerini derhal temizle
+    InstitutionalHeaderProvider.clearCache()
+    documentPreloadService.invalidateCache()
+
     if (id !== null) {
       sessionStorage.setItem('workspace_dosya_id', id.toString())
       localStorage.setItem('active_dosya_id', id.toString())
-      InstitutionalHeaderProvider.clearCache(id)
+
+      // Aktif dosya ID'sini senkron güncelle (navigate ve açık modallar bayat ID görmesin)
+      set({ activeDosyaId: id, ...(isChanged ? { activeStarredDocs: [] } : {}) })
+
+      // Açık belge önizleme sekmelerini ve yüzen belge balonunu yeni aktif dosyaya geçir
+      if (isChanged) {
+        useGlobalDocumentPreviewStore.getState().syncActiveDosya(id)
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('temin360:active-dosya-changed', {
+              detail: { dosyaId: id, previousDosyaId }
+            })
+          )
+          window.dispatchEvent(new CustomEvent('dossier:updated', { detail: { dosyaId: id } }))
+        }
+      }
 
       const queryExecutor = async (sql: string, params: any[] = []): Promise<any[]> => {
         const trimmed = sql.trim().toUpperCase()
@@ -162,18 +186,57 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       window.electron.ipcRenderer
         .invoke('db:query', 'SELECT starred_docs, evrak_sayisi, temin_no FROM DATA_TeminDosyasi WHERE id = ?', [id])
         .then(async (res: { success: boolean; data?: Array<{ starred_docs?: string; evrak_sayisi?: string; temin_no?: string }> }) => {
+          // Kullanıcı bu sırada başka dosyaya geçtiyse eski sorgu sonucunu yoksay
+          if (get().activeDosyaId !== id) return
+
           if (res.success && res.data && res.data.length > 0) {
             const row = res.data[0]
             try {
               const docs = row.starred_docs ? JSON.parse(row.starred_docs) : []
-              set({ activeDosyaId: id, activeStarredDocs: docs })
+              set({ activeStarredDocs: docs })
             } catch {
-              set({ activeDosyaId: id, activeStarredDocs: [] })
+              set({ activeStarredDocs: [] })
             }
 
-            // Aktif dosya seçildiğinde: evrak_sayisi kolonunu kontrol et, yoksa bir kez oluşturup kolona yaz (kalıtım için kaynak)
+            // Aktif dosya seçildiğinde: evrak_sayisi kolonunu kontrol et, yoksa veya temin_no ile uyumsuzsa oluşturup kolona yaz
             const curEvrak = String(row.evrak_sayisi || '').replace(/^E-/i, '').trim()
-            if (!curEvrak || curEvrak.includes('/') || !/^\d+-\d+\.\d+-\d+$/.test(curEvrak)) {
+            const dosyaTeminNo = String(row.temin_no || '').trim()
+            let dosyaSeq: number | null = null
+            if (dosyaTeminNo) {
+              const parts = dosyaTeminNo.split(/[/_ -]+/)
+              for (let i = parts.length - 1; i >= 0; i--) {
+                const n = parseInt(parts[i], 10)
+                if (!isNaN(n) && n > 0 && n < 100000) {
+                  dosyaSeq = n
+                  break
+                }
+              }
+            }
+            let evrakSeq: number | null = null
+            if (curEvrak) {
+              const match = curEvrak.match(/-(\d+)$/)
+              if (match) {
+                evrakSeq = parseInt(match[1], 10)
+              }
+            }
+            const isSeqMismatch = dosyaSeq !== null && evrakSeq !== null && dosyaSeq !== evrakSeq
+
+            // Kamu idaresinde doğrudan temin dosya sayısı, resmi belgeye verilen sayıdır (evrak sayısıdır).
+            // Eğer dosyada geçerli resmi evrak sayısı varsa (örn: 56383307-934.01-0020) ve temin_no ile uyumsuzsa,
+            // temin_no'yu belge sayısıyla senkronize et!
+            if (evrakSeq !== null && isSeqMismatch) {
+              const fileYear = new Date().getFullYear()
+              const syncedTeminNo = `${fileYear}/${evrakSeq}`
+              try {
+                await queryExecutor(
+                  'UPDATE DATA_TeminDosyasi SET temin_no = ? WHERE id = ?',
+                  [syncedTeminNo, id]
+                )
+                InstitutionalHeaderProvider.clearCache(id)
+              } catch (err) {
+                console.warn('[workspaceStore] temin_no sync failed on setActiveDosyaId:', err)
+              }
+            } else if (!curEvrak || curEvrak.includes('/') || !/^\d+-\d+\.\d+-\d+$/.test(curEvrak)) {
               try {
                 const officialSayi = await resolveEvrakSayisi(id, queryExecutor)
                 if (officialSayi) {
@@ -189,16 +252,25 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
             }
             return
           }
-          set({ activeDosyaId: id, activeStarredDocs: [] })
+          set({ activeStarredDocs: [] })
         })
         .catch(() => {
-          set({ activeDosyaId: id, activeStarredDocs: [] })
+          if (get().activeDosyaId === id) {
+            set({ activeStarredDocs: [] })
+          }
         })
     } else {
-      InstitutionalHeaderProvider.clearCache()
       sessionStorage.removeItem('workspace_dosya_id')
       localStorage.removeItem('active_dosya_id')
       set({ activeDosyaId: null, activeStarredDocs: [] })
+      useGlobalDocumentPreviewStore.getState().syncActiveDosya(null)
+      if (isChanged && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('temin360:active-dosya-changed', {
+            detail: { dosyaId: null, previousDosyaId }
+          })
+        )
+      }
     }
   },
   openWorkspace: async (filePath: string, allowMigration: boolean = false) => {

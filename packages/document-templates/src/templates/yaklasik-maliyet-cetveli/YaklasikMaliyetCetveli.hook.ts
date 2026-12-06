@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { YaklasikMaliyetCetveliData } from "./YaklasikMaliyetCetveli.schema";
 import { formatMoney, toTrDate } from "../../utils/textHelpers";
+import { useTemplateEdit } from "../../document/TemplateEditContext";
+import { enrichCommissionMembersFromPersonel } from "../../services/commissionResolver";
 
 export interface ProcessedKalem {
   siraNo: number;
@@ -71,8 +73,17 @@ const getFirmTitle = (f: any, idx: number): string => {
 export function useYaklasikMaliyetCetveli(
   data?: Partial<YaklasikMaliyetCetveliData> & Record<string, any>
 ): UseYaklasikMaliyetCetveliResult {
+  const editContext = useTemplateEdit();
+  const contextPersonelListesi = editContext?.personelListesi;
+
   return useMemo(() => {
     const raw = data || {};
+    const personelPool =
+      Array.isArray(raw.personelListesi) && raw.personelListesi.length > 0
+        ? raw.personelListesi
+        : Array.isArray(contextPersonelListesi)
+          ? contextPersonelListesi
+          : [];
 
     // 1. Logos
     const solLogo =
@@ -109,6 +120,8 @@ export function useYaklasikMaliyetCetveli(
       raw.dosyaKonusu ||
       "";
     const tarih = toTrDate(
+      raw.maliyetCetveliTarihi ||
+      raw.maliyet_cetveli_tarihi ||
       raw.tarih ||
       raw.dosyaTarihi ||
       raw.acilisTarihi ||
@@ -207,10 +220,14 @@ export function useYaklasikMaliyetCetveli(
       }
     }
 
-    // 6. Commission List
-    const displayKomisyon: DisplayCommissionMember[] = (raw.komisyon &&
-      Array.isArray(raw.komisyon) &&
-      raw.komisyon.length > 0)
+    // 6. Commission List (Enriched with live TANIM_Personel unvan fallback)
+    const rawCommissionList: any[] = (raw.fiyatArastirmaGorevlileri &&
+      Array.isArray(raw.fiyatArastirmaGorevlileri) &&
+      raw.fiyatArastirmaGorevlileri.length > 0)
+      ? raw.fiyatArastirmaGorevlileri
+      : (raw.komisyon &&
+          Array.isArray(raw.komisyon) &&
+          raw.komisyon.length > 0)
       ? raw.komisyon
       : (raw.fiyatKomisyonu &&
           Array.isArray(raw.fiyatKomisyonu) &&
@@ -234,10 +251,20 @@ export function useYaklasikMaliyetCetveli(
       ? raw.personelListesi.slice(0, 2)
       : [];
 
+    const displayKomisyon: DisplayCommissionMember[] =
+      enrichCommissionMembersFromPersonel(rawCommissionList, personelPool).map(
+        (m: any, idx: number) => ({
+          ...m,
+          adSoyad: raw[`komisyon.${idx}.adSoyad`] ?? m.adSoyad ?? m.ad_soyad ?? "",
+          unvan: raw[`komisyon.${idx}.unvan`] ?? m.unvan ?? "",
+          gorevi: raw[`komisyon.${idx}.gorevi`] ?? m.gorevi ?? m.gorev ?? "",
+        }),
+      );
+
     // 7. Process items and offers
     const processedKalemler: ProcessedKalem[] = rawKalemler.map(
       (kalem: any, idx: number) => {
-        const rowNum = kalem.siraNo ?? idx + 1;
+        const rowNum = idx + 1;
         const malzemeAdi =
           kalem.malzemeAdi ||
           kalem.kalem_adi ||
@@ -546,5 +573,5 @@ export function useYaklasikMaliyetCetveli(
       firmalarColspan,
       getFirmTitle,
     };
-  }, [data]);
+  }, [data, contextPersonelListesi]);
 }

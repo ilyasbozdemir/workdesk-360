@@ -42,7 +42,7 @@ import { useWorkspaceContextStore } from "@renderer/store/workspaceContextStore"
 import { useTabStore } from "@renderer/store/tabStore";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
 import { useNavigate } from "@tanstack/react-router";
-import { dialogs } from "@renderer/components/ui/AlertDialogProvider";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import { cn } from "@renderer/utils/cn";
 import { calculateInvoiceFinancials } from "../../utils/invoiceFinancials";
 

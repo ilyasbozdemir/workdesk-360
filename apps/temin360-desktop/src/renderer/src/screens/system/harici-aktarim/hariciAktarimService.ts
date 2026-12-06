@@ -600,7 +600,7 @@ export async function executeDossierEzmeSync(
     // 3. Mevcut Dosya Güncelleniyorsa Header Güncellemesini Transaction'a Ekle
     txQueries.push({
       sql: `UPDATE DATA_TeminDosyasi SET
-        temin_no = ?, ekap_no = ?, konu = ?, isin_aciklamasi = ?, dosya_acilis_tarihi = ?,
+        temin_no = ?, ekap_no = ?, konu = COALESCE(NULLIF(?, ''), konu, 'Doğrudan Temin Alımı'), isin_aciklamasi = ?, dosya_acilis_tarihi = ?,
         butce_yili = ?, butce_tipi = ?, birim = ?, sunulacak_makam = ?, ihtiyac_yeri = ?,
         ihale_sekli = ?, ihale_tipi = ?, tur = ?, teklif_sozlesme_turu = ?,
         alt_yuklenici_olacak_mi = ?, kismi_teklif_verilecek_mi = ?, yatirim_proje_no = ?,
@@ -618,7 +618,7 @@ export async function executeDossierEzmeSync(
       params: [
         resolvedTeminNo,
         info.ekapNo || null,
-        info.isinAdi,
+        info.isinAdi?.trim() || null,
         info.aciklama || null,
         info.dosyaAcilisTarihi || null,
         butceYiliInt,

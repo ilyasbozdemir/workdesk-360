@@ -48,9 +48,14 @@ export const PiyasaFiyatArastirmaTutanagi: React.FC<Props> = ({
     ? Number(data.firstPageLimit)
     : null;
 
-  const isMultiPage = firstPageLimit !== null && processedKalemler.length > firstPageLimit;
-  const page1Kalemler = isMultiPage ? processedKalemler.slice(0, firstPageLimit) : processedKalemler;
-  const page2Kalemler = isMultiPage ? processedKalemler.slice(firstPageLimit) : [];
+  const isMultiPage = firstPageLimit !== null &&
+    processedKalemler.length > firstPageLimit;
+  const page1Kalemler = isMultiPage
+    ? processedKalemler.slice(0, firstPageLimit)
+    : processedKalemler;
+  const page2Kalemler = isMultiPage
+    ? processedKalemler.slice(firstPageLimit)
+    : [];
 
   if (!isMultiPage) {
     return (
@@ -142,21 +147,21 @@ export const PiyasaFiyatArastirmaTutanagi: React.FC<Props> = ({
           <PiyasaFiyatGorevliler displayKomisyon={displayKomisyon} />
 
           {/* HARCAMA YETKİLİSİ ONAYI (OLUR) */}
-          {olurYazisi ? (
-            <ApprovalSignature
-              title="OLUR"
-              date={dosyaTarihi || tarih}
-              dateField="dosyaTarihi"
-              adSoyad={baskanAdi}
-              unvan={baskanUnvan}
-              nameField="baskanAdi"
-              unvanField="baskanUnvan"
-              showSpace={true}
-              marginTop={25}
-            />
-          ) : (
-            <EditableOlurPlaceholder />
-          )}
+          {olurYazisi
+            ? (
+              <ApprovalSignature
+                title="OLUR"
+                date={dosyaTarihi || tarih}
+                dateField="dosyaTarihi"
+                adSoyad={baskanAdi}
+                unvan={baskanUnvan}
+                nameField="baskanAdi"
+                unvanField="baskanUnvan"
+                showSpace={true}
+                marginTop={25}
+              />
+            )
+            : <EditableOlurPlaceholder />}
         </div>
       </DocumentLayout>
     );
@@ -310,21 +315,21 @@ export const PiyasaFiyatArastirmaTutanagi: React.FC<Props> = ({
           <PiyasaFiyatGorevliler displayKomisyon={displayKomisyon} />
 
           {/* HARCAMA YETKİLİSİ ONAYI (OLUR) */}
-          {olurYazisi ? (
-            <ApprovalSignature
-              title="OLUR"
-              date={dosyaTarihi || tarih}
-              dateField="dosyaTarihi"
-              adSoyad={baskanAdi}
-              unvan={baskanUnvan}
-              nameField="baskanAdi"
-              unvanField="baskanUnvan"
-              showSpace={true}
-              marginTop={25}
-            />
-          ) : (
-            <EditableOlurPlaceholder />
-          )}
+          {olurYazisi
+            ? (
+              <ApprovalSignature
+                title="OLUR"
+                date={dosyaTarihi || tarih}
+                dateField="dosyaTarihi"
+                adSoyad={baskanAdi}
+                unvan={baskanUnvan}
+                nameField="baskanAdi"
+                unvanField="baskanUnvan"
+                showSpace={true}
+                marginTop={25}
+              />
+            )
+            : <EditableOlurPlaceholder />}
         </div>
       </DocumentLayout>
     </>

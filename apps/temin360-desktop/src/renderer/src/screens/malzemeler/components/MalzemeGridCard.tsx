@@ -1,8 +1,9 @@
 import React from 'react'
-import { Edit2, Trash2, Building2, Briefcase, Package } from 'lucide-react'
+import { Edit2, Trash2, Building2, Briefcase, Package, FolderOpen } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
 import { Kalem } from '../malzemeler.hooks'
+import { MalzemeDosyalariPopover } from './MalzemeDosyalariPopover'
 
 interface MalzemeGridCardProps {
   item: Kalem
@@ -42,9 +43,22 @@ export function MalzemeGridCard({
       </div>
 
       <div
-        className="absolute top-2.5 right-2.5 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-white/90 dark:bg-slate-900/90 rounded-lg p-0.5"
+        className="absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-white/90 dark:bg-slate-900/90 rounded-lg p-0.5"
         onClick={(e) => e.stopPropagation()}
       >
+        <MalzemeDosyalariPopover
+          malzeme={item}
+          trigger={
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Kullanıldığı Doğrudan Temin Dosyaları"
+              className="h-7 w-7 p-0 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+            </Button>
+          }
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -124,9 +138,12 @@ export function MalzemeGridCard({
           )}
           {item.tipi}
         </span>
-        <span className="font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-          {item.birim}
-        </span>
+        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <MalzemeDosyalariPopover malzeme={item} />
+          <span className="font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+            {item.birim}
+          </span>
+        </div>
       </div>
     </div>
   )

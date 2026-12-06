@@ -10,10 +10,12 @@ import { atomicReplaceWorkspaceFile } from '../../database/workspace/DtmWorkspac
 import { allExtensions, defaultFormat } from '../../config/fileFormats'
 import { getDeviceInfo } from '../../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../../utils/anonymousDevice'
+import { fetchWithRetry, isNetworkOnline, isOfflineError } from '../../utils/networkStatus'
 import { isBackupManifest, type BackupManifest } from '../../../shared/types/backupManifest'
 
 // Shared Google Drive Token Refresh Helper (DB'den dinamik okunur, asla hardcoded değil)
 async function tryRefreshToken(db: any): Promise<string | null> {
+  if (!isNetworkOnline()) return null
   try {
     const refreshRow = db
       .prepare("SELECT value FROM settings WHERE key = 'gdriveRefreshToken'")
@@ -68,44 +70,13 @@ async function tryRefreshToken(db: any): Promise<string | null> {
       console.warn('[Google Drive] Refresh token isteği başarısız:', res.status, errText)
     }
   } catch (err) {
-    console.error('[Google Drive] Token yenileme hatası:', err)
-  }
-  return null
-}
-
-async function fetchWithRetry(
-  url: string,
-  options?: RequestInit,
-  maxRetries = 3
-): Promise<Response> {
-  let attempt = 0
-  let delay = 500
-  while (attempt < maxRetries) {
-    try {
-      const res = await fetch(url, options)
-      if ((res.status >= 500 && res.status < 600) || res.status === 429) {
-        attempt++
-        if (attempt >= maxRetries) return res
-        console.warn(
-          `[Google Drive API] Geçici sunucu hatası (${res.status}), ${delay}ms sonra tekrar deneniyor... (Deneme ${attempt}/${maxRetries})`
-        )
-        await new Promise((r) => setTimeout(r, delay))
-        delay *= 2
-        continue
-      }
-      return res
-    } catch (err) {
-      attempt++
-      if (attempt >= maxRetries) throw err
-      console.warn(
-        `[Google Drive API] Ağ hatası, ${delay}ms sonra tekrar deneniyor... (Deneme ${attempt}/${maxRetries})`,
-        err
-      )
-      await new Promise((r) => setTimeout(r, delay))
-      delay *= 2
+    if (isOfflineError(err)) {
+      console.warn('[Google Drive] Çevrimdışı olduğu için token yenilenemedi.')
+    } else {
+      console.error('[Google Drive] Token yenileme hatası:', err)
     }
   }
-  return fetch(url, options!)
+  return null
 }
 
 async function pruneOldBackups(
@@ -1010,8 +981,20 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
     }
   )
 
+  ipcMain.handle('network:is-online', () => {
+    return { online: isNetworkOnline() }
+  })
+
   ipcMain.handle('workspace:list-gdrive-files', async (_, args?: { token?: string }) => {
     try {
+      if (!isNetworkOnline()) {
+        return {
+          success: false,
+          offline: true,
+          error: 'İnternet bağlantısı yok (çevrimdışı mod).',
+          files: []
+        }
+      }
       const db = workspaceManager.getDb()
       let token = args?.token
       if (!token) {
@@ -1192,6 +1175,15 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         hasMore: Boolean(pageToken)
       }
     } catch (error: any) {
+      if (isOfflineError(error)) {
+        console.warn('[Google Drive] Çevrimdışı olduğu için dosya listeleme atlandı.')
+        return {
+          success: false,
+          offline: true,
+          error: 'İnternet bağlantısı yok (çevrimdışı mod).',
+          files: []
+        }
+      }
       console.error('Google Drive list error:', error)
       return { success: false, error: error.message }
     }

@@ -6,7 +6,7 @@ import { useSettingsStore } from '../../../../../store/settingsStore'
 import { useDosyalarHooks } from '../../../../dosyalar/dosyalar.hooks'
 import { TagInput } from '../../../../../components/ui/TagInput'
 import { ProjectInlineSection } from '../../../../../components/ui/ProjectInlineSection'
-import { dialogs } from '../../../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../../../components/ui/alertDialogContext'
 
 export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JSX.Element {
   const { formData, setFormData, limitType, getIhaleSekliExplanation } = props
