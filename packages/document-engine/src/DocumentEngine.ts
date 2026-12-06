@@ -386,23 +386,37 @@ export class DocumentEngine {
 
         let finalData = storageRes.record.data as T;
 
-        // Kaydedilmiş snapshot'ta kalemler boşsa fakat veritabanında taze kalemler varsa, akıllıca harmanla
-        if (!hasKalemler) {
-          try {
-            const { data: freshSourceData } = await this.resolveDocumentData<T>(
-              {
-                dosyaId,
-                templateKey: canonicalKey,
-                invitedFirms: context?.invitedFirms as unknown[],
-              },
-            );
+        // Mevcut snapshot varsa da açılışta antet ve güncel komisyon/yetkili personel kadrosunu
+        // veritabanından otomatik tazele; kullanıcının manuel metin düzenlemelerini koru.
+        try {
+          const { data: freshSourceData } = await this.resolveDocumentData<T>({
+            dosyaId,
+            templateKey: canonicalKey,
+            invitedFirms: context?.invitedFirms as unknown[],
+          });
+          if (!hasKalemler) {
             finalData = smartMergeDocumentData(
               existingData,
               freshSourceData as Record<string, unknown>,
+              { overwritePersonnel: true },
             ) as T;
-          } catch {
-            // Taze veri çözülemezse mevcut snapshot verisi korunur
+          } else {
+            const personnelMerged = smartMergeDocumentData(
+              existingData,
+              freshSourceData as Record<string, unknown>,
+              { overwritePersonnel: true },
+            ) as Record<string, unknown>;
+            // Mevcut kalemleri olduğu gibi koru, yalnızca antet + personel/komisyon kadrosunu tazele
+            if (Array.isArray(existingData.kalemler)) {
+              personnelMerged.kalemler = existingData.kalemler;
+            }
+            if (Array.isArray(existingData.ihtiyacKalemleri)) {
+              personnelMerged.ihtiyacKalemleri = existingData.ihtiyacKalemleri;
+            }
+            finalData = personnelMerged as T;
           }
+        } catch {
+          // Taze veri çözülemezse mevcut snapshot verisi korunur
         }
 
         return {
@@ -589,10 +603,11 @@ export class DocumentEngine {
       context,
     });
 
-    // Akıllı birleştirici ile snapshot + kaynak veriyi harmanla
+    // Akıllı birleştirici ile snapshot + kaynak veriyi harmanla (güncel komisyon/personel dahil)
     const mergedData = smartMergeDocumentData(
       existingData as Record<string, unknown>,
       freshData as Record<string, unknown>,
+      { overwritePersonnel: true },
     ) as T;
 
     const valReport = this.validate(

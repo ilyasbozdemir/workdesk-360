@@ -109,6 +109,36 @@ describe('@worksuite-360/document-engine', () => {
       expect(items[1].malzemeAdi).toBe('Tükenmez Kalem')
       expect(items[1].miktar).toBe(50)
     })
+
+    it('overwritePersonnel: true ile komisyon, görev ve unvan değişiklikleri mevcut snapshot üzerine otomatik uygulanır', () => {
+      const existingSnapshot: Record<string, any> = {
+        hitapMetni: 'Özel Hitap',
+        fiyatKomisyonu: [
+          { adSoyad: 'Eski Personel', unvan: 'Memur', gorevi: 'Üye' }
+        ],
+        onaylayanPersonelAdi: 'Eski Yetkili',
+        onaylayanPersonelUnvan: 'Müdür V.'
+      }
+
+      const freshSource: Record<string, any> = {
+        fiyatKomisyonu: [
+          { adSoyad: 'Yeni Personel', unvan: 'Mühendis', gorevi: 'Başkan' }
+        ],
+        onaylayanPersonelAdi: 'Yeni Yetkili',
+        onaylayanPersonelUnvan: 'Harcama Yetkilisi'
+      }
+
+      const merged = smartMergeDocumentData(existingSnapshot, freshSource, {
+        overwritePersonnel: true
+      })
+
+      expect(merged.hitapMetni).toBe('Özel Hitap')
+      expect(merged.fiyatKomisyonu).toEqual([
+        { adSoyad: 'Yeni Personel', unvan: 'Mühendis', gorevi: 'Başkan' }
+      ])
+      expect(merged.onaylayanPersonelAdi).toBe('Yeni Yetkili')
+      expect(merged.onaylayanPersonelUnvan).toBe('Harcama Yetkilisi')
+    })
   })
 
   describe('3. DocumentEngine Yaşam Döngüsü (Aç, Kaydet, Sıfırla, Güncel Verileri Al)', () => {
