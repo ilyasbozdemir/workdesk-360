@@ -126,6 +126,7 @@ const allowedChannels = new Set([
   'belge:open-excel',
   'open-excel',
   // Network / Sync
+  'network:is-online',
   'network:start-server',
   'network:stop-server',
   'network:connect-client',
