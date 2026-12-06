@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { DATA_META, type DataId, type DosyaContextDTO, UI_TEXTS } from '../belgeEngine'
+import { DATA_META, type DataId, type DosyaContextDTO, STAGES, UI_TEXTS } from '../belgeEngine'
+import { resolveStageRoute } from '../dosyaBelgeAdapter'
 import type { FieldSlotProps, FillDrawerProps } from '../types'
 
 function DefaultFieldSlot({
@@ -104,7 +105,8 @@ export function FillDrawer({
   focusFieldId,
   renderFieldSlot,
   onClose,
-  onSavePatch
+  onSavePatch,
+  onOpenStage
 }: FillDrawerProps): React.JSX.Element | null {
   const drawerRef = useRef<HTMLDivElement | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
@@ -185,7 +187,14 @@ export function FillDrawer({
         ;(finalPatch as Record<string, unknown>)[meta.field] = ctx[meta.field]
       }
     }
-    onSavePatch(finalPatch)
+    if (onSavePatch) {
+      onSavePatch(finalPatch)
+    } else if (onOpenStage) {
+      const stageCfg = STAGES.find((s) => s.step === docEval.node.stage)
+      if (stageCfg) {
+        onOpenStage(resolveStageRoute(stageCfg.routeKey))
+      }
+    }
     onClose()
   }
 
@@ -272,7 +281,7 @@ export function FillDrawer({
               type="submit"
               className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-500"
             >
-              {UI_TEXTS.drawerSaveLabel}
+              {onSavePatch ? UI_TEXTS.drawerSaveLabel : 'İlgili Aşamaya Git'}
             </button>
           </div>
         </form>

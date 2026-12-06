@@ -183,7 +183,6 @@ export function DosyaBelgeYonetimiScreen(): React.JSX.Element {
         isRefreshing={liveFetching}
         onNavigateBack={() => go(APP_ROUTES.TAKIP)}
         onNavigateStage={go}
-        onChangeAlimTuru={() => {}}
         onRefresh={() => {
           void refetchLive();
         }}
@@ -248,6 +247,7 @@ export function DosyaBelgeYonetimiScreen(): React.JSX.Element {
         docEval={hero}
         ctx={ctx}
         focusFieldId={drawerFocusField}
+        onOpenStage={go}
         onClose={() => setDrawerOpen(false)}
       />
     </div>

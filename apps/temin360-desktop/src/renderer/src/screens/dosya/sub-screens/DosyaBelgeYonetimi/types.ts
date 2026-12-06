@@ -1,6 +1,5 @@
 import type {
   AchievementDefinition,
-  AlimTuru,
   ChronologyIssue,
   ConfigValidationIssue,
   DataId,
@@ -10,8 +9,6 @@ import type {
   Need,
   SnapshotMap,
 } from "./belgeEngine";
-
-export type DataSourceMode = "mock" | "live";
 
 export interface RequirementBadgeItem {
   need: Need;
@@ -30,11 +27,9 @@ export interface TopBarProps {
   achievements: AchievementDefinition[];
   chronology: ChronologyIssue[];
   notice: string | null;
-  adapterMode?: DataSourceMode;
   isRefreshing: boolean;
   onNavigateBack: () => void;
   onNavigateStage: (route: string) => void;
-  onChangeAlimTuru: (tur: AlimTuru) => void;
   onRefresh: () => void;
 }
 
@@ -86,7 +81,8 @@ export interface FillDrawerProps {
   focusFieldId: DataId | null;
   renderFieldSlot?: (props: FieldSlotProps) => React.ReactNode;
   onClose: () => void;
-  onSavePatch: (patch: Partial<DosyaContextDTO>) => void;
+  onSavePatch?: (patch: Partial<DosyaContextDTO>) => void;
+  onOpenStage?: (route: string) => void;
 }
 
 export interface StageFooterBarProps {

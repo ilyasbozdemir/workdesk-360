@@ -21,11 +21,9 @@ export function TopBar({
   achievements,
   chronology,
   notice,
-  adapterMode = "live",
   isRefreshing,
   onNavigateBack,
   onNavigateStage,
-  onChangeAlimTuru,
   onRefresh,
 }: TopBarProps): React.JSX.Element {
   const stages = getStageNavItems();
@@ -67,37 +65,13 @@ export function TopBar({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            {adapterMode === "mock" && (
-              <select
-                value={ctx.alimTuru}
-                onChange={(e) =>
-                  onChangeAlimTuru(e.target.value as typeof ctx.alimTuru)}
-                aria-label="Alım türü seçimi"
-                className="rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-2 py-1.5"
-              >
-                {(Object.keys(PROCUREMENT_TYPES) as Array<
-                  keyof typeof PROCUREMENT_TYPES
-                >).map(
-                  (t) => (
-                    <option key={t} value={t}>
-                      {PROCUREMENT_TYPES[t]}
-                    </option>
-                  ),
-                )}
-              </select>
-            )}
-
             <button
               type="button"
               onClick={onRefresh}
               disabled={isRefreshing}
-              title={adapterMode === "live"
-                ? "Veriyi yenile"
-                : "Süreci sıfırla"}
+              title="Veriyi yenile"
               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer disabled:opacity-50"
-              aria-label={adapterMode === "live"
-                ? "Veriyi yenile"
-                : "Süreci sıfırla"}
+              aria-label="Veriyi yenile"
             >
               <RotateCcw
                 className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
