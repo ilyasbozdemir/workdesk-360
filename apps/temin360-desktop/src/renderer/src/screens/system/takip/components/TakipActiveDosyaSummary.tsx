@@ -3,9 +3,11 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useTabStore } from "../../../../store/tabStore";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { AktarimDurumBadge } from "@renderer/screens/dosyalar/components/Badges";
+import { IcsExportModal } from "@renderer/components/ui/IcsExportModal";
 import {
   BookOpen,
   Calculator,
+  Calendar,
   CheckSquare,
   ChevronRight,
   ClipboardList,
@@ -48,6 +50,7 @@ export function TakipActiveDosyaSummary({
   const navigate = useNavigate();
   const { addTab } = useTabStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-6">
@@ -198,6 +201,17 @@ export function TakipActiveDosyaSummary({
                 >
                   <Files size={14} className="text-indigo-500" />
                   Dosya &amp; Evrak Hazırlama
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    setIsCalendarModalOpen(true);
+                  }}
+                  className="w-full text-left px-4 py-2.5 hover:bg-blue-50 dark:hover:bg-blue-950/20 text-blue-700 dark:text-blue-300 flex items-center gap-2 transition-colors cursor-pointer border-0 bg-transparent font-semibold"
+                >
+                  <Calendar size={14} className="text-blue-500" />
+                  Takvime Aktar (.ics)
                 </button>
                 <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
 
@@ -545,6 +559,13 @@ export function TakipActiveDosyaSummary({
           </div>
         </div>
       </div>
+
+      <IcsExportModal
+        isOpen={isCalendarModalOpen}
+        onClose={() => setIsCalendarModalOpen(false)}
+        initialDosyaId={activeDosya?.id ?? null}
+        initialDosyaLabel={activeDosya?.temin_no || activeDosya?.konu}
+      />
     </div>
   );
 }

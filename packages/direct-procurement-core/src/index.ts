@@ -44,6 +44,7 @@ export * from "./domain/pricing/DossierPricingEvaluator";
 export * from "./domain/winner/WinnerSelectionStrategy";
 export * from "./domain/services/DeductionCalculator";
 export * from "./domain/services/Md22dLimitPolicy";
+export * from "./domain/calendar";
 
 // ─── 2. DOĞRUDAN TEMİN APPLICATION KATMANI (Use Cases, Portlar, Services, Contracts, DTOs) ──────
 export type {

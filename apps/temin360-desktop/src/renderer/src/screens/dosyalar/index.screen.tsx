@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { AITextGeneratorModal } from '../../components/ui/AITextGeneratorModal'
+import { IcsExportModal } from '../../components/ui/IcsExportModal'
 import { logActivity } from '../../utils/logger'
 import { formatDate } from '@renderer/utils/formatters'
 import { DosyalarPageHeader } from './components/DosyalarPageHeader'
@@ -11,6 +12,7 @@ import { MaliyetAyarlariPopover } from './components/MaliyetAyarlariPopover'
 import { useDosyalarScreenLogic } from './components/useDosyalarScreenLogic'
 
 export default function DosyalarScreen(): React.ReactNode {
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false)
   const {
     dosyalar,
     isLoadingDosyalar,
@@ -72,6 +74,7 @@ export default function DosyalarScreen(): React.ReactNode {
       <DosyalarPageHeader
         viewMode={viewMode}
         setViewMode={setViewMode}
+        onOpenCalendarExport={() => setCalendarModalOpen(true)}
         onOpenAI={() => {
           setSelectedFileForAI({
             konu: 'Genel Mevzuat Danışmanlığı',
@@ -188,6 +191,12 @@ export default function DosyalarScreen(): React.ReactNode {
         selectedDosya={selectedDosyaForMaliyet}
         setSelectedDosya={setSelectedDosyaForMaliyet}
         onSave={handleSaveMaliyetAyarlari}
+      />
+
+      <IcsExportModal
+        isOpen={calendarModalOpen}
+        onClose={() => setCalendarModalOpen(false)}
+        initialDosyaId={activeDosyaId}
       />
     </div>
   )
