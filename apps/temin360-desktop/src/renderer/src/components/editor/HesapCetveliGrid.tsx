@@ -380,7 +380,7 @@ export function HesapCetveliGrid({
                 </p>
               </div>
               <div className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400">
-                ₺
+                TL
               </div>
             </div>
 

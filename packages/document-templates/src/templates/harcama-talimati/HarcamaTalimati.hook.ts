@@ -58,7 +58,7 @@ export function useHarcamaTalimati(
     const rawYaklasikMaliyet = data.yaklasikMaliyet;
     const formattedYaklasikMaliyet =
       rawYaklasikMaliyet !== undefined && rawYaklasikMaliyet !== null && rawYaklasikMaliyet !== ""
-        ? `${formatCurrency(rawYaklasikMaliyet)} ₺`
+        ? `${formatCurrency(rawYaklasikMaliyet)} TL`
         : "-";
 
     const rawTutari = data.isTutari ?? data.yaklasikMaliyet;

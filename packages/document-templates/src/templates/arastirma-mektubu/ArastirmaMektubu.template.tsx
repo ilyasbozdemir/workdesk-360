@@ -179,7 +179,7 @@ export function ArastirmaMektubu({
                       textAlign: "right",
                     }}
                   >
-                    {item.birimFiyat ? `${item.birimFiyat} ₺` : ""}
+                    {item.birimFiyat ? `${item.birimFiyat} TL` : ""}
                   </td>
                   <td
                     style={{
@@ -188,7 +188,7 @@ export function ArastirmaMektubu({
                       textAlign: "right",
                     }}
                   >
-                    {item.tutar ? `${item.tutar} ₺` : ""}
+                    {item.tutar ? `${item.tutar} TL` : ""}
                   </td>
                 </tr>
                 {/* On-Hover & Active Split Row Divider */}

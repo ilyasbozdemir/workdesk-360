@@ -73,7 +73,7 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
         </div>
         <div className="simple-stat">
           <div className="simple-stat-top">
-            Toplam hacim <span className="simple-stat-icon">₺</span>
+            Toplam hacim <span className="simple-stat-icon">TL</span>
           </div>
           <div className="simple-stat-value" style={{ fontSize: 20 }}>
             {money(files.reduce((acc, f) => acc + (f.amount || 0), 0))}

@@ -155,7 +155,7 @@ export function useDogrudanTeminOnayBelgesi(
               label: "Yaklaşık Maliyet",
               name: "yaklasikMaliyet",
               value: formatCurrency(data.yaklasikMaliyet),
-              placeholder: "0,00 ₺",
+              placeholder: "0,00 TL",
               isBold: true,
             },
             {

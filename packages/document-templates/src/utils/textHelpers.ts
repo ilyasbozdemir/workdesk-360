@@ -144,7 +144,7 @@ export function formatCurrency(
   includeSymbol = false
 ): string {
   if (val === undefined || val === null || val === "") return fallback;
-  const suffix = includeSymbol ? " ₺" : "";
+  const suffix = includeSymbol ? " TL" : "";
 
   if (typeof val === "number") {
     if (isNaN(val)) return fallback;
@@ -157,11 +157,12 @@ export function formatCurrency(
   }
 
   const str = String(val).trim();
-  if (str.endsWith("₺")) {
-    return includeSymbol ? str : str.replace("₺", "").trim();
-  }
+  const stripped = str.replace(/\s*(₺|TL)\s*$/i, "").trim();
 
-  const clean = str.replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "");
+  // "125.000,00" (TR) vs "125000.00" (EN) ayrımı
+  const clean = stripped.includes(",")
+    ? stripped.replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")
+    : stripped.replace(/[^\d.-]/g, "");
   const num = parseFloat(clean);
   if (!isNaN(num) && clean !== "") {
     return (
@@ -171,7 +172,7 @@ export function formatCurrency(
       }) + suffix
     );
   }
-  return str + suffix;
+  return stripped + suffix;
 }
 
 /**

@@ -546,7 +546,7 @@ export function BirimFiyatTeklifMektubu({
                       textAlign: "right",
                     }}
                   >
-                    {item.birimFiyat ? `${item.birimFiyat} ₺` : ""}
+                    {item.birimFiyat ? `${item.birimFiyat} TL` : ""}
                   </td>
                   <td
                     style={{
@@ -555,7 +555,7 @@ export function BirimFiyatTeklifMektubu({
                       textAlign: "right",
                     }}
                   >
-                    {item.tutar ? `${item.tutar} ₺` : ""}
+                    {item.tutar ? `${item.tutar} TL` : ""}
                   </td>
                 </tr>
                 <TableRowSplitDivider
@@ -608,7 +608,7 @@ export function BirimFiyatTeklifMektubu({
             >
               <EditableField
                 name="toplamTutar"
-                value={data.toplamTutar ? `${data.toplamTutar} ₺` : ""}
+                value={data.toplamTutar ? `${data.toplamTutar} TL` : ""}
                 placeholder=" "
               />
             </td>

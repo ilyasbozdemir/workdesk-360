@@ -467,10 +467,7 @@ export function HarcamaTalimati({
                 <EditableField
                   name="odenekTutari"
                   value={data.odenekTutari
-                    ? /tl$/i.test(String(data.odenekTutari).trim()) ||
-                        String(data.odenekTutari).includes("₺")
-                      ? String(data.odenekTutari)
-                      : String(data.odenekTutari) + " TL"
+                    ? formatCurrency(data.odenekTutari, "", true)
                     : ""}
                   placeholder="Kullanılabilir Ödenek Tutarı"
                 />
@@ -657,7 +654,7 @@ export function HarcamaTalimati({
                     value={formattedIsTutari}
                     placeholder="İşin Tutarı"
                   />{" "}
-                  ₺
+                  TL
                 </strong>
                 , avans verilmesi hususu olurlarınıza arz olunur.
               </td>

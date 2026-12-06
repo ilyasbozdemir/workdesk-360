@@ -45,13 +45,13 @@ function parseCurrencyInput(val: number | string): number {
  */
 export function formatCurrency(
   val: number | string | null | undefined,
-  options: FormatCurrencyOptions | string = '₺'
+  options: FormatCurrencyOptions | string = 'TL'
 ): string {
   const opt: FormatCurrencyOptions =
     typeof options === 'string'
       ? { currency: options, fallback: '-', showSymbol: true, symbolPosition: 'suffix' }
       : {
-          currency: '₺',
+          currency: 'TL',
           fallback: '-',
           showSymbol: true,
           symbolPosition: 'suffix',
