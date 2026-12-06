@@ -6,7 +6,8 @@ import { useRouterState } from '@tanstack/react-router'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { logActivity } from '../../../utils/logger'
 import { formatDosyaNo } from '../../../utils/formatDosyaNo'
-import { dialogs } from '../../../components/ui/AlertDialogProvider'
+import { formatMoney } from '@renderer/utils/formatters'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 
 export function useDosyalarScreenLogic() {
@@ -349,9 +350,6 @@ export function useDosyalarScreenLogic() {
   const toplamMaliyet = aktifDosyalar.reduce((acc, d) => acc + (d.yaklasik_maliyet || 0), 0)
   const tamamlananCount = aktifDosyalar.filter((d) => d.status === 'tamamlandi').length
   const taslakCount = aktifDosyalar.filter((d) => !d.durum_asama_id).length
-
-  const formatMoney = (val: number) =>
-    val ? val.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) : '0.00'
 
   const getDosyaNoLabel = (d: any) => formatDosyaNo(d)
 

@@ -55,7 +55,7 @@ export function normalizeOnayEkiKalemleri(items?: LuzumOnayEkiKalemType[]): any[
   if (!items || !Array.isArray(items)) return [];
   return items.map((item, idx) => ({
     ...item,
-    siraNo: item.siraNo ?? idx + 1,
+    siraNo: idx + 1,
     kodu:
       item.kodu ||
       item.tasinirKodu ||

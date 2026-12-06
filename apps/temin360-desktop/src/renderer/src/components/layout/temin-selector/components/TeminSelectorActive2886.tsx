@@ -2,7 +2,8 @@ import React from 'react'
 import { ChevronDown, Eye, Landmark, TrendingUp, X } from 'lucide-react'
 import { cn } from '../../../../utils/cn'
 import { Dosya2886Item } from '../teminSelector.types'
-import { formatMoney, get2886IslemTuruBadge, get2886MevzuatBadge } from '../teminSelector.utils'
+import { get2886IslemTuruBadge, get2886MevzuatBadge } from '../teminSelector.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
 
 interface TeminSelectorActive2886Props {

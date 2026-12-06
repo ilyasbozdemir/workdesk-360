@@ -146,7 +146,7 @@ export function ArastirmaMektubu({
                       textAlign: "center",
                     }}
                   >
-                    {item.siraNo || rowNum}
+                    {rowNum}
                   </td>
                   <td style={{ border: "1px solid #000", padding: "6px" }}>
                     {item.malzemeAdi}

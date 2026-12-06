@@ -26,14 +26,5 @@ export const statusLabelMap: Record<string, string> = {
   iptal: 'İptal Edildi'
 }
 
-export const formatMoney = (val: any): string => {
-  const num = Number(val)
-  if (isNaN(num) || num === 0) return '0,00'
-  return num.toLocaleString('tr-TR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })
-}
-
 import { formatDate } from '@renderer/utils/formatters'
 export { formatDate }

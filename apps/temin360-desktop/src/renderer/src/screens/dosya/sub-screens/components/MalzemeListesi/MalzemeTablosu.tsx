@@ -45,12 +45,28 @@ export function MalzemeTablosu({
     setIsAddModalOpen,
     editingId,
     setEditingId,
+    editKalemAdi,
+    setEditKalemAdi,
+    editAciklama,
+    setEditAciklama,
     editMiktar,
     setEditMiktar,
     editBirim,
     setEditBirim,
     editKdv,
     setEditKdv,
+    isExcelMode,
+    setIsExcelMode,
+    hasSnapshots,
+    snapshotCount,
+    snapshotDocuments,
+    activeQuoteCount,
+    recentChangeNotice,
+    dismissChangeNotice,
+    handleMoveItem,
+    handleReorderItems,
+    handleSyncItemFromLibrary,
+    handleSaveAllExcelRows,
     handleStartEdit,
     handleSaveEdit,
     handleDeleteItem,
@@ -125,7 +141,7 @@ export function MalzemeTablosu({
   const isHizmet = activeDosya?.tur === 'hizmet'
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm flex flex-col min-h-[400px]">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col flex-1 gap-3.5">
       <MalzemeTablosuToolbar
         items={items}
         isYapim={isYapim}
@@ -153,6 +169,14 @@ export function MalzemeTablosu({
         handleTriggerKatalogSync={() => handleTriggerKatalogSync()}
         onOpenIhtiyacRaporuModal={() => setIsIhtiyacModalOpen(true)}
         hasLinkedIhtiyacRaporu={hasLinkedIhtiyacRaporu}
+        isExcelMode={isExcelMode}
+        setIsExcelMode={setIsExcelMode}
+        hasSnapshots={hasSnapshots}
+        snapshotCount={snapshotCount}
+        snapshotDocuments={snapshotDocuments}
+        activeQuoteCount={activeQuoteCount}
+        recentChangeNotice={recentChangeNotice}
+        onDismissChangeNotice={dismissChangeNotice}
       />
 
       {/* 1. Aşama Süreç & Ekler Rehberi (Mevzuat & Deneyim Notu) */}
@@ -171,6 +195,10 @@ export function MalzemeTablosu({
         handleToggleSelectRow={handleToggleSelectRow}
         editingId={editingId}
         setEditingId={setEditingId}
+        editKalemAdi={editKalemAdi}
+        setEditKalemAdi={setEditKalemAdi}
+        editAciklama={editAciklama}
+        setEditAciklama={setEditAciklama}
         editMiktar={editMiktar}
         setEditMiktar={setEditMiktar}
         editBirim={editBirim}
@@ -182,6 +210,13 @@ export function MalzemeTablosu({
         handleStartEdit={handleStartEdit}
         handleDeleteItem={handleDeleteItem}
         handleTriggerKatalogSync={handleTriggerKatalogSync}
+        isExcelMode={isExcelMode}
+        setIsExcelMode={setIsExcelMode}
+        hasSnapshots={hasSnapshots}
+        handleMoveItem={handleMoveItem}
+        handleReorderItems={handleReorderItems}
+        handleSyncItemFromLibrary={handleSyncItemFromLibrary}
+        handleSaveAllExcelRows={handleSaveAllExcelRows}
       />
 
       {/* Katalog Senkronizasyon Modalı */}

@@ -1,13 +1,5 @@
 import { BadgeInfo, Dosya2886Item, DosyaListItem } from './teminSelector.types'
 
-export const formatMoney = (val?: number): string =>
-  val
-    ? val.toLocaleString('tr-TR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      })
-    : '0,00'
-
 export const isIhaleOrYapim = (d: DosyaListItem): boolean =>
   d.tur === 'hakedis' ||
   d.tur === 'ihale' ||

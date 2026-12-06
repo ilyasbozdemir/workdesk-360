@@ -54,35 +54,27 @@ export function DosyaActionMenu({
 
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const [menuCoords, setMenuCoords] = useState<{ top: number; left: number } | null>(null);
+  const [openUpward, setOpenUpward] = useState(false);
+  const [openLeft, setOpenLeft] = useState(false);
 
-  // Ekranda veya kolonda yer yoksa yukarı doğru aç ve Fixed position ile overflow kesilmesini önle
-  useEffect(() => {
-    if (isOpen && buttonRef.current) {
+  // Ekranda veya kartta yer yoksa yukarı / sola doğru aç (Akıllı yön tespiti)
+  const calculateDirection = () => {
+    if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
       const spaceBelow = window.innerHeight - rect.bottom;
-      const menuHeight = 310;
-      const menuWidth = 208; // w-52 (13rem = 208px)
+      // Menü yüksekliği ~300px
+      setOpenUpward(spaceBelow < 310 && rect.top > 250);
+      setOpenLeft(rect.right < 220);
+    }
+  };
 
-      let top = rect.bottom + 4;
-      if (spaceBelow < menuHeight && rect.top > menuHeight) {
-        top = Math.max(8, rect.top - menuHeight - 4);
-      }
-
-      // Sağa veya sola taşmaması için
-      let left = rect.right - menuWidth;
-      if (left < 8) left = 8;
-      if (left + menuWidth > window.innerWidth - 8) {
-        left = window.innerWidth - menuWidth - 8;
-      }
-
-      setMenuCoords({ top, left });
-    } else {
-      setMenuCoords(null);
+  useEffect(() => {
+    if (isOpen) {
+      calculateDirection();
     }
   }, [isOpen]);
 
-  // Dışarı tıklandığında veya pencere kaydırıldığında menüyü kapat
+  // Dışarı tıklandığında veya pencere boyutu değiştiğinde menüyü kapat
   useEffect(() => {
     if (!isOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -95,18 +87,24 @@ export function DosyaActionMenu({
         setOpenMenuId(null);
       }
     };
-    const handleScrollOrResize = () => {
+    const handleResize = () => {
       setOpenMenuId(null);
     };
     document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener("resize", handleResize);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener("resize", handleResize);
     };
   }, [isOpen, setOpenMenuId]);
+
+  const handleToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isOpen) {
+      calculateDirection();
+    }
+    setOpenMenuId(isOpen ? null : dosya.id);
+  };
 
   return (
     <div
@@ -120,10 +118,7 @@ export function DosyaActionMenu({
       <button
         ref={buttonRef}
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpenMenuId(isOpen ? null : dosya.id);
-        }}
+        onClick={handleToggle}
         className={`p-1 rounded-lg transition-colors cursor-pointer ${
           isOpen
             ? "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-white"
@@ -139,19 +134,15 @@ export function DosyaActionMenu({
       {isOpen && (
         <div
           ref={menuRef}
-          style={
-            menuCoords
-              ? {
-                  position: "fixed",
-                  top: `${menuCoords.top}px`,
-                  left: `${menuCoords.left}px`,
-                  zIndex: 99999,
-                }
-              : undefined
-          }
           className={cn(
-            "fixed bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl py-1 flex flex-col text-xs font-semibold z-[99999] w-52 animate-in fade-in-50 zoom-in-95 duration-100",
-            menuClassName,
+            "absolute bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl py-1 flex flex-col text-xs font-semibold z-50 w-52 animate-in fade-in-50 zoom-in-95 duration-100",
+            !menuClassName?.includes("right-full") &&
+              !menuClassName?.includes("left-full") &&
+              (openUpward ? "bottom-full mb-1" : "top-full mt-1"),
+            !menuClassName?.includes("right-full") &&
+              !menuClassName?.includes("left-full") &&
+              (openLeft ? "left-0" : "right-0"),
+            menuClassName
           )}
         >
           <button

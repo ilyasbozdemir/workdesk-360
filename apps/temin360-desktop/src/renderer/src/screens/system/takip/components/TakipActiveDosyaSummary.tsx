@@ -13,9 +13,9 @@ import {
   Edit,
   ExternalLink,
   FileCheck,
+  Files,
   FileSpreadsheet,
   FileText,
-  Files,
   Layers,
   MoreVertical,
   Printer,
@@ -95,17 +95,17 @@ export function TakipActiveDosyaSummary({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 select-none">
+        <div className="flex items-center justify-end gap-2.5 flex-wrap select-none">
           <div className="text-right mr-1">
             <div className="flex items-center justify-end gap-1.5">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
                 Yaklaşık Maliyet
               </span>
               <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/40">
-                {activeDosya.hesaplama_esasi?.toLowerCase().includes('düşük') ||
-                activeDosya.hesaplama_esasi?.toLowerCase().includes('dusuk')
-                  ? 'En Düşük Esası'
-                  : 'Ortalama Esası'}
+                {activeDosya.hesaplama_esasi?.toLowerCase().includes("düşük") ||
+                    activeDosya.hesaplama_esasi?.toLowerCase().includes("dusuk")
+                  ? "En Düşük Esası"
+                  : "Ortalama Esası"}
               </span>
             </div>
             <span className="text-xl font-mono font-extrabold text-slate-855 dark:text-slate-100">
@@ -115,7 +115,8 @@ export function TakipActiveDosyaSummary({
 
           <button
             onClick={() => {
-              const route = `${APP_ROUTES.BKMYBS_MALI_YONETIM}?tab=mif&dosyaId=${activeDosya.id}`;
+              const route =
+                `${APP_ROUTES.BKMYBS_MALI_YONETIM}?tab=mif&dosyaId=${activeDosya.id}`;
               addTab(route);
               navigate({ to: route });
             }}
@@ -129,19 +130,24 @@ export function TakipActiveDosyaSummary({
           <button
             onClick={onEditClick}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-600 dark:hover:text-white border border-blue-200 dark:border-blue-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-            title="Dosya Formunu Düzenle"
+            title="Dosya konusu, alım türü, birim ve temel künye bilgilerini düzenle"
           >
             <Edit size={14} />
-            Düzenle
+            Dosya Bilgileri
           </button>
 
           <button
-            onClick={onSurecAkisiClick}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-purple-50 hover:bg-purple-600 text-purple-700 hover:text-white dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-600 dark:hover:text-white border border-purple-200 dark:border-purple-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-            title="Süreç Akış Haritası ve Belge Stüdyosu Ekranını Aç"
+            onClick={() => {
+              const route =
+                `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`;
+              addTab(route);
+              navigate({ to: route });
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white border border-indigo-200 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+            title="Bu dosyanın 4 aşamadaki resmî belgelerini üretin ve yönetin"
           >
-            <Workflow size={14} />
-            Süreç Akış Haritası
+            <Files size={14} />
+            Dosya &amp; Evrak Hazırlama
           </button>
 
           <div className="relative dosya-menu-container">
@@ -166,7 +172,7 @@ export function TakipActiveDosyaSummary({
                   className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-colors cursor-pointer border-0 bg-transparent font-semibold"
                 >
                   <Edit size={14} className="text-slate-400" />
-                  Dosyayı Düzenle
+                  Dosya Bilgilerini Düzenle
                 </button>
 
                 <button
@@ -183,14 +189,16 @@ export function TakipActiveDosyaSummary({
                 <button
                   onClick={() => {
                     setIsMenuOpen(false);
-                    onSurecAkisiClick();
+                    const route =
+                      `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`;
+                    addTab(route);
+                    navigate({ to: route });
                   }}
-                  className="w-full text-left px-4 py-2.5 hover:bg-purple-50 dark:hover:bg-purple-950/20 text-purple-700 dark:text-purple-300 flex items-center gap-2 transition-colors cursor-pointer border-0 bg-transparent font-semibold"
+                  className="w-full text-left px-4 py-2.5 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-indigo-700 dark:text-indigo-300 flex items-center gap-2 transition-colors cursor-pointer border-0 bg-transparent font-semibold"
                 >
-                  <Layers size={14} className="text-purple-500" />
-                  Süreç Akış Haritası (Beta)
+                  <Files size={14} className="text-indigo-500" />
+                  Dosya &amp; Evrak Hazırlama
                 </button>
-
                 <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
 
                 <button
@@ -328,12 +336,16 @@ export function TakipActiveDosyaSummary({
               <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                 <span
                   className={`text-[9.5px] font-bold px-2 py-0.5 rounded-md border ${
-                    activeDosya.firma_id || firmalar.some((f: any) => f.kazandi_mi || f.kazanan_mi)
+                    activeDosya.firma_id || firmalar.some((f: any) =>
+                        f.kazandi_mi || f.kazanan_mi
+                      )
                       ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/50"
                       : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
                   }`}
                 >
-                  📝 {activeDosya.firma_id || firmalar.some((f: any) => f.kazandi_mi || f.kazanan_mi)
+                  📝 {activeDosya.firma_id || firmalar.some((f: any) =>
+                      f.kazandi_mi || f.kazanan_mi
+                    )
                     ? "Yüklenici Belirlendi"
                     : "Sonuç Onayı & Sipariş"}
                 </span>
@@ -506,7 +518,8 @@ export function TakipActiveDosyaSummary({
                   Evrak Akışı & İnceleme
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  Dosyadaki tüm belgeleri ve imzalı evrakları tek ekranda inceleyin
+                  Dosyadaki tüm belgeleri ve imzalı evrakları tek ekranda
+                  inceleyin
                 </p>
               </div>
               <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-500 dark:text-slate-600" />
