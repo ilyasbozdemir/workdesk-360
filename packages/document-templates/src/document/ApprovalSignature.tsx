@@ -3,36 +3,36 @@ import { EditableField } from "./EditableField";
 import { useTemplateEdit } from "./TemplateEditContext";
 import { cleanPersonelName, toIsoDate, toTrDate } from "../utils/textHelpers";
 import {
+  type BirimPersonelFilterOptions,
+  type BirimPersonelFilterResult,
+  type BirimPersonelValidationWarning,
   buildMergedPersonelList,
   doesPersonelBelongToBirim,
   filterPersonelByBirim,
   findBirimInList,
   isPersonelActive,
-  validateBirimAndPersonelAssignments,
-  type BirimPersonelFilterOptions,
-  type BirimPersonelFilterResult,
-  type BirimPersonelValidationWarning,
   type MergedPersonelItem,
+  validateBirimAndPersonelAssignments,
 } from "./personelPoolHelpers";
 import {
   BirimInlineSelect,
+  type BirimInlineSelectProps,
   DateEditableField,
+  type DateEditableFieldProps,
   EditableOlurPlaceholder,
   PersonelInlineSelect,
-  type BirimInlineSelectProps,
-  type DateEditableFieldProps,
   type PersonelInlineSelectProps,
 } from "./DocumentInlineControls";
 import {
   DocumentMetadata,
-  MetadataBlock,
   type DocumentMetadataProps,
+  MetadataBlock,
   type MetadataBlockProps,
 } from "./MetadataBlock";
 import {
-  RotaKoordinasyonBlock,
   type KoordinasyonItem,
   type RotaItem,
+  RotaKoordinasyonBlock,
   type RotaKoordinasyonBlockProps,
 } from "./RotaKoordinasyonBlock";
 
@@ -66,12 +66,11 @@ export const SignatureBlockContainer: React.FC<{
         breakBefore: "auto",
         display: "flex",
         flexDirection: "column",
-        alignItems:
-          align === "center"
-            ? "center"
-            : align === "right"
-            ? "flex-end"
-            : "flex-start",
+        alignItems: align === "center"
+          ? "center"
+          : align === "right"
+          ? "flex-end"
+          : "flex-start",
         ...style,
       }}
     >
@@ -81,34 +80,34 @@ export const SignatureBlockContainer: React.FC<{
 };
 
 export {
-  cleanPersonelName,
-  toIsoDate,
-  toTrDate,
-  isPersonelActive,
-  findBirimInList,
-  doesPersonelBelongToBirim,
-  filterPersonelByBirim,
-  validateBirimAndPersonelAssignments,
-  buildMergedPersonelList,
-  DateEditableField,
-  PersonelInlineSelect,
   BirimInlineSelect,
-  EditableOlurPlaceholder,
-  MetadataBlock,
-  DocumentMetadata,
-  RotaKoordinasyonBlock,
-  type MergedPersonelItem,
+  type BirimInlineSelectProps,
   type BirimPersonelFilterOptions,
   type BirimPersonelFilterResult,
   type BirimPersonelValidationWarning,
+  buildMergedPersonelList,
+  cleanPersonelName,
+  DateEditableField,
   type DateEditableFieldProps,
-  type PersonelInlineSelectProps,
-  type BirimInlineSelectProps,
-  type MetadataBlockProps,
+  DocumentMetadata,
   type DocumentMetadataProps,
-  type RotaItem,
+  doesPersonelBelongToBirim,
+  EditableOlurPlaceholder,
+  filterPersonelByBirim,
+  findBirimInList,
+  isPersonelActive,
   type KoordinasyonItem,
+  type MergedPersonelItem,
+  MetadataBlock,
+  type MetadataBlockProps,
+  PersonelInlineSelect,
+  type PersonelInlineSelectProps,
+  type RotaItem,
+  RotaKoordinasyonBlock,
   type RotaKoordinasyonBlockProps,
+  toIsoDate,
+  toTrDate,
+  validateBirimAndPersonelAssignments,
 };
 
 interface PersonelCardProps {
@@ -160,8 +159,7 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
 
   const normalizedFirmaList = rawFirmaList.map((item: any) => {
     if (item && item.firm) {
-      const u =
-        item.firm.unvan ||
+      const u = item.firm.unvan ||
         item.firm.firma_adi ||
         item.unvan ||
         "İstekli Firma";
@@ -171,8 +169,7 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
         unvan: u,
         total: item.total,
         isWinner: item.isWinner,
-        label:
-          item.label ||
+        label: item.label ||
           item.firm.label ||
           (item.total > 0 ? `${u} (${item.total} TL)` : u),
       };
@@ -208,37 +205,34 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
       f && (f.unvan || f.label) && String(f.unvan || f.label).trim() !== "",
   );
 
-  const effectiveAdSoyad =
-    data && nameField && nameField in data
-      ? data[nameField]
-      : adSoyad || "";
-  const effectiveUnvan =
-    data && unvanField && unvanField in data
-      ? data[unvanField]
-      : unvan || "";
+  const effectiveAdSoyad = data && nameField && nameField in data
+    ? data[nameField]
+    : adSoyad || "";
+  const effectiveUnvan = data && unvanField && unvanField in data
+    ? data[unvanField]
+    : unvan || "";
 
   const matched = isFirmaSelect
     ? validFirmaList.find(
-        (f: any) =>
-          f.unvan &&
-          effectiveAdSoyad &&
-          String(f.unvan).trim().toLocaleLowerCase("tr-TR") ===
-            cleanPersonelName(effectiveAdSoyad).toLocaleLowerCase("tr-TR"),
-      )
+      (f: any) =>
+        f.unvan &&
+        effectiveAdSoyad &&
+        String(f.unvan).trim().toLocaleLowerCase("tr-TR") ===
+          cleanPersonelName(effectiveAdSoyad).toLocaleLowerCase("tr-TR"),
+    )
     : personelList.find(
-        (p: any) =>
-          p.ad_soyad &&
-          effectiveAdSoyad &&
-          cleanPersonelName(p.ad_soyad).toLocaleLowerCase("tr-TR") ===
-            cleanPersonelName(effectiveAdSoyad).toLocaleLowerCase("tr-TR"),
-      );
+      (p: any) =>
+        p.ad_soyad &&
+        effectiveAdSoyad &&
+        cleanPersonelName(p.ad_soyad).toLocaleLowerCase("tr-TR") ===
+          cleanPersonelName(effectiveAdSoyad).toLocaleLowerCase("tr-TR"),
+    );
 
   const selectedValue = matched
     ? String(matched.id || (matched as any).unvan || (matched as any).ad_soyad)
     : "";
 
-  const namePlaceholder =
-    placeholderName ||
+  const namePlaceholder = placeholderName ||
     (isFirmaSelect
       ? "Firma Adı / Kaşe"
       : isEditing && personelList.length > 0
@@ -253,12 +247,11 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
         width: "100%",
         pageBreakInside: "avoid",
         breakInside: "avoid",
-        justifyContent:
-          align === "center"
-            ? "center"
-            : align === "right"
-            ? "flex-end"
-            : "flex-start",
+        justifyContent: align === "center"
+          ? "center"
+          : align === "right"
+          ? "flex-end"
+          : "flex-start",
         marginTop: `${marginTop}px`,
         marginBottom: `${marginBottom}px`,
       }}
@@ -274,7 +267,8 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
         {isEditing &&
           (isFirmaSelect
             ? validFirmaList.length > 0
-            : personelList.length > 0) && (
+            : personelList.length > 0) &&
+          (
             <div style={{ marginBottom: "3px" }}>
               <select
                 value={selectedValue}
@@ -305,8 +299,7 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
                     );
                     if (p && onFieldChange) {
                       const cleanName = cleanPersonelName(p.ad_soyad);
-                      const resolvedUnvan =
-                        p.unvan ||
+                      const resolvedUnvan = p.unvan ||
                         (p as any).gorev ||
                         (p as any).kadro_unvani ||
                         (p as any).gorevi ||
@@ -329,11 +322,9 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
                   cursor: "pointer",
                   margin: "0 auto",
                 }}
-                title={
-                  isFirmaSelect
-                    ? "Kayıtlı/İstekli firmalardan seçim yapın"
-                    : "Kayıtlı personellerden seçim yapın"
-                }
+                title={isFirmaSelect
+                  ? "Kayıtlı/İstekli firmalardan seçim yapın"
+                  : "Kayıtlı personellerden seçim yapın"}
               >
                 <option value="">
                   {isFirmaSelect
@@ -342,19 +333,19 @@ export const PersonelCard: React.FC<PersonelCardProps> = ({
                 </option>
                 {isFirmaSelect
                   ? validFirmaList.map((f: any, idx: number) => (
-                      <option key={f.id || idx} value={String(f.id || f.unvan)}>
-                        {f.label || f.unvan}
-                      </option>
-                    ))
+                    <option key={f.id || idx} value={String(f.id || f.unvan)}>
+                      {f.label || f.unvan}
+                    </option>
+                  ))
                   : personelList.map((p: any, idx: number) => (
-                      <option
-                        key={p.id || idx}
-                        value={String(p.id || p.ad_soyad)}
-                      >
-                        {p.label ||
-                          `${p.ad_soyad}${p.unvan ? ` (${p.unvan})` : ""}`}
-                      </option>
-                    ))}
+                    <option
+                      key={p.id || idx}
+                      value={String(p.id || p.ad_soyad)}
+                    >
+                      {p.label ||
+                        `${p.ad_soyad}${p.unvan ? ` (${p.unvan})` : ""}`}
+                    </option>
+                  ))}
               </select>
             </div>
           )}
@@ -403,6 +394,8 @@ interface ApprovalSignatureProps {
   nameField?: string;
   unvanField?: string;
   dateField?: string;
+  /** Düzenleme modunda Harcama Yetkilisi seçici (<select>) açılır kutusunu gizler; doğrudan seçili yetkiliyi gösterir. */
+  disablePersonelSelect?: boolean;
 }
 
 export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
@@ -416,6 +409,7 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
   nameField = "onaylayanPersonelAdi",
   unvanField = "onaylayanPersonelUnvan",
   dateField = "onayTarihi",
+  disablePersonelSelect = true,
 }) => {
   const { isEditing, onFieldChange, personelListesi, data } = useTemplateEdit();
 
@@ -423,7 +417,9 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
   const defaultHarcamaAdi =
     (data && data.harcamaYetkilisiAdi ? data.harcamaYetkilisiAdi : "") ||
     (data && data.onaylayanPersonelAdi ? data.onaylayanPersonelAdi : "") ||
-    (data && (data as any).kurumHarcamaYetkilisi ? (data as any).kurumHarcamaYetkilisi : "") ||
+    (data && (data as any).kurumHarcamaYetkilisi
+      ? (data as any).kurumHarcamaYetkilisi
+      : "") ||
     (data && data.baskanAdi ? data.baskanAdi : "");
 
   const defaultHarcamaUnvan =
@@ -432,14 +428,12 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
     (data && data.baskanUnvan ? data.baskanUnvan : "") ||
     "Harcama Yetkilisi";
 
-  const effectiveAdSoyad =
-    adSoyad ||
+  const effectiveAdSoyad = adSoyad ||
     (data && nameField ? data[nameField] : "") ||
     defaultHarcamaAdi ||
     "";
 
-  const effectiveUnvan =
-    unvan ||
+  const effectiveUnvan = unvan ||
     (data && unvanField ? data[unvanField] : "") ||
     defaultHarcamaUnvan ||
     "Harcama Yetkilisi";
@@ -453,18 +447,25 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
   );
 
   const olurPool = React.useMemo(() => {
-    const rawHarcama = cleanPersonelName(data?.harcamaYetkilisiAdi || defaultHarcamaAdi);
+    const rawHarcama = cleanPersonelName(
+      data?.harcamaYetkilisiAdi || defaultHarcamaAdi,
+    );
     const rawOnay = cleanPersonelName(data?.onaylayanPersonelAdi || "");
     const rawCurrent = cleanPersonelName(effectiveAdSoyad);
 
     const candidates = fullPool.filter((p: any) => {
       const pName = cleanPersonelName(p.ad_soyad);
-      if (rawCurrent && pName.toLowerCase() === rawCurrent.toLowerCase()) return true;
-      if (rawHarcama && pName.toLowerCase() === rawHarcama.toLowerCase()) return true;
+      if (rawCurrent && pName.toLowerCase() === rawCurrent.toLowerCase()) {
+        return true;
+      }
+      if (rawHarcama && pName.toLowerCase() === rawHarcama.toLowerCase()) {
+        return true;
+      }
       if (rawOnay && pName.toLowerCase() === rawOnay.toLowerCase()) return true;
 
       // Kurum üst yönetimi / birim dışı yöneticiler
-      const isExecutive = !p.birim_id && (!p.birim || String(p.birim).trim() === "");
+      const isExecutive = !p.birim_id &&
+        (!p.birim || String(p.birim).trim() === "");
       if (isExecutive) return true;
 
       // Unvanında veya görevinde üst makam / harcama yetkilisi geçenler
@@ -497,12 +498,11 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
         width: "100%",
         pageBreakInside: "avoid",
         breakInside: "avoid",
-        justifyContent:
-          align === "center"
-            ? "center"
-            : align === "right"
-            ? "flex-end"
-            : "flex-start",
+        justifyContent: align === "center"
+          ? "center"
+          : align === "right"
+          ? "flex-end"
+          : "flex-start",
         marginTop: `${marginTop}px`,
       }}
     >
@@ -528,7 +528,7 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
           />
         </div>
 
-        {isEditing && olurPool.length > 0 && (
+        {isEditing && !disablePersonelSelect && olurPool.length > 0 && (
           <div style={{ marginTop: "4px", marginBottom: "6px" }}>
             <select
               value={selectedValue}
@@ -542,8 +542,7 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
                 );
                 if (p && onFieldChange) {
                   const cleanName = cleanPersonelName(p.ad_soyad);
-                  const resolvedUnvan =
-                    p.unvan ||
+                  const resolvedUnvan = p.unvan ||
                     (p as any).gorev ||
                     (p as any).kadro_unvani ||
                     (p as any).gorevi ||
@@ -552,7 +551,9 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
                   onFieldChange(nameField, cleanName);
                   onFieldChange(unvanField, resolvedUnvan);
                   // Otomatik rota senkronizasyonu
-                  if (data && Array.isArray(data.rota) && data.rota.length > 0) {
+                  if (
+                    data && Array.isArray(data.rota) && data.rota.length > 0
+                  ) {
                     const updatedRota = data.rota.map((r: any) => {
                       if (
                         r.t === "İmza" ||
@@ -593,30 +594,36 @@ export const ApprovalSignature: React.FC<ApprovalSignatureProps> = ({
           </div>
         )}
 
-        {showSpace && (
-          <div style={{ minHeight: "24px", marginBottom: "4px" }} />
-        )}
+        {showSpace && <div
+          style={{ minHeight: "24px", marginBottom: "4px" }}
+        />}
 
         <div
           style={{ fontSize: "11pt", fontWeight: "bold", marginTop: "4px" }}
         >
-          <EditableField
-            name={nameField}
-            value={effectiveAdSoyad || ""}
-            placeholder={
-              isEditing && olurPool.length > 0
-                ? "Adı Soyadı"
-                : "Onaylayan Adı Soyadı"
-            }
-          />
+          {disablePersonelSelect
+            ? <span>{effectiveAdSoyad || ""}</span>
+            : (
+              <EditableField
+                name={nameField}
+                value={effectiveAdSoyad || ""}
+                placeholder={isEditing && olurPool.length > 0
+                  ? "Adı Soyadı"
+                  : "Onaylayan Adı Soyadı"}
+              />
+            )}
         </div>
 
         <div style={{ fontSize: "11pt" }}>
-          <EditableField
-            name={unvanField}
-            value={effectiveUnvan || ""}
-            placeholder="Unvanı"
-          />
+          {disablePersonelSelect
+            ? <span>{effectiveUnvan || ""}</span>
+            : (
+              <EditableField
+                name={unvanField}
+                value={effectiveUnvan || ""}
+                placeholder="Unvanı"
+              />
+            )}
         </div>
       </div>
     </div>
