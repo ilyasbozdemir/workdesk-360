@@ -96,8 +96,6 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
               setActiveSection={screen.setActiveSection}
               itemsCount={items.length}
               invitedFirmsCount={invitedFirms.length}
-              normalizedEsas={screen.normalizedEsas}
-              setHesaplamaEsasi={setHesaplamaEsasi}
               handleProtectedAction={screen.handleProtectedAction}
               showEditableMatrix={screen.showEditableMatrix}
               hasPricesEntered={screen.hasPricesEntered}

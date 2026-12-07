@@ -15,7 +15,6 @@ import {
   Unlock,
   X
 } from 'lucide-react'
-import { PRICING_BASIS_EN_DUSUK, PRICING_BASIS_ORTALAMA } from '@temin360/direct-procurement-core'
 import { cn } from '@renderer/utils/cn'
 import { MalzemeTabloPopover } from '../../../components/MalzemeListesi/components/MalzemeTabloPopover'
 
@@ -35,8 +34,6 @@ interface PiyasaControlHeaderProps {
   setActiveSection: (val: 'matrix' | 'firms') => void
   itemsCount: number
   invitedFirmsCount: number
-  normalizedEsas: string
-  setHesaplamaEsasi?: (val: string) => Promise<void> | void
   handleProtectedAction: (action: () => void) => void
   showEditableMatrix: boolean
   hasPricesEntered: boolean
@@ -63,8 +60,6 @@ export function PiyasaControlHeader({
   setActiveSection,
   itemsCount,
   invitedFirmsCount,
-  normalizedEsas,
-  setHesaplamaEsasi,
   handleProtectedAction,
   showEditableMatrix,
   hasPricesEntered,
@@ -246,44 +241,6 @@ export function PiyasaControlHeader({
               </span>
             </button>
           </div>
-
-          {setHesaplamaEsasi && (
-            <select
-              value={normalizedEsas}
-              disabled={isApproved}
-              onChange={(e): void => {
-                const val = e.target.value
-                if (val === normalizedEsas) return
-                handleProtectedAction(() => {
-                  if (hasPricesEntered) {
-                    const label =
-                      val === PRICING_BASIS_EN_DUSUK
-                        ? 'En Düşük Fiyat Esası'
-                        : 'Ortalama Fiyat Esası'
-                    const confirmed = window.confirm(
-                      `Hesaplama esası "${label}" olarak değiştirilecek.\n\n` +
-                        `Mevcut hesaplama ve teklif durumu bu dosya (Temin ID) için snapshot olarak kaydedilecek ve yaklaşık maliyet yeniden hesaplanacaktır.\n\n` +
-                        `Devam etmek istiyor musunuz?`
-                    )
-                    if (!confirmed) return
-                  }
-                  setHesaplamaEsasi(val)
-                })
-              }}
-              className={cn(
-                'h-7 text-[11px] font-semibold px-2 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 focus:outline-none',
-                isApproved ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
-              )}
-              title={
-                isApproved
-                  ? 'Araştırma onaylı olduğu için hesaplama esası kilitlidir.'
-                  : 'Hesaplama Esası (Değişiklikte otomatik snapshot alınır)'
-              }
-            >
-              <option value={PRICING_BASIS_ORTALAMA}>Ortalama Fiyat Esası</option>
-              <option value={PRICING_BASIS_EN_DUSUK}>En Düşük Fiyat Esası</option>
-            </select>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
