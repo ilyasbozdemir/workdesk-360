@@ -5,7 +5,8 @@ import { recalculateDossierTotals } from '../../../../../services/dossier/dossie
 import {
   batchInsertDossierItems,
   fetchMalzemeListesiBundle,
-  insertDossierItem
+  insertDossierItem,
+  syncAllDossierItemsToLibrary
 } from '../../../../../services/dossier/malzemeListesiRepository'
 import {
   buildDossierDocumentStatuses,
@@ -210,6 +211,9 @@ export function useMalzemeListesi(
     const currentTargetId = activeDosyaId
     setLoading(true)
     try {
+      if (useSettingsStore.getState().autoAddItemsToLibrary) {
+        syncAllDossierItemsToLibrary(false).catch(() => 0)
+      }
       const { items: loadedItems, units: loadedUnits, libraryItems: loadedLib, snapRows, quoteCount } =
         await fetchMalzemeListesiBundle(currentTargetId)
 

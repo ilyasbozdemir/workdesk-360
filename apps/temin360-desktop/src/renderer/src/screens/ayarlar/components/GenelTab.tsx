@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Archive,
   Clock,
@@ -9,9 +9,12 @@ import {
   LayoutDashboard,
   LayoutGrid,
   PackagePlus,
+  RefreshCw,
   SlidersHorizontal
 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSettingsStore } from '../../../store/settingsStore'
+import { syncAllDossierItemsToLibrary } from '../../../services/dossier/malzemeListesiRepository'
 
 interface GenelTabProps {
   disableDocumentGuidance: boolean
@@ -47,12 +50,33 @@ export const GenelTab: React.FC<GenelTabProps> = ({
   setAlwaysShowQuickMenu,
   pcInfo
 }) => {
+  const queryClient = useQueryClient()
+  const [isSyncingLib, setIsSyncingLib] = useState(false)
+  const [syncLibResult, setSyncLibResult] = useState<string | null>(null)
   const {
     layoutMode,
     setLayoutMode,
     autoAddItemsToLibrary,
     setAutoAddItemsToLibrary
   } = useSettingsStore()
+
+  const handleManualSyncLibrary = async () => {
+    setIsSyncingLib(true)
+    setSyncLibResult(null)
+    try {
+      const added = await syncAllDossierItemsToLibrary(true)
+      await queryClient.invalidateQueries({ queryKey: ['kalemler'] })
+      setSyncLibResult(
+        added > 0
+          ? `${added} eksik kalem genel kütüphaneye eklendi.`
+          : 'Tüm dosya kalemleri zaten genel kütüphanede mevcut.'
+      )
+    } catch {
+      setSyncLibResult('Eşitleme sırasında hata oluştu.')
+    } finally {
+      setIsSyncingLib(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -190,6 +214,21 @@ export const GenelTab: React.FC<GenelTabProps> = ({
               className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 accent-indigo-600 cursor-pointer shrink-0"
             />
           </label>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {syncLibResult || 'Mevcut tüm dosyalardaki eksik malzemeleri tek tıkla kütüphaneye aktarabilirsiniz.'}
+            </span>
+            <button
+              type="button"
+              disabled={isSyncingLib}
+              onClick={handleManualSyncLibrary}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLib ? 'animate-spin' : ''}`} />
+              <span>{isSyncingLib ? 'Eşitleniyor...' : 'Tüm Dosyalardan Kütüphaneyi Eşitle'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Masaüstü ve Cihaz Kullanıcı Entegrasyonu */}

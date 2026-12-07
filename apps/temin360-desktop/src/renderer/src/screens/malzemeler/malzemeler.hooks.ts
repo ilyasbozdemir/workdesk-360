@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useSettingsStore } from '../../store/settingsStore'
+import { syncAllDossierItemsToLibrary } from '../../services/dossier/malzemeListesiRepository'
 
 export interface Kalem {
   id: number
@@ -33,6 +35,9 @@ export interface Kalem {
 }
 
 const fetchKalemler = async (): Promise<Kalem[]> => {
+  if (useSettingsStore.getState().autoAddItemsToLibrary) {
+    await syncAllDossierItemsToLibrary(false).catch(() => 0)
+  }
   const res = await window.electron.ipcRenderer.invoke(
     'db:query',
     'SELECT * FROM TANIM_Kalem ORDER BY id DESC'

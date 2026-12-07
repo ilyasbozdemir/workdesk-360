@@ -139,7 +139,7 @@ export function PersonelDetailView({
                 <div className="px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/50 flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1 shrink-0">
                     <UserCheck className="w-3 h-3" />
-                    Kurum Görevi
+                    Görevi
                   </span>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                     {viewingPersonel.gorev || 'Belirtilmedi'}
@@ -227,7 +227,7 @@ export function PersonelDetailView({
 
               <div className="p-4 bg-slate-50/50 dark:bg-slate-950/20 border border-slate-150 dark:border-slate-850 rounded-2xl flex flex-col gap-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Kurum İçi / İhale Görevi
+                  Görevi
                 </span>
                 <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                   {viewingPersonel.gorev || '-'}

@@ -312,7 +312,7 @@ export function PersonelListView({
                   <tr>
                     <th className="px-4 py-3">Ad Soyad</th>
                     <th className="px-4 py-3">Kadro / Meslek Unvanı</th>
-                    <th className="px-4 py-3">Kurum Görevi</th>
+                    <th className="px-4 py-3">Görevi</th>
                     <th className="px-4 py-3">Birim</th>
                     <th className="px-4 py-3">Telefon</th>
                     <th className="px-4 py-3 text-right">İşlemler</th>

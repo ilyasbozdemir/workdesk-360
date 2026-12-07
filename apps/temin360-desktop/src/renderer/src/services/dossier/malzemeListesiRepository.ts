@@ -237,3 +237,71 @@ export async function duplicateDossierItems(
   const res = await dbClient.transaction(queries)
   return Boolean(res.success)
 }
+
+let hasAutoSyncedDossierItems = false
+
+/**
+ * Tüm dosyalarda (DATA_TeminKalem) kayıtlı olup genel kütüphanede (TANIM_Kalem)
+ * bulunmayan malzemeleri toplu ve atomik olarak genel kütüphaneye ekler.
+ */
+export async function syncAllDossierItemsToLibrary(force = false): Promise<number> {
+  if (!force && hasAutoSyncedDossierItems) return 0
+  hasAutoSyncedDossierItems = true
+
+  const [dossierItems, existingLib] = await Promise.all([
+    dbClient.query<{
+      kalem_adi: string
+      tipi?: string
+      birim?: string
+      kdv_orani?: number
+      tasinir_kodu?: string | null
+      okas_kodu?: string | null
+      aciklama?: string | null
+    }>(
+      `SELECT kalem_adi, tipi, birim, kdv_orani, tasinir_kodu, okas_kodu, aciklama
+       FROM DATA_TeminKalem
+       WHERE TRIM(COALESCE(kalem_adi, '')) != ''
+       ORDER BY id DESC`
+    ),
+    dbClient.query<{ kalem_adi: string }>(
+      `SELECT kalem_adi FROM TANIM_Kalem WHERE TRIM(COALESCE(kalem_adi, '')) != ''`
+    )
+  ])
+
+  const known = new Set(
+    existingLib.map((r) => String(r.kalem_adi || '').trim().toLocaleLowerCase('tr-TR'))
+  )
+
+  const queries: { sql: string; params: unknown[] }[] = []
+  const nowBase = Date.now()
+  let seq = 0
+
+  for (const row of dossierItems) {
+    const cleanName = String(row.kalem_adi || '').trim()
+    if (!cleanName) continue
+    const key = cleanName.toLocaleLowerCase('tr-TR')
+    if (known.has(key)) continue
+    known.add(key)
+
+    seq += 1
+    queries.push({
+      sql: `INSERT INTO TANIM_Kalem
+            (kalem_adi, tipi, birim, kdv_orani, tasinir_kodu, okas_kodu, ozelligi, aktif_mi, barkod_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      params: [
+        cleanName,
+        row.tipi || 'Mal',
+        row.birim || 'Adet',
+        row.kdv_orani ?? 20,
+        row.tasinir_kodu || null,
+        row.okas_kodu || null,
+        row.aciklama || null,
+        `${nowBase}-${seq}`
+      ]
+    })
+  }
+
+  if (queries.length === 0) return 0
+  await dbClient.transaction(queries)
+  return queries.length
+}
