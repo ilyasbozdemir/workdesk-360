@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { type Dispatch, type SetStateAction, useState, useCallback, useEffect, useRef } from 'react'
 import { BiddingFirm, PoolFirm, BiddingKalem } from './types'
 import { emitAppEvent, useAppEventListener } from '../../../../../../utils/appEvents'
 import {
@@ -9,7 +9,62 @@ import {
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
 import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
 
-export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: string) {
+export interface UsePiyasaFiyatDataReturn {
+  invitedFirms: BiddingFirm[]
+  setInvitedFirms: Dispatch<SetStateAction<BiddingFirm[]>>
+  allPoolFirms: PoolFirm[]
+  setAllPoolFirms: Dispatch<SetStateAction<PoolFirm[]>>
+  items: BiddingKalem[]
+  setItems: Dispatch<SetStateAction<BiddingKalem[]>>
+  bids: Record<string, number>
+  setBids: Dispatch<SetStateAction<Record<string, number>>>
+  loading: boolean
+  savedDocuments: any[]
+  setSavedDocuments: Dispatch<SetStateAction<any[]>>
+  hesaplamaEsasi: string
+  setHesaplamaEsasiState: Dispatch<SetStateAction<string>>
+  komisyonTakdiri: string
+  setKomisyonTakdiri: Dispatch<SetStateAction<string>>
+  isEditingFirms: boolean
+  setIsEditingFirms: Dispatch<SetStateAction<boolean>>
+  maliyetCetveliTarihi: string
+  setMaliyetCetveliTarihi: (newDate: string) => Promise<void>
+  tutanakTarihi: string
+  setTutanakTarihi: Dispatch<SetStateAction<string>>
+  dosyaDefaultDate: string
+  manualWinnerFirmaId: number | null
+  setManualWinnerFirmaId: Dispatch<SetStateAction<number | null>>
+  setLowestFirmAsWinner: boolean
+  setSetLowestFirmAsWinner: Dispatch<SetStateAction<boolean>>
+  isFirmModalOpen: boolean
+  setIsFirmModalOpen: Dispatch<SetStateAction<boolean>>
+  selectedFirmIds: number[]
+  setSelectedFirmIds: Dispatch<SetStateAction<number[]>>
+  modalSearchQuery: string
+  setModalSearchQuery: Dispatch<SetStateAction<string>>
+  piyasaFiyatOnayDurumu: 'taslak' | 'onaylandi'
+  setPiyasaFiyatOnayDurumu: Dispatch<SetStateAction<'taslak' | 'onaylandi'>>
+  piyasaFiyatOnayTarihi: string | null
+  togglePiyasaFiyatOnay: () => Promise<'taslak' | 'onaylandi' | undefined>
+  loadData: (silent?: boolean) => Promise<void>
+  handleBulkAddFirms: () => Promise<void>
+  handleCreateNewFirm: (firmaData: {
+    unvan: string
+    vergi_no?: string
+    telefon?: string
+    email?: string
+    sehir?: string
+  }) => Promise<void>
+  handleAddSingleFirm: (poolFirm: PoolFirm) => Promise<void>
+  handleRemoveFirm: (teminFirmaId: number) => Promise<void>
+  handlePriceChange: (kalemId: number, teminFirmaId: number, priceStr: string) => Promise<void>
+  handleClearBids: (teminFirmaId?: number) => Promise<void>
+}
+
+export function usePiyasaFiyatData(
+  activeDosyaId: number | null,
+  activeTabPath: string
+): UsePiyasaFiyatDataReturn {
   const [invitedFirms, setInvitedFirms] = useState<BiddingFirm[]>([])
   const [allPoolFirms, setAllPoolFirms] = useState<PoolFirm[]>([])
   const [items, setItems] = useState<BiddingKalem[]>([])
@@ -33,9 +88,11 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
   const [modalSearchQuery, setModalSearchQuery] = useState('')
   const [piyasaFiyatOnayDurumu, setPiyasaFiyatOnayDurumu] = useState<'taslak' | 'onaylandi'>('taslak')
   const [piyasaFiyatOnayTarihi, setPiyasaFiyatOnayTarihi] = useState<string | null>(null)
+  const loadSeqRef = useRef(0)
 
   const loadData = useCallback(async (silent = false): Promise<void> => {
     if (!activeDosyaId) return
+    const reqSeq = ++loadSeqRef.current
     if (!silent) setLoading(true)
     try {
       const procurementClient = getProcurementClient()
@@ -61,6 +118,8 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
         'SELECT dosya_acilis_tarihi, temin_no, evrak_sayisi, hesaplama_esasi, yaklasik_maliyet_hesaplamasi, komisyon_takdiri, temin_tarihi, firma_id, piyasa_fiyat_onay_durumu, piyasa_fiyat_onay_tarihi, maliyet_cetveli_tarihi FROM DATA_TeminDosyasi WHERE id = ?',
         [activeDosyaId]
       )
+
+      if (reqSeq !== loadSeqRef.current) return
 
       if (resInvited.success) {
         setInvitedFirms((resInvited.data || []) as unknown as BiddingFirm[])
@@ -282,7 +341,8 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
     teminFirmaId: number,
     priceStr: string
   ): Promise<void> => {
-    if (!activeDosyaId) return
+    if (!activeDosyaId || piyasaFiyatOnayDurumu === 'onaylandi') return
+    loadSeqRef.current += 1
     const price = parseFloat(priceStr) || 0
     const key = `${kalemId}_${teminFirmaId}`
 
@@ -313,7 +373,8 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
   }
 
   const handleClearBids = async (teminFirmaId?: number): Promise<void> => {
-    if (!activeDosyaId) return
+    if (!activeDosyaId || piyasaFiyatOnayDurumu === 'onaylandi') return
+    loadSeqRef.current += 1
     try {
       const res = await clearDossierBidPrices({ dosyaId: activeDosyaId, teminFirmaId })
       if (!res.success) {

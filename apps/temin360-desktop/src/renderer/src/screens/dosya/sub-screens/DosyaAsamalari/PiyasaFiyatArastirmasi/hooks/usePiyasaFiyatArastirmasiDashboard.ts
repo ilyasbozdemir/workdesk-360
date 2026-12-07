@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { type Dispatch, type SetStateAction, useMemo, useState } from 'react'
 import { SABLON_ALIAS_MAP } from '../../constants/sablonAliases'
 import { normalizeTurkishMatchKey as normalizeForMatch } from '@temin360/direct-procurement-core'
 import { BelgeItem } from '../../components/BelgeListesi'
@@ -7,7 +7,27 @@ import { useGlobalDocumentPreviewStore } from '../../../../../../store/globalDoc
 import { useWorkspaceStore } from '../../../../../../store/workspaceStore'
 import { PiyasaFiyatArastirmasiDashboardProps } from '../components/types'
 
-export function usePiyasaFiyatArastirmasiDashboard(props: PiyasaFiyatArastirmasiDashboardProps) {
+export interface UsePiyasaFiyatArastirmasiDashboardReturn {
+  currentStep: 1 | 2 | 3
+  setCurrentStep: Dispatch<SetStateAction<1 | 2 | 3>>
+  handleOpenSablonByDosyaAdi: (targetKey: string, firmData?: any) => void
+  handleOpenEkapSorgu: (firma?: any) => void
+  mappedBelgeler: BelgeItem[]
+  handleOpenBelgePreview: (belge: BelgeItem) => void
+  handleOpenExternalForBelge: (belge: BelgeItem) => void
+  handleQuickPrintForBelge: (belge: BelgeItem) => void
+  firmaColumns: any[]
+  formattedFirms: any[]
+  activeWinnerFirma: any
+  lowestBidFirm: any
+  isStep1Done: boolean
+  isStep2Done: boolean
+  isStep3Done: boolean
+}
+
+export function usePiyasaFiyatArastirmasiDashboard(
+  props: PiyasaFiyatArastirmasiDashboardProps
+): UsePiyasaFiyatArastirmasiDashboardReturn {
   const {
     stageDocs,
     sablons,

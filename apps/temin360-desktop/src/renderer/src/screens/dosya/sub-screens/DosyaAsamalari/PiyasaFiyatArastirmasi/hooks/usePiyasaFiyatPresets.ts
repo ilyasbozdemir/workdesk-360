@@ -1,11 +1,27 @@
-import { useState, useEffect, useMemo } from 'react'
+import { type Dispatch, type SetStateAction, useState, useEffect, useMemo } from 'react'
 import {
   matchesStageCategory,
   normalizeTurkishMatchKey as normalizeForMatch
 } from '@temin360/direct-procurement-core'
 import { getCleanName } from '@renderer/screens/system/utils/statusUtils'
 
-export function usePiyasaFiyatPresets(sablons: any[], activeStarredDocs: string[]) {
+export interface UsePiyasaFiyatPresetsReturn {
+  selectedPresetId: string
+  setSelectedPresetId: Dispatch<SetStateAction<string>>
+  isChangingPreset: boolean
+  setIsChangingPreset: Dispatch<SetStateAction<boolean>>
+  presets: any[]
+  stageSablons: any[]
+  getCleanName: typeof getCleanName
+  filter: 'all' | 'starred'
+  setManualFilter: Dispatch<SetStateAction<'all' | 'starred' | null>>
+  displaySablons: any[]
+}
+
+export function usePiyasaFiyatPresets(
+  sablons: any[],
+  activeStarredDocs: string[]
+): UsePiyasaFiyatPresetsReturn {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {
     try {
       return localStorage.getItem('dta_selected_preset_id') || ''
