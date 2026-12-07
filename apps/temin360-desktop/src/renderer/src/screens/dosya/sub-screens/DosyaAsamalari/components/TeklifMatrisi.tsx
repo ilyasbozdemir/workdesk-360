@@ -213,7 +213,7 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
             <span className="text-amber-700 dark:text-amber-400 font-semibold">KDV Hariç</span>
           </div>
 
-          {(showSaveButton || handleSaveToDosya) && (
+          {showSaveButton !== false && (showSaveButton || handleSaveToDosya) && (
             <button
               type="button"
               onClick={onExecuteSave}

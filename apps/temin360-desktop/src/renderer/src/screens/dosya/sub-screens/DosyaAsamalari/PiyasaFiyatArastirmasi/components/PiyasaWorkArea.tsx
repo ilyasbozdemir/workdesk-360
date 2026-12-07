@@ -176,6 +176,7 @@ export function PiyasaWorkArea({
             hesaplamaEsasi={hesaplamaEsasi}
             onSetHesaplamaEsasi={setHesaplamaEsasi}
             handleSaveToDosya={handleSaveToDosya}
+            showSaveButton={false}
           />
         ) : (
           <div className="flex flex-col gap-3">
