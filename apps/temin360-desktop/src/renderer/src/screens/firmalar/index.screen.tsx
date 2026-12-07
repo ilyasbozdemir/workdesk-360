@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import {
   Building2,
+  CheckCircle2,
   ChevronDown,
   Download,
   Eye,
@@ -11,10 +12,10 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   Tag,
-  Wrench,
 } from "lucide-react";
 import { DataViewMode, ViewToggle } from "../../components/ui/ViewToggle";
 import {
@@ -308,42 +309,48 @@ export default function FirmalarScreen(): React.JSX.Element {
     );
   }
 
+  const blacklistCount = firmalar.filter((f: any) => f.kara_liste === 1).length;
+  const activeCount = firmalar.length - blacklistCount;
+
   return (
-    <div className="p-8 max-w-[1600px] mx-auto flex flex-col gap-6 w-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full">
-      {/* BAŞLIK */}
-      <div className="sticky top-0 z-20 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 pt-2 -mt-2">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-855 dark:text-slate-100">
-            <Building2 className="w-8 h-8 text-blue-600" />
-            Doğrudan Temin İsteklileri &amp; Firma Yönetimi
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm">
-            Tedarikçi firmaların performans skoru, KİK kara liste durumları ve
-            teklif geçmişini yönetin.
-          </p>
-        </div>
-        <div className="flex items-center gap-4 sm:gap-6 shrink-0">
-          <div className="text-right border-r border-slate-200 dark:border-slate-800 pr-6 hidden sm:block">
-            <div className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-              {filtered.length} / {firmalar.length}
+    <div className="p-4 sm:p-6 flex flex-col gap-4 w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full">
+      {/* COMPACT STICKY HEADER CARD */}
+      <div className="sticky top-0 z-20 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-2xs">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <Building2 className="w-5 h-5" />
             </div>
-            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">
-              Listelenen Firma
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  İstekli Firmalar &amp; Tedarikçi Kataloğu
+                </h1>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
+                  {filtered.length} / {firmalar.length} Kayıt
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Tedarikçi firmaların iletişim, performans skoru, kara liste ve teklif geçmişini yönetin
+              </p>
             </div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 justify-end shrink-0">
           {/* GELİŞMİŞ SEÇENEKLER DROPDOWN */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
-                className="gap-2 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center px-3.5 py-2 text-sm font-semibold shadow-2xs cursor-pointer relative"
+                className="h-8 gap-1.5 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center px-2.5 text-xs font-semibold rounded-xl cursor-pointer relative"
               >
-                <SlidersHorizontal className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                <span>Gelişmiş Seçenekler</span>
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                <span>Gelişmiş</span>
                 {candidateCount > 0 && (
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse absolute -top-1 -right-1 shadow-xs ring-2 ring-white dark:ring-slate-900" />
+                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse absolute -top-0.5 -right-0.5 ring-2 ring-white dark:ring-slate-900" />
                 )}
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
               </Button>
             </DropdownMenuTrigger>
 
@@ -516,76 +523,130 @@ export default function FirmalarScreen(): React.JSX.Element {
           />
           <Button
             onClick={openAddModal}
-            className="gap-2 bg-blue-600 hover:bg-blue-700 shadow-md flex items-center px-4 py-2 text-sm"
+            className="h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 shadow-xs flex items-center px-3 text-xs font-semibold text-white rounded-xl"
           >
-            <Plus className="w-4 h-4" /> Yeni Firma Ekle
+            <Plus className="w-3.5 h-3.5" /> Yeni Firma Ekle
           </Button>
         </div>
       </div>
 
-      {/* ARAMA, USUL SEÇİCİ VE GÖRÜNÜM KONTROLLERİ */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <Input
-            type="text"
-            placeholder="Firma unvanı, vergi no veya il ara..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 rounded-xl w-full text-sm"
-          />
-        </div>
+      {/* COMPACT STATS CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
+        <button
+          type="button"
+          onClick={() => setProcurementFilter("all")}
+          className={`px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-left shadow-2xs flex items-center gap-3 transition-all hover:border-blue-400 cursor-pointer ${
+            procurementFilter === "all"
+              ? "border-blue-500 ring-1 ring-blue-500/30 bg-blue-50/30 dark:bg-blue-950/20"
+              : "border-slate-200/80 dark:border-slate-800"
+          }`}
+        >
+          <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <Building2 className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-100">Tüm Firmalar</div>
+              <div className="text-[10px] text-slate-400">Kayıtlı Havuz</div>
+            </div>
+            <div className="text-base font-extrabold text-slate-900 dark:text-white font-mono">
+              {firmalar.length}
+            </div>
+          </div>
+        </button>
 
-        {/* 3'lü Süreç Usulü Filtresi */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setProcurementFilter("all")}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              procurementFilter === "all"
-                ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
-                : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+        <button
+          type="button"
+          onClick={() =>
+            setProcurementFilter(procurementFilter === "dogrudan_temin" ? "all" : "dogrudan_temin")
+          }
+          className={`px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-left shadow-2xs flex items-center gap-3 transition-all hover:border-emerald-400 cursor-pointer ${
+            procurementFilter === "dogrudan_temin"
+              ? "border-emerald-500 ring-1 ring-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/20"
+              : "border-slate-200/80 dark:border-slate-800"
+          }`}
+        >
+          <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                Aktif / Güvenilir
+              </div>
+              <div className="text-[10px] text-slate-400">Doğrudan Temin</div>
+            </div>
+            <div className="text-base font-extrabold text-slate-900 dark:text-white font-mono">
+              {activeCount}
+            </div>
+          </div>
+        </button>
+
+        <div className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-left shadow-2xs flex items-center gap-3">
+          <div
+            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              blacklistCount > 0
+                ? "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-400"
             }`}
           >
-            Tüm Firmalar ({firmalar.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setProcurementFilter("dogrudan_temin")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              procurementFilter === "dogrudan_temin"
-                ? "bg-blue-600 text-white shadow-xs font-bold"
-                : "text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
-            }`}
-          >
-            <span>🛒 Doğrudan Temin İsteklileri</span>
-          </button>
-
+            <ShieldAlert className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-100">Kara Liste</div>
+              <div className="text-[10px] text-slate-400">Yasaklı / Riskli</div>
+            </div>
+            <div className="text-base font-extrabold text-slate-900 dark:text-white font-mono">
+              {blacklistCount}
+            </div>
+          </div>
         </div>
-
-        <ViewToggle viewMode={dataViewMode} onChange={setDataViewMode} />
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col flex-1 overflow-hidden min-h-[400px]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <h3 className="text-sm font-bold text-slate-850 dark:text-slate-200">
-            Kayıtlı Firmalar
-          </h3>
-          <div className="flex items-center gap-3">
+      {/* MAIN CONTAINER */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col flex-1 overflow-hidden min-h-[400px]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30">
+          <div className="flex bg-slate-100 dark:bg-slate-800/50 p-1 rounded-lg overflow-x-auto max-w-full">
+            <button
+              type="button"
+              onClick={() => setProcurementFilter("all")}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
+                procurementFilter === "all"
+                  ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              }`}
+            >
+              Tüm Firmalar ({firmalar.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setProcurementFilter("dogrudan_temin")}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
+                procurementFilter === "dogrudan_temin"
+                  ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              }`}
+            >
+              Doğrudan Temin İsteklileri
+            </button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full lg:w-auto">
             <ViewToggle viewMode={dataViewMode} onChange={setDataViewMode} />
             <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Firma ünvanı, vergi no, kod veya şehir ara..."
-                className="pl-9 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-xs py-2 h-9 rounded-full"
+                placeholder="Ünvan, vergi no, kod veya şehir ara..."
+                className="pl-9 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-xs py-1.5 h-8 rounded-full"
               />
             </div>
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-auto p-4">
           {isLoadingFirmalar
             ? (
               <div className="text-center text-slate-450 dark:text-slate-500 animate-pulse italic py-8">
