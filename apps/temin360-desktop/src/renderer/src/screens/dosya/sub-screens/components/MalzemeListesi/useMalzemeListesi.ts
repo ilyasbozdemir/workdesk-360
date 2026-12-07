@@ -330,7 +330,7 @@ export function useMalzemeListesi(
         tasinirKodu,
         okasKodu,
         aciklama,
-        autoAddToLibrary
+        autoAddToLibrary: autoAddItemsToLibrary
       })
       if (ok) {
         setKalemAdi('')
@@ -347,7 +347,7 @@ export function useMalzemeListesi(
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        alert('Kalem eklenirken hata: ' + (res?.error || 'Bilinmeyen hata'))
+        alert('Kalem eklenirken veritabanı hatası oluştu.')
       }
     } catch (err: any) {
       alert('Kalem eklenirken hata: ' + err.message)
