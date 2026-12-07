@@ -5,8 +5,8 @@ import { Input } from "../../components/ui/Input";
 import {
   Building2,
   ChevronDown,
-  Contact,
-  FileSpreadsheet,
+  Download,
+  Eye,
   Layers,
   Plus,
   RefreshCw,
@@ -82,6 +82,7 @@ export default function FirmalarScreen(): React.JSX.Element {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEslestirmeModalOpen, setIsEslestirmeModalOpen] = useState(false);
   const [isExportViewOpen, setIsExportViewOpen] = useState(false);
+  const [selectedExportFormat, setSelectedExportFormat] = useState<"vcard" | "csv" | "json" | "ods">("vcard");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dataViewMode, setDataViewMode] = useState<DataViewMode>("grid");
   const [viewingFirma, setViewingFirma] = useState<any | null>(null);
@@ -379,115 +380,98 @@ export default function FirmalarScreen(): React.JSX.Element {
 
               <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
 
-              <DropdownMenuItem
-                onClick={() => setIsExportViewOpen(true)}
-                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors"
+              <div
+                className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 space-y-2"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
               >
-                <Layers className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
-                    Format Önizleme &amp; Dışa Aktar
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>Dışa Aktar</span>
                   </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    vCard (.vcf), CSV, JSON ve ODS formatlarını önizleyip dışa aktarın.
-                  </p>
-                </div>
-              </DropdownMenuItem>
-
-              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
-
-              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
-
-              <DropdownMenuItem
-                onClick={() => setIsExportViewOpen(true)}
-                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors"
-              >
-                <Layers className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
-                    Format Önizleme &amp; Dışa Aktar
+                  <span className="text-[10px] font-mono text-slate-400">
+                    {filtered.length} firma
                   </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    vCard (.vcf), CSV, JSON ve ODS formatlarını önizleyip dışa aktarın.
-                  </p>
                 </div>
-              </DropdownMenuItem>
 
-              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
-
-              <DropdownMenuItem
-                onClick={async () => {
-                  const contacts = filtered.map((f: any) => firmVCardMapper.map(f));
-                  const res = await exportService.exportAndDeliver({
-                    format: "vcard",
-                    data: contacts,
-                    options: {
-                      version: "4.0",
-                      fileNameBase: "firmalar-iletisim",
-                      sourceModule: "temin360.firmalar",
-                    },
-                  });
-                  if (!res.success) {
-                    await alert(res.error.message);
+                <select
+                  value={selectedExportFormat}
+                  onChange={(e) =>
+                    setSelectedExportFormat(e.target.value as "vcard" | "csv" | "json" | "ods")
                   }
-                }}
-                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <Contact className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
-                    vCard Olarak Dışa Aktar (.vcf)
-                  </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    Listelenen firmaları standart vCard 4.0 kartları olarak kaydeder.
-                  </p>
-                </div>
-              </DropdownMenuItem>
+                  className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="vcard">vCard 4.0 (.vcf)</option>
+                  <option value="csv">CSV Tablo (.csv)</option>
+                  <option value="json">JSON Veri (.json)</option>
+                  <option value="ods">OpenDocument Tablo (.ods)</option>
+                </select>
 
-              <DropdownMenuItem
-                onClick={async () => {
-                  const sheet = firmaOdsMapper.map(filtered as any);
-                  const res = await exportService.exportAndDeliver({
-                    format: "ods",
-                    data: sheet,
-                    options: {
-                      fileNameBase: "firmalar-listesi",
-                      sourceModule: "temin360.firmalar",
-                    },
-                  });
-                  if (!res.success) {
-                    await alert(res.error.message);
-                  }
-                }}
-                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <FileSpreadsheet className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
-                    OpenDocument Tablo (.ods)
-                  </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    LibreOffice Calc / açık standart tablo formatında kaydeder.
-                  </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsExportViewOpen(true)}
+                    className="flex-1 h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Eye className="w-3 h-3 text-blue-600" />
+                    <span>Önizle</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const rows = filtered.map((f: any) => ({
+                        firma_kodu: f.firma_kodu || "",
+                        unvan: f.unvan || "",
+                        vergi_no: f.vergi_no || "",
+                        vergi_dairesi: f.vergi_dairesi || "",
+                        ilgili_adi: f.ilgili_adi || "",
+                        telefon: f.telefon || "",
+                        email: f.email || "",
+                        il: f.il || "",
+                        ilce: f.ilce || "",
+                        adres: f.adres || "",
+                      }));
+                      const req =
+                        selectedExportFormat === "vcard"
+                          ? {
+                              format: "vcard" as const,
+                              data: filtered.map((f: any) => firmVCardMapper.map(f)),
+                              options: {
+                                version: "4.0" as const,
+                                fileNameBase: "firmalar-iletisim",
+                                sourceModule: "temin360.firmalar",
+                              },
+                            }
+                          : selectedExportFormat === "ods"
+                            ? {
+                                format: "ods" as const,
+                                data: firmaOdsMapper.map(filtered as any),
+                                options: {
+                                  fileNameBase: "firmalar-listesi",
+                                  sourceModule: "temin360.firmalar",
+                                },
+                              }
+                            : {
+                                format: selectedExportFormat,
+                                data: rows,
+                                options: {
+                                  fileNameBase: "firmalar-listesi",
+                                  sourceModule: "temin360.firmalar",
+                                },
+                              };
+                      const res = await exportService.exportAndDeliver(req as any);
+                      if (!res.success) {
+                        await alert(res.error.message);
+                      }
+                    }}
+                    className="flex-1 h-7 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer border-0 transition-colors"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>İndir</span>
+                  </button>
                 </div>
-              </DropdownMenuItem>
-
-              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
-
-              <DropdownMenuItem
-                onClick={() => setIsExportViewOpen(true)}
-                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors"
-              >
-                <Layers className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
-                    Format Önizleme &amp; Dışa Aktar
-                  </span>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    vCard (.vcf), CSV, JSON ve ODS formatlarını önizleyip dışa aktarın.
-                  </p>
-                </div>
-              </DropdownMenuItem>
+              </div>
 
               <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
 
