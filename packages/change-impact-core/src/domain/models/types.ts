@@ -25,6 +25,124 @@ export type ItemField =
   | 'sira'
   | 'gorsel';
 
+export type SourceTable =
+  | 'DATA_TeminKalem'
+  | 'DATA_TeminKalemTeklif'
+  | 'DATA_TeminKomisyon'
+  | 'DATA_TeminDosyasi'
+  | 'TANIM_Kurum'
+  | 'TANIM_Birim'
+  | 'TANIM_Personel'
+  | 'TANIM_Firma'
+  | 'TANIM_Komisyon';
+
+export type BidSourceField = 'birim_fiyat';
+
+export type CommissionSourceField =
+  | 'ad_soyad'
+  | 'unvan'
+  | 'gorev'
+  | 'personel_id'
+  | 'komisyon_id'
+  | 'belgede_goster';
+
+export type DossierSourceField =
+  | 'konu'
+  | 'isin_aciklamasi'
+  | 'yaklasik_maliyet'
+  | 'odenek_tutari'
+  | 'butce_tertibi'
+  | 'butce_yili'
+  | 'evrak_sayisi'
+  | 'dosya_acilis_tarihi'
+  | 'temin_no'
+  | 'ihale_sekli'
+  | 'tur'
+  | 'usul'
+  | 'sunulacak_makam'
+  | 'ihtiyac_yeri'
+  | 'birim_id'
+  | 'hazirlayan_personel_id'
+  | 'talep_eden_personel_id'
+  | 'sozlesme_bedeli'
+  | 'sozlesme_tarihi'
+  | 'teslim_tarihi'
+  | 'hesaplama_esasi';
+
+export type InstitutionSourceField =
+  | 'kurum_adi'
+  | 'ust_kurum_adi'
+  | 'kurum_anteti'
+  | 'logo_sol'
+  | 'logo_sag'
+  | 'adres'
+  | 'telefon'
+  | 'faks'
+  | 'eposta'
+  | 'web_sitesi'
+  | 'kep_adresi'
+  | 'detsis_kodu';
+
+export type UnitSourceField =
+  | 'birim_adi'
+  | 'birim_anteti'
+  | 'makam_adi'
+  | 'antet_ek_satir'
+  | 'harcama_yetkilisi_id';
+
+export type PersonnelSourceField = 'ad_soyad' | 'unvan' | 'telefon' | 'eposta';
+
+export type FirmSourceField = 'unvan' | 'vergi_no' | 'adres' | 'telefon';
+
+export type CommissionDefSourceField = 'ad' | 'komisyon_turu';
+
+export type SourceField =
+  | ItemField
+  | BidSourceField
+  | CommissionSourceField
+  | DossierSourceField
+  | InstitutionSourceField
+  | UnitSourceField
+  | PersonnelSourceField
+  | FirmSourceField
+  | CommissionDefSourceField;
+
+export type ConditionalBindingKind =
+  | 'dossier-birim'
+  | 'birim-harcama-yetkilisi'
+  | 'commission-personel'
+  | 'commission-def'
+  | 'dossier-hazirlayan'
+  | 'dossier-talep-eden'
+  | 'dossier-firma';
+
+export interface SourceRelationContext {
+  readonly dossierBirimId?: number | string | null;
+  readonly birimHarcamaYetkilisiId?: number | string | null;
+  readonly commissionPersonelIds?: readonly (number | string)[];
+  readonly commissionDefIds?: readonly (number | string)[];
+  readonly dossierHazirlayanPersonelId?: number | string | null;
+  readonly dossierTalepEdenPersonelId?: number | string | null;
+  readonly dossierFirmaIds?: readonly (number | string)[];
+}
+
+export interface SourceFieldDelta<F extends SourceField = SourceField> {
+  readonly field: F;
+  readonly previousValue?: unknown;
+  readonly nextValue?: unknown;
+}
+
+export interface SourceChange<T extends SourceTable = SourceTable> {
+  readonly sourceTable: T;
+  readonly kind: ChangeKind;
+  readonly recordId?: string | number;
+  readonly dossierId?: DossierId | null;
+  readonly changedFields: readonly SourceField[];
+  readonly fieldDeltas?: readonly SourceFieldDelta[];
+  readonly source?: ChangeSource;
+  readonly relationContext?: SourceRelationContext;
+}
+
 export const ALL_ITEM_FIELDS: readonly ItemField[] = [
   'kalem_adi',
   'aciklama',
@@ -240,6 +358,7 @@ export interface DependencyChain {
   readonly steps: readonly DependencyChainStep[];
   /** Human-readable chain, e.g. "DATA_TeminKalem.miktar → Teklif Toplamı → Yaklaşık Maliyet → Harcama Talimatı" */
   readonly formattedPath: string;
+  readonly affectedJsonFields?: readonly string[];
 }
 
 export interface ImpactEntry {
@@ -256,6 +375,9 @@ export interface ImpactEntry {
   readonly recommendedAction: RecommendedAction;
   readonly recalc: readonly CalculationKey[];
   readonly triggeredByFields: readonly ItemField[];
+  readonly triggeredBySourceFields?: readonly SourceField[];
+  readonly sourceTables?: readonly SourceTable[];
+  readonly affectedJsonFields?: readonly string[];
   readonly triggeredByChangeKinds: readonly ChangeKind[];
   readonly affectedItemIds: readonly ItemId[];
   readonly chains: readonly DependencyChain[];
@@ -282,7 +404,9 @@ export interface ImpactReport {
   readonly matchedPolicyRuleIds: readonly string[];
   readonly maxSeverity: Severity | 'none';
   readonly changes: readonly ItemChange[];
+  readonly sourceChanges?: readonly SourceChange[];
   readonly changedFields: readonly ItemField[];
+  readonly changedSourceFields?: readonly SourceField[];
   readonly changeKinds: readonly ChangeKind[];
   readonly entries: readonly ImpactEntry[];
   readonly documentImpacts: readonly ImpactEntry[];

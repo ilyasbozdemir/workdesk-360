@@ -1,9 +1,10 @@
-import type { ItemField } from '../models';
+import type { ItemField, SourceField } from '../models';
 import {
   InMemoryDependencyRegistry,
   type CalculationRegistration,
   type DependencyRegistry,
   type DependencyRegistrySnapshot,
+  type TemplateDependencyRule,
   type TemplateRegistration,
 } from './dependency-registry';
 
@@ -20,6 +21,8 @@ export const TEMIN360_DEFAULT_CALCULATIONS: readonly CalculationRegistration[] =
     calcKey: 'bid-total',
     label: 'Teklif Toplamı',
     triggerFields: ['miktar', 'birim'],
+    externalTriggerTable: 'DATA_TeminKalemTeklif',
+    externalTriggerFields: ['birim_fiyat'],
     triggerChangeKinds: ['update', 'delete', 'create'],
     externalInputs: ['DATA_TeminKalemTeklif.birim_fiyat'],
     persistedAt: {
@@ -40,6 +43,8 @@ export const TEMIN360_DEFAULT_CALCULATIONS: readonly CalculationRegistration[] =
     calcKey: 'estimated-cost',
     label: 'Yaklaşık Maliyet',
     triggerFields: COST_TRIGGER_FIELDS,
+    externalTriggerTable: 'DATA_TeminKalemTeklif',
+    externalTriggerFields: ['birim_fiyat'],
     triggerChangeKinds: ['update', 'delete', 'create'],
     externalInputs: ['DATA_TeminKalemTeklif.birim_fiyat'],
     upstreamCalcKey: 'bid-total',
@@ -91,6 +96,7 @@ function createStandardItemListTemplate(
         scope: 'dossier-items',
         severity: 'invalid',
         recalc: options?.includesCostChain ? ['bid-total', 'estimated-cost'] : [],
+        affectedJsonFields: ['ihtiyacKalemleri[].miktar', 'ihtiyacKalemleri[].birim', 'ihtiyacKalemleri[].kdvOrani'],
         reasonTemplate:
           "{fields} değişikliği '{document}' içindeki kalem miktar/birim/KDV değerlerini geçersizleştirir.",
         verification: { status: 'verified', evidence },
@@ -102,6 +108,7 @@ function createStandardItemListTemplate(
         triggerChangeKinds: ['update'],
         scope: 'dossier-items',
         severity: options?.codeSeverity ?? 'check',
+        affectedJsonFields: ['ihtiyacKalemleri[].kalemAdi', 'ihtiyacKalemleri[].ozelligi', 'ihtiyacKalemleri[].tasinirKodu'],
         reasonTemplate:
           "{fields} değişikliği '{document}' tablosunda gösterilen kalem tanım/kod alanlarını etkiler.",
         verification: { status: 'verified', evidence },
@@ -136,7 +143,7 @@ function createStandardItemListTemplate(
  * Curated, Stage 1 & Stage 1.5 evidence-backed default registry for TEMİN 360.
  * Pure data only — zero runtime imports from `@temin360/document-templates` or SQLite.
  */
-export const TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] = [
+const RAW_TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] = [
   // 1. Direct DATA_TeminKalem table consumers (16 verified templates + 2 folder/ancillary)
   createStandardItemListTemplate('ihtiyac-listesi', 'İhtiyaç Listesi Cetveli', {
     aliases: ['ihtiyac_listesi'],
@@ -484,7 +491,17 @@ export const TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] = [
     [
       'muayene-kabul-komisyonu',
       'Muayene ve Kabul Komisyonu Görevlendirmesi',
-      ['muayene_kabul_komisyonu', 'muayene_kabul'],
+      [
+        'muayene_kabul_komisyonu',
+        'muayene_kabul',
+        'muayene-kabul-komisyonu-gorevlendirmesi',
+        'muayene_kabul_komisyonu_gorevlendirmesi',
+      ],
+    ],
+    [
+      'tasinir-kayit-yetkilisi-gorusu',
+      'Taşınır Kayıt Yetkilisi Görüşü',
+      ['tasinir_kayit_yetkilisi_gorusu'],
     ],
     ['kapak-ici-indeks-sablonu', 'Kapak İçi İndeks Şablonu', []],
     ['klasor-sirtligi-3cm', 'Klasör Sırtlığı (3 cm)', []],
@@ -501,6 +518,343 @@ export const TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] = [
     })
   ),
 ];
+
+const INSTITUTION_HEADER_EXCLUDED = new Set([
+  'kik048-yapim-gecici-kabul-teklif',
+  'kik050-yapim-kesin-kabul-teklif',
+]);
+
+const COMMISSION_TEMPLATE_KEYS = new Set([
+  'arastirma-mektubu',
+  'fiyat-arastirma-mektubu',
+  'harcama-talimati',
+  'komisyon-gorevlendirme-onayi',
+  'komisyon-gorevlendirme-onayi-eki',
+  'muayene-kabul-komisyonu',
+  'piyasa-fiyat-arastirma-gorevlendirmesi',
+  'piyasa-fiyat-arastirma-tutanagi',
+  'yaklasik-maliyet-cetveli',
+]);
+
+const NEEDS_FIRMS_BID_TEMPLATE_KEYS = new Set([
+  'birim-fiyat-teklif-mektubu',
+  'fiyat-arastirma-mektubu',
+  'kabul-edilen-teklif',
+  'muayene-kabul-tutanagi',
+  'piyasa-fiyat-arastirma-tutanagi',
+  'son-alim-fiyat-cetveli',
+  'yaklasik-maliyet-cetveli',
+]);
+
+const PREPARER_TEMPLATE_KEYS = new Set([
+  'ihtiyac-listesi',
+  'luzum-muzekkeresi',
+  'luzum-muzekkeresi-onay-eki',
+  'son-alim-fiyat-cetveli',
+]);
+
+const COST_DERIVED_JSON_FIELDS: readonly string[] = [
+  'yaklasikMaliyet',
+  'odenekTutari',
+  'genelToplam',
+  'toplamBedel',
+];
+
+const SHARED_INSTITUTION_RULES: readonly TemplateDependencyRule[] = [
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Kurum',
+    sourceFields: [
+      'kurum_adi',
+      'ust_kurum_adi',
+      'kurum_anteti',
+      'logo_sol',
+      'logo_sag',
+      'adres',
+      'telefon',
+      'faks',
+      'eposta',
+      'web_sitesi',
+      'kep_adresi',
+      'detsis_kodu',
+    ] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    affectedJsonFields: [
+      'antetSatirlari',
+      'kurumAdi',
+      'kurumUst',
+      'solLogo',
+      'sagLogo',
+      'kurumAdres',
+      'kurumTelefon',
+      'kurumFaks',
+      'kurumEposta',
+      'kurumWeb',
+      'kurumKep',
+    ],
+    reasonTemplate: "Kurum bilgisi değişikliği '{document}' antet ve iletişim alanlarını etkiler.",
+    verification: { status: 'verified', evidence: ['InstitutionalHeaderProvider.ts:868-883'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Birim',
+    sourceFields: ['birim_adi', 'birim_anteti', 'makam_adi', 'antet_ek_satir'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'dossier-birim',
+    affectedJsonFields: ['antetSatirlari', 'mudurluk', 'harcamaBirimi', 'sunulacakMakamAdi'],
+    reasonTemplate: "Harcama birimi değişikliği '{document}' antet ve makam alanlarını etkiler.",
+    verification: { status: 'verified', evidence: ['InstitutionalHeaderProvider.ts:763-784'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Birim',
+    sourceFields: ['harcama_yetkilisi_id'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'dossier-birim',
+    affectedJsonFields: ['harcamaYetkilisiAdi', 'harcamaYetkilisiUnvan', 'onaylayanPersonelAdi', 'onaylayanPersonelUnvan'],
+    reasonTemplate: "Birim harcama yetkilisi değişikliği '{document}' onay/yetkili bloğunu etkiler.",
+    verification: { status: 'verified', evidence: ['InstitutionalHeaderProvider.ts:809'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Personel',
+    sourceFields: ['ad_soyad', 'unvan'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'birim-harcama-yetkilisi',
+    affectedJsonFields: ['harcamaYetkilisiAdi', 'harcamaYetkilisiUnvan', 'onaylayanPersonelAdi', 'onaylayanPersonelUnvan'],
+    reasonTemplate: "Birim harcama yetkilisi personel bilgisi değişikliği '{document}' onay alanını etkiler.",
+    verification: { status: 'verified', evidence: ['InstitutionalHeaderProvider.ts:809-820'] },
+  },
+];
+
+const SHARED_DOSSIER_CORE_RULE: TemplateDependencyRule = {
+  kind: 'direct',
+  sourceTable: 'DATA_TeminDosyasi',
+  sourceFields: [
+    'konu',
+    'isin_aciklamasi',
+    'evrak_sayisi',
+    'dosya_acilis_tarihi',
+    'temin_no',
+    'ihale_sekli',
+    'tur',
+    'usul',
+    'sunulacak_makam',
+    'ihtiyac_yeri',
+    'butce_yili',
+    'butce_tertibi',
+    'birim_id',
+    'yaklasik_maliyet',
+    'odenek_tutari',
+    'sozlesme_bedeli',
+    'sozlesme_tarihi',
+    'teslim_tarihi',
+    'hesaplama_esasi',
+  ] as readonly SourceField[],
+  triggerChangeKinds: ['update'],
+  scope: 'dossier-summary',
+  severity: 'check',
+  affectedJsonFields: [
+    'konu',
+    'dosyaKonusu',
+    'isAdi',
+    'isinAdi',
+    'evrakSayisi',
+    'tarih',
+    'dosyaTarihi',
+    'teminNo',
+    'sunulacakMakamAdi',
+    'ihtiyacYeri',
+    'butceYili',
+    'butceTertibi',
+    'yaklasikMaliyet',
+    'odenekTutari',
+  ],
+  reasonTemplate: "Dosya künye/mali alan değişikliği '{document}' belgesini etkiler.",
+  verification: { status: 'verified', evidence: ['DefaultDocumentResolver.ts:52-203'] },
+};
+
+const COMMISSION_RULES: readonly TemplateDependencyRule[] = [
+  {
+    kind: 'direct',
+    sourceTable: 'DATA_TeminKomisyon',
+    sourceFields: ['ad_soyad', 'unvan', 'gorev', 'personel_id', 'komisyon_id', 'belgede_goster'] as readonly SourceField[],
+    triggerChangeKinds: ['update', 'create', 'delete'],
+    scope: 'dossier-summary',
+    severity: 'invalid',
+    affectedJsonFields: [
+      'komisyon',
+      'komisyonUyeleri',
+      'fiyatKomisyonu',
+      'muayeneKomisyonu',
+      'gorevlendirilenler',
+      'baskanAdi',
+      'baskanUnvan',
+      'gerceklestirmeGorevlisiAdi',
+      'muhasebeYetkilisiAdi',
+    ],
+    reasonTemplate: "Komisyon ataması değişikliği '{document}' komisyon/görevli listesini etkiler.",
+    verification: { status: 'verified', evidence: ['resolveCommissionMembers.ts:39-90'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Personel',
+    sourceFields: ['ad_soyad', 'unvan', 'telefon', 'eposta'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'commission-personel',
+    affectedJsonFields: ['komisyon', 'komisyonUyeleri', 'fiyatKomisyonu', 'muayeneKomisyonu', 'baskanAdi', 'baskanUnvan'],
+    reasonTemplate: "Komisyon üyesi personel bilgisi değişikliği '{document}' kadrosunu etkiler.",
+    verification: { status: 'verified', evidence: ['resolveCommissionMembers.ts:40-44'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Komisyon',
+    sourceFields: ['ad', 'komisyon_turu'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'commission-def',
+    affectedJsonFields: ['komisyon', 'fiyatKomisyonu', 'muayeneKomisyonu'],
+    reasonTemplate: "Komisyon tanımı değişikliği '{document}' komisyon başlık/türünü etkiler.",
+    verification: { status: 'verified', evidence: ['resolveCommissionMembers.ts:45'] },
+  },
+];
+
+const PREPARER_RULES: readonly TemplateDependencyRule[] = [
+  {
+    kind: 'direct',
+    sourceTable: 'DATA_TeminDosyasi',
+    sourceFields: ['hazirlayan_personel_id', 'talep_eden_personel_id'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    affectedJsonFields: ['hazirlayanPersonelAdi', 'hazirlayanPersonelUnvan', 'talepEdenPersonelAdi', 'talepEdenPersonelUnvan'],
+    reasonTemplate: "Hazırlayan/talep eden ataması değişikliği '{document}' imza bilgilerini etkiler.",
+    verification: { status: 'verified', evidence: ['DefaultDocumentResolver.ts:103-144'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Personel',
+    sourceFields: ['ad_soyad', 'unvan', 'telefon', 'eposta'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'dossier-hazirlayan',
+    affectedJsonFields: ['hazirlayanPersonelAdi', 'hazirlayanPersonelUnvan', 'hazirlayanTelefon', 'hazirlayanEposta'],
+    reasonTemplate: "Hazırlayan personel bilgisi değişikliği '{document}' imza alanını etkiler.",
+    verification: { status: 'verified', evidence: ['DefaultDocumentResolver.ts:116-129'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Personel',
+    sourceFields: ['ad_soyad', 'unvan', 'telefon', 'eposta'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'dossier-talep-eden',
+    affectedJsonFields: ['talepEdenPersonelAdi', 'talepEdenPersonelUnvan', 'talepEdenTelefon', 'talepEdenEposta'],
+    reasonTemplate: "Talep eden personel bilgisi değişikliği '{document}' imza alanını etkiler.",
+    verification: { status: 'verified', evidence: ['DefaultDocumentResolver.ts:116-137'] },
+  },
+];
+
+const NEEDS_FIRMS_BID_RULES: readonly TemplateDependencyRule[] = [
+  {
+    kind: 'derived',
+    sourceTable: 'DATA_TeminKalemTeklif',
+    sourceFields: ['miktar', 'birim', 'kdv', 'birim_fiyat'] as readonly SourceField[],
+    triggerChangeKinds: ['update', 'create', 'delete'],
+    calculationChain: ['bid-total', 'estimated-cost'],
+    derivedTarget: {
+      table: 'DATA_TeminDosyasi',
+      column: 'yaklasik_maliyet',
+      aliases: ['odenek_tutari'],
+      label: 'Yaklaşık Maliyet (DATA_TeminDosyasi.yaklasik_maliyet)',
+    },
+    scope: 'dossier-summary',
+    severity: 'invalid',
+    recalc: ['bid-total', 'estimated-cost'],
+    affectedJsonFields: ['ihtiyacKalemleri[].birimFiyat', 'firmalar', ...COST_DERIVED_JSON_FIELDS],
+    reasonTemplate: "Teklif birim fiyat değişikliği '{document}' teklif/maliyet tablolarını etkiler.",
+    verification: { status: 'verified', evidence: ['resolveTableArray.ts:380-420'] },
+  },
+  {
+    kind: 'direct',
+    sourceTable: 'TANIM_Firma',
+    sourceFields: ['unvan', 'vergi_no', 'adres', 'telefon'] as readonly SourceField[],
+    triggerChangeKinds: ['update'],
+    scope: 'dossier-summary',
+    severity: 'check',
+    conditionalOn: 'dossier-firma',
+    affectedJsonFields: ['firmalar'],
+    reasonTemplate: "İstekli firma bilgisi değişikliği '{document}' firma listesini etkiler.",
+    verification: { status: 'verified', evidence: ['resolveTableArray.ts:397-408'] },
+  },
+];
+
+const TESELLUM_FIRM_RULE: TemplateDependencyRule = {
+  kind: 'direct',
+  sourceTable: 'TANIM_Firma',
+  sourceFields: ['unvan', 'vergi_no', 'adres', 'telefon'] as readonly SourceField[],
+  triggerChangeKinds: ['update'],
+  scope: 'dossier-summary',
+  severity: 'check',
+  conditionalOn: 'dossier-firma',
+  affectedJsonFields: ['yukleniciFirma'],
+  reasonTemplate: "Yüklenici firma bilgisi değişikliği '{document}' yüklenici alanını etkiler.",
+  verification: { status: 'verified', evidence: ['luzum-muzekkeresi-teslim-tesellum/data.mapping.ts:41'] },
+};
+
+function enrichTemplateWithMultiSourceRules(tpl: TemplateRegistration): TemplateRegistration {
+  const key = tpl.templateKey;
+  const extraRules: TemplateDependencyRule[] = [SHARED_DOSSIER_CORE_RULE];
+
+  if (!INSTITUTION_HEADER_EXCLUDED.has(key)) {
+    extraRules.push(...SHARED_INSTITUTION_RULES);
+  }
+  if (COMMISSION_TEMPLATE_KEYS.has(key)) {
+    extraRules.push(...COMMISSION_RULES);
+  }
+  if (PREPARER_TEMPLATE_KEYS.has(key)) {
+    extraRules.push(...PREPARER_RULES);
+  }
+  if (NEEDS_FIRMS_BID_TEMPLATE_KEYS.has(key)) {
+    extraRules.push(...NEEDS_FIRMS_BID_RULES);
+  }
+  if (key === 'luzum-muzekkeresi-teslim-tesellum') {
+    extraRules.push(TESELLUM_FIRM_RULE);
+  }
+
+  // Enrich existing cost-derived rules with affectedJsonFields and birim_fiyat trigger
+  const updatedBaseRules = tpl.rules.map((rule) => {
+    if (rule.kind === 'derived' && rule.calculationChain.includes('estimated-cost')) {
+      return {
+        ...rule,
+        sourceFields: Array.from(new Set([...rule.sourceFields, 'birim_fiyat' as SourceField])),
+        affectedJsonFields: rule.affectedJsonFields ?? COST_DERIVED_JSON_FIELDS,
+      };
+    }
+    return rule;
+  });
+
+  return {
+    ...tpl,
+    rules: [...updatedBaseRules, ...extraRules],
+  };
+}
+
+export const TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] =
+  RAW_TEMIN360_DEFAULT_TEMPLATES.map(enrichTemplateWithMultiSourceRules);
 
 export function createTemin360DefaultRegistrySnapshot(): DependencyRegistrySnapshot {
   return {

@@ -4,33 +4,37 @@ import {
   type CalculationKey,
   type CalculationNode,
   type ChangeKind,
+  type ConditionalBindingKind,
   type DependencyEdge,
   type DependencyNode,
   type DependencyScope,
   type DerivedFieldNode,
   type DocumentConsumerNode,
-  type ItemField,
   type Severity,
+  type SourceField,
   type SourceFieldNode,
+  type SourceTable,
   type VerificationInfo,
 } from '../models';
 
 export interface DirectDependencyRule {
   readonly kind: 'direct';
-  readonly sourceTable: string;
-  readonly sourceFields: readonly ItemField[];
+  readonly sourceTable: SourceTable | string;
+  readonly sourceFields: readonly SourceField[];
   readonly triggerChangeKinds?: readonly ChangeKind[];
   readonly scope: DependencyScope;
   readonly severity: Severity;
   readonly recalc?: readonly CalculationKey[];
+  readonly affectedJsonFields?: readonly string[];
+  readonly conditionalOn?: ConditionalBindingKind;
   readonly reasonTemplate: string;
   readonly verification: VerificationInfo;
 }
 
 export interface DerivedDependencyRule {
   readonly kind: 'derived';
-  readonly sourceTable: string;
-  readonly sourceFields: readonly ItemField[];
+  readonly sourceTable: SourceTable | string;
+  readonly sourceFields: readonly SourceField[];
   readonly triggerChangeKinds?: readonly ChangeKind[];
   /** Intermediate calculation keys in upstream -> downstream order, e.g. ['bid-total', 'estimated-cost'] */
   readonly calculationChain: readonly CalculationKey[];
@@ -44,6 +48,8 @@ export interface DerivedDependencyRule {
   readonly scope: DependencyScope;
   readonly severity: Severity;
   readonly recalc: readonly CalculationKey[];
+  readonly affectedJsonFields?: readonly string[];
+  readonly conditionalOn?: ConditionalBindingKind;
   readonly reasonTemplate: string;
   readonly verification: VerificationInfo;
 }
@@ -67,7 +73,10 @@ export interface TemplateRegistration {
 export interface CalculationRegistration {
   readonly calcKey: CalculationKey;
   readonly label: string;
-  readonly triggerFields: readonly ItemField[];
+  readonly triggerTable?: SourceTable;
+  readonly triggerFields: readonly SourceField[];
+  readonly externalTriggerTable?: SourceTable;
+  readonly externalTriggerFields?: readonly SourceField[];
   readonly triggerChangeKinds: readonly ChangeKind[];
   readonly externalInputs: readonly string[];
   readonly persistedAt: {
@@ -211,12 +220,16 @@ function buildDependencyGraphFromSnapshot(
     }
 
     // Edge: Calculation -> DerivedField
+    const allCalcTriggerFields = [
+      ...calc.triggerFields,
+      ...(calc.externalTriggerFields ?? []),
+    ];
     edges.push({
       id: `edge:${calcNodeId}->${derivedId}`,
       from: calcNodeId,
       to: derivedId,
       dependencyKind: 'derived',
-      triggerFields: calc.triggerFields,
+      triggerFields: allCalcTriggerFields,
       triggerChangeKinds: calc.triggerChangeKinds,
       baseSeverity: calc.baseSeverity,
       recalc: [calc.calcKey],
@@ -239,7 +252,13 @@ function buildDependencyGraphFromSnapshot(
         from: upstreamDerivedId,
         to: calcNodeId,
         dependencyKind: 'derived',
-        triggerFields: calc.triggerFields,
+        triggerFields: Array.from(
+          new Set([
+            ...calc.triggerFields,
+            ...(calc.externalTriggerFields ?? []),
+            ...(upstream.externalTriggerFields ?? []),
+          ])
+        ),
         triggerChangeKinds: calc.triggerChangeKinds,
         baseSeverity: calc.baseSeverity,
         recalc: [upstream.calcKey, calc.calcKey],
@@ -252,7 +271,8 @@ function buildDependencyGraphFromSnapshot(
         (f) => !upstream.triggerFields.includes(f)
       );
       for (const field of extraFields) {
-        const srcId = `field:DATA_TeminKalem.${field}`;
+        const srcTable = calc.triggerTable ?? 'DATA_TeminKalem';
+        const srcId = ensureSourceNode(nodes, srcTable, field);
         edges.push({
           id: `edge:${srcId}->${calcNodeId}`,
           from: srcId,
@@ -268,13 +288,32 @@ function buildDependencyGraphFromSnapshot(
       }
     } else {
       for (const field of calc.triggerFields) {
-        const srcId = `field:DATA_TeminKalem.${field}`;
+        const srcTable = calc.triggerTable ?? 'DATA_TeminKalem';
+        const srcId = ensureSourceNode(nodes, srcTable, field);
         edges.push({
           id: `edge:${srcId}->${calcNodeId}`,
           from: srcId,
           to: calcNodeId,
           dependencyKind: 'derived',
           triggerFields: [field],
+          triggerChangeKinds: calc.triggerChangeKinds,
+          baseSeverity: calc.baseSeverity,
+          recalc: [calc.calcKey],
+          reasonTemplate: calc.reasonTemplate,
+          verification: calc.verification,
+        });
+      }
+    }
+
+    if (calc.externalTriggerTable && calc.externalTriggerFields) {
+      for (const extField of calc.externalTriggerFields) {
+        const extSrcId = ensureSourceNode(nodes, calc.externalTriggerTable, extField);
+        edges.push({
+          id: `edge:${extSrcId}->${calcNodeId}`,
+          from: extSrcId,
+          to: calcNodeId,
+          dependencyKind: 'derived',
+          triggerFields: [extField],
           triggerChangeKinds: calc.triggerChangeKinds,
           baseSeverity: calc.baseSeverity,
           recalc: [calc.calcKey],
@@ -309,7 +348,7 @@ function buildDependencyGraphFromSnapshot(
         for (const field of rule.sourceFields) {
           const srcNodeId = ensureSourceNode(nodes, rule.sourceTable, field);
           edges.push({
-            id: `edge:direct:${canonicalKey}:${ruleIdx}:${field}`,
+            id: `edge:direct:${canonicalKey}:${ruleIdx}:${rule.sourceTable}:${field}`,
             from: srcNodeId,
             to: docNodeId,
             dependencyKind: 'direct',
@@ -317,6 +356,8 @@ function buildDependencyGraphFromSnapshot(
             triggerChangeKinds: kinds,
             baseSeverity: rule.severity,
             recalc: rule.recalc,
+            affectedJsonFields: rule.affectedJsonFields,
+            conditionalOn: rule.conditionalOn,
             reasonTemplate: rule.reasonTemplate,
             verification: rule.verification,
           });
@@ -342,6 +383,8 @@ function buildDependencyGraphFromSnapshot(
           triggerChangeKinds: kinds,
           baseSeverity: rule.severity,
           recalc: rule.recalc,
+          affectedJsonFields: rule.affectedJsonFields,
+          conditionalOn: rule.conditionalOn,
           reasonTemplate: rule.reasonTemplate,
           verification: rule.verification,
         });
@@ -355,7 +398,7 @@ function buildDependencyGraphFromSnapshot(
 function ensureSourceNode(
   nodes: Map<string, DependencyNode>,
   table: string,
-  field: ItemField
+  field: SourceField
 ): string {
   const id = `field:${table}.${field}`;
   if (!nodes.has(id)) {

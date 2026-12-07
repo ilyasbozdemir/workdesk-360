@@ -1,11 +1,14 @@
 import type {
   CalculationKey,
   ChangeKind,
+  ConditionalBindingKind,
   DependencyChain,
   DependencyChainStep,
   DependencyScope,
   ItemField,
   Severity,
+  SourceField,
+  SourceTable,
   VerificationInfo,
 } from './types';
 
@@ -13,7 +16,7 @@ export interface SourceFieldNode {
   readonly kind: 'source-field';
   readonly id: string;
   readonly table: string;
-  readonly field: ItemField;
+  readonly field: SourceField;
   readonly columns: readonly string[];
   readonly label: string;
 }
@@ -57,12 +60,14 @@ export interface DependencyEdge {
   readonly from: string;
   readonly to: string;
   readonly dependencyKind: 'direct' | 'derived';
-  /** Source item fields that activate this edge (empty = structural create/delete only) */
-  readonly triggerFields: readonly ItemField[];
+  /** Source fields that activate this edge (empty = structural create/delete only) */
+  readonly triggerFields: readonly SourceField[];
   /** Change kinds that activate this edge */
   readonly triggerChangeKinds: readonly ChangeKind[];
   readonly baseSeverity: Severity;
   readonly recalc?: readonly CalculationKey[];
+  readonly affectedJsonFields?: readonly string[];
+  readonly conditionalOn?: ConditionalBindingKind;
   readonly reasonTemplate: string;
   readonly verification: VerificationInfo;
 }
@@ -74,6 +79,8 @@ export interface DiscoveredImpactPath {
   readonly dependencyKind: 'direct' | 'derived';
   readonly baseSeverity: Severity;
   readonly recalc: readonly CalculationKey[];
+  readonly affectedJsonFields?: readonly string[];
+  readonly conditionalOn?: ConditionalBindingKind;
   readonly verification: VerificationInfo;
   readonly reasonTemplate: string;
 }
@@ -87,7 +94,8 @@ export interface DiscoveredImpactPath {
 export class DependencyGraph {
   private readonly nodesById: ReadonlyMap<string, DependencyNode>;
   private readonly outgoingByNode: ReadonlyMap<string, readonly DependencyEdge[]>;
-  private readonly sourceNodesByField: ReadonlyMap<ItemField, readonly SourceFieldNode[]>;
+  private readonly sourceNodesByField: ReadonlyMap<SourceField, readonly SourceFieldNode[]>;
+  private readonly sourceNodesByTableField: ReadonlyMap<string, readonly SourceFieldNode[]>;
   private readonly allEdges: readonly DependencyEdge[];
 
   constructor(
@@ -95,7 +103,8 @@ export class DependencyGraph {
     edges: readonly DependencyEdge[]
   ) {
     const nodeMap = new Map<string, DependencyNode>();
-    const fieldMap = new Map<ItemField, SourceFieldNode[]>();
+    const fieldMap = new Map<SourceField, SourceFieldNode[]>();
+    const tableFieldMap = new Map<string, SourceFieldNode[]>();
 
     for (const node of nodes) {
       if (nodeMap.has(node.id)) {
@@ -106,6 +115,11 @@ export class DependencyGraph {
         const list = fieldMap.get(node.field) ?? [];
         list.push(node);
         fieldMap.set(node.field, list);
+
+        const tfKey = `${node.table}.${node.field}`;
+        const tfList = tableFieldMap.get(tfKey) ?? [];
+        tfList.push(node);
+        tableFieldMap.set(tfKey, tfList);
       }
     }
 
@@ -127,6 +141,7 @@ export class DependencyGraph {
     this.nodesById = nodeMap;
     this.outgoingByNode = outMap;
     this.sourceNodesByField = fieldMap;
+    this.sourceNodesByTableField = tableFieldMap;
     this.allEdges = sortedEdges;
   }
 
@@ -154,7 +169,22 @@ export class DependencyGraph {
     field: ItemField,
     changeKind: ChangeKind
   ): readonly DiscoveredImpactPath[] {
-    const startNodes = this.sourceNodesByField.get(field) ?? [];
+    return this.traceImpactsForSourceTrigger('DATA_TeminKalem', field, changeKind);
+  }
+
+  /**
+   * Deterministically discovers all direct and transitive paths activated by
+   * a given `(sourceTable, field, changeKind)` tuple.
+   */
+  traceImpactsForSourceTrigger(
+    sourceTable: SourceTable | string,
+    field: SourceField,
+    changeKind: ChangeKind
+  ): readonly DiscoveredImpactPath[] {
+    const tfKey = `${sourceTable}.${field}`;
+    const startNodes =
+      this.sourceNodesByTableField.get(tfKey) ??
+      (sourceTable === 'DATA_TeminKalem' ? this.sourceNodesByField.get(field) ?? [] : []);
     const results: DiscoveredImpactPath[] = [];
 
     for (const startNode of startNodes) {
@@ -174,7 +204,7 @@ export class DependencyGraph {
 
   private walkPaths(
     currentNode: DependencyNode,
-    field: ItemField,
+    field: SourceField,
     changeKind: ChangeKind,
     stepsSoFar: readonly DependencyChainStep[],
     edgesSoFar: readonly DependencyEdge[],
@@ -213,16 +243,24 @@ export class DependencyGraph {
         }
 
         const terminalEdge = edge;
+        const conditionalOn = nextEdges.find((e) => e.conditionalOn)?.conditionalOn;
         results.push({
           targetNode: nextNode,
           chain: {
             steps: nextSteps,
             formattedPath: nextSteps.map((s) => s.label).join(' → '),
+            ...(terminalEdge.affectedJsonFields
+              ? { affectedJsonFields: terminalEdge.affectedJsonFields }
+              : {}),
           },
           edges: nextEdges,
           dependencyKind: isDerived ? 'derived' : 'direct',
           baseSeverity: terminalEdge.baseSeverity,
           recalc: Array.from(recalcSet),
+          ...(terminalEdge.affectedJsonFields
+            ? { affectedJsonFields: terminalEdge.affectedJsonFields }
+            : {}),
+          ...(conditionalOn ? { conditionalOn } : {}),
           verification: pickPathVerification(nextEdges),
           reasonTemplate: terminalEdge.reasonTemplate,
         });
@@ -237,7 +275,7 @@ export class DependencyGraph {
 
 function isEdgeTriggered(
   edge: DependencyEdge,
-  field: ItemField,
+  field: SourceField,
   changeKind: ChangeKind
 ): boolean {
   if (
