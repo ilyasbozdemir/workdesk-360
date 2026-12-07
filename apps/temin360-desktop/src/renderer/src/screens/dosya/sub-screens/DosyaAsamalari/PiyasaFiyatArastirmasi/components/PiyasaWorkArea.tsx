@@ -1,8 +1,23 @@
-import React from 'react'
-import { Building2, CheckCircle2, Plus } from 'lucide-react'
+import React, { useState } from 'react'
+import {
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Edit3,
+  FileCheck2,
+  FileSpreadsheet,
+  FileText,
+  Mail,
+  Plus,
+  ShieldAlert,
+  TableProperties,
+  Trophy
+} from 'lucide-react'
 import { TeklifMatrisi } from '../../components/TeklifMatrisi'
 import { PricesSummaryDashboard } from '../../components/PricesSummaryDashboard'
 import { FiyatIstenenFirmalarınSecilmesi } from '../../components/FiyatIstenenFirmalarınSecilmesi'
+import { cn } from '@renderer/utils/cn'
 
 interface PiyasaWorkAreaProps {
   activeSection: 'matrix' | 'firms'
@@ -27,6 +42,7 @@ interface PiyasaWorkAreaProps {
   formattedFirms: any[]
   firmaColumns: any[]
   handleCreateNewFirm?: any
+  handleOpenSablonByDosyaAdi?: (targetKey: string, firmData?: any) => void
   handleOpenEkapSorgu: (firma?: any) => void
   setIsFirmModalOpen?: (val: boolean) => void
   handleRemoveFirm?: (id: number) => void
@@ -56,11 +72,70 @@ export function PiyasaWorkArea({
   formattedFirms,
   firmaColumns,
   handleCreateNewFirm,
+  handleOpenSablonByDosyaAdi,
   handleOpenEkapSorgu,
   setIsFirmModalOpen,
   handleRemoveFirm,
   handleAddSingleFirm
 }: PiyasaWorkAreaProps): React.JSX.Element {
+  const [showDetailedSummary, setShowDetailedSummary] = useState(false)
+
+  const estimatedCost = getEstimatedCostTotal()
+  const sortedFirms = [...invitedFirms].sort(
+    (a, b) => (Number(a.teklif_toplami) || Infinity) - (Number(b.teklif_toplami) || Infinity)
+  )
+  const winnerOrLowest =
+    invitedFirms.find(
+      (f) =>
+        manualWinnerFirmaId != null &&
+        (f.firma_id === manualWinnerFirmaId || f.id === manualWinnerFirmaId)
+    ) || sortedFirms.find((f) => Number(f.teklif_toplami) > 0)
+  const submittedCount = invitedFirms.filter((f) => Number(f.teklif_toplami) > 0).length
+  const lowestPositiveTotal = sortedFirms.find((f) => Number(f.teklif_toplami) > 0)?.teklif_toplami
+
+  const stageDocuments = [
+    {
+      key: 'firmalar-teklif-cetveli',
+      title: 'Firmalar Teklif Cetveli',
+      subtitle: 'Karşılaştırmalı firma teklifleri',
+      icon: TableProperties,
+      tone: 'bg-blue-50/70 hover:bg-blue-100/80 border-blue-200/80 text-blue-800 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 dark:border-blue-800/60 dark:text-blue-200',
+      iconTone: 'text-blue-600 dark:text-blue-400'
+    },
+    {
+      key: 'dogrudan-temin-sonuc-onay-belgesi',
+      title: 'Sonuç & Onay Belgesi',
+      subtitle: 'Doğrudan temin sonuç onayı',
+      icon: FileCheck2,
+      tone: 'bg-violet-50/70 hover:bg-violet-100/80 border-violet-200/80 text-violet-800 dark:bg-violet-950/30 dark:hover:bg-violet-900/40 dark:border-violet-800/60 dark:text-violet-200',
+      iconTone: 'text-violet-600 dark:text-violet-400'
+    },
+    {
+      key: 'birim-fiyat-teklif-mektubu',
+      title: 'Birim Fiyat Teklif Mektubu',
+      subtitle: 'Teklif cetveli & mektup çıktısı',
+      icon: FileText,
+      tone: 'bg-teal-50/70 hover:bg-teal-100/80 border-teal-200/80 text-teal-800 dark:bg-teal-950/30 dark:hover:bg-teal-900/40 dark:border-teal-800/60 dark:text-teal-200',
+      iconTone: 'text-teal-600 dark:text-teal-400'
+    },
+    {
+      key: 'arastirma-mektubu',
+      title: 'Teklif İsteme Mektubu',
+      subtitle: 'Firmalara fiyat davet yazısı',
+      icon: Mail,
+      tone: 'bg-sky-50/70 hover:bg-sky-100/80 border-sky-200/80 text-sky-800 dark:bg-sky-950/30 dark:hover:bg-sky-900/40 dark:border-sky-800/60 dark:text-sky-200',
+      iconTone: 'text-sky-600 dark:text-sky-400'
+    },
+    {
+      key: 'son-alim-fiyat-cetveli',
+      title: 'Son Alım Fiyat Cetveli',
+      subtitle: 'Önceki alım kıyas cetveli',
+      icon: FileSpreadsheet,
+      tone: 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-200',
+      iconTone: 'text-slate-600 dark:text-slate-400'
+    }
+  ]
+
   return (
     <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs p-4">
       {activeSection === 'matrix' ? (
@@ -115,20 +190,278 @@ export function PiyasaWorkArea({
                 </span>
               </div>
             )}
-            <PricesSummaryDashboard
-              invitedFirms={invitedFirms}
-              items={items}
-              bids={bids}
-              manualWinnerFirmaId={manualWinnerFirmaId}
-              handleSetWinnerFirma={handleSetWinnerFirma}
-              hesaplamaEsasi={hesaplamaEsasi}
-              onManageFirmsClick={(): void => {
-                handleProtectedAction(() => {
-                  setActiveSection('matrix')
-                  setIsEditingPrices(true)
-                })
-              }}
-            />
+
+            {/* Sade Özet Kartı — Fiyatlar girildiyse kalabalık tablo varsayılan olarak gizli */}
+            <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-950/30 border border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Yaklaşık Maliyet
+                  </div>
+                  <div className="text-base font-extrabold font-mono text-slate-900 dark:text-white">
+                    {estimatedCost.toLocaleString('tr-TR', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                    })}{' '}
+                    ₺
+                  </div>
+                </div>
+
+                <div className="h-8 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
+
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Trophy className="w-3 h-3 text-amber-500" />
+                    <span>En Avantajlı / Kazanan</span>
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <span className="truncate max-w-[240px]">
+                      {winnerOrLowest?.unvan || 'Belirlenmedi'}
+                    </span>
+                    {winnerOrLowest?.teklif_toplami > 0 && (
+                      <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md">
+                        {Number(winnerOrLowest.teklif_toplami).toLocaleString('tr-TR', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2
+                        })}{' '}
+                        ₺
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="h-8 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
+
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Katılım &amp; Kalem
+                  </div>
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {submittedCount}/{invitedFirms.length} Firma Teklif Verdi · {items.length} Kalem
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {!isApproved && (
+                  <button
+                    type="button"
+                    onClick={(): void => {
+                      setActiveSection('matrix')
+                      setIsEditingPrices(true)
+                    }}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Fiyatları Düzenle</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={(): void => setShowDetailedSummary((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  {showDetailedSummary ? (
+                    <>
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      <span>Detayı Gizle</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                      <span>Detaylı Karşılaştırmayı Göster</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Aşama Belgeleri & Hızlı Çıktılar */}
+            {handleOpenSablonByDosyaAdi && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Bu Aşama Belgeleri &amp; Hızlı Çıktılar
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={(): void => handleOpenEkapSorgu()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    <span>EKAP Yasaklılık Sorgulama</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                  {stageDocuments.map((doc) => {
+                    const Icon = doc.icon
+                    return (
+                      <button
+                        key={doc.key}
+                        type="button"
+                        onClick={(): void => handleOpenSablonByDosyaAdi(doc.key)}
+                        className={cn(
+                          'flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer group',
+                          doc.tone
+                        )}
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-white/80 dark:bg-slate-900/70 flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+                          <Icon className={cn('w-4 h-4', doc.iconTone)} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">{doc.title}</div>
+                          <div className="text-[10px] opacity-75 truncate">{doc.subtitle}</div>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Firma Bazlı Fiyat & Evrak Kartları (Detaylı karşılaştırma açıkken tekrar etmemesi için gizlenir) */}
+            {!showDetailedSummary && invitedFirms.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Firma Bazlı Teklif &amp; Evrak İşlemleri ({invitedFirms.length} Firma)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={(): void => setActiveSection('firms')}
+                    className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer bg-transparent border-0"
+                  >
+                    Firmaları Yönet →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  {invitedFirms.map((firm: any, idx: number) => {
+                    const total = Number(firm.teklif_toplami) || 0
+                    const isLowest =
+                      lowestPositiveTotal != null &&
+                      total > 0 &&
+                      total === Number(lowestPositiveTotal)
+                    const isSelectedWinner = manualWinnerFirmaId
+                      ? manualWinnerFirmaId === firm.firma_id || manualWinnerFirmaId === firm.id
+                      : isLowest
+
+                    return (
+                      <div
+                        key={`quick_firm_${firm.id ?? firm.firma_id ?? idx}_${idx}`}
+                        className={cn(
+                          'p-3 rounded-xl border flex flex-col justify-between gap-2.5 transition-all',
+                          isSelectedWinner
+                            ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-300/90 dark:border-amber-700/70'
+                            : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800'
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                              {firm.unvan}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                              {isSelectedWinner && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                                  <Trophy className="w-2.5 h-2.5" />
+                                  Kazanan
+                                </span>
+                              )}
+                              {isLowest && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                  En Düşük
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <div className="text-[10px] text-slate-400 font-semibold">Teklif</div>
+                            <div
+                              className={cn(
+                                'text-xs font-mono font-extrabold',
+                                total > 0
+                                  ? 'text-slate-900 dark:text-white'
+                                  : 'text-slate-400 font-normal'
+                              )}
+                            >
+                              {total > 0
+                                ? `${total.toLocaleString('tr-TR', {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2
+                                  })} ₺`
+                                : 'Girilmedi'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          {handleOpenSablonByDosyaAdi && (
+                            <button
+                              type="button"
+                              onClick={(): void =>
+                                handleOpenSablonByDosyaAdi('birim-fiyat-teklif-mektubu', firm)
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:hover:bg-blue-950/50 dark:text-slate-300 dark:hover:text-blue-300 text-[11px] font-semibold cursor-pointer border-0 transition-colors"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>Teklif Mektubu</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(): void => handleOpenEkapSorgu(firm)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-700 dark:bg-slate-800 dark:hover:bg-amber-950/50 dark:text-slate-300 dark:hover:text-amber-300 text-[11px] font-semibold cursor-pointer border-0 transition-colors"
+                          >
+                            <ShieldAlert className="w-3 h-3" />
+                            <span>EKAP</span>
+                          </button>
+                          {handleSetWinnerFirma && !isApproved && total > 0 && (
+                            <button
+                              type="button"
+                              onClick={(): void => {
+                                handleSetWinnerFirma(
+                                  isSelectedWinner ? null : firm.firma_id || firm.id
+                                )
+                              }}
+                              className={cn(
+                                'ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-0 transition-colors',
+                                isSelectedWinner
+                                  ? 'bg-amber-500 text-slate-950 hover:bg-amber-600'
+                                  : 'bg-slate-100 hover:bg-amber-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              )}
+                            >
+                              <Trophy className="w-3 h-3" />
+                              <span>{isSelectedWinner ? 'Seçili' : 'Kazanan Yap'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {showDetailedSummary && (
+              <PricesSummaryDashboard
+                invitedFirms={invitedFirms}
+                items={items}
+                bids={bids}
+                manualWinnerFirmaId={manualWinnerFirmaId}
+                handleSetWinnerFirma={handleSetWinnerFirma}
+                hesaplamaEsasi={hesaplamaEsasi}
+                onManageFirmsClick={(): void => {
+                  handleProtectedAction(() => {
+                    setActiveSection('matrix')
+                    setIsEditingPrices(true)
+                  })
+                }}
+              />
+            )}
           </div>
         )
       ) : (

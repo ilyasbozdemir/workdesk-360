@@ -317,17 +317,19 @@ export function PiyasaControlHeader({
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={(): void => {
-                    if (setIsFirmModalOpen) setIsFirmModalOpen(true)
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-[11px] border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                  title="İstekli firma ekle"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>Firma Ekle</span>
-                </button>
+                {!hasPricesEntered && (
+                  <button
+                    type="button"
+                    onClick={(): void => {
+                      if (setIsFirmModalOpen) setIsFirmModalOpen(true)
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-[11px] border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                    title="İstekli firma ekle"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Firma Ekle</span>
+                  </button>
+                )}
 
                 {invitedFirmsCount > 0 && itemsCount > 0 && (
                   <button
@@ -336,7 +338,12 @@ export function PiyasaControlHeader({
                       setActiveSection('matrix')
                       setIsEditingPrices(true)
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px] transition-colors cursor-pointer border-0 shadow-2xs"
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-3 h-7 rounded-lg font-semibold text-[11px] transition-colors cursor-pointer shadow-2xs',
+                      hasPricesEntered
+                        ? 'bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white border-0'
+                    )}
                     title="Teklif fiyat giriş matrisini aç"
                   >
                     <Edit3 className="w-3 h-3" />

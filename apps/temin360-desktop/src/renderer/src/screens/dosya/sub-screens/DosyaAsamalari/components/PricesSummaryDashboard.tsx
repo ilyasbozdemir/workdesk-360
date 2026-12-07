@@ -94,37 +94,37 @@ export function PricesSummaryDashboard({
   const isMevzuatUygun = totalInvitedCount >= MIN_REQUIRED_FIRMS;
 
   return (
-    <div className="flex flex-col gap-5 animate-in fade-in duration-300">
+    <div className="flex flex-col gap-4 animate-in fade-in duration-300">
       {/* İSTEKLİ & TEKLİF KATILIM ÖZETİ BARI */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200/70 dark:border-slate-800">
         <div className="flex items-center gap-2 flex-wrap">
           <div
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-help transition-all hover:border-blue-300"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 cursor-help"
             title="1. Adımda dosyaya eklenen istekli sayısı. Mektup ve boş teklif cetveli dağıtılan firmaları ifade eder."
           >
             <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
               Davet Edilen:
             </span>
-            <span className="text-xs font-black text-blue-600 dark:text-blue-400 font-mono">
+            <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 font-mono">
               {totalInvitedCount} Firma
             </span>
           </div>
 
           <div
             className={cn(
-              "flex items-center gap-1.5 px-2.5 py-1 rounded-xl border shadow-2xs cursor-help transition-all",
+              "flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-help",
               submittedFirmsCount === totalInvitedCount && totalInvitedCount > 0
-                ? "bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200"
-                : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-emerald-300",
+                ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+                : "bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700",
             )}
-            title="Mektup dağıtılan firmalardan teklifi teslim alınıp birim fiyatları girilen (teklif tutarı 0,00 ₺'nin üzerinde olan) firma sayısı. 3 firmanın tamamı fiyat verdiğinde yeşil rozet ile kesinleşir."
+            title="Mektup dağıtılan firmalardan teklifi teslim alınıp birim fiyatları girilen (teklif tutarı 0,00 ₺'nin üzerinde olan) firma sayısı."
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
               Teklif Veren:
             </span>
-            <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 font-mono">
+            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 font-mono">
               {submittedFirmsCount} Firma
             </span>
           </div>
@@ -160,55 +160,20 @@ export function PricesSummaryDashboard({
         </div>
       </div>
 
-      {/* TEKLİF STATÜSÜ & SÜREÇ REHBERİ (Açıklayıcı Başlık & Uyarı Kartı) */}
-      {pendingFirmsCount > 0
-        ? (
-          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 shadow-2xs">
-            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="flex-1 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-extrabold text-amber-900 dark:text-amber-200 text-xs">
-                  Teklif Veren Statüsü (Nasıl Değişir?)
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold border border-amber-300/40">
-                  Fiyat Bekleniyor: {pendingFirmsCount} Firma
-                </span>
-              </div>
-              <p className="text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-300/90 font-medium">
-                Firmalara dağıtılan mektuplara istinaden firmalar tekliflerini
-                idareye sunduğunda; aşağıdaki tabloda ilgili firmanın birim
-                fiyatlarını giriniz. Bir firmanın fiyatları girilip teklif
-                tutarı{" "}
-                <strong>0,00 ₺&apos;nin üzerine çıktığı anda</strong>, program o
-                firmayı otomatik olarak{" "}
-                <strong>&quot;Teklif Veren Firma&quot;</strong>{" "}
-                statüsüne geçirir. Tüm firmalar fiyat girdiğinde yeşil rozet ile
-                katılım tamamlanacak ve en uygun teklif sahibi kesinleşecektir.
-              </p>
-            </div>
-          </div>
-        )
-        : totalInvitedCount > 0
-        ? (
-          <div className="flex items-center justify-between gap-3 p-3 px-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-900 dark:text-emerald-200 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
-                <strong>Tam Katılım Sağlandı:</strong> Davet edilen{" "}
-                {totalInvitedCount}{" "}
-                firmanın tamamının teklif tutarları 0,00 ₺&apos;nin üzerindedir
-                ({submittedFirmsCount} Firma Teklif Veren - Yeşil Rozet).
-              </span>
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
-              Piyasa Fiyatı Hazır
+      {/* Kısa Teklif Durum Bilgisi (Sadece fiyat beklenen firma varsa) */}
+      {pendingFirmsCount > 0 && (
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span className="font-medium">
+              <strong>{pendingFirmsCount} firma</strong> için birim fiyat bekleniyor (0,00 ₺ üzeri girildiğinde otomatik <strong>Teklif Veren</strong> olur).
             </span>
           </div>
-        )
-        : null}
+        </div>
+      )}
 
       {/* Firm totals summary card grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {firmTotals.map(({ firm, total }, fIdx) => {
           const isLowest = total > 0 && total === lowestTotal;
           const isSelectedWinner = manualWinnerFirmaId
@@ -220,9 +185,9 @@ export function PricesSummaryDashboard({
             <div
               key={`firm_card_${firm.id ?? firm.firma_id ?? fIdx}_${fIdx}`}
               className={cn(
-                "p-5 rounded-2xl border transition-all flex flex-col justify-between relative overflow-hidden",
+                "p-3.5 rounded-xl border transition-all flex flex-col justify-between relative overflow-hidden",
                 isSelectedWinner
-                  ? "bg-amber-50/40 dark:bg-amber-955/10Firmaları Yönet border-amber-300 dark:border-amber-700 shadow-sm ring-1 ring-amber-400/40"
+                  ? "bg-amber-50/40 dark:bg-amber-950/10 border-amber-300 dark:border-amber-700 shadow-xs ring-1 ring-amber-400/40"
                   : isLowest
                   ? "bg-emerald-50/30 dark:bg-emerald-955/10 border-emerald-300 dark:border-emerald-800"
                   : "bg-slate-50/50 dark:bg-slate-900/10 border-slate-200/60 dark:border-slate-800/80",
@@ -348,10 +313,10 @@ export function PricesSummaryDashboard({
         {onManageFirmsClick && (
           <div
             onClick={onManageFirmsClick}
-            className="p-5 rounded-2xl border-2 border-dashed border-slate-300 hover:border-blue-400 dark:border-slate-800 dark:hover:border-blue-700 bg-slate-50/30 hover:bg-blue-50/30 dark:bg-slate-900/10 dark:hover:bg-slate-900/30 transition-all flex flex-col items-center justify-center gap-2 cursor-pointer group min-h-[140px]"
+            className="p-3.5 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 dark:border-slate-800 dark:hover:border-blue-700 bg-slate-50/30 hover:bg-blue-50/30 dark:bg-slate-900/10 dark:hover:bg-slate-900/30 transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer group min-h-[104px]"
           >
-            <div className="p-2.5 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-full group-hover:scale-110 transition-transform duration-300">
-              <Plus className="w-5 h-5" />
+            <div className="p-2 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-full group-hover:scale-110 transition-transform duration-300">
+              <Plus className="w-4 h-4" />
             </div>
             <span className="text-xs font-black text-slate-600 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
               + İstekli Firma Ekle / Yönet
@@ -364,16 +329,16 @@ export function PricesSummaryDashboard({
       </div>
 
       {/* Needs comparison breakdown */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-        <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 mb-4 flex items-center gap-2">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
+        <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 mb-3 flex items-center gap-2">
           <ClipboardList className="w-4 h-4 text-blue-500" />
           Kalem Bazlı Fiyat Karşılaştırması
         </h4>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[420px] overflow-auto">
           <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-455 font-extrabold">
+            <thead className="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm">
+              <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500 font-extrabold">
                 <th className="py-2.5 px-3">İhtiyaç Kalemi</th>
                 <th className="py-2.5 px-3 text-center">Miktar</th>
                 {invitedFirms.map((firm: any, fIdx: number) => (
@@ -463,9 +428,9 @@ export function PricesSummaryDashboard({
                 );
               })}
             </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 font-extrabold text-xs">
-                <td className="py-3.5 px-3 text-slate-850 dark:text-slate-100 font-black">
+            <tfoot className="sticky bottom-0 z-10 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-sm shadow-[0_-2px_8px_-2px_rgba(0,0,0,0.06)]">
+              <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-extrabold text-xs">
+                <td className="py-3 px-3 text-slate-800 dark:text-slate-100 font-black">
                   TOPLAM TEKLİF TUTARI (KDV Hariç)
                 </td>
                 <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-[11px]">

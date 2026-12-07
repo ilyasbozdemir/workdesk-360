@@ -137,6 +137,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
               formattedFirms={screen.formattedFirms}
               firmaColumns={screen.firmaColumns}
               handleCreateNewFirm={handleCreateNewFirm}
+              handleOpenSablonByDosyaAdi={screen.handleOpenSablonByDosyaAdi}
               handleOpenEkapSorgu={screen.handleOpenEkapSorgu}
               setIsFirmModalOpen={setIsFirmModalOpen}
               handleRemoveFirm={handleRemoveFirm}
