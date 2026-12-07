@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   PRICING_BASIS_EN_DUSUK,
   calculateMatrixEstimatedCost,
@@ -41,7 +41,10 @@ export function usePiyasaFiyatCalculation(
   hesaplamaEsasi: string,
   setHesaplamaEsasiState: (val: string) => void,
   setManualWinnerFirmaId: (val: number | null) => void,
-  setSetLowestFirmAsWinner: (val: boolean) => void
+  setSetLowestFirmAsWinner: (val: boolean) => void,
+  manualWinnerFirmaId: number | null = null,
+  setLowestFirmAsWinner: boolean = true,
+  isApproved: boolean = false
 ) {
   const getLowestBidInfo = useCallback(
     (kalemId: number): { price: number; firmaId: number | null } =>
@@ -61,6 +64,63 @@ export function usePiyasaFiyatCalculation(
 
   const lowestBidFirmTotal = lowestFirmSummary.total
   const lowestTotalFirmaId = lowestFirmSummary.firmaId
+
+  const lastAutoSyncedRef = useRef<string | null>(null)
+
+  // Fiyatlar girildikçe / değiştikçe en düşük teklifi veren firmayı otomatik kazanan yap
+  useEffect(() => {
+    if (
+      !activeDosyaId ||
+      isApproved ||
+      !setLowestFirmAsWinner ||
+      !lowestTotalFirmaId ||
+      lowestBidFirmTotal == null ||
+      lowestBidFirmTotal <= 0
+    ) {
+      return
+    }
+
+    const lowestFirmObj = invitedFirms.find(
+      (f) => f.id === lowestTotalFirmaId || f.firma_id === lowestTotalFirmaId
+    )
+    const alreadyWinner =
+      manualWinnerFirmaId != null &&
+      lowestFirmObj != null &&
+      (lowestFirmObj.id === manualWinnerFirmaId || lowestFirmObj.firma_id === manualWinnerFirmaId)
+
+    const syncKey = `${activeDosyaId}:${lowestTotalFirmaId}`
+    if (alreadyWinner || lastAutoSyncedRef.current === syncKey) {
+      return
+    }
+    lastAutoSyncedRef.current = syncKey
+
+    let cancelled = false
+    executeSetWinnerTransaction({
+      activeDosyaId,
+      teminFirmaId: lowestTotalFirmaId
+    })
+      .then((res) => {
+        if (!cancelled && res.success) {
+          setManualWinnerFirmaId(res.masterFirmaId)
+        }
+      })
+      .catch((err) => {
+        console.error('Otomatik kazanan senkronizasyonu hatası:', err)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    activeDosyaId,
+    isApproved,
+    setLowestFirmAsWinner,
+    lowestTotalFirmaId,
+    lowestBidFirmTotal,
+    invitedFirms,
+    manualWinnerFirmaId,
+    setManualWinnerFirmaId
+  ])
 
   const getEstimatedCostTotal = useCallback((): number => {
     return calculateMatrixEstimatedCost({

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   hasSubmittedFirmPrices,
   isLowestPriceBasis,
@@ -77,6 +77,19 @@ export function usePiyasaFiyatArastirmasiScreen(logic: any) {
 
   const hasPricesEntered = useMemo(() => hasSubmittedFirmPrices(invitedFirms), [invitedFirms])
   const isApproved = piyasaFiyatOnayDurumu === 'onaylandi'
+
+  // Dosya değiştiğinde düzenleme modunu sıfırla
+  useEffect(() => {
+    setIsEditingPrices(false)
+  }, [logic.activeDosyaId])
+
+  // Henüz fiyat girilmemişken matris otomatik açıldığında, ilk fiyat girilince matris kapanmasın
+  useEffect(() => {
+    if (!isApproved && invitedFirms.length > 0 && items.length > 0 && !hasPricesEntered) {
+      setIsEditingPrices(true)
+    }
+  }, [isApproved, invitedFirms.length, items.length, hasPricesEntered])
+
   const showEditableMatrix =
     !isApproved &&
     invitedFirms.length > 0 &&

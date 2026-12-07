@@ -45,7 +45,10 @@ export function usePiyasaFiyatArastirmasiLogic() {
     dataHook.hesaplamaEsasi,
     dataHook.setHesaplamaEsasiState,
     dataHook.setManualWinnerFirmaId,
-    dataHook.setSetLowestFirmAsWinner
+    dataHook.setSetLowestFirmAsWinner,
+    dataHook.manualWinnerFirmaId,
+    dataHook.setLowestFirmAsWinner,
+    dataHook.piyasaFiyatOnayDurumu === 'onaylandi'
   )
 
   const docHook = usePiyasaFiyatDocuments(
