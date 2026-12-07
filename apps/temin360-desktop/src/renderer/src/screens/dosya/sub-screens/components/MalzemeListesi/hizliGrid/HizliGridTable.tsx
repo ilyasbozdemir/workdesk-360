@@ -118,10 +118,25 @@ export function HizliGridTable({
               </th>
 
               {/* Kalem Adı */}
-              <th className="w-72 sm:w-80 px-3 py-2.5">
+              <th className="w-56 sm:w-64 px-3 py-2.5">
                 <span>
                   Kalem / İmalat Adı <span className="text-red-500">*</span>
                 </span>
+              </th>
+
+              {/* Özelliği / Açıklama */}
+              <th className="w-44 sm:w-52 px-2.5 py-2.5">
+                <div className="flex items-center justify-between">
+                  <span>Özelliği / Açıklama</span>
+                  <button
+                    type="button"
+                    onClick={() => handleFillColumnDown('aciklama', 0)}
+                    title="1. Satırdaki Özelliği Tüm Satırlara Doldur"
+                    className="p-0.5 text-slate-400 hover:text-blue-600 rounded transition-colors cursor-pointer"
+                  >
+                    <ArrowDownToLine className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </th>
 
               {/* Miktar */}
@@ -191,21 +206,6 @@ export function HizliGridTable({
                 </div>
               </th>
 
-              {/* Açıklama / Özellik */}
-              <th className="min-w-[170px] px-2.5 py-2.5">
-                <div className="flex items-center justify-between">
-                  <span>Teknik Özellik / Açıklama</span>
-                  <button
-                    type="button"
-                    onClick={() => handleFillColumnDown('aciklama', 0)}
-                    title="1. Satırdaki Özelliği Tüm Satırlara Doldur"
-                    className="p-0.5 text-slate-400 hover:text-blue-600 rounded transition-colors cursor-pointer"
-                  >
-                    <ArrowDownToLine className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </th>
-
               {/* Aksiyon */}
               <th className="w-14 px-2 py-2.5 text-center"></th>
             </tr>
@@ -265,6 +265,22 @@ export function HizliGridTable({
                     }`}
                     className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
                   />
+                </td>
+
+                {/* 2b. ÖZELLİĞİ / AÇIKLAMA */}
+                <td className="px-1.5 py-1">
+                  {renderCellWithFillHandle(
+                    idx,
+                    'aciklama',
+                    <input
+                      type="text"
+                      value={row.aciklama || ''}
+                      onChange={(e) => handleUpdateRow(row.id, 'aciklama', e.target.value)}
+                      onKeyDown={(e) => handleCellKeyDown(e, idx, 'aciklama')}
+                      placeholder="Örn: 80 gr/m², A4, TSE..."
+                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    />
+                  )}
                 </td>
 
                 {/* 3. MİKTAR */}
@@ -375,18 +391,6 @@ export function HizliGridTable({
                       <option value={0}>%0</option>
                     </select>
                   )}
-                </td>
-
-                {/* 8. AÇIKLAMA */}
-                <td className="px-1.5 py-1">
-                  <input
-                    type="text"
-                    value={row.aciklama || ''}
-                    onChange={(e) => handleUpdateRow(row.id, 'aciklama', e.target.value)}
-                    onKeyDown={(e) => handleCellKeyDown(e, idx, 'aciklama')}
-                    placeholder="Örn: 80 gr/m², A4, TSE belgeli, teknik özellik..."
-                    className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
                 </td>
 
                 {/* 9. AKSİYONLAR */}

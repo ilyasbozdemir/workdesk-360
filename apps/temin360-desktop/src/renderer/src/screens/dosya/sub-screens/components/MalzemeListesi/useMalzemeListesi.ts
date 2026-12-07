@@ -3,6 +3,11 @@ import { emitAppEvent, useAppEventListener } from '../../../../../utils/appEvent
 import { useSettingsStore } from '../../../../../store/settingsStore'
 import { recalculateDossierTotals } from '../../../../../services/dossier/dossierPriceSyncService'
 import {
+  batchInsertDossierItems,
+  fetchMalzemeListesiBundle,
+  insertDossierItem
+} from '../../../../../services/dossier/malzemeListesiRepository'
+import {
   buildDossierDocumentStatuses,
   describeEditedFields,
   evaluateItemChangeImpact,
@@ -205,45 +210,11 @@ export function useMalzemeListesi(
     const currentTargetId = activeDosyaId
     setLoading(true)
     try {
-      const [resItems, resUnits, resLib, resSnapRows, resQuotes] = await Promise.all([
-        (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY COALESCE(sira_no, id) ASC, id ASC',
-          [currentTargetId]
-        ),
-        (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT ad FROM TANIM_OlcuBirimi WHERE aktif_mi = 1 ORDER BY ad ASC'
-        ),
-        (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Kalem WHERE aktif_mi = 1 ORDER BY kalem_adi ASC'
-        ),
-        (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT
-             s.sablon_kodu,
-             s.updated_at,
-             s.created_at,
-             t.ad AS sablon_adi,
-             t.dosya_adi AS sablon_dosya_adi
-           FROM DATA_TeminBelgeSnapshot s
-           LEFT JOIN TANIM_Sablon t ON s.sablon_id = t.id
-           WHERE s.dosya_id = ? AND (s.is_deleted = 0 OR s.is_deleted IS NULL)
-           ORDER BY s.updated_at DESC, s.id DESC`,
-          [currentTargetId]
-        ),
-        (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT COUNT(*) as cnt FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ? AND COALESCE(birim_fiyat, 0) > 0',
-          [currentTargetId]
-        )
-      ])
+      const { items: loadedItems, units: loadedUnits, libraryItems: loadedLib, snapRows, quoteCount } =
+        await fetchMalzemeListesiBundle(currentTargetId)
 
-      const rawSnapRows = resSnapRows?.success && Array.isArray(resSnapRows.data) ? resSnapRows.data : []
-      const builtDocs = buildDossierDocumentStatuses(rawSnapRows)
-      const snapCnt = rawSnapRows.length
-      const quoteCnt = Number(resQuotes?.data?.[0]?.cnt || 0)
+      const builtDocs = buildDossierDocumentStatuses(snapRows)
+      const snapCnt = snapRows.length
 
       // Yarış durumu koruması: Asenkron sorgu tamamlandığında dosya değiştiyse önceki dosyanın verisiyle state'i ezme
       if (activeDosyaIdRef.current !== currentTargetId) {
@@ -253,11 +224,11 @@ export function useMalzemeListesi(
       setHasSnapshots(snapCnt > 0)
       setSnapshotCount(snapCnt)
       setSnapshotDocuments(builtDocs)
-      setActiveQuoteCount(quoteCnt)
+      setActiveQuoteCount(quoteCount)
 
-      if (resItems.success) setItems(resItems.data || [])
-      if (resUnits.success) setUnits(resUnits.data || [])
-      if (resLib.success) setLibraryItems(resLib.data || [])
+      setItems(loadedItems)
+      setUnits(loadedUnits)
+      setLibraryItems(loadedLib)
     } catch (err) {
       console.error('Malzeme listesi yüklenirken hata:', err)
       if (activeDosyaIdRef.current === currentTargetId) {
@@ -349,51 +320,19 @@ export function useMalzemeListesi(
 
     try {
       const { autoAddItemsToLibrary } = useSettingsStore.getState()
-      const queries: { sql: string; params: any[] }[] = []
-
-      if (autoAddItemsToLibrary) {
-        const checkRes = await (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id FROM TANIM_Kalem WHERE kalem_adi = ? LIMIT 1',
-          [nameToUse]
-        )
-
-        if (checkRes.success && checkRes.data.length === 0) {
-          queries.push({
-            sql: `INSERT INTO TANIM_Kalem (kalem_adi, tipi, birim, kdv_orani, tasinir_kodu, okas_kodu, aktif_mi, barkod_id)
-             VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-            params: [
-              nameToUse,
-              tipi,
-              birim,
-              kdvOrani,
-              tasinirKodu || null,
-              okasKodu || null,
-              Date.now().toString()
-            ]
-          })
-        }
-      }
-
-      queries.push({
-        sql: `INSERT INTO DATA_TeminKalem 
-         (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        params: [
-          activeDosyaId,
-          tasinirKodu || null,
-          okasKodu || null,
-          nameToUse,
-          tipi,
-          birim,
-          miktar,
-          kdvOrani,
-          aciklama || null
-        ]
+      const ok = await insertDossierItem({
+        dosyaId: activeDosyaId,
+        kalemAdi: nameToUse,
+        tipi,
+        birim,
+        miktar,
+        kdvOrani,
+        tasinirKodu,
+        okasKodu,
+        aciklama,
+        autoAddToLibrary
       })
-
-      const res = await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
-      if (res?.success) {
+      if (ok) {
         setKalemAdi('')
         setSearchQuery('')
         setTasinirKodu('')
@@ -804,77 +743,14 @@ export function useMalzemeListesi(
 
     try {
       const { autoAddItemsToLibrary } = useSettingsStore.getState()
-      const names = Array.from(new Set(validRows.map((r) => r.kalem_adi.trim())))
-      const existingNames = new Set<string>()
-
-      if (autoAddItemsToLibrary && names.length > 0) {
-        const placeholders = names.map(() => '?').join(',')
-        const checkRes = await (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT kalem_adi FROM TANIM_Kalem WHERE kalem_adi IN (${placeholders})`,
-          names
-        )
-        if (checkRes?.success && Array.isArray(checkRes.data)) {
-          checkRes.data.forEach((row: any) => {
-            if (row.kalem_adi) existingNames.add(String(row.kalem_adi).toLowerCase())
-          })
-        }
-      }
-
-      const queries: { sql: string; params: any[] }[] = []
-
-      for (const row of validRows) {
-        const name = row.kalem_adi.trim()
-        const rowTipi = (row as any).tipi || commonData.tipi || 'Mal'
-        const rowTasinir = row.tasinir_kodu?.trim() || commonData.tasinir_kodu_prefix || null
-        const rowOkas = row.okas_kodu?.trim() || commonData.okas_kodu || null
-        const rowBirim = row.birim || commonData.birim || 'Adet'
-        const rowKdv = row.kdv_orani !== undefined ? row.kdv_orani : commonData.kdv_orani
-        const rowMiktar = row.miktar > 0 ? row.miktar : 1
-        const rowAciklama = row.aciklama?.trim() || null
-
-        // TANIM_Kalem kontrol ve ekleme (Denetim Masası ayarı açıksa atomik tranzaksiyon içinde)
-        if (autoAddItemsToLibrary && !existingNames.has(name.toLowerCase())) {
-          existingNames.add(name.toLowerCase())
-          queries.push({
-            sql: `INSERT INTO TANIM_Kalem (kalem_adi, tipi, birim, kdv_orani, tasinir_kodu, okas_kodu, aktif_mi, barkod_id)
-             VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-            params: [
-              name,
-              rowTipi,
-              rowBirim,
-              rowKdv,
-              rowTasinir,
-              rowOkas,
-              Date.now().toString() + Math.floor(Math.random() * 1000)
-            ]
-          })
-        }
-
-        // Aktif dosya varsa DATA_TeminKalem'e de ekle
-        if (activeDosyaId) {
-          queries.push({
-            sql: `INSERT INTO DATA_TeminKalem
-             (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            params: [
-              activeDosyaId,
-              rowTasinir,
-              rowOkas,
-              name,
-              rowTipi,
-              rowBirim,
-              rowMiktar,
-              rowKdv,
-              rowAciklama
-            ]
-          })
-        }
-      }
-
-      const txRes = await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
-      if (!txRes?.success) {
-        alert('Toplu ekleme sırasında veritabanı hatası oluştu: ' + (txRes?.error || 'Bilinmeyen hata'))
+      const ok = await batchInsertDossierItems(
+        validRows,
+        commonData,
+        activeDosyaId,
+        autoAddItemsToLibrary
+      )
+      if (!ok) {
+        alert('Toplu ekleme sırasında veritabanı hatası oluştu.')
         return false
       }
 

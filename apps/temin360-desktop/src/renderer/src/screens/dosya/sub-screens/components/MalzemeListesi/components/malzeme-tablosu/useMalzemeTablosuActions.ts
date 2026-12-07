@@ -15,6 +15,7 @@ import { useSettingsStore } from "../../../../../../../store/settingsStore";
 import { emitAppEvent } from "../../../../../../../utils/appEvents";
 import { seedDossierCommission } from "../../../../../../../services/commission/commissionSeedService";
 import { evaluateItemChangeImpact } from "../../utils/itemChangeGuard";
+import { duplicateDossierItems } from "../../../../../../../services/dossier/malzemeListesiRepository";
 import {
   useAlert,
   useConfirm,
@@ -113,28 +114,8 @@ export function useMalzemeTablosuActions({
     if (selectedItems.length === 0) return;
 
     try {
-      const queries = selectedItems.map((item: any) => ({
-        sql: `INSERT INTO DATA_TeminKalem
-          (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        params: [
-          activeDosyaId,
-          item.tasinir_kodu || null,
-          item.okas_kodu || null,
-          `${item.kalem_adi} (Kopya)`,
-          item.tipi || "Mal",
-          item.birim || "Adet",
-          Number(item.miktar) || 1,
-          Number(item.kdv_orani) ?? 20,
-          item.aciklama || null,
-        ],
-      }));
-
-      const res = await (window as any).electron.ipcRenderer.invoke(
-        "db:transaction",
-        queries,
-      );
-      if (res?.success) {
+      const ok = await duplicateDossierItems(activeDosyaId, selectedItems);
+      if (ok) {
         setSelectedIds(new Set());
         if (loadData) await loadData();
         emitAppEvent("items:changed", { dosyaId: activeDosyaId });
