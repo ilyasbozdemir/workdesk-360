@@ -28,8 +28,8 @@ export const KomisyonAtamaFooter: React.FC<KomisyonAtamaFooterProps> = ({
   onSave
 }) => {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-      <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+      <div className="flex items-center gap-1.5 flex-wrap">
         {activeTab === 'yaklasik_maliyet' ? (
           <>
             <button

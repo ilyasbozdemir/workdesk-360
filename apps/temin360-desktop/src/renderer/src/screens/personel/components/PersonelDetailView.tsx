@@ -105,40 +105,60 @@ export function PersonelDetailView({
         {/* Sol Kolon: Profil Özeti ve QR Kartı */}
         <div className="flex flex-col gap-6">
           {/* Profil Bilgisi Kartı */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm flex flex-col items-center text-center">
-            <div className="w-24 h-24 rounded-full overflow-hidden shrink-0 border-4 border-slate-100 dark:border-slate-800 shadow-md mb-4">
-              {viewingPersonel.avatar ? (
-                <img
-                  src={viewingPersonel.avatar}
-                  alt={viewingPersonel.ad_soyad}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-3xl uppercase">
-                  {viewingPersonel.ad_soyad.slice(0, 2)}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-3xl overflow-hidden shadow-sm">
+            <div className="h-16 bg-gradient-to-r from-blue-600/15 via-indigo-500/10 to-emerald-500/10 dark:from-blue-900/40 dark:via-indigo-900/20 dark:to-emerald-900/20" />
+            <div className="px-6 pb-6 -mt-10 flex flex-col items-center text-center">
+              <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 border-4 border-white dark:border-slate-900 shadow-md mb-3 bg-white dark:bg-slate-900">
+                {viewingPersonel.avatar ? (
+                  <img
+                    src={viewingPersonel.avatar}
+                    alt={viewingPersonel.ad_soyad}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-2xl uppercase">
+                    {viewingPersonel.ad_soyad.slice(0, 2)}
+                  </div>
+                )}
+              </div>
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
+                {viewingPersonel.ad_soyad}
+              </h2>
+
+              <div className="w-full mt-3 space-y-2 text-left">
+                <div className="px-3 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1 shrink-0">
+                    <Briefcase className="w-3 h-3" />
+                    Kadro / Unvan
+                  </span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                    {viewingPersonel.unvan || 'Belirtilmedi'}
+                  </span>
                 </div>
-              )}
+
+                <div className="px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/50 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1 shrink-0">
+                    <UserCheck className="w-3 h-3" />
+                    Kurum Görevi
+                  </span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                    {viewingPersonel.gorev || 'Belirtilmedi'}
+                  </span>
+                </div>
+
+                {viewingPersonel.birim && (
+                  <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1 shrink-0">
+                      <Building className="w-3 h-3" />
+                      Birim
+                    </span>
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
+                      {viewingPersonel.birim}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1 leading-snug">
-              {viewingPersonel.ad_soyad}
-            </h2>
-            <div className="flex flex-col items-center gap-1 mb-3">
-              <p className="text-sm font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5 justify-center">
-                <Briefcase className="w-4 h-4 shrink-0 text-blue-500" />
-                {viewingPersonel.unvan || 'Kadro Unvanı Yok'}
-              </p>
-              {viewingPersonel.gorev && (
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 font-semibold">
-                  Görev: {viewingPersonel.gorev}
-                </span>
-              )}
-            </div>
-            {viewingPersonel.birim && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-50 dark:bg-slate-950/40 text-xs font-semibold rounded-full border border-slate-150 dark:border-slate-850 text-slate-600 dark:text-slate-350">
-                <Building className="w-3.5 h-3.5" />
-                {viewingPersonel.birim}
-              </span>
-            )}
           </div>
 
           {/* QR Kartı */}

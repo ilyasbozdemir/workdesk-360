@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Contact, Edit, FileSpreadsheet, Layers, Plus, Search, Shield, Trash2, Users } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { DataViewMode, ViewToggle } from '../../../components/ui/ViewToggle'
@@ -31,8 +32,28 @@ export function PersonelListView({
   handleViewClick,
   handleDelete
 }: PersonelListViewProps): React.JSX.Element {
+  const queryClient = useQueryClient()
   const [isExportOpen, setIsExportOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  const handleImportPersonelRecords = async (rows: Record<string, string>[]) => {
+    const valid = rows.filter((r) => (r.ad_soyad || r['Ad Soyad'] || '').trim().length > 0)
+    if (valid.length === 0) return
+    const queries = valid.map((r) => ({
+      sql: `INSERT INTO TANIM_Personel (ad_soyad, unvan, gorev, birim, telefon, eposta, aktif_mi)
+            VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      params: [
+        (r.ad_soyad || r['Ad Soyad'] || '').trim(),
+        (r.unvan || r['Kadro Unvanı'] || r['Unvan'] || '').trim() || null,
+        (r.gorev || r['Görevi'] || r['Görev'] || '').trim() || null,
+        (r.birim || r['Birim'] || '').trim() || null,
+        (r.telefon || r['Telefon'] || '').trim() || null,
+        (r.eposta || r['E-Posta'] || '').trim() || null
+      ]
+    }))
+    await window.electron.ipcRenderer.invoke('db:transaction', queries)
+    await queryClient.invalidateQueries({ queryKey: ['personel'] })
+  }
 
   const filteredPersonel = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -76,8 +97,10 @@ export function PersonelListView({
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
         title="Personel Dışa Aktarım & Format Önizleme"
-        description={`${filteredPersonel.length} personeli vCard (.vcf), CSV, JSON veya OpenDocument (.ods) formatında önizleyip indirin.`}
+        description={`${filteredPersonel.length} personeli vCard (.vcf), CSV, JSON veya OpenDocument (.ods) formatında önizleyip indirin ya da dosyadan içe aktarın.`}
         config={exportConfig}
+        onImportRecords={handleImportPersonelRecords}
+        importLabel="Dosyadan Aç & Ekle (.vcf / .csv / .json)"
       />
       <div className="sticky top-0 z-20 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-2xs">
         <div className="min-w-0">
@@ -246,14 +269,14 @@ export function PersonelListView({
                         <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200 truncate">
                           {p.ad_soyad}
                         </h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {p.unvan || 'Unvan Belirtilmedi'}
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                          <span className="text-slate-400 font-semibold">Unvan:</span>{' '}
+                          {p.unvan || 'Belirtilmedi'}
                         </p>
-                        {p.gorev && (
-                          <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium truncate">
-                            Görev: {p.gorev}
-                          </p>
-                        )}
+                        <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium truncate">
+                          <span className="text-amber-600/80 font-semibold">Görev:</span>{' '}
+                          {p.gorev || 'Belirtilmedi'}
+                        </p>
                       </div>
                     </div>
 
@@ -288,8 +311,8 @@ export function PersonelListView({
                 <thead className="bg-slate-50 dark:bg-slate-900/50 text-xs uppercase font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className="px-4 py-3">Ad Soyad</th>
-                    <th className="px-4 py-3">Kadro Unvanı</th>
-                    <th className="px-4 py-3">Görevi</th>
+                    <th className="px-4 py-3">Kadro / Meslek Unvanı</th>
+                    <th className="px-4 py-3">Kurum Görevi</th>
                     <th className="px-4 py-3">Birim</th>
                     <th className="px-4 py-3">Telefon</th>
                     <th className="px-4 py-3 text-right">İşlemler</th>

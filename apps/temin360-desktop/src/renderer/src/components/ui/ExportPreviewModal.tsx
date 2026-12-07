@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Check,
   Code2,
@@ -7,7 +7,10 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  Table2
+  Plus,
+  Table2,
+  Upload,
+  X
 } from 'lucide-react'
 import { Modal } from './Modal'
 import { Button } from './Button'
@@ -30,6 +33,8 @@ interface ExportPreviewModalProps {
   title: string
   description: string
   config: ExportPreviewSourceConfig
+  onImportRecords?: (rows: Record<string, string>[]) => Promise<void> | void
+  importLabel?: string
 }
 
 const FORMAT_TABS: Array<{
@@ -69,12 +74,72 @@ const FORMAT_TABS: Array<{
   }
 ]
 
+function parseImportedFileText(fileName: string, text: string): Record<string, string>[] {
+  const lower = fileName.toLowerCase()
+  const cleanText = text.replace(/^\uFEFF/, '').trim()
+  if (!cleanText) return []
+
+  if (lower.endsWith('.json') || cleanText.startsWith('[') || cleanText.startsWith('{')) {
+    const parsed = JSON.parse(cleanText)
+    const arr = Array.isArray(parsed) ? parsed : [parsed]
+    return arr
+      .filter((r) => r && typeof r === 'object')
+      .map((r) => {
+        const out: Record<string, string> = {}
+        Object.entries(r).forEach(([k, v]) => {
+          out[k] = v == null ? '' : String(v)
+        })
+        return out
+      })
+  }
+
+  if (lower.endsWith('.vcf') || lower.endsWith('.vcard') || cleanText.includes('BEGIN:VCARD')) {
+    const cards = cleanText.split(/BEGIN:VCARD/i).slice(1)
+    return cards
+      .map((block) => {
+        const lines = block.split(/\r?\n/)
+        const rec: Record<string, string> = {}
+        for (const rawLine of lines) {
+          const idx = rawLine.indexOf(':')
+          if (idx === -1) continue
+          const key = rawLine.slice(0, idx).split(';')[0].trim().toUpperCase()
+          const val = rawLine.slice(idx + 1).trim()
+          if (!val) continue
+          if (key === 'FN') rec.ad_soyad = val
+          else if (key === 'TITLE') rec.unvan = val
+          else if (key === 'ROLE') rec.gorev = val
+          else if (key === 'ORG') rec.birim = val.replace(/;/g, ' ').trim()
+          else if (key === 'TEL') rec.telefon = val
+          else if (key === 'EMAIL') rec.eposta = val
+        }
+        return rec
+      })
+      .filter((r) => Boolean(r.ad_soyad))
+  }
+
+  // CSV fallback (; or ,)
+  const lines = cleanText.split(/\r?\n/).filter((l) => l.trim().length > 0)
+  if (lines.length < 2) return []
+  const sep = lines[0].includes(';') ? ';' : ','
+  const headers = lines[0].split(sep).map((h) => h.trim().replace(/^"|"$/g, ''))
+  return lines.slice(1).map((line) => {
+    const vals = line.split(sep).map((v) => v.trim().replace(/^"|"$/g, ''))
+    const row: Record<string, string> = {}
+    headers.forEach((h, i) => {
+      row[h] = vals[i] || ''
+    })
+    return row
+  })
+}
+
 export function ExportPreviewModal({
   isOpen,
   onClose,
   title,
   description,
-  config
+  config,
+  onImportRecords,
+  importLabel = 'Dosyadan Aç & Ekle'
 }: ExportPreviewModalProps): React.JSX.Element {
   const [selectedFormat, setSelectedFormat] = useState<ExportPreviewFormat>('vcard')
   const [previewText, setPreviewText] = useState<string>('')
@@ -87,6 +152,10 @@ export function ExportPreviewModal({
   const [isGenerating, setIsGenerating] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [importedRows, setImportedRows] = useState<Record<string, string>[] | null>(null)
+  const [importedFileName, setImportedFileName] = useState<string>('')
+  const [isImporting, setIsImporting] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const buildRequest = (fmt: ExportPreviewFormat) => {
     if (fmt === 'vcard') {
@@ -194,6 +263,40 @@ export function ExportPreviewModal({
     }
   }
 
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setPreviewError(null)
+    try {
+      const text = await file.text()
+      const parsed = parseImportedFileText(file.name, text)
+      if (parsed.length === 0) {
+        setPreviewError('Seçilen dosyada içe aktarılabilecek geçerli kayıt bulunamadı.')
+        setImportedRows(null)
+        return
+      }
+      setImportedFileName(file.name)
+      setImportedRows(parsed)
+    } catch (err: any) {
+      setPreviewError(err?.message || 'Dosya okunamadı.')
+    }
+  }
+
+  const handleConfirmImport = async () => {
+    if (!importedRows || !onImportRecords) return
+    setIsImporting(true)
+    try {
+      await onImportRecords(importedRows)
+      setImportedRows(null)
+      setImportedFileName('')
+    } catch (err: any) {
+      setPreviewError(err?.message || 'Kayıtlar içe aktarılırken hata oluştu.')
+    } finally {
+      setIsImporting(false)
+    }
+  }
+
   const activeMeta = FORMAT_TABS.find((t) => t.id === selectedFormat)!
 
   return (
@@ -261,7 +364,28 @@ export function ExportPreviewModal({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {onImportRecords && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".vcf,.vcard,.csv,.json"
+                  className="hidden"
+                  onChange={handleFileSelected}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-8 px-3 text-xs gap-1.5 rounded-lg border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 hover:bg-emerald-100 dark:bg-emerald-950/40"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{importLabel}</span>
+                </Button>
+              </>
+            )}
             {selectedFormat !== 'ods' && previewText && (
               <Button
                 type="button"
@@ -299,6 +423,59 @@ export function ExportPreviewModal({
         {previewError && (
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
             {previewError}
+          </div>
+        )}
+
+        {importedRows && importedRows.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                📂 {importedFileName} — {importedRows.length} kayıt bulundu
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isImporting}
+                  onClick={handleConfirmImport}
+                  className="h-7 px-3 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isImporting ? 'Ekleniyor...' : `Listeye Ekle (${importedRows.length})`}</span>
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setImportedRows(null)}
+                  className="p-1 text-slate-500 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="max-h-36 overflow-auto rounded-lg border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-slate-900">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-emerald-50/70 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300">
+                  <tr>
+                    {Object.keys(importedRows[0]).slice(0, 6).map((k) => (
+                      <th key={k} className="px-2.5 py-1.5 font-bold">
+                        {k}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {importedRows.slice(0, 20).map((r, i) => (
+                    <tr key={i}>
+                      {Object.keys(importedRows[0]).slice(0, 6).map((k) => (
+                        <td key={k} className="px-2.5 py-1 text-slate-700 dark:text-slate-300 truncate max-w-[180px]">
+                          {r[k] || '-'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 

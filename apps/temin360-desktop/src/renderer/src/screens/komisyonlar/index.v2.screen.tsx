@@ -162,47 +162,61 @@ export default function KomisyonlarV2Screen({
         </div>
       </div>
 
-      {/* SEKME 1: DOSYA KOMİSYONLARI (DOSYA BAZLI KADROLAR) */}
-      {activeTab === 'dosyalar' && (
-        <DosyaKomisyonlariTab
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          filterMode={filterMode}
-          onFilterModeChange={setFilterMode}
-          isDosyaLoading={isDosyaLoading}
-          isDosyaRefetching={isDosyaRefetching}
-          onRefresh={() => {
-            refetchDosyaList()
-            refetchTemplate()
-          }}
-          filteredDosyaList={filteredDosyaList}
-          totalFiles={totalFiles}
-          customFilesCount={customFilesCount}
-          templateFilesCount={templateFilesCount}
-          emptyFilesCount={emptyFilesCount}
-          onApplyTemplate={handleApplyTemplate}
-          onBulkApplyToAllDossiers={handleBulkApplyToAllDossiers}
-          isBulkApplying={isBulkApplying}
-          bulkFeedback={bulkFeedback}
-          activeDosyaId={activeDosyaId}
-          activeDosyaItem={activeDosyaItem}
-          showOnlyActive={showOnlyActive}
-          onToggleShowOnlyActive={setShowOnlyActive}
-          onOpenCopyModal={(item) => {
-            setCopyTargetDosya(item)
-            setSelectedSourceDosyaId(null)
-            setCopyFeedback(null)
-          }}
-          onOpenDetail={(item, tab) =>
-            setSelectedDosya({
-              id: item.id,
-              dosya_no: item.dosya_no,
-              is_tanimi: item.is_tanimi,
-              initialTab: tab
-            })
-          }
-        />
-      )}
+      {/* SEKME 1: DOSYA KOMİSYONLARI (AKTİF DOSYADA DOĞRUDAN DETAY & KADRO) */}
+      {activeTab === 'dosyalar' &&
+        (showOnlyActive && activeDosyaId && activeDosyaItem ? (
+          <DosyaKomisyonDetayView
+            isEmbedded
+            dosyaId={activeDosyaItem.id}
+            dosyaNo={activeDosyaItem.dosya_no}
+            isTanimi={activeDosyaItem.is_tanimi}
+            initialTab="kadro"
+            onBack={() => setShowOnlyActive(false)}
+            onRefreshList={() => {
+              refetchDosyaList()
+              refetchGlobalHistory()
+            }}
+          />
+        ) : (
+          <DosyaKomisyonlariTab
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            filterMode={filterMode}
+            onFilterModeChange={setFilterMode}
+            isDosyaLoading={isDosyaLoading}
+            isDosyaRefetching={isDosyaRefetching}
+            onRefresh={() => {
+              refetchDosyaList()
+              refetchTemplate()
+            }}
+            filteredDosyaList={filteredDosyaList}
+            totalFiles={totalFiles}
+            customFilesCount={customFilesCount}
+            templateFilesCount={templateFilesCount}
+            emptyFilesCount={emptyFilesCount}
+            onApplyTemplate={handleApplyTemplate}
+            onBulkApplyToAllDossiers={handleBulkApplyToAllDossiers}
+            isBulkApplying={isBulkApplying}
+            bulkFeedback={bulkFeedback}
+            activeDosyaId={activeDosyaId}
+            activeDosyaItem={activeDosyaItem}
+            showOnlyActive={showOnlyActive}
+            onToggleShowOnlyActive={setShowOnlyActive}
+            onOpenCopyModal={(item) => {
+              setCopyTargetDosya(item)
+              setSelectedSourceDosyaId(null)
+              setCopyFeedback(null)
+            }}
+            onOpenDetail={(item, tab) =>
+              setSelectedDosya({
+                id: item.id,
+                dosya_no: item.dosya_no,
+                is_tanimi: item.is_tanimi,
+                initialTab: tab
+              })
+            }
+          />
+        ))}
 
       {/* SEKME 2: KURUMSAL GENEL ŞABLON KADROSU */}
       {activeTab === 'sablonlar' && (

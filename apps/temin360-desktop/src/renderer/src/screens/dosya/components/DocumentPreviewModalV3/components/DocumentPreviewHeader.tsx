@@ -175,27 +175,16 @@ export function DocumentPreviewHeader({
               </span>
             )}
 
-            {/* Yönlendirme Modu Rozeti */}
-            {disableDocumentGuidance !== undefined &&
-              (!disableDocumentGuidance
-                ? (
-                  <span
-                    className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 shrink-0"
-                    title="Kılavuzlu Belge Çıkarma Modu (Aşama belgeleri sırayla çıkarılır)"
-                  >
-                    <Compass className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                    <span>Kılavuzlu Mod</span>
-                  </span>
-                )
-                : (
-                  <span
-                    className="hidden 2xl:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 shrink-0"
-                    title="Serbest Belge Çıkarma Modu"
-                  >
-                    <Sparkles className="w-3 h-3 text-slate-500" />
-                    <span>Serbest Mod</span>
-                  </span>
-                ))}
+            {/* Yönlendirme Modu Rozeti (Yalnızca Kılavuzlu Modda Göster) */}
+            {disableDocumentGuidance === false && (
+              <span
+                className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 shrink-0"
+                title="Kılavuzlu Belge Çıkarma Modu (Aşama belgeleri sırayla çıkarılır)"
+              >
+                <Compass className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                <span>Kılavuzlu</span>
+              </span>
+            )}
 
             {/* Kılavuzlu Modda Sıradaki Belge Butonu */}
             {!disableDocumentGuidance && nextTemplate && onSelectTemplate && (
@@ -208,15 +197,6 @@ export function DocumentPreviewHeader({
                 <span>Sıradaki Belge</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
-            )}
-
-            {docKey && (
-              <span
-                className="hidden 2xl:inline-flex text-[10px] font-mono font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 px-1.5 py-0.5 rounded-md shrink-0"
-                title={`Şablon ID: ${docKey}`}
-              >
-                {docKey}
-              </span>
             )}
 
             {isQueued && (
@@ -253,7 +233,7 @@ export function DocumentPreviewHeader({
               }`}
               title="Kurum İçi: Sayfa altında iletişim/adres alt bilgisi basılmaz"
             >
-              <span>🏢 Kurum İçi</span>
+              <span>Kurum İçi</span>
             </button>
             <button
               type="button"
@@ -265,7 +245,7 @@ export function DocumentPreviewHeader({
               }`}
               title="Kurum Dışı: Sayfa altında adres, web, e-posta, KEP alt bilgisi basılır"
             >
-              <span>🌐 Kurum Dışı</span>
+              <span>Kurum Dışı</span>
             </button>
           </div>
         )}
@@ -376,7 +356,7 @@ export function DocumentPreviewHeader({
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            className={`h-8 px-2 sm:px-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer border shrink-0 ${
+            className={`w-8 h-8 rounded-xl font-bold transition-all flex items-center justify-center text-xs cursor-pointer border shrink-0 ${
               sidebarOpen
                 ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800"
                 : "bg-white text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 hover:bg-slate-50"
@@ -386,9 +366,6 @@ export function DocumentPreviewHeader({
               : "Belge Ayarlarını Göster"}
           >
             <Sliders className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span className="hidden xl:inline">
-              {sidebarOpen ? "Ayarlar Açık" : "Ayarlar"}
-            </span>
           </button>
 
           <div className="w-px h-4 bg-slate-200 dark:bg-slate-800 mx-0.5 shrink-0 hidden sm:block" />
@@ -398,11 +375,10 @@ export function DocumentPreviewHeader({
             type="button"
             onClick={handleRefreshFromDb}
             disabled={isSaving}
-            className="w-8 h-8 2xl:w-auto 2xl:px-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer border bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-700 border-slate-200 hover:border-teal-300 dark:bg-slate-900 dark:hover:bg-teal-950/40 dark:text-slate-200 dark:hover:text-teal-300 dark:border-slate-800 dark:hover:border-teal-800 shadow-2xs group shrink-0"
-            title="Dosyadaki güncel kalemleri, teklifleri ve güncellenen komisyon kadrosunu senkronize eder (Smart Refresh)"
+            className="w-8 h-8 rounded-xl font-bold transition-all flex items-center justify-center text-xs cursor-pointer border bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-700 border-slate-200 hover:border-teal-300 dark:bg-slate-900 dark:hover:bg-teal-950/40 dark:text-slate-200 dark:hover:text-teal-300 dark:border-slate-800 dark:hover:border-teal-800 shadow-2xs group shrink-0"
+            title="Verileri Senkronize Et (Dosyadaki güncel kalemler, teklifler ve komisyon kadrosunu yeniler)"
           >
             <RefreshCw className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:rotate-180 transition-transform duration-500" />
-            <span className="hidden 2xl:inline">Verileri Senkronize Et</span>
           </button>
 
           <button
