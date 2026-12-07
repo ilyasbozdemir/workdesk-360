@@ -409,19 +409,27 @@ export async function upsertKalemBidPrice(params: {
   const cleanPrice = Number.isFinite(Number(birimFiyat)) && Number(birimFiyat) >= 0 ? Number(birimFiyat) : 0
 
   try {
-    // 1. Aynı (dosya, kalem, firma) için varsa eski/mükerrer kayıtları temizle ve tek güncel satır yaz
-    await executor.run(
-      `DELETE FROM DATA_TeminKalemTeklif
-       WHERE temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?`,
-      [dosyaId, kalemId, teminFirmaId]
-    )
-
-    await executor.run(
-      `INSERT INTO DATA_TeminKalemTeklif (
-         temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat, kdv_tutari, teklif_verildi_mi
-       ) VALUES (?, ?, ?, ?, ?, 0, ?)`,
-      [dosyaId, dosyaId, kalemId, teminFirmaId, cleanPrice, cleanPrice > 0 ? 1 : 0]
-    )
+    // 1. Aynı (dosya, kalem, firma) için varsa eski/mükerrer kayıtları atomik transaction içinde güncelle
+    const upsertQueries = [
+      {
+        sql: `DELETE FROM DATA_TeminKalemTeklif
+         WHERE temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?`,
+        params: [dosyaId, kalemId, teminFirmaId]
+      },
+      {
+        sql: `INSERT INTO DATA_TeminKalemTeklif (
+           temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat, kdv_tutari, teklif_verildi_mi
+         ) VALUES (?, ?, ?, ?, ?, 0, ?)`,
+        params: [dosyaId, dosyaId, kalemId, teminFirmaId, cleanPrice, cleanPrice > 0 ? 1 : 0]
+      }
+    ]
+    if (typeof executor.transaction === 'function') {
+      await executor.transaction(upsertQueries)
+    } else {
+      for (const q of upsertQueries) {
+        await executor.run(q.sql, q.params)
+      }
+    }
 
     // 2. Güncel tüm kalemleri ve teklifleri çekerek firma toplamını ve yaklaşık maliyeti hesapla
     const { firmaToplam, yaklasikMaliyet } = await syncDossierBidTotals({

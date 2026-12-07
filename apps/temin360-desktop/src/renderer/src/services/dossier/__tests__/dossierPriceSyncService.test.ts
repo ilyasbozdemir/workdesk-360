@@ -167,9 +167,17 @@ describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe
 
     expect(upsertRes.firmaToplam).toBe(8333)
     expect(mockInvoke).toHaveBeenCalledWith(
-      'db:run',
-      expect.stringContaining('DELETE FROM DATA_TeminKalemTeklif'),
-      [275, 501, 10]
+      'db:transaction',
+      expect.arrayContaining([
+        expect.objectContaining({
+          sql: expect.stringContaining('DELETE FROM DATA_TeminKalemTeklif'),
+          params: [275, 501, 10]
+        }),
+        expect.objectContaining({
+          sql: expect.stringContaining('INSERT INTO DATA_TeminKalemTeklif'),
+          params: [275, 275, 501, 10, 8333, 1]
+        })
+      ])
     )
 
     const canonical = await fetchCanonicalDossierPricing(275)

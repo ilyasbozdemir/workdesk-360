@@ -34,9 +34,9 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
   const [piyasaFiyatOnayDurumu, setPiyasaFiyatOnayDurumu] = useState<'taslak' | 'onaylandi'>('taslak')
   const [piyasaFiyatOnayTarihi, setPiyasaFiyatOnayTarihi] = useState<string | null>(null)
 
-  const loadData = useCallback(async (): Promise<void> => {
+  const loadData = useCallback(async (silent = false): Promise<void> => {
     if (!activeDosyaId) return
-    setLoading(true)
+    if (!silent) setLoading(true)
     try {
       const procurementClient = getProcurementClient()
       const [resInvited, resPool] = await Promise.all([
@@ -173,8 +173,9 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
     }
   }, [activeDosyaId, activeTabPath, loadData])
 
-  useAppEventListener(['items:changed', 'dossier:updated', 'workspace:refreshed'], () => {
-    loadData()
+  useAppEventListener(['items:changed', 'dossier:updated', 'workspace:refreshed'], (payload: any) => {
+    if (payload?.dosyaId && activeDosyaId && payload.dosyaId !== activeDosyaId) return
+    loadData(true)
   })
 
   const handleBulkAddFirms = async (): Promise<void> => {
@@ -306,7 +307,6 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
 
       documentPreloadService.invalidateCache(activeDosyaId)
       emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
-      emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
     } catch (err) {
       console.error('Error saving bid:', err)
     }
@@ -340,7 +340,6 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
       }
       documentPreloadService.invalidateCache(activeDosyaId)
       emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
-      emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
     } catch (err) {
       console.error('Error clearing bids:', err)
     }
