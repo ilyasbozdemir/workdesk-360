@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { emitAppEvent, useAppEventListener } from '../../../../../utils/appEvents'
 import { useSettingsStore } from '../../../../../store/settingsStore'
+import { recalculateDossierTotals } from '../../../../../services/dossier/dossierPriceSyncService'
 import {
   buildDossierDocumentStatuses,
   describeEditedFields,
@@ -518,6 +519,7 @@ export function useMalzemeListesi(
       )
       if (res.success) {
         setEditingId(null)
+        await recalculateDossierTotals({ dosyaId: activeDosyaId })
         notifyAfterImpactedChange('Kalem Düzenleme', impact)
         await loadData()
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
@@ -704,6 +706,7 @@ export function useMalzemeListesi(
       }))
       const res = await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
       if (res?.success) {
+        await recalculateDossierTotals({ dosyaId: activeDosyaId })
         notifyAfterImpactedChange('Hızlı Tablo Düzenleme', impact)
         await loadData()
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })

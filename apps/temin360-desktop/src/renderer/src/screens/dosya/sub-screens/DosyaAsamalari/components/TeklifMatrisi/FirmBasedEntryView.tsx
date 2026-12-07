@@ -16,11 +16,28 @@ export function FirmBasedEntryView({
   const inputRefs = useRef<Map<number, HTMLInputElement>>(new Map())
 
   const focusInput = (kIdx: number) => {
-    const el = inputRefs.current.get(kIdx)
+    if (items.length === 0) return
+    const safeIdx = Math.max(0, Math.min(items.length - 1, kIdx))
+    const el = inputRefs.current.get(safeIdx)
     if (el) {
       el.focus()
-      el.select()
+      requestAnimationFrame(() => {
+        if (document.activeElement === el) {
+          el.select()
+        }
+      })
     }
+  }
+
+  const getFirmCalculatedTotal = (firmId: number, fallbackTotal?: number): number => {
+    let sum = 0
+    let hasBid = false
+    for (const kalem of items) {
+      const unitPrice = bids[`${kalem.id}_${firmId}`] || 0
+      if (unitPrice > 0) hasBid = true
+      sum += unitPrice * (Number(kalem.miktar) || 0)
+    }
+    return hasBid ? Math.round(sum * 100) / 100 : Number(fallbackTotal) || 0
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, kIdx: number) => {
@@ -29,15 +46,13 @@ export function FirmBasedEntryView({
     const totalItems = items.length
 
     // 1. Alt + Yön Tuşları: Firmalar ve Kalemler arasında hızlı geçiş
-    //    Alt + ArrowRight: Bir sonraki firmaya geç
-    //    Alt + ArrowLeft: Bir önceki firmaya geç
-    //    Alt + ArrowDown / ArrowUp: Kalemler arasında gezin
     if (e.altKey) {
       if (e.key === 'ArrowRight') {
         e.preventDefault()
         if (totalFirms > 0 && currentFirmIndex !== -1) {
           const nextFirm = invitedFirms[(currentFirmIndex + 1) % totalFirms]
           setSelectedFirmId(nextFirm.id)
+          requestAnimationFrame(() => focusInput(kIdx))
         }
         return
       }
@@ -46,40 +61,69 @@ export function FirmBasedEntryView({
         if (totalFirms > 0 && currentFirmIndex !== -1) {
           const prevFirm = invitedFirms[(currentFirmIndex - 1 + totalFirms) % totalFirms]
           setSelectedFirmId(prevFirm.id)
+          requestAnimationFrame(() => focusInput(kIdx))
         }
         return
       }
       if (e.key === 'ArrowDown') {
         e.preventDefault()
-        const nextK = (kIdx + 1) % totalItems
-        focusInput(nextK)
+        if (totalItems > 0) focusInput((kIdx + 1) % totalItems)
         return
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault()
-        const prevK = (kIdx - 1 + totalItems) % totalItems
-        focusInput(prevK)
+        if (totalItems > 0) focusInput((kIdx - 1 + totalItems) % totalItems)
         return
       }
     }
 
-    // 2. Enter / Shift+Enter veya ArrowDown / ArrowUp: Kalemler arası gezinme
-    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+    // 2. Tab / Shift+Tab: Ekrandaki malzeme listesi sırasına göre sonraki/önceki fiyat alanına geç
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      if (e.shiftKey) {
+        if (kIdx > 0) {
+          focusInput(kIdx - 1)
+        } else if (totalItems > 0) {
+          focusInput(totalItems - 1)
+        }
+      } else {
+        if (kIdx < totalItems - 1) {
+          focusInput(kIdx + 1)
+        } else if (totalItems > 0) {
+          focusInput(0)
+        }
+      }
+      return
+    }
+
+    // 3. Enter / Shift+Enter veya ArrowDown / ArrowUp: Ekrandan çıkmadan kalemler arası gezinme
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (e.shiftKey) {
+        if (kIdx > 0) {
+          focusInput(kIdx - 1)
+        }
+      } else if (kIdx < totalItems - 1) {
+        focusInput(kIdx + 1)
+      } else if (currentFirmIndex !== -1 && currentFirmIndex < totalFirms - 1) {
+        const nextFirm = invitedFirms[currentFirmIndex + 1]
+        setSelectedFirmId(nextFirm.id)
+        requestAnimationFrame(() => focusInput(0))
+      }
+      return
+    }
+
+    if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (kIdx < totalItems - 1) {
         focusInput(kIdx + 1)
-      } else if (e.key === 'Enter' && currentFirmIndex < totalFirms - 1) {
-        // Son kalemde Enter basıldığında sonraki firmaya geçip ilk kaleme odaklan
-        const nextFirm = invitedFirms[currentFirmIndex + 1]
-        setSelectedFirmId(nextFirm.id)
-        setTimeout(() => focusInput(0), 50)
       }
       return
     }
 
     if (e.key === 'ArrowUp') {
+      e.preventDefault()
       if (kIdx > 0) {
-        e.preventDefault()
         focusInput(kIdx - 1)
       }
     }
@@ -110,12 +154,10 @@ export function FirmBasedEntryView({
               </span>
               <span className="text-[10px] font-mono opacity-90">
                 (
-                {f.teklif_toplami
-                  ? f.teklif_toplami.toLocaleString('tr-TR', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2
-                    })
-                  : '0,00'}{' '}
+                {getFirmCalculatedTotal(f.id, f.teklif_toplami).toLocaleString('tr-TR', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2
+                })}{' '}
                 ₺)
               </span>
             </div>
@@ -155,20 +197,32 @@ export function FirmBasedEntryView({
                   </span>
                 )}
 
-                <div className="relative flex items-center w-36">
-                  <span className="absolute left-2.5 text-[10px] font-bold text-slate-400 select-none">
-                    ₺
-                  </span>
-                  <BidPriceInput
-                    inputRef={(el) => {
-                      if (el) inputRefs.current.set(kIdx, el)
-                      else inputRefs.current.delete(kIdx)
-                    }}
-                    initialValue={val}
-                    onChange={(newVal) => handlePriceChange(kalem.id, selectedFirmId, newVal)}
-                    onKeyDown={(e) => handleKeyDown(e, kIdx)}
-                    isLowest={isLowest}
-                  />
+                <div className="flex flex-col items-end gap-1">
+                  <div className="relative flex items-center w-36">
+                    <span className="absolute left-2.5 text-[10px] font-bold text-slate-400 select-none">
+                      ₺
+                    </span>
+                    <BidPriceInput
+                      inputRef={(el) => {
+                        if (el) inputRefs.current.set(kIdx, el)
+                        else inputRefs.current.delete(kIdx)
+                      }}
+                      initialValue={val}
+                      onChange={(newVal) => handlePriceChange(kalem.id, selectedFirmId, newVal)}
+                      onKeyDown={(e) => handleKeyDown(e, kIdx)}
+                      isLowest={isLowest}
+                    />
+                  </div>
+                  {val > 0 && (
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                      Toplam:{' '}
+                      {(val * (Number(kalem.miktar) || 0)).toLocaleString('tr-TR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                      })}{' '}
+                      ₺
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -188,12 +242,13 @@ export function FirmBasedEntryView({
             </p>
           </div>
           <span className="text-lg font-mono font-black text-blue-600 dark:text-blue-450">
-            {selectedFirm.teklif_toplami
-              ? selectedFirm.teklif_toplami.toLocaleString('tr-TR', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2
-                })
-              : '0,00'}{' '}
+            {getFirmCalculatedTotal(selectedFirm.id, selectedFirm.teklif_toplami).toLocaleString(
+              'tr-TR',
+              {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              }
+            )}{' '}
             ₺
           </span>
         </div>

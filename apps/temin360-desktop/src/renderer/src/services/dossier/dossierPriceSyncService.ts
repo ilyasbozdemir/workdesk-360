@@ -187,6 +187,157 @@ export function isDogrudanTeminDosyasi(dosya: any): boolean {
 }
 
 /**
+ * Dosyadaki tüm kalemler ve birim fiyat teklifleri üzerinden firma teklif toplamlarını
+ * ve dosyanın yaklaşık maliyetini yeniden hesaplayıp veritabanına yazar.
+ */
+async function syncDossierBidTotals(params: {
+  dosyaId: number
+  executor: SqlExecutor
+  onlyFirmaId?: number
+  overrideBid?: { kalemId: number; teminFirmaId: number; birimFiyat: number }
+}): Promise<{ firmaToplam: number; yaklasikMaliyet: number }> {
+  const { dosyaId, executor, onlyFirmaId, overrideBid } = params
+
+  const [itemsRes, bidsRes, firmsRes, dosyaRes] = await Promise.all([
+    executor.query(
+      'SELECT id, miktar FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY id ASC',
+      [dosyaId]
+    ),
+    executor.query(
+      'SELECT id, temin_kalem_id, temin_firma_id, birim_fiyat FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ? ORDER BY id ASC',
+      [dosyaId]
+    ),
+    executor.query(
+      'SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND COALESCE(aktif_mi, 1) != 0 ORDER BY id ASC',
+      [dosyaId]
+    ),
+    executor.query(
+      'SELECT hesaplama_esasi, yaklasik_maliyet_hesaplamasi FROM DATA_TeminDosyasi WHERE id = ?',
+      [dosyaId]
+    )
+  ])
+
+  const items = itemsRes.success && Array.isArray(itemsRes.data) ? itemsRes.data : []
+  const rawBids = bidsRes.success && Array.isArray(bidsRes.data) ? bidsRes.data : []
+  const firms = firmsRes.success && Array.isArray(firmsRes.data) ? firmsRes.data : []
+  const hesaplamaEsasi = normalizeHesaplamaEsasi(
+    dosyaRes.success && dosyaRes.data?.[0]
+      ? dosyaRes.data[0].hesaplama_esasi || dosyaRes.data[0].yaklasik_maliyet_hesaplamasi
+      : null
+  )
+
+  const latestBids = new Map<string, number>()
+  for (const b of rawBids) {
+    latestBids.set(`${b.temin_kalem_id}_${b.temin_firma_id}`, Number(b.birim_fiyat) || 0)
+  }
+  if (overrideBid) {
+    latestBids.set(`${overrideBid.kalemId}_${overrideBid.teminFirmaId}`, overrideBid.birimFiyat)
+  }
+
+  let targetFirmaToplam = 0
+  let lowestFirmaTotal: number | null = null
+
+  for (const f of firms) {
+    let fTotalDec = new Decimal(0)
+    let hasPositiveBid = false
+    for (const item of items) {
+      const p = latestBids.get(`${item.id}_${f.id}`) || 0
+      if (p > 0) hasPositiveBid = true
+      const m = new Decimal(Number(item.miktar) || 0)
+      fTotalDec = fTotalDec.plus(m.times(p))
+    }
+    const fTot = fTotalDec.toDecimalPlaces(2).toNumber()
+
+    if (onlyFirmaId === undefined || f.id === onlyFirmaId) {
+      if (f.id === onlyFirmaId) {
+        targetFirmaToplam = fTot
+      }
+      await executor.run(
+        `UPDATE DATA_TeminFirma
+         SET teklif_toplami = ?,
+             teklif_verdi_mi = ?,
+             teklif_durumu = ?
+         WHERE id = ?`,
+        [
+          fTot,
+          fTot > 0 ? 1 : 0,
+          fTot > 0 ? 'Teklif Verildi' : 'Davet Edildi',
+          f.id
+        ]
+      )
+    }
+
+    if (hasPositiveBid && fTot > 0) {
+      if (lowestFirmaTotal === null || fTot < lowestFirmaTotal) {
+        lowestFirmaTotal = fTot
+      }
+    }
+  }
+
+  const isLowestBasis =
+    hesaplamaEsasi.toLowerCase().includes('en düşük') ||
+    hesaplamaEsasi.toLowerCase().includes('en dusuk')
+
+  let yaklasikMaliyet = 0
+  if (isLowestBasis && lowestFirmaTotal !== null && lowestFirmaTotal > 0) {
+    yaklasikMaliyet = lowestFirmaTotal
+  } else {
+    let ymTotalDec = new Decimal(0)
+    for (const item of items) {
+      let unitCost = 0
+      if (isLowestBasis) {
+        let minP = Infinity
+        for (const f of firms) {
+          const val = latestBids.get(`${item.id}_${f.id}`) || 0
+          if (val > 0 && val < minP) minP = val
+        }
+        unitCost = minP === Infinity ? 0 : minP
+      } else {
+        let sumDec = new Decimal(0)
+        let cnt = 0
+        for (const f of firms) {
+          const val = latestBids.get(`${item.id}_${f.id}`) || 0
+          if (val > 0) {
+            sumDec = sumDec.plus(val)
+            cnt++
+          }
+        }
+        unitCost = cnt > 0 ? sumDec.div(cnt).toDecimalPlaces(2).toNumber() : 0
+      }
+      const m = new Decimal(Number(item.miktar) || 0)
+      ymTotalDec = ymTotalDec.plus(m.times(unitCost))
+    }
+    yaklasikMaliyet = ymTotalDec.toDecimalPlaces(2).toNumber()
+  }
+
+  if (yaklasikMaliyet > 0 || onlyFirmaId === undefined) {
+    await executor.run(
+      'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = ? WHERE id = ?',
+      [yaklasikMaliyet, dosyaId]
+    )
+  }
+
+  return { firmaToplam: targetFirmaToplam, yaklasikMaliyet }
+}
+
+/**
+ * Malzeme miktarı veya kalem listesi değiştiğinde mevcut birim teklifler üzerinden
+ * tüm firmaların teklif toplamlarını ve yaklaşık maliyeti otomatik yeniden hesaplar.
+ */
+export async function recalculateDossierTotals(params: {
+  dosyaId: number
+  executor?: SqlExecutor
+}): Promise<{ success: boolean; yaklasikMaliyet: number; error?: string }> {
+  const { dosyaId, executor = getDefaultExecutor() } = params
+  try {
+    const { yaklasikMaliyet } = await syncDossierBidTotals({ dosyaId, executor })
+    return { success: true, yaklasikMaliyet }
+  } catch (err: any) {
+    return { success: false, yaklasikMaliyet: 0, error: err?.message || String(err) }
+  }
+}
+
+/**
  * Fiyat araştırmasında girilen birim teklif fiyatını tekil ve atomik olarak kaydeder.
  * DATA_TeminKalemTeklif tablosunda (temin_kalem_id, temin_firma_id) çifti için mükerrer satır oluşmasını engeller,
  * firmanın teklif toplamını ve dosyanın yaklaşık maliyetini senkronize günceller.
@@ -222,125 +373,12 @@ export async function upsertKalemBidPrice(params: {
     )
 
     // 2. Güncel tüm kalemleri ve teklifleri çekerek firma toplamını ve yaklaşık maliyeti hesapla
-    const [itemsRes, bidsRes, firmsRes, dosyaRes] = await Promise.all([
-      executor.query(
-        'SELECT id, miktar FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY id ASC',
-        [dosyaId]
-      ),
-      executor.query(
-        'SELECT id, temin_kalem_id, temin_firma_id, birim_fiyat FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ? ORDER BY id ASC',
-        [dosyaId]
-      ),
-      executor.query(
-        'SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND COALESCE(aktif_mi, 1) != 0 ORDER BY id ASC',
-        [dosyaId]
-      ),
-      executor.query(
-        'SELECT hesaplama_esasi FROM DATA_TeminDosyasi WHERE id = ?',
-        [dosyaId]
-      )
-    ])
-
-    const items = itemsRes.success && Array.isArray(itemsRes.data) ? itemsRes.data : []
-    const rawBids = bidsRes.success && Array.isArray(bidsRes.data) ? bidsRes.data : []
-    const firms = firmsRes.success && Array.isArray(firmsRes.data) ? firmsRes.data : []
-    const hesaplamaEsasi = normalizeHesaplamaEsasi(
-      dosyaRes.success && dosyaRes.data?.[0]
-        ? dosyaRes.data[0].hesaplama_esasi || dosyaRes.data[0].yaklasik_maliyet_hesaplamasi
-        : null
-    )
-
-    // Son kaydı esas alan teklif haritası
-    const latestBids = new Map<string, number>()
-    for (const b of rawBids) {
-      latestBids.set(`${b.temin_kalem_id}_${b.temin_firma_id}`, Number(b.birim_fiyat) || 0)
-    }
-    latestBids.set(`${kalemId}_${teminFirmaId}`, cleanPrice)
-
-    // İlgili firmanın toplam teklifini hesapla
-    let firmaTotalDec = new Decimal(0)
-    for (const item of items) {
-      const p = latestBids.get(`${item.id}_${teminFirmaId}`) || 0
-      const m = new Decimal(Number(item.miktar) || 0)
-      firmaTotalDec = firmaTotalDec.plus(m.times(p))
-    }
-    const firmaToplam = firmaTotalDec.toDecimalPlaces(2).toNumber()
-
-    await executor.run(
-      `UPDATE DATA_TeminFirma
-       SET teklif_toplami = ?,
-           teklif_verdi_mi = ?,
-           teklif_durumu = ?
-       WHERE id = ?`,
-      [
-        firmaToplam,
-        firmaToplam > 0 ? 1 : 0,
-        firmaToplam > 0 ? 'Teklif Verildi' : 'Davet Edildi',
-        teminFirmaId
-      ]
-    )
-
-    // Yaklaşık maliyeti hesapla
-    const isLowestBasis =
-      hesaplamaEsasi.toLowerCase().includes('en düşük') ||
-      hesaplamaEsasi.toLowerCase().includes('en dusuk')
-
-    // Tüm firmaların güncel teklif toplamlarını hesapla ve en düşük firma toplamını belirle
-    let lowestFirmaTotal: number | null = null
-    for (const f of firms) {
-      let fTotalDec = new Decimal(0)
-      let hasPositiveBid = false
-      for (const item of items) {
-        const p = latestBids.get(`${item.id}_${f.id}`) || 0
-        if (p > 0) hasPositiveBid = true
-        const m = new Decimal(Number(item.miktar) || 0)
-        fTotalDec = fTotalDec.plus(m.times(p))
-      }
-      const fTot = fTotalDec.toDecimalPlaces(2).toNumber()
-      if (hasPositiveBid && fTot > 0) {
-        if (lowestFirmaTotal === null || fTot < lowestFirmaTotal) {
-          lowestFirmaTotal = fTot
-        }
-      }
-    }
-
-    let yaklasikMaliyet = 0
-    if (isLowestBasis && lowestFirmaTotal !== null && lowestFirmaTotal > 0) {
-      yaklasikMaliyet = lowestFirmaTotal
-    } else {
-      let ymTotalDec = new Decimal(0)
-      for (const item of items) {
-        let unitCost = 0
-        if (isLowestBasis) {
-          let minP = Infinity
-          for (const f of firms) {
-            const val = latestBids.get(`${item.id}_${f.id}`) || 0
-            if (val > 0 && val < minP) minP = val
-          }
-          unitCost = minP === Infinity ? 0 : minP
-        } else {
-          let sumDec = new Decimal(0)
-          let cnt = 0
-          for (const f of firms) {
-            const val = latestBids.get(`${item.id}_${f.id}`) || 0
-            if (val > 0) {
-              sumDec = sumDec.plus(val)
-              cnt++
-            }
-          }
-          unitCost = cnt > 0 ? sumDec.div(cnt).toDecimalPlaces(2).toNumber() : 0
-        }
-        const m = new Decimal(Number(item.miktar) || 0)
-        ymTotalDec = ymTotalDec.plus(m.times(unitCost))
-      }
-      yaklasikMaliyet = ymTotalDec.toDecimalPlaces(2).toNumber()
-    }
-    if (yaklasikMaliyet > 0) {
-      await executor.run(
-        'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = ? WHERE id = ?',
-        [yaklasikMaliyet, dosyaId]
-      )
-    }
+    const { firmaToplam, yaklasikMaliyet } = await syncDossierBidTotals({
+      dosyaId,
+      executor,
+      onlyFirmaId: teminFirmaId,
+      overrideBid: { kalemId, teminFirmaId, birimFiyat: cleanPrice }
+    })
 
     return {
       success: true,
