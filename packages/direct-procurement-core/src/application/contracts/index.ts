@@ -13,3 +13,10 @@ export type {
     CreateAndInviteFirmResult,
     RemoveDossierFirmResult,
 } from "./IDossierFirmRepository";
+export type {
+    IDossierItemRepository,
+    DossierItemBundle,
+    InsertDossierItemInput,
+    BatchInsertDossierRow,
+    BatchInsertCommonData,
+} from "./IDossierItemRepository";

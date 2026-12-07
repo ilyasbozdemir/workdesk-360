@@ -4,6 +4,7 @@ export { ApprovalService } from "./ApprovalService";
 export { RequirementService } from "./RequirementService";
 export { PriceResearchService } from "./PriceResearchService";
 export { DossierFirmService } from "./DossierFirmService";
+export { DossierItemService } from "./DossierItemService";
 export { DocumentService } from "./DocumentService";
 export { PrinterService } from "./PrinterService";
 export { CompliancePolicyService } from "./CompliancePolicyService";

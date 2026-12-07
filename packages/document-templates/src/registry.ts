@@ -576,7 +576,7 @@ export const templateRegistry = {
   dogrudan_temin_onay_belgesi: {
     id: "dogrudan-temin-onay-belgesi",
     name: "DogrudanTeminOnayBelgesi",
-    title: "Harcama Talimatı",
+    title: "Doğrudan Temin Onay Belgesi",
     category: "3-siparis-ve-sozlesme",
     categoryLabel: "Sipariş & Sözleşme",
     description: "Karara bağlanan alımın yetkili makam onay belgesi",
