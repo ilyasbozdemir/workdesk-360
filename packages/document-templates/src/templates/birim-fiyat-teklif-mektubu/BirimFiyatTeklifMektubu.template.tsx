@@ -68,7 +68,11 @@ export function BirimFiyatTeklifMektubu({
       >
         <EditableField
           name="hitap"
-          value={data.hitap}
+          value={
+            data.hitap?.trim()
+              ? data.hitap
+              : data.selectedFirma?.unvan?.trim() || "İLGİLİ FİRMALARA"
+          }
           placeholder="İLGİLİ FİRMALARA"
         />
       </div>

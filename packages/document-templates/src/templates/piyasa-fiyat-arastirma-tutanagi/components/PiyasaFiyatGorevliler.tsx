@@ -95,24 +95,9 @@ export const PiyasaFiyatGorevliler: React.FC<PiyasaFiyatGorevlilerProps> = ({
                 <EditableField
                   name={`komisyon.${idx}.unvan`}
                   value={resolvedMemberUnvan}
-                  placeholder="Unvanı"
+                  placeholder={isEditing ? "Unvanı" : ""}
                 />
               </span>
-              {(uye.gorevi || uye.gorev) && (
-                <div
-                  style={{
-                    fontSize: "8pt",
-                    color: "#475569",
-                    marginTop: "2px",
-                  }}
-                >
-                  <EditableField
-                    name={`komisyon.${idx}.gorevi`}
-                    value={uye.gorevi || uye.gorev || ""}
-                    placeholder="Görevi"
-                  />
-                </div>
-              )}
             </div>
           );
         })}
