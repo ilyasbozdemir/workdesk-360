@@ -43,7 +43,11 @@ export function SorumlularVeSurecTarihleriSection(props: YeniDosyaTabProps): Rea
     if (!personeller || personeller.length === 0) return
 
     const selectedBirim = birimler.find((b) => b.id === formData.birim_id) || birimler[0] || null
-    const defaults = resolveDefaultPersonnel(personeller, selectedBirim, roller)
+    const { onay_personel_id: _omittedOnay, ...defaults } = resolveDefaultPersonnel(
+      personeller,
+      selectedBirim,
+      roller
+    )
 
     setFormData((prev) => ({
       ...prev,
@@ -135,25 +139,7 @@ export function SorumlularVeSurecTarihleriSection(props: YeniDosyaTabProps): Rea
           placeholder="Talep Eden Seçin..."
         />
 
-        {/* HARCAMA YETKİLİSİ (ONAYLAYAN) */}
-        <PersonnelSelectField
-          label="Harcama Yetkilisi (Onaylayan)"
-          selectedPersonelId={formData.onay_personel_id}
-          onSelect={(id) => handleSelectField('onay_personel_id', id)}
-          isOpen={showPersonelSearch === 'onay'}
-          onToggleOpen={() =>
-            setShowPersonelSearch?.(showPersonelSearch === 'onay' ? null : 'onay')
-          }
-          onClose={() => setShowPersonelSearch?.(null)}
-          searchQuery={personelSearchQuery}
-          onSearchChange={(q) => setPersonelSearchQuery?.(q)}
-          personeller={personeller}
-          filteredPersoneller={filteredPersoneller}
-          placeholder="Harcama Yetkilisi Seçin..."
-          badgeText="★ Onay Yetkilisi"
-          badgeClass="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
-          isHarcamaYetkilisiField
-        />
+        {/* HARCAMA YETKİLİSİ (ONAYLAYAN): Komisyon kadrosundan çözümlenir, dosya formundan kaldırıldı */}
 
         {/* GERÇEKLEŞTİRME GÖREVLİSİ (SUNAN) */}
         <PersonnelSelectField
