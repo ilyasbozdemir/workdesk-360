@@ -1,8 +1,9 @@
-import React from 'react'
-import { Contact, Edit, FileSpreadsheet, Plus, Shield, Trash2, Users } from 'lucide-react'
+import React, { useMemo, useState } from 'react'
+import { Contact, Edit, FileSpreadsheet, Layers, Plus, Shield, Trash2, Users } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { DataViewMode, ViewToggle } from '../../../components/ui/ViewToggle'
 import { ExcelActions } from '../../../components/ui/ExcelActions'
+import { ExportPreviewModal } from '../../../components/ui/ExportPreviewModal'
 import { exportService } from '../../../services/export/exportPlatform'
 import { personelOdsMapper, personelVCardMapper } from '../../../services/export/mappers/TeminExportMappers'
 import { Personel, Rol } from '../personel.hooks'
@@ -30,6 +31,26 @@ export function PersonelListView({
   handleViewClick,
   handleDelete
 }: PersonelListViewProps): React.JSX.Element {
+  const [isExportOpen, setIsExportOpen] = useState(false)
+
+  const exportConfig = useMemo(
+    () => ({
+      fileNameBase: 'personel-listesi',
+      sourceModule: 'temin360.personel',
+      vcardData: personelList.map((p) => personelVCardMapper.map(p)),
+      tabularRows: personelList.map((p) => ({
+        ad_soyad: p.ad_soyad,
+        unvan: p.unvan || '',
+        gorev: p.gorev || '',
+        birim: p.birim || '',
+        telefon: p.telefon || '',
+        eposta: p.eposta || ''
+      })),
+      odsSheet: personelOdsMapper.map(personelList) as any
+    }),
+    [personelList]
+  )
+
   return (
     <div
       className={
@@ -38,7 +59,14 @@ export function PersonelListView({
           : 'p-8 max-w-[1600px] mx-auto flex flex-col gap-6 w-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full'
       }
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <ExportPreviewModal
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        title="Personel Dışa Aktarım & Format Önizleme"
+        description={`${personelList.length} personeli vCard (.vcf), CSV, JSON veya OpenDocument (.ods) formatında önizleyip indirin.`}
+        config={exportConfig}
+      />
+      <div className="sticky top-0 z-20 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 pt-2 -mt-2">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-855 dark:text-slate-100">
             <Users className="w-8 h-8 text-blue-600" />
@@ -50,6 +78,15 @@ export function PersonelListView({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={() => setIsExportOpen(true)}
+            className="gap-1.5 border-slate-300 dark:border-slate-700 text-xs px-3 py-2 cursor-pointer"
+            title="Personelleri vCard, CSV, JSON veya ODS formatlarında önizleyip dışa aktar"
+          >
+            <Layers className="w-4 h-4 text-blue-600" />
+            <span className="hidden lg:inline">Format Önizleme</span>
+          </Button>
           <Button
             variant="outline"
             onClick={async () => {

@@ -32,6 +32,7 @@ import { FirmaGrid } from "./components/FirmaGrid";
 import { FirmaList } from "./components/FirmaList";
 import { FirmaModal } from "./components/FirmaModal";
 import { FirmaEslestirmeModal } from "./components/FirmaEslestirmeModal";
+import { FirmaExportViewModal } from "./components/FirmaExportViewModal";
 import { ExcelActions } from "../../components/ui/ExcelActions";
 import { exportService } from "../../services/export/exportPlatform";
 import { firmaOdsMapper, firmVCardMapper } from "../../services/export/mappers/TeminExportMappers";
@@ -80,6 +81,7 @@ export default function FirmalarScreen(): React.JSX.Element {
   const [showExtraFields, setShowExtraFields] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEslestirmeModalOpen, setIsEslestirmeModalOpen] = useState(false);
+  const [isExportViewOpen, setIsExportViewOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dataViewMode, setDataViewMode] = useState<DataViewMode>("grid");
   const [viewingFirma, setViewingFirma] = useState<any | null>(null);
@@ -308,7 +310,7 @@ export default function FirmalarScreen(): React.JSX.Element {
   return (
     <div className="p-8 max-w-[1600px] mx-auto flex flex-col gap-6 w-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full">
       {/* BAŞLIK */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div className="sticky top-0 z-20 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 pt-2 -mt-2">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-855 dark:text-slate-100">
             <Building2 className="w-8 h-8 text-blue-600" />
@@ -377,6 +379,40 @@ export default function FirmalarScreen(): React.JSX.Element {
 
               <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
 
+              <DropdownMenuItem
+                onClick={() => setIsExportViewOpen(true)}
+                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors"
+              >
+                <Layers className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                    Format Önizleme &amp; Dışa Aktar
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    vCard (.vcf), CSV, JSON ve ODS formatlarını önizleyip dışa aktarın.
+                  </p>
+                </div>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
+
+              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
+
+              <DropdownMenuItem
+                onClick={() => setIsExportViewOpen(true)}
+                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors"
+              >
+                <Layers className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                    Format Önizleme &amp; Dışa Aktar
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    vCard (.vcf), CSV, JSON ve ODS formatlarını önizleyip dışa aktarın.
+                  </p>
+                </div>
+              </DropdownMenuItem>
+
               <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
 
               <DropdownMenuItem
@@ -432,6 +468,23 @@ export default function FirmalarScreen(): React.JSX.Element {
                   </span>
                   <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                     LibreOffice Calc / açık standart tablo formatında kaydeder.
+                  </p>
+                </div>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-800" />
+
+              <DropdownMenuItem
+                onClick={() => setIsExportViewOpen(true)}
+                className="cursor-pointer py-2.5 px-2.5 rounded-xl flex items-start gap-2.5 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors"
+              >
+                <Layers className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                    Format Önizleme &amp; Dışa Aktar
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    vCard (.vcf), CSV, JSON ve ODS formatlarını önizleyip dışa aktarın.
                   </p>
                 </div>
               </DropdownMenuItem>
@@ -604,6 +657,12 @@ export default function FirmalarScreen(): React.JSX.Element {
       <FirmaEslestirmeModal
         isOpen={isEslestirmeModalOpen}
         onClose={() => setIsEslestirmeModalOpen(false)}
+      />
+
+      <FirmaExportViewModal
+        isOpen={isExportViewOpen}
+        onClose={() => setIsExportViewOpen(false)}
+        firms={filtered}
       />
     </div>
   );

@@ -41,12 +41,71 @@ const fetchKalemler = async (): Promise<Kalem[]> => {
   return res.data
 }
 
+export async function countKalemDossierLinks(item: {
+  barkod_id?: string | null
+  kalem_adi?: string | null
+  tasinir_kodu?: string | null
+  poz_no?: string | null
+}): Promise<number> {
+  const conditions: string[] = []
+  const params: any[] = []
+
+  if (item.barkod_id && item.barkod_id.trim()) {
+    conditions.push('TRIM(k.barkod_id) = TRIM(?)')
+    params.push(item.barkod_id)
+  }
+  if (item.kalem_adi && item.kalem_adi.trim()) {
+    conditions.push('LOWER(TRIM(k.kalem_adi)) = LOWER(TRIM(?))')
+    params.push(item.kalem_adi)
+  }
+  if (item.tasinir_kodu && item.tasinir_kodu.trim()) {
+    conditions.push("(k.tasinir_kodu IS NOT NULL AND TRIM(k.tasinir_kodu) = TRIM(?))")
+    params.push(item.tasinir_kodu)
+  }
+  if (item.poz_no && item.poz_no.trim()) {
+    conditions.push("(k.poz_no IS NOT NULL AND TRIM(k.poz_no) = TRIM(?))")
+    params.push(item.poz_no)
+  }
+
+  if (conditions.length === 0) return 0
+
+  const res = await window.electron.ipcRenderer.invoke(
+    'db:query',
+    `SELECT COUNT(DISTINCT k.temin_dosya_id) as sayi
+     FROM DATA_TeminKalem k
+     INNER JOIN DATA_TeminDosyasi d ON d.id = k.temin_dosya_id
+     WHERE COALESCE(d.is_deleted, 0) = 0
+       AND (${conditions.join(' OR ')})`,
+    params
+  )
+  return res?.success && res.data?.[0]?.sayi ? Number(res.data[0].sayi) : 0
+}
+
 export function useMalzemelerHooks() {
   const queryClient = useQueryClient()
 
   const { data: kalemList = [], isLoading } = useQuery({
     queryKey: ['kalemler'],
     queryFn: fetchKalemler
+  })
+
+  const { data: linkedDossierRows = [] } = useQuery({
+    queryKey: ['kalem-dosya-links'],
+    queryFn: async () => {
+      const res = await window.electron.ipcRenderer.invoke(
+        'db:query',
+        `SELECT DISTINCT
+           k.temin_dosya_id,
+           k.barkod_id,
+           LOWER(TRIM(k.kalem_adi)) as norm_name,
+           TRIM(k.tasinir_kodu) as tasinir_kodu,
+           TRIM(k.poz_no) as poz_no
+         FROM DATA_TeminKalem k
+         INNER JOIN DATA_TeminDosyasi d ON d.id = k.temin_dosya_id
+         WHERE COALESCE(d.is_deleted, 0) = 0`
+      )
+      return res?.success && Array.isArray(res.data) ? res.data : []
+    }
   })
 
   const addKalemMutation = useMutation({
@@ -148,6 +207,20 @@ export function useMalzemelerHooks() {
 
   const deleteKalemMutation = useMutation({
     mutationFn: async (id: number) => {
+      const itemRes = await window.electron.ipcRenderer.invoke(
+        'db:query',
+        'SELECT barkod_id, kalem_adi, tasinir_kodu, poz_no FROM TANIM_Kalem WHERE id = ? LIMIT 1',
+        [id]
+      )
+      const row = itemRes?.success ? itemRes.data?.[0] : null
+      if (row) {
+        const linkedCount = await countKalemDossierLinks(row)
+        if (linkedCount > 0) {
+          throw new Error(
+            `"${row.kalem_adi}" kaydı ${linkedCount} doğrudan temin dosyasıyla ilişkili olduğu için silinemez.`
+          )
+        }
+      }
       const res = await window.electron.ipcRenderer.invoke(
         'db:run',
         'DELETE FROM TANIM_Kalem WHERE id = ?',
@@ -158,11 +231,13 @@ export function useMalzemelerHooks() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['kalemler'] })
+      queryClient.invalidateQueries({ queryKey: ['kalem-dosya-links'] })
     }
   })
 
   return {
     kalemList,
+    linkedDossierRows,
     isLoading,
     addKalem: addKalemMutation.mutateAsync,
     updateKalem: updateKalemMutation.mutateAsync,

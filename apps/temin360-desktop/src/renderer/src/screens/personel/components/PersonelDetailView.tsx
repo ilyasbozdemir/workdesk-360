@@ -1,10 +1,12 @@
-import React from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   ArrowLeft,
   Briefcase,
   Building,
+  Contact,
   Edit,
   FileText,
+  Layers,
   Mail,
   Phone,
   QrCode,
@@ -12,6 +14,9 @@ import {
   UserCheck
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
+import { ExportPreviewModal } from '../../../components/ui/ExportPreviewModal'
+import { exportService } from '../../../services/export/exportPlatform'
+import { personelOdsMapper, personelVCardMapper } from '../../../services/export/mappers/TeminExportMappers'
 import { Personel, Rol } from '../personel.hooks'
 import { PersonelUnvanGecmisiCard } from './PersonelUnvanGecmisiCard'
 
@@ -30,14 +35,43 @@ export function PersonelDetailView({
   closeView,
   openForm
 }: PersonelDetailViewProps): React.JSX.Element {
+  const [isExportOpen, setIsExportOpen] = useState(false)
   const rolesOfViewingPerson = rollerList.filter(
     (r) => r.varsayilan_personel_id === viewingPersonel.id
   )
 
+  const exportConfig = useMemo(
+    () => ({
+      fileNameBase: `personel-${viewingPersonel.id}`,
+      sourceModule: 'temin360.personel.detail',
+      vcardData: [personelVCardMapper.map(viewingPersonel)],
+      tabularRows: [
+        {
+          ad_soyad: viewingPersonel.ad_soyad,
+          unvan: viewingPersonel.unvan || '',
+          gorev: viewingPersonel.gorev || '',
+          birim: viewingPersonel.birim || '',
+          telefon: viewingPersonel.telefon || '',
+          eposta: viewingPersonel.eposta || ''
+        }
+      ],
+      odsSheet: personelOdsMapper.map([viewingPersonel]) as any
+    }),
+    [viewingPersonel]
+  )
+
   return (
     <div className="p-8 max-w-[1600px] mx-auto flex flex-col gap-6 w-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full">
+      <ExportPreviewModal
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        title={`${viewingPersonel.ad_soyad} — Dışa Aktarım & Önizleme`}
+        description="Personel bilgilerini vCard (.vcf), CSV, JSON veya OpenDocument (.ods) formatında önizleyip indirin."
+        config={exportConfig}
+      />
+
       {/* Üst Kısım */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div className="sticky top-0 z-20 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 pt-2 -mt-2">
         <Button
           variant="ghost"
           onClick={closeView}
@@ -47,13 +81,23 @@ export function PersonelDetailView({
           Personel Listesine Dön
         </Button>
 
-        <Button
-          onClick={(e) => openForm(e, viewingPersonel)}
-          className="bg-blue-600 hover:bg-blue-700 text-white shadow-md w-full sm:w-auto flex items-center justify-center"
-        >
-          <Edit className="w-4 h-4 mr-2" />
-          Personeli Düzenle
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setIsExportOpen(true)}
+            className="gap-1.5 text-xs h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700"
+          >
+            <Layers className="w-3.5 h-3.5 text-blue-600" />
+            <span>Format Önizleme &amp; Dışa Aktar</span>
+          </Button>
+          <Button
+            onClick={(e) => openForm(e, viewingPersonel)}
+            className="bg-blue-600 hover:bg-blue-700 text-white shadow-md flex items-center justify-center h-9 px-4 text-xs rounded-xl"
+          >
+            <Edit className="w-3.5 h-3.5 mr-1.5" />
+            Personeli Düzenle
+          </Button>
+        </div>
       </div>
 
       {/* 3 Sütunlu Izgara Yapısı (Grid) */}
@@ -116,6 +160,29 @@ export function PersonelDetailView({
               Telefonunuzun kamerasından bu karekodu okutarak personeli rehbere&nbsp;
               <strong>anında kaydedebilirsiniz.</strong>
             </p>
+            <div className="flex items-center gap-2 mt-3 w-full">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const contact = personelVCardMapper.map(viewingPersonel)
+                  await exportService.exportAndDeliver({
+                    format: 'vcard',
+                    data: [contact],
+                    options: {
+                      version: '4.0',
+                      fileNameBase: `personel-${viewingPersonel.id}`,
+                      sourceModule: 'temin360.personel.detail'
+                    }
+                  })
+                }}
+                className="flex-1 h-8 text-xs gap-1.5 rounded-xl bg-white dark:bg-slate-900"
+              >
+                <Contact className="w-3.5 h-3.5 text-emerald-600" />
+                <span>vCard (.vcf) İndir</span>
+              </Button>
+            </div>
           </div>
         </div>
 
