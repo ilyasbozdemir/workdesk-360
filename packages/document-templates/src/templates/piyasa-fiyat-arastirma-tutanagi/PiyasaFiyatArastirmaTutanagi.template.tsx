@@ -111,20 +111,26 @@ export const PiyasaFiyatArastirmaTutanagi: React.FC<Props> = ({
               textAlign: "justify",
               textIndent: "40px",
               marginTop: "10px",
+              lineHeight: 1.5,
             }}
           >
-            Yapılan fiyat araştırmasına göre, firmaların vermiş olduğu{" "}
-            <EditableField
-              name="hesaplamaEsasiText"
-              value={hesaplamaEsasiText}
-            />{" "}
-            alınarak maliyet KDV hariç{" "}
-            <EditableField
-              name="genelToplam"
-              value={formattedGenelToplam}
-              placeholder="0,00"
-            />{" "}
-            TL olarak tespit edilmiştir.
+            4734 sayılı Kamu İhale Kanununun 22/d* maddesi uyarınca yapılacak
+            alımlara ilişkin yapılan piyasa araştırmasında gerçek/tüzel
+            kişilerce teklif edilen fiyatlar tarafımızca değerlendirilerek
+            yukarıda adı ve adresi belirtilen gerçek/tüzel kişilerden alım
+            yapılması uygun görülmüştür.
+          </div>
+
+          <div
+            style={{
+              fontSize: "9pt",
+              textAlign: "justify",
+              marginTop: "10px",
+              lineHeight: 1.5,
+            }}
+          >
+            Teklifler Piyasa Fiyat Araştırma Görevlileri Tarafından incelenmiş
+            olup gereğinin yapılmasını arz ederim.
           </div>
 
           {aciklama && (
@@ -206,18 +212,6 @@ export const PiyasaFiyatArastirmaTutanagi: React.FC<Props> = ({
             startIndex={0}
             showTotals={false}
           />
-
-          <div
-            style={{
-              textAlign: "right",
-              fontSize: "8.5pt",
-              fontStyle: "italic",
-              marginTop: "8px",
-              color: "#555",
-            }}
-          >
-            Tablo devamı ve onaylar 2. sayfadadır...
-          </div>
         </div>
       </DocumentLayout>
 
@@ -251,7 +245,7 @@ export const PiyasaFiyatArastirmaTutanagi: React.FC<Props> = ({
               paddingBottom: "4px",
             }}
           >
-            PİYASA FİYAT ARAŞTIRMASI TUTANAĞI (DEVAMI)
+            PİYASA FİYAT ARAŞTIRMASI TUTANAĞI
           </div>
 
           <PiyasaFiyatTeklifleriTable
@@ -279,20 +273,26 @@ export const PiyasaFiyatArastirmaTutanagi: React.FC<Props> = ({
               textAlign: "justify",
               textIndent: "40px",
               marginTop: "10px",
+              lineHeight: 1.5,
             }}
           >
-            Yapılan fiyat araştırmasına göre, firmaların vermiş olduğu{" "}
-            <EditableField
-              name="hesaplamaEsasiText"
-              value={hesaplamaEsasiText}
-            />{" "}
-            alınarak maliyet KDV hariç{" "}
-            <EditableField
-              name="genelToplam"
-              value={formattedGenelToplam}
-              placeholder="0,00"
-            />{" "}
-            TL olarak tespit edilmiştir.
+            4734 sayılı Kamu İhale Kanununun 22/d* maddesi uyarınca yapılacak
+            alımlara ilişkin yapılan piyasa araştırmasında gerçek/tüzel
+            kişilerce teklif edilen fiyatlar tarafımızca değerlendirilerek
+            yukarıda adı ve adresi belirtilen gerçek/tüzel kişilerden alım
+            yapılması uygun görülmüştür.
+          </div>
+
+          <div
+            style={{
+              fontSize: "9pt",
+              textAlign: "justify",
+              marginTop: "10px",
+              lineHeight: 1.5,
+            }}
+          >
+            Teklifler Piyasa Fiyat Araştırma Görevlileri Tarafından incelenmiş
+            olup gereğinin yapılmasını arz ederim.
           </div>
 
           {aciklama && (

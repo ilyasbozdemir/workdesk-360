@@ -95,13 +95,25 @@ const COMMITTEE_ROLE_ONLY_TITLES = new Set([
  * Türkçe karakter (İ/I/ı/i) ve çoklu boşluk duyarlı kanonik personel isim anahtarı üretir.
  */
 export function normalizePersonelLookupKey(name?: string | null): string {
-  const cleaned = cleanPersonelName(name || '');
+  const cleaned = cleanPersonelName(name || '').normalize('NFC');
   if (!cleaned) return '';
   return cleaned
     .toLocaleLowerCase('tr-TR')
     .replace(/\u0307/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function toTurkishAsciiFoldKey(name?: string | null): string {
+  const base = normalizePersonelLookupKey(name);
+  if (!base) return '';
+  return base
+    .replace(/ç/g, 'c')
+    .replace(/ğ/g, 'g')
+    .replace(/ı/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ş/g, 's')
+    .replace(/ü/g, 'u');
 }
 
 /**
@@ -894,6 +906,7 @@ export function enrichCommissionMembersFromPersonel<T extends Record<string, any
 
   const personelById = new Map<number, Record<string, any>>();
   const personelByName = new Map<string, Record<string, any>>();
+  const personelByAsciiName = new Map<string, Record<string, any>>();
 
   if (Array.isArray(personelList)) {
     for (const p of personelList) {
@@ -902,9 +915,14 @@ export function enrichCommissionMembersFromPersonel<T extends Record<string, any
       if (Number.isFinite(pid) && pid > 0 && !personelById.has(pid)) {
         personelById.set(pid, p);
       }
-      const pKey = normalizePersonelLookupKey(p.ad_soyad ?? p.adSoyad ?? p.name ?? p.ad);
+      const rawName = p.ad_soyad ?? p.adSoyad ?? p.name ?? p.ad;
+      const pKey = normalizePersonelLookupKey(rawName);
       if (pKey && !personelByName.has(pKey)) {
         personelByName.set(pKey, p);
+      }
+      const asciiKey = toTurkishAsciiFoldKey(rawName);
+      if (asciiKey && !personelByAsciiName.has(asciiKey)) {
+        personelByAsciiName.set(asciiKey, p);
       }
     }
   }
@@ -915,7 +933,8 @@ export function enrichCommissionMembersFromPersonel<T extends Record<string, any
     const pid = Number(m.personel_id ?? m.personelId ?? m.id ?? 0);
     const matched =
       (Number.isFinite(pid) && pid > 0 ? personelById.get(pid) : undefined) ||
-      personelByName.get(normalizePersonelLookupKey(adSoyad));
+      personelByName.get(normalizePersonelLookupKey(adSoyad)) ||
+      personelByAsciiName.get(toTurkishAsciiFoldKey(adSoyad));
 
     const rawUnvan = m.vekalet_unvani ?? m.vekaletUnvani ?? m.resolved_unvan ?? m.unvan ?? m.personel_unvan;
     const fallbackUnvan = matched?.unvan ?? matched?.gorev;
