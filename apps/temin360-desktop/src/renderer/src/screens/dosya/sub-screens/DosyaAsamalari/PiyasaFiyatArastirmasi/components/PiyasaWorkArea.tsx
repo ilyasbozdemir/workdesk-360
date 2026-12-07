@@ -157,7 +157,10 @@ export function PiyasaWorkArea({
           }}
           onFirmaCikar={(f): void => {
             handleProtectedAction(() => {
-              if (handleRemoveFirm) handleRemoveFirm(f.id)
+              if (handleRemoveFirm) {
+                const targetId = (f as any).temin_firma_id || f.id
+                handleRemoveFirm(targetId)
+              }
             })
           }}
           onFirmaEkle={(f): void => {

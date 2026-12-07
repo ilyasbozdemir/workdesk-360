@@ -282,4 +282,27 @@ describe("DossierFirmService (Unit Tests)", () => {
         expect(repo.offers.get(firmB.data.dossierFirm.temin_firma_id)).toBe(2);
         expect(await repo.findPoolFirmById(firmA.data.poolFirm.id)).not.toBeNull();
     });
+
+    it("falls back to pool firma_id when caller passes TANIM_Firma.id instead of DATA_TeminFirma.id", async () => {
+        const repo = new InMemoryDossierFirmRepo();
+        const service = new DossierFirmService(repo);
+        const dynamicDosyaId = 706;
+
+        const created = await service.createAndInviteFirm(dynamicDosyaId, { unvan: "Havuz ID Firma" });
+        if (!created.success || !created.data.dossierFirm) {
+            throw new Error("Setup failed");
+        }
+
+        // Simulate caller passing TANIM_Firma.id (poolFirm.id = 1) while DATA_TeminFirma.id is 100
+        const poolId = created.data.poolFirm.id;
+        expect(poolId).not.toBe(created.data.dossierFirm.temin_firma_id);
+
+        const removed = await service.removeDossierFirm(dynamicDosyaId, poolId);
+        expect(removed.success).toBe(true);
+        if (!removed.success) return;
+
+        expect(removed.data.removedTeminFirmaId).toBe(created.data.dossierFirm.temin_firma_id);
+        expect(removed.data.removedFirmaId).toBe(poolId);
+        expect(removed.data.firms).toHaveLength(0);
+    });
 });

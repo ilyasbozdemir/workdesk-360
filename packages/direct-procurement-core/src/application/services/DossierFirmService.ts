@@ -230,7 +230,16 @@ export class DossierFirmService {
         if (firmValidation) return failure(firmValidation);
 
         try {
-            const existing = await this.repo.findDossierFirmById(dosyaId, teminFirmaId);
+            let targetTeminFirmaId = teminFirmaId;
+            let existing = await this.repo.findDossierFirmById(dosyaId, targetTeminFirmaId);
+            if (!existing) {
+                const dossierFirms = await this.repo.listDossierFirms(dosyaId);
+                const byPoolFirm = dossierFirms.find((f) => f.firma_id === teminFirmaId);
+                if (byPoolFirm) {
+                    existing = byPoolFirm;
+                    targetTeminFirmaId = byPoolFirm.temin_firma_id;
+                }
+            }
             if (!existing) {
                 return failure(
                     new NotFoundError({
@@ -241,11 +250,11 @@ export class DossierFirmService {
                 );
             }
 
-            const removed = await this.repo.removeDossierFirm(dosyaId, teminFirmaId);
+            const removed = await this.repo.removeDossierFirm(dosyaId, targetTeminFirmaId);
             const firms = await this.repo.listDossierFirms(dosyaId);
 
             return success({
-                removedTeminFirmaId: teminFirmaId,
+                removedTeminFirmaId: targetTeminFirmaId,
                 removedFirmaId: removed.removedFirmaId,
                 deletedOfferCount: removed.deletedOfferCount,
                 winnerCleared: removed.winnerCleared,

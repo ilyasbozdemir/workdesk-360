@@ -231,8 +231,8 @@ describe('Stage 7 — Commission Resolver & TemplateRegistryService Workflow Tes
 
       expect(editHtml).toContain('Memur');
       expect(editHtml).toContain('Bld. Personeli');
-      // Edit mode'da hem komisyon üyeleri hem OLUR yetkilisi için <select> dropdown olmalı
-      expect((editHtml.match(/<select/g) || []).length).toBeGreaterThanOrEqual(5);
+      // Edit mode'da komisyon üyeleri için <select> dropdown olmalı (OLUR yetkilisi salt okunur)
+      expect((editHtml.match(/<select/g) || []).length).toBeGreaterThanOrEqual(4);
     });
 
     it('applyRefreshPolicy overwrites stale personnel unvans and dot-key overrides when overwritePersonnel is true', () => {
