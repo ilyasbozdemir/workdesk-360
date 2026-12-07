@@ -39,6 +39,7 @@ export interface KabulTutanakItem {
   faturaTarihi?: string
   irsaliyeNo?: string
   irsaliyeTarihi?: string
+  ambarId?: number
   teslimYeri?: string
   teslimAlan?: string
   durum: 'kabul' | 'kismi' | 'sartli' | 'red'

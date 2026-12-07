@@ -31,7 +31,9 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
     onBlur?.(e);
     const trimmed = tempValue.trim();
     if (!trimmed) {
-      onChange("0");
+      if (initialValue !== 0) {
+        onChange("0");
+      }
       return;
     }
     const cleanValue = trimmed.replace(/\./g, "").replace(",", ".");
@@ -45,7 +47,9 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
       );
       return;
     }
-    onChange(cleanValue);
+    if (Math.abs(parsed - initialValue) > 1e-9) {
+      onChange(cleanValue);
+    }
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -62,10 +66,13 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
           : initialValue.toString(),
       );
     }
-    // Kullanıcı tıkladığında tüm metni otomatik seçsin (hızlı yazım için)
-    setTimeout(() => {
-      e.target.select();
-    }, 10);
+    // Kullanıcı tıkladığında veya Tab ile geçtiğinde tüm metni seç (yalnızca hala aktifse)
+    const target = e.currentTarget;
+    requestAnimationFrame(() => {
+      if (document.activeElement === target) {
+        target.select();
+      }
+    });
     onFocus?.(e);
   };
 

@@ -284,11 +284,10 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
     const price = parseFloat(priceStr) || 0
     const key = `${kalemId}_${teminFirmaId}`
 
-    const nextBids = {
-      ...bids,
+    setBids((prev) => ({
+      ...prev,
       [key]: price
-    }
-    setBids(nextBids)
+    }))
 
     try {
       await upsertKalemBidPrice({

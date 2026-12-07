@@ -36,14 +36,11 @@ interface KabulTutanakModalProps {
   }>
 }
 
-const DEFAULT_AMBARLAR = [
-  'Merkez Ambarı / Ana Depo',
-  'Teknik Servis Ambarı',
-  'Kırtasiye ve Ayniyat Deposu',
-  'Yiyecek & İçecek Ambarı',
-  'Bilgi İşlem Malzeme Deposu',
-  'Kurum Şantiyesi / İhtiyaç Yeri'
-]
+interface AmbarOption {
+  id: number
+  ambar_adi: string
+  tasinir_kodu?: string | null
+}
 
 const DEFAULT_TESLİM_ALANLAR = [
   'Muayene ve Kabul Komisyonu Heyeti',
@@ -74,9 +71,14 @@ export function KabulTutanakModal({
   const [irsaliyeNo, setIrsaliyeNo] = useState('')
   const [irsaliyeTarihi, setIrsaliyeTarihi] = useState('')
   const [teslimYeri, setTeslimYeri] = useState('')
+  const [ambarId, setAmbarId] = useState<number | undefined>(undefined)
+  const [ambarList, setAmbarList] = useState<AmbarOption[]>([])
+  const [isCustomTeslimYeri, setIsCustomTeslimYeri] = useState(false)
   const [teslimAlan, setTeslimAlan] = useState('')
   const [durum, setDurum] = useState<'kabul' | 'kismi' | 'sartli' | 'red'>('kabul')
   const [tutar, setTutar] = useState('')
+  const [isTutarFocused, setIsTutarFocused] = useState(false)
+  const [tutarInputText, setTutarInputText] = useState('')
   const [notlar, setNotlar] = useState('')
   const [kalemler, setKalemler] = useState<MalKalemiItem[]>([])
   const [yapimSablonKodu, setYapimSablonKodu] = useState<string>(
@@ -107,6 +109,24 @@ export function KabulTutanakModal({
   useEffect(() => {
     if (!isOpen) return
 
+    let cancelled = false
+    window.electron?.ipcRenderer
+      ?.invoke(
+        'db:query',
+        'SELECT id, ambar_adi, tasinir_kodu FROM TANIM_Ambar WHERE aktif_mi = 1 ORDER BY ambar_adi ASC'
+      )
+      .then((res: { success?: boolean; data?: AmbarOption[] }) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.data)) {
+          setAmbarList(res.data)
+        } else {
+          setAmbarList([])
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAmbarList([])
+      })
+
     if (initialTutanak?.sablonKodu) {
       setYapimSablonKodu(initialTutanak.sablonKodu)
     } else {
@@ -135,10 +155,13 @@ export function KabulTutanakModal({
       setFaturaTarihi(initialTutanak.faturaTarihi || defaultFaturaTarihi || todayStr)
       setIrsaliyeNo(initialTutanak.irsaliyeNo || '')
       setIrsaliyeTarihi(initialTutanak.irsaliyeTarihi || '')
-      setTeslimYeri(initialTutanak.teslimYeri || defaultTeslimYeri || DEFAULT_AMBARLAR[0])
+      setTeslimYeri(initialTutanak.teslimYeri || defaultTeslimYeri || '')
+      setAmbarId(initialTutanak.ambarId)
+      setIsCustomTeslimYeri(false)
       setTeslimAlan(initialTutanak.teslimAlan || defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum(initialTutanak.durum || 'kabul')
       setTutar(initialTutanak.tutar ? String(initialTutanak.tutar) : '')
+      setIsTutarFocused(false)
       setNotlar(initialTutanak.notlar || '')
     } else {
       const nextIndex = (existingTutanaklar?.length || 0) + 1
@@ -154,9 +177,12 @@ export function KabulTutanakModal({
       )
       setIrsaliyeNo('')
       setIrsaliyeTarihi(todayStr)
-      setTeslimYeri(defaultTeslimYeri || DEFAULT_AMBARLAR[0])
+      setTeslimYeri(defaultTeslimYeri || '')
+      setAmbarId(undefined)
+      setIsCustomTeslimYeri(false)
       setTeslimAlan(defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum('kabul')
+      setIsTutarFocused(false)
       setNotlar('')
       if (initialFat?.firmaTutar && !defaultTutar) {
         setTutar(String(initialFat.firmaTutar))
@@ -225,6 +251,10 @@ export function KabulTutanakModal({
     } else {
       setKalemler([])
     }
+
+    return () => {
+      cancelled = true
+    }
   }, [
     isOpen,
     initialTutanak,
@@ -280,6 +310,7 @@ export function KabulTutanakModal({
       faturaTarihi: faturaTarihi || undefined,
       irsaliyeNo: irsaliyeNo.trim() || undefined,
       irsaliyeTarihi: irsaliyeTarihi || undefined,
+      ambarId,
       teslimYeri: teslimYeri.trim() || undefined,
       teslimAlan: teslimAlan.trim() || undefined,
       durum,
@@ -519,18 +550,61 @@ export function KabulTutanakModal({
               <Building2 className="w-3.5 h-3.5 text-slate-400" />
               <span>Teslim Edilen Yer / Ambar</span>
             </label>
-            <input
-              list="ambarlar-list"
-              value={teslimYeri}
-              onChange={(e) => setTeslimYeri(e.target.value)}
-              placeholder="Ambar veya teslim yeri..."
-              className="w-full h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
-            />
-            <datalist id="ambarlar-list">
-              {DEFAULT_AMBARLAR.map((amb, i) => (
-                <option key={i} value={amb} />
-              ))}
-            </datalist>
+            {!isCustomTeslimYeri ? (
+              <select
+                value={teslimYeri}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val === '__custom__') {
+                    setIsCustomTeslimYeri(true)
+                    setAmbarId(undefined)
+                    return
+                  }
+                  const matched = ambarList.find((a) => a.ambar_adi === val)
+                  setTeslimYeri(val)
+                  setAmbarId(matched?.id)
+                }}
+                className="w-full h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+              >
+                <option value="">-- Ambar Seçiniz --</option>
+                {ambarList.map((amb) => (
+                  <option key={amb.id} value={amb.ambar_adi}>
+                    {amb.ambar_adi}
+                    {amb.tasinir_kodu ? ` (${amb.tasinir_kodu})` : ''}
+                  </option>
+                ))}
+                {teslimYeri &&
+                  !ambarList.some((a) => a.ambar_adi === teslimYeri) && (
+                    <option value={teslimYeri}>
+                      {teslimYeri} (Dosya / Özel Kayıt)
+                    </option>
+                  )}
+                <option value="__custom__">+ Manuel / Özel Teslim Yeri Gir...</option>
+              </select>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={teslimYeri}
+                  onChange={(e) => {
+                    setTeslimYeri(e.target.value)
+                    setAmbarId(undefined)
+                  }}
+                  placeholder="Özel teslim yeri veya ambar adı..."
+                  className="w-full h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+                />
+                {ambarList.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCustomTeslimYeri(false)}
+                    className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
+                    title="Ambar listesine dön"
+                  >
+                    Liste
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
@@ -573,13 +647,64 @@ export function KabulTutanakModal({
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Kabul Edilen Teslimat Tutarı (₺)
             </label>
-            <Input
-              type="number"
-              value={tutar}
-              onChange={(e) => setTutar(e.target.value)}
-              placeholder="Örn: 25000"
-              className="text-xs font-mono"
-            />
+            <div className="relative flex items-center">
+              <span className="absolute left-3 text-xs font-semibold text-slate-400 select-none">
+                ₺
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={
+                  isTutarFocused
+                    ? tutarInputText
+                    : tutar && !isNaN(Number(tutar)) && Number(tutar) > 0
+                      ? Number(tutar).toLocaleString('tr-TR', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2
+                        })
+                      : ''
+                }
+                onFocus={(e) => {
+                  setIsTutarFocused(true)
+                  const num = Number(tutar)
+                  if (!tutar || isNaN(num) || num === 0) {
+                    setTutarInputText('')
+                  } else {
+                    const hasFractions = num % 1 !== 0
+                    setTutarInputText(
+                      hasFractions ? num.toFixed(2).replace('.', ',') : String(num)
+                    )
+                  }
+                  const target = e.currentTarget
+                  requestAnimationFrame(() => {
+                    if (document.activeElement === target) {
+                      target.select()
+                    }
+                  })
+                }}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (/^[0-9.,]*$/.test(val) || val === '') {
+                    setTutarInputText(val)
+                  }
+                }}
+                onBlur={() => {
+                  setIsTutarFocused(false)
+                  const trimmed = tutarInputText.trim()
+                  if (!trimmed) {
+                    setTutar('')
+                    return
+                  }
+                  const cleanValue = trimmed.replace(/\./g, '').replace(',', '.')
+                  const parsed = parseFloat(cleanValue)
+                  if (!isNaN(parsed) && parsed >= 0) {
+                    setTutar(String(parsed))
+                  }
+                }}
+                placeholder="0,00"
+                className="w-full h-9 pl-7 pr-3 text-right bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+              />
+            </div>
           </div>
         </div>
 

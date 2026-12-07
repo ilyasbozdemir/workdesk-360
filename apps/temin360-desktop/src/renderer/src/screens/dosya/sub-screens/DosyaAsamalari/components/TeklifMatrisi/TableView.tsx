@@ -12,20 +12,28 @@ export function TableView({
   getAverageBid,
   handlePriceChange
 }: TableViewProps): React.JSX.Element {
+  const tableRef = useRef<HTMLTableElement | null>(null)
   const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map())
   const [activeColIndex, setActiveColIndex] = useState<number | null>(null)
   const [activeRowIndex, setActiveRowIndex] = useState<number | null>(null)
   const [activeCellKey, setActiveCellKey] = useState<string | null>(null)
 
   const focusCell = (itemIdx: number, firmIdx: number) => {
-    setActiveColIndex(firmIdx)
-    setActiveRowIndex(itemIdx)
-    setActiveCellKey(`${itemIdx}_${firmIdx}`)
-    const key = `${itemIdx}_${firmIdx}`
+    if (items.length === 0 || invitedFirms.length === 0) return
+    const safeItemIdx = Math.max(0, Math.min(items.length - 1, itemIdx))
+    const safeFirmIdx = Math.max(0, Math.min(invitedFirms.length - 1, firmIdx))
+    const key = `${safeItemIdx}_${safeFirmIdx}`
+    setActiveColIndex(safeFirmIdx)
+    setActiveRowIndex(safeItemIdx)
+    setActiveCellKey(key)
     const el = inputRefs.current.get(key)
     if (el) {
       el.focus()
-      el.select()
+      requestAnimationFrame(() => {
+        if (document.activeElement === el) {
+          el.select()
+        }
+      })
     }
   }
 
@@ -69,7 +77,29 @@ export function TableView({
       }
     }
 
-    // 2. Normal Enter: Bir sonraki kaleme (aşağı) in (Excel stili)
+    // 2. Tab / Shift+Tab: Hücreler arası kararlı yatay geçiş (odak kaybı olmadan)
+    if (e.key === 'Tab') {
+      if (e.shiftKey) {
+        if (firmIdx > 0) {
+          e.preventDefault()
+          focusCell(itemIdx, firmIdx - 1)
+        } else if (itemIdx > 0) {
+          e.preventDefault()
+          focusCell(itemIdx - 1, totalFirms - 1)
+        }
+      } else {
+        if (firmIdx < totalFirms - 1) {
+          e.preventDefault()
+          focusCell(itemIdx, firmIdx + 1)
+        } else if (itemIdx < totalItems - 1) {
+          e.preventDefault()
+          focusCell(itemIdx + 1, 0)
+        }
+      }
+      return
+    }
+
+    // 3. Normal Enter: Bir sonraki kaleme (aşağı) in (Excel stili)
     //    Shift + Enter: Bir önceki kaleme (yukarı) çık
     if (e.key === 'Enter') {
       e.preventDefault()
@@ -88,22 +118,22 @@ export function TableView({
       return
     }
 
-    // 3. Normal Ok Tuşları ile Hücreler Arası Gezinme (Yukarı / Aşağı kesin)
+    // 4. Normal Ok Tuşları ile Hücreler Arası Gezinme (Yukarı / Aşağı kesin)
     if (e.key === 'ArrowDown') {
+      e.preventDefault()
       if (itemIdx < totalItems - 1) {
-        e.preventDefault()
         focusCell(itemIdx + 1, firmIdx)
       }
     } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
       if (itemIdx > 0) {
-        e.preventDefault()
         focusCell(itemIdx - 1, firmIdx)
       }
     }
   }
   return (
     <div className="overflow-x-auto w-full border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs animate-in fade-in duration-300">
-      <table className="w-full text-left border-collapse border border-slate-200 dark:border-slate-800 text-xs">
+      <table ref={tableRef} className="w-full text-left border-collapse border border-slate-200 dark:border-slate-800 text-xs">
         <thead>
           <tr className="bg-slate-50 dark:bg-slate-950/60">
             <th className="p-3 border border-slate-200 dark:border-slate-800 font-bold text-slate-700 dark:text-slate-300 w-48">
@@ -233,8 +263,11 @@ export function TableView({
                               setActiveRowIndex(kIdx)
                               setActiveCellKey(`${kIdx}_${fIdx}`)
                             }}
-                            onBlur={() => {
-                              setActiveCellKey(null)
+                            onBlur={(e) => {
+                              const nextTarget = e.relatedTarget as Node | null
+                              if (!nextTarget || !tableRef.current?.contains(nextTarget)) {
+                                setActiveCellKey(null)
+                              }
                             }}
                             isLowest={isLowest}
                             isExcelStyle={true}

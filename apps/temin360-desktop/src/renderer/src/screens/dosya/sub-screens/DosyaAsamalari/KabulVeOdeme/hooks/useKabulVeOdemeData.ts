@@ -513,6 +513,7 @@ export function useKabulVeOdemeData() {
         kusurVeNoksanlar: tutanakItem.notlar || '',
         onayTarihi: tutanakItem.onayTarihi || tutanakItem.tutanakTarihi,
         // Teslim
+        ambarId: tutanakItem.ambarId,
         teslimYeri: tutanakItem.teslimYeri,
         // Notlar
         tutanakNotu: tutanakItem.notlar,
