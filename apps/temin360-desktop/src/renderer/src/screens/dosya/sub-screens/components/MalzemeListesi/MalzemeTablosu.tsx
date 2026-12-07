@@ -112,6 +112,8 @@ export function MalzemeTablosu({
     selectedIds,
     handleToggleSelectRow,
     handleToggleSelectAll,
+    handleClearSelection,
+    handleDuplicateSelected,
     handleDeleteSelected,
     handleExcelImport,
     handleDownloadTemplate,
@@ -162,6 +164,8 @@ export function MalzemeTablosu({
         isSablonDisabled={isSablonDisabled}
         selectedIdsCount={selectedIds.size}
         handleToggleSelectAll={handleToggleSelectAll}
+        handleClearSelection={handleClearSelection}
+        handleDuplicateSelected={handleDuplicateSelected}
         handleDeleteSelected={handleDeleteSelected}
         handleExcelImport={handleExcelImport}
         handleDownloadTemplate={handleDownloadTemplate}

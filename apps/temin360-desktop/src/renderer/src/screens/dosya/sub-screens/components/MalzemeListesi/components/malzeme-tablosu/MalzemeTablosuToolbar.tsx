@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Check,
+  Copy,
   Edit3,
   FileSpreadsheet,
   History as HistoryIcon,
@@ -8,7 +9,8 @@ import {
   Lock,
   Package,
   Plus,
-  Users,
+  Trash2,
+  X,
 } from "lucide-react";
 import { PrintDropdownButton } from "@renderer/screens/dosya/components/PrintDropdownButton";
 import { MalzemeTabloPopover } from "../MalzemeTabloPopover";
@@ -38,6 +40,8 @@ interface MalzemeTablosuToolbarProps {
   isSablonDisabled?: (cleanName: string) => boolean;
   selectedIdsCount: number;
   handleToggleSelectAll: () => void;
+  handleClearSelection?: () => void;
+  handleDuplicateSelected?: () => Promise<void>;
   handleDeleteSelected: () => Promise<void>;
   handleExcelImport: () => Promise<void>;
   handleDownloadTemplate: () => Promise<void>;
@@ -75,6 +79,8 @@ export function MalzemeTablosuToolbar({
   isSablonDisabled,
   selectedIdsCount,
   handleToggleSelectAll,
+  handleClearSelection,
+  handleDuplicateSelected,
   handleDeleteSelected,
   handleExcelImport,
   handleDownloadTemplate,
@@ -93,6 +99,7 @@ export function MalzemeTablosuToolbar({
 }: MalzemeTablosuToolbarProps): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2.5 mb-2">
+      <div className="sticky top-2 z-20 -mx-1 px-3 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-2">
       <div className="flex items-center justify-between flex-wrap gap-2.5">
         <div className="flex items-center gap-2 flex-wrap">
           <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
@@ -275,6 +282,52 @@ export function MalzemeTablosuToolbar({
               handleOpenSablonByDosyaAdi("dogrudan-temin-onay-belgesi")}
           />
         </div>
+      </div>
+
+      {/* Seçili Kalemler Toplu İşlem Barı */}
+      {selectedIdsCount > 0 && (
+        <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 animate-in fade-in duration-150">
+          <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-300">
+            <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800">
+              {selectedIdsCount} kalem seçili
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {handleDuplicateSelected && (
+              <button
+                type="button"
+                onClick={handleDuplicateSelected}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 transition-colors cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Seçilenleri Kopyala</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDeleteSelected}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Seçilenleri Sil</span>
+            </button>
+
+            {handleClearSelection && (
+              <button
+                type="button"
+                onClick={handleClearSelection}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 border-0 transition-colors cursor-pointer"
+                title="Seçimi temizle"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Temizle</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       </div>
 
       {/* İhtiyaç Raporu Sonrası Dinamik Evrak Durumu & Değişiklik Bildirim Ayarları */}

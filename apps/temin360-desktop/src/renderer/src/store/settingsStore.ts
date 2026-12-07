@@ -121,6 +121,8 @@ interface SettingsState {
   setUseDesktopUserAsDefault: (val: boolean) => Promise<void>;
   alwaysShowQuickMenu: boolean;
   setAlwaysShowQuickMenu: (val: boolean) => Promise<void>;
+  autoAddItemsToLibrary: boolean;
+  setAutoAddItemsToLibrary: (val: boolean) => Promise<void>;
   layoutMode: "advanced" | "simple";
   setLayoutMode: (mode: "advanced" | "simple") => void;
   itemChangeAlertSettings: ItemChangeAlertSettings;
@@ -176,6 +178,28 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       }
     } catch (e) {
       console.error("Failed to save alwaysShowQuickMenu setting:", e);
+    }
+  },
+  autoAddItemsToLibrary: typeof window !== "undefined"
+    ? localStorage.getItem("temin_auto_add_items_to_library") !== "false"
+    : true,
+  setAutoAddItemsToLibrary: async (val: boolean) => {
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("temin_auto_add_items_to_library", String(val));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    set({ autoAddItemsToLibrary: val });
+    try {
+      if (window.electron?.ipcRenderer) {
+        await window.electron.ipcRenderer.invoke("db:save-settings", {
+          autoAddItemsToLibrary: String(val),
+        });
+      }
+    } catch (e) {
+      console.error("Failed to save autoAddItemsToLibrary setting:", e);
     }
   },
   layoutMode: (typeof window !== "undefined" &&
@@ -364,6 +388,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         useDesktopUserAsDefault: settings.useDesktopUserAsDefault === "true",
         alwaysShowQuickMenu: settings.alwaysShowQuickMenu !== undefined
           ? settings.alwaysShowQuickMenu !== "false"
+          : true,
+        autoAddItemsToLibrary: settings.autoAddItemsToLibrary !== undefined
+          ? settings.autoAddItemsToLibrary !== "false"
+          : typeof window !== "undefined"
+          ? localStorage.getItem("temin_auto_add_items_to_library") !== "false"
           : true,
         layoutMode: (settings.layoutMode as "advanced" | "simple") ||
           (typeof window !== "undefined" &&

@@ -152,10 +152,6 @@ export function getDogrudanTeminMenus(
       name: 'Mevzuat & Limitler',
       items: [
         {
-          label: '🧮 İhale & Kamu Maliyesi Hesaplama Araçları',
-          onClick: (): Promise<void> => navigate({ to: APP_ROUTES.HESAPLAMA_ARACLARI })
-        },
-        {
           label: '4734 Sayılı Kamu İhale Kanunu (KİK Md. 22)',
           onClick: (): Promise<void> => navigate({ to: APP_ROUTES.MEVZUAT })
         },
@@ -165,14 +161,6 @@ export function getDogrudanTeminMenus(
             navigate({
               to: APP_ROUTES.MEVZUAT,
               search: { tab: 'limitler' } as Record<string, string>
-            })
-        },
-        {
-          label: 'TÜİK Yİ-ÜFE Endeksleri & Değerleme',
-          onClick: (): Promise<void> =>
-            navigate({
-              to: APP_ROUTES.MEVZUAT,
-              search: { tab: 'yi-ufe' } as Record<string, string>
             })
         }
       ]
@@ -263,6 +251,14 @@ export function getFinanceMenus(navigate: NavigateFn): HeaderMenu[] {
         {
           label: '🧮 İhale & Kamu Maliyesi Hesaplama Araçları',
           onClick: (): Promise<void> => navigate({ to: APP_ROUTES.HESAPLAMA_ARACLARI })
+        },
+        {
+          label: 'TÜİK Yİ-ÜFE Endeksleri & Değerleme',
+          onClick: (): Promise<void> =>
+            navigate({
+              to: APP_ROUTES.MEVZUAT,
+              search: { tab: 'yi-ufe' } as Record<string, string>
+            })
         }
       ]
     }

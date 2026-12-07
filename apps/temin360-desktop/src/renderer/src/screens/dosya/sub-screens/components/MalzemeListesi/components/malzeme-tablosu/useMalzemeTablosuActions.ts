@@ -35,6 +35,8 @@ export interface UseMalzemeTablosuActionsResult {
     typeof useSetSelection<number>
   >["handleToggleSelectRow"];
   handleToggleSelectAll: () => void;
+  handleClearSelection: () => void;
+  handleDuplicateSelected: () => Promise<void>;
   handleDeleteSelected: () => Promise<void>;
   handleExcelImport: () => Promise<void>;
   handleDownloadTemplate: () => Promise<void>;
@@ -82,6 +84,10 @@ export function useMalzemeTablosuActions({
     handleToggleSelectAllBase(items.map((item: any) => item.id));
   };
 
+  const handleClearSelection = (): void => {
+    setSelectedIds(new Set());
+  };
+
   // Tüm dosya veya tekil kalem için diff kontrolü tetikleme
   const handleTriggerKatalogSync = async (
     targetItem?: unknown,
@@ -96,6 +102,50 @@ export function useMalzemeTablosuActions({
       console.error(err);
     } finally {
       setIsCheckingDiff(false);
+    }
+  };
+
+  const handleDuplicateSelected = async (): Promise<void> => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || !activeDosyaId) return;
+
+    const selectedItems = items.filter((item: any) => selectedIds.has(item.id));
+    if (selectedItems.length === 0) return;
+
+    try {
+      const queries = selectedItems.map((item: any) => ({
+        sql: `INSERT INTO DATA_TeminKalem
+          (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [
+          activeDosyaId,
+          item.tasinir_kodu || null,
+          item.okas_kodu || null,
+          `${item.kalem_adi} (Kopya)`,
+          item.tipi || "Mal",
+          item.birim || "Adet",
+          Number(item.miktar) || 1,
+          Number(item.kdv_orani) ?? 20,
+          item.aciklama || null,
+        ],
+      }));
+
+      const res = await (window as any).electron.ipcRenderer.invoke(
+        "db:transaction",
+        queries,
+      );
+      if (res?.success) {
+        setSelectedIds(new Set());
+        if (loadData) await loadData();
+        emitAppEvent("items:changed", { dosyaId: activeDosyaId });
+        emitAppEvent("dossier:updated", { dosyaId: activeDosyaId });
+      }
+    } catch (err: any) {
+      await showAlert({
+        title: "Hata",
+        message: "Kopyalama işleminde hata oluştu: " + err.message,
+        variant: "danger",
+      });
     }
   };
 
@@ -599,6 +649,8 @@ export function useMalzemeTablosuActions({
     selectedIds,
     handleToggleSelectRow,
     handleToggleSelectAll,
+    handleClearSelection,
+    handleDuplicateSelected,
     handleDeleteSelected,
     handleExcelImport,
     handleDownloadTemplate,

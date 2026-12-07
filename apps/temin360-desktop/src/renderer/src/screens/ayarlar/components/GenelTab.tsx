@@ -7,7 +7,9 @@ import {
   User,
   PanelLeft,
   LayoutDashboard,
-  LayoutGrid
+  LayoutGrid,
+  PackagePlus,
+  SlidersHorizontal
 } from 'lucide-react'
 import { useSettingsStore } from '../../../store/settingsStore'
 
@@ -45,7 +47,12 @@ export const GenelTab: React.FC<GenelTabProps> = ({
   setAlwaysShowQuickMenu,
   pcInfo
 }) => {
-  const { layoutMode, setLayoutMode } = useSettingsStore()
+  const {
+    layoutMode,
+    setLayoutMode,
+    autoAddItemsToLibrary,
+    setAutoAddItemsToLibrary
+  } = useSettingsStore()
 
   return (
     <div className="space-y-6">
@@ -139,6 +146,52 @@ export const GenelTab: React.FC<GenelTabProps> = ({
             </button>
           </div>
         </div>
+        {/* Denetim Masası: Katalog & Otomasyon Ayarları */}
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-indigo-500" />
+                Denetim Masası — Katalog &amp; Otomasyon Tercihleri
+              </label>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
+                Dosya içi işlemlerde otomatik senkronizasyon ve genel kütüphane kayıt davranışlarını tek noktadan yönetin.
+              </p>
+            </div>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${
+                autoAddItemsToLibrary
+                  ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              {autoAddItemsToLibrary ? 'Otomatik Kütüphane Açık' : 'Sadece Dosyaya Kayıt'}
+            </span>
+          </div>
+
+          <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/70 transition-colors">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <PackagePlus className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                  Eklenen Malzemeleri Otomatik Genel Kütüphaneye Kaydet
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                  Dosyaya yeni bir malzeme, hizmet veya poz kalemi eklendiğinde (tekil veya toplu), genel kütüphanede (Mal, Hizmet &amp; Yapım Kataloğu) yoksa otomatik olarak eklenir.
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={autoAddItemsToLibrary}
+              onChange={(e) => setAutoAddItemsToLibrary(e.target.checked)}
+              className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 accent-indigo-600 cursor-pointer shrink-0"
+            />
+          </label>
+        </div>
+
         {/* Masaüstü ve Cihaz Kullanıcı Entegrasyonu */}
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
           <div className="flex items-start justify-between gap-3">

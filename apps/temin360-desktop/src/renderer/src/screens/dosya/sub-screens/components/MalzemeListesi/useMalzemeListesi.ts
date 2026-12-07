@@ -348,28 +348,31 @@ export function useMalzemeListesi(
     if (!nameToUse) return
 
     try {
-      const checkRes = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id FROM TANIM_Kalem WHERE kalem_adi = ? LIMIT 1',
-        [nameToUse]
-      )
-
+      const { autoAddItemsToLibrary } = useSettingsStore.getState()
       const queries: { sql: string; params: any[] }[] = []
 
-      if (checkRes.success && checkRes.data.length === 0) {
-        queries.push({
-          sql: `INSERT INTO TANIM_Kalem (kalem_adi, tipi, birim, kdv_orani, tasinir_kodu, okas_kodu, aktif_mi, barkod_id)
-           VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-          params: [
-            nameToUse,
-            tipi,
-            birim,
-            kdvOrani,
-            tasinirKodu || null,
-            okasKodu || null,
-            Date.now().toString()
-          ]
-        })
+      if (autoAddItemsToLibrary) {
+        const checkRes = await (window as any).electron.ipcRenderer.invoke(
+          'db:query',
+          'SELECT id FROM TANIM_Kalem WHERE kalem_adi = ? LIMIT 1',
+          [nameToUse]
+        )
+
+        if (checkRes.success && checkRes.data.length === 0) {
+          queries.push({
+            sql: `INSERT INTO TANIM_Kalem (kalem_adi, tipi, birim, kdv_orani, tasinir_kodu, okas_kodu, aktif_mi, barkod_id)
+             VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+            params: [
+              nameToUse,
+              tipi,
+              birim,
+              kdvOrani,
+              tasinirKodu || null,
+              okasKodu || null,
+              Date.now().toString()
+            ]
+          })
+        }
       }
 
       queries.push({
@@ -800,10 +803,11 @@ export function useMalzemeListesi(
     if (validRows.length === 0) return false
 
     try {
+      const { autoAddItemsToLibrary } = useSettingsStore.getState()
       const names = Array.from(new Set(validRows.map((r) => r.kalem_adi.trim())))
       const existingNames = new Set<string>()
 
-      if (names.length > 0) {
+      if (autoAddItemsToLibrary && names.length > 0) {
         const placeholders = names.map(() => '?').join(',')
         const checkRes = await (window as any).electron.ipcRenderer.invoke(
           'db:query',
@@ -829,8 +833,8 @@ export function useMalzemeListesi(
         const rowMiktar = row.miktar > 0 ? row.miktar : 1
         const rowAciklama = row.aciklama?.trim() || null
 
-        // TANIM_Kalem kontrol ve ekleme (atomik tranzaksiyon içinde)
-        if (!existingNames.has(name.toLowerCase())) {
+        // TANIM_Kalem kontrol ve ekleme (Denetim Masası ayarı açıksa atomik tranzaksiyon içinde)
+        if (autoAddItemsToLibrary && !existingNames.has(name.toLowerCase())) {
           existingNames.add(name.toLowerCase())
           queries.push({
             sql: `INSERT INTO TANIM_Kalem (kalem_adi, tipi, birim, kdv_orani, tasinir_kodu, okas_kodu, aktif_mi, barkod_id)
