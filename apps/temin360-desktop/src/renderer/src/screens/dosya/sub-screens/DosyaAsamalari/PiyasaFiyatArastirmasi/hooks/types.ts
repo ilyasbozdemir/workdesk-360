@@ -25,6 +25,7 @@ export interface PoolFirm {
 
 export interface BiddingKalem {
   id: number
+  sira_no?: number | null
   kalem_adi: string
   miktar: number
   birim: string

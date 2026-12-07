@@ -105,6 +105,7 @@ export function usePiyasaFiyatArastirmasiLogic() {
     handleCreateNewFirm: dataHook.handleCreateNewFirm,
     handleRemoveFirm: dataHook.handleRemoveFirm,
     handlePriceChange: dataHook.handlePriceChange,
+    handleClearBids: dataHook.handleClearBids,
     getLowestBidInfo: calcHook.getLowestBidInfo,
     getAverageBid: calcHook.getAverageBid,
     getEstimatedCostTotal: calcHook.getEstimatedCostTotal,

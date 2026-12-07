@@ -7,6 +7,7 @@ export interface BiddingFirm {
 
 export interface BiddingKalem {
   id: number
+  sira_no?: number | null
   kalem_adi: string
   miktar: number
   birim: string
@@ -20,6 +21,7 @@ export interface TeklifMatrisiProps {
   getLowestBidInfo: (kalemId: number) => { price: number; firmaId: number | null }
   getAverageBid: (kalemId: number) => number
   handlePriceChange: (kalemId: number, firmaId: number, val: string) => Promise<void>
+  onClearBids?: (teminFirmaId?: number) => Promise<void>
   hesaplamaEsasi?: string
   onSetHesaplamaEsasi?: (val: string) => void
   handleSaveToDosya?: (docType?: 'maliyet' | 'tutanak' | 'save_only') => void
@@ -34,6 +36,7 @@ export interface TableViewProps {
   getLowestBidInfo: (kalemId: number) => { price: number; firmaId: number | null }
   getAverageBid: (kalemId: number) => number
   handlePriceChange: (kalemId: number, firmaId: number, val: string) => Promise<void>
+  onClearBids?: (teminFirmaId?: number) => Promise<void>
   hesaplamaEsasi?: string
 }
 

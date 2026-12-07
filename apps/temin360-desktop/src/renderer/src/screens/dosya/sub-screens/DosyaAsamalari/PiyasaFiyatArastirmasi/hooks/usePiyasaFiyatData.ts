@@ -3,6 +3,7 @@ import { BiddingFirm, PoolFirm, BiddingKalem } from './types'
 import { emitAppEvent, useAppEventListener } from '../../../../../../utils/appEvents'
 import {
   upsertKalemBidPrice,
+  clearDossierBidPrices,
   normalizeHesaplamaEsasi
 } from '../../../../../../services/dossier/dossierPriceSyncService'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
@@ -45,7 +46,7 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
 
       const resItems = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, kalem_adi, miktar, birim FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY id ASC',
+        'SELECT id, sira_no, kalem_adi, miktar, birim FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY COALESCE(sira_no, id) ASC, id ASC',
         [activeDosyaId]
       )
 
@@ -311,6 +312,40 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
     }
   }
 
+  const handleClearBids = async (teminFirmaId?: number): Promise<void> => {
+    if (!activeDosyaId) return
+    try {
+      const res = await clearDossierBidPrices({ dosyaId: activeDosyaId, teminFirmaId })
+      if (!res.success) {
+        console.error('Error clearing bids:', res.error)
+        return
+      }
+      if (teminFirmaId !== undefined) {
+        setBids((prev) => {
+          const next = { ...prev }
+          Object.keys(next).forEach((k) => {
+            if (k.endsWith(`_${teminFirmaId}`)) {
+              delete next[k]
+            }
+          })
+          return next
+        })
+      } else {
+        setBids({})
+      }
+      const procurementClient = getProcurementClient()
+      const resInvited = await procurementClient.listDossierFirms(activeDosyaId)
+      if (resInvited.success) {
+        setInvitedFirms((resInvited.data || []) as unknown as BiddingFirm[])
+      }
+      documentPreloadService.invalidateCache(activeDosyaId)
+      emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
+      emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+    } catch (err) {
+      console.error('Error clearing bids:', err)
+    }
+  }
+
   const updateMaliyetCetveliTarihi = useCallback(
     async (newVal: string): Promise<void> => {
       setMaliyetCetveliTarihi(newVal)
@@ -386,6 +421,7 @@ export function usePiyasaFiyatData(activeDosyaId: number | null, activeTabPath: 
     handleCreateNewFirm,
     handleAddSingleFirm,
     handleRemoveFirm,
-    handlePriceChange
+    handlePriceChange,
+    handleClearBids
   }
 }

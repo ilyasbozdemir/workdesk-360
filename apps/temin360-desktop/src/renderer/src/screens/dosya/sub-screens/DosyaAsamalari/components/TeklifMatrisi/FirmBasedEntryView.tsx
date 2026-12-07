@@ -178,12 +178,17 @@ export function FirmBasedEntryView({
               className="p-4 bg-slate-50/50 dark:bg-slate-955/20 border border-slate-150 dark:border-slate-850 rounded-2xl flex items-center justify-between gap-4 hover:shadow-xs transition-shadow"
             >
               <div className="flex-1 min-w-0">
-                <span
-                  className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate"
-                  title={kalem.kalem_adi}
-                >
-                  {kalem.kalem_adi}
-                </span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 shrink-0">
+                    #{kalem.sira_no ?? kIdx + 1}
+                  </span>
+                  <span
+                    className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate"
+                    title={kalem.kalem_adi}
+                  >
+                    {kalem.kalem_adi}
+                  </span>
+                </div>
                 <span className="text-[10px] text-slate-450 dark:text-slate-400 block mt-0.5 font-semibold">
                   Miktar: {kalem.miktar} {kalem.birim}
                 </span>

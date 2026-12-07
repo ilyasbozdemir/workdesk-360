@@ -17,6 +17,7 @@ interface PiyasaWorkAreaProps {
   getLowestBidInfo: (kalemId: number) => any
   getAverageBid: (kalemId: number) => number
   handlePriceChange: (kalemId: number, teminFirmaId: number, priceStr: string) => Promise<void>
+  handleClearBids?: (teminFirmaId?: number) => Promise<void>
   hesaplamaEsasi: string
   setHesaplamaEsasi?: (val: string) => Promise<void> | void
   handleSaveToDosya: (docType?: 'maliyet' | 'tutanak' | 'save_only') => Promise<void> | void
@@ -45,6 +46,7 @@ export function PiyasaWorkArea({
   getLowestBidInfo,
   getAverageBid,
   handlePriceChange,
+  handleClearBids,
   hesaplamaEsasi,
   setHesaplamaEsasi,
   handleSaveToDosya,
@@ -95,6 +97,7 @@ export function PiyasaWorkArea({
             getLowestBidInfo={getLowestBidInfo}
             getAverageBid={getAverageBid}
             handlePriceChange={handlePriceChange}
+            onClearBids={handleClearBids}
             hesaplamaEsasi={hesaplamaEsasi}
             onSetHesaplamaEsasi={setHesaplamaEsasi}
             handleSaveToDosya={handleSaveToDosya}

@@ -38,6 +38,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
     handleCreateNewFirm,
     handleRemoveFirm,
     handlePriceChange,
+    handleClearBids,
     getLowestBidInfo,
     getAverageBid,
     getEstimatedCostTotal,
@@ -126,6 +127,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
               getLowestBidInfo={getLowestBidInfo}
               getAverageBid={getAverageBid}
               handlePriceChange={handlePriceChange}
+              handleClearBids={handleClearBids}
               hesaplamaEsasi={hesaplamaEsasi}
               setHesaplamaEsasi={setHesaplamaEsasi}
               handleSaveToDosya={handleSaveToDosya}

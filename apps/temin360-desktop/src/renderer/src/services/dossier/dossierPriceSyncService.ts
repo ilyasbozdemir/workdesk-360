@@ -338,6 +338,57 @@ export async function recalculateDossierTotals(params: {
 }
 
 /**
+ * Tekil bir firmanın veya tüm tablonun girilmiş birim fiyat tekliflerini temizler,
+ * firma teklif toplamlarını ve yaklaşık maliyeti senkronize günceller.
+ */
+export async function clearDossierBidPrices(params: {
+  dosyaId: number
+  teminFirmaId?: number
+  executor?: SqlExecutor
+}): Promise<{ success: boolean; yaklasikMaliyet: number; error?: string }> {
+  const { dosyaId, teminFirmaId, executor = getDefaultExecutor() } = params
+  try {
+    if (teminFirmaId !== undefined) {
+      await executor.run(
+        `DELETE FROM DATA_TeminKalemTeklif
+         WHERE temin_dosya_id = ? AND temin_firma_id = ?`,
+        [dosyaId, teminFirmaId]
+      )
+      await executor.run(
+        `UPDATE DATA_TeminFirma
+         SET teklif_toplami = 0,
+             teklif_verdi_mi = 0,
+             teklif_durumu = 'Davet Edildi'
+         WHERE id = ? AND temin_dosya_id = ?`,
+        [teminFirmaId, dosyaId]
+      )
+      const { yaklasikMaliyet } = await syncDossierBidTotals({ dosyaId, executor })
+      return { success: true, yaklasikMaliyet }
+    }
+
+    await executor.run(
+      'DELETE FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ?',
+      [dosyaId]
+    )
+    await executor.run(
+      `UPDATE DATA_TeminFirma
+       SET teklif_toplami = 0,
+           teklif_verdi_mi = 0,
+           teklif_durumu = 'Davet Edildi'
+       WHERE temin_dosya_id = ?`,
+      [dosyaId]
+    )
+    await executor.run(
+      'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = 0 WHERE id = ?',
+      [dosyaId]
+    )
+    return { success: true, yaklasikMaliyet: 0 }
+  } catch (err: any) {
+    return { success: false, yaklasikMaliyet: 0, error: err?.message || String(err) }
+  }
+}
+
+/**
  * Fiyat araştırmasında girilen birim teklif fiyatını tekil ve atomik olarak kaydeder.
  * DATA_TeminKalemTeklif tablosunda (temin_kalem_id, temin_firma_id) çifti için mükerrer satır oluşmasını engeller,
  * firmanın teklif toplamını ve dosyanın yaklaşık maliyetini senkronize günceller.

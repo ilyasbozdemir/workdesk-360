@@ -745,9 +745,12 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
 
           // 2. Önce asıl .temin dosyasını Google Drive'a yükle
           const boundary = '--------------------------' + Date.now().toString(16)
+          const safeProp = (v: string, maxLen = 60): string =>
+            String(v || '').trim().slice(0, maxLen)
+
           const teminMetadata = JSON.stringify({
             name: backupFileName,
-            description: `TEMİN 360 Yedeği (${dateStr} ${timeStr.replace('-', ':')})`,
+            description: `TEMİN 360 Yedeği (${dateStr} ${timeStr.replace('-', ':')}) [Cihaz: ${devInfo.deviceLabel}] [Kullanıcı: ${devInfo.userFullName || devInfo.username}]`,
             parents: [folderId],
             appProperties: {
               backupId: manifest.backupId,
@@ -756,7 +759,11 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
               dataRevision: String(manifest.dataRevision),
               appVersion: currentAppVersion,
               deviceId: anonymousDeviceId,
-              projectRoot: rawBase
+              deviceName: safeProp(devInfo.hostname),
+              deviceLabel: safeProp(devInfo.deviceLabel),
+              userName: safeProp(devInfo.username),
+              userFullName: safeProp(devInfo.userFullName),
+              projectRoot: safeProp(rawBase)
             }
           })
 

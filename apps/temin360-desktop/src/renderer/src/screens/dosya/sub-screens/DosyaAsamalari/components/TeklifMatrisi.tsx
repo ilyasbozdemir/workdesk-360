@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, Calculator, CheckCircle2, Coins, TrendingUp } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Coins, Eraser, TrendingUp } from 'lucide-react'
 import { TeklifMatrisiProps, FirmBasedEntryView, TableView } from './TeklifMatrisi/index'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { emitAppEvent } from '@renderer/utils/appEvents'
@@ -15,6 +15,7 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
   getLowestBidInfo,
   getAverageBid,
   handlePriceChange,
+  onClearBids,
   hesaplamaEsasi,
   onSetHesaplamaEsasi,
   handleSaveToDosya,
@@ -102,147 +103,154 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
     )
   }
 
+  const missingBidFirms = invitedFirms.filter((f) => !f.teklif_toplami || f.teklif_toplami === 0)
+  const enteredCount = invitedFirms.length - missingBidFirms.length
+  const hasAnyEnteredPrice = Object.values(bids).some((v) => Number(v) > 0)
+  const selectedFirm = invitedFirms.find((f) => f.id === selectedFirmId)
+  const hasSelectedFirmPrices =
+    selectedFirmId !== null &&
+    items.some((it) => Number(bids[`${it.id}_${selectedFirmId}`] || 0) > 0)
+
+  const handleClearCurrentScope = async (): Promise<void> => {
+    if (!onClearBids) return
+    if (activeView === 'firm' && selectedFirmId !== null && selectedFirm) {
+      if (
+        !confirm(
+          `"${selectedFirm.unvan}" firmasına ait tüm girilmiş birim fiyatları temizlemek istiyor musunuz?`
+        )
+      ) {
+        return
+      }
+      await onClearBids(selectedFirmId)
+    } else {
+      if (
+        !confirm(
+          'Tablodaki tüm firmalara ait girilmiş birim fiyatları temizlemek istiyor musunuz?'
+        )
+      ) {
+        return
+      }
+      await onClearBids()
+    }
+  }
+
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col gap-5 overflow-hidden">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
-        <div className="text-left">
-          <h3 className="text-lg font-bold text-slate-855 dark:text-slate-100 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
-            Teklif Giriş Tablosu & Karşılaştırma
-          </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Her firma için malzeme birim fiyatlarını girin.{' '}
-            <span className="text-blue-600 dark:text-blue-400 font-semibold">Enter / Ok Tuşları</span> ile
-            alt satıra geçebilir,{' '}
-            <span className="text-emerald-600 dark:text-emerald-400 font-bold">Alt + Sağ / Sol</span>{' '}
-            ile firmalar arasında hızlıca kayabilirsiniz.
+    <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col gap-3.5 overflow-hidden">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80 pb-3">
+        <div className="text-left min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              Teklif Giriş Tablosu &amp; Karşılaştırma
+            </h3>
+            {invitedFirms.length > 0 && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                  missingBidFirms.length === 0
+                    ? 'bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/50'
+                    : 'bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/50'
+                }`}
+                title={
+                  missingBidFirms.length === 0
+                    ? `Davet edilen ${invitedFirms.length} firmanın tamamı için fiyat girişi yapılmıştır.`
+                    : `Teklif bekleyen firmalar: ${missingBidFirms.map((f) => f.unvan).join(', ')}`
+                }
+              >
+                {missingBidFirms.length === 0 ? (
+                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                )}
+                <span>
+                  {missingBidFirms.length === 0
+                    ? `Tam Katılım (${enteredCount}/${invitedFirms.length})`
+                    : `${enteredCount}/${invitedFirms.length} Teklif Girildi`}
+                </span>
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <span className="font-medium text-slate-600 dark:text-slate-300">Enter / Ok Tuşları</span>: kalem geçişi ·{' '}
+            <span className="font-medium text-slate-600 dark:text-slate-300">Tab</span>: sıradaki ·{' '}
+            <span className="font-medium text-slate-600 dark:text-slate-300">Alt + Sağ/Sol</span>: firma geçişi
           </p>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* View Toggle */}
-          <div className="flex items-center gap-1.5 bg-slate-100/80 dark:bg-slate-955 p-1 rounded-xl h-10 border border-slate-200/40 dark:border-slate-800/40 select-none">
+          <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-950 p-0.5 rounded-xl h-8 border border-slate-200/60 dark:border-slate-800 select-none">
             <button
+              type="button"
               onClick={() => setActiveView('firm')}
-              className={`px-3.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border-0 ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border-0 ${
                 activeView === 'firm'
-                  ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-350'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
               Firma Bazlı
             </button>
             <button
+              type="button"
               onClick={() => setActiveView('matrix')}
-              className={`px-3.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border-0 ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border-0 ${
                 activeView === 'matrix'
-                  ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-355'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
               Tüm Teklifler (Tablo)
             </button>
           </div>
 
-          {/* Hesaplama Esası Seçici / Gösterici */}
-          {onSetHesaplamaEsasi ? (
-            <div className="flex items-center gap-1.5 bg-slate-100/80 dark:bg-slate-955 p-1 rounded-xl h-10 border border-slate-200/40 dark:border-slate-800/40 text-xs select-none">
-              <span className="text-[11px] font-bold text-slate-500 pl-2">Esas:</span>
-              <button
-                type="button"
-                onClick={() => onSetHesaplamaEsasi('Aritmetik Ortalama Fiyat')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border-0 ${
-                  !hesaplamaEsasi?.toLowerCase().includes('en düşük') &&
-                  !hesaplamaEsasi?.toLowerCase().includes('en dusuk')
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-                }`}
-              >
-                Ortalama
-              </button>
-              <button
-                type="button"
-                onClick={() => onSetHesaplamaEsasi('En Düşük Fiyat')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border-0 ${
-                  hesaplamaEsasi?.toLowerCase().includes('en düşük') ||
-                  hesaplamaEsasi?.toLowerCase().includes('en dusuk')
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-                }`}
-              >
-                En Düşük
-              </button>
-            </div>
-          ) : hesaplamaEsasi ? (
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-955 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 h-10">
-              <Calculator className="w-4 h-4 text-blue-500" />
-              <span>Esas: {hesaplamaEsasi}</span>
-            </div>
-          ) : null}
+          <div
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 px-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800 h-8"
+            title="Tüm birim fiyatlar Türk Lirası (TL) ve KDV Hariç olarak girilir."
+          >
+            <Coins className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span>TL</span>
+            <span className="text-slate-300 dark:text-slate-700">·</span>
+            <span className="text-amber-700 dark:text-amber-400 font-semibold">KDV Hariç</span>
+          </div>
 
-          {/* Maliyeti Dosyaya Kaydet Butonu */}
           {(showSaveButton || handleSaveToDosya) && (
             <button
               type="button"
               onClick={onExecuteSave}
               disabled={isSaving}
-              className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-0"
               title="Hesaplanan yaklaşık maliyeti dosyaya kaydeder"
             >
-              <TrendingUp className="w-4 h-4" />
-              <span>{isSaving ? 'Kaydediliyor...' : 'Maliyeti Dosyaya Kaydet'}</span>
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>{isSaving ? 'Kaydediliyor...' : 'Maliyeti Kaydet'}</span>
             </button>
           )}
 
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 bg-slate-50 dark:bg-slate-955 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 h-10">
-            <Coins className="w-4 h-4 text-emerald-500" />
-            <span>Para Birimi: TL</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 px-3.5 py-1.5 rounded-xl border border-amber-200/50 dark:border-amber-900/30 h-10">
-            <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>Birim Fiyatlar KDV Hariçtir</span>
-          </div>
+          {onClearBids &&
+            (activeView === 'firm' ? hasSelectedFirmPrices : hasAnyEnteredPrice) && (
+              <button
+                type="button"
+                onClick={handleClearCurrentScope}
+                className="h-8 px-2.5 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 rounded-xl text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer border border-slate-200/80 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60"
+                title={
+                  activeView === 'firm' && selectedFirm
+                    ? `${selectedFirm.unvan} firmasının fiyatlarını temizle`
+                    : 'Tablodaki tüm fiyatları temizle'
+                }
+              >
+                <Eraser className="w-3.5 h-3.5" />
+                <span>{activeView === 'firm' ? 'Fiyatları Temizle' : 'Tabloyu Temizle'}</span>
+              </button>
+            )}
         </div>
       </div>
 
       {saveSuccessMsg && (
-        <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-2 animate-in fade-in">
+        <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs px-3 py-2 rounded-xl flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span className="font-semibold">{saveSuccessMsg}</span>
         </div>
       )}
-
-      {invitedFirms.some((f) => !f.teklif_toplami || f.teklif_toplami === 0) ? (
-        <div
-          className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl p-3 px-4 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-300 font-medium"
-          title="Fiyat Girişi: İhtiyaç kalemlerinin karşısına firmaların birim fiyatları girildikçe teklif tutarı 0,00 ₺'nin üzerine çıkan firmalar otomatik 'Teklif Veren Firma' statüsüne geçer."
-        >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>
-              <strong>Fiyat Girişi &amp; Teklif Veren Statüsü:</strong> Davet edilen bazı firmaların (Örn:{' '}
-              {invitedFirms
-                .filter((f) => !f.teklif_toplami)
-                .map((f) => f.unvan)
-                .join(', ')}
-              ) henüz teklif fiyatları girilmedi. İlgili firmanın satırına birim fiyatlar girilip teklif tutarı 0,00 ₺&apos;nin üzerine çıktığı anda program o firmayı otomatik olarak <strong>&quot;Teklif Veren Firma&quot;</strong> statüsüne geçirecektir.
-            </span>
-          </div>
-        </div>
-      ) : invitedFirms.length > 0 ? (
-        <div
-          className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 rounded-xl p-2.5 px-4 flex items-center justify-between gap-3 text-xs text-emerald-900 dark:text-emerald-300 font-medium"
-          title="Tüm firmaların teklif tutarları 0,00 ₺'nin üzerinde olup Teklif Veren Firma statüsü tamamlanmıştır."
-        >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              <strong>Tam Katılım:</strong> Davet edilen {invitedFirms.length} firmanın tamamı için fiyat girişi yapılmış olup tümü <strong>Teklif Veren Firma</strong> statüsündedir.
-            </span>
-          </div>
-        </div>
-      ) : null}
 
       {activeView === 'firm' && invitedFirms.length > 0 && selectedFirmId !== null ? (
         <FirmBasedEntryView

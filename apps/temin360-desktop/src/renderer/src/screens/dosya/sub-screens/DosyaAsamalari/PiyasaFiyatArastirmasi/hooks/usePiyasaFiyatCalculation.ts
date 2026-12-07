@@ -78,6 +78,14 @@ export function usePiyasaFiyatCalculation(
       setHesaplamaEsasiState(canonicalEsas)
       if (!activeDosyaId) return
       try {
+        const previousTotal = calculateMatrixEstimatedCost({
+          items,
+          firms: invitedFirms,
+          bids,
+          hesaplamaEsasi,
+          lowestBidFirmTotal
+        })
+
         const total = calculateMatrixEstimatedCost({
           items,
           firms: invitedFirms,
@@ -86,11 +94,73 @@ export function usePiyasaFiyatCalculation(
           lowestBidFirmTotal
         })
 
+        const snapshotPayload = {
+          dosyaId: activeDosyaId,
+          oncekiHesaplamaEsasi: hesaplamaEsasi,
+          hesaplamaEsasi: canonicalEsas,
+          oncekiYaklasikMaliyet: previousTotal,
+          yaklasikMaliyet: total,
+          kalemSayisi: items.length,
+          firmaSayisi: invitedFirms.length,
+          snapshotAt: new Date().toISOString(),
+          kalemler: items.map((it) => ({
+            id: it.id,
+            siraNo: it.sira_no ?? null,
+            kalemAdi: it.kalem_adi,
+            miktar: it.miktar,
+            birim: it.birim
+          })),
+          firmalar: invitedFirms.map((f) => ({
+            id: f.id,
+            unvan: f.unvan,
+            teklifToplami: f.teklif_toplami ?? 0
+          })),
+          bids
+        }
+        const snapshotJson = JSON.stringify(snapshotPayload)
+
         await window.electron.ipcRenderer.invoke(
           'db:run',
           'UPDATE DATA_TeminDosyasi SET hesaplama_esasi = ?, yaklasik_maliyet = CASE WHEN ? > 0 THEN ? ELSE yaklasik_maliyet END WHERE id = ?',
           [canonicalEsas, total, total, activeDosyaId]
         )
+
+        // Temin ID bazlı aktif hesaplama esası snapshot'ını kaydet (yazdır/önizleme referansı)
+        await window.electron.ipcRenderer.invoke(
+          'db:run',
+          `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_id, sablon_kodu, veri_json, is_active, is_deleted, updated_at)
+           VALUES (?, NULL, 'piyasa-hesaplama-esasi-snapshot', ?, 1, 0, CURRENT_TIMESTAMP)
+           ON CONFLICT(dosya_id, sablon_kodu) DO UPDATE SET
+             veri_json = excluded.veri_json,
+             is_active = 1,
+             is_deleted = 0,
+             updated_at = CURRENT_TIMESTAMP`,
+          [activeDosyaId, snapshotJson]
+        )
+
+        // Değişiklik geçmişi için kalıcı revizyon kaydı oluştur
+        const revRes = await window.electron.ipcRenderer.invoke(
+          'db:query',
+          `SELECT COALESCE(MAX(versiyon), 0) as maxVer
+           FROM DATA_DosyaRevizyon
+           WHERE temin_dosya_id = ? AND belge_kodu = 'piyasa-hesaplama-esasi-snapshot'`,
+          [activeDosyaId]
+        )
+        const nextVer =
+          (revRes?.success && revRes.data?.[0]?.maxVer ? Number(revRes.data[0].maxVer) : 0) + 1
+
+        await window.electron.ipcRenderer.invoke(
+          'db:run',
+          `INSERT INTO DATA_DosyaRevizyon (temin_dosya_id, modul_adi, surec_kodu, belge_kodu, versiyon, baslik, veri_json, olusturan)
+           VALUES (?, 'piyasa_fiyat_arastirmasi', 'hesaplama_esasi', 'piyasa-hesaplama-esasi-snapshot', ?, ?, ?, 'SYSTEM')`,
+          [
+            activeDosyaId,
+            nextVer,
+            `Hesaplama Esası Snapshot (${canonicalEsas})`,
+            snapshotJson
+          ]
+        )
+
         try {
           documentPreloadService.invalidateCache(activeDosyaId)
         } catch {}
@@ -100,7 +170,7 @@ export function usePiyasaFiyatCalculation(
         console.error('Error updating hesaplama esasi:', err)
       }
     },
-    [activeDosyaId, items, invitedFirms, bids, setHesaplamaEsasiState, lowestBidFirmTotal]
+    [activeDosyaId, items, invitedFirms, bids, hesaplamaEsasi, setHesaplamaEsasiState, lowestBidFirmTotal]
   )
 
   const handleSetWinnerFirma = useCallback(

@@ -200,6 +200,9 @@ export function TableView({
                     {isRowActive && (
                       <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0"></span>
                     )}
+                    <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                      #{kalem.sira_no ?? kIdx + 1}
+                    </span>
                     <span className="truncate" title={kalem.kalem_adi}>
                       {kalem.kalem_adi}
                     </span>
