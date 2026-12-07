@@ -23,14 +23,8 @@ export function useKomisyonlarV2() {
   // Ana Sekme: 'dosyalar' | 'sablonlar' | 'tarihce'
   const [activeTab, setActiveTab] = useState<KomisyonV2MainTab>('dosyalar')
 
-  // Aktif Dosya Varsa Öncelikli Olarak Sadece Onu Göster
-  const [showOnlyActive, setShowOnlyActive] = useState<boolean>(() => Boolean(activeDosyaId))
-
-  useEffect(() => {
-    if (activeDosyaId) {
-      setShowOnlyActive(true)
-    }
-  }, [activeDosyaId])
+  // Varsayılan olarak tüm dosyaları (aktif dosya en üstte olacak şekilde) göster; istenirse tek dosyaya daraltılabilir
+  const [showOnlyActive, setShowOnlyActive] = useState<boolean>(false)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterMode, setFilterMode] = useState<DosyaFilterMode>('all')
