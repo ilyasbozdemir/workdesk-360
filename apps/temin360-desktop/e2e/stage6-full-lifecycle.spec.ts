@@ -223,6 +223,12 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
 
     // Firma 1 Ekle
     const newFirmButton = page.locator('button:has-text("Yeni Firma")').first()
+    if (!(await newFirmButton.isVisible({ timeout: 2000 }).catch(() => false))) {
+      const firmsTabBtn = page.locator('button:has-text("İstekli Firmalar")').first()
+      if (await firmsTabBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await firmsTabBtn.click({ force: true })
+      }
+    }
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
     await newFirmButton.click({ force: true })
 

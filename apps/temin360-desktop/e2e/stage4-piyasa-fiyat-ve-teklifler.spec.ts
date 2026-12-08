@@ -166,8 +166,14 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     const firma2Unvan = 'Aşama 4 Firma B - Ofis Market Ltd.'
     const firma2Vkn = '9876543210'
 
-    // Firma 1 Ekle
+    // Firma 1 Ekle (gerekirse İstekli Firmalar sekmesine geç)
     const newFirmButton = page.locator('button:has-text("Yeni Firma")').first()
+    if (!(await newFirmButton.isVisible({ timeout: 2000 }).catch(() => false))) {
+      const firmsTabBtn = page.locator('button:has-text("İstekli Firmalar")').first()
+      if (await firmsTabBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await firmsTabBtn.click({ force: true })
+      }
+    }
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
     await newFirmButton.click({ force: true })
 

@@ -230,6 +230,7 @@ export function FirmBasedEntryView({
                         Σ
                       </span>
                       <BidPriceInput
+                        title="Toplam Tutar Gir"
                         initialValue={
                           val > 0
                             ? new Decimal(val)
