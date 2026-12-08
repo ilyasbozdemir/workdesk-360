@@ -213,8 +213,8 @@ export function KabulTableView({
                     {tut.tutar ? formatCurrency(tut.tutar) : formatCurrency(effectiveTeklifTutar)}
                   </td>
 
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1.5 relative">
+                  <td className="py-3.5 px-4 text-right">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 relative min-w-[160px]">
                       {/* Tutanağı Görüntüle / Aç */}
                       <Button
                         onClick={() => onOpenPreview?.(primarySablonKey, tut)}

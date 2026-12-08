@@ -24,6 +24,7 @@ import {
 import { Button } from '../../../components/ui/Button'
 import { dialogs } from '../../../components/ui/alertDialogContext'
 import { FirmaGecmisTeminler } from './FirmaGecmisTeminler'
+import { FirmaFaturalariTab } from './FirmaFaturalariTab'
 import { useFirmaNotlariHooks } from '../firmalar.hooks'
 import { cn } from '../../../utils/cn'
 
@@ -33,7 +34,7 @@ interface FirmaDetailProps {
 }
 
 export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewingFirma }) => {
-  const [activeTab, setActiveTab] = useState<'info' | 'crm' | 'teminler'>('info')
+  const [activeTab, setActiveTab] = useState<'info' | 'crm' | 'teminler' | 'faturalar'>('info')
   const { notlar, isLoadingNotlar, addNot, deleteNot } = useFirmaNotlariHooks(viewingFirma.id)
 
   const [newNot, setNewNot] = useState({
@@ -220,6 +221,19 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
           >
             <ClipboardList className="w-3.5 h-3.5" />
             Geçmiş Doğrudan Teminler
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('faturalar')}
+            className={cn(
+              'flex items-center gap-1.5 py-1.5 px-3.5 text-xs font-semibold rounded-lg transition-all cursor-pointer border-0',
+              activeTab === 'faturalar'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 bg-transparent'
+            )}
+          >
+            <FileText className="w-3.5 h-3.5 text-blue-500" />
+            Fatura Ayarları &amp; Faturalar
           </button>
         </div>
 
@@ -538,6 +552,14 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
         {activeTab === 'teminler' && (
           /* GEÇMİŞ DOĞRUDAN TEMİNLER TAB */
           <FirmaGecmisTeminler firmaId={viewingFirma.id} firmaUnvan={viewingFirma.unvan} />
+        )}
+
+        {activeTab === 'faturalar' && (
+          <FirmaFaturalariTab
+            firmaId={viewingFirma.id}
+            firmaUnvan={viewingFirma.unvan}
+            vergiNo={viewingFirma.vergi_no}
+          />
         )}
       </div>
     </div>

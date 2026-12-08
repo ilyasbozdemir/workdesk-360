@@ -6,6 +6,7 @@ import { Input } from '../../../../../../components/ui/Input'
 import { KabulTutanakItem, MalKalemiItem } from './types'
 import { KabulTutanakKalemlerTable } from './tutanaklar/KabulTutanakKalemlerTable'
 import { formatCurrency, formatDate } from '@renderer/utils/formatters'
+import { FaturaNoBuilder } from '@renderer/components/fatura/FaturaNoBuilder'
 
 interface KabulTutanakModalProps {
   isOpen: boolean
@@ -494,27 +495,12 @@ export function KabulTutanakModal({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Fatura No
-            </label>
-            <Input
-              value={faturaNo}
-              onChange={(e) => setFaturaNo(e.target.value)}
-              placeholder="FAT-2026-9912"
-              className="font-mono text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Fatura Tarihi
-            </label>
-            <Input
-              type="date"
-              value={faturaTarihi}
-              onChange={(e) => setFaturaTarihi(e.target.value)}
-              className="text-xs"
+          <div className="md:col-span-2">
+            <FaturaNoBuilder
+              faturaNo={faturaNo}
+              faturaTarihi={faturaTarihi}
+              onChangeFaturaNo={setFaturaNo}
+              onChangeFaturaTarihi={setFaturaTarihi}
             />
           </div>
         </div>

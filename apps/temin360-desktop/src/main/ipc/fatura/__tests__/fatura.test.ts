@@ -8,6 +8,11 @@ import {
   padSiraNo
 } from '../faturaValidation'
 import { FaturaRepository } from '../FaturaRepository'
+import {
+  faturaNoOlustur,
+  hesaplaFatura,
+  parseFaturaNoParts
+} from '../../../../shared/utils/faturaHesaplama'
 
 function openMemorySqlite(): BetterSqlite3.Database {
   try {
@@ -236,5 +241,20 @@ describe('Fatura Modülü (#104)', () => {
     })
     expect(recreated.success).toBe(true)
     expect(repo.scanDuplicates()).toEqual([])
+  })
+
+  it('faturaNoOlustur ve resmi ROUND_HALF_UP hesaplaFatura fonksiyonları doğru çalışır', () => {
+    expect(faturaNoOlustur('ACA', 2026, 1)).toBe('ACA2026000000001')
+    expect(faturaNoOlustur('ACA', 2026, '001')).toBe('ACA2026000000001')
+    expect(parseFaturaNoParts('OZC2026000000044')).toEqual({
+      seri: 'OZC',
+      yil: '2026',
+      sira: '000000044'
+    })
+
+    const res = hesaplaFatura([{ miktar: '3', birimFiyat: '10.3333', kdvOrani: 20 }])
+    expect(res.matrah.toFixed(2)).toBe('31.00')
+    expect(res.kdv.toFixed(2)).toBe('6.20')
+    expect(res.genelToplam.toFixed(2)).toBe('37.20')
   })
 })

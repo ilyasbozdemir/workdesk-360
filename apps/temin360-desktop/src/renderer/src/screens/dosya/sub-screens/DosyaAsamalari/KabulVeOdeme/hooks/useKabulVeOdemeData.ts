@@ -580,7 +580,7 @@ export function useKabulVeOdemeData() {
                 END as unvan, 
                 tk.gorev, tk.komisyon_turu, tk.belge_kapsami, tk.hedef_belgeler,
                 COALESCE(NULLIF(k.tur, ''), tk.komisyon_turu) as tur,
-                k.ad as komisyon_adi, k.hedef_sablon_kodlari,
+                k.ad as komisyon_adi,
                 COALESCE(tk.rol, 'Asil') as asli_yedek 
          FROM DATA_TeminKomisyon tk
          LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
@@ -655,7 +655,7 @@ export function useKabulVeOdemeData() {
                   END as unvan,
                   tk.gorev, tk.komisyon_turu, tk.belge_kapsami, tk.hedef_belgeler,
                   COALESCE(NULLIF(k.tur, ''), tk.komisyon_turu) as tur,
-                  k.ad as komisyon_adi, k.hedef_sablon_kodlari,
+                  k.ad as komisyon_adi,
                   COALESCE(tk.rol, 'Asil') as asli_yedek 
            FROM DATA_TeminKomisyon tk
            LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
