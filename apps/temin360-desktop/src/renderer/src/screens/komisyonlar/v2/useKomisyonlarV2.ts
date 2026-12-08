@@ -23,8 +23,12 @@ export function useKomisyonlarV2() {
   // Ana Sekme: 'dosyalar' | 'sablonlar' | 'tarihce'
   const [activeTab, setActiveTab] = useState<KomisyonV2MainTab>('dosyalar')
 
-  // Varsayılan olarak tüm dosyaları (aktif dosya en üstte olacak şekilde) göster; istenirse tek dosyaya daraltılabilir
-  const [showOnlyActive, setShowOnlyActive] = useState<boolean>(false)
+  // Aktif dosya seçiliyse doğrudan o dosyanın komisyonunu göster; dosya yoksa tüm dosyalar özetini aç
+  const [showOnlyActive, setShowOnlyActive] = useState<boolean>(() => Boolean(activeDosyaId))
+
+  useEffect(() => {
+    setShowOnlyActive(Boolean(activeDosyaId))
+  }, [activeDosyaId])
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterMode, setFilterMode] = useState<DosyaFilterMode>('all')

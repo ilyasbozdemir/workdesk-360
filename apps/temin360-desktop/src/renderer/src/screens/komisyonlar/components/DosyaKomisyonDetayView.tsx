@@ -129,7 +129,7 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
             title="Dosyalar Listesine Geri Dön"
           >
             <ArrowLeft className="w-4 h-4 text-blue-600" />
-            <span>{isEmbedded ? 'Tüm Dosyalar Listesi' : 'Tüm Dosyalar'}</span>
+            <span>{isEmbedded ? 'Tüm Dosyalar Özeti (Rapor)' : 'Tüm Dosyalar'}</span>
           </button>
 
           <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />

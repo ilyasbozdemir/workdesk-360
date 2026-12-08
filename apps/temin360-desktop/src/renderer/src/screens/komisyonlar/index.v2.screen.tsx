@@ -98,7 +98,7 @@ export default function KomisyonlarV2Screen({
               <Users className="w-5 h-5" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white tracking-tight">
-              Komisyon Yönetimi &amp; Kadro Dağılımı (v2)
+              Komisyon Yönetimi &amp; Kadro Dağılımı
             </h1>
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
               Dosya Bazlı &amp; Kurumsal Şablon
