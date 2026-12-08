@@ -1130,6 +1130,13 @@ export { DATA_KutuphaneYerTutucu } from "./tables/DATA_KutuphaneYerTutucu";
 export { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
 export { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 export { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
+export { faturalar } from "./tables/faturalar";
+export {
+  createKyselyClient,
+  withKyselyTransaction,
+  type CreateKyselyOptions,
+} from "./kysely/client";
+export type * from "./kysely/schema";
 export {
   appManifests,
   devletIhale2886Manifest,

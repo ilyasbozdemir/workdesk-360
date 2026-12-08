@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.56",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 49,
+  schema_max: 50,
   release_date: "2026-11-24",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -143,6 +143,13 @@ export const temin360Manifest = {
         }
       ],
       raw_sql: ["ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_durumu TEXT DEFAULT 'taslak';", "ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_tarihi DATETIME DEFAULT NULL;", "ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_kullanici TEXT DEFAULT NULL;", "ALTER TABLE DATA_TeminDosyasi ADD COLUMN maliyet_cetveli_tarihi DATE DEFAULT NULL;"]
+    },
+    {
+      schema: 50,
+      type: "create",
+      description: "Tedarikçi faturalarını tekilleştirilmiş (seri-yıl-sıra ve VKN bazlı unique partial index) yapıda saklamak için faturalar tablosu eklendi.",
+      tables_added: ["faturalar"],
+      raw_sql: ["CREATE TABLE IF NOT EXISTS faturalar (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  temin_dosya_id INTEGER DEFAULT NULL,\n  firma_id INTEGER DEFAULT NULL,\n  tedarikci_vkn TEXT NOT NULL,\n  tedarikci_unvan TEXT DEFAULT NULL,\n  fatura_turu TEXT NOT NULL DEFAULT 'E_FATURA',\n  seri_kodu TEXT DEFAULT NULL,\n  fatura_yili INTEGER NOT NULL,\n  sira_no TEXT DEFAULT NULL,\n  fatura_no_orijinal TEXT NOT NULL,\n  fatura_no_normalize TEXT NOT NULL,\n  fatura_tarihi TEXT NOT NULL,\n  ara_toplam TEXT NOT NULL DEFAULT '0.00',\n  kdv_toplam TEXT NOT NULL DEFAULT '0.00',\n  genel_toplam TEXT NOT NULL DEFAULT '0.00',\n  aciklama TEXT DEFAULT NULL,\n  durum TEXT NOT NULL DEFAULT 'AKTIF',\n  iptal_nedeni TEXT DEFAULT NULL,\n  iptal_tarihi TEXT DEFAULT NULL,\n  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,\n  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,\n  FOREIGN KEY(temin_dosya_id) REFERENCES DATA_TeminDosyasi(id) ON DELETE SET NULL,\n  FOREIGN KEY(firma_id) REFERENCES TANIM_Firma(id) ON DELETE SET NULL\n);\n", "CREATE UNIQUE INDEX IF NOT EXISTS idx_faturalar_active_unique ON faturalar(tedarikci_vkn, fatura_yili, fatura_no_normalize) WHERE durum = 'AKTIF';", "CREATE INDEX IF NOT EXISTS idx_faturalar_similar_lookup ON faturalar(tedarikci_vkn, fatura_tarihi, genel_toplam) WHERE durum = 'AKTIF';"]
     }
   ]
 };
