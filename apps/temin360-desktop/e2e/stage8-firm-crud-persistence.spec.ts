@@ -277,7 +277,7 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
     })
 
     // Canlı UI üzerinden + Yeni Firma modalı ile 3. firma ekle (hook -> IPC -> SQLite uçtan uca)
-    const newFirmBtn = page.locator('button:has-text("+ Yeni Firma")').first()
+    const newFirmBtn = page.locator('button:has-text("Yeni Firma")').first()
     await expect(newFirmBtn).toBeVisible({ timeout: 10000 })
     await newFirmBtn.click({ force: true })
     await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({

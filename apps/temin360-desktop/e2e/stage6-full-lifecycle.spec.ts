@@ -222,7 +222,7 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
     const firma2Vkn = '1111111111'
 
     // Firma 1 Ekle
-    const newFirmButton = page.locator('button:has-text("+ Yeni Firma")').first()
+    const newFirmButton = page.locator('button:has-text("Yeni Firma")').first()
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
     await newFirmButton.click({ force: true })
 

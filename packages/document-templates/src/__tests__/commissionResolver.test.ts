@@ -177,7 +177,7 @@ describe('Stage 7 — Commission Resolver & TemplateRegistryService Workflow Tes
       expect(html).not.toContain('Hasan EROĞLU');
     });
 
-    it('enriches Mustafa ÇALIŞKAN (Memur) and Mehmet MUTLU (Bld. Personeli) even with role-polluted/missing unvan and Turkish casing, and renders personnel <select> in YaklasikMaliyetCetveli edit mode', () => {
+    it('enriches Mustafa ÇALIŞKAN (Memur) and Mehmet MUTLU (Bld. Personeli) even with role-polluted/missing unvan and Turkish casing, and shows Komisyon Yönetimi tooltip in edit mode without <select>', () => {
       const personelPool = [
         { id: 1, ad_soyad: 'Mustafa ÇALIŞKAN', unvan: 'Memur' },
         { id: 2, ad_soyad: 'Hasan EROĞLU', unvan: 'Tekniker' },
@@ -200,6 +200,22 @@ describe('Stage 7 — Commission Resolver & TemplateRegistryService Workflow Tes
         'Tekniker',
         'Bld. Personeli',
       ]);
+
+      const previewHtml = renderToStaticMarkup(
+        React.createElement(YaklasikMaliyetCetveli, {
+          data: {
+            isAdi: 'Lisans Sözleşmesi',
+            komisyon: staleCommission,
+            baskanAdi: 'Ahmet ARI',
+            baskanUnvan: 'Belediye Başkanı',
+            personelListesi: personelPool,
+            ihtiyacKalemleri: [{ siraNo: 1, malzemeAdi: 'Yazılım Lisansı', miktar: 1, birimi: 'Adet' }],
+          },
+        }),
+      );
+
+      expect(previewHtml).toContain('Memur');
+      expect(previewHtml).toContain('Bld. Personeli');
 
       const editHtml = renderToStaticMarkup(
         React.createElement(
@@ -229,10 +245,8 @@ describe('Stage 7 — Commission Resolver & TemplateRegistryService Workflow Tes
         ),
       );
 
-      expect(editHtml).toContain('Memur');
-      expect(editHtml).toContain('Bld. Personeli');
-      // Edit mode'da komisyon üyeleri için <select> dropdown olmalı (OLUR yetkilisi salt okunur)
-      expect((editHtml.match(/<select/g) || []).length).toBeGreaterThanOrEqual(4);
+      expect(editHtml).toContain("Komisyon Yönetimi&#x27;nden gelmektedir");
+      expect((editHtml.match(/<select/g) || []).length).toBe(0);
     });
 
     it('applyRefreshPolicy overwrites stale personnel unvans and dot-key overrides when overwritePersonnel is true', () => {

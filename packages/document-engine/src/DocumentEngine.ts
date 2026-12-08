@@ -421,13 +421,11 @@ export class DocumentEngine {
             finalData = smartMergeDocumentData(
               existingData,
               freshSourceData as Record<string, unknown>,
-              { overwritePersonnel: true },
             ) as T;
           } else {
             const personnelMerged = smartMergeDocumentData(
               existingData,
               freshSourceData as Record<string, unknown>,
-              { overwritePersonnel: true },
             ) as Record<string, unknown>;
             // Mevcut kalemleri olduğu gibi koru, yalnızca antet + personel/komisyon kadrosunu tazele
             if (Array.isArray(existingData.kalemler)) {

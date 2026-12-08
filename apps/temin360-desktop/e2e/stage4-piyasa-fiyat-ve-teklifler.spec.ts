@@ -167,7 +167,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     const firma2Vkn = '9876543210'
 
     // Firma 1 Ekle
-    const newFirmButton = page.locator('button:has-text("+ Yeni Firma")').first()
+    const newFirmButton = page.locator('button:has-text("Yeni Firma")').first()
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
     await newFirmButton.click({ force: true })
 

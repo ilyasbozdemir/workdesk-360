@@ -16,28 +16,28 @@ describe('formatters utility', () => {
   describe('formatCurrency', () => {
     it('formats positive numbers with Turkish locale and default currency symbol', () => {
       const res = formatCurrency(12500.5)
-      expect(res).toBe('12.500,50 ₺')
+      expect(res).toBe('12.500,50 TL')
     })
 
     it('handles symbol option, prefix position, fraction digits and fallback properly', () => {
       expect(formatCurrency(null, { fallback: '-' })).toBe('-')
-      expect(formatCurrency(undefined, { fallback: '0,00 ₺' })).toBe('0,00 ₺')
+      expect(formatCurrency(undefined, { fallback: '0,00 TL' })).toBe('0,00 TL')
       expect(formatCurrency('', { fallback: '-' })).toBe('-')
       expect(formatCurrency(Number.NaN)).toBe('-')
       expect(formatCurrency(Number.POSITIVE_INFINITY)).toBe('-')
       expect(formatCurrency(100, { showSymbol: false })).toBe('100,00')
-      expect(formatCurrency(12500.5, { symbolPosition: 'prefix' })).toBe('₺12.500,50')
-      expect(formatCurrency(-12500.5, { symbolPosition: 'prefix' })).toBe('-₺12.500,50')
-      expect(formatCurrency(-12500.5)).toBe('-12.500,50 ₺')
-      expect(formatCurrency(-0)).toBe('0,00 ₺')
+      expect(formatCurrency(12500.5, { symbolPosition: 'prefix' })).toBe('TL12.500,50')
+      expect(formatCurrency(-12500.5, { symbolPosition: 'prefix' })).toBe('-TL12.500,50')
+      expect(formatCurrency(-12500.5)).toBe('-12.500,50 TL')
+      expect(formatCurrency(-0)).toBe('0,00 TL')
       expect(formatCurrency(650000, { symbolPosition: 'prefix', maximumFractionDigits: 0 })).toBe(
-        '₺650.000'
+        'TL650.000'
       )
     })
 
     it('parses both Turkish formatted and dot decimal strings safely', () => {
-      expect(formatCurrency('1.250,50')).toBe('1.250,50 ₺')
-      expect(formatCurrency('1250.50')).toBe('1.250,50 ₺')
+      expect(formatCurrency('1.250,50')).toBe('1.250,50 TL')
+      expect(formatCurrency('1250.50')).toBe('1.250,50 TL')
       expect(formatCurrency('geçersiz')).toBe('-')
     })
   })

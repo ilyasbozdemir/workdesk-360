@@ -137,15 +137,51 @@ export const PiyasaFiyatArastirmaGorevlendirmesi: React.FC<Props> = ({
           {kapanisMetni}
         </div>
 
-        <PersonelCard
-          adSoyad={onaylayanAdi}
-          unvan={onaylayanUnvan}
-          align="right"
-          marginTop={20}
-          marginBottom={30}
-          nameField="onaylayanPersonelAdi"
-          unvanField="onaylayanPersonelUnvan"
-        />
+        {data.olurYazisi === true
+          ? (
+            <>
+              <PersonelCard
+                adSoyad={
+                  data.hazirlayanPersonelAdi ||
+                  data.hazirlayan ||
+                  data.gerceklestirmeGorevlisiAdi ||
+                  ""
+                }
+                unvan={
+                  data.hazirlayanPersonelUnvan ||
+                  data.gerceklestirmeGorevlisiUnvani ||
+                  "Teklif Eden / Hazırlayan"
+                }
+                align="right"
+                marginTop={20}
+                marginBottom={10}
+                nameField="hazirlayanPersonelAdi"
+                unvanField="hazirlayanPersonelUnvan"
+              />
+              <ApprovalSignature
+                title="OLUR"
+                date={data.dosyaTarihi || data.tarih}
+                dateField="dosyaTarihi"
+                adSoyad={onaylayanAdi}
+                unvan={onaylayanUnvan}
+                nameField="onaylayanPersonelAdi"
+                unvanField="onaylayanPersonelUnvan"
+                showSpace={true}
+                marginTop={20}
+              />
+            </>
+          )
+          : (
+            <PersonelCard
+              adSoyad={onaylayanAdi}
+              unvan={onaylayanUnvan}
+              align="right"
+              marginTop={20}
+              marginBottom={30}
+              nameField="onaylayanPersonelAdi"
+              unvanField="onaylayanPersonelUnvan"
+            />
+          )}
 
         {/* DAĞITIM (Sol Alt) */}
         {dagitimVar && (
