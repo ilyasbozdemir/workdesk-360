@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import type { HizliKalemRow, HizliTopluKalemGridProps } from '../types'
 import { PRESET_PACKAGES, PresetPackage } from './presetPackages.data'
+import { isUnitOnlyKalemName } from '@renderer/screens/malzemeler/kalemNameValidation'
 
 export function useHizliTopluKalem({
   activeDosya,
@@ -499,6 +500,11 @@ export function useHizliTopluKalem({
   const handleSave = async () => {
     if (validRowCount === 0) {
       alert('Lütfen en az bir adet geçerli kalem adı giriniz.')
+      return
+    }
+    const unitOnlyRow = validRows.find((r) => isUnitOnlyKalemName(r.kalem_adi))
+    if (unitOnlyRow) {
+      alert(`"${unitOnlyRow.kalem_adi.trim()}" bir ölçü birimidir; kalem adı olarak eklenemez.`)
       return
     }
 

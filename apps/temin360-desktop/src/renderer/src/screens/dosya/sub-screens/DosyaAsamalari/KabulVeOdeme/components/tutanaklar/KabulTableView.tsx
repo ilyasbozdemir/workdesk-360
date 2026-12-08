@@ -3,6 +3,7 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
+  Edit2,
   FileText,
   Filter,
   MapPin,
@@ -225,6 +226,20 @@ export function KabulTableView({
                         <FileText className="w-3.5 h-3.5" />
                         <span>Tutanağı Aç</span>
                       </Button>
+
+                      {/* Tutanağı Düzenle / Güncelle */}
+                      {onEditTutanak && (
+                        <Button
+                          onClick={() => onEditTutanak(tut)}
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2.5 text-xs font-semibold gap-1 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          title="Tutanak Bilgilerini Düzenle / Güncelle"
+                        >
+                          <Edit2 className="w-3.5 h-3.5 text-blue-500" />
+                          <span>Düzenle</span>
+                        </Button>
+                      )}
 
                       {/* Ambara Aktar (Mal Alımı için TİF) */}
                       {isMal && onOpenTifModal && (

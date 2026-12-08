@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { validateLibraryKalemName } from './kalemNameValidation'
 import { useSettingsStore } from '../../store/settingsStore'
 import { syncAllDossierItemsToLibrary } from '../../services/dossier/malzemeListesiRepository'
 
@@ -115,6 +116,10 @@ export function useMalzemelerHooks() {
 
   const addKalemMutation = useMutation({
     mutationFn: async (kalem: Partial<Kalem>) => {
+      const check = await validateLibraryKalemName(kalem.kalem_adi, 0)
+      if (!check.valid) {
+        throw new Error(check.error)
+      }
       const sql = `INSERT INTO TANIM_Kalem (
         barkod_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, kategori, ozelligi,
         kdv_orani, mensei, is_personel, personel_asgari_fark_oran,

@@ -68,7 +68,11 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
     <SubScreen
       title="Teklifler & Piyasa Fiyat Araştırması"
       icon={PackageSearch}
-      description="Tedarikçi teklif mektupları hazırlayabilir, toplanan teklifleri fiyat araştırma tablosuna girerek en uygun teklifleri ve yaklaşık maliyeti belirleyebilirsiniz."
+      description={
+        screen.showEditableMatrix
+          ? ""
+          : "Tedarikçi teklif mektupları hazırlayabilir, toplanan teklifleri fiyat araştırma tablosuna girerek en uygun teklifleri ve yaklaşık maliyeti belirleyebilirsiniz."
+      }
       previewDocumentId={previewModalOpen && previewData?.dosyaAdi
         ? previewData.dosyaAdi
         : null}

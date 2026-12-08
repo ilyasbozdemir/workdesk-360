@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from "react";
+import Decimal from "decimal.js";
 import { BidPriceInputProps } from "./types";
+
+function formatTrDisplay(val: number): string {
+  if (val === 0) return "";
+  const dec = new Decimal(val);
+  const dp = Math.min(4, Math.max(2, dec.decimalPlaces()));
+  return val.toLocaleString("tr-TR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: dp,
+  });
+}
 
 export const BidPriceInput: React.FC<BidPriceInputProps> = ({
   initialValue,
@@ -17,12 +28,7 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
 
   useEffect(() => {
     if (!isFocused) {
-      setTempValue(
-        initialValue === 0 ? "" : initialValue.toLocaleString("tr-TR", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-      );
+      setTempValue(formatTrDisplay(initialValue));
     }
   }, [initialValue, isFocused]);
 
@@ -37,18 +43,19 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
       return;
     }
     const cleanValue = trimmed.replace(/\./g, "").replace(",", ".");
-    const parsed = parseFloat(cleanValue);
-    if (isNaN(parsed) || parsed < 0) {
-      setTempValue(
-        initialValue === 0 ? "" : initialValue.toLocaleString("tr-TR", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-      );
+    let parsedDec: Decimal;
+    try {
+      parsedDec = new Decimal(cleanValue);
+    } catch {
+      setTempValue(formatTrDisplay(initialValue));
       return;
     }
-    if (Math.abs(parsed - initialValue) > 1e-9) {
-      onChange(cleanValue);
+    if (!parsedDec.isFinite() || parsedDec.isNegative()) {
+      setTempValue(formatTrDisplay(initialValue));
+      return;
+    }
+    if (parsedDec.minus(initialValue).abs().gt(1e-9)) {
+      onChange(parsedDec.toString());
     }
   };
 
@@ -59,11 +66,11 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
     if (initialValue === 0) {
       setTempValue("");
     } else {
-      const hasFractions = initialValue % 1 !== 0;
+      const dec = new Decimal(initialValue);
       setTempValue(
-        hasFractions
-          ? initialValue.toFixed(2).replace(".", ",")
-          : initialValue.toString(),
+        dec.decimalPlaces() > 0
+          ? dec.toFixed(Math.min(4, Math.max(2, dec.decimalPlaces()))).replace(".", ",")
+          : dec.toString(),
       );
     }
     // Kullanıcı tıkladığında veya Tab ile geçtiğinde tüm metni seç (yalnızca hala aktifse)
@@ -78,12 +85,7 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
 
   const displayValue = isFocused
     ? tempValue
-    : initialValue === 0
-    ? ""
-    : initialValue.toLocaleString("tr-TR", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+    : formatTrDisplay(initialValue);
 
   if (isExcelStyle) {
     return (

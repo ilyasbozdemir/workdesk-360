@@ -244,20 +244,6 @@ export function PiyasaWorkArea({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {!isApproved && (
-                  <button
-                    type="button"
-                    onClick={(): void => {
-                      setActiveSection('matrix')
-                      setIsEditingPrices(true)
-                    }}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
-                  >
-                    <Edit3 className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Fiyatları Düzenle</span>
-                  </button>
-                )}
-
                 <button
                   type="button"
                   onClick={(): void => setShowDetailedSummary((prev) => !prev)}

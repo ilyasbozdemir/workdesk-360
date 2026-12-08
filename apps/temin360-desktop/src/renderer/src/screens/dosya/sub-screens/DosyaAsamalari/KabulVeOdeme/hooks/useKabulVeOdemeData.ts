@@ -578,9 +578,12 @@ export function useKabulVeOdemeData() {
                   THEN tk.unvan
                   ELSE COALESCE(NULLIF(p.unvan, ''), NULLIF(tk.unvan, ''), '')
                 END as unvan, 
-                tk.gorev, tk.komisyon_turu, 
+                tk.gorev, tk.komisyon_turu, tk.belge_kapsami, tk.hedef_belgeler,
+                COALESCE(NULLIF(k.tur, ''), tk.komisyon_turu) as tur,
+                k.ad as komisyon_adi, k.hedef_sablon_kodlari,
                 COALESCE(tk.rol, 'Asil') as asli_yedek 
          FROM DATA_TeminKomisyon tk
+         LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
          LEFT JOIN TANIM_Personel p ON (
            (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
            OR
@@ -650,9 +653,12 @@ export function useKabulVeOdemeData() {
                     THEN tk.unvan
                     ELSE COALESCE(NULLIF(p.unvan, ''), NULLIF(tk.unvan, ''), '')
                   END as unvan,
-                  tk.gorev, tk.komisyon_turu, 
+                  tk.gorev, tk.komisyon_turu, tk.belge_kapsami, tk.hedef_belgeler,
+                  COALESCE(NULLIF(k.tur, ''), tk.komisyon_turu) as tur,
+                  k.ad as komisyon_adi, k.hedef_sablon_kodlari,
                   COALESCE(tk.rol, 'Asil') as asli_yedek 
            FROM DATA_TeminKomisyon tk
+           LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
            LEFT JOIN TANIM_Personel p ON (
              (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
              OR

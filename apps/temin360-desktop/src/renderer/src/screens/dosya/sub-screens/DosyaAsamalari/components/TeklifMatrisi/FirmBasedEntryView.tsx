@@ -1,4 +1,5 @@
 import React, { useRef } from 'react'
+import Decimal from 'decimal.js'
 import { Award } from 'lucide-react'
 import { BiddingFirm, BiddingKalem, FirmBasedEntryViewProps } from './types'
 import { BidPriceInput } from './BidPriceInput'
@@ -30,14 +31,15 @@ export function FirmBasedEntryView({
   }
 
   const getFirmCalculatedTotal = (firmId: number, fallbackTotal?: number): number => {
-    let sum = 0
+    let sum = new Decimal(0)
     let hasBid = false
     for (const kalem of items) {
       const unitPrice = bids[`${kalem.id}_${firmId}`] || 0
       if (unitPrice > 0) hasBid = true
-      sum += unitPrice * (Number(kalem.miktar) || 0)
+      const qty = new Decimal(Number(kalem.miktar) || 0)
+      sum = sum.plus(new Decimal(unitPrice).times(qty))
     }
-    return hasBid ? Math.round(sum * 100) / 100 : Number(fallbackTotal) || 0
+    return hasBid ? sum.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber() : Number(fallbackTotal) || 0
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, kIdx: number) => {
@@ -202,32 +204,57 @@ export function FirmBasedEntryView({
                   </span>
                 )}
 
-                <div className="flex flex-col items-end gap-1">
-                  <div className="relative flex items-center w-36">
-                    <span className="absolute left-2.5 text-[10px] font-bold text-slate-400 select-none">
-                      ₺
-                    </span>
-                    <BidPriceInput
-                      inputRef={(el) => {
-                        if (el) inputRefs.current.set(kIdx, el)
-                        else inputRefs.current.delete(kIdx)
-                      }}
-                      initialValue={val}
-                      onChange={(newVal) => handlePriceChange(kalem.id, selectedFirmId, newVal)}
-                      onKeyDown={(e) => handleKeyDown(e, kIdx)}
-                      isLowest={isLowest}
-                    />
+                <div className="flex items-center gap-2">
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="text-[9px] font-semibold text-slate-400 uppercase">Birim Fiyat</span>
+                    <div className="relative flex items-center w-32">
+                      <span className="absolute left-2.5 text-[10px] font-bold text-slate-400 select-none">
+                        ₺
+                      </span>
+                      <BidPriceInput
+                        inputRef={(el) => {
+                          if (el) inputRefs.current.set(kIdx, el)
+                          else inputRefs.current.delete(kIdx)
+                        }}
+                        initialValue={val}
+                        onChange={(newVal) => handlePriceChange(kalem.id, selectedFirmId, newVal)}
+                        onKeyDown={(e) => handleKeyDown(e, kIdx)}
+                        isLowest={isLowest}
+                      />
+                    </div>
                   </div>
-                  {val > 0 && (
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                      Toplam:{' '}
-                      {(val * (Number(kalem.miktar) || 0)).toLocaleString('tr-TR', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
-                      })}{' '}
-                      ₺
-                    </span>
-                  )}
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="text-[9px] font-semibold text-slate-400 uppercase">Toplam</span>
+                    <div className="relative flex items-center w-32">
+                      <span className="absolute left-2.5 text-[10px] font-bold text-slate-400 select-none">
+                        Σ
+                      </span>
+                      <BidPriceInput
+                        initialValue={
+                          val > 0
+                            ? new Decimal(val)
+                                .times(Number(kalem.miktar) || 0)
+                                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+                                .toNumber()
+                            : 0
+                        }
+                        onChange={(newTotalStr) => {
+                          const qty = Number(kalem.miktar) || 0
+                          if (qty <= 0) return
+                          try {
+                            const totalDec = new Decimal(newTotalStr || '0')
+                            const unitDec = totalDec.gt(0)
+                              ? totalDec.div(qty).toDecimalPlaces(4, Decimal.ROUND_HALF_UP)
+                              : new Decimal(0)
+                            handlePriceChange(kalem.id, selectedFirmId, unitDec.toString())
+                          } catch {
+                            // invalid decimal ignored
+                          }
+                        }}
+                        isLowest={isLowest}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -235,9 +262,9 @@ export function FirmBasedEntryView({
         })}
       </div>
 
-      {/* Firm Offer Summary Footer Card */}
+      {/* Sticky Firm Offer Summary Footer Card */}
       {selectedFirm && (
-        <div className="mt-2 p-4 bg-blue-50/40 dark:bg-blue-955/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl flex items-center justify-between">
+        <div className="sticky bottom-2 z-20 mt-2 p-3.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200 dark:border-blue-800 rounded-2xl shadow-lg flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
               {selectedFirm.unvan} Toplam Teklif

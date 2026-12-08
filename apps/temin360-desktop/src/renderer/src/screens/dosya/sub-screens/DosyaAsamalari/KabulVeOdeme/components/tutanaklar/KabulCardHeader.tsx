@@ -99,7 +99,7 @@ export function KabulCardHeader({
           ))}
         </div>
 
-        {/* Primary Action 1: Tutanak Ekle */}
+        {/* Primary Action 1: Tutanak Ekle (Mal alımında kayıt varsa ikincil buton olarak göster) */}
         <div className="relative flex items-center">
           <Button
             onClick={() => {
@@ -109,19 +109,28 @@ export function KabulCardHeader({
                 onOpenFallbackForm()
               }
             }}
-            className="gap-1.5 text-xs font-bold h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer rounded-xl"
+            variant={isMal && kayitSayisi > 0 ? 'outline' : 'default'}
+            className={
+              isMal && kayitSayisi > 0
+                ? 'gap-1.5 text-xs font-semibold h-9 px-3 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer rounded-xl'
+                : 'gap-1.5 text-xs font-bold h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer rounded-xl'
+            }
             title={`Yeni ${alimTuruEtiketi} Muayene ve Kabul Tutanağı Ekle`}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>+ Tutanak Ekle ({alimTuruKisa})</span>
+            <span>Tutanak Ekle ({alimTuruKisa})</span>
           </Button>
         </div>
 
         {/* Primary Action 2: Kabul Tutanağı Çıktı */}
         <Button
           onClick={() => onOpenPreview?.(primarySablonKey)}
-          variant="outline"
-          className="gap-1.5 text-xs font-semibold h-9 px-3 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+          variant={isMal && kayitSayisi > 0 ? 'default' : 'outline'}
+          className={
+            isMal && kayitSayisi > 0
+              ? 'gap-1.5 text-xs font-bold h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer rounded-xl'
+              : 'gap-1.5 text-xs font-semibold h-9 px-3 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer'
+          }
           title={`${alimTuruEtiketi} Belgesini Önizle ve Yazdır`}
         >
           <FileText className="w-3.5 h-3.5" />

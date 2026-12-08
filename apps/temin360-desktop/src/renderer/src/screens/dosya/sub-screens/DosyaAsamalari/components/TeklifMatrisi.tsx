@@ -169,11 +169,6 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
               </span>
             )}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            <span className="font-medium text-slate-600 dark:text-slate-300">Enter / Ok Tuşları</span>: kalem geçişi ·{' '}
-            <span className="font-medium text-slate-600 dark:text-slate-300">Tab</span>: sıradaki ·{' '}
-            <span className="font-medium text-slate-600 dark:text-slate-300">Alt + Sağ/Sol</span>: firma geçişi
-          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
