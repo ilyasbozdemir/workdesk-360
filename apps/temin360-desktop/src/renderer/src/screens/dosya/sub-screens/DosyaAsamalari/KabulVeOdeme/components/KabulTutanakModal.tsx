@@ -66,6 +66,7 @@ export function KabulTutanakModal({
   alimTuru = ''
 }: KabulTutanakModalProps): React.JSX.Element {
   const [tutanakNo, setTutanakNo] = useState('')
+  const [tutanakNoError, setTutanakNoError] = useState<string | null>(null)
   const [tutanakTarihi, setTutanakTarihi] = useState('')
   const [faturaNo, setFaturaNo] = useState('')
   const [faturaTarihi, setFaturaTarihi] = useState('')
@@ -149,6 +150,7 @@ export function KabulTutanakModal({
 
     const todayStr = new Date().toISOString().split('T')[0]
 
+    setTutanakNoError(null)
     if (initialTutanak) {
       setTutanakNo(initialTutanak.tutanakNo || '')
       setTutanakTarihi(initialTutanak.tutanakTarihi || todayStr)
@@ -165,9 +167,7 @@ export function KabulTutanakModal({
       setIsTutarFocused(false)
       setNotlar(initialTutanak.notlar || '')
     } else {
-      const nextIndex = (existingTutanaklar?.length || 0) + 1
-      const autoTutanakNo = `KT-${new Date().getFullYear()}-${String(nextIndex).padStart(3, '0')}`
-      setTutanakNo(autoTutanakNo)
+      setTutanakNo('')
       setTutanakTarihi(defaultFaturaTarihi || todayStr)
       const initialFat =
         existingFaturalar && existingFaturalar.length > 0 ? existingFaturalar[0] : null
@@ -240,10 +240,10 @@ export function KabulTutanakModal({
       })
 
       setKalemler(mappedKalemler)
-      if (computedSum > 0) {
-        setTutar(String(Number(computedSum.toFixed(2))))
-      } else if (initialTutanak?.tutar && Number(initialTutanak.tutar) > 0) {
+      if (initialTutanak?.tutar && Number(initialTutanak.tutar) > 0) {
         setTutar(String(initialTutanak.tutar))
+      } else if (computedSum > 0) {
+        setTutar(String(Number(computedSum.toFixed(2))))
       } else if (defaultTutar) {
         setTutar(String(defaultTutar))
       }
@@ -303,9 +303,28 @@ export function KabulTutanakModal({
     e.preventDefault()
     if (!tutanakTarihi) return
 
+    const trimmedTutanakNo = tutanakNo.trim()
+    const tutanakYili = tutanakTarihi.slice(0, 4)
+    if (trimmedTutanakNo) {
+      const duplicate = (existingTutanaklar || []).find(
+        (t) =>
+          t.id !== initialTutanak?.id &&
+          (t.tutanakNo || '').trim().toLocaleLowerCase('tr-TR') ===
+            trimmedTutanakNo.toLocaleLowerCase('tr-TR') &&
+          (t.tutanakTarihi || '').slice(0, 4) === tutanakYili
+      )
+      if (duplicate) {
+        setTutanakNoError(
+          `${tutanakYili} yılı içinde "${trimmedTutanakNo}" numaralı tutanak zaten mevcut.`
+        )
+        return
+      }
+    }
+    setTutanakNoError(null)
+
     const item: KabulTutanakItem = {
       id: initialTutanak?.id || `tut_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      tutanakNo: tutanakNo.trim() || `KT-${new Date().getFullYear()}-001`,
+      tutanakNo: trimmedTutanakNo,
       tutanakTarihi,
       faturaNo: faturaNo.trim() || undefined,
       faturaTarihi: faturaTarihi || undefined,
@@ -471,15 +490,22 @@ export function KabulTutanakModal({
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Tutanak No *
+              Tutanak No
             </label>
             <Input
               value={tutanakNo}
-              onChange={(e) => setTutanakNo(e.target.value)}
-              placeholder="KT-2026/001"
-              required
+              onChange={(e) => {
+                setTutanakNo(e.target.value)
+                if (tutanakNoError) setTutanakNoError(null)
+              }}
+              placeholder="Opsiyonel (elle girilir)"
               className="font-mono text-xs"
             />
+            {tutanakNoError && (
+              <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400 mt-1">
+                {tutanakNoError}
+              </p>
+            )}
           </div>
 
           <div>

@@ -12,11 +12,55 @@ import {
   normalizeDecimalAmount,
   normalizeVkn
 } from './faturaValidation'
+import { parseFaturaNoParts } from '../../../shared/utils/faturaHesaplama'
 
 export class FaturaRepository {
   constructor(private readonly db: Database.Database) {}
 
+  /**
+   * Önceden girilmiş faturaları silmeden, seri_kodu / sira_no alanları boş kalan
+   * kayıtları mevcut fatura_no_normalize değerinden geriye dönük besler.
+   */
+  backfillSeriAndSira(): number {
+    const rows = this.db
+      .prepare(
+        `SELECT id, fatura_no_normalize, fatura_no_orijinal, seri_kodu, sira_no
+         FROM faturalar
+         WHERE seri_kodu IS NULL OR seri_kodu = '' OR sira_no IS NULL OR sira_no = ''`
+      )
+      .all() as Array<{
+      id: number
+      fatura_no_normalize: string
+      fatura_no_orijinal: string
+      seri_kodu: string | null
+      sira_no: string | null
+    }>
+
+    if (rows.length === 0) return 0
+
+    const updateStmt = this.db.prepare(
+      `UPDATE faturalar
+       SET seri_kodu = COALESCE(NULLIF(seri_kodu, ''), ?),
+           sira_no = COALESCE(NULLIF(sira_no, ''), ?)
+       WHERE id = ?`
+    )
+
+    let updated = 0
+    const tx = this.db.transaction(() => {
+      for (const r of rows) {
+        const parts = parseFaturaNoParts(r.fatura_no_normalize || r.fatura_no_orijinal)
+        if (parts.seri && parts.sira) {
+          updateStmt.run(parts.seri, parts.sira, r.id)
+          updated++
+        }
+      }
+    })
+    tx()
+    return updated
+  }
+
   list(filter?: { temin_dosya_id?: number; durum?: 'AKTIF' | 'IPTAL' }): FaturaRecord[] {
+    this.backfillSeriAndSira()
     const conditions: string[] = []
     const params: unknown[] = []
 

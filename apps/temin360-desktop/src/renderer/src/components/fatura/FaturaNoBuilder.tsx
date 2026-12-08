@@ -86,6 +86,8 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
     return `${cleanSeri}${yil}${cleanSira.padStart(SIRA_UZUNLUK, '0')}`
   }, [seri, yil, sira])
 
+  const displayNo = previewNo !== '-' ? previewNo : faturaNo.trim() || '-'
+
   const syncComposite = (nextSeri: string, nextYil: string, nextSira: string): void => {
     const cleanSeri = nextSeri.trim().toUpperCase()
     const cleanSira = nextSira.trim()
@@ -97,9 +99,9 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
   }
 
   const handleCopy = async (): Promise<void> => {
-    if (previewNo === '-') return
+    if (displayNo === '-') return
     try {
-      await navigator.clipboard.writeText(previewNo)
+      await navigator.clipboard.writeText(displayNo)
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
@@ -108,14 +110,21 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-      <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-        Fatura numarası
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/60 p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+          Fatura numarası
+        </span>
+        {faturaNo && previewNo === '-' && (
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-[180px]">
+            Mevcut: {faturaNo}
+          </span>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
             Fatura tarihi
           </label>
           <input
@@ -127,27 +136,27 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
               const m = nextDate.match(/^(\d{4})-\d{2}-\d{2}$/)
               if (m) syncComposite(seri, m[1], sira)
             }}
-            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200"
+            className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
             Yıl (tarihten)
           </label>
           <input
             type="text"
             readOnly
             value={yil || '-'}
-            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-700 dark:text-slate-300"
+            className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
             Seri
           </label>
-          <div className="flex gap-1.5">
+          <div className="flex gap-1">
             {activeSeriler.length > 0 && (
               <select
                 value={activeSeriler.some((s) => s.kod === seri) ? seri : '__custom__'}
@@ -157,7 +166,7 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
                   setSeri(nextSeri)
                   syncComposite(nextSeri, yil, sira)
                 }}
-                className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
+                className="px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-800 dark:text-slate-200"
               >
                 {activeSeriler.map((s) => (
                   <option key={s.kod} value={s.kod}>
@@ -177,13 +186,13 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
                 syncComposite(nextSeri, yil, sira)
               }}
               placeholder="ACA"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase text-slate-800 dark:text-slate-200"
+              className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase text-slate-800 dark:text-slate-200"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
             Sıra no
           </label>
           <input
@@ -204,37 +213,38 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
               }
             }}
             placeholder="1"
-            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-800 dark:text-slate-200"
+            className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-800 dark:text-slate-200"
           />
         </div>
       </div>
 
-      {/* Önizleme + Kopyala */}
-      <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 px-3 py-2.5 text-center">
-        <div className="text-[11px] text-slate-500 dark:text-slate-400">Önizleme</div>
-        <div className="text-sm font-mono font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
-          {previewNo}
+      {/* Kompakt Önizleme + Kopyala */}
+      <div className="flex items-center justify-between gap-2 rounded-md bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 px-2.5 py-1.5">
+        <div className="min-w-0 flex items-center gap-1.5">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">Önizleme:</span>
+          <span className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 truncate">
+            {displayNo}
+          </span>
         </div>
+        <button
+          type="button"
+          disabled={displayNo === '-'}
+          onClick={() => void handleCopy()}
+          className="shrink-0 py-1 px-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer disabled:opacity-40 transition-colors"
+        >
+          {copied ? (
+            <>
+              <Check size={12} className="text-emerald-600" />
+              <span>Kopyalandı</span>
+            </>
+          ) : (
+            <>
+              <Copy size={12} />
+              <span>Kopyala</span>
+            </>
+          )}
+        </button>
       </div>
-
-      <button
-        type="button"
-        disabled={previewNo === '-'}
-        onClick={() => void handleCopy()}
-        className="w-full py-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
-      >
-        {copied ? (
-          <>
-            <Check size={13} className="text-emerald-600" />
-            <span>Kopyalandı</span>
-          </>
-        ) : (
-          <>
-            <Copy size={13} />
-            <span>Kopyala</span>
-          </>
-        )}
-      </button>
     </div>
   )
 }

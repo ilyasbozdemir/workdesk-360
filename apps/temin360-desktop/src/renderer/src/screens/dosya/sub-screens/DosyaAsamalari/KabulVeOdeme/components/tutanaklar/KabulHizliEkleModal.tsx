@@ -38,10 +38,7 @@ export function KabulHizliEkleModal({
   const [hata, setHata] = useState('')
   const [form, setForm] = useState({
     tarih: new Date().toISOString().slice(0, 10),
-    sayi:
-      faturaNo ||
-      dosyaNo ||
-      `KT-${new Date().getFullYear()}-${String(tutanaklarLength + 1).padStart(3, '0')}`,
+    sayi: faturaNo || dosyaNo || '',
     teslimAlan: effectiveTeslimAlan,
     teslimYeri: formTipi === 'mal' ? effectiveTeslimYeri : 'Hizmet İfa Yeri',
     faturaTarihi: faturaTarihi || new Date().toISOString().slice(0, 10),

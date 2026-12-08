@@ -714,7 +714,8 @@ export function useKabulVeOdemeData() {
                     canonicalKalemler[idx]
                   const canonPrice = Number(matchCanon?.birim_fiyat || 0)
                   const currentPrice = Number(tk.birimFiyati || 0)
-                  const finalPrice = canonPrice > 0 ? canonPrice : currentPrice
+                  // Yalnızca birim fiyatı 0 kalmışsa güncel teklif fiyatıyla doldur; kayıtlı fiyatı ezme
+                  const finalPrice = currentPrice > 0 ? currentPrice : canonPrice
                   const kabulMik = Number(tk.kabulMiktari ?? tk.miktari ?? 0)
                   const lineTotal = Number((kabulMik * finalPrice).toFixed(2))
                   recomputedSum += lineTotal
@@ -727,7 +728,13 @@ export function useKabulVeOdemeData() {
                 return {
                   ...tut,
                   kalemler: syncedKalemler,
-                  tutar: recomputedSum > 0 ? Number(recomputedSum.toFixed(2)) : tut.tutar || teklifToplami || undefined
+                  // Kayıtlı tutar varsa koru; yalnızca boş/sıfır ise hesaplanan veya sözleşme toplamını kullan
+                  tutar:
+                    tut.tutar && Number(tut.tutar) > 0
+                      ? Number(tut.tutar)
+                      : recomputedSum > 0
+                        ? Number(recomputedSum.toFixed(2))
+                        : teklifToplami || undefined
                 }
               })
             }

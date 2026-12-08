@@ -59,7 +59,7 @@ export function KabulGridView({
         ? [
             {
               id: 'default_1',
-              tutanakNo: 'KT-2026-001',
+              tutanakNo: '',
               tutanakTarihi: faturaTarihi || new Date().toISOString().slice(0, 10),
               faturaNo: faturaNo || dosyaNo || '1',
               faturaTarihi,

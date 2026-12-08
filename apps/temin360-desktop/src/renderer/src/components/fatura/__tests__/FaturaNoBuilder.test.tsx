@@ -38,4 +38,22 @@ describe('FaturaNoBuilder', () => {
     expect(seriInput.value).toBe('ACA')
     expect(screen.getByTestId('committed-no').textContent).toBe('ACA2026000000044')
   })
+
+  it('önceki girilen klasik fatura numarasını silmez, mevcut değeri korur ve seri+sıra girilince günceller', () => {
+    render(<Wrapper initialNo="000777" initialDate="2026-12-08" />)
+
+    // Eski fatura numarası silinmemeli ve önizlemede görünmeli
+    expect(screen.getByTestId('committed-no').textContent).toBe('000777')
+    expect(screen.getByText('Mevcut: 000777')).toBeTruthy()
+
+    const seriInput = screen.getByPlaceholderText('ACA') as HTMLInputElement
+    const siraInput = screen.getByPlaceholderText('1') as HTMLInputElement
+
+    fireEvent.change(seriInput, { target: { value: 'WEB' } })
+    // Sıra henüz girilmediği için mevcut fatura no korunmalı
+    expect(screen.getByTestId('committed-no').textContent).toBe('000777')
+
+    fireEvent.change(siraInput, { target: { value: '12' } })
+    expect(screen.getByTestId('committed-no').textContent).toBe('WEB2026000000012')
+  })
 })
