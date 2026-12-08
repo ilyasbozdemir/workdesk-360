@@ -12,6 +12,10 @@ import {
   applyCommissionToAllDossiers
 } from '@renderer/services/commission/commissionSeedService'
 import { syncDossierCommissionSnapshots } from '@renderer/services/commission/syncCommissionSnapshots'
+import {
+  mergePersonnelSourceMeta,
+  parsePersonnelSourceMeta
+} from '@renderer/services/dossier/dossierPersonnelResolutionService'
 
 interface UseKomisyonAtamaParams {
   isOpen: boolean
@@ -473,22 +477,32 @@ export function useKomisyonAtama({
         )
 
         if (isMaliyet) {
-          if (row.gorev === 'Harcama Yetkilisi') {
-            await (window as any).electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE DATA_TeminDosyasi 
-               SET onay_personel_id = ? 
-               WHERE id = ?`,
-              [p.id, activeDosyaId]
+          const isHarcamaRow = row.gorev === 'Harcama Yetkilisi'
+          const isGerceklestirmeRow = row.gorev === 'Gerçekleştirme Görevlisi'
+          if (isHarcamaRow || isGerceklestirmeRow) {
+            const dosyaRes = await (window as any).electron.ipcRenderer.invoke(
+              'db:query',
+              'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
+              [activeDosyaId]
             )
-          } else if (row.gorev === 'Gerçekleştirme Görevlisi') {
-            await (window as any).electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE DATA_TeminDosyasi 
-               SET hazirlayan_personel_id = ? 
-               WHERE id = ?`,
-              [p.id, activeDosyaId]
-            )
+            const rawPrefs = dosyaRes?.success && dosyaRes.data?.[0]?.sablon_tercihleri
+            const sourceMeta = parsePersonnelSourceMeta(rawPrefs)
+            const targetField = isHarcamaRow ? 'onay_personel_id' : 'sunan_personel_id'
+
+            if (!sourceMeta[targetField]?.lockedByManual) {
+              const nextPrefs = mergePersonnelSourceMeta(rawPrefs, {
+                [targetField]: {
+                  source: 'komisyon_maliyet',
+                  sourceLabel: 'Piyasa Fiyat Araştırma Komisyonu kaydından getirildi',
+                  lockedByManual: false
+                }
+              })
+              await (window as any).electron.ipcRenderer.invoke(
+                'db:run',
+                `UPDATE DATA_TeminDosyasi SET ${targetField} = ?, sablon_tercihleri = ? WHERE id = ?`,
+                [p.id, nextPrefs, activeDosyaId]
+              )
+            }
           }
         }
       }

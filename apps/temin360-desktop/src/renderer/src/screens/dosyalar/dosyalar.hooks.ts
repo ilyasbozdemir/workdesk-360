@@ -63,6 +63,7 @@ export interface TeminDosyasi {
   hazirlayan_personel_id: number | null
   talep_eden_personel_id: number | null
   sunan_personel_id: number | null
+  sablon_tercihleri?: string | null
   durum_asama_id: number | null
   mevzuat_id: number | null
   notlar: string | null

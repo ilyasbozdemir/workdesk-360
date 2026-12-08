@@ -212,7 +212,7 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       color: 'hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20'
     },
     {
-      name: 'İstekli Firmalar',
+      name: 'Kayıtlı Firmalar',
       path: '/firmalar',
       icon: Briefcase,
       color: 'hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/20'

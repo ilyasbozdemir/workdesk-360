@@ -13,7 +13,11 @@ import {
 } from './components'
 import { useKabulVeOdemeData } from './hooks'
 
-export function KabulVeOdeme(): React.JSX.Element {
+interface KabulVeOdemeProps {
+  embedded?: boolean
+}
+
+export function KabulVeOdeme({ embedded = false }: KabulVeOdemeProps = {}): React.JSX.Element {
   const {
     activeDosyaId,
     dosyaContext,
@@ -67,14 +71,8 @@ export function KabulVeOdeme(): React.JSX.Element {
   const isYapim = alimTuru === 'yapim'
   const isHizmet = alimTuru === 'hizmet'
 
-  return (
-    <SubScreen
-      title="Muayene & Kabul & Ödeme İşlemleri"
-      icon={CreditCard}
-      description="Muayene kabul tutanağı, hakediş raporu, taşınır işlem fişi (TİF) ve ödeme emri belgesi gibi evrakları düzenleyebilir, kabul ve ödeme süreçlerinizi tamamlayabilirsiniz."
-      previewDocumentId={previewModalOpen && previewData?.dosyaAdi ? previewData.dosyaAdi : null}
-      onClosePreview={() => setPreviewModalOpen(false)}
-    >
+  const content = (
+    <>
       {kazananFirmaId === undefined && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 shadow-sm flex items-center justify-center">
           <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
@@ -219,6 +217,22 @@ export function KabulVeOdeme(): React.JSX.Element {
           dosyaKalemler && dosyaKalemler.length > 0 ? dosyaKalemler : dosyaContext?.kalemler || []
         }
       />
+    </>
+  )
+
+  if (embedded) {
+    return content
+  }
+
+  return (
+    <SubScreen
+      title="Muayene & Kabul & Ödeme İşlemleri"
+      icon={CreditCard}
+      description="Muayene kabul tutanağı, hakediş raporu, taşınır işlem fişi (TİF) ve ödeme emri belgesi gibi evrakları düzenleyebilir, kabul ve ödeme süreçlerinizi tamamlayabilirsiniz."
+      previewDocumentId={previewModalOpen && previewData?.dosyaAdi ? previewData.dosyaAdi : null}
+      onClosePreview={() => setPreviewModalOpen(false)}
+    >
+      {content}
     </SubScreen>
   )
 }

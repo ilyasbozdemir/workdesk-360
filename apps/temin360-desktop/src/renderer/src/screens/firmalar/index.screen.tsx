@@ -324,14 +324,14 @@ export default function FirmalarScreen(): React.JSX.Element {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                  İstekli Firmalar &amp; Tedarikçi Kataloğu
+                  Kayıtlı Firmalar &amp; Tedarikçi Yönetimi
                 </h1>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
                   {filtered.length} / {firmalar.length} Kayıt
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Tedarikçi firmaların iletişim, performans skoru, kara liste ve teklif geçmişini yönetin
+                Kurum genelinde kayıtlı firmaların iletişim, vergi, fatura serisi, performans skoru ve temin geçmişini yönetin
               </p>
             </div>
           </div>

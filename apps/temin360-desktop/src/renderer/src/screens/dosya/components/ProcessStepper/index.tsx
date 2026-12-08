@@ -6,24 +6,26 @@ import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { documentPreloadService } from '../../../../services/documentPreloadService'
 import { AppRoute } from '../../../../constants/routeConstants'
 import { ProcessStepperProps, StepConfig } from './types'
-import { STEPS, findCurrentStepIndex } from './steps.config'
+import { getStepsForAlimTuru, findCurrentStepIndex } from './steps.config'
 import { useStepGuards } from './useStepGuards'
 import { StepGuardModal } from './StepGuardModal'
 
 export function ProcessStepper({ currentRoute }: ProcessStepperProps): React.JSX.Element {
   const navigate = useNavigate()
   const { activeDosyaId } = useWorkspaceStore()
-  const currentIndex = findCurrentStepIndex(currentRoute)
-  const prevStep = currentIndex > 0 ? STEPS[currentIndex - 1] : null
-  const nextStep = currentIndex < STEPS.length - 1 ? STEPS[currentIndex + 1] : null
-
   // Süreç Adım Kilitleri ve Kuralları Motoru
   const {
+    context,
     isStepUnlocked,
     getAllRulesStatus,
     toggleBypassGuards,
     bypassGuards
   } = useStepGuards(activeDosyaId)
+
+  const steps = getStepsForAlimTuru(context?.dosya?.alim_turu)
+  const currentIndex = findCurrentStepIndex(currentRoute, steps)
+  const prevStep = currentIndex > 0 ? steps[currentIndex - 1] : null
+  const nextStep = currentIndex >= 0 && currentIndex < steps.length - 1 ? steps[currentIndex + 1] : null
 
   // Kilit Modal Durumu
   const [guardModalTarget, setGuardModalTarget] = useState<StepConfig | null>(null)
@@ -76,11 +78,11 @@ export function ProcessStepper({ currentRoute }: ProcessStepperProps): React.JSX
 
       {/* Stepper Orta Bölge */}
       <div className="flex items-center gap-0 flex-1 justify-center">
-        {STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const StepIcon = step.icon
           const isCurrent = i === currentIndex
           const isPast = i < currentIndex
-          const isLast = i === STEPS.length - 1
+          const isLast = i === steps.length - 1
           const unlocked = isStepUnlocked(step.id)
 
           return (
@@ -169,6 +171,7 @@ export function ProcessStepper({ currentRoute }: ProcessStepperProps): React.JSX
           isOpen={Boolean(guardModalTarget)}
           onClose={() => setGuardModalTarget(null)}
           targetStep={guardModalTarget}
+          steps={steps}
           allRules={getAllRulesStatus(guardModalTarget.id)}
           onNavigateToStep={(route) => {
             setGuardModalTarget(null)

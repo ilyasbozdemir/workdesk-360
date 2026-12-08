@@ -18,6 +18,7 @@ interface StepGuardModalProps {
   isOpen: boolean;
   onClose: () => void;
   targetStep: StepConfig | null;
+  steps?: StepConfig[];
   allRules: Array<{ rule: StageRule; passed: boolean }>;
   onNavigateToStep: (route: AppRoute) => void;
   onBypassAndProceed: () => void;
@@ -27,6 +28,7 @@ export const StepGuardModal: React.FC<StepGuardModalProps> = ({
   isOpen,
   onClose,
   targetStep,
+  steps = STEPS,
   allRules,
   onNavigateToStep,
   onBypassAndProceed,
@@ -56,7 +58,7 @@ export const StepGuardModal: React.FC<StepGuardModalProps> = ({
     ? Math.min(...missingMandatoryRules.map((m) => m.rule.requiredStageId))
     : 1;
   const incompleteStepConfig =
-    STEPS.find((s) => s.id === earliestIncompleteStepId) || STEPS[0];
+    steps.find((s) => s.id === earliestIncompleteStepId) || steps[0];
 
   const modalContent = (
     <div

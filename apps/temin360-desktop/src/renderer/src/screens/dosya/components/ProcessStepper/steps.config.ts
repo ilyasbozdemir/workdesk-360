@@ -57,9 +57,56 @@ export const STEPS: StepConfig[] = [
   },
 ];
 
-export function findCurrentStepIndex(currentRoute: string): number {
-  const idx = STEPS.findIndex((s) =>
+export const MAL_ALIMI_STEPS: StepConfig[] = [
+  STEPS[0],
+  STEPS[1],
+  {
+    id: 3,
+    label: "Yüklenici, Kabul & Ödeme İşlemleri",
+    shortLabel: "Yüklenici, Kabul & Ödeme",
+    route: APP_ROUTES.SIPARIS_VE_SOZLESME,
+    icon: FileSignature,
+    docTemplates: [
+      ...STEPS[2].docTemplates,
+      ...STEPS[3].docTemplates,
+    ],
+  },
+];
+
+export function isMalAlimiThreeStep(alimTuru?: string | null): boolean {
+  const normalized = String(alimTuru ?? "").trim().toLowerCase();
+  if (!normalized) return false;
+  if (
+    normalized.includes("hizmet") ||
+    normalized.includes("yapim") ||
+    normalized.includes("yapım") ||
+    normalized.includes("insaat") ||
+    normalized.includes("inşaat") ||
+    normalized.includes("danisman") ||
+    normalized.includes("danışman")
+  ) {
+    return false;
+  }
+  return normalized === "mal" || normalized.includes("mal");
+}
+
+export function getStepsForAlimTuru(alimTuru?: string | null): StepConfig[] {
+  return isMalAlimiThreeStep(alimTuru) ? MAL_ALIMI_STEPS : STEPS;
+}
+
+export function findCurrentStepIndex(
+  currentRoute: string,
+  steps: StepConfig[] = STEPS
+): number {
+  const idx = steps.findIndex((s) =>
     currentRoute.includes(s.route.replace("/dosya/", ""))
   );
-  return idx >= 0 ? idx : -1;
+  if (idx >= 0) return idx;
+  if (
+    steps.length === 3 &&
+    currentRoute.includes(APP_ROUTES.KABUL_VE_ODEME.replace("/dosya/", ""))
+  ) {
+    return 2;
+  }
+  return -1;
 }
