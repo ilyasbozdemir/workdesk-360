@@ -68,8 +68,6 @@ function IcsExportModalContent({
   const [selectedIds, setSelectedIds] = useState<number[]>(
     hasInitial && initialDosyaId ? [initialDosyaId] : [],
   );
-  const [dateFrom, setDateFrom] = useState<string>("");
-  const [dateTo, setDateTo] = useState<string>("");
   const [importantOnly, setImportantOnly] = useState<boolean>(false);
   const [includeRealized, setIncludeRealized] = useState<boolean>(true);
   const [includePlanned, setIncludePlanned] = useState<boolean>(true);
@@ -122,8 +120,6 @@ function IcsExportModalContent({
       .invoke("calendar:build-ics-preview", {
         scope,
         dosyaIds: effectiveDosyaIds,
-        dateFrom: dateFrom || null,
-        dateTo: dateTo || null,
         importantOnly,
         includeRealized,
         includePlanned,
@@ -163,8 +159,6 @@ function IcsExportModalContent({
   }, [
     scope,
     effectiveDosyaIds,
-    dateFrom,
-    dateTo,
     importantOnly,
     includeRealized,
     includePlanned,
@@ -191,8 +185,6 @@ function IcsExportModalContent({
         {
           scope,
           dosyaIds: effectiveDosyaIds,
-          dateFrom: dateFrom || null,
-          dateTo: dateTo || null,
           importantOnly,
           includeRealized,
           includePlanned,
@@ -349,86 +341,48 @@ function IcsExportModalContent({
             </div>
           )}
 
-          {/* 2. Tarih Aralığı ve Etkinlik Türü Filtreleri */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                Tarih Aralığı (Opsiyonel)
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <span className="text-[11px] text-slate-500 block mb-1">
-                    Başlangıç
-                  </span>
-                  <input
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => {
-                      setIsLoadingPreview(true);
-                      setDateFrom(e.target.value);
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200"
-                  />
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-500 block mb-1">
-                    Bitiş
-                  </span>
-                  <input
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => {
-                      setIsLoadingPreview(true);
-                      setDateTo(e.target.value);
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200"
-                  />
-                </div>
-              </div>
+          {/* 2. Etkinlik Seçenekleri */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-2.5">
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              Etkinlik Seçenekleri
             </div>
-
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                Etkinlik Seçenekleri
-              </div>
-              <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={includeRealized}
-                    onChange={(e) => {
-                      setIsLoadingPreview(true);
-                      setIncludeRealized(e.target.checked);
-                    }}
-                    className="rounded border-slate-300 text-emerald-600"
-                  />
-                  <span>Gerçekleşmiş işlemler (CONFIRMED)</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={includePlanned}
-                    onChange={(e) => {
-                      setIsLoadingPreview(true);
-                      setIncludePlanned(e.target.checked);
-                    }}
-                    className="rounded border-slate-300 text-amber-600"
-                  />
-                  <span>Planlanan tarihler (TENTATIVE)</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={importantOnly}
-                    onChange={(e) => {
-                      setIsLoadingPreview(true);
-                      setImportantOnly(e.target.checked);
-                    }}
-                    className="rounded border-slate-300 text-blue-600"
-                  />
-                  <span>Yalnızca önemli süreç aşamaları</span>
-                </label>
-              </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-700 dark:text-slate-300">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeRealized}
+                  onChange={(e) => {
+                    setIsLoadingPreview(true);
+                    setIncludeRealized(e.target.checked);
+                  }}
+                  className="rounded border-slate-300 text-emerald-600"
+                />
+                <span>Gerçekleşmiş işlemler</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includePlanned}
+                  onChange={(e) => {
+                    setIsLoadingPreview(true);
+                    setIncludePlanned(e.target.checked);
+                  }}
+                  className="rounded border-slate-300 text-amber-600"
+                />
+                <span>Planlanan tarihler</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={importantOnly}
+                  onChange={(e) => {
+                    setIsLoadingPreview(true);
+                    setImportantOnly(e.target.checked);
+                  }}
+                  className="rounded border-slate-300 text-blue-600"
+                />
+                <span>Yalnızca önemli süreç aşamaları</span>
+              </label>
             </div>
           </div>
 
