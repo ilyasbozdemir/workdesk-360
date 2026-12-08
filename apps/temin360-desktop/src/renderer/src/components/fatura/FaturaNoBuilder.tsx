@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import {
   SIRA_UZUNLUK,
@@ -27,6 +27,7 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
   const [seri, setSeri] = useState('')
   const [sira, setSira] = useState('')
   const [copied, setCopied] = useState(false)
+  const lastEmittedNoRef = useRef<string | null>(null)
 
   const seriler = propSeriler ?? loadedSeriler
   const activeSeriler = useMemo(() => seriler.filter((s) => s.aktif), [seriler])
@@ -54,17 +55,24 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
     }
   }, [firmaId, propSeriler])
 
-  // Dışarıdan gelen mevcut faturaNo değerini seri/sıra alanlarına yansıt
+  // Dışarıdan gelen mevcut faturaNo değiştiğinde seri/sıra alanlarına yansıt
   useEffect(() => {
+    if (faturaNo === lastEmittedNoRef.current) return
+    lastEmittedNoRef.current = faturaNo
     const parts = parseFaturaNoParts(faturaNo)
     if (parts.seri) {
       setSeri(parts.seri)
       setSira(parts.sira)
-    } else if (!seri && activeSeriler.length > 0) {
+    }
+  }, [faturaNo])
+
+  // Fatura no boşsa ve firma serisi yüklendiyse varsayılan seriyi doldur
+  useEffect(() => {
+    if (!faturaNo && !seri && activeSeriler.length > 0) {
       const def = activeSeriler.find((s) => s.varsayilan) ?? activeSeriler[0]
       if (def) setSeri(def.kod)
     }
-  }, [faturaNo, activeSeriler, seri])
+  }, [faturaNo, seri, activeSeriler])
 
   const yil = useMemo(() => {
     const m = String(faturaTarihi ?? '').match(/^(\d{4})-\d{2}-\d{2}$/)
@@ -82,7 +90,9 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
     const cleanSeri = nextSeri.trim().toUpperCase()
     const cleanSira = nextSira.trim()
     if (cleanSeri.length === 3 && nextYil.length === 4 && /^\d+$/.test(cleanSira)) {
-      onChangeFaturaNo(`${cleanSeri}${nextYil}${cleanSira.padStart(SIRA_UZUNLUK, '0')}`)
+      const built = `${cleanSeri}${nextYil}${cleanSira.padStart(SIRA_UZUNLUK, '0')}`
+      lastEmittedNoRef.current = built
+      onChangeFaturaNo(built)
     }
   }
 

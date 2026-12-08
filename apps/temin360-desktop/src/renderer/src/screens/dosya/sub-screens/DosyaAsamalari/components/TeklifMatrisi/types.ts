@@ -55,6 +55,7 @@ export interface BidPriceInputProps {
   onChange: (val: string) => void
   isLowest: boolean
   isExcelStyle?: boolean
+  title?: string
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
   onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void
