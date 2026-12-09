@@ -116,7 +116,7 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
           ipc.invoke('fatura:list', { temin_dosya_id: activeDosyaId }),
           ipc.invoke(
             'db:query',
-            'SELECT id, sablon_kodu, dosya_adi, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC',
+            'SELECT id, belge_adi AS dosya_adi, dosya_yolu, sablon_id, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC',
             [activeDosyaId]
           ),
           ipc.invoke(
