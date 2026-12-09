@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useMemo } from "react";
 import { WindowControls } from "./header/WindowControls";
 import { NativeMenuBar } from "./header/NativeMenuBar";
 import { HeaderActions } from "./header/HeaderActions";
-import { HeaderBottomRow } from "./header/HeaderBottomRow";
+import { TeminSelector } from "./TeminSelector";
 import { useHeader } from "./header/useHeader";
 import { getHeaderMenus } from "./header/headerNavigation";
 import { useWorkspaceContextStore } from "../../store/workspaceContextStore";
@@ -31,7 +31,6 @@ export function Header(): React.JSX.Element {
     maxVisibleMenus,
     procurementMode,
     isDt,
-    handleModeChange,
     handleSaveAndSync,
     handleCloseWorkspace,
     handleClose,
@@ -86,8 +85,8 @@ export function Header(): React.JSX.Element {
         }`}
       />
 
-      {/* ÜST SATIR: Menü Çubuğu, Çalışma Dosyası Özeti ve Sistem Kontrolleri */}
-      <div className="h-9 flex items-center justify-between px-3 border-b border-slate-200/40 dark:border-slate-800/40 relative z-50">
+      {/* ÜST SATIR: Menü Çubuğu, Aktif Dosya Seçici ve Sistem Kontrolleri */}
+      <div className="h-9 flex items-center justify-between gap-2 px-3 relative z-50">
         {/* Sol Alan: Uygulama Menüleri */}
         <div className="flex items-center min-w-0 shrink-0">
           <NativeMenuBar
@@ -98,21 +97,13 @@ export function Header(): React.JSX.Element {
           />
         </div>
 
-        {
-          /* Orta Alan: Çalışma Dosyası ve Kaydetme Durumu
-
-
-          <div className="flex-1 flex items-center justify-center min-w-0 px-2">
-          <DirtySummaryPopover
-            fileName={fileName}
-            isDirty={isDirty}
-            saveFeedback={saveFeedback}
-            handleSaveAndSync={handleSaveAndSync}
-          />
+        {/* Orta Alan: Kompakt Temin Dosya Seçici */}
+        <div
+          className="flex-1 flex items-center justify-center min-w-0 px-1"
+          style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+        >
+          <TeminSelector />
         </div>
-
-        */
-        }
 
         {/* Sağ Alan: Hızlı Araçlar ve Pencere Kontrolleri */}
         <div className="flex items-center gap-2 shrink-0">
@@ -126,13 +117,6 @@ export function Header(): React.JSX.Element {
           <WindowControls />
         </div>
       </div>
-
-      {/* ALT SATIR: Çalışma Dosyası Seçimi, Mod Rozeti & Süreç Butonları */}
-      <HeaderBottomRow
-        isDt={isDt}
-        procurementMode={procurementMode}
-        handleModeChange={handleModeChange}
-      />
 
       {/* Tembel (Lazy) Yüklenen Modallar: Sadece açıkken render edilir */}
       {showUpdateModal && (

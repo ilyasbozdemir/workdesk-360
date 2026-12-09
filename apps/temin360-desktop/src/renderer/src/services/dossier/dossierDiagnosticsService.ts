@@ -50,16 +50,18 @@ export function recordDiagnosticEvent(ev: Omit<DiagnosticEvent, 'id' | 'tarih'>)
   useDossierDiagnosticsStore.getState().addEvent(ev)
   const ipc = typeof window !== 'undefined' ? (window as any).electron?.ipcRenderer : undefined
   if (!ipc) return
+  const logType = ev.seviye === 'HATA' ? 'error' : ev.seviye === 'UYARI' ? 'warning' : 'info'
+  const logTitle = `[${ev.seviye} · ${ev.ekran}] ${ev.baslik}`
+  const logMessage = ev.detay
+    ? `${ev.detay}${ev.dosyaId ? ` (Dosya #${ev.dosyaId})` : ''}`
+    : ev.dosyaId
+      ? `Dosya #${ev.dosyaId}`
+      : ev.baslik
   void ipc
     .invoke(
       'db:run',
-      `INSERT INTO LOG_SystemLog (level, category, message, details, created_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-      [
-        ev.seviye,
-        `dossier:${ev.ekran}`,
-        ev.baslik,
-        JSON.stringify({ dosyaId: ev.dosyaId, detay: ev.detay || null })
-      ]
+      `INSERT INTO LOG_SystemLog (title, message, type, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)`,
+      [logTitle, logMessage, logType]
     )
     .catch(() => undefined)
 }
