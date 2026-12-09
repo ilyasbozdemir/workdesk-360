@@ -28,16 +28,16 @@ export const CANONICAL_TEMPLATE_ALIASES: Record<string, string> = {
   'odenek-uygunluk': 'butce-sorgusu',
   'butce-onay': 'butce-sorgusu',
 
-  // Sonuç Onay Belgeleri
-  '3-siparis-ve-sozlesme-dogrudan-temin-onay-belgesi': 'dogrudan-temin-sonuc-onay-belgesi',
-  '3-siparis-ve-sozlesme-dogrudan-temin-sonuc-onay-belgesi': 'dogrudan-temin-sonuc-onay-belgesi',
-  'siparis-ve-sozlesme-dogrudan-temin-onay-belgesi': 'dogrudan-temin-sonuc-onay-belgesi',
-  'siparis-dogrudan-temin-onay-belgesi': 'dogrudan-temin-sonuc-onay-belgesi',
-  'dogrudan-temin-sonuc-onay-belgesi': 'dogrudan-temin-sonuc-onay-belgesi',
-  'sonuc-onay-belgesi': 'dogrudan-temin-sonuc-onay-belgesi',
-  'sonuconaybelgesi': 'dogrudan-temin-sonuc-onay-belgesi',
-  'sonuc-onay': 'dogrudan-temin-sonuc-onay-belgesi',
-  'sonuconay': 'dogrudan-temin-sonuc-onay-belgesi',
+  // Sonuç Onay Belgeleri -> Doğrudan Temin Onay Belgesi'ne yönlendirilir
+  '3-siparis-ve-sozlesme-dogrudan-temin-onay-belgesi': 'dogrudan-temin-onay-belgesi',
+  '3-siparis-ve-sozlesme-dogrudan-temin-sonuc-onay-belgesi': 'dogrudan-temin-onay-belgesi',
+  'siparis-ve-sozlesme-dogrudan-temin-onay-belgesi': 'dogrudan-temin-onay-belgesi',
+  'siparis-dogrudan-temin-onay-belgesi': 'dogrudan-temin-onay-belgesi',
+  'dogrudan-temin-sonuc-onay-belgesi': 'dogrudan-temin-onay-belgesi',
+  'sonuc-onay-belgesi': 'dogrudan-temin-onay-belgesi',
+  'sonuconaybelgesi': 'dogrudan-temin-onay-belgesi',
+  'sonuc-onay': 'dogrudan-temin-onay-belgesi',
+  'sonuconay': 'dogrudan-temin-onay-belgesi',
 
   // İhtiyaç & Talep
   'ihtiyac': 'ihtiyac-listesi',

@@ -818,6 +818,36 @@ export function DocumentPreviewSidebar({
               </label>
             )}
 
+            {/* Onay Belgesine Özel: Üst Antet & Logo Aç/Kapa */}
+            {(selectedDocId === 'dogrudan-temin-onay-belgesi' ||
+              selectedDocId === 'dogrudan-temin-sonuc-onay-belgesi') && (
+              <label className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl cursor-pointer hover:border-slate-300 transition-colors">
+                <div>
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Üst Antet &amp; Logo Alanı
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {(formData as any)?.antetGoster !== false
+                      ? 'Kurum anteti ve logolar gösteriliyor'
+                      : 'Antet ve logolar gizli (yalnızca onay tablosu)'}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={(formData as any)?.antetGoster !== false}
+                  onChange={(e) => {
+                    const checked = e.target.checked
+                    setFormData((prev: any) => ({
+                      ...prev,
+                      antetGoster: checked,
+                      hideHeader: !checked
+                    }))
+                  }}
+                  className="w-4 h-4 text-blue-600 rounded cursor-pointer"
+                />
+              </label>
+            )}
+
             {/* Sol ve Sağ Amblem / Logo Toggles */}
             {supportsLogos && (
               <>

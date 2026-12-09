@@ -160,14 +160,6 @@ export function PiyasaWorkArea({
       icon: FileSpreadsheet,
       tone: 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-200',
       iconTone: 'text-slate-600 dark:text-slate-400'
-    },
-    {
-      key: 'dogrudan-temin-sonuc-onay-belgesi',
-      title: '9. Sonuç & Onay Belgesi',
-      subtitle: 'Onay belgesine eklenen sonuç',
-      icon: FileCheck2,
-      tone: 'bg-violet-50/70 hover:bg-violet-100/80 border-violet-200/80 text-violet-800 dark:bg-violet-950/30 dark:hover:bg-violet-900/40 dark:border-violet-800/60 dark:text-violet-200',
-      iconTone: 'text-violet-600 dark:text-violet-400'
     }
   ]
 

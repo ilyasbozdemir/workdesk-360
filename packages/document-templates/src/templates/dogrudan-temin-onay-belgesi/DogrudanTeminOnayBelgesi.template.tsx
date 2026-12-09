@@ -29,9 +29,13 @@ export function DogrudanTeminOnayBelgesi({
     onaylayanUnvan,
   } = useDogrudanTeminOnayBelgesi({ data, pageSize, orientation });
 
+  const hideHeader =
+    (data as any)?.antetGoster === false || (data as any)?.hideHeader === true;
+
   return (
     <DocumentLayout
       data={data as any}
+      hideHeader={hideHeader}
       hideFooter={false}
       pageSize={pageSize}
       orientation={orientation}

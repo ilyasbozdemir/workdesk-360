@@ -66,8 +66,6 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "luzum-muzekkeresi-teslim-tesellum",
       "harcama_talimati",
       "harcama-talimati",
-      "dogrudan_temin_onay_belgesi",
-      "dogrudan-temin-onay-belgesi",
       "komisyon_gorevlendirme_onayi",
       "komisyon-gorevlendirme-onayi",
       "komisyon_gorevlendirme_onayi_eki",
@@ -92,6 +90,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "2. Piyasa Fiyat Araştırması",
     ],
     recommendedTemplates: [
+      "dogrudan_temin_onay_belgesi",
+      "dogrudan-temin-onay-belgesi",
       "piyasa_fiyat_arastirma_gorevlendirmesi",
       "piyasa-fiyat-arastirma-gorevlendirmesi",
       "fiyat_arastirma_mektubu",
@@ -135,8 +135,6 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "sozlesmeye-davet",
       "dogrudan_temin_sozlesmesi",
       "dogrudan-temin-sozlesmesi",
-      "dogrudan_temin_sonuc_onay_belgesi",
-      "dogrudan-temin-sonuc-onay-belgesi",
     ],
   },
   {

@@ -192,7 +192,7 @@ export function PiyasaControlHeader({
             }
             onSonAlimCetveli={(): void => handleOpenSablonByDosyaAdi('son-alim-fiyat-cetveli')}
             onPiyasaSonucCetveli={(): void =>
-              handleOpenSablonByDosyaAdi('dogrudan-temin-sonuc-onay-belgesi')
+              handleOpenSablonByDosyaAdi('dogrudan-temin-onay-belgesi')
             }
             onTeklifIstemeMektubu={(): void => handleOpenSablonByDosyaAdi('arastirma-mektubu')}
             onTeklifMektubuDagitim={(): void => handleOpenSablonByDosyaAdi('fiyat-arastirma-mektubu')}

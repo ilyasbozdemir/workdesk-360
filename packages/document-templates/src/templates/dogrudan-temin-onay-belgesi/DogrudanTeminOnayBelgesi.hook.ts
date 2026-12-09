@@ -18,6 +18,34 @@ export const ALIM_TURU_OPTIONS = [
   "Danışmanlık Hizmet Alımı",
 ];
 
+function normalizeAlimTuruOption(raw?: unknown): string {
+  const val = String(raw ?? "").trim();
+  if (!val) return "Mal Alımı";
+  const lower = val.toLocaleLowerCase("tr-TR");
+  const exact = ALIM_TURU_OPTIONS.find(
+    (opt) => opt.toLocaleLowerCase("tr-TR") === lower,
+  );
+  if (exact) return exact;
+  if (lower.includes("danışman") || lower.includes("danisman")) {
+    return "Danışmanlık Hizmet Alımı";
+  }
+  if (
+    lower.includes("yapım") ||
+    lower.includes("yapim") ||
+    lower.includes("inşaat") ||
+    lower.includes("insaat")
+  ) {
+    return "Yapım İşi";
+  }
+  if (lower.includes("hizmet")) {
+    return "Hizmet Alımı";
+  }
+  if (lower.includes("mal")) {
+    return "Mal Alımı";
+  }
+  return val;
+}
+
 export const AVANS_OPTIONS = [
   "Avans verilmeyecektir.",
   "Avans verilecektir.",
@@ -153,7 +181,9 @@ export function useDogrudanTeminOnayBelgesi(
             id: "alimTuru",
             label: "Alım Türü",
             name: "alimTuru",
-            value: data.alimTuru || data.teklifSozlesmeTuru || "Mal Alımı",
+            value: normalizeAlimTuruOption(
+              data.alimTuru || data.teklifSozlesmeTuru,
+            ),
             placeholder: "Alım Türü",
             selectOptions: ALIM_TURU_OPTIONS,
           },
@@ -191,7 +221,7 @@ export function useDogrudanTeminOnayBelgesi(
             id: "butceTertibi",
             label: "Bütçe Tertibi",
             name: "butceTertibi",
-            value: butceTertibiList.join(", ") || "Belirtilmedi",
+            value: butceTertibiList.join(", ") || "-",
             placeholder: "Bütçe Tertibi",
           },
           {
