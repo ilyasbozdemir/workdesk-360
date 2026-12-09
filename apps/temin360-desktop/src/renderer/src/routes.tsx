@@ -139,6 +139,9 @@ const SurecStudyosuScreen = lazyRoute(() =>
 const TaslakYoneticisi = lazyRoute(() =>
   import("./screens/system/TaslakYoneticisi")
 );
+const DenetimMasasiScreen = lazyRoute(() =>
+  import("./screens/denetim-masasi/DenetimMasasi.screen")
+);
 const CiktiMerkeziScreen = lazyRoute(
   () => import("./screens/dosya/CiktiMerkezi.screen"),
   "CiktiMerkeziScreen",
@@ -323,6 +326,12 @@ const taslakYonetimiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: APP_ROUTES.TASLAK_YONETIM,
   component: TaslakYoneticisi,
+});
+
+const denetimMasasiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: APP_ROUTES.DENETIM_MASASI,
+  component: DenetimMasasiScreen,
 });
 
 const ciktiMerkeziDashboardRoute = createRoute({
@@ -656,6 +665,7 @@ const routeTree = rootRoute.addChildren([
   komisyonGorevleriRoute,
   takipRoute,
   taslakYonetimiRoute,
+  denetimMasasiRoute,
   ciktiMerkeziDashboardRoute,
   raporlarRoute,
   okasKodRoute,

@@ -418,6 +418,12 @@ export function getSidebarMenuGroups(
           path: APP_ROUTES.CIKTI_MERKEZI_DASHBOARD,
           icon: FileText,
           badge: 'PRO'
+        },
+        {
+          name: 'Denetim Masası',
+          path: APP_ROUTES.DENETIM_MASASI,
+          icon: FileCheck,
+          badge: 'YENİ'
         }
       ]
     },

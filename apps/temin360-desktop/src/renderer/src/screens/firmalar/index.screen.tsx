@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { matchesTurkishSearch } from "../../../../shared/utils/turkishSearch";
 import { FirmaInput, useFirmalarHooks } from "./firmalar.hooks";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
@@ -270,12 +271,10 @@ export default function FirmalarScreen(): React.JSX.Element {
 
   const filtered = firmalar.filter((f: any) => {
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matches = f.unvan?.toLowerCase().includes(q) ||
-        f.firma_kodu?.toLowerCase().includes(q) ||
-        f.vergi_no?.toLowerCase().includes(q) ||
-        f.il?.toLowerCase().includes(q) ||
-        f.istigal_konusu?.toLowerCase().includes(q);
+      const matches = matchesTurkishSearch(
+        [f.unvan, f.firma_kodu, f.vergi_no, f.il, f.istigal_konusu],
+        searchQuery
+      );
       if (!matches) return false;
     }
 

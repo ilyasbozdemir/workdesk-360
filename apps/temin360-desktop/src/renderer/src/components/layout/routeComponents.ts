@@ -52,6 +52,9 @@ export const routeComponents: Record<string, () => React.ReactElement> = {
   "/taslakyonetim": lazyRoute(() =>
     import("../../screens/system/TaslakYoneticisi")
   ),
+  "/denetim-masasi": lazyRoute(() =>
+    import("../../screens/denetim-masasi/DenetimMasasi.screen")
+  ),
   "/raporlar": lazyRoute(() => import("../../screens/raporlar/index.screen")),
   "/okaskod": lazyRoute(() => import("../../screens/okaskod/index.screen")),
   "/butcekod": lazyRoute(() => import("../../screens/butcekod/index.screen")),

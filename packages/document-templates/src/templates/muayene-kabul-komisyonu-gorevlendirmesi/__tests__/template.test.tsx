@@ -253,4 +253,28 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
     expect(html).toContain("Mustafa ÇALIŞKAN");
     expect(html).not.toContain(">OLUR<");
   });
+
+  it("8. Rota formatındaki (name, title, role) yeni eklenen üyeler [object Object] olmadan doğru gösterilir", () => {
+    const html = renderToStaticMarkup(
+      <MuayeneKabulKomisyonu
+        data={{
+          kurumumuz: "Güneyyurt Belediyesi",
+          isinAdi: "Sarf Malzeme Alımı",
+          gorevlendirilenler: [
+            { name: "Ayşe YILMAZ", title: "Mühendis", role: "Komisyon Başkanı" },
+            { name: "Mehmet KAYA", title: "Memur", role: "Üye" },
+          ] as any,
+          dagitimListesi: [
+            { name: "Ayşe YILMAZ", title: "Mühendis", role: "Komisyon Başkanı" },
+          ] as any,
+        }}
+      />,
+    );
+
+    expect(html).toContain("Ayşe YILMAZ");
+    expect(html).toContain("(Mühendis)");
+    expect(html).toContain("Mehmet KAYA");
+    expect(html).toContain("(Memur)");
+    expect(html).not.toContain("[object Object]");
+  });
 });

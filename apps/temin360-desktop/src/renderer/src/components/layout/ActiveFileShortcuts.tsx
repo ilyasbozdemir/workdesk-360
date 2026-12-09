@@ -187,6 +187,13 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       color: 'hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20'
     },
     {
+      name: 'Denetim Masası (Belge, Yazdırma & Dağıtım)',
+      path: '/denetim-masasi',
+      icon: ClipboardList,
+      color: 'hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-indigo-600',
+      badge: 'YENİ'
+    },
+    {
       name: 'Mali Hizmetler & Muhasebe Masası (5018)',
       onClick: () => setActiveWorkspace('finance'),
       icon: Coins,

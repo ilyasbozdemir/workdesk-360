@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react'
+import { matchesTurkishSearch } from '../../../../../shared/utils/turkishSearch'
 import { TeminDosyasi, useDosyalarHooks } from '../dosyalar.hooks'
 import { useProjeHooks } from '../../../hooks/useProjeHooks'
 import { useTabStore } from '../../../store/tabStore'
@@ -283,13 +284,10 @@ export function useDosyalarScreenLogic() {
   }, [dosyalar])
 
   const filteredDosyalar = dosyalar.filter((d) => {
-    const matchSearch =
-      (d.konu || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.temin_no || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.birim_adi || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.proje_adi || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.proje_kodu || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.tags || '').toLowerCase().includes(searchQuery.toLowerCase())
+    const matchSearch = matchesTurkishSearch(
+      [d.konu, d.temin_no, d.birim_adi, d.proje_adi, d.proje_kodu, d.tags],
+      searchQuery
+    )
     const matchTur = filterTur === 'hepsi' || d.tur === filterTur
 
     const dosyaYili =

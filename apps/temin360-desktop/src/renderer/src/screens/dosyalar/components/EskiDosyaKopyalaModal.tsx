@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { matchesTurkishSearch } from "../../../../../shared/utils/turkishSearch";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
@@ -92,14 +93,9 @@ export function EskiDosyaKopyalaModal({
   if (!isOpen) return null;
 
   // Filtreleme
-  const filteredDosyalar = dosyalar.filter((d) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      (d.konu && d.konu.toLowerCase().includes(q)) ||
-      (d.temin_no && d.temin_no.toLowerCase().includes(q)) ||
-      (d.birim_adi && d.birim_adi.toLowerCase().includes(q))
-    );
-  });
+  const filteredDosyalar = dosyalar.filter((d) =>
+    matchesTurkishSearch([d.konu, d.temin_no, d.birim_adi], searchQuery)
+  );
 
   // Dosya seçildiğinde 2. adıma geçiş ve form ön doldurma
   const handleSelectOldDosya = async (dosya: TeminDosyasi) => {

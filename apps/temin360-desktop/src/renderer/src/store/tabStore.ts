@@ -46,6 +46,7 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.BELGELERIM)) return 'Belgelerim & Şablonlar'
   if (path.startsWith(APP_ROUTES.PROJELER)) return 'Proje Yönetimi'
   if (path.startsWith(APP_ROUTES.FIRMALAR)) return 'Kayıtlı Firmalar'
+  if (path.startsWith(APP_ROUTES.DENETIM_MASASI)) return 'Denetim Masası'
   if (path.startsWith(APP_ROUTES.PERSONEL)) return 'Personel Yönetimi'
   if (path.startsWith(APP_ROUTES.MEVZUAT)) {
     const query = fullPath.split('?')[1] || ''

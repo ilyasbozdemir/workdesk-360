@@ -191,48 +191,69 @@ export async function cloneDosyaWithItems(
       }
     }
 
-    // 3. Yeni dosya ana kaydını oluştur (temiz, sıfır maliyet ve tekliflerle)
-    const newDosyaPayload: any = {
-      ...eskiDosya,
-      id: undefined,
+    // 3. Yeni dosya ana kaydını oluştur (yalnızca temiz kimlik, birim ve ihale yapı alanları; eski aşama/onay/fatura/kabul/kilit alanları ASLA kopyalanmaz)
+    const nowIso = new Date().toISOString()
+    const newDosyaPayload: Record<string, any> = {
       temin_no: finalTeminNo,
-      evrak_sayisi: null, // Yeni dosya eski dosyanın resmî evrak numarasını miras alamaz; yeni temin_no'ya göre üretilir
       butce_yili: targetYear,
       konu: finalKonu,
+      isin_aciklamasi: eskiDosya.isin_aciklamasi || '',
       dosya_acilis_tarihi: finalAcilisTarihi,
       son_teklif_verme_tarihi: finalSonTeklifTarihi,
       teslim_tarihi: finalTeslimTarihi,
+      // Alım türü & usul çerçevesi
+      tur: eskiDosya.tur || 'mal',
+      ihale_tipi: eskiDosya.ihale_tipi || 'Doğrudan Temin',
+      ihale_sekli: eskiDosya.ihale_sekli || '22/d*',
+      teklif_sozlesme_turu: eskiDosya.teklif_sozlesme_turu || 'Birim Fiyat',
+      yaklasik_maliyet_hesaplamasi:
+        eskiDosya.yaklasik_maliyet_hesaplamasi || 'Piyasa Fiyat Araştırması',
+      kdv: eskiDosya.kdv || '20',
+      hesaplama_esasi: eskiDosya.hesaplama_esasi || '',
+      komisyon_takdiri: eskiDosya.komisyon_takdiri || '',
+      tibbi_cihaz_alimi_mi: eskiDosya.tibbi_cihaz_alimi_mi ?? 0,
+      kismi_teklif_verilecek_mi: eskiDosya.kismi_teklif_verilecek_mi ?? 0,
+      alt_yuklenici_olacak_mi: eskiDosya.alt_yuklenici_olacak_mi ?? 0,
+      sozlesme_yapilacak_mi: eskiDosya.sozlesme_yapilacak_mi ?? 0,
+      avans_verilecek_mi: eskiDosya.avans_verilecek_mi ?? 0,
+      yillara_yaygin: eskiDosya.yillara_yaygin ?? 0,
+      fiyat_farki_dayanagi: eskiDosya.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek',
+      // Birim & bütçe şablon bilgileri
+      birim_id: eskiDosya.birim_id ?? null,
+      birim: (eskiDosya as any).birim ?? null,
+      antet_ek_satir: eskiDosya.antet_ek_satir ?? '',
+      antet_birim_gosterilsin: (eskiDosya as any).antet_birim_gosterilsin ?? 1,
+      sunulacak_makam: eskiDosya.sunulacak_makam ?? '',
+      ihtiyac_yeri: eskiDosya.ihtiyac_yeri ?? '',
+      butce_tipi: eskiDosya.butce_tipi ?? 'Genel Bütçe',
+      butce_kodu: eskiDosya.butce_kodu ?? '',
+      e_butce: eskiDosya.e_butce ?? '',
+      fonksiyonel_kod: eskiDosya.fonksiyonel_kod ?? '',
+      muhasebe_birimi: eskiDosya.muhasebe_birimi ?? '',
+      harcama_birimi: eskiDosya.harcama_birimi ?? '',
+      finansman_kodu: eskiDosya.finansman_kodu ?? '',
+      ekonomik_kod: eskiDosya.ekonomik_kod ?? '',
+      proje_id: (eskiDosya as any).proje_id ?? null,
+      yatirim_proje_no: eskiDosya.yatirim_proje_no ?? '',
+      // Personel varsayılanları
+      onay_personel_id: eskiDosya.onay_personel_id ?? null,
+      hazirlayan_personel_id: eskiDosya.hazirlayan_personel_id ?? null,
+      talep_eden_personel_id: eskiDosya.talep_eden_personel_id ?? null,
+      sunan_personel_id: eskiDosya.sunan_personel_id ?? null,
+      irtibat_yetkilisi_id: eskiDosya.irtibat_yetkilisi_id ?? null,
+      // Sıfırlanmış temiz başlangıç alanları
+      durum_asama_id: 1,
       status: 'devam_ediyor',
-      komisyon_seed_edildi: shouldCloneCommissions ? 1 : 2,
+      is_locked: 0,
+      lock_reason: null,
+      komisyon_seed_edildi: shouldCloneCommissions ? 1 : 0,
       yaklasik_maliyet: 0,
-      toplam_yaklasik_maliyet: 0,
-      sozlesme_bedeli: 0,
       firma_id: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      sablon_tercihleri: null,
+      starred_docs: null,
+      created_at: nowIso,
+      updated_at: nowIso
     }
-
-    // Tabloda olmayan join ve aşama çıktı alanlarını temizle (temiz başlangıç)
-    delete newDosyaPayload.evrak_sayisi
-    delete newDosyaPayload.birim_adi
-    delete newDosyaPayload.hazirlayan_ad
-    delete newDosyaPayload.onaylayan_ad
-    delete newDosyaPayload.sunan_ad
-    delete newDosyaPayload.talep_eden_ad
-    delete newDosyaPayload.irtibat_ad
-    delete newDosyaPayload.firma_sayisi
-    delete newDosyaPayload.kalem_sayisi
-    delete newDosyaPayload.toplam_tutar
-    delete newDosyaPayload.kazanan_firma_adi
-    delete newDosyaPayload.kazanan_firma_unvan
-    delete newDosyaPayload.fatura_no
-    delete newDosyaPayload.fatura_tarihi
-    delete newDosyaPayload.fatura_tutari
-    delete newDosyaPayload.karar_no
-    delete newDosyaPayload.karar_tarihi
-    delete newDosyaPayload.kabul_tarihi
-    delete newDosyaPayload.odeme_emri_no
-    delete newDosyaPayload.odeme_emri_tarihi
 
     const createRes = await addDosyaFn(newDosyaPayload)
     const newId =

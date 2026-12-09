@@ -232,10 +232,11 @@ export function CiktiMerkeziScreen(): React.JSX.Element {
         activeStarredDocs={activeStarredDocs}
         initialSelectedIds={Array.from(selectedIds)}
         renderHtml={renderHtml}
-        onExecutePrint={async (selected, action) => {
+        onExecutePrint={async (selected, action, settings) => {
           await handleAction(
             action,
-            selected.map((s) => s.id)
+            selected.map((s) => s.id),
+            settings
           )
         }}
         getMissingRequirement={getMissingRequirement}

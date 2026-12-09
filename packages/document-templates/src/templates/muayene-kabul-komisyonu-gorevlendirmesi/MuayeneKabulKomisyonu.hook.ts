@@ -88,16 +88,56 @@ export function normalizeTurkishName(name?: string | null): string {
     .trim();
 }
 
+function safeText(val: unknown): string {
+  if (val === undefined || val === null) return "";
+  if (typeof val === "string") {
+    return val.includes("[object Object]") ? "" : val.trim();
+  }
+  if (typeof val === "number" || typeof val === "boolean") {
+    return String(val);
+  }
+  if (typeof val === "object") {
+    const obj = val as Record<string, unknown>;
+    const candidate =
+      obj.adSoyad ??
+      obj.ad_soyad ??
+      obj.name ??
+      obj.ad ??
+      obj.adi ??
+      obj.unvan ??
+      obj.title ??
+      obj.role ??
+      obj.gorev ??
+      obj.gorevi ??
+      obj.label;
+    if (candidate !== undefined && candidate !== null && typeof candidate !== "object") {
+      return String(candidate).trim();
+    }
+    return "";
+  }
+  return "";
+}
+
+function extractPersonName(item: any): string {
+  if (!item) return "";
+  if (typeof item === "string") return safeText(item);
+  return (
+    safeText(item.adSoyad) ||
+    safeText(item.ad_soyad) ||
+    safeText(item.name) ||
+    safeText(item.ad) ||
+    safeText(item.adi) ||
+    safeText(item.adiSoyadi) ||
+    safeText(item.label)
+  );
+}
+
 export function isExcludedMuayeneOfficer(
   item: any,
   onaylayanAdi?: string,
 ): boolean {
   if (!item) return true;
-  const adSoyad = (
-    typeof item === "string"
-      ? item
-      : item.adSoyad || item.ad_soyad || item.ad || item.adi || ""
-  ).trim();
+  const adSoyad = extractPersonName(item);
 
   if (!adSoyad) return true;
 
@@ -212,13 +252,12 @@ export function useMuayeneKabulKomisyonu(
       // 2. İsim eşleşmesi (merged list)
       if (normName) {
         const byName = mergedPersonelList.find((p: any) => {
-          const pName = normalizeTurkishName(
-            p.adSoyad || p.ad_soyad || p.adiSoyadi || p.label || "",
-          );
+          const pName = normalizeTurkishName(extractPersonName(p));
           return pName === normName;
         });
-        if (byName?.unvan && !isRoleTitleString(byName.unvan)) {
-          return String(byName.unvan).trim();
+        const matchedUnvan = safeText(byName?.unvan);
+        if (matchedUnvan && !isRoleTitleString(matchedUnvan)) {
+          return matchedUnvan;
         }
       }
 
@@ -271,32 +310,28 @@ export function useMuayeneKabulKomisyonu(
       if (!item) return "";
       if (typeof item === "string") return findTitleFromPersonelList(item);
 
-      const adSoyad = (item.adSoyad || item.ad_soyad || item.ad || item.adi || "").trim();
+      const adSoyad = extractPersonName(item);
       const pid = item.personel_id || item.personelId || item.id;
 
       // 1. Kadro unvanı doğrudan kolon olarak mevcutsa (kadro_unvani, personel_unvan, vekalet_unvani)
-      const explicitKadroUnvan = String(
-        item.kadro_unvani ||
-        item.kadroUnvani ||
-        item.personel_unvan ||
-        item.personelUnvan ||
-        item.vekalet_unvani ||
-        item.vekaletUnvani ||
-        ""
-      ).trim();
+      const explicitKadroUnvan =
+        safeText(item.kadro_unvani) ||
+        safeText(item.kadroUnvani) ||
+        safeText(item.personel_unvan) ||
+        safeText(item.personelUnvan) ||
+        safeText(item.vekalet_unvani) ||
+        safeText(item.vekaletUnvani);
 
       if (explicitKadroUnvan && !isRoleTitleString(explicitKadroUnvan)) {
         return explicitKadroUnvan;
       }
 
       // 2. item.unvan alanını kontrol et
-      const rawUnvan = String(
-        item.unvan ||
-        item.unvani ||
-        item.title ||
-        item.u ||
-        ""
-      ).trim();
+      const rawUnvan =
+        safeText(item.unvan) ||
+        safeText(item.unvani) ||
+        safeText(item.title) ||
+        safeText(item.u);
 
       // "Komisyon Başkanı", "Üye" gibi görev adları unvan değildir; sadece gerçek kadro unvanları kabul edilir
       if (rawUnvan && !isRoleTitleString(rawUnvan)) {
@@ -329,7 +364,7 @@ export function useMuayeneKabulKomisyonu(
             const name = g.trim();
             return { adSoyad: name, unvan: extractOfficerTitle(name) };
           }
-          const adSoyad = (g.adSoyad || g.ad_soyad || g.ad || g.adi || "").trim();
+          const adSoyad = extractPersonName(g);
           const pid = g.personel_id || g.personelId || g.id;
           return {
             adSoyad,
@@ -359,7 +394,7 @@ export function useMuayeneKabulKomisyonu(
               const name = d.trim();
               return { adSoyad: name, unvan: extractOfficerTitle(name) };
             }
-            const adSoyad = (d.adSoyad || d.ad || d.ad_soyad || d.adi || "").trim();
+            const adSoyad = extractPersonName(d);
             const pid = d.personel_id || d.personelId || d.id;
             return {
               adSoyad,

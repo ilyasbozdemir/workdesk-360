@@ -229,6 +229,17 @@ export const GenelTab: React.FC<GenelTabProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  addTab(APP_ROUTES.DENETIM_MASASI)
+                  navigate({ to: APP_ROUTES.DENETIM_MASASI as any })
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Denetim Masası&apos;na Git</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   addTab(APP_ROUTES.DOSYA_DETAY)
                   navigate({ to: APP_ROUTES.DOSYA_DETAY as any })
                 }}
