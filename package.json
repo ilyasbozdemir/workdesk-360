@@ -25,6 +25,7 @@
     "benchmark:engine": "pnpm --filter @temin360/document-templates test src/__tests__/documentEnginePerformance.test.ts",
     "db:up": "docker compose up -d db pocketbase minio",
     "db:down": "docker compose down",
+    "db:types": "pnpm --filter @dt/database db:types",
     "services:up": "docker compose up -d pocketbase minio",
     "minio:up": "docker compose up -d minio",
     "minio:down": "docker compose stop minio",

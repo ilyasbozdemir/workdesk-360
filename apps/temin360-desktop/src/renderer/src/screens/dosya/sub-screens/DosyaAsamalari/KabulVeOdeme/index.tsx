@@ -1,8 +1,5 @@
-import React, { useEffect } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import React from 'react'
 import { CreditCard, FileCheck, PackageCheck, Users } from 'lucide-react'
-import { APP_ROUTES } from '@renderer/constants/routeConstants'
-import { isMalAlimiThreeStep } from '../../../components/ProcessStepper/steps.config'
 import { SubScreen } from '../../../SubScreens.screen'
 import { PrintDropdownButton } from '../../../components/PrintDropdownButton'
 import { TifOlusturModal } from '../../../../../components/ui/TifOlusturModal'
@@ -21,7 +18,6 @@ interface KabulVeOdemeProps {
 }
 
 export function KabulVeOdeme({ embedded = false }: KabulVeOdemeProps = {}): React.JSX.Element {
-  const navigate = useNavigate()
   const {
     activeDosyaId,
     dosyaContext,
@@ -74,13 +70,6 @@ export function KabulVeOdeme({ embedded = false }: KabulVeOdemeProps = {}): Reac
 
   const isYapim = alimTuru === 'yapim'
   const isHizmet = alimTuru === 'hizmet'
-  const isMalStandalone = !embedded && isMalAlimiThreeStep(alimTuru)
-
-  useEffect(() => {
-    if (isMalStandalone) {
-      navigate({ to: `${APP_ROUTES.SIPARIS_VE_SOZLESME}?tab=kabul` as any, replace: true })
-    }
-  }, [isMalStandalone, navigate])
 
   const content = (
     <>

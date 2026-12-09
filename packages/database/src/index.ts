@@ -1150,3 +1150,4 @@ export * from "./migrate";
 export * from "./audit-trail";
 export * from "./schema-sync";
 export * from "./schema";
+export * from "./gateway";

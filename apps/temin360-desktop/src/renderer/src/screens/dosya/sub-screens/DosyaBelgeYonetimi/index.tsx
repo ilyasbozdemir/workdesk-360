@@ -148,7 +148,13 @@ export function DosyaBelgeYonetimiScreen(): React.JSX.Element {
   const go = useCallback(
     (route: string): void => {
       addTab(route);
-      navigate({ to: route });
+      const [pathname, query] = route.split("?");
+      if (query) {
+        const searchObj = Object.fromEntries(new URLSearchParams(query).entries());
+        navigate({ to: pathname as any, search: searchObj as any });
+      } else {
+        navigate({ to: route });
+      }
     },
     [addTab, navigate],
   );
