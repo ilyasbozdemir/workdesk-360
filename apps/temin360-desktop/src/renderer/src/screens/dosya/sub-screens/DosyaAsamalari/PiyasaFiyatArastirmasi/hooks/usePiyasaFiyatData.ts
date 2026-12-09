@@ -6,6 +6,10 @@ import {
   clearDossierBidPrices,
   normalizeHesaplamaEsasi
 } from '../../../../../../services/dossier/dossierPriceSyncService'
+import {
+  recordDiagnosticEvent,
+  runDossierSelfHeal
+} from '../../../../../../services/dossier/dossierDiagnosticsService'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
 import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
 
@@ -213,6 +217,7 @@ export function usePiyasaFiyatData(
         setBids(bidsMap)
         setIsEditingFirms(resBids.data.length === 0)
       }
+      void runDossierSelfHeal(activeDosyaId)
     } catch (err) {
       console.error('Error loading bidding data:', err)
     } finally {
@@ -360,6 +365,13 @@ export function usePiyasaFiyatData(
       })
       if (!upsertRes.success) {
         console.error('Error saving bid:', upsertRes.error)
+        recordDiagnosticEvent({
+          dosyaId: activeDosyaId,
+          ekran: 'piyasa',
+          seviye: 'HATA',
+          baslik: 'Fiyat kaydedilemedi',
+          detay: upsertRes.error || 'Bilinmeyen veritabanı hatası'
+        })
         alert('Fiyat veritabanına kaydedilemedi: ' + (upsertRes.error || 'Bilinmeyen hata'))
         return
       }

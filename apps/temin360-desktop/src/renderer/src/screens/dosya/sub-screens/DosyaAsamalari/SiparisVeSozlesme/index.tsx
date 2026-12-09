@@ -7,6 +7,7 @@ import { isMalAlimiThreeStep } from '../../../components/ProcessStepper/steps.co
 import { useStepGuards } from '../../../components/ProcessStepper/useStepGuards'
 import { useDosyaAsamasiSablons } from '../useDosyaAsamasiSablons'
 import { KabulVeOdeme } from '../KabulVeOdeme'
+import { DossierDiagnosticsBanner } from '../components/DossierDiagnosticsBanner'
 import {
   SiparisGuardWarning,
   SiparisKazananFirmaCard,
@@ -97,6 +98,7 @@ export function SiparisVeSozlesme(): React.JSX.Element {
       }
       onClosePreview={() => setPreviewModalOpen(false)}
     >
+      <DossierDiagnosticsBanner ekran="siparis" />
       {isMal && (
         <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-fit">
           <button

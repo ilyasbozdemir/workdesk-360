@@ -5,6 +5,7 @@ import { PrintDropdownButton } from '../../../components/PrintDropdownButton'
 import { TifOlusturModal } from '../../../../../components/ui/TifOlusturModal'
 import { Button } from '../../../../../components/ui/Button'
 import { KomisyonAtamaModal } from '../../components/MalzemeListesi/components/KomisyonAtamaModal'
+import { DossierDiagnosticsBanner } from '../components/DossierDiagnosticsBanner'
 import {
   KabulGuardWarning,
   KabulTutanaklariListCard,
@@ -73,6 +74,7 @@ export function KabulVeOdeme({ embedded = false }: KabulVeOdemeProps = {}): Reac
 
   const content = (
     <>
+      <DossierDiagnosticsBanner ekran="kabul" />
       {kazananFirmaId === undefined && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 shadow-sm flex items-center justify-center">
           <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />

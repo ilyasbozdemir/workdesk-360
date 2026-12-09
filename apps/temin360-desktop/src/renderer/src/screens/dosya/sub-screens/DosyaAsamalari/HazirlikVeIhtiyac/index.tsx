@@ -3,6 +3,7 @@ import { Package } from 'lucide-react'
 import { SubScreen } from '../../../SubScreens.screen'
 import { MalzemeEkleModal } from '../../components/MalzemeListesi/MalzemeEkleModal'
 import { MalzemeTablosu } from '../../components/MalzemeListesi/MalzemeTablosu'
+import { DossierDiagnosticsBanner } from '../components/DossierDiagnosticsBanner'
 import { useHazirlikVeIhtiyac } from './hooks'
 
 export function HazirlikVeIhtiyac(): React.JSX.Element {
@@ -49,6 +50,7 @@ export function HazirlikVeIhtiyac(): React.JSX.Element {
       }
       onClosePreview={() => setPreviewModalOpen(false)}
     >
+      <DossierDiagnosticsBanner ekran="hazirlik" />
       <MalzemeEkleModal state={malzemeState} activeDosya={activeDosya} />
 
       <MalzemeTablosu

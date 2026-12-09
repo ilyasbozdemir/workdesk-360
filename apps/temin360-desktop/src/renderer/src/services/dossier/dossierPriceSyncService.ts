@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js'
 import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
+import { recordDiagnosticEvent } from './dossierDiagnosticsService'
 
 export const HESAPLAMA_ESASI_ORTALAMA = 'Ortalama fiyat esasına göre' as const
 export const HESAPLAMA_ESASI_EN_DUSUK = 'En Düşük fiyat esasına göre' as const
@@ -472,8 +473,22 @@ export async function upsertKalemBidPrice(params: {
         }
       }
       if (!fallbackOk) {
+        recordDiagnosticEvent({
+          dosyaId,
+          ekran: 'piyasa',
+          seviye: 'HATA',
+          baslik: 'Teklif fiyatı veritabanına kaydedilemedi',
+          detay: writeErr
+        })
         return { success: false, firmaToplam: 0, yaklasikMaliyet: 0, error: writeErr }
       }
+      recordDiagnosticEvent({
+        dosyaId,
+        ekran: 'piyasa',
+        seviye: 'ONARILDI',
+        baslik: 'Teklif fiyatı eski şema uyumluluk moduyla kaydedildi',
+        detay: 'DATA_TeminKalemTeklif tablosunda eksik sütun nedeniyle yedek sorgu kullanıldı.'
+      })
     }
 
     // 2. Güncel tüm kalemleri ve teklifleri çekerek firma toplamını ve yaklaşık maliyeti hesapla

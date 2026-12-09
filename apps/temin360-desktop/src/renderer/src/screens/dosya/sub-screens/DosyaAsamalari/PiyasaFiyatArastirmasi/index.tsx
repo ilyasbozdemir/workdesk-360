@@ -3,6 +3,7 @@ import { PackageSearch } from "lucide-react";
 import { SubScreen } from "../../../SubScreens.screen";
 import { FirmaSecmeModali } from "../components/FirmaSecmeModali";
 import { PiyasaFiyatArastirmasiForm } from "../components/PiyasaFiyatArastirmasiForm";
+import { DossierDiagnosticsBanner } from "../components/DossierDiagnosticsBanner";
 import {
   PiyasaControlHeader,
   PiyasaWarningModals,
@@ -83,6 +84,7 @@ export function PiyasaFiyatArastirmasi(): React.JSX.Element {
       {!isFormOpen
         ? (
           <div className="flex flex-col gap-3.5 animate-in fade-in duration-200 pb-16">
+            <DossierDiagnosticsBanner ekran="piyasa" />
             <PiyasaControlHeader
               activeWinnerFirma={screen.activeWinnerFirma}
               lowestBidFirm={screen.lowestBidFirm}
