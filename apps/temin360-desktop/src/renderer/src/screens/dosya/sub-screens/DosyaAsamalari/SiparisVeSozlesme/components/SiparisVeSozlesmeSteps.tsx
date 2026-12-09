@@ -184,18 +184,15 @@ export function SiparisVeSozlesmeSteps({
         </div>
       </div>
 
-      {/* ═══ Sıralama / Bilgilendirme Uyarısı ═══ */}
+      {/* ═══ İpucu Notu (Yönlendirici / Şart Koşmayan) ═══ */}
       {effectiveStep === 1 && (
-        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 text-blue-900 dark:text-blue-200 text-xs animate-in fade-in duration-200">
-          <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-          <div className="flex flex-col gap-0.5">
-            <span className="font-bold">1. Aşama: Doğrudan Temin Karar & Onay Belgesi:</span>
-            <p className="text-[11px] text-blue-800 dark:text-blue-300 leading-relaxed">
-              Bu adımda oluşturacağınız Sonuç Onay Belgesi ve seçilen dosya ekleri (EKLER), alımın
-              yasal olarak sonuçlandırılması için Harcama Yetkilisinin onayına sunulur. Onay
-              tamamlandığında istekliye tebligat ve sipariş aşamasına geçebilirsiniz.
-            </p>
-          </div>
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 text-[11px] animate-in fade-in duration-200">
+          <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span>
+            <strong className="font-semibold text-slate-700 dark:text-slate-200">İpucu:</strong>{' '}
+            Sonuç Onay Belgesi ve eklerini (EKLER) buradan düzenleyebilirsiniz; sekmeler arası geçişte
+            zorunlu bir sıra şartı yoktur, işlemin niteliğine göre ilerleyebilirsiniz.
+          </span>
         </div>
       )}
 

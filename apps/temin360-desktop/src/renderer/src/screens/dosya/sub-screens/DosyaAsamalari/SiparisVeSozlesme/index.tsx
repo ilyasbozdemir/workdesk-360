@@ -4,6 +4,7 @@ import { CreditCard, FileCheck, FileSignature } from 'lucide-react'
 import { matchesStageCategory } from '@temin360/direct-procurement-core'
 import { SubScreen } from '../../../SubScreens.screen'
 import { isMalAlimiThreeStep } from '../../../components/ProcessStepper/steps.config'
+import { useStepGuards } from '../../../components/ProcessStepper/useStepGuards'
 import { useDosyaAsamasiSablons } from '../useDosyaAsamasiSablons'
 import { KabulVeOdeme } from '../KabulVeOdeme'
 import {
@@ -61,6 +62,8 @@ export function SiparisVeSozlesme(): React.JSX.Element {
     handleUpdateEkler
   } = useSiparisVeSozlesmeData()
 
+  const { context: stepGuardContext } = useStepGuards(activeDosyaId)
+
   const docOpener = useSiparisDocumentOpener({
     stageSablons,
     activeDosyaId,
@@ -72,10 +75,11 @@ export function SiparisVeSozlesme(): React.JSX.Element {
   })
 
   const isMal = isMalAlimiThreeStep(
-    dosyaContext?.alimTuru ??
+    stepGuardContext?.dosya?.alim_turu ??
+      stepGuardContext?.dosya?.tur ??
+      dosyaContext?.alimTuru ??
       dosyaContext?.tur ??
-      dosyaContext?.alim_turu ??
-      islemlerData?.teklifSozlesmeTuru
+      dosyaContext?.alim_turu
   )
   const showKabulTab = isMal && activeMalTab === 'kabul'
 

@@ -64,27 +64,18 @@ export function useSiparisDocumentOpener({
     const title = s?.ad || fallbackTitle
 
     if (s) {
-      handleOpenPreviewForSablon(s, title, initialData, selectedFirma)
-    } else {
-      const syntheticSablon = {
-        id: 0,
-        ad: fallbackTitle,
-        dosya_adi: `${docKey}.html`,
-        route_path: docKey,
-        kategori: '3-siparis-ve-sozlesme'
-      }
-      handleOpenPreviewForSablon(syntheticSablon, fallbackTitle, initialData, selectedFirma)
+      void handleOpenPreviewForSablon(s, title, initialData, selectedFirma)
+      return
     }
 
-    useGlobalDocumentPreviewStore.getState().openDocument({
-      documentId: docKey,
-      dosyaId: activeDosyaId || undefined,
-      documentTitle: title,
-      selectedFirma: selectedFirma || null,
-      stage: '3-siparis-ve-sozlesme',
-      initialTemplateId: docKey,
-      initialData
-    })
+    const syntheticSablon = {
+      id: 0,
+      ad: fallbackTitle,
+      dosya_adi: `${docKey}.html`,
+      route_path: docKey,
+      kategori: '3-siparis-ve-sozlesme'
+    }
+    void handleOpenPreviewForSablon(syntheticSablon, fallbackTitle, initialData, selectedFirma)
   }
 
   const handleOpenSonucOnay = (): void => {
@@ -120,10 +111,10 @@ export function useSiparisDocumentOpener({
       (sb) => {
         const norm = normalizeForMatch(sb.dosya_adi + sb.ad)
         return (
-          norm.includes('kabulyazisi') ||
           norm.includes('kabuledilenteklif') ||
-          norm.includes('kabul') ||
-          norm.includes('siparis')
+          norm.includes('kabulyazisi') ||
+          norm.includes('siparisformu') ||
+          (norm.includes('kabul') && !norm.includes('muayene'))
         )
       },
       'kabul-edilen-teklif',

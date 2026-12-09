@@ -466,6 +466,18 @@ export function PiyasaWorkArea({
             })
           }}
           onCreateNewFirm={handleCreateNewFirm}
+          onFiyatPiyasaFormu={(f): void => {
+            handleOpenSablonByDosyaAdi?.('arastirma-mektubu', f)
+          }}
+          onIdareFiyatArastirmaMektubu={(f): void => {
+            handleOpenSablonByDosyaAdi?.('fiyat-arastirma-mektubu', f)
+          }}
+          onBirimFiyatArastirmasi={(f): void => {
+            handleOpenSablonByDosyaAdi?.('birim-fiyat-teklif-mektubu', f)
+          }}
+          onBosTeklifCetveli={(f): void => {
+            handleOpenSablonByDosyaAdi?.('birim-fiyat-teklif-mektubu', f)
+          }}
           onFiyatGir={(): void => {
             handleProtectedAction(() => {
               setActiveSection('matrix')

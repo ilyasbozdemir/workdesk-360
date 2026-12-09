@@ -2,11 +2,17 @@ import type { Kysely, Transaction } from "kysely";
 import { createDb, type DbConfig } from "./connection";
 import type { DbDriver } from "./dialect";
 import {
-  migrateToLatest,
   type MigrateOptions,
+  migrateToLatest,
   type MigrateToLatestResult,
 } from "./migrate";
-import type { GatewayDatabase, InsertRow, SelectRow, TableName, UpdateRow } from "./types";
+import type {
+  GatewayDatabase,
+  InsertRow,
+  SelectRow,
+  TableName,
+  UpdateRow,
+} from "./types";
 
 /**
  * Çoklu DB uyumluluğu notu:
@@ -35,7 +41,10 @@ export interface KyselyTableRepository<T extends TableName> {
   list: (pagination?: PaginationParams) => Promise<SelectRow<T>[]>;
   getById: (id: number | string) => Promise<SelectRow<T> | undefined>;
   create: (input: InsertRow<T>) => Promise<SelectRow<T>>;
-  updateById: (id: number | string, patch: UpdateRow<T>) => Promise<SelectRow<T> | undefined>;
+  updateById: (
+    id: number | string,
+    patch: UpdateRow<T>,
+  ) => Promise<SelectRow<T> | undefined>;
   deleteById: (id: number | string) => Promise<void>;
 }
 
@@ -43,7 +52,9 @@ export interface DatabaseGateway {
   db: Kysely<GatewayDatabase>;
   driver: DbDriver;
   migrationResult: MigrateToLatestResult;
-  transaction: <T>(fn: (trx: Transaction<GatewayDatabase>) => Promise<T>) => Promise<T>;
+  transaction: <T>(
+    fn: (trx: Transaction<GatewayDatabase>) => Promise<T>,
+  ) => Promise<T>;
   close: () => Promise<void>;
   /**
    * Mevcut `@worksuite-360/core` `IRepository` sözleşmesiyle uyumlu generic Kysely tablo adaptörü.
@@ -51,7 +62,7 @@ export interface DatabaseGateway {
    */
   table: <T extends TableName>(
     tableName: T,
-    defaultOrder?: "asc" | "desc"
+    defaultOrder?: "asc" | "desc",
   ) => KyselyTableRepository<T>;
 }
 
@@ -63,7 +74,7 @@ export interface DatabaseGateway {
 export function createKyselyRepository<T extends TableName>(
   db: Kysely<GatewayDatabase>,
   tableName: T,
-  defaultOrder: "asc" | "desc" = "asc"
+  defaultOrder: "asc" | "desc" = "asc",
 ): KyselyTableRepository<T> {
   return {
     async list(pagination?: PaginationParams): Promise<SelectRow<T>[]> {
@@ -91,7 +102,10 @@ export function createKyselyRepository<T extends TableName>(
         .limit(1)
         .executeTakeFirstOrThrow()) as SelectRow<T>;
     },
-    async updateById(id: number | string, patch: UpdateRow<T>): Promise<SelectRow<T> | undefined> {
+    async updateById(
+      id: number | string,
+      patch: UpdateRow<T>,
+    ): Promise<SelectRow<T> | undefined> {
       await db
         .updateTable(tableName as any)
         .set(patch as any)
@@ -113,11 +127,15 @@ export function createKyselyRepository<T extends TableName>(
  */
 export async function createGateway(
   cfg: DbConfig,
-  migrateOptions: MigrateOptions = {}
+  migrateOptions: MigrateOptions = {},
 ): Promise<DatabaseGateway> {
   const handle = await createDb(cfg);
   try {
-    const migrationResult = await migrateToLatest(handle.db, handle.driver, migrateOptions);
+    const migrationResult = await migrateToLatest(
+      handle.db,
+      handle.driver,
+      migrateOptions,
+    );
     return {
       db: handle.db,
       driver: handle.driver,
@@ -125,8 +143,10 @@ export async function createGateway(
       transaction: <T>(fn: (trx: Transaction<GatewayDatabase>) => Promise<T>) =>
         handle.db.transaction().execute(fn),
       close: handle.close,
-      table: <T extends TableName>(tableName: T, defaultOrder: "asc" | "desc" = "asc") =>
-        createKyselyRepository(handle.db, tableName, defaultOrder),
+      table: <T extends TableName>(
+        tableName: T,
+        defaultOrder: "asc" | "desc" = "asc",
+      ) => createKyselyRepository(handle.db, tableName, defaultOrder),
     };
   } catch (err) {
     await handle.close().catch(() => undefined);
