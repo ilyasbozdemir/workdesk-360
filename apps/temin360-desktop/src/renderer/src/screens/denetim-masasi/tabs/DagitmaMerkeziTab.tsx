@@ -1,14 +1,23 @@
-import React, { useState } from 'react'
-import { CheckCircle2, Mail, Printer, Send } from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { CheckCircle2, Code2, Eye, Mail, Printer, RotateCcw, Save, Send } from 'lucide-react'
 import {
   distributionService,
   type DistributionChannel,
   type DistributionRecord,
   type RecipientType
 } from '../../../services/print/DistributionService'
+import {
+  DEFAULT_FIRM_EMAIL_HBS,
+  loadFirmEmailHbsTemplate,
+  renderHbsEmailTemplate,
+  saveFirmEmailHbsTemplate
+} from '../../../services/print/FirmEmailTemplateService'
+import { useSettingsStore } from '../../../store/settingsStore'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 
 interface DagitmaMerkeziTabProps {
   activeDosyaId: number | null
+  activeDosya?: any | null
   sablons: any[]
   invitedFirms: any[]
   distributions: DistributionRecord[]
@@ -17,17 +26,65 @@ interface DagitmaMerkeziTabProps {
 
 export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
   activeDosyaId,
+  activeDosya = null,
   sablons,
   invitedFirms,
   distributions,
   onDistributionsChange
 }) => {
+  const institutionName = useSettingsStore((s) => s.institutionName)
   const [selectedSablonCode, setSelectedSablonCode] = useState('fiyat-arastirma-mektubu')
   const [aliciTipi, setAliciTipi] = useState<RecipientType>('firma')
   const [selectedRecipients, setSelectedRecipients] = useState<string[]>([])
   const [customRecipient, setCustomRecipient] = useState('')
+  const [customEmail, setCustomEmail] = useState('')
   const [kanal, setKanal] = useState<DistributionChannel>('her_ikisi')
   const [belgeAdedi, setBelgeAdedi] = useState(1)
+
+  const [hbsTemplate, setHbsTemplate] = useState(DEFAULT_FIRM_EMAIL_HBS)
+  const [showHbsPanel, setShowHbsPanel] = useState(false)
+  const [ozelNot, setOzelNot] = useState('')
+  const [attachPdf, setAttachPdf] = useState(true)
+  const [sendingMail, setSendingMail] = useState(false)
+
+  useEffect(() => {
+    void loadFirmEmailHbsTemplate().then((tpl) => setHbsTemplate(tpl))
+  }, [])
+
+  const selectedSablon = useMemo(
+    () =>
+      sablons.find(
+        (s) => String(s.dosya_adi || '').replace(/\.html$/, '') === selectedSablonCode
+      ),
+    [sablons, selectedSablonCode]
+  )
+
+  const previewFirmaName =
+    selectedRecipients[0] || customRecipient.trim() || 'Örnek İstekli Firma Ltd. Şti.'
+
+  const renderedEmailPreview = useMemo(
+    () =>
+      renderHbsEmailTemplate(hbsTemplate, {
+        kurumAdi: institutionName || 'Kurumumuz',
+        dosyaNo: activeDosya?.temin_no || (activeDosyaId ? `DT-${activeDosyaId}` : '-'),
+        dosyaKonusu: activeDosya?.konu || 'Doğrudan Temin Alımı',
+        belgeAdi: selectedSablon?.ad || selectedSablonCode,
+        firmaAdi: previewFirmaName,
+        sonTeklifTarihi: activeDosya?.son_teklif_tarihi || '',
+        ozelNot,
+        tarih: new Date().toLocaleDateString('tr-TR')
+      }),
+    [
+      hbsTemplate,
+      institutionName,
+      activeDosya,
+      activeDosyaId,
+      selectedSablon,
+      selectedSablonCode,
+      previewFirmaName,
+      ozelNot
+    ]
+  )
 
   const toggleRecipient = (name: string) => {
     setSelectedRecipients((prev) =>
@@ -62,6 +119,115 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
     onDistributionsChange(next.filter((r) => r.dosyaId === activeDosyaId))
     setSelectedRecipients([])
     setCustomRecipient('')
+  }
+
+  const handleSendFirmEmails = async () => {
+    if (!activeDosyaId) return
+    const ipc = (window as any).electron?.ipcRenderer
+    if (!ipc) return
+
+    const belgeAdi = selectedSablon?.ad || selectedSablonCode
+    const targets: Array<{ name: string; email: string }> = []
+
+    selectedRecipients.forEach((name) => {
+      const matched = invitedFirms.find(
+        (f: any) => (f.unvan || f.firma_adi || `Firma #${f.id}`) === name
+      )
+      if (matched?.email) {
+        targets.push({ name, email: String(matched.email).trim() })
+      }
+    })
+    if (customRecipient.trim() && customEmail.trim()) {
+      targets.push({ name: customRecipient.trim(), email: customEmail.trim() })
+    }
+
+    if (targets.length === 0) {
+      await dialogs.alert({
+        title: 'E-Posta Adresi Eksik',
+        message:
+          'Seçili firmalara ait kayıtlı e-posta adresi bulunamadı veya alıcı e-posta adresi girilmedi.',
+        variant: 'warning'
+      })
+      return
+    }
+
+    setSendingMail(true)
+    const sentRecords: Array<{
+      dosyaId: number
+      templateCode: string
+      belgeAdi: string
+      aliciTipi: RecipientType
+      aliciAdi: string
+      belgeAdedi: number
+      kanal: DistributionChannel
+      durum: DistributionRecord['durum']
+      yanitNotu?: string
+    }> = []
+    const errors: string[] = []
+
+    try {
+      for (const target of targets) {
+        const htmlBody = renderHbsEmailTemplate(hbsTemplate, {
+          kurumAdi: institutionName || 'Kurumumuz',
+          dosyaNo: activeDosya?.temin_no || `DT-${activeDosyaId}`,
+          dosyaKonusu: activeDosya?.konu || 'Doğrudan Temin Alımı',
+          belgeAdi,
+          firmaAdi: target.name,
+          sonTeklifTarihi: activeDosya?.son_teklif_tarihi || '',
+          ozelNot,
+          tarih: new Date().toLocaleDateString('tr-TR')
+        })
+
+        const pdfHtml = attachPdf
+          ? String(selectedSablon?.icerik || htmlBody)
+          : undefined
+
+        const res = await ipc.invoke('email:send-firm-distribution', {
+          to: target.email,
+          subject: `${activeDosya?.temin_no || `DT-${activeDosyaId}`} — ${belgeAdi}`,
+          html: htmlBody,
+          pdfHtml,
+          pdfFileName: `${selectedSablonCode}-${activeDosyaId}.pdf`
+        })
+
+        if (res?.success) {
+          sentRecords.push({
+            dosyaId: activeDosyaId,
+            templateCode: selectedSablonCode,
+            belgeAdi,
+            aliciTipi,
+            aliciAdi: target.name,
+            belgeAdedi: Math.max(1, belgeAdedi),
+            kanal: 'elektronik',
+            durum: 'gonderildi',
+            yanitNotu: `E-posta gönderildi (${target.email})`
+          })
+        } else {
+          errors.push(`${target.name}: ${res?.error || 'Gönderilemedi'}`)
+        }
+      }
+
+      if (sentRecords.length > 0) {
+        const next = distributionService.createBatch(sentRecords)
+        onDistributionsChange(next.filter((r) => r.dosyaId === activeDosyaId))
+      }
+
+      if (errors.length > 0) {
+        await dialogs.alert({
+          title: 'E-Posta Gönderim Sonucu',
+          message: `${sentRecords.length} gönderim başarılı.\nHatalar:\n${errors.join('\n')}`,
+          variant: 'warning'
+        })
+      } else {
+        await dialogs.alert({
+          title: 'E-Postalar Gönderildi',
+          message: `${sentRecords.length} alıcıya resmî (.hbs) dağıtım e-postası gönderildi.`,
+          variant: 'info'
+        })
+      }
+    } finally {
+      setSendingMail(false)
+    }
   }
 
   const handleMarkStatus = (id: string, durum: DistributionRecord['durum']) => {
@@ -158,6 +324,7 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
                     }`}
                   >
                     {name}
+                    {f.email ? ` (${f.email})` : ''}
                   </button>
                 )
               })}
@@ -171,8 +338,17 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
             value={customRecipient}
             onChange={(e) => setCustomRecipient(e.target.value)}
             placeholder="Ek alıcı (firma, birim veya kişi adı)..."
-            className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
           />
+          {(kanal === 'elektronik' || kanal === 'her_ikisi') && (
+            <input
+              type="email"
+              value={customEmail}
+              onChange={(e) => setCustomEmail(e.target.value)}
+              placeholder="Ek alıcı e-posta (firma@ornek.com)..."
+              className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            />
+          )}
           <button
             type="button"
             disabled={!activeDosyaId}
@@ -182,7 +358,101 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
             <Send className="w-3.5 h-3.5" />
             <span>Dağıtımı Kaydet</span>
           </button>
+          {(kanal === 'elektronik' || kanal === 'her_ikisi') && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowHbsPanel(!showHbsPanel)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                <Code2 className="w-3.5 h-3.5 text-indigo-500" />
+                <span>{showHbsPanel ? '.hbs Şablonu Gizle' : '.hbs Mail Şablonu'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={!activeDosyaId || sendingMail}
+                onClick={() => void handleSendFirmEmails()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>{sendingMail ? 'Gönderiliyor...' : 'E-Posta Gönder (SMTP)'}</span>
+              </button>
+            </>
+          )}
         </div>
+
+        {showHbsPanel && (kanal === 'elektronik' || kanal === 'her_ikisi') && (
+          <div className="mt-3 p-3.5 rounded-xl border border-indigo-200/70 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                <Code2 className="w-4 h-4 text-indigo-600" />
+                <span>Resmî Firma E-Posta Şablonu (.hbs)</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={attachPdf}
+                    onChange={(e) => setAttachPdf(e.target.checked)}
+                    className="rounded accent-blue-600"
+                  />
+                  <span>PDF Eki Oluştur ve Ekle</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHbsTemplate(DEFAULT_FIRM_EMAIL_HBS)
+                    void saveFirmEmailHbsTemplate(DEFAULT_FIRM_EMAIL_HBS)
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Varsayılan</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void saveFirmEmailHbsTemplate(hbsTemplate)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <Save className="w-3 h-3" />
+                  <span>Şablonu Kaydet</span>
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={ozelNot}
+              onChange={(e) => setOzelNot(e.target.value)}
+              placeholder="E-postaya eklenecek özel not ({{ozelNot}})..."
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            />
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div>
+                <div className="text-[11px] font-bold text-slate-500 mb-1">
+                  Handlebars (.hbs) Kaynak — Değişkenler: {'{{kurumAdi}}'}, {'{{dosyaNo}}'}, {'{{dosyaKonusu}}'}, {'{{belgeAdi}}'}, {'{{firmaAdi}}'}, {'{{sonTeklifTarihi}}'}, {'{{ozelNot}}'}
+                </div>
+                <textarea
+                  rows={10}
+                  value={hbsTemplate}
+                  onChange={(e) => setHbsTemplate(e.target.value)}
+                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-mono"
+                />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold text-slate-500 mb-1 flex items-center gap-1">
+                  <Eye className="w-3 h-3" />
+                  <span>Canlı E-Posta Önizlemesi ({previewFirmaName})</span>
+                </div>
+                <div
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-3 max-h-[240px] overflow-y-auto text-xs"
+                  dangerouslySetInnerHTML={{ __html: renderedEmailPreview }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">

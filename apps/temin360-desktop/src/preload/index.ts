@@ -23,6 +23,8 @@ const allowedChannels = new Set([
   'db:reset-password',
   'db:export-smtp',
   'db:import-smtp',
+  'email:verify-smtp',
+  'email:send-firm-distribution',
   // Excel / CSV / Import / Export
   'db:export-kalem-excel',
   'db:import-kalem-excel',

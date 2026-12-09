@@ -121,7 +121,10 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
           ),
           ipc.invoke(
             'db:query',
-            'SELECT id, firma_id, unvan FROM DATA_TeminFirma WHERE temin_dosya_id = ?',
+            `SELECT tf.id, tf.firma_id, tf.unvan, COALESCE(NULLIF(tf.email, ''), f.email, '') AS email
+             FROM DATA_TeminFirma tf
+             LEFT JOIN TANIM_Firma f ON tf.firma_id = f.id
+             WHERE tf.temin_dosya_id = ?`,
             [activeDosyaId]
           )
         ])
@@ -257,6 +260,7 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
       {activeTab === 'dagitim' && (
         <DagitmaMerkeziTab
           activeDosyaId={activeDosyaId}
+          activeDosya={activeDosya}
           sablons={sablons}
           invitedFirms={invitedFirms}
           distributions={distributions}
