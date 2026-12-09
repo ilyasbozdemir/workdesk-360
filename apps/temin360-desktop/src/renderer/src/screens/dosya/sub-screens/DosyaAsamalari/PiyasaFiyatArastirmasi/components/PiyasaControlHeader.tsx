@@ -2,6 +2,7 @@ import React from 'react'
 import {
   Building2,
   Edit3,
+  FileCheck2,
   FileSpreadsheet,
   FileText,
   Lock,
@@ -141,8 +142,18 @@ export function PiyasaControlHeader({
           </div>
         </div>
 
-        {/* Sağ: Resmî Sonuç Belgeleri + Tablo & Belge İşlemleri */}
+        {/* Sağ: Resmî Belgeler (Tebliğ 40666 Sırası: Onay -> Yaklaşık Maliyet -> Piyasa Tutanağı) + Tablo & Belge İşlemleri */}
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={(): void => handleOpenSablonByDosyaAdi('dogrudan-temin-onay-belgesi')}
+            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-amber-50/80 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70 transition-colors cursor-pointer"
+            title="1 Şubat 2024 Tebliği gereği fiyat araştırmasından önce düzenlenir"
+          >
+            <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Onay Belgesi</span>
+          </button>
+
           <button
             type="button"
             onClick={(): void => handleOpenSablonByDosyaAdi('yaklasik-maliyet-cetveli')}
@@ -157,7 +168,7 @@ export function PiyasaControlHeader({
             type="button"
             onClick={(): void => handleOpenSablonByDosyaAdi('piyasa-fiyat-arastirma-tutanagi')}
             className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 transition-colors cursor-pointer"
-            title="Piyasa Fiyat Araştırma Tutanağı"
+            title="Piyasa Fiyat Araştırma Tutanağı (Onay Belgesinden sonra tarihlenir)"
           >
             <FileText className="w-3.5 h-3.5 shrink-0" />
             <span>Piyasa Tutanağı</span>
@@ -167,6 +178,12 @@ export function PiyasaControlHeader({
             step={2}
             buttonLabel="Tablo & Belge İşlemleri"
             disableDocumentGuidance={disableDocumentGuidance}
+            onHarcamaTalimati={(): void => handleOpenSablonByDosyaAdi('harcama-talimati')}
+            onButceSorgusu={(): void => handleOpenSablonByDosyaAdi('butce-sorgusu')}
+            onLuzumMuzekkeresi={(): void => handleOpenSablonByDosyaAdi('luzum-muzekkeresi')}
+            onLuzumMuzekkeresiOnayEki={(): void =>
+              handleOpenSablonByDosyaAdi('luzum-muzekkeresi-onay-eki')
+            }
             onYaklasikMaliyetHesapCetveli={(): void =>
               handleOpenSablonByDosyaAdi('yaklasik-maliyet-cetveli')
             }

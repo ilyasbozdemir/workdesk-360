@@ -93,11 +93,27 @@ export function buildDocumentCategories(
   const rawCategories: PopoverCategoryConfig[] = [
     {
       id: "talepBaslangic",
-      title: "Talep & Başlangıç Belgeleri",
+      title: "1. Ödenek, Talep & Hazırlık Belgeleri",
       icon: FolderPlus,
       iconColorClass: "text-teal-500",
-      steps: [1],
+      steps: [1, 2],
       items: [
+        {
+          id: "harcamaTalimati",
+          label: "Harcama Talimatı",
+          icon: FileText,
+          iconColorClass: "text-teal-700",
+          onClick: onHarcamaTalimati,
+          steps: [1, 2],
+        },
+        {
+          id: "butceSorgusu",
+          label: "Bütçe / Ödenek Sorgusu",
+          icon: Calculator,
+          iconColorClass: "text-emerald-600",
+          onClick: onButceSorgusu,
+          steps: [1, 2],
+        },
         {
           id: "ihtiyacListesi",
           label: "İhtiyaç Listesi",
@@ -120,7 +136,7 @@ export function buildDocumentCategories(
           icon: FileText,
           iconColorClass: "text-teal-600",
           onClick: onLuzumMuzekkeresi,
-          steps: [1],
+          steps: [1, 2],
         },
         {
           id: "luzumMuzekkeresiOnayEki",
@@ -128,7 +144,7 @@ export function buildDocumentCategories(
           icon: FileText,
           iconColorClass: "text-teal-600",
           onClick: onLuzumMuzekkeresiOnayEki,
-          steps: [1],
+          steps: [1, 2],
         },
 
         {
@@ -139,20 +155,28 @@ export function buildDocumentCategories(
           onClick: onLuzumMuzekkeresiTeslimTesellum,
           steps: [1],
         },
-
+      ],
+    },
+    {
+      id: "onayBelgeleri",
+      title: "2. Onay Belgesi (Araştırmadan Önce)",
+      icon: FileCheck,
+      iconColorClass: "text-amber-500",
+      steps: [2],
+      items: [
         {
-          id: "harcamaTalimati",
-          label: "Harcama Talimatı",
-          icon: FileText,
-          iconColorClass: "text-teal-700",
-          onClick: onHarcamaTalimati,
-          steps: [1],
+          id: "onayBelgesi",
+          label: "Doğrudan Temin Onay Belgesi",
+          icon: FileCheck,
+          iconColorClass: "text-amber-500",
+          onClick: onOnayBelgesi,
+          steps: [2],
         },
       ],
     },
     {
       id: "komisyon",
-      title: "Komisyon Görevlendirmeleri",
+      title: "3. Komisyon Görevlendirmeleri",
       icon: Users,
       iconColorClass: "text-blue-500",
       steps: [1, 2, 3, 4],
@@ -279,23 +303,6 @@ export function buildDocumentCategories(
           icon: ShieldAlert,
           iconColorClass: "text-rose-500",
           onClick: onYasaklilikSorgulama,
-          steps: [2],
-        },
-      ],
-    },
-    {
-      id: "onayBelgeleri",
-      title: "Onay Belgeleri",
-      icon: FileCheck,
-      iconColorClass: "text-amber-500",
-      steps: [1, 2],
-      items: [
-        {
-          id: "onayBelgesi",
-          label: "Doğrudan Temin Onay Belgesi",
-          icon: FileCheck,
-          iconColorClass: "text-amber-500",
-          onClick: onOnayBelgesi,
           steps: [2],
         },
       ],

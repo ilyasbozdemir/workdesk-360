@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import {
   Building2,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -8,11 +9,13 @@ import {
   FileCheck2,
   FileSpreadsheet,
   FileText,
+  Info,
   Mail,
   Plus,
   ShieldAlert,
   TableProperties,
-  Trophy
+  Trophy,
+  Users
 } from 'lucide-react'
 import { TeklifMatrisi } from '../../components/TeklifMatrisi'
 import { PricesSummaryDashboard } from '../../components/PricesSummaryDashboard'
@@ -95,44 +98,76 @@ export function PiyasaWorkArea({
 
   const stageDocuments = [
     {
-      key: 'firmalar-teklif-cetveli',
-      title: 'Firmalar Teklif Cetveli',
-      subtitle: 'Karşılaştırmalı firma teklifleri',
-      icon: TableProperties,
-      tone: 'bg-blue-50/70 hover:bg-blue-100/80 border-blue-200/80 text-blue-800 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 dark:border-blue-800/60 dark:text-blue-200',
-      iconTone: 'text-blue-600 dark:text-blue-400'
-    },
-    {
-      key: 'dogrudan-temin-sonuc-onay-belgesi',
-      title: 'Sonuç & Onay Belgesi',
-      subtitle: 'Doğrudan temin sonuç onayı',
-      icon: FileCheck2,
-      tone: 'bg-violet-50/70 hover:bg-violet-100/80 border-violet-200/80 text-violet-800 dark:bg-violet-950/30 dark:hover:bg-violet-900/40 dark:border-violet-800/60 dark:text-violet-200',
-      iconTone: 'text-violet-600 dark:text-violet-400'
-    },
-    {
-      key: 'birim-fiyat-teklif-mektubu',
-      title: 'Birim Fiyat Teklif Mektubu',
-      subtitle: 'Teklif cetveli & mektup çıktısı',
+      key: 'harcama-talimati',
+      title: '1. Harcama Talimatı',
+      subtitle: 'Ödenek ve alım başlangıç talimatı',
       icon: FileText,
       tone: 'bg-teal-50/70 hover:bg-teal-100/80 border-teal-200/80 text-teal-800 dark:bg-teal-950/30 dark:hover:bg-teal-900/40 dark:border-teal-800/60 dark:text-teal-200',
       iconTone: 'text-teal-600 dark:text-teal-400'
     },
     {
+      key: 'butce-sorgusu',
+      title: '2. Bütçe / Ödenek Sorgusu',
+      subtitle: 'Kullanılabilir ödenek ve tertip kontrolü',
+      icon: Calculator,
+      tone: 'bg-emerald-50/70 hover:bg-emerald-100/80 border-emerald-200/80 text-emerald-800 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/40 dark:border-emerald-800/60 dark:text-emerald-200',
+      iconTone: 'text-emerald-600 dark:text-emerald-400'
+    },
+    {
+      key: 'dogrudan-temin-onay-belgesi',
+      title: '3. Doğrudan Temin Onay Belgesi',
+      subtitle: 'Fiyat araştırmasından önce düzenlenir',
+      icon: FileCheck2,
+      tone: 'bg-amber-50/70 hover:bg-amber-100/80 border-amber-200/80 text-amber-900 dark:bg-amber-950/30 dark:hover:bg-amber-900/40 dark:border-amber-800/60 dark:text-amber-200',
+      iconTone: 'text-amber-600 dark:text-amber-400'
+    },
+    {
+      key: 'piyasa-fiyat-arastirma-gorevlendirmesi',
+      title: '4. Piyasa Araştırma Görevlendirmesi',
+      subtitle: 'Onay sonrası komisyon görev yazısı',
+      icon: Users,
+      tone: 'bg-indigo-50/70 hover:bg-indigo-100/80 border-indigo-200/80 text-indigo-800 dark:bg-indigo-950/30 dark:hover:bg-indigo-900/40 dark:border-indigo-800/60 dark:text-indigo-200',
+      iconTone: 'text-indigo-600 dark:text-indigo-400'
+    },
+    {
       key: 'arastirma-mektubu',
-      title: 'Teklif İsteme Mektubu',
+      title: '5. Teklif İsteme Mektubu',
       subtitle: 'Firmalara fiyat davet yazısı',
       icon: Mail,
       tone: 'bg-sky-50/70 hover:bg-sky-100/80 border-sky-200/80 text-sky-800 dark:bg-sky-950/30 dark:hover:bg-sky-900/40 dark:border-sky-800/60 dark:text-sky-200',
       iconTone: 'text-sky-600 dark:text-sky-400'
     },
     {
+      key: 'birim-fiyat-teklif-mektubu',
+      title: '6. Birim Fiyat Teklif Mektubu',
+      subtitle: 'Teklif cetveli & mektup çıktısı',
+      icon: FileText,
+      tone: 'bg-cyan-50/70 hover:bg-cyan-100/80 border-cyan-200/80 text-cyan-800 dark:bg-cyan-950/30 dark:hover:bg-cyan-900/40 dark:border-cyan-800/60 dark:text-cyan-200',
+      iconTone: 'text-cyan-600 dark:text-cyan-400'
+    },
+    {
+      key: 'firmalar-teklif-cetveli',
+      title: '7. Firmalar Teklif Cetveli',
+      subtitle: 'Karşılaştırmalı firma teklifleri',
+      icon: TableProperties,
+      tone: 'bg-blue-50/70 hover:bg-blue-100/80 border-blue-200/80 text-blue-800 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 dark:border-blue-800/60 dark:text-blue-200',
+      iconTone: 'text-blue-600 dark:text-blue-400'
+    },
+    {
       key: 'son-alim-fiyat-cetveli',
-      title: 'Son Alım Fiyat Cetveli',
+      title: '8. Son Alım Fiyat Cetveli',
       subtitle: 'Önceki alım kıyas cetveli',
       icon: FileSpreadsheet,
       tone: 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-200',
       iconTone: 'text-slate-600 dark:text-slate-400'
+    },
+    {
+      key: 'dogrudan-temin-sonuc-onay-belgesi',
+      title: '9. Sonuç & Onay Belgesi',
+      subtitle: 'Onay belgesine eklenen sonuç',
+      icon: FileCheck2,
+      tone: 'bg-violet-50/70 hover:bg-violet-100/80 border-violet-200/80 text-violet-800 dark:bg-violet-950/30 dark:hover:bg-violet-900/40 dark:border-violet-800/60 dark:text-violet-200',
+      iconTone: 'text-violet-600 dark:text-violet-400'
     }
   ]
 
@@ -281,7 +316,19 @@ export function PiyasaWorkArea({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                <div className="px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                  <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Doğrudan Temin Tebliği (1 Şubat 2024 / 40666):</strong> Önce{' '}
+                    <strong>Ödenek / Hazırlık</strong> ve{' '}
+                    <strong>Doğrudan Temin Onay Belgesi</strong> düzenlenir; ardından{' '}
+                    <strong>Piyasa Araştırma Komisyon Görevlendirmesi</strong> ve araştırma
+                    belgeleri daha sonraki (veya aynı gün) tarihle düzenlenerek onay belgesine
+                    eklenir.
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {stageDocuments.map((doc) => {
                     const Icon = doc.icon
                     return (
