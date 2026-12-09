@@ -48,23 +48,32 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
 
   useEffect(() => {
     let cancelled = false
-    window.electron.ipcRenderer
-      .invoke('db:get-settings')
-      .then((res: { success?: boolean; data?: Record<string, string> }) => {
-        if (cancelled || !res?.success || !res.data) return
-        const raw = res.data[settingsKey]
-        if (!raw) return
-        try {
-          const parsed = JSON.parse(raw)
-          if (Array.isArray(parsed)) setSeriler(parsed)
-        } catch {
-          // ignore
-        }
-      })
-      .catch(() => {})
+    const loadSeriler = (): void => {
+      window.electron.ipcRenderer
+        .invoke('db:get-settings')
+        .then((res: { success?: boolean; data?: Record<string, string> }) => {
+          if (cancelled || !res?.success || !res.data) return
+          const raw = res.data[settingsKey]
+          if (!raw) return
+          try {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed)) setSeriler(parsed)
+          } catch {
+            // ignore
+          }
+        })
+        .catch(() => {})
+    }
+    loadSeriler()
     void loadFaturalar()
+    const onChanged = (ev: Event): void => {
+      const detail = (ev as CustomEvent<{ firmaId?: number }>).detail
+      if (!detail?.firmaId || detail.firmaId === firmaId) loadSeriler()
+    }
+    window.addEventListener('firma_fatura_serileri_changed', onChanged)
     return () => {
       cancelled = true
+      window.removeEventListener('firma_fatura_serileri_changed', onChanged)
     }
   }, [firmaId, settingsKey])
 

@@ -60,8 +60,8 @@ export function usePiyasaFiyatArastirmasiScreen(logic: any) {
       return 'grid'
     }
   })
-  const [activeSection, setActiveSection] = useState<'matrix' | 'firms'>('matrix')
-  const [isEditingPrices, setIsEditingPrices] = useState<boolean>(false)
+  const [activeSection, setActiveSection] = useState<'matrix' | 'firms'>('firms')
+  const [isEditingPrices, setIsEditingPrices] = useState<boolean>(true)
   const [isWarningModalOpen, setIsWarningModalOpen] = useState<boolean>(false)
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false)
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
@@ -78,9 +78,9 @@ export function usePiyasaFiyatArastirmasiScreen(logic: any) {
   const hasPricesEntered = useMemo(() => hasSubmittedFirmPrices(invitedFirms), [invitedFirms])
   const isApproved = piyasaFiyatOnayDurumu === 'onaylandi'
 
-  // Dosya değiştiğinde düzenleme modunu sıfırla
+  // Dosya değiştiğinde teklif giriş tablosunu varsayılan olarak açık tut (fiyatlar gizlenmesin)
   useEffect(() => {
-    setIsEditingPrices(false)
+    setIsEditingPrices(true)
   }, [logic.activeDosyaId])
 
   // Henüz fiyat girilmemişken matris otomatik açıldığında, ilk fiyat girilince matris kapanmasın

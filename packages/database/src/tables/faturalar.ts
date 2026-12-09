@@ -17,6 +17,8 @@ export const faturalar = {
     { name: 'ara_toplam', type: 'TEXT', notNull: true, default: "'0.00'", description: 'KDV hariç ara toplam (TEXT decimal string)' },
     { name: 'kdv_toplam', type: 'TEXT', notNull: true, default: "'0.00'", description: 'KDV toplamı (TEXT decimal string)' },
     { name: 'genel_toplam', type: 'TEXT', notNull: true, default: "'0.00'", description: 'Genel toplam (TEXT decimal string)' },
+    { name: 'kdv_durumu', type: 'TEXT', notNull: true, default: "'HARIC'", description: 'Girilen tutarın KDV durumu: HARIC veya DAHIL' },
+    { name: 'kdv_orani', type: 'REAL', notNull: true, default: 20, description: 'Uygulanan KDV oranı (%)' },
     { name: 'aciklama', type: 'TEXT', description: 'Fatura açıklaması' },
     { name: 'durum', type: 'TEXT', notNull: true, default: "'AKTIF'", description: 'Kayıt durumu: AKTIF veya IPTAL' },
     { name: 'iptal_nedeni', type: 'TEXT', description: 'İptal nedeni' },

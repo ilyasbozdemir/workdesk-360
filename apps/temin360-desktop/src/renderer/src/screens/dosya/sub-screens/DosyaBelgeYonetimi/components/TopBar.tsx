@@ -26,7 +26,8 @@ export function TopBar({
   onNavigateStage,
   onRefresh,
 }: TopBarProps): React.JSX.Element {
-  const stages = getStageNavItems();
+  const stages = getStageNavItems(ctx.alimTuru);
+  const isThreeStep = stages.length === 3;
   const active = evals.filter((e) => e.status !== "forbidden");
   const savedCount = active.filter((e) => e.status === "saved").length;
   const pct = active.length
@@ -80,15 +81,21 @@ export function TopBar({
           </div>
         </div>
 
-        {/* Orta satır: 4 aşama sayacı + genel ilerleme + seviye/XP + başarımlar */}
+        {/* Orta satır: aşama sayacı + genel ilerleme + seviye/XP + başarımlar */}
         <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto] items-center">
-          <ol className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <ol className={`grid grid-cols-2 ${isThreeStep ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-1.5`}>
             {stages.map((s) => {
-              const inStage = active.filter((e) => e.node.stage === s.step);
+              const inStage = active.filter((e) =>
+                isThreeStep && s.step === 3
+                  ? e.node.stage === 3 || e.node.stage === 4
+                  : e.node.stage === s.step
+              );
               const doneInStage = inStage.filter((e) =>
                 e.status === "saved"
               ).length;
-              const isCurrent = heroEval?.node.stage === s.step;
+              const isCurrent = isThreeStep && s.step === 3
+                ? heroEval?.node.stage === 3 || heroEval?.node.stage === 4
+                : heroEval?.node.stage === s.step;
               const complete = inStage.length > 0 &&
                 doneInStage === inStage.length;
 

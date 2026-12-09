@@ -1,5 +1,6 @@
 export interface BiddingFirm {
   id: number
+  firma_id?: number
   unvan: string
   teklif_toplami?: number
   para_birimi?: string

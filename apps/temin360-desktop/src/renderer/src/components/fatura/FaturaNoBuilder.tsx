@@ -15,6 +15,42 @@ interface FaturaNoBuilderProps {
   seriler?: FirmaFaturaSeri[]
 }
 
+/**
+ * Girilen 3 haneli seri kodunu firmanın kayıtlı fatura serileri listesine otomatik ekler.
+ */
+export async function persistFirmaFaturaSerisi(
+  firmaId: number | null | undefined,
+  seriKod: string
+): Promise<void> {
+  if (!firmaId) return
+  const clean = String(seriKod || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+  if (!/^[A-Z0-9]{3}$/.test(clean)) return
+  const ipc = (window as any).electron?.ipcRenderer
+  if (!ipc) return
+  try {
+    const key = `firma_fatura_serileri_${firmaId}`
+    const res = await ipc.invoke('db:get-settings')
+    let existing: FirmaFaturaSeri[] = []
+    const raw = res?.success ? res.data?.[key] : null
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) existing = parsed
+    }
+    if (existing.some((s) => s.kod === clean)) return
+    const next: FirmaFaturaSeri[] = [
+      ...existing,
+      { kod: clean, varsayilan: existing.length === 0, aktif: true }
+    ]
+    await ipc.invoke('db:save-settings', { [key]: JSON.stringify(next) })
+    window.dispatchEvent(new CustomEvent('firma_fatura_serileri_changed', { detail: { firmaId } }))
+  } catch {
+    // ignore
+  }
+}
+
 export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
   faturaNo,
   faturaTarihi,
@@ -122,7 +158,7 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
           <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
             Fatura tarihi
@@ -136,19 +172,7 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
               const m = nextDate.match(/^(\d{4})-\d{2}-\d{2}$/)
               if (m) syncComposite(seri, m[1], sira)
             }}
-            className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200"
-          />
-        </div>
-
-        <div>
-          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
-            Yıl (tarihten)
-          </label>
-          <input
-            type="text"
-            readOnly
-            value={yil || '-'}
-            className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300"
+            className="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200"
           />
         </div>
 
@@ -166,14 +190,14 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
                   setSeri(nextSeri)
                   syncComposite(nextSeri, yil, sira)
                 }}
-                className="px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-800 dark:text-slate-200"
+                className="w-16 px-1.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono font-semibold text-slate-800 dark:text-slate-200"
               >
                 {activeSeriler.map((s) => (
                   <option key={s.kod} value={s.kod}>
-                    {s.kod} {s.varsayilan ? '(Varsayılan)' : ''}
+                    {s.kod} {s.varsayilan ? '*' : ''}
                   </option>
                 ))}
-                <option value="__custom__">Diğer...</option>
+                <option value="__custom__">Diğer</option>
               </select>
             )}
             <input
@@ -185,8 +209,13 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
                 setSeri(nextSeri)
                 syncComposite(nextSeri, yil, sira)
               }}
+              onBlur={() => {
+                if (firmaId && /^[A-Z0-9]{3}$/.test(seri.trim().toUpperCase())) {
+                  void persistFirmaFaturaSerisi(firmaId, seri)
+                }
+              }}
               placeholder="ACA"
-              className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase text-slate-800 dark:text-slate-200"
+              className="w-full min-w-0 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase text-slate-800 dark:text-slate-200"
             />
           </div>
         </div>

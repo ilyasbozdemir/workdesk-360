@@ -1,5 +1,6 @@
 export type FaturaTuru = 'E_FATURA' | 'E_ARSIV' | 'KAGIT'
 export type FaturaDurum = 'AKTIF' | 'IPTAL'
+export type KdvDurumu = 'HARIC' | 'DAHIL'
 
 export interface FaturaRecord {
   id: number
@@ -17,6 +18,8 @@ export interface FaturaRecord {
   ara_toplam: string
   kdv_toplam: string
   genel_toplam: string
+  kdv_durumu?: KdvDurumu
+  kdv_orani?: number
   aciklama: string | null
   durum: FaturaDurum
   iptal_nedeni: string | null
@@ -38,6 +41,8 @@ export interface CreateFaturaInput {
   ara_toplam?: string | null
   kdv_toplam?: string | null
   genel_toplam: string
+  kdv_durumu?: KdvDurumu
+  kdv_orani?: number
   aciklama?: string | null
   confirmSimilar?: boolean
 }

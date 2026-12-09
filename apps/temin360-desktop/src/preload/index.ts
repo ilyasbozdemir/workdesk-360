@@ -265,7 +265,13 @@ const allowedChannels = new Set([
   'calendar:export-ics',
   // Native Electron Dialog Sync Channels (Issue #20400 Focus Lock Fix)
   'dialog:alert-sync',
-  'dialog:confirm-sync'
+  'dialog:confirm-sync',
+  // Fatura (5018 / BKMYBS) Channels
+  'fatura:list',
+  'fatura:check-duplicate',
+  'fatura:create',
+  'fatura:cancel',
+  'fatura:scan-duplicates'
 ])
 
 // Native Dialogs synchronous bridge for standard alert() and confirm() APIs

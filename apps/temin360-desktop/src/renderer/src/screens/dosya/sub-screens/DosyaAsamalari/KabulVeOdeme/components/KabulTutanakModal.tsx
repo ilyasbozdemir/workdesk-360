@@ -6,7 +6,8 @@ import { Input } from '../../../../../../components/ui/Input'
 import { KabulTutanakItem, MalKalemiItem } from './types'
 import { KabulTutanakKalemlerTable } from './tutanaklar/KabulTutanakKalemlerTable'
 import { formatCurrency, formatDate } from '@renderer/utils/formatters'
-import { FaturaNoBuilder } from '@renderer/components/fatura/FaturaNoBuilder'
+import { FaturaNoBuilder, persistFirmaFaturaSerisi } from '@renderer/components/fatura/FaturaNoBuilder'
+import { parseFaturaNoParts } from '../../../../../../../../shared/utils/faturaHesaplama'
 
 interface KabulTutanakModalProps {
   isOpen: boolean
@@ -14,6 +15,7 @@ interface KabulTutanakModalProps {
   onSave: (tutanak: KabulTutanakItem) => void
   initialTutanak?: KabulTutanakItem | null
   existingTutanaklar?: KabulTutanakItem[]
+  firmaId?: number | null
   existingFaturalar?: Array<{
     id?: string | number
     faturaNo?: string
@@ -56,6 +58,7 @@ export function KabulTutanakModal({
   onSave,
   initialTutanak,
   existingTutanaklar = [],
+  firmaId = null,
   existingFaturalar = [],
   defaultFaturaNo = '',
   defaultFaturaTarihi = '',
@@ -350,6 +353,13 @@ export function KabulTutanakModal({
         : 'standart'
     }
 
+    if (firmaId && faturaNo.trim()) {
+      const parts = parseFaturaNoParts(faturaNo.trim())
+      if (parts.seri) {
+        void persistFirmaFaturaSerisi(firmaId, parts.seri)
+      }
+    }
+
     onSave(item)
     onClose()
   }
@@ -487,38 +497,65 @@ export function KabulTutanakModal({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Tutanak No
-            </label>
-            <Input
-              value={tutanakNo}
-              onChange={(e) => {
-                setTutanakNo(e.target.value)
-                if (tutanakNoError) setTutanakNoError(null)
-              }}
-              placeholder="Opsiyonel (elle girilir)"
-              className="font-mono text-xs"
-            />
-            {tutanakNoError && (
-              <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400 mt-1">
-                {tutanakNoError}
-              </p>
-            )}
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
+          <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Tutanak No
+              </label>
+              <Input
+                value={tutanakNo}
+                onChange={(e) => {
+                  setTutanakNo(e.target.value)
+                  if (tutanakNoError) setTutanakNoError(null)
+                }}
+                placeholder="Opsiyonel (elle girilir)"
+                className="font-mono text-xs"
+              />
+              {tutanakNoError && (
+                <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400 mt-1">
+                  {tutanakNoError}
+                </p>
+              )}
+            </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Muayene Kabul Tarihi *
-            </label>
-            <Input
-              type="date"
-              value={tutanakTarihi}
-              onChange={(e) => setTutanakTarihi(e.target.value)}
-              required
-              className="text-xs"
-            />
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Muayene Kabul Tarihi *
+              </label>
+              <Input
+                type="date"
+                value={tutanakTarihi}
+                onChange={(e) => setTutanakTarihi(e.target.value)}
+                required
+                className="text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
+                <Truck className="w-3.5 h-3.5 text-slate-400" />
+                <span>İrsaliye No</span>
+              </label>
+              <Input
+                value={irsaliyeNo}
+                onChange={(e) => setIrsaliyeNo(e.target.value)}
+                placeholder="İRS-2026-001 (Opsiyonel)"
+                className="font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                İrsaliye Tarihi
+              </label>
+              <Input
+                type="date"
+                value={irsaliyeTarihi}
+                onChange={(e) => setIrsaliyeTarihi(e.target.value)}
+                className="text-xs"
+              />
+            </div>
           </div>
 
           <div className="md:col-span-2">
@@ -527,35 +564,12 @@ export function KabulTutanakModal({
               faturaTarihi={faturaTarihi}
               onChangeFaturaNo={setFaturaNo}
               onChangeFaturaTarihi={setFaturaTarihi}
+              firmaId={firmaId}
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
-              <Truck className="w-3.5 h-3.5 text-slate-400" />
-              <span>İrsaliye No</span>
-            </label>
-            <Input
-              value={irsaliyeNo}
-              onChange={(e) => setIrsaliyeNo(e.target.value)}
-              placeholder="İRS-2026-001 (Opsiyonel)"
-              className="font-mono text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              İrsaliye Tarihi
-            </label>
-            <Input
-              type="date"
-              value={irsaliyeTarihi}
-              onChange={(e) => setIrsaliyeTarihi(e.target.value)}
-              className="text-xs"
-            />
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">

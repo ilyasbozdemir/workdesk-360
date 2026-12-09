@@ -1,6 +1,13 @@
 import React, { useMemo, useState } from 'react'
+import Decimal from 'decimal.js'
 import { AlertTriangle, CheckCircle2, FileText, X } from 'lucide-react'
-import type { CreateFaturaResult, FaturaRecord, FaturaTuru } from '../../../../shared/types/fatura'
+import type {
+  CreateFaturaResult,
+  FaturaRecord,
+  FaturaTuru,
+  KdvDurumu
+} from '../../../../shared/types/fatura'
+import { persistFirmaFaturaSerisi } from './FaturaNoBuilder'
 
 interface FaturaKayitModalProps {
   isOpen: boolean
@@ -33,7 +40,43 @@ export const FaturaKayitModal: React.FC<FaturaKayitModalProps> = ({
   const [araToplam, setAraToplam] = useState('0.00')
   const [kdvToplam, setKdvToplam] = useState('0.00')
   const [genelToplam, setGenelToplam] = useState('0.00')
+  const [kdvDurumu, setKdvDurumu] = useState<KdvDurumu>('HARIC')
+  const [kdvOrani, setKdvOrani] = useState<number>(20)
+  const [girilenTutar, setGirilenTutar] = useState('')
   const [aciklama, setAciklama] = useState('')
+
+  const recalculateTotals = (rawAmount: string, mode: KdvDurumu, rate: number): void => {
+    const clean = rawAmount.trim().replace(',', '.')
+    if (!clean) {
+      setAraToplam('0.00')
+      setKdvToplam('0.00')
+      setGenelToplam('0.00')
+      return
+    }
+    try {
+      const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP })
+      const val = new D(clean)
+      if (!val.isFinite() || val.isNegative()) return
+      const r2 = (x: Decimal): string => x.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2)
+      if (mode === 'HARIC') {
+        const kdv = val.mul(rate).div(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        const ara = val.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        setAraToplam(r2(ara))
+        setKdvToplam(r2(kdv))
+        setGenelToplam(r2(ara.plus(kdv)))
+      } else {
+        const genel = val.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        const divisor = new D(1).plus(new D(rate).div(100))
+        const ara = genel.div(divisor).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        const kdv = genel.minus(ara).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        setAraToplam(r2(ara))
+        setKdvToplam(r2(kdv))
+        setGenelToplam(r2(genel))
+      }
+    } catch {
+      // ignore invalid partial input
+    }
+  }
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [similarWarning, setSimilarWarning] = useState<FaturaRecord[] | null>(null)
@@ -74,11 +117,16 @@ export const FaturaKayitModal: React.FC<FaturaKayitModalProps> = ({
         ara_toplam: araToplam,
         kdv_toplam: kdvToplam,
         genel_toplam: genelToplam,
+        kdv_durumu: kdvDurumu,
+        kdv_orani: kdvOrani,
         aciklama,
         confirmSimilar
       })) as CreateFaturaResult
 
       if (res.success && res.fatura) {
+        if (firmaId && seriKodu.trim()) {
+          await persistFirmaFaturaSerisi(firmaId, seriKodu)
+        }
         setSimilarWarning(null)
         onSaved?.(res.fatura)
         onClose()
@@ -164,7 +212,7 @@ export const FaturaKayitModal: React.FC<FaturaKayitModalProps> = ({
               />
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold mb-1">Seri Kodu</label>
                 <input
@@ -174,15 +222,6 @@ export const FaturaKayitModal: React.FC<FaturaKayitModalProps> = ({
                   onChange={(e) => setSeriKodu(e.target.value.toUpperCase())}
                   placeholder="ACA"
                   className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono uppercase"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Fatura Yılı (Tarihten)</label>
-                <input
-                  type="text"
-                  readOnly
-                  value={derivedYear}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 font-mono"
                 />
               </div>
               <div>
@@ -210,33 +249,93 @@ export const FaturaKayitModal: React.FC<FaturaKayitModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block font-bold mb-1">Ara Toplam</label>
-              <input
-                type="text"
-                value={araToplam}
-                onChange={(e) => setAraToplam(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
-              />
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 p-0.5">
+                {(['HARIC', 'DAHIL'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setKdvDurumu(m)
+                      if (girilenTutar) recalculateTotals(girilenTutar, m, kdvOrani)
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                      kdvDurumu === m
+                        ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {m === 'HARIC' ? 'KDV Hariç' : 'KDV Dahil'}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500">KDV Oranı:</span>
+                {[0, 1, 10, 20].map((rate) => (
+                  <button
+                    key={rate}
+                    type="button"
+                    onClick={() => {
+                      setKdvOrani(rate)
+                      if (girilenTutar) recalculateTotals(girilenTutar, kdvDurumu, rate)
+                    }}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border cursor-pointer ${
+                      kdvOrani === rate
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    %{rate}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div>
-              <label className="block font-bold mb-1">KDV Toplam</label>
-              <input
-                type="text"
-                value={kdvToplam}
-                onChange={(e) => setKdvToplam(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-bold mb-1">Genel Toplam</label>
-              <input
-                type="text"
-                value={genelToplam}
-                onChange={(e) => setGenelToplam(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label className="block font-bold mb-1">
+                  Tutar ({kdvDurumu === 'HARIC' ? 'KDV Hariç' : 'KDV Dahil'})
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={girilenTutar}
+                  onChange={(e) => {
+                    setGirilenTutar(e.target.value)
+                    recalculateTotals(e.target.value, kdvDurumu, kdvOrani)
+                  }}
+                  placeholder="0.00"
+                  className="w-full px-2.5 py-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-950 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Ara Toplam</label>
+                <input
+                  type="text"
+                  value={araToplam}
+                  onChange={(e) => setAraToplam(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">KDV Toplam</label>
+                <input
+                  type="text"
+                  value={kdvToplam}
+                  onChange={(e) => setKdvToplam(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Genel Toplam</label>
+                <input
+                  type="text"
+                  value={genelToplam}
+                  onChange={(e) => setGenelToplam(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold"
+                />
+              </div>
             </div>
           </div>
 

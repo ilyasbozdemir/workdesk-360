@@ -423,11 +423,56 @@ export async function upsertKalemBidPrice(params: {
         params: [dosyaId, dosyaId, kalemId, teminFirmaId, cleanPrice, cleanPrice > 0 ? 1 : 0]
       }
     ]
+    let writeOk = true
+    let writeErr = ''
     if (typeof executor.transaction === 'function') {
-      await executor.transaction(upsertQueries)
+      const txRes: any = await executor.transaction(upsertQueries)
+      if (txRes && typeof txRes === 'object' && txRes.success === false) {
+        writeOk = false
+        writeErr = txRes.error || 'Transaction failed'
+      }
     } else {
       for (const q of upsertQueries) {
-        await executor.run(q.sql, q.params)
+        const r: any = await executor.run(q.sql, q.params)
+        if (r && typeof r === 'object' && r.success === false) {
+          writeOk = false
+          writeErr = r.error || 'SQL execution failed'
+          break
+        }
+      }
+    }
+
+    if (!writeOk) {
+      // Eski şema (.temin) uyumluluğu: dosya_id / teklif_verildi_mi sütunları yoksa minimal sütunlarla tekrar dene
+      const fallbackQueries = [
+        {
+          sql: `DELETE FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?`,
+          params: [dosyaId, kalemId, teminFirmaId]
+        },
+        {
+          sql: `INSERT INTO DATA_TeminKalemTeklif (temin_dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat) VALUES (?, ?, ?, ?)`,
+          params: [dosyaId, kalemId, teminFirmaId, cleanPrice]
+        }
+      ]
+      let fallbackOk = true
+      if (typeof executor.transaction === 'function') {
+        const fbRes: any = await executor.transaction(fallbackQueries)
+        if (fbRes && typeof fbRes === 'object' && fbRes.success === false) {
+          fallbackOk = false
+          writeErr = fbRes.error || writeErr
+        }
+      } else {
+        for (const q of fallbackQueries) {
+          const r: any = await executor.run(q.sql, q.params)
+          if (r && typeof r === 'object' && r.success === false) {
+            fallbackOk = false
+            writeErr = r.error || writeErr
+            break
+          }
+        }
+      }
+      if (!fallbackOk) {
+        return { success: false, firmaToplam: 0, yaklasikMaliyet: 0, error: writeErr }
       }
     }
 

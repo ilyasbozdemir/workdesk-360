@@ -38,16 +38,41 @@ export const INITIAL_CTX: DosyaContextDTO = {
 
 export const INITIAL_SNAPSHOTS: SnapshotMap = {}
 
-export function resolveStageRoute(routeKey: string): string {
+export function resolveStageRoute(routeKey: string, alimTuru?: AlimTuru): string {
+  if (alimTuru === 'Mal' && routeKey === 'KABUL_VE_ODEME') {
+    return `${APP_ROUTES.SIPARIS_VE_SOZLESME}?tab=kabul`
+  }
   return APP_ROUTES[routeKey as keyof typeof APP_ROUTES] || APP_ROUTES.HAZIRLIK_VE_IHTIYAC
 }
 
-export function getStageNavItems(): Array<{
+export function getStageNavItems(alimTuru?: AlimTuru): Array<{
   step: 1 | 2 | 3 | 4
   label: string
   fullLabel: string
   route: string
 }> {
+  if (alimTuru === 'Mal') {
+    return [
+      {
+        step: STAGES[0].step,
+        label: STAGES[0].label,
+        fullLabel: STAGES[0].fullLabel,
+        route: resolveStageRoute(STAGES[0].routeKey, alimTuru)
+      },
+      {
+        step: STAGES[1].step,
+        label: STAGES[1].label,
+        fullLabel: STAGES[1].fullLabel,
+        route: resolveStageRoute(STAGES[1].routeKey, alimTuru)
+      },
+      {
+        step: 3,
+        label: 'Yüklenici, Kabul & Ödeme',
+        fullLabel: '3. Yüklenici, Kabul & Ödeme İşlemleri',
+        route: APP_ROUTES.SIPARIS_VE_SOZLESME
+      }
+    ]
+  }
   return STAGES.map((s) => ({
     step: s.step,
     label: s.label,

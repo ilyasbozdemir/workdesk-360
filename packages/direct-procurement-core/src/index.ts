@@ -68,6 +68,7 @@ export * from "./application/usecases/SelectWinner";
 export * from "./application/usecases/ApproveResult";
 export * from "./application/usecases/Acceptance";
 export * from "./application/usecases/CalculateDeductions";
+export * from "./application/usecases/CloneDossier";
 export * from "./application/reactions/FileReactionManager";
 export * from "./application/services";
 export * from "./application/contracts";

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useRouterState } from '@tanstack/react-router'
 import { CreditCard, FileCheck, FileSignature } from 'lucide-react'
 import { matchesStageCategory } from '@temin360/direct-procurement-core'
 import { SubScreen } from '../../../SubScreens.screen'
@@ -21,7 +22,24 @@ export function SiparisVeSozlesme(): React.JSX.Element {
     previewData,
     handleOpenPreviewForSablon
   } = useDosyaAsamasiSablons()
-  const [activeMalTab, setActiveMalTab] = useState<'siparis' | 'kabul'>('siparis')
+  const routerSearch = useRouterState({ select: (s) => s.location.searchStr || '' })
+  const [activeMalTab, setActiveMalTab] = useState<'siparis' | 'kabul'>(() => {
+    const params = new URLSearchParams(
+      routerSearch || (typeof window !== 'undefined' ? window.location.hash.split('?')[1] || '' : '')
+    )
+    return params.get('tab') === 'kabul' ? 'kabul' : 'siparis'
+  })
+
+  useEffect(() => {
+    const params = new URLSearchParams(
+      routerSearch || (typeof window !== 'undefined' ? window.location.hash.split('?')[1] || '' : '')
+    )
+    if (params.get('tab') === 'kabul') {
+      setActiveMalTab('kabul')
+    } else if (params.get('tab') === 'siparis') {
+      setActiveMalTab('siparis')
+    }
+  }, [routerSearch])
 
   const stageSablons = useMemo(
     () => sablons.filter((s) => matchesStageCategory(s, 3)),

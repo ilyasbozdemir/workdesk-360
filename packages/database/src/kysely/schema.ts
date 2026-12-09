@@ -151,6 +151,8 @@ export interface FaturalarTable {
   ara_toplam: string;
   kdv_toplam: string;
   genel_toplam: string;
+  kdv_durumu: "HARIC" | "DAHIL";
+  kdv_orani: number;
   aciklama: string | null;
   durum: "AKTIF" | "IPTAL";
   iptal_nedeni: string | null;

@@ -192,7 +192,7 @@ export function FillDrawer({
     } else if (onOpenStage) {
       const stageCfg = STAGES.find((s) => s.step === docEval.node.stage)
       if (stageCfg) {
-        onOpenStage(resolveStageRoute(stageCfg.routeKey))
+        onOpenStage(resolveStageRoute(stageCfg.routeKey, ctx.alimTuru))
       }
     }
     onClose()

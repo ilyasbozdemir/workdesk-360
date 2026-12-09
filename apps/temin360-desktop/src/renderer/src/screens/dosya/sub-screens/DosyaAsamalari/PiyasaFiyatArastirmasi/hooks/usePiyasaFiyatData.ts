@@ -352,12 +352,17 @@ export function usePiyasaFiyatData(
     }))
 
     try {
-      await upsertKalemBidPrice({
+      const upsertRes = await upsertKalemBidPrice({
         dosyaId: activeDosyaId,
         kalemId,
         teminFirmaId,
         birimFiyat: price
       })
+      if (!upsertRes.success) {
+        console.error('Error saving bid:', upsertRes.error)
+        alert('Fiyat veritabanına kaydedilemedi: ' + (upsertRes.error || 'Bilinmeyen hata'))
+        return
+      }
 
       const procurementClient = getProcurementClient()
       const resInvited = await procurementClient.listDossierFirms(activeDosyaId)

@@ -59,7 +59,74 @@ export class FaturaRepository {
     return updated
   }
 
+  ensureKdvColumnsAndBackfill(): void {
+    const cols = this.db.prepare(`PRAGMA table_info(faturalar)`).all() as Array<{ name: string }>
+    const colNames = new Set(cols.map((c) => c.name))
+    let added = false
+    if (!colNames.has('kdv_durumu')) {
+      this.db.exec(`ALTER TABLE faturalar ADD COLUMN kdv_durumu TEXT NOT NULL DEFAULT 'HARIC'`)
+      added = true
+    }
+    if (!colNames.has('kdv_orani')) {
+      this.db.exec(`ALTER TABLE faturalar ADD COLUMN kdv_orani REAL NOT NULL DEFAULT 20`)
+      added = true
+    }
+    if (!added) {
+      // Backfill only rows where kdv_orani is NULL or KDV=0 still has default 20
+      const pending = this.db
+        .prepare(
+          `SELECT id, ara_toplam, kdv_toplam, genel_toplam, kdv_durumu, kdv_orani
+           FROM faturalar
+           WHERE kdv_durumu IS NULL OR kdv_durumu = '' OR kdv_orani IS NULL`
+        )
+        .all() as Array<{
+        id: number
+        ara_toplam: string
+        kdv_toplam: string
+        genel_toplam: string
+        kdv_durumu: string | null
+        kdv_orani: number | null
+      }>
+      if (pending.length === 0) return
+      const upd = this.db.prepare(
+        `UPDATE faturalar SET kdv_durumu = ?, kdv_orani = ? WHERE id = ?`
+      )
+      const tx = this.db.transaction(() => {
+        for (const r of pending) {
+          const ara = Number(r.ara_toplam) || 0
+          const kdv = Number(r.kdv_toplam) || 0
+          const genel = Number(r.genel_toplam) || 0
+          let rate = 20
+          if (kdv === 0 && genel > 0) rate = 0
+          else if (ara > 0 && kdv > 0) rate = Math.round((kdv / ara) * 100)
+          upd.run(r.kdv_durumu || 'HARIC', r.kdv_orani ?? rate, r.id)
+        }
+      })
+      tx()
+      return
+    }
+
+    const allRows = this.db
+      .prepare(`SELECT id, ara_toplam, kdv_toplam, genel_toplam FROM faturalar`)
+      .all() as Array<{ id: number; ara_toplam: string; kdv_toplam: string; genel_toplam: string }>
+    if (allRows.length === 0) return
+    const upd = this.db.prepare(`UPDATE faturalar SET kdv_durumu = ?, kdv_orani = ? WHERE id = ?`)
+    const tx = this.db.transaction(() => {
+      for (const r of allRows) {
+        const ara = Number(r.ara_toplam) || 0
+        const kdv = Number(r.kdv_toplam) || 0
+        const genel = Number(r.genel_toplam) || 0
+        let rate = 20
+        if (kdv === 0 && genel > 0) rate = 0
+        else if (ara > 0 && kdv > 0) rate = Math.round((kdv / ara) * 100)
+        upd.run('HARIC', rate, r.id)
+      }
+    })
+    tx()
+  }
+
   list(filter?: { temin_dosya_id?: number; durum?: 'AKTIF' | 'IPTAL' }): FaturaRecord[] {
+    this.ensureKdvColumnsAndBackfill()
     this.backfillSeriAndSira()
     const conditions: string[] = []
     const params: unknown[] = []
@@ -162,6 +229,17 @@ export class FaturaRepository {
     }
 
     try {
+      this.ensureKdvColumnsAndBackfill()
+      const kdvDurumu = input.kdv_durumu === 'DAHIL' ? 'DAHIL' : 'HARIC'
+      const kdvOrani =
+        input.kdv_orani !== undefined && Number.isFinite(Number(input.kdv_orani))
+          ? Number(input.kdv_orani)
+          : Number(kdvToplam) === 0
+            ? 0
+            : Number(araToplam) > 0
+              ? Math.round((Number(kdvToplam) / Number(araToplam)) * 100)
+              : 20
+
       const tx = this.db.transaction((): CreateFaturaResult => {
         const hardDuplicate =
           (this.db
@@ -208,8 +286,8 @@ export class FaturaRepository {
               temin_dosya_id, firma_id, tedarikci_vkn, tedarikci_unvan,
               fatura_turu, seri_kodu, fatura_yili, sira_no,
               fatura_no_orijinal, fatura_no_normalize, fatura_tarihi,
-              ara_toplam, kdv_toplam, genel_toplam, aciklama, durum
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`
+              ara_toplam, kdv_toplam, genel_toplam, kdv_durumu, kdv_orani, aciklama, durum
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`
           )
           .run(
             input.temin_dosya_id ?? null,
@@ -226,6 +304,8 @@ export class FaturaRepository {
             araToplam,
             kdvToplam,
             genelToplam,
+            kdvDurumu,
+            kdvOrani,
             input.aciklama?.trim() || null
           )
 

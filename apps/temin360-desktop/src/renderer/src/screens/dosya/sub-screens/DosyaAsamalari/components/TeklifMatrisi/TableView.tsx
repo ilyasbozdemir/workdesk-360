@@ -219,7 +219,10 @@ export function TableView({
                   {kalem.miktar} {kalem.birim}
                 </td>
                 {invitedFirms.map((firma, fIdx) => {
-                  const val = bids[`${kalem.id}_${firma.id}`] || 0
+                  const val =
+                    bids[`${kalem.id}_${firma.id}`] ??
+                    (firma.firma_id ? bids[`${kalem.id}_${firma.firma_id}`] : 0) ??
+                    0
                   const isLowest = lowest.price > 0 && lowest.firmaId === firma.id
                   const isColActive = activeColIndex === fIdx
                   const isCellFocused = activeCellKey === `${kIdx}_${fIdx}`

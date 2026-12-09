@@ -209,23 +209,6 @@ export function PiyasaControlHeader({
           <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
             <button
               type="button"
-              onClick={(): void => setActiveSection('matrix')}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border-0',
-                activeSection === 'matrix'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                  : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              )}
-            >
-              <Table className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-              <span>Fiyat Matrisi</span>
-              <span className="text-[10px] font-mono px-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                {itemsCount}
-              </span>
-            </button>
-
-            <button
-              type="button"
               onClick={(): void => setActiveSection('firms')}
               className={cn(
                 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border-0',
@@ -238,6 +221,23 @@ export function PiyasaControlHeader({
               <span>İstekli Firmalar</span>
               <span className="text-[10px] font-mono px-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 {invitedFirmsCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(): void => setActiveSection('matrix')}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border-0',
+                activeSection === 'matrix'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                  : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              )}
+            >
+              <Table className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <span>Fiyat Matrisi</span>
+              <span className="text-[10px] font-mono px-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {itemsCount}
               </span>
             </button>
           </div>
@@ -263,13 +263,12 @@ export function PiyasaControlHeader({
                   type="button"
                   onClick={async (): Promise<void> => {
                     await handleSaveToDosya('save_only')
-                    setIsEditingPrices(false)
                   }}
                   className="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px] transition-colors cursor-pointer border-0 shadow-2xs"
-                  title="Girilen teklif fiyatlarını kaydet ve özet görünüme dön"
+                  title="Girilen teklif fiyatlarını dosyaya kaydeder"
                 >
                   <Save className="w-3 h-3" />
-                  <span>Kaydet &amp; Bitir</span>
+                  <span>Fiyatları Kaydet</span>
                 </button>
               </>
             ) : (

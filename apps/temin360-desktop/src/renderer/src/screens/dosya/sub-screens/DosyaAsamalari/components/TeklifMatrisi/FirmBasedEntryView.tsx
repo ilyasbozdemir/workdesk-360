@@ -171,7 +171,10 @@ export function FirmBasedEntryView({
       {/* Simple inputs vertical list */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {items.map((kalem, kIdx) => {
-          const val = bids[`${kalem.id}_${selectedFirmId}`] || 0
+          const val =
+            bids[`${kalem.id}_${selectedFirmId}`] ??
+            (selectedFirm?.firma_id ? bids[`${kalem.id}_${selectedFirm.firma_id}`] : 0) ??
+            0
           const lowest = getLowestBidInfo(kalem.id)
           const isLowest = lowest.price > 0 && lowest.firmaId === selectedFirmId
 
@@ -278,6 +281,7 @@ export function FirmBasedEntryView({
           <div className="flex items-center gap-2">
             <div className="w-36">
               <BidPriceInput
+                title="Genel Toplamdan Kalemlere Dağıt"
                 initialValue={getFirmCalculatedTotal(selectedFirm.id, selectedFirm.teklif_toplami)}
                 onChange={(newTotalStr) => {
                   const newTotal = Number(newTotalStr) || 0

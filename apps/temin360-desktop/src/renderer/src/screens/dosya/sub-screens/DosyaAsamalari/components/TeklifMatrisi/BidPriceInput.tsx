@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Decimal from "decimal.js";
 import { BidPriceInputProps } from "./types";
 
@@ -25,12 +25,37 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [tempValue, setTempValue] = useState("");
+  const latestRef = useRef({ isFocused: false, tempValue: "", initialValue, onChange });
+  latestRef.current = { isFocused, tempValue, initialValue, onChange };
 
   useEffect(() => {
     if (!isFocused) {
       setTempValue(formatTrDisplay(initialValue));
     }
   }, [initialValue, isFocused]);
+
+  // Sekme değişimi veya bileşen kapanışı sırasında odaklanılmış ama henüz blur olmamış fiyatı kaydet
+  useEffect(() => {
+    return () => {
+      const { isFocused: wasFocused, tempValue: raw, initialValue: initVal, onChange: commit } =
+        latestRef.current;
+      if (!wasFocused) return;
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        if (initVal !== 0) commit("0");
+        return;
+      }
+      const cleanValue = trimmed.replace(/\./g, "").replace(",", ".");
+      try {
+        const parsedDec = new Decimal(cleanValue);
+        if (parsedDec.isFinite() && !parsedDec.isNegative() && parsedDec.minus(initVal).abs().gt(1e-9)) {
+          commit(parsedDec.toString());
+        }
+      } catch {
+        // ignore invalid partial input on unmount
+      }
+    };
+  }, []);
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     setIsFocused(false);
@@ -105,9 +130,9 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
           }
         }}
         {...restProps}
-        className={`w-full text-right text-xs font-mono bg-transparent border-0 focus:bg-blue-50/50 dark:focus:bg-blue-955/20 outline-none pl-6 pr-2.5 py-2.5 transition-all ${
+        className={`w-full text-right text-xs font-mono bg-transparent border-0 focus:bg-blue-50/50 dark:focus:bg-blue-950/20 outline-none pl-6 pr-2.5 py-2.5 transition-all ${
           isLowest
-            ? "font-bold text-emerald-700 dark:text-emerald-450"
+            ? "font-bold text-emerald-700 dark:text-emerald-400"
             : "text-slate-800 dark:text-slate-200"
         }`}
       />
