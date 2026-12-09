@@ -1,6 +1,7 @@
 import { NavigateFn } from '@tanstack/react-router'
 import { HeaderMenu } from './header.types'
 import { APP_ROUTES } from '../../../constants/routeConstants'
+import { STEP_LABELS } from '../../../constants/stepLabels'
 
 export function getDogrudanTeminMenus(
   navigate: NavigateFn,
@@ -125,11 +126,11 @@ export function getDogrudanTeminMenus(
                   })
               },
               {
-                label: '1. İhtiyaç Listesi & Maliyet & Onay',
+                label: STEP_LABELS.STEP_1_NUMBERED,
                 onClick: (): Promise<void> => navigate({ to: APP_ROUTES.HAZIRLIK_VE_IHTIYAC })
               },
               {
-                label: '2. Piyasa Fiyat Araştırması',
+                label: STEP_LABELS.STEP_2_NUMBERED,
                 onClick: (): Promise<void> => navigate({ to: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI })
               },
               {

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copyToClipboard } from '../../../utils/copyToClipboard'
 import { formatMoney } from '@renderer/utils/formatters'
+import { STEP_LABELS } from '@renderer/constants/stepLabels'
 
 export interface TableStat {
   tableName: string
@@ -348,17 +349,17 @@ export function useDosyaScreenData() {
   const getAsamaLabel = (asamaId: number) => {
     switch (asamaId) {
       case 1:
-        return '1. İhtiyaç Listesi & Maliyet & Onay'
+        return STEP_LABELS.STEP_1_NUMBERED
       case 2:
-        return '2. Piyasa Fiyat Araştırması'
+        return STEP_LABELS.STEP_2_NUMBERED
       case 3:
-        return '3. Sipariş & Sözleşme'
+        return STEP_LABELS.STEP_3_NUMBERED
       case 4:
         return '4. Muayene & Kabul & Ödeme İşlemleri'
       case 5:
         return '5. Dosya Kapatıldı'
       default:
-        return '1. İhtiyaç Listesi & Maliyet & Onay'
+        return STEP_LABELS.STEP_1_NUMBERED
     }
   }
 

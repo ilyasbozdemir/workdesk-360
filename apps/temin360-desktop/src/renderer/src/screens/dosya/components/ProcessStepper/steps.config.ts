@@ -1,13 +1,14 @@
 import React from "react";
 import { CheckCircle2, FileSignature, Package, Search } from "lucide-react";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
+import { STEP_LABELS } from "../../../../constants/stepLabels";
 import { StepConfig } from "./types";
 
 export const STEPS: StepConfig[] = [
   {
     id: 1,
-    label: "İhtiyaç Listesi & Maliyet & Onay",
-    shortLabel: "Hazırlık",
+    label: STEP_LABELS.STEP_1,
+    shortLabel: STEP_LABELS.STEP_1_SHORT,
     route: APP_ROUTES.HAZIRLIK_VE_IHTIYAC,
     icon: Package,
     docTemplates: [
@@ -20,8 +21,8 @@ export const STEPS: StepConfig[] = [
   },
   {
     id: 2,
-    label: "Piyasa Fiyat Araştırması",
-    shortLabel: "Araştırma",
+    label: STEP_LABELS.STEP_2,
+    shortLabel: STEP_LABELS.STEP_2_SHORT,
     route: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI,
     icon: Search,
     docTemplates: [
@@ -33,8 +34,8 @@ export const STEPS: StepConfig[] = [
   },
   {
     id: 3,
-    label: "Yüklenici & Sipariş İşlemleri",
-    shortLabel: "Yüklenici İşlemleri",
+    label: STEP_LABELS.STEP_3,
+    shortLabel: STEP_LABELS.STEP_3_SHORT,
     route: APP_ROUTES.SIPARIS_VE_SOZLESME,
     icon: FileSignature,
     docTemplates: [
@@ -45,8 +46,8 @@ export const STEPS: StepConfig[] = [
   },
   {
     id: 4,
-    label: "Muayene & Kabul & Ödeme",
-    shortLabel: "Muayene & Kabul & Ödeme",
+    label: STEP_LABELS.STEP_4,
+    shortLabel: STEP_LABELS.STEP_4_SHORT,
     route: APP_ROUTES.KABUL_VE_ODEME,
     icon: CheckCircle2,
     docTemplates: [
@@ -62,8 +63,8 @@ export const MAL_ALIMI_STEPS: StepConfig[] = [
   STEPS[1],
   {
     id: 3,
-    label: "Yüklenici, Kabul & Ödeme İşlemleri",
-    shortLabel: "Yüklenici, Kabul & Ödeme",
+    label: STEP_LABELS.STEP_3_MAL,
+    shortLabel: STEP_LABELS.STEP_3_MAL_SHORT,
     route: APP_ROUTES.SIPARIS_VE_SOZLESME,
     icon: FileSignature,
     docTemplates: [
@@ -96,7 +97,7 @@ export function getStepsForAlimTuru(alimTuru?: string | null): StepConfig[] {
 
 export function findCurrentStepIndex(
   currentRoute: string,
-  steps: StepConfig[] = STEPS
+  steps: StepConfig[] = STEPS,
 ): number {
   const idx = steps.findIndex((s) =>
     currentRoute.includes(s.route.replace("/dosya/", ""))

@@ -8,7 +8,10 @@ import { subPagesMapping } from '../../constants/surecler'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { checkIsSablonDisabled } from '../../screens/dosya/sub-screens/DosyaAsamalari/useDosyaAsamasiSablons'
 import { cn } from '../../utils/cn'
-import { isMalAlimiThreeStep } from '../../screens/dosya/components/ProcessStepper/steps.config'
+import {
+  isMalAlimiThreeStep,
+  MAL_ALIMI_STEPS
+} from '../../screens/dosya/components/ProcessStepper/steps.config'
 import { useClickOutside } from '../../hooks/useClickOutside'
 
 const parseStatusAndName = (name?: string | null): { status: string | null; cleanName: string } => {
@@ -155,7 +158,7 @@ export function ActiveFileSidebar(): React.JSX.Element | null {
       if (isMalThreeStep && asama.asama_sira === 3) {
         return {
           ...asama,
-          asama_adi: 'Yüklenici, Kabul & Ödeme İşlemleri'
+          asama_adi: MAL_ALIMI_STEPS[2].label
         }
       }
       return {

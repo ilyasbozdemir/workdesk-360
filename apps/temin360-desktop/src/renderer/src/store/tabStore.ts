@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useSettingsStore } from './settingsStore'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
+import { STEP_LABELS } from '@renderer/constants/stepLabels'
 import { overlayManager } from '../services/overlay/overlayManager'
 
 export interface TabItem {
@@ -88,9 +89,9 @@ export function getTabLabel(fullPath: string): string {
   }
   if (path.startsWith(APP_ROUTES.OLCU_BIRIMLERI)) return 'Ölçü Birimleri'
   if (path.startsWith(APP_ROUTES.PROFIL)) return 'Kullanıcı Profili'
-  if (path.startsWith(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)) return '1. İhtiyaç Listesi & Maliyet & Onay'
+  if (path.startsWith(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)) return STEP_LABELS.STEP_1_NUMBERED
   if (path.startsWith(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI))
-    return '2. Teklifler & Piyasa Fiyat Araştırması'
+    return `2. Teklifler & ${STEP_LABELS.STEP_2}`
   if (path.startsWith(APP_ROUTES.SIPARIS_VE_SOZLESME)) return '3. Sipariş & Sözleşme'
   if (path.startsWith(APP_ROUTES.KABUL_VE_ODEME)) return '4. Muayene & Kabul & Ödeme İşlemleri'
   if (path.startsWith(APP_ROUTES.KLASOR_VE_KAPAKLAR)) return '5. Klasör & Kapaklar'

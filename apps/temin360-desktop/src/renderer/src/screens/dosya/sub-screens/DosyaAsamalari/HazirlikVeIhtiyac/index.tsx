@@ -1,6 +1,7 @@
 import React from 'react'
 import { Package } from 'lucide-react'
 import { SubScreen } from '../../../SubScreens.screen'
+import { STEP_LABELS } from '../../../../../constants/stepLabels'
 import { MalzemeEkleModal } from '../../components/MalzemeListesi/MalzemeEkleModal'
 import { MalzemeTablosu } from '../../components/MalzemeListesi/MalzemeTablosu'
 import { DossierDiagnosticsBanner } from '../components/DossierDiagnosticsBanner'
@@ -35,7 +36,7 @@ export function HazirlikVeIhtiyac(): React.JSX.Element {
           ? 'İmalat / Poz Listesi & Maliyet & Onay'
           : isHizmet
             ? 'Hizmet Listesi & Maliyet & Onay'
-            : 'İhtiyaç Listesi & Maliyet & Onay'
+            : STEP_LABELS.STEP_1
       }
       icon={Package}
       description={

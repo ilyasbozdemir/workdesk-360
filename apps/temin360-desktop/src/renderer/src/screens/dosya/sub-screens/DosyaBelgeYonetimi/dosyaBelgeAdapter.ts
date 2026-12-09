@@ -6,6 +6,7 @@ import {
   resolveTemplateKey,
 } from "@temin360/document-templates";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
+import { MAL_ALIMI_STEPS } from "../../components/ProcessStepper/steps.config";
 import { fetchCanonicalDossierPricing } from "../../../../services/dossier/dossierPriceSyncService";
 import { useGlobalDocumentPreviewStore } from "../../../../store/globalDocumentPreviewStore";
 import {
@@ -71,9 +72,9 @@ export function getStageNavItems(alimTuru?: AlimTuru): Array<{
       },
       {
         step: 3,
-        label: "Yüklenici, Kabul & Ödemexx",
-        fullLabel: "3. Yüklenici, Kabul & Ödeme İşlemleri",
-        route: APP_ROUTES.SIPARIS_VE_SOZLESME,
+        label: MAL_ALIMI_STEPS[2].shortLabel,
+        fullLabel: `3. ${MAL_ALIMI_STEPS[2].label}`,
+        route: MAL_ALIMI_STEPS[2].route,
       },
     ];
   }

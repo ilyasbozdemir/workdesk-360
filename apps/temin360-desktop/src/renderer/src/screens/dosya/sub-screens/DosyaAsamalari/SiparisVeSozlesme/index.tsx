@@ -3,7 +3,11 @@ import { useRouterState } from '@tanstack/react-router'
 import { CreditCard, FileCheck, FileSignature } from 'lucide-react'
 import { matchesStageCategory } from '@temin360/direct-procurement-core'
 import { SubScreen } from '../../../SubScreens.screen'
-import { isMalAlimiThreeStep } from '../../../components/ProcessStepper/steps.config'
+import {
+  isMalAlimiThreeStep,
+  MAL_ALIMI_STEPS,
+  STEPS
+} from '../../../components/ProcessStepper/steps.config'
 import { useStepGuards } from '../../../components/ProcessStepper/useStepGuards'
 import { useDosyaAsamasiSablons } from '../useDosyaAsamasiSablons'
 import { KabulVeOdeme } from '../KabulVeOdeme'
@@ -86,7 +90,7 @@ export function SiparisVeSozlesme(): React.JSX.Element {
 
   return (
     <SubScreen
-      title={isMal ? 'Yüklenici, Kabul & Ödeme İşlemleri' : 'Yüklenici & Sipariş İşlemleri'}
+      title={isMal ? MAL_ALIMI_STEPS[2].label : STEPS[2].label}
       icon={FileCheck}
       description={
         isMal
