@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react'
 import { Award } from 'lucide-react'
 import { BiddingFirm, BiddingKalem, TableViewProps } from './types'
 import { BidPriceInput } from './BidPriceInput'
+import { computeUnitPriceFromRowTotal, distributeTotalAcrossItems } from './bidDistribution'
 
 export function TableView({
   invitedFirms,
@@ -276,13 +277,27 @@ export function TableView({
                             isExcelStyle={true}
                           />
                         </div>
-                        {val > 0 && (
-                          <span className="text-[9px] text-slate-400 dark:text-slate-500 font-mono text-right pr-2 select-none -mt-0.5">
-                            Toplam: {(val * kalem.miktar).toLocaleString('tr-TR', {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2
-                            })} ₺
-                          </span>
+                        {kalem.miktar > 0 && (
+                          <div className="flex items-center gap-1 justify-end">
+                            <span className="text-[9px] font-semibold text-slate-400 select-none">
+                              Toplam:
+                            </span>
+                            <div className="w-24">
+                              <BidPriceInput
+                                initialValue={Number((val * kalem.miktar).toFixed(2))}
+                                onChange={(newRowTotalStr) => {
+                                  const unit = computeUnitPriceFromRowTotal(
+                                    Number(newRowTotalStr) || 0,
+                                    kalem.miktar
+                                  )
+                                  handlePriceChange(kalem.id, firma.id, String(unit))
+                                }}
+                                isLowest={false}
+                                title="Satır Toplamından Birim Fiyat Hesapla"
+                                isExcelStyle={true}
+                              />
+                            </div>
+                          </div>
                         )}
                       </div>
                     </td>
@@ -353,18 +368,33 @@ export function TableView({
               return (
                 <td
                   key={`td_total_firm_${firma.id ?? fIdx}_${fIdx}`}
-                  className={`p-3.5 border text-right text-sm font-extrabold font-mono transition-colors ${
+                  className={`p-2.5 border text-right text-sm font-extrabold font-mono transition-colors ${
                     isColActive
                       ? 'bg-blue-100/70 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-400 dark:border-blue-700'
                       : 'border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100'
                   }`}
                 >
-                  {firma.teklif_toplami
-                    ? `${firma.teklif_toplami.toLocaleString('tr-TR', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
-                      })} ₺`
-                    : '0,00 ₺'}
+                  <div className="flex flex-col items-end gap-1">
+                    <div className="w-32">
+                      <BidPriceInput
+                        initialValue={Number(firma.teklif_toplami || 0)}
+                        onChange={(newTotalStr) => {
+                          const newTotal = Number(newTotalStr) || 0
+                          const existingMap: Record<number, number> = {}
+                          for (const k of items) {
+                            existingMap[k.id] = bids[`${k.id}_${firma.id}`] || 0
+                          }
+                          const distributed = distributeTotalAcrossItems(newTotal, items, existingMap)
+                          Object.entries(distributed).forEach(([kalemIdStr, unitPrice]) => {
+                            handlePriceChange(Number(kalemIdStr), firma.id, String(unitPrice))
+                          })
+                        }}
+                        isLowest={false}
+                        title="Genel Toplamdan Kalemlere Dağıt"
+                        isExcelStyle={true}
+                      />
+                    </div>
+                  </div>
                 </td>
               )
             })}

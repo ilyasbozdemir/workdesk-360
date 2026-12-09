@@ -145,7 +145,9 @@ export function ActiveFileSidebar(): React.JSX.Element | null {
   }
 
   const { sablons, dosyaContext, activeDosya } = useCiktiMerkeziData(activeDosyaId)
-  const isMalThreeStep = isMalAlimiThreeStep(dosyaContext?.alimTuru ?? activeDosya?.alim_turu)
+  const isMalThreeStep = isMalAlimiThreeStep(
+    dosyaContext?.alimTuru ?? activeDosya?.tur ?? activeDosya?.alim_turu
+  )
 
   const stagesToUseMapped = stagesToUse
     .filter((asama) => !(isMalThreeStep && asama.asama_sira === 4))

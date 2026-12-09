@@ -3,6 +3,7 @@ import Decimal from 'decimal.js'
 import { Award } from 'lucide-react'
 import { BiddingFirm, BiddingKalem, FirmBasedEntryViewProps } from './types'
 import { BidPriceInput } from './BidPriceInput'
+import { distributeTotalAcrossItems } from './bidDistribution'
 
 export function FirmBasedEntryView({
   invitedFirms,
@@ -263,27 +264,38 @@ export function FirmBasedEntryView({
         })}
       </div>
 
-      {/* Sticky Firm Offer Summary Footer Card */}
+      {/* Sticky Firm Offer Summary Footer Card (Parçadan Bütüne + Bütünden Parçaya Dağıt) */}
       {selectedFirm && (
-        <div className="sticky bottom-2 z-20 mt-2 p-3.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200 dark:border-blue-800 rounded-2xl shadow-lg flex items-center justify-between">
+        <div className="sticky bottom-2 z-20 mt-2 p-3.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200 dark:border-blue-800 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
               {selectedFirm.unvan} Toplam Teklif
             </span>
             <p className="text-[10px] text-slate-550 dark:text-slate-400 mt-0.5">
-              Firma bazlı girilen kalemlerin toplam tutarı (KDV Hariç)
+              Genel toplam girildiğinde kalemlere ağırlıklı olarak dağıtılır (KDV Hariç)
             </p>
           </div>
-          <span className="text-lg font-mono font-black text-blue-600 dark:text-blue-450">
-            {getFirmCalculatedTotal(selectedFirm.id, selectedFirm.teklif_toplami).toLocaleString(
-              'tr-TR',
-              {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-              }
-            )}{' '}
-            ₺
-          </span>
+          <div className="flex items-center gap-2">
+            <div className="w-36">
+              <BidPriceInput
+                initialValue={getFirmCalculatedTotal(selectedFirm.id, selectedFirm.teklif_toplami)}
+                onChange={(newTotalStr) => {
+                  const newTotal = Number(newTotalStr) || 0
+                  const existingMap: Record<number, number> = {}
+                  for (const k of items) {
+                    existingMap[k.id] = bids[`${k.id}_${selectedFirm.id}`] || 0
+                  }
+                  const distributed = distributeTotalAcrossItems(newTotal, items, existingMap)
+                  Object.entries(distributed).forEach(([kalemIdStr, unitPrice]) => {
+                    handlePriceChange(Number(kalemIdStr), selectedFirm.id, String(unitPrice))
+                  })
+                }}
+                isLowest={false}
+                isExcelStyle={true}
+              />
+            </div>
+            <span className="text-sm font-mono font-black text-blue-600 dark:text-blue-450">₺</span>
+          </div>
         </div>
       )}
     </div>

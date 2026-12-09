@@ -22,7 +22,7 @@ export function ProcessStepper({ currentRoute }: ProcessStepperProps): React.JSX
     bypassGuards
   } = useStepGuards(activeDosyaId)
 
-  const steps = getStepsForAlimTuru(context?.dosya?.alim_turu)
+  const steps = getStepsForAlimTuru(context?.dosya?.alim_turu ?? context?.dosya?.tur)
   const currentIndex = findCurrentStepIndex(currentRoute, steps)
   const prevStep = currentIndex > 0 ? steps[currentIndex - 1] : null
   const nextStep = currentIndex >= 0 && currentIndex < steps.length - 1 ? steps[currentIndex + 1] : null

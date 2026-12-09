@@ -54,7 +54,10 @@ export function SiparisVeSozlesme(): React.JSX.Element {
   })
 
   const isMal = isMalAlimiThreeStep(
-    dosyaContext?.alimTuru ?? dosyaContext?.alim_turu ?? islemlerData?.teklifSozlesmeTuru
+    dosyaContext?.alimTuru ??
+      dosyaContext?.tur ??
+      dosyaContext?.alim_turu ??
+      islemlerData?.teklifSozlesmeTuru
   )
   const showKabulTab = isMal && activeMalTab === 'kabul'
 
