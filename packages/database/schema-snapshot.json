@@ -523,6 +523,8 @@
       "id",
       "iptal_nedeni",
       "iptal_tarihi",
+      "kdv_durumu",
+      "kdv_orani",
       "kdv_toplam",
       "seri_kodu",
       "sira_no",
