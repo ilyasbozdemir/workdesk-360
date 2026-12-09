@@ -24,6 +24,7 @@ import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceContextStore } from '../../store/workspaceContextStore'
 import { getInitials } from '@renderer/utils/formatters'
+import { SidebarTeminPopover } from './temin-selector/components/SidebarTeminPopover'
 
 /**
  * Tooltip `fixed` konumlandırılır: menü alanı kaydırılabilir (overflow) olduğu için
@@ -286,14 +287,15 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       path: '/yardim',
       icon: HelpCircle,
       color: 'hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20'
-    },
-    {
-      name: 'Sistem Ayarları',
-      path: '/ayarlar',
-      icon: Settings,
-      color: 'hover:text-slate-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-slate-800'
     }
   ]
+
+  const settingsItem: ShortcutItem = {
+    name: 'Sistem Ayarları',
+    path: '/ayarlar',
+    icon: Settings,
+    color: 'hover:text-slate-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-slate-800'
+  }
 
   const renderLink = (item: ShortcutItem): React.JSX.Element => (
     <ShortcutLink
@@ -330,6 +332,8 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       >
         <div className="w-6 h-px bg-slate-200 dark:bg-slate-800 my-0.5" />
         {secondaryItems.map(renderLink)}
+        <SidebarTeminPopover />
+        {renderLink(settingsItem)}
 
         {/* Kullanıcı Profili (PP) */}
         <Link

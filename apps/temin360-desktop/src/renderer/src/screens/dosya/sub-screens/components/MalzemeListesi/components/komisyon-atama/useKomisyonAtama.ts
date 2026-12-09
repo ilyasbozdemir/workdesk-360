@@ -25,6 +25,13 @@ interface UseKomisyonAtamaParams {
   onOpenDocument?: (docName: string) => void
 }
 
+export function sanitizeGorevName(val: unknown, fallback = 'Üye'): string {
+  if (typeof val !== 'string') return fallback
+  const trimmed = val.trim()
+  if (!trimmed || trimmed.includes('[object Object]')) return fallback
+  return trimmed
+}
+
 export function useKomisyonAtama({
   isOpen,
   onClose,
@@ -166,7 +173,7 @@ export function useKomisyonAtama({
 
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || 'Fiyat Araştırma Görevlisi',
+                    gorev: sanitizeGorevName(matched?.gorev, 'Fiyat Araştırma Görevlisi'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: hasBelgedeGoster ? matched.belgede_goster === 1 : true,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -206,7 +213,7 @@ export function useKomisyonAtama({
 
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || (idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
+                    gorev: sanitizeGorevName(matched?.gorev, idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: hasBelgedeGoster ? matched.belgede_goster === 1 : true,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -254,7 +261,7 @@ export function useKomisyonAtama({
                       : 'Asil'
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || 'Fiyat Araştırma Görevlisi',
+                    gorev: sanitizeGorevName(matched?.gorev, 'Fiyat Araştırma Görevlisi'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: matched?.belgede_goster !== 0,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -289,7 +296,7 @@ export function useKomisyonAtama({
                       : 'Asil'
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || (idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
+                    gorev: sanitizeGorevName(matched?.gorev, idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: matched?.belgede_goster !== 0,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -754,13 +761,14 @@ export function useKomisyonAtama({
     }
   }
 
-  const handleAddRow = (gorevName = 'Üye') => {
+  const handleAddRow = (gorevName: unknown = 'Üye') => {
+    const resolvedGorev = sanitizeGorevName(gorevName, 'Üye')
     if (activeTab === 'yaklasik_maliyet') {
       setMaliyetRows((prev) => [
         ...prev,
         {
           sira: prev.length + 1,
-          gorev: gorevName,
+          gorev: resolvedGorev,
           personelId: null,
           belgedeGoster: true,
           vekaletUnvani: '',
@@ -774,7 +782,7 @@ export function useKomisyonAtama({
         ...prev,
         {
           sira: prev.length + 1,
-          gorev: gorevName,
+          gorev: resolvedGorev,
           personelId: null,
           belgedeGoster: true,
           vekaletUnvani: '',

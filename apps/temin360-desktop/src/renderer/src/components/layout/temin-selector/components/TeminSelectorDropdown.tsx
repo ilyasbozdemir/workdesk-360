@@ -30,6 +30,7 @@ interface TeminSelectorDropdownProps {
   handleCloseDosya: () => void
   handleClose2886Dosya: () => void
   handleCreateYeniDosya: (e: React.MouseEvent) => void
+  embedded?: boolean
 }
 
 export const TeminSelectorDropdown = React.memo(function TeminSelectorDropdown({
@@ -49,7 +50,8 @@ export const TeminSelectorDropdown = React.memo(function TeminSelectorDropdown({
   handleSelect2886,
   handleCloseDosya,
   handleClose2886Dosya,
-  handleCreateYeniDosya
+  handleCreateYeniDosya,
+  embedded = false
 }: TeminSelectorDropdownProps): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('')
   const [subFilter, setSubFilter] = useState<SubFilterType>('mode_default')
@@ -64,7 +66,11 @@ export const TeminSelectorDropdown = React.memo(function TeminSelectorDropdown({
 
   return (
     <div
-      className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[880px] max-w-[94vw] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-3 z-[120] animate-in fade-in slide-in-from-top-2 duration-200 select-text"
+      className={
+        embedded
+          ? 'w-full select-text'
+          : 'absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[880px] max-w-[94vw] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-3 z-[120] animate-in fade-in slide-in-from-top-2 duration-200 select-text'
+      }
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >
       <TeminSelectorHeader
@@ -109,7 +115,7 @@ export const TeminSelectorDropdown = React.memo(function TeminSelectorDropdown({
                 ? 'border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:ring-blue-500/20'
                 : 'border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:ring-indigo-500/20'
           }`}
-          autoFocus
+          autoFocus={!embedded}
         />
       </div>
 

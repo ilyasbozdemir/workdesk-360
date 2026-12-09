@@ -5,6 +5,37 @@ import {
   resolveCommissionCategory,
 } from '../../services/commissionResolver';
 
+function safeMemberText(val: unknown, fallback = ''): string {
+  if (val === undefined || val === null) return fallback;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.includes('[object Object]')) return fallback;
+    return trimmed;
+  }
+  if (typeof val === 'number' || typeof val === 'boolean') {
+    return String(val);
+  }
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    const candidate =
+      obj.adSoyad ??
+      obj.ad_soyad ??
+      obj.name ??
+      obj.unvan ??
+      obj.title ??
+      obj.gorev ??
+      obj.gorevi ??
+      obj.role ??
+      obj.label;
+    if (candidate !== undefined && candidate !== null && typeof candidate !== 'object') {
+      const str = String(candidate).trim();
+      return str.includes('[object Object]') ? fallback : str;
+    }
+    return fallback;
+  }
+  return fallback;
+}
+
 export async function resolveCommissionMembers(
   sablonDegiskeni: string,
   activeDosyaId: number,
@@ -150,17 +181,26 @@ export async function resolveCommissionMembers(
       return true;
     });
 
-    resolvedPayload[sablonDegiskeni] = uniqueMembers.map((m: any) => ({
-      adSoyad: m.resolved_ad_soyad || m.ad_soyad || m.adSoyad || '',
-      ad_soyad: m.resolved_ad_soyad || m.ad_soyad || m.adSoyad || '',
-      unvan: m.resolved_unvan || m.unvan || '',
-      gorev: m.gorev || m.gorev_adi || (m.asil_mi === 0 ? 'Yedek Üye' : 'Üye'),
-      gorevi: m.gorev || m.gorev_adi || (m.asil_mi === 0 ? 'Yedek Üye' : 'Üye'),
-      pozisyonu: m.resolved_unvan || m.unvan || '',
-      personel_id: m.personel_id,
-      personelId: m.personel_id,
-      id: m.personel_id || m.id
-    }));
+    resolvedPayload[sablonDegiskeni] = uniqueMembers.map((m: any) => {
+      const adSoyad = safeMemberText(m.resolved_ad_soyad || m.ad_soyad || m.adSoyad || m.name, '');
+      const unvan = safeMemberText(m.resolved_unvan || m.unvan || m.title, '');
+      const defaultRole = m.asil_mi === 0 ? 'Yedek Üye' : 'Üye';
+      const gorev = safeMemberText(m.gorev || m.gorev_adi || m.gorevi || m.role, defaultRole);
+      return {
+        adSoyad,
+        ad_soyad: adSoyad,
+        name: adSoyad,
+        unvan,
+        title: unvan,
+        gorev,
+        gorevi: gorev,
+        role: gorev,
+        pozisyonu: unvan,
+        personel_id: m.personel_id,
+        personelId: m.personel_id,
+        id: m.personel_id || m.id
+      };
+    });
 
     if (sablonDegiskeni === 'fiyatKomisyonu' || sablonDegiskeni === 'gorevlendirilenler') {
       resolvedPayload.gorevlendirilenler = resolvedPayload[sablonDegiskeni];

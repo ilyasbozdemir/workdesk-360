@@ -2,7 +2,6 @@ import React, { lazy, Suspense, useMemo } from "react";
 import { WindowControls } from "./header/WindowControls";
 import { NativeMenuBar } from "./header/NativeMenuBar";
 import { HeaderActions } from "./header/HeaderActions";
-import { TeminSelector } from "./TeminSelector";
 import { useHeader } from "./header/useHeader";
 import { getHeaderMenus } from "./header/headerNavigation";
 import { useWorkspaceContextStore } from "../../store/workspaceContextStore";
@@ -85,8 +84,8 @@ export function Header(): React.JSX.Element {
         }`}
       />
 
-      {/* ÜST SATIR: Menü Çubuğu, Aktif Dosya Seçici ve Sistem Kontrolleri */}
-      <div className="h-9 flex items-center justify-between gap-2 px-3 relative z-50">
+      {/* ÜST SATIR: Menü Çubuğu ve Sistem Kontrolleri */}
+      <div className="h-9 flex items-center justify-between px-3 relative z-50">
         {/* Sol Alan: Uygulama Menüleri */}
         <div className="flex items-center min-w-0 shrink-0">
           <NativeMenuBar
@@ -95,14 +94,6 @@ export function Header(): React.JSX.Element {
             isDt={isDt}
             logo={institutionLogo || logoLeft}
           />
-        </div>
-
-        {/* Orta Alan: Kompakt Temin Dosya Seçici */}
-        <div
-          className="flex-1 flex items-center justify-center min-w-0 px-1"
-          style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-        >
-          <TeminSelector />
         </div>
 
         {/* Sağ Alan: Hızlı Araçlar ve Pencere Kontrolleri */}
