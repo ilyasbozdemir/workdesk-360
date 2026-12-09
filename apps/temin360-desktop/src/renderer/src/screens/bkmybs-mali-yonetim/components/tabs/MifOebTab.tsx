@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { MifKayit, KamuRole } from '../../types'
 import { formatCurrency } from '@renderer/utils/formatters'
 import {
@@ -8,12 +8,15 @@ import {
   Clock,
   CheckCircle,
   Search,
-  ExternalLink,
-  AlertCircle
+  AlertCircle,
+  Sparkles,
+  Plus
 } from 'lucide-react'
 
 interface MifOebTabProps {
   mifListesi: MifKayit[]
+  dosyalar?: any[]
+  onCreateMifFromDosya?: (dosya: any) => void
   onOpenOebModal: (mif: MifKayit) => void
   onMifDurumGuncelle: (mifId: string, yeniDurum: MifKayit['durum']) => void
   activeRole: KamuRole
@@ -21,12 +24,29 @@ interface MifOebTabProps {
 
 export const MifOebTab: React.FC<MifOebTabProps> = ({
   mifListesi,
+  dosyalar = [],
+  onCreateMifFromDosya,
   onOpenOebModal,
   onMifDurumGuncelle,
   activeRole
 }) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+
+  // Elle ekleme yerine yalnızca kazanan firması ve tutarı belirlenmiş, henüz MİF/ÖEB üretilmemiş müsait dosyalar listelenir
+  const eligibleDosyalar = useMemo(() => {
+    const existingIds = new Set(mifListesi.map((m) => m.dosyaId).filter(Boolean))
+    const existingNos = new Set(
+      mifListesi.map((m) => String(m.dosyaNo || '').trim().toLowerCase()).filter(Boolean)
+    )
+    return dosyalar.filter((d) => {
+      if (existingIds.has(d.id)) return false
+      if (d.temin_no && existingNos.has(String(d.temin_no).trim().toLowerCase())) return false
+      const hasWinner = Boolean(d.kazanan_firma && String(d.kazanan_firma).trim())
+      const amount = Number(d.net_odenen) || Number(d.yaklasik_maliyet) || Number(d.snapshot_ym) || 0
+      return hasWinner && amount > 0
+    })
+  }, [dosyalar, mifListesi])
 
   const filtered = mifListesi.filter((m) => {
     const matchesSearch =
@@ -70,6 +90,70 @@ export const MifOebTab: React.FC<MifOebTabProps> = ({
         <div className="text-xs text-slate-500 font-semibold">
           Toplam <strong>{filtered.length}</strong> MİF & Ödeme Emri Belgesi listeleniyor
         </div>
+      </div>
+
+      {/* MİF / ÖEB Oluşturmaya Müsait Dosyalar (Elle giriş yok — sadece uygun dosyalar) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+              MİF / ÖEB Oluşturmaya Müsait Dosyalar
+            </h4>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              {eligibleDosyalar.length} Müsait
+            </span>
+          </div>
+          <span className="text-[11px] text-slate-400 font-medium">
+            Elle MİF/ÖEB eklenmez; yalnızca kazanan firması ve tutarı netleşmiş dosyalar buradan aktarılır.
+          </span>
+        </div>
+
+        {eligibleDosyalar.length === 0 ? (
+          <div className="px-3 py-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+            Şu anda MİF / ÖEB oluşturmayı bekleyen müsait dosya bulunmuyor (kazanan firması ve tutarı belirlenmiş yeni dosyalar otomatik burada listelenir).
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {eligibleDosyalar.map((d) => {
+              const tutar =
+                Number(d.net_odenen) || Number(d.yaklasik_maliyet) || Number(d.snapshot_ym) || 0
+              return (
+                <div
+                  key={d.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-mono font-extrabold text-blue-600 dark:text-blue-400 shrink-0">
+                        {d.temin_no}
+                      </span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {d.konu}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {d.kazanan_firma} {d.kazanan_vkn ? `• VKN: ${d.kazanan_vkn}` : ''} •{' '}
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {formatCurrency(tutar)}
+                      </span>
+                    </div>
+                  </div>
+                  {onCreateMifFromDosya && (
+                    <button
+                      type="button"
+                      onClick={() => onCreateMifFromDosya(d)}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
+                    >
+                      <Plus size={12} />
+                      <span>MİF & ÖEB Oluştur</span>
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* MİF ve Ödeme Emri Tablosu */}
