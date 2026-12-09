@@ -119,7 +119,7 @@ export const TeminSelectorDropdown = React.memo(function TeminSelectorDropdown({
         />
       </div>
 
-      <div className="max-h-80 overflow-y-auto custom-scrollbar space-y-1 p-1">
+      <div className="max-h-80 overflow-y-auto overscroll-contain custom-scrollbar space-y-1 p-1">
         {is2886 ? (
           <TeminSelectorList2886
             filtered2886Dosyalar={filtered2886Dosyalar}

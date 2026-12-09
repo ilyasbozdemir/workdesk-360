@@ -82,6 +82,7 @@ export function KabulTutanakModal({
   const [faturaTarihi, setFaturaTarihi] = useState('')
   const [irsaliyeNo, setIrsaliyeNo] = useState('')
   const [irsaliyeTarihi, setIrsaliyeTarihi] = useState('')
+  const [irsaliyeDuzenlendiMi, setIrsaliyeDuzenlendiMi] = useState(true)
   const [teslimYeri, setTeslimYeri] = useState('')
   const [ambarId, setAmbarId] = useState<number | undefined>(undefined)
   const [ambarList, setAmbarList] = useState<AmbarOption[]>([])
@@ -172,6 +173,7 @@ export function KabulTutanakModal({
       setFaturaTarihi(initialTutanak.faturaTarihi || defaultFaturaTarihi || todayStr)
       setIrsaliyeNo(initialTutanak.irsaliyeNo || '')
       setIrsaliyeTarihi(initialTutanak.irsaliyeTarihi || '')
+      setIrsaliyeDuzenlendiMi(Boolean(initialTutanak.irsaliyeNo || initialTutanak.irsaliyeTarihi))
       setTeslimYeri(initialTutanak.teslimYeri || defaultTeslimYeri || '')
       setAmbarId(initialTutanak.ambarId)
       setIsCustomTeslimYeri(false)
@@ -192,6 +194,7 @@ export function KabulTutanakModal({
       )
       setIrsaliyeNo('')
       setIrsaliyeTarihi(todayStr)
+      setIrsaliyeDuzenlendiMi(true)
       setTeslimYeri(defaultTeslimYeri || '')
       setAmbarId(undefined)
       setIsCustomTeslimYeri(false)
@@ -368,8 +371,8 @@ export function KabulTutanakModal({
       tutanakTarihi,
       faturaNo: faturaNo.trim() || undefined,
       faturaTarihi: faturaTarihi || undefined,
-      irsaliyeNo: irsaliyeNo.trim() || undefined,
-      irsaliyeTarihi: irsaliyeTarihi || undefined,
+      irsaliyeNo: irsaliyeDuzenlendiMi ? irsaliyeNo.trim() || undefined : undefined,
+      irsaliyeTarihi: irsaliyeDuzenlendiMi ? irsaliyeTarihi || undefined : undefined,
       ambarId,
       teslimYeri: teslimYeri.trim() || undefined,
       teslimAlan: teslimAlan.trim() || undefined,
@@ -406,9 +409,24 @@ export function KabulTutanakModal({
       isOpen={isOpen}
       onClose={onClose}
       title={initialTutanak ? `${turAdi} Düzenle` : `Yeni ${turAdi} Kaydet`}
-      className="max-w-4xl w-11/12"
+      className="w-screen h-screen max-w-none rounded-none border-0"
+      contentClassName="max-h-none flex-1 overflow-y-auto"
+      footer={
+        <div className="flex items-center justify-end gap-2 w-full">
+          <Button type="button" variant="outline" onClick={onClose} className="text-xs">
+            Vazgeç
+          </Button>
+          <Button
+            type="submit"
+            form="kabul-tutanak-form"
+            className="text-xs bg-blue-600 text-white hover:bg-blue-700"
+          >
+            {initialTutanak ? 'Kaydı Güncelle' : 'Tutanağı Kaydet'}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 p-1">
+      <form id="kabul-tutanak-form" onSubmit={handleSubmit} className="space-y-4 p-1">
         <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
           <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
           <div>
@@ -605,30 +623,59 @@ export function KabulTutanakModal({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
+            <div className="sm:col-span-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-2.5 py-1.5">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-slate-400" />
-                <span>İrsaliye No</span>
-              </label>
-              <Input
-                value={irsaliyeNo}
-                onChange={(e) => setIrsaliyeNo(e.target.value)}
-                placeholder="İRS-2026-001 (Opsiyonel)"
-                className="font-mono text-xs"
-              />
+                <span>İrsaliye Düzenlendi mi?</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !irsaliyeDuzenlendiMi
+                  setIrsaliyeDuzenlendiMi(next)
+                  if (!next) {
+                    setIrsaliyeNo('')
+                    setIrsaliyeTarihi('')
+                  }
+                }}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors cursor-pointer ${
+                  irsaliyeDuzenlendiMi
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700'
+                    : 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
+                }`}
+              >
+                {irsaliyeDuzenlendiMi ? 'Evet, İrsaliye Var' : 'Hayır, Düzenlenmedi'}
+              </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                İrsaliye Tarihi
-              </label>
-              <Input
-                type="date"
-                value={irsaliyeTarihi}
-                onChange={(e) => setIrsaliyeTarihi(e.target.value)}
-                className="text-xs"
-              />
-            </div>
+            {irsaliyeDuzenlendiMi && (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
+                    <Truck className="w-3.5 h-3.5 text-slate-400" />
+                    <span>İrsaliye No</span>
+                  </label>
+                  <Input
+                    value={irsaliyeNo}
+                    onChange={(e) => setIrsaliyeNo(e.target.value)}
+                    placeholder="İRS-2026-001 (Opsiyonel)"
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    İrsaliye Tarihi
+                  </label>
+                  <Input
+                    type="date"
+                    value={irsaliyeTarihi}
+                    onChange={(e) => setIrsaliyeTarihi(e.target.value)}
+                    className="text-xs"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="md:col-span-2">
@@ -827,14 +874,6 @@ export function KabulTutanakModal({
           />
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <Button type="button" variant="outline" onClick={onClose} className="text-xs">
-            Vazgeç
-          </Button>
-          <Button type="submit" className="text-xs bg-blue-600 text-white hover:bg-blue-700">
-            {initialTutanak ? 'Kaydı Güncelle' : 'Tutanağı Kaydet'}
-          </Button>
-        </div>
       </form>
     </Modal>
   )

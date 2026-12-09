@@ -41,7 +41,7 @@ export function SidebarTeminPopover(): React.JSX.Element {
     handleCloseDosya,
     handleClose2886Dosya,
     handleCreateYeniDosya
-  } = useTeminSelector()
+  } = useTeminSelector({ disableClickOutside: true })
 
   const [isPinned, setIsPinned] = useState(false)
   const [anchorRect, setAnchorRect] = useState<{ left: number; bottom: number } | null>(null)
@@ -60,7 +60,7 @@ export function SidebarTeminPopover(): React.JSX.Element {
     if (!triggerRef.current) return
     const r = triggerRef.current.getBoundingClientRect()
     setAnchorRect({
-      left: r.right + 10,
+      left: r.right,
       bottom: Math.max(12, window.innerHeight - r.bottom - 12)
     })
   }
@@ -165,13 +165,15 @@ export function SidebarTeminPopover(): React.JSX.Element {
             ref={popoverRef}
             onMouseEnter={clearCloseTimer}
             onMouseLeave={scheduleClose}
+            onWheel={(e): void => e.stopPropagation()}
             style={{
               left: anchorRect.left,
               bottom: anchorRect.bottom,
               WebkitAppRegion: 'no-drag'
             } as React.CSSProperties}
-            className="fixed z-[9999] w-[780px] max-w-[calc(100vw-5.5rem)] max-h-[calc(100vh-24px)] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-3 animate-in fade-in-0 zoom-in-95 duration-150 select-text"
+            className="fixed z-[9999] pl-2"
           >
+            <div className="w-[780px] max-w-[calc(100vw-5.5rem)] max-h-[calc(100vh-24px)] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-3 animate-in fade-in-0 zoom-in-95 duration-150 select-text">
             {/* Aktif Dosya Özet Şeridi */}
             {selectedDosya && mevzuat && (
               <div className="mb-2.5 px-3 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 flex items-center justify-between gap-2">
@@ -292,6 +294,7 @@ export function SidebarTeminPopover(): React.JSX.Element {
                 handleCreateYeniDosya(e)
               }}
             />
+            </div>
           </div>,
           document.body
         )}

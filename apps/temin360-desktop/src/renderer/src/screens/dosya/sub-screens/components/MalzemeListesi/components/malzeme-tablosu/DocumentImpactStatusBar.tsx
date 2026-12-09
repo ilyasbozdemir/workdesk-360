@@ -105,7 +105,9 @@ export function DocumentImpactStatusBar({
               <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             </span>
 
-            {snapshotDocuments.map((doc) => {
+            {snapshotDocuments
+              .filter((doc) => doc.key !== 'teknik-sartname' && !(doc.stage === 'onay' && !doc.hasSnapshot))
+              .map((doc) => {
               const Icon = !doc.hasSnapshot
                 ? FileText
                 : doc.stage === 'onay' || doc.stage === 'sozlesme_kabul' || doc.stage === 'piyasa'

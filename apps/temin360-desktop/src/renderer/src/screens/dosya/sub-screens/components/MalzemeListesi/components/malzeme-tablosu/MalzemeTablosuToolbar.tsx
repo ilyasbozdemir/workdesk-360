@@ -99,120 +99,71 @@ export function MalzemeTablosuToolbar({
 }: MalzemeTablosuToolbarProps): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2.5 mb-2">
-      <div className="sticky top-2 z-20 -mx-1 px-3 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-2">
-      <div className="flex items-center justify-between flex-wrap gap-2.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-            <Package className="w-4 h-4 text-blue-600" />
-            {isYapim
-              ? "Dosyadaki İmalat / İş Kalemleri (Pozlar)"
-              : isHizmet
-              ? "Dosyadaki Hizmet Kalemleri"
-              : "Dosyadaki İhtiyaç Kalemleri"}
-            <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full font-bold">
-              {items.length}
-            </span>
-          </h3>
+      <div className="sticky top-2 z-20 -mx-1 px-3 py-2 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col gap-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <Package className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>
+                {isYapim
+                  ? "Dosyadaki İmalat / İş Kalemleri (Pozlar)"
+                  : isHizmet
+                  ? "Dosyadaki Hizmet Kalemleri"
+                  : "Dosyadaki İhtiyaç Kalemleri"}
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-full font-bold">
+                {items.length}
+              </span>
+            </h3>
 
-          {hasSnapshots && (
-            <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 shadow-2xs"
-              title="Bu dosyaya ait resmî evrak çıktısı / snapshot kaydı bulunmaktadır. Aşağıdaki süreç şeridinden evrak durumunu ve değişiklik bildirim ayarlarını yönetebilirsiniz."
-            >
-              <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>Resmî Evrak Kaydı Mevcut ({snapshotCount})</span>
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 relative flex-wrap">
-          {/* Hızlı Tablo Düzenleme Butonu */}
-          <button
-            type="button"
-            onClick={() => setIsExcelMode?.(!isExcelMode)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-semibold border transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-98 ${
-              isExcelMode
-                ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-sm"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750"
-            }`}
-            title={isExcelMode
-              ? "Düzenleme modunu kapat ve tabloyu görüntüle"
-              : "Tüm satırları doğrudan düzenle"}
-          >
-            {isExcelMode
-              ? (
-                <>
-                  <Check className="w-3.5 h-3.5 shrink-0" />
-                  <span>Düzenlemeyi Bitir</span>
-                </>
-              )
-              : (
-                <>
-                  <Edit3 className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
-                  <span>Düzenle</span>
-                </>
-              )}
-          </button>
-          {onOpenIhtiyacRaporuModal && (
             <button
               type="button"
-              onClick={onOpenIhtiyacRaporuModal}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-semibold border transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-98 ${
-                hasLinkedIhtiyacRaporu
-                  ? "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border-indigo-200/90 dark:border-indigo-800/70"
-                  : "bg-indigo-50/60 hover:bg-indigo-100/80 text-indigo-700 dark:bg-indigo-950/30 dark:hover:bg-indigo-900/50 dark:text-indigo-300 border-indigo-200/70 dark:border-indigo-800/50"
+              onClick={() => setIsExcelMode?.(!isExcelMode)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                isExcelMode
+                  ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-xs"
+                  : "bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/70 hover:bg-blue-100/70"
               }`}
-              title="İhtiyaç Raporunu Bu Doğrudan Temin Dosyasına Bağla & Kalemleri Otomatik Aktar"
+              title={isExcelMode
+                ? "Düzenleme modunu kapat ve tabloyu görüntüle"
+                : "Tüm satırları doğrudan düzenle"}
             >
-              <Link2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>
-                {hasLinkedIhtiyacRaporu
-                  ? "İhtiyaç Raporu (Bağlı)"
-                  : "İhtiyaç Raporu Bağla"}
-              </span>
-              {hasLinkedIhtiyacRaporu && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              )}
+              {isExcelMode ? <Check className="w-3 h-3 shrink-0" /> : <Edit3 className="w-3 h-3 shrink-0" />}
+              <span>{isExcelMode ? "Düzenlemeyi Bitir" : "Düzenle"}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={handleExportMasterExcel}
-            disabled={isExportingMasterExcel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 transition-all shadow-2xs hover:shadow-xs cursor-pointer disabled:opacity-50 active:scale-98"
-            title="Doğrudan Temin Dosya Excel Raporunu (.xlsx) İndir"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>
-              {isExportingMasterExcel ? "Hazırlanıyor..." : "Excel Raporu"}
-            </span>
-          </button>
+            {hasSnapshots && (
+              <span
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80"
+                title="Bu dosyaya ait resmî evrak çıktısı / snapshot kaydı bulunmaktadır."
+              >
+                <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Resmî Evrak ({snapshotCount})</span>
+              </span>
+            )}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => handleOpenSablonByDosyaAdi("son-alim-fiyat-cetveli")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 h-8.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-98"
-            title="Son Alım Fiyat Cetveli & Geçmiş Alım Fiyatları"
-          >
-            <HistoryIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>Son Alım Fiyatları</span>
-          </button>
+          <div className="flex items-center gap-1.5 relative flex-wrap">
+            <button
+              type="button"
+              onClick={handleExportMasterExcel}
+              disabled={isExportingMasterExcel}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 h-8 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 transition-all cursor-pointer disabled:opacity-50"
+              title="Doğrudan Temin Dosya Excel Raporunu (.xlsx) İndir"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{isExportingMasterExcel ? "Hazırlanıyor..." : "Excel Raporu"}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-98"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
-            <span>
-              {isYapim
-                ? "Poz / İmalat Ekle"
-                : isHizmet
-                ? "Hizmet Kalemi Ekle"
-                : "İhtiyaç Kalemi Ekle"}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleOpenSablonByDosyaAdi("son-alim-fiyat-cetveli")}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 h-8 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 transition-all cursor-pointer"
+              title="Son Alım Fiyat Cetveli & Geçmiş Alım Fiyatları"
+            >
+              <HistoryIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Son Alım Fiyatları</span>
+            </button>
 
           {!disableDocumentGuidance && combinedSablons.length > 0 &&
             onSablonClick && (
@@ -284,50 +235,80 @@ export function MalzemeTablosuToolbar({
         </div>
       </div>
 
-      {/* Seçili Kalemler Toplu İşlem Barı */}
-      {selectedIdsCount > 0 && (
-        <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 animate-in fade-in duration-150">
-          <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-300">
-            <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800">
-              {selectedIdsCount} kalem seçili
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {handleDuplicateSelected && (
-              <button
-                type="button"
-                onClick={handleDuplicateSelected}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 transition-colors cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Seçilenleri Kopyala</span>
-              </button>
-            )}
-
+      {/* Alt Şerit: İhtiyaç Raporu / Seçim Çip'leri (Sol) + Ana Ekleme Butonu (Sağ) */}
+      <div className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {onOpenIhtiyacRaporuModal && (
             <button
               type="button"
-              onClick={handleDeleteSelected}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer"
+              onClick={onOpenIhtiyacRaporuModal}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                hasLinkedIhtiyacRaporu
+                  ? "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border-indigo-200/90 dark:border-indigo-800/70"
+                  : "bg-slate-50 hover:bg-slate-100 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+              }`}
+              title="İhtiyaç Raporunu Bu Doğrudan Temin Dosyasına Bağla & Kalemleri Otomatik Aktar"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Seçilenleri Sil</span>
+              <Link2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>{hasLinkedIhtiyacRaporu ? "İhtiyaç Raporu (Bağlı)" : "İhtiyaç Raporu Bağla"}</span>
+              {hasLinkedIhtiyacRaporu && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              )}
             </button>
+          )}
 
-            {handleClearSelection && (
+          {selectedIdsCount > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap pl-1">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                {selectedIdsCount} seçili
+              </span>
+              {handleDuplicateSelected && (
+                <button
+                  type="button"
+                  onClick={handleDuplicateSelected}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>Çoğalt</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleClearSelection}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 border-0 transition-colors cursor-pointer"
-                title="Seçimi temizle"
+                onClick={handleDeleteSelected}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
-                <span>Temizle</span>
+                <Trash2 className="w-3 h-3" />
+                <span>Sil</span>
               </button>
-            )}
-          </div>
+              {handleClearSelection && (
+                <button
+                  type="button"
+                  onClick={handleClearSelection}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
+                  title="Seçimi temizle"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      )}
+
+        <button
+          type="button"
+          onClick={() => setIsAddModalOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 h-8 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-98"
+        >
+          <Plus className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+          <span>
+            {isYapim
+              ? "Poz / İmalat Ekle"
+              : isHizmet
+              ? "Hizmet Kalemi Ekle"
+              : "İhtiyaç Kalemi Ekle"}
+          </span>
+        </button>
+      </div>
       </div>
 
       {/* İhtiyaç Raporu Sonrası Dinamik Evrak Durumu & Değişiklik Bildirim Ayarları */}

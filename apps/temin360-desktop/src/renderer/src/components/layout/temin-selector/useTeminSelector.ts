@@ -47,7 +47,11 @@ export interface UseTeminSelectorReturn {
   handleCreateYeniDosya: (e: React.MouseEvent) => void
 }
 
-export function useTeminSelector(): UseTeminSelectorReturn {
+export interface UseTeminSelectorOptions {
+  disableClickOutside?: boolean
+}
+
+export function useTeminSelector(options?: UseTeminSelectorOptions): UseTeminSelectorReturn {
   const [isOpen, setIsOpen] = useState(false)
   const [showYeniDosyaModal, setShowYeniDosyaModal] = useState(false)
   const [showInspector, setShowInspector] = useState(false)
@@ -102,7 +106,7 @@ export function useTeminSelector(): UseTeminSelectorReturn {
     window.dispatchEvent(new CustomEvent('procurement-mode-change', { detail: { mode } }))
   }, [])
 
-  useClickOutside(containerRef, () => setIsOpen(false), isOpen)
+  useClickOutside(containerRef, () => setIsOpen(false), isOpen && !options?.disableClickOutside)
 
   const selectedDosya = useMemo(
     () => dosyalar.find((d) => d.id === activeDosyaId),
