@@ -47,6 +47,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import { cn } from "@renderer/utils/cn";
 import { calculateInvoiceFinancials } from "../../utils/invoiceFinancials";
+import { FaturaNoBuilder } from "@renderer/components/fatura/FaturaNoBuilder";
 
 // ─── Tipler ────────────────────────────────────────────────────────────────
 
@@ -2774,33 +2775,13 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Fatura / E-Arşiv No *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formFaturaNo}
-                        onChange={(e) => setFormFaturaNo(e.target.value)}
-                        placeholder="Örn: GIB20260000001"
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Fatura Tarihi *
-                      </label>
-                      <input
-                        type="date"
-                        required
-                        value={formFaturaTarihi}
-                        onChange={(e) => setFormFaturaTarihi(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
+                  <div>
+                    <FaturaNoBuilder
+                      faturaNo={formFaturaNo}
+                      faturaTarihi={formFaturaTarihi}
+                      onChangeFaturaNo={setFormFaturaNo}
+                      onChangeFaturaTarihi={setFormFaturaTarihi}
+                    />
                   </div>
 
                   <div className="grid grid-cols-3 gap-4">

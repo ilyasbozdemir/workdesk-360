@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { AlertTriangle, Check, Copy } from 'lucide-react'
 import {
   SIRA_UZUNLUK,
   parseFaturaNoParts,
@@ -63,6 +63,7 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
   const [seri, setSeri] = useState('')
   const [sira, setSira] = useState('')
   const [copied, setCopied] = useState(false)
+  const [dateNeedsVerifyYear, setDateNeedsVerifyYear] = useState<string | null>(null)
   const lastEmittedNoRef = useRef<string | null>(null)
 
   const seriler = propSeriler ?? loadedSeriler
@@ -134,6 +135,36 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
     }
   }
 
+  const handleSmartFullInvoiceInput = (rawInput: string): boolean => {
+    const compact = String(rawInput || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase()
+    const match = compact.match(/^([A-Z0-9]{3})(\d{4})(\d{1,9})$/)
+    if (!match) return false
+
+    const [, parsedSeri, parsedYil, parsedSira] = match
+    const paddedSira = parsedSira.padStart(SIRA_UZUNLUK, '0')
+    setSeri(parsedSeri)
+    setSira(paddedSira)
+
+    const currentDateMatch = String(faturaTarihi || '').match(/^\d{4}-(\d{2}-\d{2})$/)
+    const nextDate = currentDateMatch
+      ? `${parsedYil}-${currentDateMatch[1]}`
+      : `${parsedYil}-01-01`
+    onChangeFaturaTarihi(nextDate)
+
+    const built = `${parsedSeri}${parsedYil}${paddedSira}`
+    lastEmittedNoRef.current = built
+    onChangeFaturaNo(built)
+
+    setDateNeedsVerifyYear(parsedYil)
+    if (firmaId && /^[A-Z0-9]{3}$/.test(parsedSeri)) {
+      void persistFirmaFaturaSerisi(firmaId, parsedSeri)
+    }
+    return true
+  }
+
   const handleCopy = async (): Promise<void> => {
     if (displayNo === '-') return
     try {
@@ -168,11 +199,16 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
             value={faturaTarihi}
             onChange={(e) => {
               const nextDate = e.target.value
+              setDateNeedsVerifyYear(null)
               onChangeFaturaTarihi(nextDate)
               const m = nextDate.match(/^(\d{4})-\d{2}-\d{2}$/)
               if (m) syncComposite(seri, m[1], sira)
             }}
-            className="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200"
+            className={`w-full px-2 py-1.5 rounded-md border bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200 transition-all ${
+              dateNeedsVerifyYear
+                ? 'border-amber-500 ring-2 ring-amber-400/70 animate-pulse'
+                : 'border-slate-200 dark:border-slate-700'
+            }`}
           />
         </div>
 
@@ -204,6 +240,12 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
               type="text"
               maxLength={3}
               value={seri}
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData('text')
+                if (handleSmartFullInvoiceInput(pasted)) {
+                  e.preventDefault()
+                }
+              }}
               onChange={(e) => {
                 const nextSeri = e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
                 setSeri(nextSeri)
@@ -226,11 +268,18 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
           </label>
           <input
             type="text"
-            inputMode="numeric"
-            maxLength={SIRA_UZUNLUK}
+            inputMode="text"
             value={sira}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData('text')
+              if (handleSmartFullInvoiceInput(pasted)) {
+                e.preventDefault()
+              }
+            }}
             onChange={(e) => {
-              const digitsOnly = e.target.value.replace(/\D/g, '')
+              const rawVal = e.target.value
+              if (handleSmartFullInvoiceInput(rawVal)) return
+              const digitsOnly = rawVal.replace(/\D/g, '').slice(0, SIRA_UZUNLUK)
               setSira(digitsOnly)
               syncComposite(seri, yil, digitsOnly)
             }}
@@ -241,11 +290,20 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
                 syncComposite(seri, yil, padded)
               }
             }}
-            placeholder="1"
+            placeholder="1 veya EAR2025000000156"
             className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-800 dark:text-slate-200"
           />
         </div>
       </div>
+
+      {dateNeedsVerifyYear && (
+        <div className="flex items-center gap-1.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-200 animate-pulse">
+          <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>
+            Seri ({seri}) ve yıl ({dateNeedsVerifyYear}) otomatik alındı — lütfen {dateNeedsVerifyYear} yılına ait tam fatura tarihini (gün/ay) girin!
+          </span>
+        </div>
+      )}
 
       {/* Kompakt Önizleme + Kopyala */}
       <div className="flex items-center justify-between gap-2 rounded-md bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 px-2.5 py-1.5">

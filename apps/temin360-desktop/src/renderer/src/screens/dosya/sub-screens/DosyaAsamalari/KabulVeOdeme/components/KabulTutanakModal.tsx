@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { Building2, Info, Truck, Receipt } from 'lucide-react'
+import { Building2, ExternalLink, Info, Truck, Receipt, Unlink } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { APP_ROUTES } from '@renderer/constants/routeConstants'
+import { useWorkspaceContextStore } from '@renderer/store/workspaceContextStore'
+import { useTabStore } from '@renderer/store/tabStore'
 import { Modal } from '../../../../../../components/ui/Modal'
 import { Button } from '../../../../../../components/ui/Button'
 import { Input } from '../../../../../../components/ui/Input'
@@ -89,6 +93,9 @@ export function KabulTutanakModal({
   const [yapimSablonKodu, setYapimSablonKodu] = useState<string>(
     'kik049-yapim-gecici-kabul-tutanagi'
   )
+  const navigate = useNavigate()
+  const { setActiveWorkspace } = useWorkspaceContextStore()
+  const { addTab, setActiveTab } = useTabStore()
 
   const normalizedAlimTuru = (alimTuru || '').toLowerCase()
   const isYapim =
@@ -444,14 +451,49 @@ export function KabulTutanakModal({
         {/* ─── 5018 / BKMYBS Fatura Entegrasyonu (Kayıtlı Fatura Seçimi) ─── */}
         {existingFaturalar && existingFaturalar.length > 0 && (
           <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-bold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
                 <Receipt className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Mali Hizmetlerde (5018 / BKMYBS) Kayıtlı Faturayı Bağla</span>
               </span>
-              <span className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold bg-blue-100 dark:bg-blue-900/60 px-2 py-0.5 rounded-md">
-                {existingFaturalar.length} Fatura Tanımlı
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold bg-blue-100 dark:bg-blue-900/60 px-2 py-0.5 rounded-md">
+                  {existingFaturalar.length} Fatura Tanımlı
+                </span>
+                {existingFaturalar.some(
+                  (f) =>
+                    f.faturaNo &&
+                    f.faturaNo.trim().toLowerCase() === (faturaNo || '').trim().toLowerCase()
+                ) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFaturaNo('')
+                      setFaturaTarihi('')
+                    }}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 cursor-pointer transition-colors"
+                    title="Seçili fatura bağlantısını kaldır"
+                  >
+                    <Unlink className="w-3 h-3" />
+                    Bağlantıyı Kaldır
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveWorkspace('finance')
+                    addTab(APP_ROUTES.BKMYBS_MALI_YONETIM)
+                    setActiveTab(APP_ROUTES.BKMYBS_MALI_YONETIM)
+                    navigate({ to: APP_ROUTES.BKMYBS_MALI_YONETIM })
+                    onClose()
+                  }}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-white hover:bg-blue-50 text-blue-700 dark:bg-slate-900 dark:text-blue-300 border border-blue-200 dark:border-blue-700 cursor-pointer transition-colors"
+                  title="5018 Mali Hizmetler / Faturalar masasında düzenle veya sil"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  5018 Masasında Yönet
+                </button>
+              </div>
             </div>
             <select
               value={
@@ -470,6 +512,7 @@ export function KabulTutanakModal({
               onChange={(e) => {
                 const val = e.target.value
                 if (val === '__custom__') {
+                  setFaturaNo('')
                   return
                 }
                 const found = existingFaturalar.find((f) => f.faturaNo === val)
