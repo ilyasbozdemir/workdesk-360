@@ -41,6 +41,7 @@ export * from "./domain/profile/profiles";
 export * from "./domain/pricing/PricingBasis";
 export * from "./domain/pricing/ApproximateCostCalculator";
 export * from "./domain/pricing/DossierPricingEvaluator";
+export * from "./domain/pricing/marketComparison";
 export * from "./domain/winner/WinnerSelectionStrategy";
 export * from "./domain/services/DeductionCalculator";
 export * from "./domain/services/Md22dLimitPolicy";

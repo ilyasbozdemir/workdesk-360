@@ -1,6 +1,10 @@
 import { type Dispatch, type SetStateAction, useMemo, useState } from 'react'
 import { SABLON_ALIAS_MAP } from '../../constants/sablonAliases'
-import { normalizeTurkishMatchKey as normalizeForMatch } from '@temin360/direct-procurement-core'
+import {
+  findActiveWinnerFirm,
+  findLowestBidFirm,
+  normalizeTurkishMatchKey as normalizeForMatch
+} from '@temin360/direct-procurement-core'
 import { BelgeItem } from '../../components/BelgeListesi'
 import { formatDateString } from '../../../../CiktiMerkezi.contextBuilder'
 import { useGlobalDocumentPreviewStore } from '../../../../../../store/globalDocumentPreviewStore'
@@ -247,38 +251,15 @@ export function usePiyasaFiyatArastirmasiDashboard(
     })
   }, [allPoolFirms, invitedFirms])
 
-  const activeWinnerFirma = useMemo(() => {
-    if (!manualWinnerFirmaId || !invitedFirms) return null
-    return invitedFirms.find(
-      (f: any) => f.firma_id === manualWinnerFirmaId || f.id === manualWinnerFirmaId
-    )
-  }, [manualWinnerFirmaId, invitedFirms])
+  const activeWinnerFirma = useMemo(
+    () => findActiveWinnerFirm(invitedFirms, manualWinnerFirmaId),
+    [manualWinnerFirmaId, invitedFirms]
+  )
 
-  const lowestBidFirm = useMemo(() => {
-    if (!invitedFirms || invitedFirms.length === 0) return null
-    let minTotal = Infinity
-    let minFirm: any = null
-    invitedFirms.forEach((f: any) => {
-      let calculatedTotal = 0
-      if (props.items && props.bids) {
-        props.items.forEach((item: any) => {
-          const p =
-            props.bids[`${item.id}_${f.id}`] ??
-            (f.firma_id ? props.bids[`${item.id}_${f.firma_id}`] : undefined) ??
-            0
-          if (p > 0) {
-            calculatedTotal += p * (Number(item.miktar) > 0 ? Number(item.miktar) : 1)
-          }
-        })
-      }
-      const effectiveTotal = calculatedTotal > 0 ? calculatedTotal : Number(f.teklif_toplami) || 0
-      if (effectiveTotal > 0 && effectiveTotal < minTotal) {
-        minTotal = effectiveTotal
-        minFirm = f
-      }
-    })
-    return minFirm
-  }, [invitedFirms, props.items, props.bids])
+  const lowestBidFirm = useMemo(
+    () => findLowestBidFirm(invitedFirms, props.items, props.bids),
+    [invitedFirms, props.items, props.bids]
+  )
 
   const isStep1Done = Boolean(invitedFirms && invitedFirms.length >= 2)
   const isStep2Done = Boolean(
