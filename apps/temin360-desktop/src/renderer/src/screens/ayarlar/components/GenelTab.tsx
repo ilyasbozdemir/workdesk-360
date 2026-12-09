@@ -10,9 +10,13 @@ import {
   LayoutGrid,
   PackagePlus,
   RefreshCw,
-  SlidersHorizontal
+  SlidersHorizontal,
+  ExternalLink
 } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { APP_ROUTES } from '../../../constants/routeConstants'
+import { useTabStore } from '../../../store/tabStore'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { syncAllDossierItemsToLibrary } from '../../../services/dossier/malzemeListesiRepository'
 
@@ -51,6 +55,8 @@ export const GenelTab: React.FC<GenelTabProps> = ({
   pcInfo
 }) => {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const addTab = useTabStore((s) => s.addTab)
   const [isSyncingLib, setIsSyncingLib] = useState(false)
   const [syncLibResult, setSyncLibResult] = useState<string | null>(null)
   const {
@@ -170,13 +176,13 @@ export const GenelTab: React.FC<GenelTabProps> = ({
             </button>
           </div>
         </div>
-        {/* Denetim Masası: Katalog & Otomasyon Ayarları */}
+        {/* Katalog & Otomasyon Tercihleri */}
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <label className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-indigo-500" />
-                Denetim Masası — Katalog &amp; Otomasyon Tercihleri
+                Katalog &amp; Otomasyon Tercihleri
               </label>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
                 Dosya içi işlemlerde otomatik senkronizasyon ve genel kütüphane kayıt davranışlarını tek noktadan yönetin.
@@ -219,15 +225,39 @@ export const GenelTab: React.FC<GenelTabProps> = ({
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
               {syncLibResult || 'Mevcut tüm dosyalardaki eksik malzemeleri tek tıkla kütüphaneye aktarabilirsiniz.'}
             </span>
-            <button
-              type="button"
-              disabled={isSyncingLib}
-              onClick={handleManualSyncLibrary}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLib ? 'animate-spin' : ''}`} />
-              <span>{isSyncingLib ? 'Eşitleniyor...' : 'Tüm Dosyalardan Kütüphaneyi Eşitle'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  addTab(APP_ROUTES.DOSYA_DETAY)
+                  navigate({ to: APP_ROUTES.DOSYA_DETAY as any })
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Dosya Detaylarına Git</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  addTab(APP_ROUTES.MALZEMELER)
+                  navigate({ to: APP_ROUTES.MALZEMELER as any })
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Genel Kütüphaneyi Aç</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSyncingLib}
+                onClick={handleManualSyncLibrary}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLib ? 'animate-spin' : ''}`} />
+                <span>{isSyncingLib ? 'Eşitleniyor...' : 'Tüm Dosyalardan Kütüphaneyi Eşitle'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
