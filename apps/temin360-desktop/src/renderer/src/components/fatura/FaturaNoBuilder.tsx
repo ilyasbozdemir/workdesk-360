@@ -92,7 +92,7 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
     }
   }, [firmaId, propSeriler])
 
-  // Dışarıdan gelen mevcut faturaNo değiştiğinde seri/sıra alanlarına yansıt
+  // Dışarıdan gelen mevcut faturaNo değiştiğinde seri/sıra/yıl alanlarına yansıt
   useEffect(() => {
     if (faturaNo === lastEmittedNoRef.current) return
     lastEmittedNoRef.current = faturaNo
@@ -100,8 +100,16 @@ export const FaturaNoBuilder: React.FC<FaturaNoBuilderProps> = ({
     if (parts.seri) {
       setSeri(parts.seri)
       setSira(parts.sira)
+      if (parts.yil) {
+        const currentYearMatch = String(faturaTarihi || '').match(/^(\d{4})-(\d{2}-\d{2})$/)
+        if (!currentYearMatch || currentYearMatch[1] !== parts.yil) {
+          const mmdd = currentYearMatch ? currentYearMatch[2] : '01-01'
+          onChangeFaturaTarihi(`${parts.yil}-${mmdd}`)
+          setDateNeedsVerifyYear(parts.yil)
+        }
+      }
     }
-  }, [faturaNo])
+  }, [faturaNo, faturaTarihi, onChangeFaturaTarihi])
 
   // Fatura no boşsa ve firma serisi yüklendiyse varsayılan seriyi doldur
   useEffect(() => {

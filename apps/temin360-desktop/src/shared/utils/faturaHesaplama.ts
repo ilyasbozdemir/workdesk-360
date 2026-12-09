@@ -58,6 +58,91 @@ export function hesaplaFatura(satirlar: FaturaSatirInput[]): FaturaToplamSonuc {
   }
 }
 
+export interface KdvGrupOzeti {
+  kdvOrani: number
+  matrah: Decimal
+  kdv: Decimal
+  toplam: Decimal
+}
+
+export interface GrupluFaturaSonuc {
+  satirlar: FaturaSatirSonuc[]
+  gruplar: KdvGrupOzeti[]
+  toplamMatrah: Decimal
+  toplamKdv: Decimal
+  vergilerDahilToplam: Decimal
+}
+
+/**
+ * Satır bazında KDV oranına göre gruplayarak matrah, KDV ve vergiler dahil toplam hesaplar.
+ * Ara hesaplamalarda tam hassasiyet (40 hane) korunur, özet gösteriminde ROUND_HALF_UP 2 hane uygulanır.
+ */
+export function hesaplaSatirVeKdvGruplari(
+  satirlar: FaturaSatirInput[],
+  fiyatlarKdvDahil = false
+): GrupluFaturaSonuc {
+  const grupMap = new Map<number, { matrah: Decimal; kdv: Decimal }>()
+  const satirSonuclari: FaturaSatirSonuc[] = []
+
+  for (const s of satirlar) {
+    const oranNum = Number.isFinite(Number(s.kdvOrani)) ? Number(s.kdvOrani) : 0
+    const rawLine = new FaturaDecimal(s.miktar || 0).mul(s.birimFiyat || 0)
+    const iskonto = new FaturaDecimal(s.iskonto || 0)
+
+    let matrahRaw: Decimal
+    if (fiyatlarKdvDahil && oranNum > 0) {
+      const carpan = new FaturaDecimal(1).plus(new FaturaDecimal(oranNum).div(100))
+      matrahRaw = rawLine.div(carpan).minus(iskonto)
+    } else {
+      matrahRaw = rawLine.minus(iskonto)
+    }
+    if (matrahRaw.lt(0)) matrahRaw = new FaturaDecimal(0)
+
+    const kdvRaw = matrahRaw.mul(oranNum).div(100)
+
+    const prev = grupMap.get(oranNum) ?? {
+      matrah: new FaturaDecimal(0),
+      kdv: new FaturaDecimal(0)
+    }
+    grupMap.set(oranNum, {
+      matrah: prev.matrah.plus(matrahRaw),
+      kdv: prev.kdv.plus(kdvRaw)
+    })
+
+    const lineMatrah = r2(matrahRaw)
+    const lineKdv = r2(kdvRaw)
+    satirSonuclari.push({
+      tutar: lineMatrah,
+      kdv: lineKdv,
+      toplam: lineMatrah.plus(lineKdv)
+    })
+  }
+
+  const gruplar: KdvGrupOzeti[] = Array.from(grupMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([kdvOrani, val]) => {
+      const matrah = r2(val.matrah)
+      const kdv = r2(val.kdv)
+      return {
+        kdvOrani,
+        matrah,
+        kdv,
+        toplam: matrah.plus(kdv)
+      }
+    })
+
+  const toplamMatrah = gruplar.reduce((acc, g) => acc.plus(g.matrah), new FaturaDecimal(0))
+  const toplamKdv = gruplar.reduce((acc, g) => acc.plus(g.kdv), new FaturaDecimal(0))
+
+  return {
+    satirlar: satirSonuclari,
+    gruplar,
+    toplamMatrah,
+    toplamKdv,
+    vergilerDahilToplam: toplamMatrah.plus(toplamKdv)
+  }
+}
+
 export function faturaNoOlustur(onek: string, yil: string | number, sira: string | number): string {
   const temizOnek = String(onek ?? '')
     .trim()

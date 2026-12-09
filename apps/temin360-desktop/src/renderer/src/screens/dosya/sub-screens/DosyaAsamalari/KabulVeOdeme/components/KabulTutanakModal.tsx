@@ -11,7 +11,10 @@ import { KabulTutanakItem, MalKalemiItem } from './types'
 import { KabulTutanakKalemlerTable } from './tutanaklar/KabulTutanakKalemlerTable'
 import { formatCurrency, formatDate } from '@renderer/utils/formatters'
 import { FaturaNoBuilder, persistFirmaFaturaSerisi } from '@renderer/components/fatura/FaturaNoBuilder'
-import { parseFaturaNoParts } from '../../../../../../../../shared/utils/faturaHesaplama'
+import {
+  hesaplaSatirVeKdvGruplari,
+  parseFaturaNoParts
+} from '../../../../../../../../shared/utils/faturaHesaplama'
 
 interface KabulTutanakModalProps {
   isOpen: boolean
@@ -90,6 +93,7 @@ export function KabulTutanakModal({
   const [tutarInputText, setTutarInputText] = useState('')
   const [notlar, setNotlar] = useState('')
   const [kalemler, setKalemler] = useState<MalKalemiItem[]>([])
+  const [fiyatlarKdvDahil, setFiyatlarKdvDahil] = useState(false)
   const [yapimSablonKodu, setYapimSablonKodu] = useState<string>(
     'kik049-yapim-gecici-kabul-tutanagi'
   )
@@ -208,7 +212,6 @@ export function KabulTutanakModal({
     }
 
     if (dosyaKalemler && dosyaKalemler.length > 0) {
-      let computedSum = 0
       const mappedKalemler: MalKalemiItem[] = dosyaKalemler.map((k, idx) => {
         const siraNo = k.sira_no || idx + 1
         const ihtiyacMiktari = Number(k.miktar || 0)
@@ -221,8 +224,9 @@ export function KabulTutanakModal({
           existingKalem?.birimFiyati !== undefined && Number(existingKalem.birimFiyati) > 0
             ? Number(existingKalem.birimFiyati)
             : Number(k.birim_fiyat || 0)
-        const lineTotal = buKabul * bFiyat
-        computedSum += lineTotal
+        const kdvOrani = Number(
+          existingKalem?.kdvOrani ?? (k as any).kdv_orani ?? (k as any).kdvOrani ?? 20
+        )
 
         const malzemeAdi =
           k.malzeme_adi ||
@@ -245,15 +249,26 @@ export function KabulTutanakModal({
           toplamTeslimAlinan: oncekiTeslim + buKabul,
           kabulMiktari: buKabul,
           birimFiyati: bFiyat,
-          toplamTutar: lineTotal
+          kdvOrani,
+          toplamTutar: buKabul * bFiyat
         }
       })
+
+      const kdvOzet = hesaplaSatirVeKdvGruplari(
+        mappedKalemler.map((m) => ({
+          miktar: Number(m.kabulMiktari || 0),
+          birimFiyat: Number(m.birimFiyati || 0),
+          kdvOrani: Number(m.kdvOrani ?? 20)
+        })),
+        fiyatlarKdvDahil
+      )
+      const computedSum = kdvOzet.vergilerDahilToplam.toNumber()
 
       setKalemler(mappedKalemler)
       if (initialTutanak?.tutar && Number(initialTutanak.tutar) > 0) {
         setTutar(String(initialTutanak.tutar))
       } else if (computedSum > 0) {
-        setTutar(String(Number(computedSum.toFixed(2))))
+        setTutar(String(computedSum))
       } else if (defaultTutar) {
         setTutar(String(defaultTutar))
       }
@@ -278,6 +293,26 @@ export function KabulTutanakModal({
     defaultTutar
   ])
 
+  const recomputeTotalWithKdv = (list: MalKalemiItem[], kdvDahil: boolean): number => {
+    const ozet = hesaplaSatirVeKdvGruplari(
+      list.map((k) => ({
+        miktar: Number(k.kabulMiktari || 0),
+        birimFiyat: Number(k.birimFiyati || 0),
+        kdvOrani: Number(k.kdvOrani ?? 20)
+      })),
+      kdvDahil
+    )
+    return ozet.vergilerDahilToplam.toNumber()
+  }
+
+  const handleToggleKdvDahil = (nextKdvDahil: boolean): void => {
+    setFiyatlarKdvDahil(nextKdvDahil)
+    const totalSum = recomputeTotalWithKdv(kalemler, nextKdvDahil)
+    if (totalSum > 0) {
+      setTutar(String(totalSum))
+    }
+  }
+
   const handleUpdateKalem = (
     idx: number,
     field: keyof MalKalemiItem,
@@ -295,12 +330,7 @@ export function KabulTutanakModal({
         return updated
       })
 
-      const totalSum = updatedList.reduce((acc, k) => {
-        const buKabul = Number(k.kabulMiktari) || 0
-        const bFiyat = Number(k.birimFiyati) || 0
-        return acc + buKabul * bFiyat
-      }, 0)
-
+      const totalSum = recomputeTotalWithKdv(updatedList, fiyatlarKdvDahil)
       if (totalSum > 0) {
         setTutar(String(totalSum))
       }
@@ -777,7 +807,12 @@ export function KabulTutanakModal({
           </div>
         </div>
 
-        <KabulTutanakKalemlerTable kalemler={kalemler} onUpdateKalem={handleUpdateKalem} />
+        <KabulTutanakKalemlerTable
+          kalemler={kalemler}
+          fiyatlarKdvDahil={fiyatlarKdvDahil}
+          onToggleKdvDahil={handleToggleKdvDahil}
+          onUpdateKalem={handleUpdateKalem}
+        />
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

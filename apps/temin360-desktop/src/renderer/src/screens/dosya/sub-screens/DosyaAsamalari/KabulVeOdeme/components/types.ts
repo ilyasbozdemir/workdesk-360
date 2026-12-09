@@ -28,6 +28,7 @@ export interface MalKalemiItem {
   toplamTeslimAlinan: number
   kabulMiktari: number
   birimFiyati?: number
+  kdvOrani?: number
   toplamTutar?: number
 }
 
