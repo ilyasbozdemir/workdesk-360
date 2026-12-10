@@ -1,9 +1,10 @@
 import React from 'react'
 import { Check, FileText, RefreshCw, Save } from 'lucide-react'
-import type { KomisyonType } from './types'
+import type { AlimYontemiModu, KomisyonType } from './types'
 
 interface KomisyonAtamaFooterProps {
   activeTab: KomisyonType
+  alimYontemi?: AlimYontemiModu
   loading: boolean
   saving: boolean
   saveSuccess: boolean
@@ -17,6 +18,7 @@ interface KomisyonAtamaFooterProps {
 
 export const KomisyonAtamaFooter: React.FC<KomisyonAtamaFooterProps> = ({
   activeTab,
+  alimYontemi = 'dogrudan_temin',
   loading,
   saving,
   saveSuccess,
@@ -28,16 +30,29 @@ export const KomisyonAtamaFooter: React.FC<KomisyonAtamaFooterProps> = ({
     <div className="flex flex-wrap items-center justify-between gap-2 w-full">
       <div className="flex items-center gap-2">
         {activeTab === 'yaklasik_maliyet' ? (
-          <button
-            type="button"
-            onClick={() => onOpenDoc('piyasa-fiyat-arastirma-gorevlendirmesi')}
-            disabled={saving || loading}
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50"
-            title="Komisyon Görevlendirme Onayı Belgesini Aç"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            Komisyon Onayı
-          </button>
+          alimYontemi === 'ihale' ? (
+            <button
+              type="button"
+              onClick={() => onOpenDoc('yaklasik-maliyet-cetveli')}
+              disabled={saving || loading}
+              className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+              title="Yaklaşık Maliyet Hesap Cetvelini Aç"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Yaklaşık Maliyet Hesap Cetveli
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenDoc('piyasa-fiyat-arastirma-tutanagi')}
+              disabled={saving || loading}
+              className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+              title="Piyasa Fiyat Araştırması Tutanağını Aç"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Piyasa Fiyat Araştırması Tutanağı
+            </button>
+          )
         ) : (
           <button
             type="button"

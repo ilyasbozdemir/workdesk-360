@@ -5,6 +5,13 @@ import {
     success,
 } from "@worksuite-360/core";
 import type { ProcurementFileType } from "../../domain/procurement-file/ProcurementFile";
+import {
+    evaluateProcurementRule,
+    validateProcurementFeature,
+    type RuleEvaluationContext,
+    type RuleEvaluationResult,
+} from "../../domain/rules/fiyatFarkiRuleEngine";
+import type { AuditLogPort } from "../ports";
 
 export interface LimitCheckResult {
     isWithinLimit: boolean;
@@ -234,5 +241,51 @@ export class CompliancePolicyService {
                     note: "Danışmanlık çıktısı (rapor, proje vb.) incelenerek kabul tutanağı bağlanır.",
                 };
         }
+    }
+
+    /**
+     * Fiyat farkı ve ek fiyat farkı kurallarını merkezi mevzuat motoru üzerinden değerlendirir.
+     */
+    evaluatePriceDifferenceRule(
+        context: RuleEvaluationContext,
+    ): RuleEvaluationResult {
+        return evaluateProcurementRule(context);
+    }
+
+    /**
+     * Backend / API seviyesinde fiyat farkı veya ek fiyat farkı talebini doğrular;
+     * eşleşen kural kimliği, mevzuat dayanağı ve işlem tarihini denetim kaydına (AuditLogPort) yazar.
+     */
+    async validatePriceDifferenceRequest(
+        context: RuleEvaluationContext,
+        auditPort?: AuditLogPort,
+        actor = "SYSTEM",
+    ): Promise<Result<RuleEvaluationResult, AppError>> {
+        const validation = validateProcurementFeature(context);
+        const auditRecord = validation.success
+            ? validation.data.auditRecord
+            : (validation.error.details?.auditRecord as
+                  | RuleEvaluationResult["auditRecord"]
+                  | undefined);
+
+        if (auditPort && auditRecord) {
+            try {
+                await auditPort.write({
+                    title: validation.success
+                        ? "PRICE_DIFF_RULE_ALLOWED"
+                        : "PRICE_DIFF_RULE_BLOCKED",
+                    message: JSON.stringify({
+                        actor,
+                        ...auditRecord,
+                        errorMessage: validation.success ? undefined : validation.error.message,
+                    }),
+                    level: validation.success ? "info" : "warning",
+                });
+            } catch {
+                // Audit yazımı ana doğrulamayı bozmamalı
+            }
+        }
+
+        return validation;
     }
 }

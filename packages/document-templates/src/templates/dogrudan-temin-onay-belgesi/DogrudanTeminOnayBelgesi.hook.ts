@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { DogrudanTeminOnayBelgesiType } from "./DogrudanTeminOnayBelgesi.schema";
 import { formatCurrency as formatCurrencyHelper } from "../../utils/textHelpers";
+import {
+  enrichCommissionMembersFromPersonel,
+  resolveCommissionCategory,
+} from "../../services/commissionResolver";
 
 export const TEMIN_SEKLI_OPTIONS = [
   "4734 Sayılı K.İ.K. Madde 22/d (Doğrudan Temin - Parasal Limit)",
@@ -88,11 +92,20 @@ export interface UseDogrudanTeminOnayBelgesiParams {
   orientation?: "portrait" | "landscape";
 }
 
+export interface GorevlendirilenPersonelItem {
+  adSoyad: string;
+  unvan: string;
+  gorev: string;
+}
+
 export interface UseDogrudanTeminOnayBelgesiResult {
   idareAdi: string;
   vmakamina: string;
   butceTertibiList: string[];
   eklerList: any[];
+  yaklasikMaliyetPersoneller: GorevlendirilenPersonelItem[];
+  gorevlendirilenPersoneller: GorevlendirilenPersonelItem[];
+  muayenePersoneller: GorevlendirilenPersonelItem[];
   rows: OnayBelgesiRowItem[];
   onayTarihi: string;
   hazirlayanAdi: string;
@@ -277,11 +290,126 @@ export function useDogrudanTeminOnayBelgesi(
         "Harcama Yetkilisi",
     ).trim();
 
+    const personelPool = Array.isArray(data.personelListesi)
+      ? data.personelListesi
+      : [];
+
+    const rawYaklasikMaliyet = (() => {
+      if (
+        Array.isArray(data.yaklasikMaliyetKomisyonu) &&
+        data.yaklasikMaliyetKomisyonu.length > 0
+      ) {
+        return data.yaklasikMaliyetKomisyonu;
+      }
+      if (Array.isArray(data.komisyon) && data.komisyon.length > 0) {
+        return data.komisyon.filter((m: any) => {
+          const tur = String(m?.komisyonTuru || m?.komisyon_turu || m?.gorev || m?.gorevi || "").toLocaleLowerCase("tr-TR");
+          return (
+            (tur.includes("yaklaşık") || tur.includes("yaklasik")) &&
+            !tur.includes("piyasa") &&
+            !tur.includes("fiyat")
+          );
+        });
+      }
+      return [];
+    })();
+
+    const yaklasikMaliyetPersoneller: GorevlendirilenPersonelItem[] =
+      enrichCommissionMembersFromPersonel(rawYaklasikMaliyet, personelPool)
+        .map((m: any) => ({
+          adSoyad: String(m?.adSoyad || m?.ad_soyad || "").trim(),
+          unvan: String(m?.unvan || "").trim(),
+          gorev: String(m?.gorevi || m?.gorev || "").trim(),
+        }))
+        .filter((item: GorevlendirilenPersonelItem) => Boolean(item.adSoyad));
+
+    const rawGorevliler = (() => {
+      if (
+        Array.isArray(data.fiyatArastirmaGorevlileri) &&
+        data.fiyatArastirmaGorevlileri.length > 0
+      ) {
+        return data.fiyatArastirmaGorevlileri;
+      }
+      if (
+        Array.isArray(data.fiyatKomisyonu) &&
+        data.fiyatKomisyonu.length > 0
+      ) {
+        return data.fiyatKomisyonu;
+      }
+      if (
+        Array.isArray(data.gorevlendirilenler) &&
+        data.gorevlendirilenler.length > 0
+      ) {
+        return data.gorevlendirilenler;
+      }
+      if (Array.isArray(data.komisyon) && data.komisyon.length > 0) {
+        const piyasaOnly = data.komisyon.filter((m: any) => {
+          if (resolveCommissionCategory(m) !== "maliyet") return false;
+          const g = String(m?.gorev || m?.gorevi || "").toLocaleLowerCase("tr-TR");
+          if (
+            g.includes("harcama yetkilisi") ||
+            g.includes("gerçekleştirme") ||
+            g.includes("gerceklestirme") ||
+            g.includes("muhasebe")
+          ) {
+            return false;
+          }
+          return true;
+        });
+        return piyasaOnly.length > 0 ? piyasaOnly : [];
+      }
+      return [];
+    })();
+
+    const gorevlendirilenPersoneller: GorevlendirilenPersonelItem[] =
+      enrichCommissionMembersFromPersonel(rawGorevliler, personelPool)
+        .map((m: any) => {
+          const adSoyad = String(m?.adSoyad || m?.ad_soyad || "").trim();
+          const unvan = String(m?.unvan || "").trim();
+          const gorev = String(m?.gorevi || m?.gorev || "").trim();
+          return { adSoyad, unvan, gorev };
+        })
+        .filter((item: GorevlendirilenPersonelItem) => Boolean(item.adSoyad));
+
+    const rawMuayene = (() => {
+      if (
+        Array.isArray(data.muayeneKomisyonu) &&
+        data.muayeneKomisyonu.length > 0
+      ) {
+        return data.muayeneKomisyonu;
+      }
+      if (
+        Array.isArray(data.muayeneKabulKomisyonu) &&
+        data.muayeneKabulKomisyonu.length > 0
+      ) {
+        return data.muayeneKabulKomisyonu;
+      }
+      if (Array.isArray(data.komisyon) && data.komisyon.length > 0) {
+        return data.komisyon.filter(
+          (m: any) => resolveCommissionCategory(m) === "muayene",
+        );
+      }
+      return [];
+    })();
+
+    const muayenePersoneller: GorevlendirilenPersonelItem[] =
+      enrichCommissionMembersFromPersonel(rawMuayene, personelPool)
+        .map((m: any) => {
+          const adSoyad = String(m?.adSoyad || m?.ad_soyad || "").trim();
+          const unvan = String(m?.unvan || "").trim();
+          const gorev = String(m?.gorevi || m?.gorev || "").trim();
+          return { adSoyad, unvan, gorev };
+        })
+        .filter((item: GorevlendirilenPersonelItem) => Boolean(item.adSoyad));
+
     return {
       idareAdi,
       vmakamina,
       butceTertibiList,
       eklerList,
+      yaklasikMaliyetPersoneller,
+      gorevlendirilenPersoneller,
+      muayenePersoneller,
       rows,
       onayTarihi,
       hazirlayanAdi,

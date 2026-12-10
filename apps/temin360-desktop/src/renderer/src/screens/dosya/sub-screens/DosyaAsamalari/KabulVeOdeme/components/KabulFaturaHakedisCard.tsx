@@ -15,6 +15,7 @@ import { FirmaStats } from './types'
 import { hesaplaKesinti } from '../../../../../../utils/hesaplamalar'
 import { yiUfeService, AY_ISIMLERI } from '../../../../../../services/yiUfeService'
 import { calculatePriceDifference } from '../../../../../../utils/priceDifference'
+import { evaluateProcurementRule } from '@temin360/direct-procurement-core'
 import type { JSX } from 'react'
 
 interface KabulFaturaHakedisCardProps {
@@ -79,7 +80,21 @@ export function KabulFaturaHakedisCard({
       firmaStats.fiyatFarkiDayanagi.includes('5216'))
   )
 
-  const [isFiyatFarkiEnabled, setIsFiyatFarkiEnabled] = useState<boolean>(defaultHasFiyatFarki)
+  const fiyatFarkiRule = useMemo(
+    () =>
+      evaluateProcurementRule({
+        procurementType: 'DOGRUDAN_TEMIN',
+        feature: 'FIYAT_FARKI',
+        hasContract: defaultHasFiyatFarki,
+        hasContractPriceDiffClause: defaultHasFiyatFarki,
+        referenceDate: faturaTarihi || firmaStats?.dosyaTarihi || undefined
+      }),
+    [defaultHasFiyatFarki, faturaTarihi, firmaStats?.dosyaTarihi]
+  )
+
+  const [isFiyatFarkiEnabled, setIsFiyatFarkiEnabled] = useState<boolean>(
+    defaultHasFiyatFarki && fiyatFarkiRule.allowed
+  )
   const [kararKey, setKararKey] = useState<string>(
     firmaStats?.fiyatFarkiDayanagi?.includes('5215') ? '2013/5215' : '2013/5216'
   )
@@ -179,20 +194,22 @@ export function KabulFaturaHakedisCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsFiyatFarkiEnabled(!isFiyatFarkiEnabled)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              isFiyatFarkiEnabled
-                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
-                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            {isFiyatFarkiEnabled ? 'Fiyat Farkı: Aktif' : 'Fiyat Farkı Ekle'}
-          </button>
-        </div>
+        {fiyatFarkiRule.allowed && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsFiyatFarkiEnabled(!isFiyatFarkiEnabled)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                isFiyatFarkiEnabled
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
+                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {isFiyatFarkiEnabled ? 'Fiyat Farkı: Aktif' : 'Fiyat Farkı Ekle'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Fatura Bilgileri Giriş Alanları */}

@@ -7,6 +7,7 @@ import { useDosyalarHooks } from '../../../../dosyalar/dosyalar.hooks'
 import { TagInput } from '../../../../../components/ui/TagInput'
 import { ProjectInlineSection } from '../../../../../components/ui/ProjectInlineSection'
 import { dialogs } from '../../../../../components/ui/alertDialogContext'
+import { evaluateProcurementRule } from '@temin360/direct-procurement-core'
 
 export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JSX.Element {
   const { formData, setFormData, limitType, getIhaleSekliExplanation } = props
@@ -19,6 +20,21 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
   const defaultEsas = activeDosya?.hesaplama_esasi || 'Ortalama fiyat esasına göre'
 
   const [isAiChecking, setIsAiChecking] = useState(false)
+
+  const hasContract = formData.teklif_sozlesme_turu !== 'Sözleşmesiz'
+  const fiyatFarkiRule = evaluateProcurementRule({
+    procurementType: 'DOGRUDAN_TEMIN',
+    feature: 'FIYAT_FARKI',
+    alimKonusu: formData.tur,
+    hasContract,
+    referenceDate: formData.dosya_acilis_tarihi || formData.son_teklif_verme_tarihi || undefined
+  })
+  const ekFiyatFarkiRule = evaluateProcurementRule({
+    procurementType: 'DOGRUDAN_TEMIN',
+    feature: 'EK_FIYAT_FARKI',
+    alimKonusu: formData.tur,
+    referenceDate: formData.dosya_acilis_tarihi || formData.son_teklif_verme_tarihi || undefined
+  })
 
   React.useEffect(() => {
     loadSettings()
@@ -371,12 +387,16 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
           </label>
           <select
             value={formData.teklif_sozlesme_turu || 'Birim Fiyat'}
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextTur = e.target.value
               setFormData({
                 ...formData,
-                teklif_sozlesme_turu: e.target.value
+                teklif_sozlesme_turu: nextTur,
+                ...(nextTur === 'Sözleşmesiz'
+                  ? { fiyat_farki_dayanagi: 'Fiyat Farkı Ödenmeyecek' }
+                  : {})
               })
-            }
+            }}
             className="w-full px-3.5 py-2.5 bg-slate-55 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
           >
             <option value="Birim Fiyat">Birim Fiyatlı Teklif</option>
@@ -391,14 +411,23 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
           </label>
           <select
             title="Fiyat Farkı Dayanağı"
-            value={formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'}
+            disabled={fiyatFarkiRule.disabled}
+            value={
+              fiyatFarkiRule.disabled
+                ? 'Fiyat Farkı Ödenmeyecek'
+                : formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'
+            }
             onChange={(e) =>
               setFormData({
                 ...formData,
                 fiyat_farki_dayanagi: e.target.value
               })
             }
-            className="w-full px-3.5 py-2.5 bg-slate-55 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+            className={`w-full px-3.5 py-2.5 border rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+              fiyatFarkiRule.disabled
+                ? 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
+                : 'bg-slate-55 dark:bg-slate-955 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+            }`}
           >
             <option value="Fiyat Farkı Ödenmeyecek">Fiyat Farkı Ödenmeyecek</option>
             <option value="31.08.2013 Tarih ve 2013/5216 Sayılı Mal Alımı Bakanlar Kurulu Kararına Göre">
@@ -408,6 +437,11 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
               31.08.2013 Tarih ve 2013/5215 Sayılı Hizmet Alımı Bakanlar Kurulu Kararına Göre
             </option>
           </select>
+          <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+            {fiyatFarkiRule.disabled
+              ? `Devre dışı (${fiyatFarkiRule.matchedRuleIds.join(', ')}): Sözleşme düzenlenmeyen doğrudan teminde fiyat farkı uygulanmaz. Ek fiyat farkı kapsam dışıdır (${ekFiyatFarkiRule.matchedRuleIds.join(', ')}).`
+              : `${fiyatFarkiRule.applicableBasisHint || 'İlgili BKK'} — Teklif aşamasından önce belirtilmeli ve sözleşmede açık hüküm bulunmalıdır.`}
+          </p>
         </div>
 
         <div>
