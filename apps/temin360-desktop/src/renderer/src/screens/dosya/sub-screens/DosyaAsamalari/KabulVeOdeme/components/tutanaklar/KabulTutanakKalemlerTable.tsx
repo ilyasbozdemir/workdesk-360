@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react'
 import { PackageCheck } from 'lucide-react'
 import { MalKalemiItem } from '../types'
-import { hesaplaSatirVeKdvGruplari } from '../../../../../../../../../shared/utils/faturaHesaplama'
+import { computeKabulTutanakOzet } from './kabulTutanakHesaplama'
 
 interface KabulTutanakKalemlerTableProps {
   kalemler: MalKalemiItem[]
@@ -18,16 +18,8 @@ export function KabulTutanakKalemlerTable({
   onToggleKdvDahil,
   onUpdateKalem
 }: KabulTutanakKalemlerTableProps): React.JSX.Element {
-  const kdvOzet = useMemo(
-    () =>
-      hesaplaSatirVeKdvGruplari(
-        kalemler.map((k) => ({
-          miktar: Number(k.kabulMiktari || 0),
-          birimFiyat: Number(k.birimFiyati || 0),
-          kdvOrani: Number(k.kdvOrani ?? 20)
-        })),
-        fiyatlarKdvDahil
-      ),
+  const { ozet: kdvOzet } = useMemo(
+    () => computeKabulTutanakOzet(kalemler, fiyatlarKdvDahil),
     [kalemler, fiyatlarKdvDahil]
   )
 
@@ -120,7 +112,11 @@ export function KabulTutanakKalemlerTable({
               const buKabul = Number(kalem.kabulMiktari || 0)
               const kdvOrani = Number(kalem.kdvOrani ?? 20)
               const satirHesap = kdvOzet.satirlar[idx]
-              const kalemTutar = satirHesap ? satirHesap.toplam.toNumber() : 0
+              const kalemTutar = satirHesap
+                ? fiyatlarKdvDahil
+                  ? satirHesap.toplam.toNumber()
+                  : satirHesap.tutar.toNumber()
+                : 0
               const bakiye = Math.max(0, ihtiyac - (onceki + buKabul))
 
               return (

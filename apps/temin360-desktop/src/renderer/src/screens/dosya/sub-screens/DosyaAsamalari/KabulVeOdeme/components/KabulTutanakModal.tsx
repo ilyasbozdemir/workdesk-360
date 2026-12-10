@@ -9,12 +9,10 @@ import { Button } from '../../../../../../components/ui/Button'
 import { Input } from '../../../../../../components/ui/Input'
 import { KabulTutanakItem, MalKalemiItem } from './types'
 import { KabulTutanakKalemlerTable } from './tutanaklar/KabulTutanakKalemlerTable'
+import { computeKabulTutanakOzet } from './tutanaklar/kabulTutanakHesaplama'
 import { formatCurrency, formatDate } from '@renderer/utils/formatters'
 import { FaturaNoBuilder, persistFirmaFaturaSerisi } from '@renderer/components/fatura/FaturaNoBuilder'
-import {
-  hesaplaSatirVeKdvGruplari,
-  parseFaturaNoParts
-} from '../../../../../../../../shared/utils/faturaHesaplama'
+import { parseFaturaNoParts } from '../../../../../../../../shared/utils/faturaHesaplama'
 
 interface KabulTutanakModalProps {
   isOpen: boolean
@@ -179,7 +177,8 @@ export function KabulTutanakModal({
       setIsCustomTeslimYeri(false)
       setTeslimAlan(initialTutanak.teslimAlan || defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum(initialTutanak.durum || 'kabul')
-      setTutar(initialTutanak.tutar ? String(initialTutanak.tutar) : '')
+      setFiyatlarKdvDahil(Boolean(initialTutanak.fiyatlarKdvDahil))
+      setTutar(initialTutanak.tutar !== undefined && initialTutanak.tutar !== null ? String(initialTutanak.tutar) : '')
       setIsTutarFocused(false)
       setNotlar(initialTutanak.notlar || '')
     } else {
@@ -200,11 +199,10 @@ export function KabulTutanakModal({
       setIsCustomTeslimYeri(false)
       setTeslimAlan(defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum('kabul')
+      setFiyatlarKdvDahil(false)
       setIsTutarFocused(false)
       setNotlar('')
-      if (initialFat?.firmaTutar && !defaultTutar) {
-        setTutar(String(initialFat.firmaTutar))
-      }
+      setTutar('')
     }
 
     const initialKalemMap = new Map<number, MalKalemiItem>()
@@ -257,23 +255,19 @@ export function KabulTutanakModal({
         }
       })
 
-      const kdvOzet = hesaplaSatirVeKdvGruplari(
-        mappedKalemler.map((m) => ({
-          miktar: Number(m.kabulMiktari || 0),
-          birimFiyat: Number(m.birimFiyati || 0),
-          kdvOrani: Number(m.kdvOrani ?? 20)
-        })),
-        fiyatlarKdvDahil
+      const initialKdvDahil = initialTutanak ? Boolean(initialTutanak.fiyatlarKdvDahil) : false
+      const { teslimatTutari: computedSum } = computeKabulTutanakOzet(
+        mappedKalemler,
+        initialKdvDahil
       )
-      const computedSum = kdvOzet.vergilerDahilToplam.toNumber()
 
       setKalemler(mappedKalemler)
-      if (initialTutanak?.tutar && Number(initialTutanak.tutar) > 0) {
-        setTutar(String(initialTutanak.tutar))
-      } else if (computedSum > 0) {
+      if (!initialTutanak) {
         setTutar(String(computedSum))
-      } else if (defaultTutar) {
-        setTutar(String(defaultTutar))
+      } else if (initialTutanak.tutar !== undefined && initialTutanak.tutar !== null && Number(initialTutanak.tutar) > 0) {
+        setTutar(String(initialTutanak.tutar))
+      } else {
+        setTutar(String(computedSum))
       }
     } else if (initialTutanak?.kalemler && initialTutanak.kalemler.length > 0) {
       setKalemler(initialTutanak.kalemler)
@@ -296,24 +290,10 @@ export function KabulTutanakModal({
     defaultTutar
   ])
 
-  const recomputeTotalWithKdv = (list: MalKalemiItem[], kdvDahil: boolean): number => {
-    const ozet = hesaplaSatirVeKdvGruplari(
-      list.map((k) => ({
-        miktar: Number(k.kabulMiktari || 0),
-        birimFiyat: Number(k.birimFiyati || 0),
-        kdvOrani: Number(k.kdvOrani ?? 20)
-      })),
-      kdvDahil
-    )
-    return ozet.vergilerDahilToplam.toNumber()
-  }
-
   const handleToggleKdvDahil = (nextKdvDahil: boolean): void => {
     setFiyatlarKdvDahil(nextKdvDahil)
-    const totalSum = recomputeTotalWithKdv(kalemler, nextKdvDahil)
-    if (totalSum > 0) {
-      setTutar(String(totalSum))
-    }
+    const { teslimatTutari } = computeKabulTutanakOzet(kalemler, nextKdvDahil)
+    setTutar(String(teslimatTutari))
   }
 
   const handleUpdateKalem = (
@@ -333,10 +313,8 @@ export function KabulTutanakModal({
         return updated
       })
 
-      const totalSum = recomputeTotalWithKdv(updatedList, fiyatlarKdvDahil)
-      if (totalSum > 0) {
-        setTutar(String(totalSum))
-      }
+      const { teslimatTutari } = computeKabulTutanakOzet(updatedList, fiyatlarKdvDahil)
+      setTutar(String(teslimatTutari))
 
       return updatedList
     })
@@ -378,6 +356,7 @@ export function KabulTutanakModal({
       teslimAlan: teslimAlan.trim() || undefined,
       durum,
       tutar: tutar ? Number(tutar) : undefined,
+      fiyatlarKdvDahil,
       notlar: notlar.trim() || undefined,
       kalemler: kalemler,
       created_at: initialTutanak?.created_at || new Date().toISOString(),
@@ -567,9 +546,6 @@ export function KabulTutanakModal({
                 if (found) {
                   setFaturaNo(found.faturaNo || '')
                   if (found.faturaTarihi) setFaturaTarihi(found.faturaTarihi.slice(0, 10))
-                  if (found.firmaTutar && (!tutar || Number(tutar) === 0)) {
-                    setTutar(String(found.firmaTutar))
-                  }
                 }
               }}
               className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 rounded-lg font-semibold text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"

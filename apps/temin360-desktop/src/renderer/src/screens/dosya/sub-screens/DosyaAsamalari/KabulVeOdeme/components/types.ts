@@ -48,6 +48,7 @@ export interface KabulTutanakItem {
   onayTarihi?: string
   islenmisMi?: boolean
   tutar?: number
+  fiyatlarKdvDahil?: boolean
   notlar?: string
   kalemler?: MalKalemiItem[]
   created_at?: string
