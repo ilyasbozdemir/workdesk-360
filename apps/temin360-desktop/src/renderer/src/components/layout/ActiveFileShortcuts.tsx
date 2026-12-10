@@ -24,6 +24,7 @@ import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceContextStore } from '../../store/workspaceContextStore'
 import { getInitials } from '@renderer/utils/formatters'
+import { SidebarTeminPopover } from './temin-selector/components/SidebarTeminPopover'
 
 /**
  * Tooltip `fixed` konumlandırılır: menü alanı kaydırılabilir (overflow) olduğu için
@@ -187,6 +188,13 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       color: 'hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20'
     },
     {
+      name: 'Denetim Masası (Belge, Yazdırma & Dağıtım)',
+      path: '/denetim-masasi',
+      icon: ClipboardList,
+      color: 'hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-indigo-600',
+      badge: 'YENİ'
+    },
+    {
       name: 'Mali Hizmetler & Muhasebe Masası (5018)',
       onClick: () => setActiveWorkspace('finance'),
       icon: Coins,
@@ -212,7 +220,7 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       color: 'hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20'
     },
     {
-      name: 'İstekli Firmalar',
+      name: 'Kayıtlı Firmalar',
       path: '/firmalar',
       icon: Briefcase,
       color: 'hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/20'
@@ -279,14 +287,15 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       path: '/yardim',
       icon: HelpCircle,
       color: 'hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20'
-    },
-    {
-      name: 'Sistem Ayarları',
-      path: '/ayarlar',
-      icon: Settings,
-      color: 'hover:text-slate-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-slate-800'
     }
   ]
+
+  const settingsItem: ShortcutItem = {
+    name: 'Sistem Ayarları',
+    path: '/ayarlar',
+    icon: Settings,
+    color: 'hover:text-slate-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-slate-800'
+  }
 
   const renderLink = (item: ShortcutItem): React.JSX.Element => (
     <ShortcutLink
@@ -323,6 +332,8 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       >
         <div className="w-6 h-px bg-slate-200 dark:bg-slate-800 my-0.5" />
         {secondaryItems.map(renderLink)}
+        <SidebarTeminPopover />
+        {renderLink(settingsItem)}
 
         {/* Kullanıcı Profili (PP) */}
         <Link

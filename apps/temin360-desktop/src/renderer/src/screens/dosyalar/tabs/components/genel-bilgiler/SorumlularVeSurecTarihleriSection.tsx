@@ -1,8 +1,17 @@
-import React, { useState } from 'react'
-import { Check, Info, Sparkles, User } from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Check, Info, Sparkles, User, Users } from 'lucide-react'
 import { YeniDosyaTabProps } from '../../../types'
-import { resolveDefaultPersonnel } from '../../../yeni.config'
+import { resolveDefaultPersonnelWithSources } from '../../../yeni.config'
 import { PersonnelSelectField } from './PersonnelSelectField'
+import {
+  applyAutoPersonnelAssignments,
+  DossierCommissionPersonnelContext,
+  DossierPersonnelFieldKey,
+  loadDossierCommissionPersonnelContext,
+  mergePersonnelSourceMeta,
+  parsePersonnelSourceMeta,
+  PersonnelSourceMetaMap
+} from '../../../../../services/dossier/dossierPersonnelResolutionService'
 
 function formatDateTimeLocal(raw?: string | null): string {
   if (!raw) return ''
@@ -38,26 +47,120 @@ export function SorumlularVeSurecTarihleriSection(props: YeniDosyaTabProps): Rea
   } = props
 
   const [assignMessage, setAssignMessage] = useState('')
+  const [commissionCtx, setCommissionCtx] = useState<DossierCommissionPersonnelContext | null>(null)
 
-  const handleAutoAssignDefaults = () => {
+  const sourceMeta: PersonnelSourceMetaMap = useMemo(
+    () => parsePersonnelSourceMeta(formData.sablon_tercihleri),
+    [formData.sablon_tercihleri]
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    loadDossierCommissionPersonnelContext(formData.id, personeller)
+      .then((ctx) => {
+        if (!cancelled) setCommissionCtx(ctx)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [formData.id, personeller.length])
+
+  const handleAutoAssignDefaults = (): void => {
     if (!personeller || personeller.length === 0) return
 
     const selectedBirim = birimler.find((b) => b.id === formData.birim_id) || birimler[0] || null
-    const defaults = resolveDefaultPersonnel(personeller, selectedBirim, roller)
+    const resolved = resolveDefaultPersonnelWithSources(personeller, selectedBirim, roller)
+
+    const candidates = Object.entries(resolved.ids).reduce(
+      (acc, [k, id]) => {
+        const key = k as DossierPersonnelFieldKey
+        if (id && resolved.sources[key]) {
+          acc[key] = {
+            personelId: id,
+            source: resolved.sources[key]!.source,
+            sourceLabel: resolved.sources[key]!.sourceLabel
+          }
+        }
+        return acc
+      },
+      {} as NonNullable<DossierCommissionPersonnelContext['candidates']>
+    )
+
+    const { nextIds, nextMeta, appliedFields, skippedLockedFields } =
+      applyAutoPersonnelAssignments({
+        currentFormData: formData,
+        existingMeta: sourceMeta,
+        candidates,
+        overwriteUnlocked: true
+      })
 
     setFormData((prev) => ({
       ...prev,
-      ...defaults
+      ...nextIds,
+      sablon_tercihleri: mergePersonnelSourceMeta(prev.sablon_tercihleri, nextMeta)
     }))
 
-    setAssignMessage('Kurum ve birim varsayılan yetkilileri dosyaya aktarıldı.')
+    const note =
+      skippedLockedFields.length > 0
+        ? ` (${skippedLockedFields.length} manuel seçim korundu)`
+        : ''
+    setAssignMessage(
+      appliedFields.length > 0
+        ? `Kurum ve birim kayıtlarından ${appliedFields.length} yetkili aktarıldı${note}.`
+        : `Aktarılacak yeni kurum/birim yetkili kaydı bulunamadı${note}.`
+    )
     setTimeout(() => setAssignMessage(''), 4000)
   }
 
-  const handleSelectField = (field: string, id: number | null) => {
+  const handleAssignFromCommission = (): void => {
+    if (!commissionCtx) return
+
+    const { nextIds, nextMeta, appliedFields, skippedLockedFields } =
+      applyAutoPersonnelAssignments({
+        currentFormData: formData,
+        existingMeta: sourceMeta,
+        candidates: commissionCtx.candidates,
+        overwriteUnlocked: true
+      })
+
     setFormData((prev) => ({
       ...prev,
+      ...nextIds,
+      sablon_tercihleri: mergePersonnelSourceMeta(prev.sablon_tercihleri, nextMeta)
+    }))
+
+    const note =
+      skippedLockedFields.length > 0
+        ? ` (${skippedLockedFields.length} manuel seçim korundu)`
+        : ''
+    setAssignMessage(
+      appliedFields.length > 0
+        ? `Komisyon kayıtlarından ${appliedFields.length} uygun görevli aktarıldı${note}.`
+        : `Komisyon kayıtlarında açık görev eşleşmesi bulunan yeni yetkili yok${note}.`
+    )
+    setTimeout(() => setAssignMessage(''), 4000)
+  }
+
+  const handleSelectField = (field: DossierPersonnelFieldKey, id: number | null): void => {
+    const nextMeta: PersonnelSourceMetaMap = {
       [field]: id
+        ? {
+            source: 'manuel',
+            sourceLabel: 'Manuel olarak seçildi',
+            lockedByManual: true
+          }
+        : {
+            source: 'yok',
+            sourceLabel: '',
+            lockedByManual: false
+          }
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      [field]: id,
+      sablon_tercihleri: mergePersonnelSourceMeta(prev.sablon_tercihleri, nextMeta)
     }))
   }
 
@@ -71,15 +174,27 @@ export function SorumlularVeSurecTarihleriSection(props: YeniDosyaTabProps): Rea
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAutoAssignDefaults}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-600 dark:hover:text-white border border-blue-200 dark:border-blue-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-          title="Kurum ve birim varsayılan yetkili personellerini otomatik ata"
-        >
-          <Sparkles size={13} />
-          Kurum Varsayılan Yetkililerini Yükle
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleAssignFromCommission}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+            title="Komisyon kayıtlarında açıkça tanımlı görevlileri (manuel seçimleri ezmeden) aktar"
+          >
+            <Users size={13} />
+            Komisyondan Uygun Görevleri Aktar
+          </button>
+
+          <button
+            type="button"
+            onClick={handleAutoAssignDefaults}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-600 dark:hover:text-white border border-blue-200 dark:border-blue-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+            title="Kurum ve birim varsayılan yetkili personellerini (manuel seçimleri ezmeden) aktar"
+          >
+            <Sparkles size={13} />
+            Kurum Varsayılan Yetkililerini Yükle
+          </button>
+        </div>
       </div>
 
       {assignMessage && (
@@ -92,139 +207,201 @@ export function SorumlularVeSurecTarihleriSection(props: YeniDosyaTabProps): Rea
       <div className="flex items-start gap-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/50 p-4 rounded-xl text-xs text-blue-700 dark:text-blue-300">
         <Info className="w-5 h-5 shrink-0 text-blue-500 dark:text-blue-400 mt-0.5" />
         <div className="space-y-1">
-          <p className="font-bold">Yetkili Personel &amp; Tarih Bilgilendirmesi</p>
+          <p className="font-bold">Yetkili Personel, Kaynak İzleme &amp; Görev Ayrılığı</p>
           <p className="leading-relaxed opacity-90">
-            Doğrudan temin evraklarının alt bilgileri, onay ve imza alanlarında yer alacak
-            personelleri buradan belirleyebilir veya dilediğiniz personeli boş bırakabilirsiniz.
+            Her personel alanının hangi kaynaktan getirildiği rozetlerle gösterilir. Manuel
+            seçtiğiniz personeller sonraki otomatik aktarımlarda ezilmez.
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* HAZIRLAYAN PERSONEL */}
-        <PersonnelSelectField
-          label="Dosyayı Hazırlayan Personel"
-          selectedPersonelId={formData.hazirlayan_personel_id}
-          onSelect={(id) => handleSelectField('hazirlayan_personel_id', id)}
-          isOpen={showPersonelSearch === 'hazirlayan'}
-          onToggleOpen={() =>
-            setShowPersonelSearch?.(showPersonelSearch === 'hazirlayan' ? null : 'hazirlayan')
-          }
-          onClose={() => setShowPersonelSearch?.(null)}
-          searchQuery={personelSearchQuery}
-          onSearchChange={(q) => setPersonelSearchQuery?.(q)}
-          personeller={personeller}
-          filteredPersoneller={filteredPersoneller}
-          placeholder="Hazırlayan Seçin..."
-        />
-
-        {/* TALEP EDEN PERSONEL */}
-        <PersonnelSelectField
-          label="Talep Eden Personel"
-          selectedPersonelId={formData.talep_eden_personel_id}
-          onSelect={(id) => handleSelectField('talep_eden_personel_id', id)}
-          isOpen={showPersonelSearch === 'talep_eden'}
-          onToggleOpen={() =>
-            setShowPersonelSearch?.(showPersonelSearch === 'talep_eden' ? null : 'talep_eden')
-          }
-          onClose={() => setShowPersonelSearch?.(null)}
-          searchQuery={personelSearchQuery}
-          onSearchChange={(q) => setPersonelSearchQuery?.(q)}
-          personeller={personeller}
-          filteredPersoneller={filteredPersoneller}
-          placeholder="Talep Eden Seçin..."
-        />
-
-        {/* HARCAMA YETKİLİSİ (ONAYLAYAN) */}
-        <PersonnelSelectField
-          label="Harcama Yetkilisi (Onaylayan)"
-          selectedPersonelId={formData.onay_personel_id}
-          onSelect={(id) => handleSelectField('onay_personel_id', id)}
-          isOpen={showPersonelSearch === 'onay'}
-          onToggleOpen={() =>
-            setShowPersonelSearch?.(showPersonelSearch === 'onay' ? null : 'onay')
-          }
-          onClose={() => setShowPersonelSearch?.(null)}
-          searchQuery={personelSearchQuery}
-          onSearchChange={(q) => setPersonelSearchQuery?.(q)}
-          personeller={personeller}
-          filteredPersoneller={filteredPersoneller}
-          placeholder="Harcama Yetkilisi Seçin..."
-          badgeText="★ Onay Yetkilisi"
-          badgeClass="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
-          isHarcamaYetkilisiField
-        />
-
-        {/* GERÇEKLEŞTİRME GÖREVLİSİ (SUNAN) */}
-        <PersonnelSelectField
-          label="Gerçekleştirme Görevlisi (Sunan)"
-          selectedPersonelId={formData.sunan_personel_id}
-          onSelect={(id) => handleSelectField('sunan_personel_id', id)}
-          isOpen={showPersonelSearch === 'sunan'}
-          onToggleOpen={() =>
-            setShowPersonelSearch?.(showPersonelSearch === 'sunan' ? null : 'sunan')
-          }
-          onClose={() => setShowPersonelSearch?.(null)}
-          searchQuery={personelSearchQuery}
-          onSearchChange={(q) => setPersonelSearchQuery?.(q)}
-          personeller={personeller}
-          filteredPersoneller={filteredPersoneller}
-          placeholder="Gerçekleştirme Görevlisi Seçin..."
-          badgeText="★ Gerçekleştirme"
-          badgeClass="bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"
-        />
-
-        {/* İRTİBAT YETKİLİSİ */}
-        <PersonnelSelectField
-          label="İrtibat Yetkilisi"
-          selectedPersonelId={formData.irtibat_yetkilisi_id}
-          onSelect={(id) => handleSelectField('irtibat_yetkilisi_id', id)}
-          isOpen={showPersonelSearch === 'irtibat'}
-          onToggleOpen={() =>
-            setShowPersonelSearch?.(showPersonelSearch === 'irtibat' ? null : 'irtibat')
-          }
-          onClose={() => setShowPersonelSearch?.(null)}
-          searchQuery={personelSearchQuery}
-          onSearchChange={(q) => setPersonelSearchQuery?.(q)}
-          personeller={personeller}
-          filteredPersoneller={filteredPersoneller}
-          placeholder="İrtibat Yetkilisi Seçin..."
-        />
-
-        {/* SON TEKLİF VERME TARİHİ */}
-        <div>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">
-            Son Teklif Verme Tarih &amp; Saati
-          </label>
-          <input
-            type="datetime-local"
-            value={formatDateTimeLocal(formData.son_teklif_verme_tarihi)}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                son_teklif_verme_tarihi: e.target.value
-              })
+      {/* 1. DOSYA & İLETİŞİM SORUMLULARI */}
+      <div className="space-y-3">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          1. Dosya &amp; İletişim Sorumluları
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <PersonnelSelectField
+            label="Dosyayı Hazırlayan Personel"
+            selectedPersonelId={formData.hazirlayan_personel_id}
+            onSelect={(id) => handleSelectField('hazirlayan_personel_id', id)}
+            isOpen={showPersonelSearch === 'hazirlayan'}
+            onToggleOpen={() =>
+              setShowPersonelSearch?.(showPersonelSearch === 'hazirlayan' ? null : 'hazirlayan')
             }
-            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200 font-semibold"
+            onClose={() => setShowPersonelSearch?.(null)}
+            searchQuery={personelSearchQuery}
+            onSearchChange={(q) => setPersonelSearchQuery?.(q)}
+            personeller={personeller}
+            filteredPersoneller={filteredPersoneller}
+            placeholder="Hazırlayan Seçin..."
+            sourceLabel={sourceMeta.hazirlayan_personel_id?.sourceLabel}
+            isManualLocked={Boolean(sourceMeta.hazirlayan_personel_id?.lockedByManual)}
+          />
+
+          <PersonnelSelectField
+            label="Talep Eden Personel"
+            selectedPersonelId={formData.talep_eden_personel_id}
+            onSelect={(id) => handleSelectField('talep_eden_personel_id', id)}
+            isOpen={showPersonelSearch === 'talep_eden'}
+            onToggleOpen={() =>
+              setShowPersonelSearch?.(showPersonelSearch === 'talep_eden' ? null : 'talep_eden')
+            }
+            onClose={() => setShowPersonelSearch?.(null)}
+            searchQuery={personelSearchQuery}
+            onSearchChange={(q) => setPersonelSearchQuery?.(q)}
+            personeller={personeller}
+            filteredPersoneller={filteredPersoneller}
+            placeholder="Talep Eden Seçin..."
+            sourceLabel={sourceMeta.talep_eden_personel_id?.sourceLabel}
+            isManualLocked={Boolean(sourceMeta.talep_eden_personel_id?.lockedByManual)}
+          />
+
+          <PersonnelSelectField
+            label="İrtibat Yetkilisi"
+            selectedPersonelId={formData.irtibat_yetkilisi_id}
+            onSelect={(id) => handleSelectField('irtibat_yetkilisi_id', id)}
+            isOpen={showPersonelSearch === 'irtibat'}
+            onToggleOpen={() =>
+              setShowPersonelSearch?.(showPersonelSearch === 'irtibat' ? null : 'irtibat')
+            }
+            onClose={() => setShowPersonelSearch?.(null)}
+            searchQuery={personelSearchQuery}
+            onSearchChange={(q) => setPersonelSearchQuery?.(q)}
+            personeller={personeller}
+            filteredPersoneller={filteredPersoneller}
+            placeholder="İrtibat Yetkilisi Seçin..."
+            sourceLabel={sourceMeta.irtibat_yetkilisi_id?.sourceLabel}
+            isManualLocked={Boolean(sourceMeta.irtibat_yetkilisi_id?.lockedByManual)}
           />
         </div>
+      </div>
 
-        {/* TAHMİNİ TESLİM TARİHİ */}
-        <div>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">
-            Tahmini İşi Bitiş / Teslim Tarihi
-          </label>
-          <input
-            type="date"
-            value={formData.teslim_tarihi || ''}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                teslim_tarihi: e.target.value
-              })
+      {/* 2. MALİ & İDARİ YETKİLİLER */}
+      <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          2. Mali &amp; İdari Yetkililer
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <PersonnelSelectField
+            label="Harcama Yetkilisi (Onaylayan)"
+            selectedPersonelId={formData.onay_personel_id}
+            onSelect={(id) => handleSelectField('onay_personel_id', id)}
+            isOpen={showPersonelSearch === 'onay'}
+            onToggleOpen={() =>
+              setShowPersonelSearch?.(showPersonelSearch === 'onay' ? null : 'onay')
             }
-            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200 font-semibold"
+            onClose={() => setShowPersonelSearch?.(null)}
+            searchQuery={personelSearchQuery}
+            onSearchChange={(q) => setPersonelSearchQuery?.(q)}
+            personeller={personeller}
+            filteredPersoneller={filteredPersoneller}
+            placeholder="Harcama Yetkilisi Seçin..."
+            sourceLabel={sourceMeta.onay_personel_id?.sourceLabel}
+            isManualLocked={Boolean(sourceMeta.onay_personel_id?.lockedByManual)}
+            isHarcamaYetkilisiField
           />
+
+          <PersonnelSelectField
+            label="Gerçekleştirme Görevlisi (Sunan)"
+            selectedPersonelId={formData.sunan_personel_id}
+            onSelect={(id) => handleSelectField('sunan_personel_id', id)}
+            isOpen={showPersonelSearch === 'sunan'}
+            onToggleOpen={() =>
+              setShowPersonelSearch?.(showPersonelSearch === 'sunan' ? null : 'sunan')
+            }
+            onClose={() => setShowPersonelSearch?.(null)}
+            searchQuery={personelSearchQuery}
+            onSearchChange={(q) => setPersonelSearchQuery?.(q)}
+            personeller={personeller}
+            filteredPersoneller={filteredPersoneller}
+            placeholder="Gerçekleştirme Görevlisi Seçin..."
+            badgeText="★ Gerçekleştirme"
+            badgeClass="bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"
+            sourceLabel={sourceMeta.sunan_personel_id?.sourceLabel}
+            isManualLocked={Boolean(sourceMeta.sunan_personel_id?.lockedByManual)}
+          />
+        </div>
+      </div>
+
+      {/* 3. KOMİSYON BAĞLANTILARI & SÜREÇ TARİHLERİ */}
+      <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          3. Komisyon Bağlantıları &amp; Süreç Tarihleri
+        </h3>
+
+        {commissionCtx && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-xs space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-700 dark:text-slate-200">
+                  Piyasa Fiyat Araştırma Komisyonu
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300">
+                  {commissionCtx.piyasaSummary.count} Üye
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {commissionCtx.piyasaSummary.baskanName
+                  ? `Başkan: ${commissionCtx.piyasaSummary.baskanName}`
+                  : 'Başkan tanımlı değil'}
+                {!commissionCtx.hasDossierCommissionRows && ' (Kurumsal şablon)'}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-xs space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-700 dark:text-slate-200">
+                  Muayene ve Kabul Komisyonu
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">
+                  {commissionCtx.muayeneSummary.count} Üye
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {commissionCtx.muayeneSummary.baskanName
+                  ? `Başkan: ${commissionCtx.muayeneSummary.baskanName}`
+                  : 'Başkan tanımlı değil'}
+                {!commissionCtx.hasDossierCommissionRows && ' (Kurumsal şablon)'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">
+              Son Teklif Verme Tarih &amp; Saati
+            </label>
+            <input
+              type="datetime-local"
+              value={formatDateTimeLocal(formData.son_teklif_verme_tarihi)}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  son_teklif_verme_tarihi: e.target.value
+                })
+              }
+              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200 font-semibold"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">
+              Tahmini İşi Bitiş / Teslim Tarihi
+            </label>
+            <input
+              type="date"
+              value={formData.teslim_tarihi || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  teslim_tarihi: e.target.value
+                })
+              }
+              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200 font-semibold"
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -36,9 +36,9 @@ export function HarcamaPusulasi({
     });
   };
 
-  const formattedTutar = data.tutar ? `${formatCurrency(data.tutar)} ₺` : "-";
+  const formattedTutar = data.tutar ? `${formatCurrency(data.tutar)} TL` : "-";
   const formattedBirimFiyat = data.birimFiyat
-    ? `${formatCurrency(data.birimFiyat)} ₺`
+    ? `${formatCurrency(data.birimFiyat)} TL`
     : "-";
 
   // Tutar yazıya otomatik çevir (manuel override varsa onu kullan)
@@ -311,8 +311,8 @@ export function HarcamaPusulasi({
                         <th style={{ border: "1px solid #ccc", padding: "3px 5px", width: "40%", textAlign: "left" }}>Malzeme / Hizmet Adı</th>
                         <th style={{ border: "1px solid #ccc", padding: "3px 5px", width: "10%", textAlign: "center" }}>Miktar</th>
                         <th style={{ border: "1px solid #ccc", padding: "3px 5px", width: "8%", textAlign: "center" }}>Birim</th>
-                        <th style={{ border: "1px solid #ccc", padding: "3px 5px", width: "17%", textAlign: "right" }}>Birim Fiyat (₺)</th>
-                        <th style={{ border: "1px solid #ccc", padding: "3px 5px", width: "20%", textAlign: "right" }}>Tutar (₺)</th>
+                        <th style={{ border: "1px solid #ccc", padding: "3px 5px", width: "17%", textAlign: "right" }}>Birim Fiyat (TL)</th>
+                        <th style={{ border: "1px solid #ccc", padding: "3px 5px", width: "20%", textAlign: "right" }}>Tutar (TL)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -394,7 +394,7 @@ export function HarcamaPusulasi({
                     value={data.birimFiyat ? formatCurrency(data.birimFiyat) : ""}
                     placeholder="Birim Fiyat"
                   />{" "}
-                  ₺
+                  TL
                 </td>
               </tr>
             )}
@@ -445,7 +445,7 @@ export function HarcamaPusulasi({
                   })()}
                   placeholder="Tutar"
                 />{" "}
-                ₺
+                TL
               </td>
             </tr>
 

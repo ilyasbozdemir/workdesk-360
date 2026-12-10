@@ -13,7 +13,8 @@ import {
   X
 } from 'lucide-react'
 import { amountToWordsTL } from '../../utils/sayiyiYaziyaCevir'
-import { yaziyiSayiyaCevir, formatTL } from '../../utils/ihale/paraVeYuvarlamaUtils'
+import { yaziyiSayiyaCevir } from '../../utils/ihale/paraVeYuvarlamaUtils'
+import { formatTL } from '@renderer/utils/formatters'
 import { cn } from '../../utils/cn'
 
 interface SayiyiYaziyaCevirModalProps {

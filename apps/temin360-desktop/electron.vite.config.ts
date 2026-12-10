@@ -100,8 +100,10 @@ export default defineConfig(({ mode, command }) => {
           exclude: [
             '@temin360/document-templates',
             '@worksuite-360/document-engine',
-            '@temin360/contracts',
-            '@workdesk-360/workflow-engine'
+            '@workdesk-360/workflow-engine',
+            '@worksuite-360/core',
+            '@worksuite-360/export',
+            '@temin360/direct-procurement-core'
           ]
         }
       }
@@ -112,7 +114,12 @@ export default defineConfig(({ mode, command }) => {
         bytecode: isBytecode,
         sourcemap: false,
         externalizeDeps: {
-          exclude: ['@temin360/contracts', '@workdesk-360/workflow-engine']
+          exclude: [
+            '@workdesk-360/workflow-engine',
+            '@worksuite-360/core',
+            '@worksuite-360/export',
+            '@temin360/direct-procurement-core'
+          ]
         }
       }
     },
@@ -123,8 +130,17 @@ export default defineConfig(({ mode, command }) => {
           '@renderer': resolve('src/renderer/src'),
           '@workdesk-360/workflow-engine': resolve('../../packages/workflow-engine/src/index.ts'),
           '@worksuite-360/document-engine': resolve('../../packages/document-engine/src/index.ts'),
-          '@temin360/document-templates': resolve('../../packages/document-templates/src/index.ts')
+          '@temin360/document-templates': resolve('../../packages/document-templates/src/index.ts'),
+          '@worksuite-360/core': resolve('../../packages/core/src/index.ts'),
+          '@worksuite-360/export': resolve('../../packages/export/src/index.ts'),
+          '@temin360/direct-procurement-core/contracts': resolve('../../packages/direct-procurement-core/src/contracts/index.ts'),
+          '@temin360/direct-procurement-core/hooks': resolve('../../packages/direct-procurement-core/src/presentation/hooks/index.ts'),
+          '@temin360/direct-procurement-core/text': resolve('../../packages/direct-procurement-core/src/shared/text/index.ts'),
+          '@temin360/direct-procurement-core': resolve('../../packages/direct-procurement-core/src/index.ts')
         }
+      },
+      optimizeDeps: {
+        exclude: ['better-sqlite3', 'adm-zip']
       },
       build: {
         sourcemap: false

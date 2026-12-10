@@ -10,6 +10,7 @@ export interface DBBirim {
   harcama_yetkilisi_id?: number | null
   harcama_yetkilisi_unvan?: string
   gerceklestirme_gorevlisi_id?: number | null
+  ilgili_personel_id?: number | null
 }
 
 export interface DBRol {
