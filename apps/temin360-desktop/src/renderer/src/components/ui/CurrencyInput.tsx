@@ -1,131 +1,158 @@
-import React, { useEffect, useState } from "react";
-import { cn } from "../../utils/cn";
+import React, { useRef, useState } from 'react'
+import { cn } from '../../utils/cn'
+import { Input, type InputProps } from './Input'
+import { PriceCalculatorPopover } from './PriceCalculatorPopover'
+import {
+  formatTurkishNumber,
+  parseTurkishNumber,
+  sanitizeNumericDraft
+} from '../../utils/numericInput'
 
 export interface CurrencyInputProps
-  extends
-    Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> {
-  value: number | string | undefined | null;
-  onChange: (value: number) => void;
-  currencySymbol?: string;
-  fractionDigits?: number;
-  allowNegative?: boolean;
+  extends Omit<InputProps, 'value' | 'onChange' | 'type'> {
+  value: number | string | undefined | null
+  onChange: (value: number) => void
+  currencySymbol?: string
+  fractionDigits?: number
+  allowNegative?: boolean
+  showCalculator?: boolean
 }
 
 /**
  * Standardized Turkish Currency Input (tr-TR)
- * - Uses dot (.) as thousands separator and comma (,) as decimal separator
- * - Consistent with Teklif Giriş Tablosu & Karşılaştırma Matrisi (BidPriceInput)
- * - Automatically formats with 2 decimal fraction digits on blur
- * - Right-aligned with font-mono and standard ₺ symbol
+ * - Ortak Input temel bileşeninden türetilir
+ * - Türkçe sayı biçimi (binlik nokta, ondalık virgül) ve mükerrer ayırıcı koruması
+ * - İsteğe bağlı Fiyat Hesap Makinesi popover'ı (sonuç kullanıcı onayıyla aktarılır)
  */
 export const CurrencyInput: React.FC<CurrencyInputProps> = ({
   value,
   onChange,
-  currencySymbol = "₺",
+  currencySymbol = '₺',
   fractionDigits = 2,
   allowNegative = false,
+  showCalculator = true,
+  variant = 'mono',
+  inputSize = 'sm',
   className,
   disabled,
-  placeholder = "0,00",
+  readOnly,
+  placeholder = '0,00',
+  onFocus,
+  onBlur,
   ...rest
 }) => {
-  const [isFocused, setIsFocused] = useState(false);
-  const [tempValue, setTempValue] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [isFocused, setIsFocused] = useState(false)
+  const [tempValue, setTempValue] = useState('')
 
-  const numValue = typeof value === "number" ? value : Number(value) || 0;
+  const numValue =
+    typeof value === 'number'
+      ? Number.isFinite(value)
+        ? value
+        : 0
+      : parseTurkishNumber(value, fractionDigits)
 
-  useEffect(() => {
-    if (!isFocused) {
-      if (
-        numValue === 0 &&
-        (value === "" || value === undefined || value === null)
-      ) {
-        setTempValue("");
-      } else {
-        setTempValue(
-          numValue.toLocaleString("tr-TR", {
-            minimumFractionDigits: fractionDigits,
-            maximumFractionDigits: fractionDigits,
-          }),
-        );
-      }
-    }
-  }, [numValue, isFocused, fractionDigits, value]);
+  const isEmptyValue =
+    numValue === 0 && (value === '' || value === undefined || value === null)
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
-    setIsFocused(true);
-    if (numValue === 0) {
-      setTempValue("");
+    setIsFocused(true)
+    if (isEmptyValue || numValue === 0) {
+      setTempValue('')
     } else {
-      const hasFractions = numValue % 1 !== 0;
+      const hasFractions = numValue % 1 !== 0
       setTempValue(
         hasFractions
-          ? numValue.toFixed(fractionDigits).replace(".", ",")
-          : numValue.toString(),
-      );
+          ? numValue.toFixed(fractionDigits).replace('.', ',')
+          : numValue.toString()
+      )
     }
     setTimeout(() => {
-      e.target.select();
-    }, 10);
-    rest.onFocus?.(e);
-  };
+      e.target.select()
+    }, 10)
+    onFocus?.(e)
+  }
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-    setIsFocused(false);
-    const raw = tempValue.trim();
+    setIsFocused(false)
+    const raw = tempValue.trim()
     if (!raw) {
-      onChange(0);
+      onChange(0)
     } else {
-      // 1.250,50 -> 1250.50
-      const cleanValue = raw.replace(/\./g, "").replace(",", ".");
-      const parsed = parseFloat(cleanValue);
-      onChange(isNaN(parsed) ? 0 : Number(parsed.toFixed(fractionDigits)));
+      onChange(parseTurkishNumber(raw, fractionDigits))
     }
-    rest.onBlur?.(e);
-  };
+    onBlur?.(e)
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    const regex = allowNegative ? /^-?[0-9.,]*$/ : /^[0-9.,]*$/;
-    if (regex.test(val) || val === "") {
-      setTempValue(val);
-    }
-  };
+    const sanitized = sanitizeNumericDraft(e.target.value, {
+      allowNegative,
+      maxFractionDigits: Math.max(fractionDigits, 2)
+    })
+    setTempValue(sanitized)
+  }
 
   const displayValue = isFocused
     ? tempValue
-    : numValue === 0 && (value === "" || value === undefined || value === null)
-    ? ""
-    : numValue.toLocaleString("tr-TR", {
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
-    });
+    : isEmptyValue
+      ? ''
+      : formatTurkishNumber(numValue, fractionDigits)
+
+  const canShowCalculator = Boolean(showCalculator && !disabled && !readOnly)
 
   return (
     <div className="relative flex items-center w-full">
-      <input
+      {canShowCalculator && (
+        <div className="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 flex items-center">
+          <PriceCalculatorPopover
+            initialValue={numValue}
+            fractionDigits={fractionDigits}
+            currencySymbol={currencySymbol}
+            disabled={disabled}
+            onApply={(calculated) => {
+              onChange(calculated)
+              if (isFocused) {
+                setTempValue(
+                  calculated === 0
+                    ? ''
+                    : calculated.toFixed(fractionDigits).replace('.', ',')
+                )
+              }
+            }}
+            onCloseFocusReturn={() => inputRef.current?.focus()}
+          />
+        </div>
+      )}
+
+      <Input
+        ref={inputRef}
         type="text"
         inputMode="decimal"
+        variant={variant}
+        inputSize={inputSize}
         value={displayValue}
         placeholder={placeholder}
         disabled={disabled}
+        readOnly={readOnly}
         onFocus={handleFocus}
         onBlur={handleBlur}
         onChange={handleChange}
         className={cn(
-          "w-full text-right font-mono text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all",
-          currencySymbol ? "pr-7" : "",
-          className,
+          'text-right',
+          canShowCalculator ? 'pl-7' : '',
+          currencySymbol ? 'pr-7' : '',
+          className
         )}
         {...rest}
       />
+
       {currencySymbol && (
         <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none select-none font-sans">
           {currencySymbol}
         </span>
       )}
     </div>
-  );
-};
+  )
+}
 
-export default CurrencyInput;
+export default CurrencyInput
