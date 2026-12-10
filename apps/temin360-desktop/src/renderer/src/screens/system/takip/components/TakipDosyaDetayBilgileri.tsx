@@ -46,7 +46,7 @@ interface TakipDosyaDetayBilgileriProps {
   activeDosya: any
   komisyonlar: any[]
   onEditClick: () => void
-  mode?: 'full' | 'kunye' | 'komisyon' | 'params_only'
+  mode?: 'full' | 'kunye' | 'komisyon' | 'params_only' | 'ozet'
 }
 
 export function TakipDosyaDetayBilgileri({
@@ -66,7 +66,7 @@ export function TakipDosyaDetayBilgileri({
 
   const isSozlesmeli = Boolean(d.sozlesme_yapilacak_mi)
   const isKismiTeklif = Boolean(d.kismi_teklif_verilecek_mi)
-  const showDates = mode !== 'komisyon' && mode !== 'params_only'
+  const showDates = mode !== 'komisyon' && mode !== 'params_only' && mode !== 'ozet'
   const showParamsAndBudget = mode !== 'komisyon'
   const showCommissionSections = mode !== 'params_only'
 
@@ -242,7 +242,7 @@ export function TakipDosyaDetayBilgileri({
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
               <Scale size={14} className="text-blue-500" />
               <span>
-                {mode === 'params_only'
+                {mode === 'params_only' || mode === 'ozet'
                   ? 'Temel Alım ve Şartname Parametreleri'
                   : '1. Temel Alım ve Şartname Parametreleri'}
               </span>
@@ -483,7 +483,7 @@ export function TakipDosyaDetayBilgileri({
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
               <CreditCard size={14} className="text-emerald-500" />
               <span>
-                {mode === 'params_only'
+                {mode === 'params_only' || mode === 'ozet'
                   ? 'Bütçe ve Muhasebe Tertibi (5018 Analitik Kodlar)'
                   : '3. Bütçe ve Muhasebe Tertibi (5018 Analitik Kodlar)'}
               </span>
@@ -493,7 +493,7 @@ export function TakipDosyaDetayBilgileri({
 
           <div
             className={`grid grid-cols-2 sm:grid-cols-3 ${
-              mode === 'params_only' ? 'lg:grid-cols-3' : 'lg:grid-cols-6'
+              mode === 'params_only' || mode === 'ozet' ? 'lg:grid-cols-3' : 'lg:grid-cols-6'
             } gap-2.5`}
           >
             <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">

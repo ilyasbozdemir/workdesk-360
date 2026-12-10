@@ -2,12 +2,12 @@
 import React, { useState } from "react";
 import {
   BookOpen,
+  ChevronDown,
   Columns3,
   FileText,
   Files,
   LayoutDashboard,
   Package,
-  Users,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { APP_ROUTES } from "../../../constants/routeConstants";
@@ -291,8 +291,15 @@ export function TakipScreen(): React.JSX.Element {
         setViewMode(custom.detail.mode);
       }
       if (custom.detail?.tab) {
-        const nextTab = custom.detail.tab === "kunye" ? "ozet" : custom.detail.tab;
-        setActiveTab(nextTab);
+        const incoming = custom.detail.tab;
+        if (incoming === "mevzuat") {
+          setActiveTab("ozet");
+          setShowMevzuatGuide(true);
+        } else if (incoming === "kunye" || incoming === "komisyon") {
+          setActiveTab("ozet");
+        } else {
+          setActiveTab(incoming);
+        }
       } else if (custom.detail?.mode === "detay") {
         setActiveTab("ozet");
       }
@@ -383,17 +390,14 @@ export function TakipScreen(): React.JSX.Element {
 
   // Tabbed Görünüm (Dosya Detayı alt sekmeleri)
   const [activeTab, setActiveTab] = useState<
-    "ozet" | "kalemler" | "komisyon" | "mevzuat" | "evraklar"
+    "ozet" | "kalemler" | "evraklar"
   >("ozet");
-
-  const uniqueCommissionCount = React.useMemo(() => {
-    return groupUniqueCommissioners(komisyonlar).uniqueCount;
-  }, [komisyonlar]);
+  const [showMevzuatGuide, setShowMevzuatGuide] = useState(false);
 
   const tabs = [
     {
       id: "ozet",
-      label: "Genel Bakış & Tarihler",
+      label: "Genel Bakış & Künye",
       icon: LayoutDashboard,
       badge: null,
     },
@@ -408,18 +412,6 @@ export function TakipScreen(): React.JSX.Element {
       label: "Malzeme & Firmalar",
       icon: Package,
       badge: kalemler.length > 0 ? kalemler.length : null,
-    },
-    {
-      id: "komisyon",
-      label: "Yetkili & Komisyon Detayları",
-      icon: Users,
-      badge: uniqueCommissionCount > 0 ? uniqueCommissionCount : null,
-    },
-    {
-      id: "mevzuat",
-      label: "İş Akışı & Yönerge",
-      icon: BookOpen,
-      badge: null,
     },
   ];
 
@@ -655,7 +647,7 @@ export function TakipScreen(): React.JSX.Element {
                           activeDosya={activeDosya}
                           komisyonlar={komisyonlar}
                           onEditClick={handleEditDosya}
-                          mode="params_only"
+                          mode="ozet"
                         />
                       </div>
 
@@ -691,6 +683,53 @@ export function TakipScreen(): React.JSX.Element {
                         />
                       </div>
                     </div>
+
+                    {/* AÇILIR-KAPANIR MEVZUAT YÖNERGESİ & AŞAMA REHBERİ */}
+                    <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setShowMevzuatGuide((prev) => !prev)}
+                        className="w-full flex items-center justify-between gap-3 px-6 py-4 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <BookOpen className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                                İş Akışı & Mevzuat Yönergesi
+                              </span>
+                              <span className="text-[10px] px-2 py-0.5 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40 rounded-full font-bold uppercase tracking-wider">
+                                Tebliğ 40666 · RG 32245
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              4734 Md. 22 doğrudan temin aşamaları, resmî tebliğ bağlantısı ve süreç açıklamaları
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          <span>{showMevzuatGuide ? "Gizle" : "Rehberi Göster"}</span>
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${
+                              showMevzuatGuide ? "rotate-180" : ""
+                            }`}
+                          />
+                        </div>
+                      </button>
+
+                      {showMevzuatGuide && (
+                        <div className="px-6 pb-6 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-6 animate-in fade-in duration-200">
+                          <TakipIsAkisiYonergesi />
+                          <TakipAsamaAciklamalari
+                            stages={stages}
+                            currentAsamaSira={currentAsamaSira}
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -707,30 +746,6 @@ export function TakipScreen(): React.JSX.Element {
                     <TakipKalemlerVeFirmalarGrid
                       kalemler={kalemler}
                       firmalar={firmalar}
-                    />
-                  </div>
-                )}
-
-                {/* SEKME 4: YETKİLİ & KOMİSYON DETAYLARI */}
-                {activeTab === "komisyon" && (
-                  <div className="space-y-6">
-                    <TakipDosyaDetayBilgileri
-                      activeDosya={activeDosya}
-                      komisyonlar={komisyonlar}
-                      onEditClick={handleEditDosya}
-                      mode="komisyon"
-                    />
-                  </div>
-                )}
-
-                {/* SEKME 4: İŞ AKIŞI & MEVZUAT YÖNERGESİ */}
-                {activeTab === "mevzuat" && (
-                  <div className="space-y-6">
-                    <TakipIsAkisiYonergesi />
-
-                    <TakipAsamaAciklamalari
-                      stages={stages}
-                      currentAsamaSira={currentAsamaSira}
                     />
                   </div>
                 )}
