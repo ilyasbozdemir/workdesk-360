@@ -291,9 +291,10 @@ export function TakipScreen(): React.JSX.Element {
         setViewMode(custom.detail.mode);
       }
       if (custom.detail?.tab) {
-        setActiveTab(custom.detail.tab);
+        const nextTab = custom.detail.tab === "kunye" ? "ozet" : custom.detail.tab;
+        setActiveTab(nextTab);
       } else if (custom.detail?.mode === "detay") {
-        setActiveTab("kunye");
+        setActiveTab("ozet");
       }
     };
     window.addEventListener("takip:view-mode-changed", handleViewModeChanged);
@@ -382,7 +383,7 @@ export function TakipScreen(): React.JSX.Element {
 
   // Tabbed Görünüm (Dosya Detayı alt sekmeleri)
   const [activeTab, setActiveTab] = useState<
-    "ozet" | "kunye" | "kalemler" | "komisyon" | "mevzuat" | "evraklar"
+    "ozet" | "kalemler" | "komisyon" | "mevzuat" | "evraklar"
   >("ozet");
 
   const uniqueCommissionCount = React.useMemo(() => {
@@ -394,12 +395,6 @@ export function TakipScreen(): React.JSX.Element {
       id: "ozet",
       label: "Genel Bakış & Tarihler",
       icon: LayoutDashboard,
-      badge: null,
-    },
-    {
-      id: "kunye",
-      label: "Dosya Detayı & Parametreler",
-      icon: FileText,
       badge: null,
     },
     {
@@ -444,7 +439,7 @@ export function TakipScreen(): React.JSX.Element {
           activeView={viewMode}
           setActiveView={setViewMode}
           onOpenAI={() => handleOpenAI()}
-          onGoToDetayTab={() => setActiveTab("kunye")}
+          onGoToDetayTab={() => setActiveTab("ozet")}
           onOpenWizard={() => {
             navigate({
               to: APP_ROUTES.YENI_DOSYA,
@@ -655,6 +650,13 @@ export function TakipScreen(): React.JSX.Element {
                           stageRoutes={STAGE_ROUTES}
                           stageShortLabels={STAGE_SHORT_LABELS}
                         />
+
+                        <TakipDosyaDetayBilgileri
+                          activeDosya={activeDosya}
+                          komisyonlar={komisyonlar}
+                          onEditClick={handleEditDosya}
+                          mode="params_only"
+                        />
                       </div>
 
                       <div className="lg:col-span-4 space-y-6">
@@ -689,18 +691,6 @@ export function TakipScreen(): React.JSX.Element {
                         />
                       </div>
                     </div>
-                  </div>
-                )}
-
-                {/* SEKME 2: DOSYA KÜNYESİ & DETAY PARAMETRELERİ (BİRLEŞİK KÜNYE GÖRÜNÜMÜ) */}
-                {activeTab === "kunye" && (
-                  <div className="space-y-6">
-                    <TakipDosyaDetayBilgileri
-                      activeDosya={activeDosya}
-                      komisyonlar={komisyonlar}
-                      onEditClick={handleEditDosya}
-                      mode="kunye"
-                    />
                   </div>
                 )}
 
@@ -815,7 +805,7 @@ export function TakipScreen(): React.JSX.Element {
           handleCloseDetailModal();
           setActiveDosyaId(d.id);
           setViewMode("detay");
-          setActiveTab("kunye");
+          setActiveTab("ozet");
         }}
         handleOpenInNewWindow={handleOpenInNewWindowCustom}
         handleOpenMaliyetAyarlari={handleOpenMaliyetAyarlari}
