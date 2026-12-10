@@ -21,6 +21,8 @@ export function DogrudanTeminOnayBelgesi({
     vmakamina,
     butceTertibiList,
     eklerList,
+    gorevlendirilenPersoneller,
+    muayenePersoneller,
     rows,
     onayTarihi,
     hazirlayanAdi,
@@ -256,20 +258,136 @@ export function DogrudanTeminOnayBelgesi({
                 colSpan={2}
                 style={{
                   border: "1px solid #000",
-                  height: "140px",
+                  padding: 0,
                   verticalAlign: "top",
-                  padding: "6px 8px",
-                  fontSize: "9.5pt",
-                  textAlign: "justify",
                 }}
               >
-                <EditableField
-                  name="isinAciklamasi"
-                  value={data.isinAciklamasi ||
-                    "Yukarıda belirtilen ihtiyacın 4734 sayılı Kamu İhale Kanununun 22/d maddesi uyarınca doğrudan temin usulüyle karşılanması ve piyasa fiyat araştırması yapılarak alımın gerçekleştirilmesi hususunda onaylarınızı arz ederim."}
-                  placeholder="Açıklama giriniz..."
-                  multiline
-                />
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    tableLayout: "fixed",
+                  }}
+                >
+                  <tbody>
+                    <tr>
+                      <td
+                        style={{
+                          width: "50%",
+                          borderRight: "1px solid #000",
+                          height: "140px",
+                          verticalAlign: "top",
+                          padding: "6px 8px",
+                          fontSize: "9pt",
+                          textAlign: "left",
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontWeight: "bold",
+                            marginBottom: "4px",
+                            textDecoration: "underline",
+                          }}
+                        >
+                          Görevlendirilen Personel &amp; Komisyonlar
+                        </div>
+
+                        <p style={{ margin: "0 0 4px 0", textAlign: "justify" }}>
+                          Bu işin piyasa fiyat araştırmasında aşağıda isim ve
+                          unvanları yazılı personel(ler) görevlendirilmiştir:
+                        </p>
+                        {gorevlendirilenPersoneller.length > 0 ? (
+                          <ul
+                            style={{
+                              margin: "0 0 8px 0",
+                              paddingLeft: "16px",
+                              listStyleType: "disc",
+                            }}
+                          >
+                            {gorevlendirilenPersoneller.map((p, idx) => (
+                              <li key={`piyasa-${p.adSoyad}-${idx}`} style={{ marginBottom: "2px" }}>
+                                <strong>{p.adSoyad}</strong>
+                                {p.unvan ? ` - ${p.unvan}` : ""}
+                                {p.gorev ? ` (${p.gorev})` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div style={{ marginBottom: "8px" }}>
+                            <EditableField
+                              name="gorevlendirmeMetni"
+                              value={(data as any).gorevlendirmeMetni || ""}
+                              placeholder="Piyasa fiyat araştırması görevlisi atanmamış..."
+                              multiline
+                            />
+                          </div>
+                        )}
+
+                        <p style={{ margin: "0 0 4px 0", textAlign: "justify" }}>
+                          Bu işin Muayene ve Kabul Komisyonu aşağıda isimleri
+                          yazılı personelden oluşturulmuştur:
+                        </p>
+                        {muayenePersoneller.length > 0 ? (
+                          <ul
+                            style={{
+                              margin: 0,
+                              paddingLeft: "16px",
+                              listStyleType: "disc",
+                            }}
+                          >
+                            {muayenePersoneller.map((p, idx) => (
+                              <li key={`muayene-${p.adSoyad}-${idx}`} style={{ marginBottom: "2px" }}>
+                                <strong>{p.adSoyad}</strong>
+                                {p.unvan ? ` - ${p.unvan}` : ""}
+                                {p.gorev ? ` (${p.gorev})` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <EditableField
+                            name="muayeneKomisyonMetni"
+                            value={(data as any).muayeneKomisyonMetni || ""}
+                            placeholder="Muayene ve Kabul Komisyonu atanmamış..."
+                            multiline
+                          />
+                        )}
+                      </td>
+                      <td
+                        style={{
+                          width: "50%",
+                          height: "140px",
+                          verticalAlign: "top",
+                          padding: "6px 8px",
+                          fontSize: "9.5pt",
+                          textAlign: "justify",
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontWeight: "bold",
+                            fontSize: "9pt",
+                            marginBottom: "4px",
+                            textDecoration: "underline",
+                          }}
+                        >
+                          İşin Niteliği ve Özel Şartlar
+                        </div>
+                        <EditableField
+                          name="isinAciklamasi"
+                          value={
+                            data.isinAciklamasi ||
+                            (data as any).notlar ||
+                            "Yukarıda belirtilen ihtiyacın 4734 sayılı Kamu İhale Kanununun 22/d maddesi uyarınca doğrudan temin usulüyle karşılanması ve piyasa fiyat araştırması yapılarak alımın gerçekleştirilmesi hususunda onaylarınızı arz ederim."
+                          }
+                          placeholder="İşin kapsamı, teslim süresi veya özel notları giriniz..."
+                          multiline
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </td>
             </tr>
 

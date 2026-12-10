@@ -110,6 +110,16 @@ export const dataMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Başkan Ünvanı",
   },
+  komisyon: {
+    tablo: "DATA_TeminKomisyon",
+    sutun: "*",
+    iliskili_id: "temin_dosya_id",
+    altEslestirme: {
+      adSoyad: "ad_soyad",
+      unvan: "unvan",
+      gorevi: "gorev",
+    },
+  },
 };
 
 export const DogrudanTeminOnayBelgesiMapping = dataMapping;
@@ -183,6 +193,16 @@ export const DogrudanTeminSonucOnayBelgesiMapping: ProcessMapping = {
     tablo: "DATA_TeminDosyasi",
     sutun: "onaylayan_personel_unvan",
     aciklama: "Başkan Ünvanı",
+  },
+  komisyon: {
+    tablo: "DATA_TeminKomisyon",
+    sutun: "*",
+    iliskili_id: "temin_dosya_id",
+    altEslestirme: {
+      adSoyad: "ad_soyad",
+      unvan: "unvan",
+      gorevi: "gorev",
+    },
   },
 };
 
