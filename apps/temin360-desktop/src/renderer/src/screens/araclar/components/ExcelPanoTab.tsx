@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
-import { ayrıştırPanoTablosu, formatTL } from '../../../utils/ihale'
+import { ayrıştırPanoTablosu } from '../../../utils/ihale'
+import { formatTL } from '@renderer/utils/formatters'
 
 export function ExcelPanoTab(): React.JSX.Element {
   const [panoMetin, setPanoMetin] = useState<string>(

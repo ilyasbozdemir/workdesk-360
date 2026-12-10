@@ -59,6 +59,16 @@ export const dataMapping: ProcessMapping = {
     sutun: "butce_tertibi",
     aciklama: "Bütçe Tertibi",
   },
+  fiyatFarkiSartlari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Verilecekse Şartları",
+  },
+  fiyatFarkiDayanagi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Dayanağı",
+  },
   teminSekli: {
     tablo: "DATA_TeminDosyasi",
     sutun: "ihale_sekli",
@@ -99,6 +109,16 @@ export const dataMapping: ProcessMapping = {
     tablo: "DATA_TeminDosyasi",
     sutun: "onaylayan_personel_unvan",
     aciklama: "Başkan Ünvanı",
+  },
+  komisyon: {
+    tablo: "DATA_TeminKomisyon",
+    sutun: "*",
+    iliskili_id: "temin_dosya_id",
+    altEslestirme: {
+      adSoyad: "ad_soyad",
+      unvan: "unvan",
+      gorevi: "gorev",
+    },
   },
 };
 
@@ -174,6 +194,16 @@ export const DogrudanTeminSonucOnayBelgesiMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Başkan Ünvanı",
   },
+  komisyon: {
+    tablo: "DATA_TeminKomisyon",
+    sutun: "*",
+    iliskili_id: "temin_dosya_id",
+    altEslestirme: {
+      adSoyad: "ad_soyad",
+      unvan: "unvan",
+      gorevi: "gorev",
+    },
+  },
 };
 
 export const IdareOnayBelgesiMapping: ProcessMapping = {
@@ -219,6 +249,16 @@ export const IdareOnayBelgesiMapping: ProcessMapping = {
     tablo: "DATA_TeminDosyasi",
     sutun: "butce_tertibi",
     aciklama: "Bütçe Tertibi",
+  },
+  fiyatFarkiSartlari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Verilecekse Şartları",
+  },
+  fiyatFarkiDayanagi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Dayanağı",
   },
   teminSekli: {
     tablo: "DATA_TeminDosyasi",

@@ -11,7 +11,7 @@
  */
 
 import { getEsikDegerler } from './parametreDeposu'
-import { formatTL } from './paraVeYuvarlamaUtils'
+import { formatTL } from '../formatters'
 
 export type AlimTuru = 'MAL' | 'HIZMET' | 'YAPIM' | 'DANISMANLIK' | 'KIRA_GELIR' | 'SATIS_GELIR'
 export type IdareTipi =

@@ -34,7 +34,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { TeminDosyasi } from "../../dosyalar/dosyalar.hooks";
 import { useDosyalarHooks } from "../../dosyalar/dosyalar.hooks";
 import { groupUniqueCommissioners } from "../../../utils/commissionGrouping";
-import { dialogs } from "../../../components/ui/AlertDialogProvider";
+import { dialogs } from "../../../components/ui/alertDialogContext";
 import { logActivity } from "../../../utils/logger";
 import { AITextGeneratorModal } from "../../../components/ui/AITextGeneratorModal";
 import { EkapIknModal } from "../../dosyalar/components/EkapIknModal";

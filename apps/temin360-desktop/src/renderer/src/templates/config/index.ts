@@ -7,6 +7,7 @@
 
 import { templateManager, TemplateConfig } from '../utils/TemplateManager'
 import { GLOBAL_THEME } from './theme.config'
+import { STEP_LABELS } from '@renderer/constants/stepLabels'
 import { IhtiyacListesiSchema } from '../schemas/ihtiyac-listesi.schema'
 import { registerLegacyMappings } from '../utils/legacy-migration'
 import { z } from 'zod'
@@ -23,7 +24,7 @@ import { z } from 'zod'
 const IhtiyacListesiConfig: TemplateConfig = {
   id: 'ihtiyac-listesi',
   name: 'İhtiyaç Listesi',
-  category: 'İhtiyaç Listesi & Maliyet & Onay',
+  category: STEP_LABELS.STEP_1,
   version: '2.0',
   schema: IhtiyacListesiSchema,
   htmlPath: 'templates/html/ihtiyac-listesi.html',
@@ -49,7 +50,7 @@ const IhtiyacListesiConfig: TemplateConfig = {
 const LuzumMuzekkeresiConfig: TemplateConfig = {
   id: 'luzum-muzekkeresi',
   name: 'Lüzum Müzekkeresi',
-  category: 'İhtiyaç Listesi & Maliyet & Onay',
+  category: STEP_LABELS.STEP_1,
   version: '1.5',
   schema: z.record(z.string(), z.any()), // TODO: Özel schema yazılacak
   htmlPath: 'templates/html/luzum-muzekkeresi.html',
