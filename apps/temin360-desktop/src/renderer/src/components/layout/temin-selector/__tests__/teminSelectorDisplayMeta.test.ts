@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatCompactRailCost,
   getDosya2886SelectorDisplayMeta,
   getDosyaSelectorDisplayMeta
 } from '../teminSelector.utils'
@@ -15,9 +16,13 @@ describe('Sidebar Temin Selector Display Meta (#110 / #111)', () => {
 
     expect(meta.dosyaNo).toBe('DT-2026/55')
     expect(meta.shortNo).toBe('#55')
+    expect(meta.compactNo).toBe('2026/55')
     expect(meta.yil).toBe('2026')
     expect(meta.compactLabel).toBe('2026 · #55')
     expect(meta.fullLabel).toBe('DT-2026/55')
+    expect(formatCompactRailCost(8333)).toBe('8.333₺')
+    expect(formatCompactRailCost(281991)).toBe('282B₺')
+    expect(formatCompactRailCost(0)).toBeNull()
   })
 
   it('eksik dosya numarası veya yıl durumunda boş ya da yanıltıcı değer üretmez', () => {

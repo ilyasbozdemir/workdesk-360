@@ -8,6 +8,7 @@ import { APP_ROUTES } from '../../../../constants/routeConstants'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { TUR_COLOR, TUR_LABEL } from '../teminSelector.constants'
 import {
+  formatCompactRailCost,
   getDosya2886SelectorDisplayMeta,
   getDosyaSelectorDisplayMeta,
   getMevzuatBadgeInfo
@@ -116,9 +117,16 @@ export function SidebarTeminPopover(): React.JSX.Element {
   const activeDisplayMeta = is2886
     ? getDosya2886SelectorDisplayMeta(active2886Dosya)
     : getDosyaSelectorDisplayMeta(selectedDosya)
+  const activeCostCompact = is2886
+    ? formatCompactRailCost(
+        active2886Dosya?.muhammenBedel?.takdirEdilenMuhammenBedel ||
+          active2886Dosya?.muhammenBedel?.hesaplananBedel
+      )
+    : formatCompactRailCost(selectedDosya?.yaklasik_maliyet)
+  const railPrimaryText = activeDisplayMeta.compactNo || activeDisplayMeta.yil
 
   const triggerTitle = selectedDosya
-    ? `Aktif Dosya: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${selectedDosya.konu} (Değiştirmek için tıklayın veya üzerine gelin)`
+    ? `Aktif Dosya: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${selectedDosya.konu}${selectedDosya.yaklasik_maliyet ? ` · Yaklaşık Maliyet: ${formatMoney(selectedDosya.yaklasik_maliyet)} ₺` : ''} (Değiştirmek için tıklayın veya üzerine gelin)`
     : is2886 && active2886Dosya
       ? `Aktif 2886 Dosyası: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${active2886Dosya.ihaleAdi} (Değiştirmek için tıklayın veya üzerine gelin)`
       : 'Doğrudan Temin Dosyası Seçin (KİK Md. 22)'
@@ -147,8 +155,8 @@ export function SidebarTeminPopover(): React.JSX.Element {
         }}
         className={cn(
           'shrink-0 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all duration-200 border cursor-pointer relative overflow-hidden',
-          hasActiveFile && (activeDisplayMeta.yil || activeDisplayMeta.shortNo)
-            ? 'w-full max-w-[46px] 2xl:max-w-[52px] px-1 py-1.5'
+          hasActiveFile && (railPrimaryText || activeCostCompact)
+            ? 'w-full max-w-[48px] 2xl:max-w-[54px] px-1 py-1.5'
             : 'w-8 h-8 2xl:w-9 2xl:h-9',
           isOpen
             ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/25 scale-105'
@@ -162,19 +170,19 @@ export function SidebarTeminPopover(): React.JSX.Element {
         ) : (
           <FileText className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0" />
         )}
-        {hasActiveFile && (activeDisplayMeta.yil || activeDisplayMeta.shortNo) && (
+        {hasActiveFile && (railPrimaryText || activeCostCompact) && (
           <span
             data-testid="rail-temin-meta"
             className="w-full flex flex-col items-center leading-none min-w-0"
           >
-            {activeDisplayMeta.yil && (
-              <span className="text-[8px] font-semibold opacity-80 leading-tight truncate max-w-full">
-                {activeDisplayMeta.yil}
+            {railPrimaryText && (
+              <span className="text-[9px] font-mono font-extrabold leading-tight truncate max-w-full">
+                {railPrimaryText}
               </span>
             )}
-            {activeDisplayMeta.shortNo && (
-              <span className="text-[9px] font-mono font-extrabold leading-tight truncate max-w-full">
-                {activeDisplayMeta.shortNo}
+            {activeCostCompact && (
+              <span className="text-[8px] font-mono font-semibold opacity-85 leading-tight truncate max-w-full">
+                {activeCostCompact}
               </span>
             )}
           </span>

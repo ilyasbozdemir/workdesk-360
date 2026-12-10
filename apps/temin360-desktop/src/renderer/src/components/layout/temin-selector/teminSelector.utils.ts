@@ -178,9 +178,22 @@ export const get2886IslemTuruBadge = (turu: string): BadgeInfo => {
 export interface SelectorDosyaDisplayMeta {
   dosyaNo: string | null
   shortNo: string | null
+  compactNo: string | null
   yil: string | null
   compactLabel: string | null
   fullLabel: string | null
+}
+
+export function formatCompactRailCost(amount?: number | null): string | null {
+  const num = Number(amount ?? 0)
+  if (!Number.isFinite(num) || num <= 0) return null
+  if (num >= 1_000_000) {
+    return `${(num / 1_000_000).toFixed(1).replace('.', ',')}M₺`
+  }
+  if (num >= 10_000) {
+    return `${Math.round(num / 1000)}B₺`
+  }
+  return `${Math.round(num).toLocaleString('tr-TR')}₺`
 }
 
 function extractValidYear(raw: unknown): string | null {
@@ -204,7 +217,14 @@ export function getDosyaSelectorDisplayMeta(
   dosya?: Partial<DosyaListItem> | null
 ): SelectorDosyaDisplayMeta {
   if (!dosya) {
-    return { dosyaNo: null, shortNo: null, yil: null, compactLabel: null, fullLabel: null }
+    return {
+      dosyaNo: null,
+      shortNo: null,
+      compactNo: null,
+      yil: null,
+      compactLabel: null,
+      fullLabel: null
+    }
   }
 
   const yil =
@@ -218,6 +238,7 @@ export function getDosyaSelectorDisplayMeta(
   )
   let dosyaNo: string | null = null
   let shortNo: string | null = null
+  let compactNo: string | null = null
 
   if (hasRawNo) {
     const formatted = formatDosyaNo(dosya)
@@ -225,6 +246,7 @@ export function getDosyaSelectorDisplayMeta(
       dosyaNo = formatted
       const slashIdx = formatted.lastIndexOf('/')
       shortNo = slashIdx >= 0 ? `#${formatted.slice(slashIdx + 1)}` : formatted
+      compactNo = formatted.replace(/^[A-ZÇĞİÖŞÜ]+-/i, '')
     }
   }
 
@@ -237,14 +259,21 @@ export function getDosyaSelectorDisplayMeta(
         : `${dosyaNo} (${yil})`
       : dosyaNo || yil || null
 
-  return { dosyaNo, shortNo, yil, compactLabel, fullLabel }
+  return { dosyaNo, shortNo, compactNo, yil, compactLabel, fullLabel }
 }
 
 export function getDosya2886SelectorDisplayMeta(
   dosya?: Partial<Dosya2886Item> | null
 ): SelectorDosyaDisplayMeta {
   if (!dosya) {
-    return { dosyaNo: null, shortNo: null, yil: null, compactLabel: null, fullLabel: null }
+    return {
+      dosyaNo: null,
+      shortNo: null,
+      compactNo: null,
+      yil: null,
+      compactLabel: null,
+      fullLabel: null
+    }
   }
 
   const dosyaNo = dosya.ihaleKayitNo ? String(dosya.ihaleKayitNo).trim() || null : null
@@ -255,6 +284,7 @@ export function getDosya2886SelectorDisplayMeta(
       ? `#${dosyaNo.slice(slashIdx + 1)}`
       : dosyaNo
     : null
+  const compactNo = dosyaNo ? dosyaNo.replace(/^[A-ZÇĞİÖŞÜ]+-/i, '') : yil
 
   const compactLabel =
     shortNo && yil ? `${yil} · ${shortNo}` : shortNo || yil || null
@@ -265,5 +295,5 @@ export function getDosya2886SelectorDisplayMeta(
         : `${dosyaNo} (${yil})`
       : dosyaNo || yil || null
 
-  return { dosyaNo, shortNo, yil, compactLabel, fullLabel }
+  return { dosyaNo, shortNo, compactNo, yil, compactLabel, fullLabel }
 }
