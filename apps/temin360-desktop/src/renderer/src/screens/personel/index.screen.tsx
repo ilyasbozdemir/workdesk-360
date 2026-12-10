@@ -111,7 +111,9 @@ export default function PersonelScreen({
       setFormData({
         ...personel,
         gorev: personel.gorev || '',
-        assignedRoles: rolesForPersonel
+        // Roller henüz yüklenmediyse assignedRoles gönderilmez; böylece
+        // yarım yüklenmiş liste mevcut rol atamalarını silmez.
+        assignedRoles: isPersonelLoading ? undefined : rolesForPersonel
       })
     } else {
       setEditingPersonel(null)
