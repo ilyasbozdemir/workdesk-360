@@ -433,12 +433,33 @@ export async function upsertKalemBidPrice(params: {
         writeErr = txRes.error || 'Transaction failed'
       }
     } else {
-      for (const q of upsertQueries) {
-        const r: any = await executor.run(q.sql, q.params)
+      // Transaction desteği yoksa önce UPDATE ile mevcut kaydı koruyarak güncellemeyi dene
+      const existingRes = await executor.query(
+        `SELECT id FROM DATA_TeminKalemTeklif
+         WHERE temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?
+         ORDER BY id ASC`,
+        [dosyaId, kalemId, teminFirmaId]
+      )
+      const existingRows = existingRes.success && Array.isArray(existingRes.data) ? existingRes.data : []
+      if (existingRows.length === 1) {
+        const r: any = await executor.run(
+          `UPDATE DATA_TeminKalemTeklif
+           SET birim_fiyat = ?, teklif_verildi_mi = ?
+           WHERE id = ?`,
+          [cleanPrice, cleanPrice > 0 ? 1 : 0, existingRows[0].id]
+        )
         if (r && typeof r === 'object' && r.success === false) {
           writeOk = false
           writeErr = r.error || 'SQL execution failed'
-          break
+        }
+      } else {
+        for (const q of upsertQueries) {
+          const r: any = await executor.run(q.sql, q.params)
+          if (r && typeof r === 'object' && r.success === false) {
+            writeOk = false
+            writeErr = r.error || 'SQL execution failed'
+            break
+          }
         }
       }
     }

@@ -113,8 +113,8 @@ export function usePiyasaFiyatData(
 
       const resBids = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, temin_kalem_id, temin_firma_id, birim_fiyat FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ? ORDER BY id ASC',
-        [activeDosyaId]
+        'SELECT id, temin_kalem_id, temin_firma_id, birim_fiyat FROM DATA_TeminKalemTeklif WHERE (temin_dosya_id = ? OR dosya_id = ?) ORDER BY id ASC',
+        [activeDosyaId, activeDosyaId]
       )
 
       const resDosya = await window.electron.ipcRenderer.invoke(
@@ -355,6 +355,20 @@ export function usePiyasaFiyatData(
     loadSeqRef.current += 1
     const price = parseFloat(priceStr) || 0
     const key = `${kalemId}_${teminFirmaId}`
+    const hadPrevious = Object.prototype.hasOwnProperty.call(bids, key)
+    const previousPrice = bids[key]
+
+    const revertBid = () => {
+      setBids((prev) => {
+        const next = { ...prev }
+        if (hadPrevious) {
+          next[key] = previousPrice
+        } else {
+          delete next[key]
+        }
+        return next
+      })
+    }
 
     setBids((prev) => ({
       ...prev,
@@ -369,6 +383,7 @@ export function usePiyasaFiyatData(
         birimFiyat: price
       })
       if (!upsertRes.success) {
+        revertBid()
         console.error('Error saving bid:', upsertRes.error)
         recordDiagnosticEvent({
           dosyaId: activeDosyaId,
@@ -389,8 +404,17 @@ export function usePiyasaFiyatData(
 
       documentPreloadService.invalidateCache(activeDosyaId)
       emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
-    } catch (err) {
+    } catch (err: any) {
+      revertBid()
       console.error('Error saving bid:', err)
+      recordDiagnosticEvent({
+        dosyaId: activeDosyaId,
+        ekran: 'piyasa',
+        seviye: 'HATA',
+        baslik: 'Fiyat kaydedilemedi',
+        detay: err?.message || String(err)
+      })
+      alert('Fiyat veritabanına kaydedilemedi: ' + (err?.message || String(err)))
     }
   }
 

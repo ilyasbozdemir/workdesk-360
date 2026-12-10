@@ -42,7 +42,6 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
       if (!wasFocused) return;
       const trimmed = raw.trim();
       if (!trimmed) {
-        if (initVal !== 0) commit("0");
         return;
       }
       const cleanValue = trimmed.replace(/\./g, "").replace(",", ".");
@@ -63,7 +62,7 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
     const trimmed = tempValue.trim();
     if (!trimmed) {
       if (initialValue !== 0) {
-        onChange("0");
+        setTempValue(formatTrDisplay(initialValue));
       }
       return;
     }
