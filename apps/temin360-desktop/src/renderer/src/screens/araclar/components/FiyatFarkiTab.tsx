@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { TrendingUp, Calendar, Calculator, Sparkles } from 'lucide-react'
-import { hesaplaGenelFiyatFarki, formatTL } from '../../../utils/ihale'
+import { hesaplaGenelFiyatFarki } from '../../../utils/ihale'
+import { formatTL } from '@renderer/utils/formatters'
 import { AY_ISIMLERI, yiUfeService } from '../../../services/yiUfeService'
 
 export function FiyatFarkiTab(): React.JSX.Element {

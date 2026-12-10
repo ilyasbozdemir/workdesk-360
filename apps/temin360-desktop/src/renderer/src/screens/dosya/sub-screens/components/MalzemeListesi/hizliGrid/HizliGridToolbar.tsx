@@ -75,11 +75,11 @@ export function HizliGridToolbar({
         <div className="flex items-center gap-1.5">
           <Info className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
           <span>
-            <strong>Excel Sürükle-Doldur:</strong> Hücrenin sağ altındaki mavi kutucuğu aşağı
-            sürükleyerek veya çift tıklayarak değeri alt satırlara çoğaltabilirsiniz. Sütun
-            başlıklarındaki (
-            <ArrowDownToLine className="w-3 h-3 inline text-blue-600 mx-0.5" />) butonuyla ilk
-            satırı tüm sütuna kopyalayabilirsiniz. (Kısayol: <strong>Ctrl + D</strong>)
+            <strong>Excel Yapıştır &amp; Doldur:</strong> Excel&apos;den{' '}
+            <strong>Adı · Özelliği · Birim · Miktar/Adet · Taşınır Kodu · OKAS · KDV</strong>{' '}
+            sütunlarını (başlıklı veya başlıksız) kopyalayıp doğrudan yapıştırabilirsiniz. Sütun
+            başlığındaki (<ArrowDownToLine className="w-3 h-3 inline text-blue-600 mx-0.5" />) ile
+            ilk satırı tüm satırlara kopyalayın.
           </span>
         </div>
       </div>

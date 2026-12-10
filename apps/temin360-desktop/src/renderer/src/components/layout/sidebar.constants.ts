@@ -189,7 +189,7 @@ export function getSidebarMenuGroups(
               { name: 'Görev Tanımları', path: APP_ROUTES.KOMISYON_GOREVLERI, icon: Settings }
             ]
           },
-          { name: 'İstekliler & Kiracılar / Alıcılar', path: APP_ROUTES.FIRMALAR, icon: Building2 },
+          { name: 'Kayıtlı Firmalar & Kiracılar / Alıcılar', path: APP_ROUTES.FIRMALAR, icon: Building2 },
           {
             name: 'Malzeme & Kodlar (2886)',
             icon: PackageSearch,
@@ -342,7 +342,7 @@ export function getSidebarMenuGroups(
               { name: 'Görev Tanımları', path: APP_ROUTES.KOMISYON_GOREVLERI, icon: Settings }
             ]
           },
-          { name: 'Doğrudan Temin İsteklileri', path: APP_ROUTES.FIRMALAR, icon: Building2 },
+          { name: 'Kayıtlı Firmalar & Tedarikçiler', path: APP_ROUTES.FIRMALAR, icon: Building2 },
           {
             name: 'Pozlar & OKAS Kodları',
             icon: PackageSearch,
@@ -418,6 +418,12 @@ export function getSidebarMenuGroups(
           path: APP_ROUTES.CIKTI_MERKEZI_DASHBOARD,
           icon: FileText,
           badge: 'PRO'
+        },
+        {
+          name: 'Denetim Masası',
+          path: APP_ROUTES.DENETIM_MASASI,
+          icon: FileCheck,
+          badge: 'YENİ'
         }
       ]
     },
@@ -637,7 +643,7 @@ export function getSidebarMenuGroups(
         },
         ...(isDtActive
           ? [
-              { name: 'İstekli Firma Yönetimi', path: APP_ROUTES.FIRMALAR, icon: Building2 },
+              { name: 'Kayıtlı Firmalar', path: APP_ROUTES.FIRMALAR, icon: Building2 },
               {
                 name: 'Malzeme & Kodlar',
                 icon: PackageSearch,

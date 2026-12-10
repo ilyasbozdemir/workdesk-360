@@ -8,6 +8,12 @@ export interface ColumnDef<T = any> {
   render?: (value: any, row: T, index: number) => React.ReactNode;
   title?: string;
   tooltip?: string;
+  /**
+   * Sıra No kolonlarında veritabanındaki `sira_no` değeri yerine
+   * tablodaki 1'den başlayan ardışık satır indeksini (rowNum) kullanır.
+   * `siraNo` / `sira_no` kolonları için varsayılan olarak `true` kabul edilir.
+   */
+  autoIndex?: boolean;
 }
 
 /**
@@ -105,8 +111,17 @@ export function resolveRowCellValue(
   row: any,
   colKey: string,
   rowNum?: number,
+  options?: { autoIndex?: boolean },
 ): any {
   if (!row || colKey === "custom") return null;
+
+  const isSequenceCol = colKey === "siraNo" || colKey === "sira_no";
+  if (
+    rowNum !== undefined &&
+    (options?.autoIndex === true || (isSequenceCol && options?.autoIndex !== false))
+  ) {
+    return rowNum;
+  }
 
   const direct = row[colKey];
   if (
@@ -135,8 +150,8 @@ export function resolveRowCellValue(
     }
   }
 
-  if (colKey === "siraNo") {
-    return row.siraNo ?? rowNum;
+  if (isSequenceCol) {
+    return rowNum ?? row.siraNo ?? row.sira_no;
   }
 
   if (typeof direct === "string" && (direct.trim() === "-" || direct.trim() === "—")) {

@@ -117,19 +117,20 @@ describe("İhtiyaç Listesi — Mapping ve Veri Hazırlama Testleri", () => {
     ).toBe(false);
   });
 
-  it("personel ID atanmamışsa aktif ilk personele güvenli fallback yapar", async () => {
+  it("personel ID atanmamışsa rol izolasyonu gereği başka personeli (örn. Başkan) otomatik atamaz, manuel seçim için boş bırakır", async () => {
     const resolver = new IhtiyacListesiResolver();
     const mockQueryExecutor = vi.fn(async (sql: string) => {
       if (sql.includes("FROM DATA_TeminDosyasi")) {
-        return [{ id: 99, konu: "Fallback Testi" }];
+        return [{ id: 99, konu: "Rol İzolasyonu Testi" }];
       }
-      if (sql.includes("FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1")) {
+      if (sql.includes("FROM TANIM_Personel")) {
         return [
           {
-            ad_soyad: "Yedek Görevli",
-            unvan: "VHKİ",
+            id: 1,
+            ad_soyad: "Ahmet Başkan",
+            unvan: "Belediye Başkanı",
             telefon: "0312 999 00 00",
-            eposta: "yedek@ornek.gov.tr",
+            eposta: "baskan@ornek.gov.tr",
           },
         ];
       }
@@ -150,9 +151,9 @@ describe("İhtiyaç Listesi — Mapping ve Veri Hazırlama Testleri", () => {
       queryExecutor: mockQueryExecutor,
     });
 
-    expect(result.hazirlayanPersonelAdi).toBe("Yedek Görevli");
-    expect(result.hazirlayanPersonelUnvan).toBe("VHKİ");
-    expect(result.talepEdenPersonelAdi).toBe("Yedek Görevli");
+    expect(result.hazirlayanPersonelAdi).toBe("");
+    expect(result.hazirlayanPersonelUnvan).toBe("");
+    expect(result.talepEdenPersonelAdi).toBe("");
     expect(result.ihtiyacKalemleri).toEqual([]);
   });
 

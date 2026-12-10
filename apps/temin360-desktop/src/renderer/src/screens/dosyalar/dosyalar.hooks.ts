@@ -63,6 +63,7 @@ export interface TeminDosyasi {
   hazirlayan_personel_id: number | null
   talep_eden_personel_id: number | null
   sunan_personel_id: number | null
+  sablon_tercihleri?: string | null
   durum_asama_id: number | null
   mevzuat_id: number | null
   notlar: string | null
@@ -210,8 +211,19 @@ export function useDosyalarHooks() {
         }
       }
 
+      const rawKonu =
+        dosya.konu ??
+        (dosya as Record<string, unknown>).dosya_adi ??
+        (dosya as Record<string, unknown>).is_adi ??
+        (dosya as Record<string, unknown>).is_tanimi
+      const safeKonu =
+        typeof rawKonu === 'string' && rawKonu.trim()
+          ? rawKonu.trim()
+          : 'Doğrudan Temin Alımı'
+
       const dosyaToInsert: Partial<TeminDosyasi> = {
         ...dosya,
+        konu: safeKonu,
         temin_no: safeTeminNo || dosya.temin_no,
         komisyon_seed_edildi:
           dosya.komisyon_seed_edildi !== undefined ? dosya.komisyon_seed_edildi : 0
@@ -268,14 +280,30 @@ export function useDosyalarHooks() {
         console.warn('Pragma table info failed', e)
       }
 
-      const columns = Object.keys(dosya).filter(
+      const sanitizedDosya: Partial<TeminDosyasi> & { id: number } = { ...dosya }
+      // DATA_TeminDosyasi.konu NOT NULL kısıtına sahiptir; null/boş konu güncellemesini engelle
+      if (
+        'konu' in sanitizedDosya &&
+        (sanitizedDosya.konu === null ||
+          sanitizedDosya.konu === undefined ||
+          String(sanitizedDosya.konu).trim() === '')
+      ) {
+        delete sanitizedDosya.konu
+      } else if (typeof sanitizedDosya.konu === 'string') {
+        sanitizedDosya.konu = sanitizedDosya.konu.trim()
+      }
+
+      const columns = Object.keys(sanitizedDosya).filter(
         (k) =>
           k !== 'id' &&
-          dosya[k as keyof TeminDosyasi] !== undefined &&
+          sanitizedDosya[k as keyof TeminDosyasi] !== undefined &&
           (validColumns.length === 0 || validColumns.includes(k))
       )
+      if (columns.length === 0) {
+        return { success: true, changes: 0 }
+      }
       const setClause = columns.map((k) => `${k} = ?`).join(', ')
-      const values = columns.map((k) => dosya[k as keyof TeminDosyasi])
+      const values = columns.map((k) => sanitizedDosya[k as keyof TeminDosyasi])
 
       const res = await window.electron.ipcRenderer.invoke(
         'db:run',

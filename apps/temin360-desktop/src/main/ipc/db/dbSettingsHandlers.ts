@@ -1,6 +1,7 @@
 import { ipcMain, dialog } from 'electron'
 import fs from 'fs'
 import os from 'os'
+import path from 'path'
 import { workspaceManager } from '../../database/workspace'
 import { getSetting } from '../../utils/settingsHelper'
 import { applyPassword } from './dbAuthHandlers'
@@ -187,6 +188,33 @@ export function registerDbSettingsHandlers(): void {
           .prepare("SELECT value FROM settings WHERE key = 'adminPassword'")
           .get() as { value?: string } | undefined
         if (!verifyPassword(pass, current?.value)) {
+          // 1. Minimum 6 karakter kontrolü
+          if (typeof pass !== 'string' || pass.length < 6) {
+            return {
+              success: false,
+              error: 'Parola en az 6 karakter uzunluğunda olmalıdır.'
+            }
+          }
+
+          // 2. E-posta (SMTP) ayarı kontrolü
+          const smtpHost =
+            getSetting('smtpHost') ||
+            getSetting('smtp_host') ||
+            settingsMap.smtpHost ||
+            settingsMap.smtp_host
+          const smtpUser =
+            getSetting('smtpUser') ||
+            getSetting('smtp_user') ||
+            settingsMap.smtpUser ||
+            settingsMap.smtp_user
+          if (!smtpHost || !smtpUser) {
+            return {
+              success: false,
+              error:
+                'E-posta (SMTP) ayarları yapılandırılmadan güvenlik parolası belirlenemez! E-posta sunucusu kurulmazsa parolanızı unuttuğunuzda sistem kurtarma e-postası gönderemez ve verilerinizi yazılım ekibi dahil hiç kimse kurtaramaz. Lütfen önce Ayarlar > E-Posta sekmesinden SMTP kurulumunu tamamlayın.'
+            }
+          }
+
           applyPassword(db, user, pass, hostname)
         }
       }
@@ -318,4 +346,141 @@ export function registerDbSettingsHandlers(): void {
       return { success: false, error: error.message }
     }
   })
+
+  /**
+   * Gönderici E-Posta (SMTP) Hesabı Bağlantı Testi (`email:verify-smtp`)
+   */
+  ipcMain.handle('email:verify-smtp', async (_event, overrides?: {
+    smtpHost?: string
+    smtpPort?: string | number
+    smtpUser?: string
+    smtpPass?: string
+    smtpSecure?: boolean
+  }) => {
+    try {
+      const host = String(overrides?.smtpHost ?? getSetting('smtpHost') ?? getSetting('smtp_host') ?? '').trim()
+      const port = Number(overrides?.smtpPort ?? getSetting('smtpPort') ?? getSetting('smtp_port') ?? 587)
+      const user = String(overrides?.smtpUser ?? getSetting('smtpUser') ?? getSetting('smtp_user') ?? '').trim()
+      const pass = String(overrides?.smtpPass ?? getSetting('smtpPass') ?? getSetting('smtp_pass') ?? '')
+      const secureRaw = overrides?.smtpSecure !== undefined
+        ? String(overrides.smtpSecure)
+        : String(getSetting('smtpSecure') || getSetting('smtp_secure') || 'false')
+      const secure = secureRaw === 'true' || port === 465
+
+      if (!host || !user || !pass) {
+        return {
+          success: false,
+          error: 'SMTP Host, Kullanıcı Adı ve Şifre alanları eksiksiz doldurulmalıdır.'
+        }
+      }
+
+      const nodemailer = await import('nodemailer')
+      const transporter = nodemailer.createTransport({
+        host,
+        port,
+        secure,
+        auth: { user, pass },
+        connectionTimeout: 10000
+      })
+
+      await transporter.verify()
+      return { success: true, message: `${user} gönderici hesabı (${host}:${port}) doğrulandı.` }
+    } catch (error: any) {
+      return { success: false, error: error?.message || 'SMTP bağlantısı doğrulanamadı.' }
+    }
+  })
+
+  /**
+   * Resmî Firma Dağıtım E-Postası Gönderimi (`email:send-firm-distribution`)
+   * Yapılandırılmış gönderici mail hesabı üzerinden .hbs HTML gövde + opsiyonel PDF eki ile gönderir.
+   */
+  ipcMain.handle(
+    'email:send-firm-distribution',
+    async (
+      _event,
+      payload: {
+        to: string
+        subject: string
+        html: string
+        pdfHtml?: string
+        pdfFileName?: string
+        attachmentPath?: string
+      }
+    ) => {
+      try {
+        const to = String(payload?.to || '').trim()
+        if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+          return { success: false, error: 'Geçerli bir alıcı e-posta adresi belirtin.' }
+        }
+
+        const host = String(getSetting('smtpHost') || getSetting('smtp_host') || '').trim()
+        const port = Number(getSetting('smtpPort') || getSetting('smtp_port') || 587)
+        const user = String(getSetting('smtpUser') || getSetting('smtp_user') || '').trim()
+        const pass = String(getSetting('smtpPass') || getSetting('smtp_pass') || '')
+        const secureRaw = String(getSetting('smtpSecure') || getSetting('smtp_secure') || 'false')
+        const secure = secureRaw === 'true' || port === 465
+        const kurumAdi = String(getSetting('institutionName') || getSetting('kurumAdi') || 'TEMİN 360')
+
+        if (!host || !user || !pass) {
+          return {
+            success: false,
+            error:
+              'Gönderici e-posta hesabı (SMTP) yapılandırılmamış. Lütfen Ayarlar > E-Posta (SMTP) sekmesinden gönderici mail hesabınızı ekleyin.'
+          }
+        }
+
+        const attachments: Array<{ filename: string; content?: Buffer; path?: string }> = []
+
+        if (payload.pdfHtml && payload.pdfHtml.trim()) {
+          const { BrowserWindow } = await import('electron')
+          const win = new BrowserWindow({
+            show: false,
+            width: 794,
+            height: 1123,
+            webPreferences: { offscreen: true }
+          })
+          try {
+            const fullHtml = `<!doctype html><html><head><meta charset="utf-8" /></head><body>${payload.pdfHtml}</body></html>`
+            await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(fullHtml)}`)
+            const pdfBuffer = await win.webContents.printToPDF({
+              printBackground: true,
+              pageSize: 'A4'
+            })
+            attachments.push({
+              filename: payload.pdfFileName || 'resmi-belge.pdf',
+              content: pdfBuffer
+            })
+          } finally {
+            win.destroy()
+          }
+        } else if (payload.attachmentPath && fs.existsSync(payload.attachmentPath)) {
+          attachments.push({
+            filename: path.basename(payload.attachmentPath),
+            path: payload.attachmentPath
+          })
+        }
+
+        const nodemailer = await import('nodemailer')
+        const transporter = nodemailer.createTransport({
+          host,
+          port,
+          secure,
+          auth: { user, pass }
+        })
+
+        const info = await transporter.sendMail({
+          from: `"${kurumAdi}" <${user}>`,
+          to,
+          subject: payload.subject || 'TEMİN 360 — Resmî Evrak Dağıtımı',
+          html: payload.html,
+          attachments
+        })
+
+        return { success: true, messageId: info.messageId }
+      } catch (error: any) {
+        console.error('Firm distribution email error:', error)
+        return { success: false, error: error?.message || 'E-posta gönderilemedi.' }
+      }
+    }
+  )
 }
