@@ -269,6 +269,57 @@ export const templateRegistry = {
     kikKodu: "KİK024.0/M",
     kikAdi: "Harcama Talimatı",
   },
+  komisyon_gorevlendirme_onayi: {
+    id: "komisyon-gorevlendirme-onayi",
+    name: "KomisyonGorevlendirmeOnayi",
+    title: "Komisyon Görevlendirme Onayı",
+    category: "1-ihtiyac-tespiti-ve-baslangic",
+    categoryLabel: "Hazırlık & İhtiyaç",
+    description:
+      "Piyasa fiyat araştırma ve muayene kabul komisyonlarının görevlendirme onay yazısı",
+    component: KomisyonGorevlendirmeOnayi,
+    orientation: "portrait",
+    groups: ["piyasa_arastirma", "muayene_kabul", "olur_onay"],
+    workflow: {
+      routing: {
+        mode: "role",
+        targetRole: "harcama_yetkilisi",
+        usesDynamicInstitutionalHeading: true,
+        fallbackHeading: "HARCAMA YETKİLİLİĞİNE",
+      },
+      signatures: [
+        {
+          role: "harcama_yetkilisi",
+          slotType: "approved_by",
+          requirementSource: "administrative",
+        },
+      ],
+      approvalRole: "harcama_yetkilisi",
+      explicitState: "explicit_defined",
+    },
+    dataMapping: komisyonGorevlendirmeOnayiMapping,
+    mapping: komisyonGorevlendirmeOnayiMapping,
+    version: 1,
+    capabilities: {
+      ...DEFAULT_CAPS,
+      supportsOlur: false,
+      supportsCommission: true,
+      supportedCommissionTypes: [
+        "piyasa_fiyat",
+        "muayene_kabul",
+        "yaklasik_maliyet",
+        "ihale_komisyonu",
+        "all",
+      ],
+      supportsKalemListesi: false,
+      supportsLogos: true,
+      roleVisibility: {
+        harcama_yetkilisi: "show",
+        onaylayan: "show",
+      },
+    },
+    standartFormAdi: "Komisyon Görevlendirme Onayı",
+  },
   komisyon_gorevlendirme_onayi_eki: {
     id: "komisyon-gorevlendirme-onayi-eki",
     name: "KomisyonGorevlendirmeOnayiEki",
