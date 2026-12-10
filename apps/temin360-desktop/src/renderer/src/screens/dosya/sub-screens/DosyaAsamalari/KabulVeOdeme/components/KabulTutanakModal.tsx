@@ -92,7 +92,7 @@ export function KabulTutanakModal({
   const [tutarInputText, setTutarInputText] = useState('')
   const [notlar, setNotlar] = useState('')
   const [kalemler, setKalemler] = useState<MalKalemiItem[]>([])
-  const [fiyatlarKdvDahil, setFiyatlarKdvDahil] = useState(false)
+  const [fiyatlarKdvDahil, setFiyatlarKdvDahil] = useState(true)
   const [yapimSablonKodu, setYapimSablonKodu] = useState<string>(
     'kik049-yapim-gecici-kabul-tutanagi'
   )
@@ -177,7 +177,7 @@ export function KabulTutanakModal({
       setIsCustomTeslimYeri(false)
       setTeslimAlan(initialTutanak.teslimAlan || defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum(initialTutanak.durum || 'kabul')
-      setFiyatlarKdvDahil(Boolean(initialTutanak.fiyatlarKdvDahil))
+      setFiyatlarKdvDahil(true)
       setTutar(initialTutanak.tutar !== undefined && initialTutanak.tutar !== null ? String(initialTutanak.tutar) : '')
       setIsTutarFocused(false)
       setNotlar(initialTutanak.notlar || '')
@@ -199,7 +199,7 @@ export function KabulTutanakModal({
       setIsCustomTeslimYeri(false)
       setTeslimAlan(defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum('kabul')
-      setFiyatlarKdvDahil(false)
+      setFiyatlarKdvDahil(true)
       setIsTutarFocused(false)
       setNotlar('')
       setTutar('')
@@ -255,10 +255,9 @@ export function KabulTutanakModal({
         }
       })
 
-      const initialKdvDahil = initialTutanak ? Boolean(initialTutanak.fiyatlarKdvDahil) : false
       const { teslimatTutari: computedSum } = computeKabulTutanakOzet(
         mappedKalemler,
-        initialKdvDahil
+        true
       )
 
       setKalemler(mappedKalemler)
@@ -290,10 +289,12 @@ export function KabulTutanakModal({
     defaultTutar
   ])
 
-  const handleToggleKdvDahil = (nextKdvDahil: boolean): void => {
-    setFiyatlarKdvDahil(nextKdvDahil)
-    const { teslimatTutari } = computeKabulTutanakOzet(kalemler, nextKdvDahil)
-    setTutar(String(teslimatTutari))
+  const parseTurkishDecimal = (raw: string): number | null => {
+    const trimmed = raw.trim()
+    if (!trimmed) return null
+    const clean = trimmed.replace(/\./g, '').replace(',', '.')
+    const parsed = parseFloat(clean)
+    return !isNaN(parsed) && parsed >= 0 ? parsed : null
   }
 
   const handleUpdateKalem = (
@@ -313,7 +314,7 @@ export function KabulTutanakModal({
         return updated
       })
 
-      const { teslimatTutari } = computeKabulTutanakOzet(updatedList, fiyatlarKdvDahil)
+      const { teslimatTutari } = computeKabulTutanakOzet(updatedList, true)
       setTutar(String(teslimatTutari))
 
       return updatedList
@@ -343,6 +344,12 @@ export function KabulTutanakModal({
     }
     setTutanakNoError(null)
 
+    const effectiveTutar = isTutarFocused
+      ? parseTurkishDecimal(tutarInputText)
+      : tutar
+        ? Number(tutar)
+        : null
+
     const item: KabulTutanakItem = {
       id: initialTutanak?.id || `tut_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       tutanakNo: trimmedTutanakNo,
@@ -355,7 +362,7 @@ export function KabulTutanakModal({
       teslimYeri: teslimYeri.trim() || undefined,
       teslimAlan: teslimAlan.trim() || undefined,
       durum,
-      tutar: tutar ? Number(tutar) : undefined,
+      tutar: effectiveTutar !== null ? effectiveTutar : undefined,
       fiyatlarKdvDahil,
       notlar: notlar.trim() || undefined,
       kalemler: kalemler,
@@ -808,18 +815,20 @@ export function KabulTutanakModal({
                   const val = e.target.value
                   if (/^[0-9.,]*$/.test(val) || val === '') {
                     setTutarInputText(val)
+                    const parsed = parseTurkishDecimal(val)
+                    if (val.trim() === '') {
+                      setTutar('')
+                    } else if (parsed !== null) {
+                      setTutar(String(parsed))
+                    }
                   }
                 }}
                 onBlur={() => {
                   setIsTutarFocused(false)
-                  const trimmed = tutarInputText.trim()
-                  if (!trimmed) {
+                  const parsed = parseTurkishDecimal(tutarInputText)
+                  if (tutarInputText.trim() === '') {
                     setTutar('')
-                    return
-                  }
-                  const cleanValue = trimmed.replace(/\./g, '').replace(',', '.')
-                  const parsed = parseFloat(cleanValue)
-                  if (!isNaN(parsed) && parsed >= 0) {
+                  } else if (parsed !== null) {
                     setTutar(String(parsed))
                   }
                 }}
@@ -827,13 +836,15 @@ export function KabulTutanakModal({
                 className="w-full h-9 pl-7 pr-3 text-right bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
               />
             </div>
+            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+              KDV dahil toplamdan hesaplanır; yuvarlama farkı için elle düzenlenebilir.
+            </p>
           </div>
         </div>
 
         <KabulTutanakKalemlerTable
           kalemler={kalemler}
           fiyatlarKdvDahil={fiyatlarKdvDahil}
-          onToggleKdvDahil={handleToggleKdvDahil}
           onUpdateKalem={handleUpdateKalem}
         />
 

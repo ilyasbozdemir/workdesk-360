@@ -225,11 +225,16 @@ export function usePiyasaFiyatData(
     }
   }, [activeDosyaId])
 
+  const prevDosyaIdRef = useRef<number | null | undefined>(activeDosyaId)
+
   useEffect(() => {
-    setBids({})
-    setItems([])
-    setInvitedFirms([])
-    setManualWinnerFirmaId(null)
+    if (prevDosyaIdRef.current !== activeDosyaId) {
+      prevDosyaIdRef.current = activeDosyaId
+      setBids({})
+      setItems([])
+      setInvitedFirms([])
+      setManualWinnerFirmaId(null)
+    }
     if (activeDosyaId) {
       loadData()
     } else {

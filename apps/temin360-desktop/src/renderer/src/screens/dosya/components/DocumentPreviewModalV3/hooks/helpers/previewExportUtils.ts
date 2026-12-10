@@ -381,6 +381,19 @@ export async function refreshDocumentFromDb({
       ? applyRefreshPolicy(freshData, currentFormData, { overwritePersonnel })
       : freshData
 
+  // Eski otomatik evrak sayısı formatı (örn: 56383307-934.01-0001 veya 2025/1) varsa
+  // yenileme sırasında yeni standart formata (Z-56383307-934.01-2026/1) yükselt
+  const currentEvrak = String(mergedData?.evrakSayisi || '').trim()
+  const freshEvrak = String(freshData?.evrakSayisi || '').trim()
+  const isLegacyAutoFormat =
+    !currentEvrak ||
+    /^(?:[EZ]-)?\d+-\d+\.\d+-\d+$/i.test(currentEvrak) ||
+    /^\d{4}\/\d+$/.test(currentEvrak)
+  if (isLegacyAutoFormat && /^[EZ]-\d+-\d+\.\d+-\d{4}\/\d+$/i.test(freshEvrak)) {
+    mergedData.evrakSayisi = freshEvrak
+    mergedData.evrakNo = freshEvrak
+  }
+
   documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, mergedData)
   return mergedData
 }

@@ -279,6 +279,10 @@ export function PiyasaControlHeader({
                 <button
                   type="button"
                   onClick={async (): Promise<void> => {
+                    if (document.activeElement instanceof HTMLElement) {
+                      document.activeElement.blur()
+                      await new Promise((resolve) => setTimeout(resolve, 60))
+                    }
                     await handleSaveToDosya('save_only')
                   }}
                   className="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px] transition-colors cursor-pointer border-0 shadow-2xs"

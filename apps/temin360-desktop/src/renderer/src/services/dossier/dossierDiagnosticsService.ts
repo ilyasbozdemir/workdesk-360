@@ -126,12 +126,28 @@ export async function runDossierSelfHeal(dosyaId: number): Promise<void> {
     const ym = Number(dosyaRes?.data?.[0]?.yaklasik_maliyet || 0)
     const positiveBids = Number(bidCountRes?.data?.[0]?.cnt || 0)
     if (ym > 0 && positiveBids === 0) {
+      let auditHint = ''
+      try {
+        const auditRes = await ipc.invoke(
+          'db:query',
+          `SELECT table_name, action, created_at FROM sys_audit_logs
+           WHERE table_name IN ('DATA_TeminKalemTeklif', 'DATA_TeminKalem')
+             AND action = 'DELETE'
+           ORDER BY id DESC LIMIT 1`
+        )
+        const lastDel = auditRes?.data?.[0]
+        if (lastDel) {
+          auditHint = ` Son silme kaydı: ${lastDel.table_name} (${lastDel.created_at}).`
+        }
+      } catch {
+        // sys_audit_logs yoksa sessiz geç
+      }
       recordDiagnosticEvent({
         dosyaId,
         ekran: 'piyasa',
         seviye: 'UYARI',
         baslik: 'Kayıtlı yaklaşık maliyet ile kalem teklifleri uyuşmuyor',
-        detay: `Dosyada ₺${ym.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} yaklaşık maliyet görünüyor ancak kalem teklif satırı bulunamadı (önceki kalem silme veya eski şema yazımından kaynaklanmış olabilir).`
+        detay: `Dosyada ₺${ym.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} yaklaşık maliyet görünüyor ancak kalem teklif satırı bulunamadı (önceki kalem silme veya eski şema yazımından kaynaklanmış olabilir).${auditHint}`
       })
     }
   } catch {

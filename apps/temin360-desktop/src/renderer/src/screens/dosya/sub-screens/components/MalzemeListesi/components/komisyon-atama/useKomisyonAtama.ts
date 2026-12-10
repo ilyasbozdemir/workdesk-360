@@ -455,7 +455,7 @@ export function useKomisyonAtama({
   const handleSave = async (tabToSave: KomisyonType = activeTab): Promise<boolean> => {
     if (!activeDosyaId) return false
 
-    if (!dataLoaded) {
+    if (!dataLoaded || personeller.length === 0) {
       console.warn('[KomisyonAtamaModal] Veri yüklenmeden kayıt engellendi.')
       return false
     }
@@ -469,28 +469,31 @@ export function useKomisyonAtama({
         : 'Muayene Kabul ve Tespit Komisyonu'
       const rows = isMaliyet ? maliyetRows : muayeneRows
 
+      const txQueries: Array<{ sql: string; params: any[] }> = []
+
       if (isMaliyet) {
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `DELETE FROM DATA_TeminKomisyon 
+        txQueries.push({
+          sql: `DELETE FROM DATA_TeminKomisyon 
            WHERE temin_dosya_id = ? 
            AND (komisyon_id = 1 OR komisyon_turu LIKE '%maliyet%' OR komisyon_turu LIKE '%fiyat%')`,
-          [activeDosyaId]
-        )
+          params: [activeDosyaId]
+        })
       } else {
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `DELETE FROM DATA_TeminKomisyon 
+        txQueries.push({
+          sql: `DELETE FROM DATA_TeminKomisyon 
            WHERE temin_dosya_id = ? 
            AND (komisyon_id = 2 OR komisyon_turu LIKE '%muayene%' OR komisyon_turu LIKE '%kabul%')`,
-          [activeDosyaId]
-        )
+          params: [activeDosyaId]
+        })
       }
+
+      const assignedMembers: Array<{ row: KomisyonRow; p: PersonelItem }> = []
 
       for (const row of rows) {
         if (!row.personelId) continue
         const p = personeller.find((item) => item.id === row.personelId)
         if (!p) continue
+        assignedMembers.push({ row, p })
 
         const isYedekRow =
           row.asliYedek === 'Yedek' || row.gorev.toLowerCase().includes('yedek')
@@ -506,12 +509,11 @@ export function useKomisyonAtama({
         const imzaTuruVal = row.imzaTuru || 'İmza'
         const asliYedekVal = isYedekRow ? 'Yedek' : 'Asil'
 
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO DATA_TeminKomisyon 
+        txQueries.push({
+          sql: `INSERT INTO DATA_TeminKomisyon 
            (temin_dosya_id, komisyon_id, personel_id, ad_soyad, unvan, gorev, rol, komisyon_turu, belgede_goster, vekalet_unvani, baslangic_tarihi, bitis_tarihi, belge_kapsami, hedef_belgeler, asli_yedek, imza_turu, birim_id, birim)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
+          params: [
             activeDosyaId,
             komId,
             p.id,
@@ -531,8 +533,15 @@ export function useKomisyonAtama({
             p.birim_id || null,
             p.birim || null
           ]
-        )
+        })
+      }
 
+      const txRes = await (window as any).electron.ipcRenderer.invoke('db:transaction', txQueries)
+      if (!txRes?.success) {
+        throw new Error(txRes?.error || 'Komisyon atomik kayıt işlemi başarısız.')
+      }
+
+      for (const { row, p } of assignedMembers) {
         if (isMaliyet) {
           const isHarcamaRow = row.gorev === 'Harcama Yetkilisi'
           const isGerceklestirmeRow = row.gorev === 'Gerçekleştirme Görevlisi'

@@ -14,13 +14,11 @@ const KDV_ORANLARI = [0, 1, 10, 18, 20]
 
 export function KabulTutanakKalemlerTable({
   kalemler,
-  fiyatlarKdvDahil = false,
-  onToggleKdvDahil,
   onUpdateKalem
 }: KabulTutanakKalemlerTableProps): React.JSX.Element {
   const { ozet: kdvOzet } = useMemo(
-    () => computeKabulTutanakOzet(kalemler, fiyatlarKdvDahil),
-    [kalemler, fiyatlarKdvDahil]
+    () => computeKabulTutanakOzet(kalemler, true),
+    [kalemler]
   )
 
   return (
@@ -33,32 +31,6 @@ export function KabulTutanakKalemlerTable({
           </h4>
         </div>
         <div className="flex items-center gap-2">
-          {onToggleKdvDahil && (
-            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-0.5 text-[11px] font-bold">
-              <button
-                type="button"
-                onClick={() => onToggleKdvDahil(false)}
-                className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
-                  !fiyatlarKdvDahil
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                KDV Hariç (Net)
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleKdvDahil(true)}
-                className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
-                  fiyatlarKdvDahil
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                KDV Dahil (Brüt)
-              </button>
-            </div>
-          )}
           <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
             Toplam {kalemler.length} Kalem
           </span>
@@ -94,8 +66,11 @@ export function KabulTutanakKalemlerTable({
               <th className="py-2 px-2 w-20 text-center" title="Kalemin KDV Oranı (%)">
                 KDV (%)
               </th>
+              <th className="py-2 px-2 w-28 text-right" title="KDV Hariç Matrah Tutarı (₺)">
+                Matrah (KDV Hariç)
+              </th>
               <th className="py-2 px-2 w-28 text-right" title="Bu Tutanağa Ait Vergiler Dahil Kabul Tutarı (₺)">
-                Kabul Tutarı (₺)
+                KDV Dahil (₺)
               </th>
               <th
                 className="py-2 px-2 w-20 text-center"
@@ -112,11 +87,8 @@ export function KabulTutanakKalemlerTable({
               const buKabul = Number(kalem.kabulMiktari || 0)
               const kdvOrani = Number(kalem.kdvOrani ?? 20)
               const satirHesap = kdvOzet.satirlar[idx]
-              const kalemTutar = satirHesap
-                ? fiyatlarKdvDahil
-                  ? satirHesap.toplam.toNumber()
-                  : satirHesap.tutar.toNumber()
-                : 0
+              const kalemMatrah = satirHesap ? satirHesap.tutar.toNumber() : 0
+              const kalemKdvDahil = satirHesap ? satirHesap.toplam.toNumber() : 0
               const bakiye = Math.max(0, ihtiyac - (onceki + buKabul))
 
               return (
@@ -186,9 +158,19 @@ export function KabulTutanakKalemlerTable({
                     </select>
                   </td>
                   <td className="py-2 px-2 text-right">
+                    <span className="inline-block px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-mono text-xs rounded-lg font-semibold">
+                      {kalemMatrah > 0
+                        ? kalemMatrah.toLocaleString('tr-TR', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                          }) + ' ₺'
+                        : '0,00 ₺'}
+                    </span>
+                  </td>
+                  <td className="py-2 px-2 text-right">
                     <span className="inline-block px-2 py-1 bg-emerald-100/70 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-mono text-xs rounded-lg font-bold">
-                      {kalemTutar > 0
-                        ? kalemTutar.toLocaleString('tr-TR', {
+                      {kalemKdvDahil > 0
+                        ? kalemKdvDahil.toLocaleString('tr-TR', {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2
                           }) + ' ₺'

@@ -269,59 +269,6 @@ export const templateRegistry = {
     kikKodu: "KİK024.0/M",
     kikAdi: "Harcama Talimatı",
   },
-  komisyon_gorevlendirme_onayi: {
-    id: "komisyon-gorevlendirme-onayi",
-    name: "KomisyonGorevlendirmeOnayi",
-    title: "Piyasa Fiyat Araştırması ve Muayene Kabul Görevlendirme Onayı",
-    category: "1-ihtiyac-tespiti-ve-baslangic",
-    categoryLabel: "Hazırlık & İhtiyaç",
-    description:
-      "Piyasa Araştırma veya Muayene Kabul Komisyon üyelerinin görevlendirme oluru",
-    component: KomisyonGorevlendirmeOnayi,
-    orientation: "portrait",
-    groups: ["piyasa_arastirma", "muayene_kabul", "olur_onay"],
-    workflow: {
-      routing: {
-        mode: "role",
-        targetRole: "harcama_yetkilisi",
-        usesDynamicInstitutionalHeading: true,
-        fallbackHeading: "HARCAMA YETKİLİLİĞİNE",
-      },
-      signatures: [
-        {
-          role: "harcama_yetkilisi",
-          slotType: "approved_by",
-          requirementSource: "administrative",
-        },
-      ],
-      approvalRole: "harcama_yetkilisi",
-      explicitState: "explicit_defined",
-    },
-    dataMapping: komisyonGorevlendirmeOnayiMapping,
-    mapping: komisyonGorevlendirmeOnayiMapping,
-    version: 1,
-    capabilities: {
-      ...DEFAULT_CAPS,
-      supportsOlur: true,
-      supportsCommission: true,
-      supportedCommissionTypes: [
-        "piyasa_fiyat",
-        "muayene_kabul",
-        "yaklasik_maliyet",
-        "ihale_komisyonu",
-        "all",
-      ],
-      supportsKalemListesi: false,
-      supportsLogos: true,
-      roleVisibility: {
-        harcama_yetkilisi: "show",
-        onaylayan: "show",
-      },
-    },
-    standartFormKodu: "4734 KİK m.22",
-    standartFormAdi:
-      "Piyasa Fiyat Araştırması ve Muayene Kabul Görevlendirme Onayı",
-  },
   komisyon_gorevlendirme_onayi_eki: {
     id: "komisyon-gorevlendirme-onayi-eki",
     name: "KomisyonGorevlendirmeOnayiEki",
@@ -404,7 +351,7 @@ export const templateRegistry = {
   son_alim_fiyat_cetveli: {
     id: "son-alim-fiyat-cetveli",
     name: "SonAlimFiyatCetveli",
-    title: "Son Alım Fiyat Araştırma ve Mukayese Cetveli",
+    title: "Son Alım Fiyat Cetveli",
     category: "1-ihtiyac-tespiti-ve-baslangic",
     categoryLabel: "Hazırlık & İhtiyaç",
     description:
@@ -417,7 +364,7 @@ export const templateRegistry = {
     mapping: sonAlimFiyatCetveliMapping,
     version: 1,
     capabilities: { ...DEFAULT_CAPS, supportsOlur: true, supportsLogos: true },
-    standartFormAdi: "Son Alım Fiyat Araştırma ve Mukayese Cetveli",
+    standartFormAdi: "Son Alım Fiyat Cetveli",
   },
 
   // 2. Piyasa Fiyat Araştırması
