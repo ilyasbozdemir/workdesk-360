@@ -45,6 +45,7 @@ export * from "./domain/pricing/marketComparison";
 export * from "./domain/winner/WinnerSelectionStrategy";
 export * from "./domain/services/DeductionCalculator";
 export * from "./domain/services/Md22dLimitPolicy";
+export * from "./domain/rules/fiyatFarkiRuleEngine";
 export * from "./domain/calendar";
 
 // ─── 2. DOĞRUDAN TEMİN APPLICATION KATMANI (Use Cases, Portlar, Services, Contracts, DTOs) ──────
