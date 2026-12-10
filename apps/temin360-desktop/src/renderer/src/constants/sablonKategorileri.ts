@@ -29,6 +29,7 @@ export const SABLON_KATEGORILERI: SablonKategori[] = [
     kategori: '2. Piyasa Fiyat Araştırması',
     klasorAdi: '2-piyasa-fiyat-arastirmasi',
     sablonlar: [
+      'dogrudan-temin-onay-belgesi',
       'arastirma-mektubu',
       'birim-fiyat-teklif-cetveli',
       'birim-fiyat-teklif-mektubu',
@@ -48,8 +49,6 @@ export const SABLON_KATEGORILERI: SablonKategori[] = [
     klasorAdi: '3-siparis-ve-sozlesme',
     sablonlar: [
       'butce-sorgusu',
-      'dogrudan-temin-onay-belgesi',
-      'dogrudan-temin-sonuc-onay-belgesi',
       'dogrudan-temin-sozlesmesi',
       'dogrudan-temin-sozlesmesi-alternatif',
       'dogrudan-temin-sozlesmesi-uzun',

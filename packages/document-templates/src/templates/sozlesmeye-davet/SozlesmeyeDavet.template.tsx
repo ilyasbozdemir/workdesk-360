@@ -345,8 +345,8 @@ export function SozlesmeyeDavet({
               >
                 <EditableField
                   name="genelToplam"
-                  value={data.genelToplam ? `${data.genelToplam} ₺` : "-"}
-                  placeholder="0,00 ₺"
+                  value={data.genelToplam ? `${data.genelToplam} TL` : "-"}
+                  placeholder="0,00 TL"
                 />
               </td>
             </tr>

@@ -6,7 +6,7 @@ import { useSettingsStore } from '../../../../../store/settingsStore'
 import { useDosyalarHooks } from '../../../../dosyalar/dosyalar.hooks'
 import { TagInput } from '../../../../../components/ui/TagInput'
 import { ProjectInlineSection } from '../../../../../components/ui/ProjectInlineSection'
-import { dialogs } from '../../../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../../../components/ui/alertDialogContext'
 
 export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JSX.Element {
   const { formData, setFormData, limitType, getIhaleSekliExplanation } = props
@@ -309,7 +309,7 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
               </div>
             )}
 
-            {formData.yaklasik_maliyet_hesaplamasi === 'burada' && (
+            {(formData.yaklasik_maliyet_hesaplamasi || 'burada') === 'burada' && (
               <>
                 <div className="animate-in fade-in duration-200">
                   <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
@@ -339,26 +339,28 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
                     </option>
                   </select>
                 </div>
-
-                <div className="animate-in fade-in duration-200">
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
-                    Hesaplama Esası
-                  </label>
-                  <select
-                    value={formData.hesaplama_esasi || defaultEsas}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        hesaplama_esasi: e.target.value
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
-                  >
-                    <option value="En Düşük fiyat esasına göre">En Düşük fiyat esasına göre</option>
-                    <option value="Ortalama fiyat esasına göre">Ortalama fiyat esasına göre</option>
-                  </select>
-                </div>
               </>
+            )}
+
+            {(formData.yaklasik_maliyet_hesaplamasi || 'burada') !== 'hesaplanmayacak' && (
+              <div className="animate-in fade-in duration-200">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
+                  Hesaplama Esası
+                </label>
+                <select
+                  value={formData.hesaplama_esasi || defaultEsas}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      hesaplama_esasi: e.target.value
+                    })
+                  }
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="En Düşük fiyat esasına göre">En Düşük fiyat esasına göre</option>
+                  <option value="Ortalama fiyat esasına göre">Ortalama fiyat esasına göre</option>
+                </select>
+              </div>
             )}
           </div>
         </div>

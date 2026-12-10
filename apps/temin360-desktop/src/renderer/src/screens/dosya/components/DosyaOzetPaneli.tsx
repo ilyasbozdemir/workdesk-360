@@ -2,6 +2,7 @@ import React from 'react'
 import { Link } from '@tanstack/react-router'
 import { TrendingUp, Layers, Users, ClipboardList, Gavel, ChevronRight } from 'lucide-react'
 import { DosyaNotlariWidget } from '../../notlar/components/DosyaNotlariWidget'
+import { STEP_LABELS } from '../../../constants/stepLabels'
 
 interface DosyaOzetPaneliProps {
   dosyaData: any
@@ -149,14 +150,14 @@ export const DosyaOzetPaneli: React.FC<DosyaOzetPaneliProps> = ({
                 to="/dosya/hazirlik-ve-ihtiyac"
                 className="flex items-center justify-between p-3 rounded-xl border border-slate-150 dark:border-slate-850 bg-slate-50/50 dark:bg-slate-950/20 hover:border-blue-300 dark:hover:border-blue-900 hover:bg-blue-50/10 dark:hover:bg-blue-950/10 transition-all font-bold text-xs text-slate-700 dark:text-slate-300 group cursor-pointer"
               >
-                <span>1. İhtiyaç Listesi & Maliyet & Onay Aşaması</span>
+                <span>{STEP_LABELS.STEP_1_NUMBERED} Aşaması</span>
                 <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
               </Link>
               <Link
                 to="/dosya/piyasa-fiyat-arastirmasi"
                 className="flex items-center justify-between p-3 rounded-xl border border-slate-150 dark:border-slate-850 bg-slate-50/50 dark:bg-slate-950/20 hover:border-blue-300 dark:hover:border-blue-900 hover:bg-blue-50/10 dark:hover:bg-blue-950/10 transition-all font-bold text-xs text-slate-700 dark:text-slate-300 group cursor-pointer"
               >
-                <span>2. Piyasa Fiyat Araştırması Aşaması</span>
+                <span>{STEP_LABELS.STEP_2_NUMBERED} Aşaması</span>
                 <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
               </Link>
               <Link

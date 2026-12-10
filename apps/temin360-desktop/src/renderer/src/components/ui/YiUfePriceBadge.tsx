@@ -3,6 +3,7 @@ import { Calculator, Sparkles, TrendingUp, X } from 'lucide-react'
 import { yiUfeService } from '../../services/yiUfeService'
 import { useNavigate } from '@tanstack/react-router'
 import { APP_ROUTES } from '../../constants/routeConstants'
+import { formatTRY as formatMoney } from '@renderer/utils/formatters'
 
 interface YiUfePriceBadgeProps {
   price: number
@@ -40,14 +41,6 @@ export function YiUfePriceBadge({
 
   if (!calculation || calculation.percentChange <= 0) {
     return null
-  }
-
-  const formatMoney = (val: number) => {
-    return new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 2
-    }).format(val)
   }
 
   const formatNumber = (val: number, digits = 2) => {
