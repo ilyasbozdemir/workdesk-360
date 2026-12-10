@@ -1,7 +1,11 @@
 import React from 'react'
 import { FolderClosed, Landmark, Plus, TrendingUp } from 'lucide-react'
 import { Dosya2886Item } from '../teminSelector.types'
-import { get2886IslemTuruBadge, get2886MevzuatBadge } from '../teminSelector.utils'
+import {
+  get2886IslemTuruBadge,
+  get2886MevzuatBadge,
+  getDosya2886SelectorDisplayMeta
+} from '../teminSelector.utils'
 import { formatMoney } from '@renderer/utils/formatters'
 
 interface TeminSelectorList2886Props {
@@ -39,6 +43,7 @@ export const TeminSelectorList2886: React.FC<TeminSelectorList2886Props> = ({
         const isActive = active2886Dosya?.id === dosya.id
         const turBadge = get2886IslemTuruBadge(dosya.islemTuru)
         const mevzuatBadge = get2886MevzuatBadge(dosya)
+        const meta = getDosya2886SelectorDisplayMeta(dosya)
         const bedel =
           dosya.muhammenBedel?.takdirEdilenMuhammenBedel || dosya.muhammenBedel?.hesaplananBedel
 
@@ -46,6 +51,7 @@ export const TeminSelectorList2886: React.FC<TeminSelectorList2886Props> = ({
           <div
             key={`dt2886_${dosya.id}_${idx}`}
             onClick={() => handleSelect2886(dosya)}
+            title={[meta.fullLabel, dosya.ihaleAdi].filter(Boolean).join(' — ')}
             className={`group w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all border cursor-pointer ${
               isActive
                 ? 'bg-purple-50/90 dark:bg-purple-950/40 border-purple-400 dark:border-purple-800 shadow-2xs'
@@ -63,10 +69,17 @@ export const TeminSelectorList2886: React.FC<TeminSelectorList2886Props> = ({
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200/60 dark:border-purple-800/40">
-                  {dosya.ihaleKayitNo || dosya.id}
-                </span>
+              <div className="flex flex-wrap items-center gap-1.5 mb-0.5 min-w-0">
+                {meta.dosyaNo && (
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200/60 dark:border-purple-800/40 truncate max-w-[160px]">
+                    {meta.dosyaNo}
+                  </span>
+                )}
+                {meta.yil && (
+                  <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70 shrink-0">
+                    {meta.yil}
+                  </span>
+                )}
                 <span
                   className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wide border ${turBadge.className}`}
                 >

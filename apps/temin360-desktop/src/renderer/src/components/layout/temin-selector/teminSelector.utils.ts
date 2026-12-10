@@ -1,4 +1,5 @@
 import { BadgeInfo, Dosya2886Item, DosyaListItem } from './teminSelector.types'
+import { formatDosyaNo } from '../../../utils/formatDosyaNo'
 
 export const isIhaleOrYapim = (d: DosyaListItem): boolean =>
   d.tur === 'hakedis' ||
@@ -172,4 +173,97 @@ export const get2886IslemTuruBadge = (turu: string): BadgeInfo => {
     label: '2886 İhale',
     className: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border-slate-200'
   }
+}
+
+export interface SelectorDosyaDisplayMeta {
+  dosyaNo: string | null
+  shortNo: string | null
+  yil: string | null
+  compactLabel: string | null
+  fullLabel: string | null
+}
+
+function extractValidYear(raw: unknown): string | null {
+  if (raw === null || raw === undefined || raw === '') return null
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1990 && raw <= 2100) {
+    return String(raw)
+  }
+  const str = String(raw).trim()
+  if (!str) return null
+  const fourDigit = str.match(/\b(19\d{2}|20\d{2}|21\d{2})\b/)
+  if (fourDigit) return fourDigit[1]
+  const parsed = new Date(str)
+  if (!Number.isNaN(parsed.getTime())) {
+    const yr = parsed.getFullYear()
+    if (yr >= 1990 && yr <= 2100) return String(yr)
+  }
+  return null
+}
+
+export function getDosyaSelectorDisplayMeta(
+  dosya?: Partial<DosyaListItem> | null
+): SelectorDosyaDisplayMeta {
+  if (!dosya) {
+    return { dosyaNo: null, shortNo: null, yil: null, compactLabel: null, fullLabel: null }
+  }
+
+  const yil =
+    extractValidYear(dosya.butce_yili) ||
+    extractValidYear(dosya.dosya_acilis_tarihi) ||
+    extractValidYear(dosya.created_at) ||
+    extractValidYear(dosya.temin_no)
+
+  const hasRawNo = Boolean(
+    String(dosya.temin_no ?? '').trim() || String(dosya.evrak_sayisi ?? '').trim()
+  )
+  let dosyaNo: string | null = null
+  let shortNo: string | null = null
+
+  if (hasRawNo) {
+    const formatted = formatDosyaNo(dosya)
+    if (formatted && formatted !== 'NO BELİRSİZ') {
+      dosyaNo = formatted
+      const slashIdx = formatted.lastIndexOf('/')
+      shortNo = slashIdx >= 0 ? `#${formatted.slice(slashIdx + 1)}` : formatted
+    }
+  }
+
+  const compactLabel =
+    shortNo && yil ? `${yil} · ${shortNo}` : shortNo || yil || null
+  const fullLabel =
+    dosyaNo && yil
+      ? dosyaNo.includes(yil)
+        ? dosyaNo
+        : `${dosyaNo} (${yil})`
+      : dosyaNo || yil || null
+
+  return { dosyaNo, shortNo, yil, compactLabel, fullLabel }
+}
+
+export function getDosya2886SelectorDisplayMeta(
+  dosya?: Partial<Dosya2886Item> | null
+): SelectorDosyaDisplayMeta {
+  if (!dosya) {
+    return { dosyaNo: null, shortNo: null, yil: null, compactLabel: null, fullLabel: null }
+  }
+
+  const dosyaNo = dosya.ihaleKayitNo ? String(dosya.ihaleKayitNo).trim() || null : null
+  const yil = extractValidYear(dosya.ihaleTarihi) || extractValidYear(dosyaNo)
+  const slashIdx = dosyaNo ? dosyaNo.lastIndexOf('/') : -1
+  const shortNo = dosyaNo
+    ? slashIdx >= 0
+      ? `#${dosyaNo.slice(slashIdx + 1)}`
+      : dosyaNo
+    : null
+
+  const compactLabel =
+    shortNo && yil ? `${yil} · ${shortNo}` : shortNo || yil || null
+  const fullLabel =
+    dosyaNo && yil
+      ? dosyaNo.includes(yil)
+        ? dosyaNo
+        : `${dosyaNo} (${yil})`
+      : dosyaNo || yil || null
+
+  return { dosyaNo, shortNo, yil, compactLabel, fullLabel }
 }

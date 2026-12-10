@@ -7,7 +7,11 @@ import { formatMoney } from '@renderer/utils/formatters'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { TUR_COLOR, TUR_LABEL } from '../teminSelector.constants'
-import { getMevzuatBadgeInfo } from '../teminSelector.utils'
+import {
+  getDosya2886SelectorDisplayMeta,
+  getDosyaSelectorDisplayMeta,
+  getMevzuatBadgeInfo
+} from '../teminSelector.utils'
 import { useTeminSelector } from '../useTeminSelector'
 import { TeminSelectorDropdown } from './TeminSelectorDropdown'
 
@@ -109,16 +113,22 @@ export function SidebarTeminPopover(): React.JSX.Element {
 
   const hasActiveFile = Boolean(selectedDosya || (is2886 && active2886Dosya))
   const mevzuat = selectedDosya ? getMevzuatBadgeInfo(selectedDosya) : null
+  const activeDisplayMeta = is2886
+    ? getDosya2886SelectorDisplayMeta(active2886Dosya)
+    : getDosyaSelectorDisplayMeta(selectedDosya)
 
   const triggerTitle = selectedDosya
-    ? `Aktif Dosya: ${formatDosyaNo(selectedDosya)} — ${selectedDosya.konu} (Değiştirmek için tıklayın veya üzerine gelin)`
-    : 'Doğrudan Temin Dosyası Seçin (KİK Md. 22)'
+    ? `Aktif Dosya: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${selectedDosya.konu} (Değiştirmek için tıklayın veya üzerine gelin)`
+    : is2886 && active2886Dosya
+      ? `Aktif 2886 Dosyası: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${active2886Dosya.ihaleAdi} (Değiştirmek için tıklayın veya üzerine gelin)`
+      : 'Doğrudan Temin Dosyası Seçin (KİK Md. 22)'
 
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
+        title={triggerTitle}
         aria-label={triggerTitle}
         aria-expanded={isOpen}
         data-testid="rail-temin-selector"
@@ -136,7 +146,10 @@ export function SidebarTeminPopover(): React.JSX.Element {
           }
         }}
         className={cn(
-          'w-8 h-8 2xl:w-9 2xl:h-9 shrink-0 rounded-xl flex items-center justify-center transition-all duration-200 border cursor-pointer relative',
+          'shrink-0 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all duration-200 border cursor-pointer relative overflow-hidden',
+          hasActiveFile && (activeDisplayMeta.yil || activeDisplayMeta.shortNo)
+            ? 'w-full max-w-[46px] 2xl:max-w-[52px] px-1 py-1.5'
+            : 'w-8 h-8 2xl:w-9 2xl:h-9',
           isOpen
             ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/25 scale-105'
             : hasActiveFile
@@ -145,13 +158,30 @@ export function SidebarTeminPopover(): React.JSX.Element {
         )}
       >
         {!isDt && !is2886 ? (
-          <Gavel className="w-4 h-4 2xl:w-4.5 2xl:h-4.5" />
+          <Gavel className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0" />
         ) : (
-          <FileText className="w-4 h-4 2xl:w-4.5 2xl:h-4.5" />
+          <FileText className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0" />
+        )}
+        {hasActiveFile && (activeDisplayMeta.yil || activeDisplayMeta.shortNo) && (
+          <span
+            data-testid="rail-temin-meta"
+            className="w-full flex flex-col items-center leading-none min-w-0"
+          >
+            {activeDisplayMeta.yil && (
+              <span className="text-[8px] font-semibold opacity-80 leading-tight truncate max-w-full">
+                {activeDisplayMeta.yil}
+              </span>
+            )}
+            {activeDisplayMeta.shortNo && (
+              <span className="text-[9px] font-mono font-extrabold leading-tight truncate max-w-full">
+                {activeDisplayMeta.shortNo}
+              </span>
+            )}
+          </span>
         )}
         {hasActiveFile && (
           <span
-            className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+            className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900"
             aria-hidden="true"
           />
         )}
