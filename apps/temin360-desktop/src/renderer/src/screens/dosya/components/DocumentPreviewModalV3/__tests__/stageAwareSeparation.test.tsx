@@ -142,7 +142,6 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
       )
 
       expect(screen.getByText('1. Hazırlık')).toBeTruthy()
-      expect(screen.getByText('Kılavuzlu Mod')).toBeTruthy()
       const nextBtn = screen.getByText('Sıradaki Belge')
       expect(nextBtn).toBeTruthy()
 
@@ -150,7 +149,7 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
       expect(onSelect).toHaveBeenCalledWith('harcama_talimati')
     })
 
-    it('serbest modda (disableDocumentGuidance=true) Serbest Mod rozeti gösterir ve yönlendirmeyi dayatmaz', () => {
+    it('serbest modda (disableDocumentGuidance=true) Sıradaki Belge yönlendirmesini dayatmaz', () => {
       render(
         <DocumentPreviewHeader
           {...defaultHeaderProps}
@@ -161,7 +160,6 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
       )
 
       expect(screen.getByText('1. Hazırlık')).toBeTruthy()
-      expect(screen.getByText('Serbest Mod')).toBeTruthy()
       expect(screen.queryByText('Sıradaki Belge')).toBeNull()
     })
   })

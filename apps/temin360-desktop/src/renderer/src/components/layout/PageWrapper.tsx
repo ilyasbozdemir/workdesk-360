@@ -131,6 +131,14 @@ export function PageWrapper(): React.ReactNode {
     }
   }, [activeFilePath, isAuthenticated, clearTabs, isAnyWindowMode])
 
+  const prevDosyaIdRef = React.useRef<number | null>(activeDosyaId)
+  useEffect(() => {
+    if (prevDosyaIdRef.current !== activeDosyaId) {
+      prevDosyaIdRef.current = activeDosyaId
+      queryClient.invalidateQueries()
+    }
+  }, [activeDosyaId, queryClient])
+
   useEffect(() => {
     if (isAnyWindowMode) return
     if (activeDosyaId === null) {

@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { APP_ROUTES } from '../../constants/routeConstants'
-import { Kalem, useMalzemelerHooks } from './malzemeler.hooks'
+import { Kalem, countKalemDossierLinks, useMalzemelerHooks } from './malzemeler.hooks'
 import { DataViewMode } from '../../components/ui/ViewToggle'
 
 export function useMalzemelerScreenLogic() {
   const navigate = useNavigate()
-  const { kalemList, isLoading: isKalemLoading, deleteKalem } = useMalzemelerHooks()
+  const { kalemList, linkedDossierRows, isLoading: isKalemLoading, deleteKalem } = useMalzemelerHooks()
 
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState('Tümü') // Tümü, Mal, Hizmet, Personel, Hizmet, Diğer, Yapım
-  const [viewMode, setViewMode] = useState<DataViewMode>('list')
+  const [viewMode, setViewMode] = useState<DataViewMode>('grid')
   const [groupMode, setGroupMode] = useState<'none' | 'tasinir' | 'okas'>('none')
   const [selectedIds, setSelectedIds] = useState<number[]>([])
 
@@ -25,19 +25,34 @@ export function useMalzemelerScreenLogic() {
     })
   }
 
-  const handleDelete = async (id: number, barkod_id: string, kalem_adi: string) => {
+  const getLinkedDossierCount = (item: Kalem): number => {
+    const dosyaIds = new Set<number>()
+    const normName = (item.kalem_adi || '').trim().toLowerCase()
+    const barkod = (item.barkod_id || '').trim()
+    const tasinir = (item.tasinir_kodu || '').trim()
+    const poz = (item.poz_no || '').trim()
+
+    for (const row of linkedDossierRows as any[]) {
+      if (
+        (barkod && (row.barkod_id || '').trim() === barkod) ||
+        (normName && row.norm_name === normName) ||
+        (tasinir && row.tasinir_kodu === tasinir) ||
+        (poz && row.poz_no === poz)
+      ) {
+        dosyaIds.add(Number(row.temin_dosya_id))
+      }
+    }
+    return dosyaIds.size
+  }
+
+  const handleDelete = async (item: Kalem) => {
     try {
-      const checkRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT COUNT(*) as sayi FROM DATA_TeminKalem WHERE barkod_id = ?`,
-        [barkod_id]
-      )
-      if (checkRes.success && checkRes.data?.[0]?.sayi > 0) {
-        const kullanimSayisi = checkRes.data[0].sayi
+      const kullanimSayisi = await countKalemDossierLinks(item)
+      if (kullanimSayisi > 0) {
         alert(
-          `"${kalem_adi}" kalemi silinemez!\n\n` +
-            `Bu malzeme/hizmet, ${kullanimSayisi} doğrudan temin dosyasında (kalem olarak) kullanılmaktadır.\n\n` +
-            `Silmek istiyorsanız önce ilgili temin dosyalarından bu kalemi kaldırmanız gerekmektedir.`
+          `"${item.kalem_adi}" kalemi silinemez!\n\n` +
+            `Bu malzeme/hizmet, ${kullanimSayisi} doğrudan temin dosyasında kullanılmaktadır.\n\n` +
+            `Dosyalarla ilişkili kayıtların silinmesine izin verilmez.`
         )
         return
       }
@@ -46,9 +61,9 @@ export function useMalzemelerScreenLogic() {
       return
     }
 
-    if (confirm(`"${kalem_adi}" kaydını silmek istediğinize emin misiniz?`)) {
+    if (confirm(`"${item.kalem_adi}" kaydını silmek istediğinize emin misiniz?`)) {
       try {
-        await deleteKalem(id)
+        await deleteKalem(item.id)
       } catch (error: any) {
         alert('Silinirken hata oluştu: ' + error.message)
       }
@@ -56,7 +71,7 @@ export function useMalzemelerScreenLogic() {
   }
 
   const handleDeleteKalem = (item: Kalem) => {
-    handleDelete(item.id, item.barkod_id, item.kalem_adi)
+    handleDelete(item)
   }
 
   const filteredList = useMemo(() => {
@@ -103,13 +118,9 @@ export function useMalzemelerScreenLogic() {
       if (!item) continue
 
       try {
-        const checkRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT COUNT(*) as sayi FROM DATA_TeminKalem WHERE barkod_id = ?`,
-          [item.barkod_id]
-        )
-        if (checkRes.success && checkRes.data?.[0]?.sayi > 0) {
-          inUseNames.push(item.kalem_adi)
+        const linkedCount = await countKalemDossierLinks(item)
+        if (linkedCount > 0) {
+          inUseNames.push(`${item.kalem_adi} (${linkedCount} dosya)`)
           continue
         }
 
@@ -213,6 +224,7 @@ export function useMalzemelerScreenLogic() {
     handleToggleSelect,
     handleEdit,
     handleDeleteKalem,
+    getLinkedDossierCount,
     handleToggleSelectAll,
     handleDeleteSelected,
     filteredList,

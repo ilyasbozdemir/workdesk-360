@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { CreditCard, TrendingUp, Calendar, Receipt, Plus } from 'lucide-react'
 import { IslemTuru2886 } from '../types/devletIhale2886.types'
+import { formatMoney } from '@renderer/utils/formatters'
 
 interface Props {
   islemTuru: IslemTuru2886
@@ -18,9 +19,6 @@ export function KiraVeTahsilatTakipTab({ islemTuru }: Props): React.JSX.Element 
   const [kiraPlani, setKiraPlani] = useState<
     Array<{ yil: string; aylikKira: number; yillikToplam: number; artis: string }>
   >([])
-
-  const formatMoney = (n: number): string =>
-    n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   const toplamSatisBedeli = satisTaksitler.reduce((acc, t) => acc + t.tutar, 0)
   const ilkYilAylik = kiraPlani[0]?.aylikKira || 0

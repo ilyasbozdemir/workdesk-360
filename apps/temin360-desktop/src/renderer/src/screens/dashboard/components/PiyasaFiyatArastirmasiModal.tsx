@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { formatTRY } from '@renderer/utils/formatters'
 import {
   Coins,
   Search,
@@ -56,13 +57,7 @@ export const PiyasaFiyatArastirmasiModal: React.FC<PiyasaFiyatArastirmasiModalPr
     title?: string
   } | null>(null)
 
-  const formatCurrency = (val: number): string => {
-    return new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 2
-    }).format(val || 0)
-  }
+  const formatCurrency = (val: number): string => formatTRY(val || 0)
 
   const loadData = React.useCallback(async () => {
     if (!window?.electron?.ipcRenderer) return

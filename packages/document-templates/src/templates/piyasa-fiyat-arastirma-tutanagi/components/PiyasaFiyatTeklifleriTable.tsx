@@ -23,14 +23,14 @@ export const PiyasaFiyatTeklifleriTable: React.FC<PiyasaFiyatTeklifleriTableProp
 }) => {
   const firmCount = Math.max(1, displayFirmalar.length);
   // Base non-firm columns total percentage:
-  const baseTotalPct = firmCount === 1 ? 50 : firmCount === 2 ? 42 : firmCount === 3 ? 36 : 32;
+  const baseTotalPct = firmCount === 1 ? 50 : firmCount === 2 ? 44 : firmCount === 3 ? 39 : 35;
   const firmTotalPct = 100 - baseTotalPct;
   const perFirmPct = firmTotalPct / firmCount;
   const perPricePct = perFirmPct / 2;
 
-  const siraPct = 3.5;
-  const birimPct = 4.5;
-  const miktarPct = 4.5;
+  const siraPct = 5.2;
+  const birimPct = 5.5;
+  const miktarPct = 5.5;
   const remainingBase = baseTotalPct - (siraPct + birimPct + miktarPct);
   const malzemePct = remainingBase * 0.54;
   const ozellikPct = remainingBase * 0.46;
@@ -59,7 +59,7 @@ export const PiyasaFiyatTeklifleriTable: React.FC<PiyasaFiyatTeklifleriTableProp
           tableLayout: "fixed",
           borderCollapse: "collapse",
           marginBottom: "8px",
-          fontSize: firmCount >= 4 ? "7.5pt" : firmCount === 3 ? "8pt" : "8.5pt",
+          fontSize: data?.tableFontSize || (firmCount >= 4 ? "7.5pt" : firmCount === 3 ? "8pt" : "8.5pt"),
           wordBreak: "break-word",
           overflowWrap: "anywhere",
           boxSizing: "border-box",
@@ -88,6 +88,8 @@ export const PiyasaFiyatTeklifleriTable: React.FC<PiyasaFiyatTeklifleriTableProp
                 textAlign: "center",
                 backgroundColor: "#f2f2f2",
                 fontWeight: "bold",
+                wordBreak: "normal",
+                overflowWrap: "normal",
               }}
             >
               Sıra No
@@ -124,6 +126,8 @@ export const PiyasaFiyatTeklifleriTable: React.FC<PiyasaFiyatTeklifleriTableProp
                 textAlign: "center",
                 backgroundColor: "#f2f2f2",
                 fontWeight: "bold",
+                wordBreak: "normal",
+                overflowWrap: "normal",
               }}
             >
               Birim
@@ -136,6 +140,8 @@ export const PiyasaFiyatTeklifleriTable: React.FC<PiyasaFiyatTeklifleriTableProp
                 textAlign: "center",
                 backgroundColor: "#f2f2f2",
                 fontWeight: "bold",
+                wordBreak: "normal",
+                overflowWrap: "normal",
               }}
             >
               Miktar

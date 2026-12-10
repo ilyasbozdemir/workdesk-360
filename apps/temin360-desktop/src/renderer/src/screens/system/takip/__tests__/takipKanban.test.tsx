@@ -204,14 +204,14 @@ describe('TakipKanbanBoard (Issue #11)', () => {
   it('Kart ve Liste görünüm modları arasında geçiş yapılabilir', () => {
     renderBoard()
 
-    const listeBtn = screen.getByRole('button', { name: /Liste/i })
+    const listeBtn = screen.getAllByRole('button', { name: /Liste/i })[0]
     expect(listeBtn).toBeTruthy()
 
     fireEvent.click(listeBtn)
     // After clicking Liste, the button remains active/selected
     expect(listeBtn.className).toContain('text-blue-600')
 
-    const kartBtn = screen.getByRole('button', { name: /Kart/i })
+    const kartBtn = screen.getAllByRole('button', { name: /Kart/i })[0]
     fireEvent.click(kartBtn)
     expect(kartBtn.className).toContain('text-blue-600')
   })

@@ -139,6 +139,9 @@ const SurecStudyosuScreen = lazyRoute(() =>
 const TaslakYoneticisi = lazyRoute(() =>
   import("./screens/system/TaslakYoneticisi")
 );
+const DenetimMasasiScreen = lazyRoute(() =>
+  import("./screens/denetim-masasi/DenetimMasasi.screen")
+);
 const CiktiMerkeziScreen = lazyRoute(
   () => import("./screens/dosya/CiktiMerkezi.screen"),
   "CiktiMerkeziScreen",
@@ -187,6 +190,10 @@ const ImzaliBelgeler = lazyRoute(
 const DosyaEvrakAkisi = lazyRoute(
   () => import("./screens/dosya/SubScreens.screen"),
   "DosyaEvrakAkisiScreen",
+);
+const DosyaBelgeYonetimi = lazyRoute(
+  () => import("./screens/dosya/SubScreens.screen"),
+  "DosyaBelgeYonetimiScreen",
 );
 
 const rootRoute = createRootRoute({
@@ -319,6 +326,12 @@ const taslakYonetimiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: APP_ROUTES.TASLAK_YONETIM,
   component: TaslakYoneticisi,
+});
+
+const denetimMasasiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: APP_ROUTES.DENETIM_MASASI,
+  component: DenetimMasasiScreen,
 });
 
 const ciktiMerkeziDashboardRoute = createRoute({
@@ -563,6 +576,18 @@ const dosyaEvrakAkisiRoute = createRoute({
   component: DosyaEvrakAkisi,
 });
 
+const dosyaBelgeYonetimiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: APP_ROUTES.DOSYA_BELGE_YONETIMI,
+  component: DosyaBelgeYonetimi,
+});
+
+const dosyaSurecHaritasiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: APP_ROUTES.DOSYA_SUREC_HARITASI,
+  component: DosyaBelgeYonetimi,
+});
+
 const hakedisRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: APP_ROUTES.HAKEDIS,
@@ -640,6 +665,7 @@ const routeTree = rootRoute.addChildren([
   komisyonGorevleriRoute,
   takipRoute,
   taslakYonetimiRoute,
+  denetimMasasiRoute,
   ciktiMerkeziDashboardRoute,
   raporlarRoute,
   okasKodRoute,
@@ -676,6 +702,8 @@ const routeTree = rootRoute.addChildren([
   faturaVeIrsaliyeRoute,
   imzaliBelgelerRoute,
   dosyaEvrakAkisiRoute,
+  dosyaBelgeYonetimiRoute,
+  dosyaSurecHaritasiRoute,
   hakedisRoute,
   notlarRoute,
   playgroundRoute,

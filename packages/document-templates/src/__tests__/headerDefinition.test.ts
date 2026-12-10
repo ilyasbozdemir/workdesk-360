@@ -11,7 +11,7 @@ import {
   isDualLogoHeader,
   isNoLogoHeader,
   resolveHeaderLogos,
-} from "@temin360/contracts";
+} from "@temin360/direct-procurement-core/contracts";
 
 describe("HeaderDefinition & OFFICIAL_HEADER_LAYOUT Sözleşmesi", () => {
   describe("1. TypeScript satisfies HeaderDefinition Kullanım Örnekleri", () => {

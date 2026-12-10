@@ -7,7 +7,7 @@ infrastructure  ──►  application  ──►  domain
  (SQLite, IPC)       (use-case, bus,     (aggregate, kurallar,
                       reaction, portlar)   profil, hesap)
 ```
-Bağımlılık yalnızca içeri doğru akar. `domain` hiçbir dış çerçeveyi (Electron, UI, veritabanı) içe aktarmaz (yalnızca `@temin360/domain` Money / limit).
+Bağımlılık yalnızca içeri doğru akar. `domain` hiçbir dış çerçeveyi (Electron, UI, veritabanı) içe aktarmaz; `Money`, KİK limitleri ve ortak belge sözleşmeleri (`contracts`) paket içinde yerleşiktir.
 
 ## Olay -> Tepki Tablosu (FileReactionManager)
 
