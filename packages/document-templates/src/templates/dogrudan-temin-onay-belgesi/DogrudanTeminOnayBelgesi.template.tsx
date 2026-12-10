@@ -29,8 +29,8 @@ export function DogrudanTeminOnayBelgesi({
     onaylayanUnvan,
   } = useDogrudanTeminOnayBelgesi({ data, pageSize, orientation });
 
-  const hideHeader =
-    (data as any)?.antetGoster === false || (data as any)?.hideHeader === true;
+  const hideHeader = (data as any)?.antetGoster === false ||
+    (data as any)?.hideHeader === true;
 
   return (
     <DocumentLayout
@@ -196,36 +196,45 @@ export function DogrudanTeminOnayBelgesi({
                     fontWeight: row.isBold ? "bold" : "normal",
                   }}
                 >
-                  {row.id === "butceTertibi" ? (
-                    butceTertibiList.length > 0 ? (
-                      <div>
-                        {butceTertibiList.map((item: string, idx: number) => (
-                          <div key={idx}>
-                            <EditableField
-                              name={`butceTertibi_${idx}`}
-                              value={item}
-                              placeholder="Bütçe Tertibi"
-                            />
+                  {row.id === "butceTertibi"
+                    ? (
+                      butceTertibiList.length > 0
+                        ? (
+                          <div>
+                            {butceTertibiList.map((
+                              item: string,
+                              idx: number,
+                            ) => (
+                              <div key={idx}>
+                                <EditableField
+                                  name={`butceTertibi_${idx}`}
+                                  value={item}
+                                  placeholder="Bütçe Tertibi"
+                                />
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <EditableField
-                        name="butceTertibi_0"
-                        value="Belirtilmedi"
-                        placeholder="Bütçe Tertibi"
-                      />
+                        )
+                        : (
+                          <EditableField
+                            name="butceTertibi_0"
+                            value="Belirtilmedi"
+                            placeholder="Bütçe Tertibi"
+                          />
+                        )
                     )
-                  ) : row.renderValue ? (
-                    row.renderValue()
-                  ) : (
-                    <EditableField
-                      name={row.name}
-                      value={row.value}
-                      placeholder={row.placeholder}
-                      selectOptions={row.selectOptions}
-                    />
-                  )}
+                    : row.renderValue
+                    ? (
+                      row.renderValue()
+                    )
+                    : (
+                      <EditableField
+                        name={row.name}
+                        value={row.value}
+                        placeholder={row.placeholder}
+                        selectOptions={row.selectOptions}
+                      />
+                    )}
                 </td>
               </tr>
             ))}
@@ -247,7 +256,7 @@ export function DogrudanTeminOnayBelgesi({
         <div
           style={{
             border: "1px solid #000",
-            minHeight: "60px",
+            height: "150px",
             padding: "6px 8px",
             fontSize: "9.5pt",
             textAlign: "justify",
@@ -256,10 +265,8 @@ export function DogrudanTeminOnayBelgesi({
         >
           <EditableField
             name="isinAciklamasi"
-            value={
-              data.isinAciklamasi ||
-              "Yukarıda belirtilen ihtiyacın 4734 sayılı Kamu İhale Kanununun 22/d maddesi uyarınca doğrudan temin usulüyle karşılanması ve piyasa fiyat araştırması yapılarak alımın gerçekleştirilmesi hususunda onaylarınızı arz ederim."
-            }
+            value={data.isinAciklamasi ||
+              "Yukarıda belirtilen ihtiyacın 4734 sayılı Kamu İhale Kanununun 22/d maddesi uyarınca doğrudan temin usulüyle karşılanması ve piyasa fiyat araştırması yapılarak alımın gerçekleştirilmesi hususunda onaylarınızı arz ederim."}
             placeholder="Açıklama giriniz..."
             multiline
           />
