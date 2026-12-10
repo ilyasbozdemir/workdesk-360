@@ -1,8 +1,5 @@
 import React from 'react'
 
-export const formatMoney = (val: number): string =>
-  val ? val.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'
-
 export const getTurBadge = (tur: string): React.JSX.Element => {
   switch (tur) {
     case 'satis':

@@ -11,6 +11,11 @@ import {
   getLastDossierCommissions,
   applyCommissionToAllDossiers
 } from '@renderer/services/commission/commissionSeedService'
+import { syncDossierCommissionSnapshots } from '@renderer/services/commission/syncCommissionSnapshots'
+import {
+  mergePersonnelSourceMeta,
+  parsePersonnelSourceMeta
+} from '@renderer/services/dossier/dossierPersonnelResolutionService'
 
 interface UseKomisyonAtamaParams {
   isOpen: boolean
@@ -18,6 +23,13 @@ interface UseKomisyonAtamaParams {
   initialType?: KomisyonType
   activeDosyaId?: number | null
   onOpenDocument?: (docName: string) => void
+}
+
+export function sanitizeGorevName(val: unknown, fallback = 'Üye'): string {
+  if (typeof val !== 'string') return fallback
+  const trimmed = val.trim()
+  if (!trimmed || trimmed.includes('[object Object]')) return fallback
+  return trimmed
 }
 
 export function useKomisyonAtama({
@@ -161,7 +173,7 @@ export function useKomisyonAtama({
 
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || 'Fiyat Araştırma Görevlisi',
+                    gorev: sanitizeGorevName(matched?.gorev, 'Fiyat Araştırma Görevlisi'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: hasBelgedeGoster ? matched.belgede_goster === 1 : true,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -201,7 +213,7 @@ export function useKomisyonAtama({
 
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || (idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
+                    gorev: sanitizeGorevName(matched?.gorev, idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: hasBelgedeGoster ? matched.belgede_goster === 1 : true,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -249,7 +261,7 @@ export function useKomisyonAtama({
                       : 'Asil'
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || 'Fiyat Araştırma Görevlisi',
+                    gorev: sanitizeGorevName(matched?.gorev, 'Fiyat Araştırma Görevlisi'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: matched?.belgede_goster !== 0,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -284,7 +296,7 @@ export function useKomisyonAtama({
                       : 'Asil'
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || (idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
+                    gorev: sanitizeGorevName(matched?.gorev, idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: matched?.belgede_goster !== 0,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -472,22 +484,32 @@ export function useKomisyonAtama({
         )
 
         if (isMaliyet) {
-          if (row.gorev === 'Harcama Yetkilisi') {
-            await (window as any).electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE DATA_TeminDosyasi 
-               SET onay_personel_id = ? 
-               WHERE id = ?`,
-              [p.id, activeDosyaId]
+          const isHarcamaRow = row.gorev === 'Harcama Yetkilisi'
+          const isGerceklestirmeRow = row.gorev === 'Gerçekleştirme Görevlisi'
+          if (isHarcamaRow || isGerceklestirmeRow) {
+            const dosyaRes = await (window as any).electron.ipcRenderer.invoke(
+              'db:query',
+              'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
+              [activeDosyaId]
             )
-          } else if (row.gorev === 'Gerçekleştirme Görevlisi') {
-            await (window as any).electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE DATA_TeminDosyasi 
-               SET hazirlayan_personel_id = ? 
-               WHERE id = ?`,
-              [p.id, activeDosyaId]
-            )
+            const rawPrefs = dosyaRes?.success && dosyaRes.data?.[0]?.sablon_tercihleri
+            const sourceMeta = parsePersonnelSourceMeta(rawPrefs)
+            const targetField = isHarcamaRow ? 'onay_personel_id' : 'sunan_personel_id'
+
+            if (!sourceMeta[targetField]?.lockedByManual) {
+              const nextPrefs = mergePersonnelSourceMeta(rawPrefs, {
+                [targetField]: {
+                  source: 'komisyon_maliyet',
+                  sourceLabel: 'Piyasa Fiyat Araştırma Komisyonu kaydından getirildi',
+                  lockedByManual: false
+                }
+              })
+              await (window as any).electron.ipcRenderer.invoke(
+                'db:run',
+                `UPDATE DATA_TeminDosyasi SET ${targetField} = ?, sablon_tercihleri = ? WHERE id = ?`,
+                [p.id, nextPrefs, activeDosyaId]
+              )
+            }
           }
         }
       }
@@ -620,6 +642,7 @@ export function useKomisyonAtama({
       }
 
       if (activeDosyaId) {
+        await syncDossierCommissionSnapshots(activeDosyaId)
         documentPreloadService.invalidateCache(activeDosyaId)
         emitAppEvent('commissions:changed', { dosyaId: activeDosyaId })
       }
@@ -738,13 +761,14 @@ export function useKomisyonAtama({
     }
   }
 
-  const handleAddRow = (gorevName = 'Üye') => {
+  const handleAddRow = (gorevName: unknown = 'Üye') => {
+    const resolvedGorev = sanitizeGorevName(gorevName, 'Üye')
     if (activeTab === 'yaklasik_maliyet') {
       setMaliyetRows((prev) => [
         ...prev,
         {
           sira: prev.length + 1,
-          gorev: gorevName,
+          gorev: resolvedGorev,
           personelId: null,
           belgedeGoster: true,
           vekaletUnvani: '',
@@ -758,7 +782,7 @@ export function useKomisyonAtama({
         ...prev,
         {
           sira: prev.length + 1,
-          gorev: gorevName,
+          gorev: resolvedGorev,
           personelId: null,
           belgedeGoster: true,
           vekaletUnvani: '',

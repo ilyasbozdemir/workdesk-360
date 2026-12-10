@@ -20,7 +20,7 @@ import { RotaAdimi } from './components/RotaAdimi'
 import { OzetAdimi } from './components/OzetAdimi'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useModalOverlay } from '../../services/overlay/useModalOverlay'
-import type { RouteAssignee } from '@temin360/contracts'
+import type { RouteAssignee } from '@temin360/direct-procurement-core/contracts'
 import {
   saveRotaConfigForTemplate,
   GLOBAL_ROTA_KEY

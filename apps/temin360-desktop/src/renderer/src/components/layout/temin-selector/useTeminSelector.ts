@@ -47,7 +47,11 @@ export interface UseTeminSelectorReturn {
   handleCreateYeniDosya: (e: React.MouseEvent) => void
 }
 
-export function useTeminSelector(): UseTeminSelectorReturn {
+export interface UseTeminSelectorOptions {
+  disableClickOutside?: boolean
+}
+
+export function useTeminSelector(options?: UseTeminSelectorOptions): UseTeminSelectorReturn {
   const [isOpen, setIsOpen] = useState(false)
   const [showYeniDosyaModal, setShowYeniDosyaModal] = useState(false)
   const [showInspector, setShowInspector] = useState(false)
@@ -102,7 +106,7 @@ export function useTeminSelector(): UseTeminSelectorReturn {
     window.dispatchEvent(new CustomEvent('procurement-mode-change', { detail: { mode } }))
   }, [])
 
-  useClickOutside(containerRef, () => setIsOpen(false), isOpen)
+  useClickOutside(containerRef, () => setIsOpen(false), isOpen && !options?.disableClickOutside)
 
   const selectedDosya = useMemo(
     () => dosyalar.find((d) => d.id === activeDosyaId),
@@ -145,8 +149,18 @@ export function useTeminSelector(): UseTeminSelectorReturn {
         } catch {
           // ignore
         }
-        addTab(APP_ROUTES.DOSYA_DETAY)
-        navigate({ to: APP_ROUTES.DOSYA_DETAY })
+        // Kullanıcı zaten bir dosya alt ekranında (örn. Belge Önizleme, İhtiyaç Listesi, Piyasa Fiyatı, Çıktı Merkezi)
+        // ise mevcut ekranda kal — tüm dosya sekmeleri ve açık belge modalları yeni aktif dosyadan otomatik yeniden yüklenir.
+        const cleanCurrentPath = currentPath.replace(/^#/, '').split('?')[0]
+        const isAlreadyInsideDosyaScreen =
+          cleanCurrentPath === '/dosya' ||
+          cleanCurrentPath.startsWith('/dosya/') ||
+          cleanCurrentPath.startsWith('/rota-yonetimi')
+
+        if (!isAlreadyInsideDosyaScreen) {
+          addTab(APP_ROUTES.DOSYA_DETAY)
+          navigate({ to: APP_ROUTES.DOSYA_DETAY })
+        }
       }
     },
     [setActiveDosyaId, navigate, addTab]

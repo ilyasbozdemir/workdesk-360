@@ -21,6 +21,7 @@ import {
   FolderOpen,
   Layers,
   LayoutGrid,
+  Lock,
   Percent,
   Plus,
   Printer,
@@ -31,6 +32,7 @@ import {
   ShieldCheck,
   Table,
   Trash2,
+  Unlock,
   X,
 } from "lucide-react";
 import { KamuRole } from "../../types";
@@ -42,9 +44,10 @@ import { useWorkspaceContextStore } from "@renderer/store/workspaceContextStore"
 import { useTabStore } from "@renderer/store/tabStore";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
 import { useNavigate } from "@tanstack/react-router";
-import { dialogs } from "@renderer/components/ui/AlertDialogProvider";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import { cn } from "@renderer/utils/cn";
 import { calculateInvoiceFinancials } from "../../utils/invoiceFinancials";
+import { FaturaNoBuilder } from "@renderer/components/fatura/FaturaNoBuilder";
 
 // ─── Tipler ────────────────────────────────────────────────────────────────
 
@@ -288,9 +291,19 @@ async function loadDosyalarVeFaturalar(): Promise<DosyaOzet[]> {
 
       const faturalar: FaturaKayit[] = [];
       const faturaNoSet = new Set<string>();
+      const silinenFaturaSet = new Set<string>(
+        (Array.isArray(preferences.silinenFaturaNolari)
+          ? preferences.silinenFaturaNolari
+          : [])
+          .map((item: any) => String(item || "").trim().toLowerCase())
+          .filter(Boolean),
+      );
 
       const pushFatura = (f: FaturaKayit) => {
         const key = (f.faturaNo || "").trim().toLowerCase();
+        if (f.kaynak !== "mali_giris" && key && silinenFaturaSet.has(key)) {
+          return;
+        }
         if (key && !faturaNoSet.has(key)) {
           faturaNoSet.add(key);
           // Finansal tutarları hesapla:
@@ -671,8 +684,21 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
     setExpanded(new Set());
   };
 
+  const ensureDosyaUnlocked = async (dosya: DosyaOzet): Promise<boolean> => {
+    if (Number(dosya.isLocked) !== 1) return true;
+    await dialogs.alert({
+      title: "Dosya Kilitli",
+      message: `Bu dosya kilitlenmiştir (${
+        dosya.lockReason || "Snapshot koruması aktif"
+      }). Fatura ekleme, düzenleme veya silme yapmak için önce dosya kilidini açın.`,
+      variant: "warning",
+    });
+    return false;
+  };
+
   // Fatura & Muayene Kabul Ekle Modal Aç
-  const handleOpenAddInvoice = (dosya: DosyaOzet) => {
+  const handleOpenAddInvoice = async (dosya: DosyaOzet) => {
+    if (!(await ensureDosyaUnlocked(dosya))) return;
     setSeciliDosya(dosya);
     setDuzenlenenFatura(null);
     const nextIdx = (dosya.faturalar.length + 1).toString().padStart(2, "0");
@@ -703,7 +729,11 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
   };
 
   // Fatura & Muayene Kabul Düzenle Modal Aç
-  const handleOpenEditInvoice = (dosya: DosyaOzet, fatura: FaturaKayit) => {
+  const handleOpenEditInvoice = async (
+    dosya: DosyaOzet,
+    fatura: FaturaKayit,
+  ) => {
+    if (!(await ensureDosyaUnlocked(dosya))) return;
     setSeciliDosya(dosya);
     setDuzenlenenFatura(fatura);
     setFormFaturaNo(fatura.faturaNo);
@@ -851,6 +881,21 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
       prefs.faturaNo = updatedInvoice.faturaNo;
       prefs.faturaTarihi = updatedInvoice.faturaTarihi;
 
+      const silinenListe: string[] = Array.isArray(prefs.silinenFaturaNolari)
+        ? prefs.silinenFaturaNolari.map((x: any) =>
+          String(x || "").trim().toLowerCase()
+        ).filter(Boolean)
+        : [];
+      const nextSilinen = new Set(silinenListe);
+      nextSilinen.delete(normalizedNo);
+      if (duzenlenenFatura?.faturaNo) {
+        const oldNormalizedNo = duzenlenenFatura.faturaNo.trim().toLowerCase();
+        if (oldNormalizedNo && oldNormalizedNo !== normalizedNo) {
+          nextSilinen.add(oldNormalizedNo);
+        }
+      }
+      prefs.silinenFaturaNolari = Array.from(nextSilinen);
+
       // ─── Muayene ve Kabul Tutanakları ile %100 Senkronize Et ───
       const currentTutanaklar: any[] = Array.isArray(prefs.kabulTutanaklari)
         ? [...prefs.kabulTutanaklari]
@@ -905,11 +950,11 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
               ...t,
               faturaNo: updatedInvoice.faturaNo,
               faturaTarihi: updatedInvoice.faturaTarihi || t.faturaTarihi,
-              tutar: updatedInvoice.firmaTutar || t.tutar
-            }
+              tutar: updatedInvoice.firmaTutar || t.tutar,
+            };
           }
-          return t
-        })
+          return t;
+        });
       }
 
       const updateRes = await window.electron.ipcRenderer.invoke(
@@ -952,38 +997,41 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
 
   // Sözleşme Durumunu Değiştir (Sözleşmeli / Sözleşmesiz Sipariş Usulü)
   const handleToggleSozlesme = async (dosya: DosyaOzet) => {
-    if (!window.electron?.ipcRenderer) return
-    const yeniDurum = !dosya.sozlesmeYapilacakMi
+    if (!window.electron?.ipcRenderer) return;
+    const yeniDurum = !dosya.sozlesmeYapilacakMi;
 
     try {
       const updateRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
+        "db:run",
         'UPDATE DATA_TeminDosyasi SET sozlesme_yapilacak_mi = ?, updated_at = datetime("now") WHERE id = ?',
-        [yeniDurum ? 1 : 0, dosya.id]
-      )
+        [yeniDurum ? 1 : 0, dosya.id],
+      );
 
       if (!updateRes?.success) {
         await dialogs.alert({
-          title: 'Hata',
-          message: 'Sözleşme durumu güncellenirken hata oluştu: ' + (updateRes?.error || 'Bilinmeyen hata'),
-          variant: 'danger'
-        })
-        return
+          title: "Hata",
+          message: "Sözleşme durumu güncellenirken hata oluştu: " +
+            (updateRes?.error || "Bilinmeyen hata"),
+          variant: "danger",
+        });
+        return;
       }
 
-      reloadData()
+      reloadData();
     } catch (err: any) {
-      console.error('Sözleşme durumu değiştirilemedi:', err)
+      console.error("Sözleşme durumu değiştirilemedi:", err);
       await dialogs.alert({
-        title: 'Hata',
-        message: 'Sözleşme durumu güncellenirken beklenmeyen hata: ' + (err?.message || String(err)),
-        variant: 'danger'
-      })
+        title: "Hata",
+        message: "Sözleşme durumu güncellenirken beklenmeyen hata: " +
+          (err?.message || String(err)),
+        variant: "danger",
+      });
     }
   };
 
   // Fatura Durumunu Hızlıca Değiştir (Ödendi / Beklemede)
   const handleToggleDurum = async (dosya: DosyaOzet, fatura: FaturaKayit) => {
+    if (!(await ensureDosyaUnlocked(dosya))) return;
     if (!window.electron?.ipcRenderer) return;
     const yeniDurum = fatura.durum === "odendi" ? "beklemede" : "odendi";
 
@@ -1048,14 +1096,16 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
     }
   };
 
-  // Fatura Sil
+  // Fatura Sil (Tüm kaynaklardaki faturalar silinebilir / bastırılır)
   const handleDeleteInvoice = async (
     dosya: DosyaOzet,
-    faturaId: string | number,
+    fatura: FaturaKayit,
   ) => {
+    if (!(await ensureDosyaUnlocked(dosya))) return;
     const ok = await dialogs.confirm({
       title: "Faturayı Sil",
-      message: "Bu fatura kaydını silmek istediğinize emin misiniz?",
+      message:
+        `"${fatura.faturaNo}" numaralı fatura kaydını silmek istediğinize emin misiniz?`,
       confirmText: "Sil",
       cancelText: "Vazgeç",
       variant: "danger",
@@ -1081,20 +1131,39 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
         }
       }
 
-      const deletedFatura = (prefs.faturalar || []).find((item: any) =>
-        item.id === faturaId
-      );
+      const delNorm = (fatura.faturaNo || "").trim().toLowerCase();
+
       if (Array.isArray(prefs.faturalar)) {
-        prefs.faturalar = prefs.faturalar.filter((item: any) =>
-          item.id !== faturaId
-        );
+        prefs.faturalar = prefs.faturalar.filter((item: any) => {
+          const itemNo = String(item.faturaNo || item.fatura_no || "").trim()
+            .toLowerCase();
+          return item.id !== fatura.id && (!delNorm || itemNo !== delNorm);
+        });
       }
-      if (deletedFatura?.faturaNo && Array.isArray(prefs.kabulTutanaklari)) {
-        const delNorm = deletedFatura.faturaNo.trim().toLowerCase();
+      if (delNorm && Array.isArray(prefs.kabulTutanaklari)) {
         prefs.kabulTutanaklari = prefs.kabulTutanaklari.filter(
           (t: any) =>
             !t.faturaNo || t.faturaNo.trim().toLowerCase() !== delNorm,
         );
+      }
+      if (
+        delNorm &&
+        typeof prefs.faturaNo === "string" &&
+        prefs.faturaNo.trim().toLowerCase() === delNorm
+      ) {
+        delete prefs.faturaNo;
+        delete prefs.faturaTarihi;
+      }
+      if (delNorm) {
+        const silinen = new Set<string>(
+          (Array.isArray(prefs.silinenFaturaNolari)
+            ? prefs.silinenFaturaNolari
+            : [])
+            .map((x: any) => String(x || "").trim().toLowerCase())
+            .filter(Boolean),
+        );
+        silinen.add(delNorm);
+        prefs.silinenFaturaNolari = Array.from(silinen);
       }
 
       const updateRes = await window.electron.ipcRenderer.invoke(
@@ -1125,6 +1194,105 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
       await dialogs.alert({
         title: "Hata",
         message: "Fatura silinirken beklenmeyen hata: " +
+          (err?.message || String(err)),
+        variant: "danger",
+      });
+    }
+  };
+
+  // Dosya Fatura Verilerini Snapshot Alarak Kilitle / Kilidi Aç
+  const handleToggleDosyaLock = async (dosya: DosyaOzet) => {
+    if (!window.electron?.ipcRenderer) return;
+    const isCurrentlyLocked = Number(dosya.isLocked) === 1;
+
+    const ok = await dialogs.confirm({
+      title: isCurrentlyLocked
+        ? "Dosya Kilidini Aç"
+        : "Dosyayı Kilitle ve Snapshot Al",
+      message: isCurrentlyLocked
+        ? `${dosya.teminNo} dosyasının kilidini açmak istiyor musunuz? Kilit açıldığında fatura ekleme, düzenleme ve silme işlemleri yeniden serbest bırakılır.`
+        : `${dosya.teminNo} dosyasındaki ${dosya.faturalar.length} adet fatura ve mali hesaplamalar snapshot alınarak kilitlenecektir. Kilit açılana kadar fatura eklenemez, silinemez ve değiştirilemez.`,
+      confirmText: isCurrentlyLocked ? "Kilidi Aç" : "Snapshot Al ve Kilitle",
+      cancelText: "Vazgeç",
+      variant: isCurrentlyLocked ? "warning" : "info",
+    });
+    if (!ok) return;
+
+    try {
+      const fileRes = await window.electron.ipcRenderer.invoke(
+        "db:query",
+        "SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?",
+        [dosya.id],
+      );
+
+      let prefs: any = {};
+      if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
+        try {
+          prefs = typeof fileRes.data[0].sablon_tercihleri === "string"
+            ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
+            : fileRes.data[0].sablon_tercihleri || {};
+        } catch {
+          prefs = {};
+        }
+      }
+
+      if (!isCurrentlyLocked) {
+        const toplamBrut = dosya.faturalar.reduce(
+          (sum, f) => sum + (Number(f.firmaTutar) || 0),
+          0,
+        );
+        const toplamNet = dosya.faturalar.reduce(
+          (sum, f) => sum + (Number(f.netOdenecek ?? f.firmaTutar) || 0),
+          0,
+        );
+        prefs.faturaKilitSnapshot = {
+          lockedAt: new Date().toISOString(),
+          lockedByRole: _activeRole,
+          faturaSayisi: dosya.faturalar.length,
+          toplamBrut,
+          toplamNet,
+          faturalar: dosya.faturalar,
+        };
+      }
+
+      const lockReason = isCurrentlyLocked
+        ? null
+        : `Mali Hizmetler Snapshot Kilidi (${
+          new Date().toLocaleDateString("tr-TR")
+        })`;
+
+      const updateRes = await window.electron.ipcRenderer.invoke(
+        "db:run",
+        "UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, sablon_tercihleri = ?, updated_at = datetime('now') WHERE id = ?",
+        [
+          isCurrentlyLocked ? 0 : 1,
+          lockReason,
+          JSON.stringify(prefs),
+          dosya.id,
+        ],
+      );
+
+      if (!updateRes?.success) {
+        await dialogs.alert({
+          title: "Hata",
+          message: "Dosya kilit durumu güncellenemedi: " +
+            (updateRes?.error || "Bilinmeyen hata"),
+          variant: "danger",
+        });
+        return;
+      }
+
+      window.dispatchEvent(
+        new CustomEvent("dossier:updated", {
+          detail: { dosyaId: dosya.id },
+        }),
+      );
+      reloadData();
+    } catch (err: any) {
+      console.error("Dosya kilit işlemi başarısız:", err);
+      await dialogs.alert({
+        title: "Hata",
+        message: "Dosya kilitlenirken hata oluştu: " +
           (err?.message || String(err)),
         variant: "danger",
       });
@@ -1490,7 +1658,7 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
               Görünüm:
             </span>
@@ -1549,8 +1717,8 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
         </div>
 
         {/* Alt Sıra: Arama & Filtreler */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0 sm:min-w-[240px]">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -1642,8 +1810,8 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
           : viewMode === "table"
           ? (
             /* Görünüm 1: Fatura Kontrol Çizelgesi (Toplu Fatura Denetim Tablosu) */
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-              <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs min-w-0">
+              <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">
@@ -1829,19 +1997,37 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                                 <div className="flex items-center justify-end gap-1.5">
                                   {parentDosya && (
                                     <>
+                                      {Number(parentDosya.isLocked) === 1 && (
+                                        <span
+                                          title={parentDosya.lockReason ||
+                                            "Dosya kilitli (Snapshot korumalı)"}
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold border border-slate-200 dark:border-slate-700"
+                                        >
+                                          <Lock size={10} />
+                                          Kilitli
+                                        </span>
+                                      )}
                                       <button
                                         onClick={() =>
                                           handleToggleDurum(
                                             parentDosya,
                                             fatura,
                                           )}
-                                        title={isPaid
+                                        disabled={Number(
+                                          parentDosya.isLocked,
+                                        ) === 1}
+                                        title={Number(parentDosya.isLocked) ===
+                                            1
+                                          ? "Dosya kilitli — kilidi açmadan değiştirilemez"
+                                          : isPaid
                                           ? "Beklemeye Al"
                                           : "Ödendi Olarak İşaretle"}
-                                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
-                                          isPaid
-                                            ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                                            : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                                          Number(parentDosya.isLocked) === 1
+                                            ? "opacity-50 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800 dark:border-slate-700"
+                                            : isPaid
+                                            ? "cursor-pointer bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                                            : "cursor-pointer bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                                         }`}
                                       >
                                         {isPaid ? "Beklet" : "Ödendi Yap"}
@@ -1852,10 +2038,41 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                                             parentDosya,
                                             fatura,
                                           )}
-                                        title="Faturayı Düzenle"
-                                        className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                                        disabled={Number(
+                                          parentDosya.isLocked,
+                                        ) === 1}
+                                        title={Number(parentDosya.isLocked) ===
+                                            1
+                                          ? "Dosya kilitli"
+                                          : "Faturayı Düzenle"}
+                                        className={`p-1 rounded-lg transition-colors ${
+                                          Number(parentDosya.isLocked) === 1
+                                            ? "opacity-40 cursor-not-allowed text-slate-400"
+                                            : "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-blue-600 dark:hover:text-blue-300"
+                                        }`}
                                       >
                                         <Edit2 size={13} />
+                                      </button>
+                                      <button
+                                        onClick={() =>
+                                          handleDeleteInvoice(
+                                            parentDosya,
+                                            fatura,
+                                          )}
+                                        disabled={Number(
+                                          parentDosya.isLocked,
+                                        ) === 1}
+                                        title={Number(parentDosya.isLocked) ===
+                                            1
+                                          ? "Dosya kilitli"
+                                          : "Faturayı Sil"}
+                                        className={`p-1 rounded-lg transition-colors ${
+                                          Number(parentDosya.isLocked) === 1
+                                            ? "opacity-40 cursor-not-allowed text-slate-400"
+                                            : "cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600"
+                                        }`}
+                                      >
+                                        <Trash2 size={13} />
                                       </button>
                                     </>
                                   )}
@@ -2007,10 +2224,15 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                         <div className="flex items-center gap-2.5 text-[11px] text-slate-500 font-medium flex-wrap">
                           {dosya.kazananFirmaUnvani && (
                             <span
-                              className="inline-flex items-center gap-1 max-w-[280px] sm:max-w-[360px] truncate shrink-0"
-                              title={`${dosya.kazananFirmaUnvani} (VKN: ${dosya.kazananFirmaVkn || "-"})`}
+                              className="inline-flex items-center gap-1 max-w-full sm:max-w-[360px] min-w-0 truncate"
+                              title={`${dosya.kazananFirmaUnvani} (VKN: ${
+                                dosya.kazananFirmaVkn || "-"
+                              })`}
                             >
-                              <Building2 size={12} className="text-slate-400 shrink-0" />
+                              <Building2
+                                size={12}
+                                className="text-slate-400 shrink-0"
+                              />
                               <span className="truncate max-w-[180px] sm:max-w-[250px] whitespace-nowrap overflow-hidden text-ellipsis">
                                 {dosya.kazananFirmaUnvani}
                               </span>
@@ -2023,19 +2245,33 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                           )}
                           {dosya.harcamaBirimi && (
                             <>
-                              <span className="text-slate-300 dark:text-slate-700">•</span>
+                              <span className="text-slate-300 dark:text-slate-700">
+                                •
+                              </span>
                               <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                                <Layers size={12} className="text-slate-400 shrink-0" />
-                                <span className="whitespace-nowrap">{dosya.harcamaBirimi}</span>
+                                <Layers
+                                  size={12}
+                                  className="text-slate-400 shrink-0"
+                                />
+                                <span className="whitespace-nowrap">
+                                  {dosya.harcamaBirimi}
+                                </span>
                               </span>
                             </>
                           )}
                           {dosya.olusturmaTarihi && (
                             <>
-                              <span className="text-slate-300 dark:text-slate-700">•</span>
+                              <span className="text-slate-300 dark:text-slate-700">
+                                •
+                              </span>
                               <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                                <Calendar size={12} className="text-slate-400 shrink-0" />
-                                <span className="whitespace-nowrap">{formatDate(dosya.olusturmaTarihi)}</span>
+                                <Calendar
+                                  size={12}
+                                  className="text-slate-400 shrink-0"
+                                />
+                                <span className="whitespace-nowrap">
+                                  {formatDate(dosya.olusturmaTarihi)}
+                                </span>
                               </span>
                             </>
                           )}
@@ -2101,11 +2337,11 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                               dosya.id,
                             );
                             window.dispatchEvent(
-                              new CustomEvent('takip:view-mode-changed', {
+                              new CustomEvent("takip:view-mode-changed", {
                                 detail: {
-                                  mode: 'detay',
+                                  mode: "detay",
                                   dosyaId: dosya.id,
-                                  tab: 'evraklar',
+                                  tab: "evraklar",
                                 },
                               }),
                             );
@@ -2123,8 +2359,8 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
 
                   {/* Genişletilmiş Alan: Fatura Detay Tablosu & Mali İşlemler */}
                   {isExp && (
-                    <div className="border-t border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-900 space-y-3">
-                      <div className="flex items-center justify-between">
+                    <div className="border-t border-slate-200 dark:border-slate-800 p-3 sm:p-4 bg-white dark:bg-slate-900 space-y-3 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <div className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                             <Receipt size={13} />
@@ -2147,9 +2383,35 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
 
                         <div className="flex items-center gap-2">
                           <button
+                            onClick={() => handleToggleDosyaLock(dosya)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              Number(dosya.isLocked) === 1
+                                ? "bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                                : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700"
+                            }`}
+                            title={Number(dosya.isLocked) === 1
+                              ? "Dosya kilitli (Snapshot koruması aktif) — Kilidi açmak için tıklayın"
+                              : "Mevcut faturaların snapshot'ını alıp dosyayı kilitle"}
+                          >
+                            {Number(dosya.isLocked) === 1
+                              ? <Unlock size={13} />
+                              : <Lock size={13} />}
+                            {Number(dosya.isLocked) === 1
+                              ? "Kilidi Aç"
+                              : "Kilitle (Snapshot)"}
+                          </button>
+
+                          <button
                             onClick={() => handleOpenAddInvoice(dosya)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs shadow-blue-500/20 transition-all cursor-pointer"
-                            title="Bu dosyaya yeni bir fatura kaydı veya tahakkuk ekle"
+                            disabled={Number(dosya.isLocked) === 1}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                              Number(dosya.isLocked) === 1
+                                ? "bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed"
+                                : "bg-blue-600 hover:bg-blue-700 text-white shadow-xs shadow-blue-500/20 cursor-pointer"
+                            }`}
+                            title={Number(dosya.isLocked) === 1
+                              ? "Dosya kilitli olduğu için yeni fatura eklenemez"
+                              : "Bu dosyaya yeni bir fatura kaydı veya tahakkuk ekle"}
                           >
                             <Plus size={13} />
                             Fatura Ekle
@@ -2175,10 +2437,13 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                         )
                         : (
                           <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                            <div className="w-full overflow-x-auto custom-scrollbar">
                             <table className="w-full text-left text-xs">
                               <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
                                 <tr>
-                                  <th className="px-3.5 py-2.5 whitespace-nowrap">Fatura No</th>
+                                  <th className="px-3.5 py-2.5 whitespace-nowrap">
+                                    Fatura No
+                                  </th>
                                   <th className="px-3.5 py-2.5 whitespace-nowrap">
                                     Fatura Tarihi
                                   </th>
@@ -2307,13 +2572,19 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                                         <button
                                           onClick={() =>
                                             handleToggleDurum(dosya, fatura)}
-                                          title={fatura.durum === "odendi"
+                                          disabled={Number(dosya.isLocked) ===
+                                            1}
+                                          title={Number(dosya.isLocked) === 1
+                                            ? "Dosya kilitli"
+                                            : fatura.durum === "odendi"
                                             ? "Beklemeye Al"
                                             : "Ödendi Olarak İşaretle"}
                                           className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
-                                            fatura.durum === "odendi"
-                                              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                                              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                                            Number(dosya.isLocked) === 1
+                                              ? "opacity-50 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800 dark:border-slate-700"
+                                              : fatura.durum === "odendi"
+                                              ? "cursor-pointer bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                                              : "cursor-pointer bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                                           }`}
                                         >
                                           {fatura.durum === "odendi"
@@ -2327,8 +2598,16 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                                               dosya,
                                               fatura,
                                             )}
-                                          title="Faturayı Düzenle"
-                                          className="p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
+                                          disabled={Number(dosya.isLocked) ===
+                                            1}
+                                          title={Number(dosya.isLocked) === 1
+                                            ? "Dosya kilitli"
+                                            : "Faturayı Düzenle"}
+                                          className={`p-1 rounded-lg transition-colors ${
+                                            Number(dosya.isLocked) === 1
+                                              ? "opacity-40 cursor-not-allowed text-slate-400"
+                                              : "cursor-pointer text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                                          }`}
                                         >
                                           <Edit2 size={13} />
                                         </button>
@@ -2337,10 +2616,18 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                                           onClick={() =>
                                             handleDeleteInvoice(
                                               dosya,
-                                              fatura.id,
+                                              fatura,
                                             )}
-                                          title="Faturayı Sil"
-                                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                                          disabled={Number(dosya.isLocked) ===
+                                            1}
+                                          title={Number(dosya.isLocked) === 1
+                                            ? "Dosya kilitli"
+                                            : "Faturayı Sil"}
+                                          className={`p-1 rounded-lg transition-colors ${
+                                            Number(dosya.isLocked) === 1
+                                              ? "opacity-40 cursor-not-allowed text-slate-400"
+                                              : "cursor-pointer text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                          }`}
                                         >
                                           <Trash2 size={13} />
                                         </button>
@@ -2350,6 +2637,7 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                                 ))}
                               </tbody>
                             </table>
+                            </div>
                           </div>
                         )}
                     </div>
@@ -2535,33 +2823,13 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Fatura / E-Arşiv No *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formFaturaNo}
-                        onChange={(e) => setFormFaturaNo(e.target.value)}
-                        placeholder="Örn: GIB20260000001"
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Fatura Tarihi *
-                      </label>
-                      <input
-                        type="date"
-                        required
-                        value={formFaturaTarihi}
-                        onChange={(e) => setFormFaturaTarihi(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
+                  <div>
+                    <FaturaNoBuilder
+                      faturaNo={formFaturaNo}
+                      faturaTarihi={formFaturaTarihi}
+                      onChangeFaturaNo={setFormFaturaNo}
+                      onChangeFaturaTarihi={setFormFaturaTarihi}
+                    />
                   </div>
 
                   <div className="grid grid-cols-3 gap-4">

@@ -1,7 +1,8 @@
 import React from 'react'
 import { Wallet, ShieldAlert, CheckCircle2, Percent, TrendingUp } from 'lucide-react'
 import { useRaporlarData } from '../raporlar.hooks'
-import { denetleButceYuzdeOnSiniri, formatTL } from '../../../utils/ihale'
+import { denetleButceYuzdeOnSiniri } from '../../../utils/ihale'
+import { formatTL } from '@renderer/utils/formatters'
 
 const fmt = (n: number) =>
   n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import type { HizliKalemRow, HizliTopluKalemGridProps } from '../types'
 import { PRESET_PACKAGES, PresetPackage } from './presetPackages.data'
+import { isUnitOnlyKalemName } from '@renderer/screens/malzemeler/kalemNameValidation'
 
 export function useHizliTopluKalem({
   activeDosya,
@@ -228,19 +229,102 @@ export function useHizliTopluKalem({
 
       if (lines.length === 0) return
 
-      const parsedRows: HizliKalemRow[] = lines.map((line, idx) => {
-        const cols = line.includes('\t')
+      const splitCols = (line: string): string[] =>
+        line.includes('\t')
           ? line.split('\t')
           : line.includes(';')
             ? line.split(';')
             : [line]
+
+      const normalizeHeader = (s: string) =>
+        s
+          .toLocaleLowerCase('tr-TR')
+          .replace(/[^\p{L}\p{N}]+/gu, ' ')
+          .trim()
+
+      const firstCols = splitCols(lines[0])
+      const headerMap: Partial<Record<keyof HizliKalemRow, number>> = {}
+      firstCols.forEach((cell, i) => {
+        const h = normalizeHeader(cell)
+        if (!h) return
+        if (h.includes('kalem') || h.includes('malzeme') || h.includes('imalat') || h === 'adı' || h === 'adi' || h === 'ad') {
+          if (headerMap.kalem_adi === undefined) headerMap.kalem_adi = i
+        } else if (h.includes('özellik') || h.includes('ozellik') || h.includes('açıklama') || h.includes('aciklama') || h.includes('nitelik')) {
+          headerMap.aciklama = i
+        } else if (h.includes('miktar') || h.includes('adet') || h.includes('sayı') || h.includes('sayi')) {
+          headerMap.miktar = i
+        } else if (h.includes('birim') || h.includes('ölçü') || h.includes('olcu')) {
+          headerMap.birim = i
+        } else if (h.includes('taşınır') || h.includes('tasinir') || h.includes('poz')) {
+          headerMap.tasinir_kodu = i
+        } else if (h.includes('okas')) {
+          headerMap.okas_kodu = i
+        } else if (h.includes('kdv')) {
+          headerMap.kdv_orani = i
+        } else if (h === 'tür' || h === 'tur' || h === 'tipi' || h === 'türü') {
+          headerMap.tipi = i
+        }
+      })
+
+      const hasHeaderRow = Object.keys(headerMap).length >= 2 && headerMap.kalem_adi !== undefined
+      const dataLines = hasHeaderRow ? lines.slice(1) : lines
+      if (dataLines.length === 0) return
+
+      const parsedRows: HizliKalemRow[] = dataLines.map((line, idx) => {
+        const cols = splitCols(line)
+
+        if (hasHeaderRow) {
+          const getCol = (field: keyof HizliKalemRow) => {
+            const cIdx = headerMap[field]
+            return cIdx !== undefined ? cols[cIdx]?.trim() || '' : ''
+          }
+          const rawMiktar = getCol('miktar').replace(',', '.')
+          const rawKdv = getCol('kdv_orani').replace('%', '').replace(',', '.')
+          return {
+            id: `pasted-${Date.now()}-${idx}`,
+            tipi: getCol('tipi') || defaultTipi,
+            kalem_adi: getCol('kalem_adi'),
+            miktar: parseFloat(rawMiktar) || 1,
+            birim: getCol('birim') || defaultBirim,
+            tasinir_kodu: getCol('tasinir_kodu'),
+            okas_kodu: getCol('okas_kodu'),
+            kdv_orani: rawKdv !== '' && !isNaN(parseFloat(rawKdv)) ? parseFloat(rawKdv) : 20,
+            aciklama: getCol('aciklama')
+          }
+        }
+
+        // Başlıksız yapıştırmada "Adı | Özelliği | Birim | Miktar | Taşınır | OKAS | KDV"
+        // ve "Adı | Miktar | Birim | Taşınır | OKAS | KDV | Özelliği" düzenlerini otomatik tanı
+        const col1Num = Number((cols[1] || '').trim().replace(',', '.'))
+        const col3Num = Number((cols[3] || '').trim().replace(',', '.'))
+        const isFeatureSecondLayout =
+          cols.length >= 4 &&
+          (cols[1]?.trim() || '') !== '' &&
+          isNaN(col1Num) &&
+          !isNaN(col3Num) &&
+          col3Num > 0
+
+        if (isFeatureSecondLayout) {
+          const rawKdv = (cols[6] || '').replace('%', '').replace(',', '.')
+          return {
+            id: `pasted-${Date.now()}-${idx}`,
+            tipi: defaultTipi,
+            kalem_adi: cols[0]?.trim() || '',
+            aciklama: cols[1]?.trim() || '',
+            birim: cols[2]?.trim() || defaultBirim,
+            miktar: col3Num || 1,
+            tasinir_kodu: cols[4]?.trim() || '',
+            okas_kodu: cols[5]?.trim() || '',
+            kdv_orani: rawKdv !== '' && !isNaN(parseFloat(rawKdv)) ? parseFloat(rawKdv) : 20
+          }
+        }
 
         const name = cols[0]?.trim() || ''
         const mkt = parseFloat(cols[1]?.replace(',', '.') || '1') || 1
         const brm = cols[2]?.trim() || defaultBirim
         const poz = cols[3]?.trim() || ''
         const okas = cols[4]?.trim() || ''
-        const kdv = parseFloat(cols[5]?.replace(',', '.') || '20') || 20
+        const kdv = parseFloat((cols[5] || '20').replace('%', '').replace(',', '.')) || 20
         const note = cols[6]?.trim() || ''
 
         return {
@@ -416,6 +500,11 @@ export function useHizliTopluKalem({
   const handleSave = async () => {
     if (validRowCount === 0) {
       alert('Lütfen en az bir adet geçerli kalem adı giriniz.')
+      return
+    }
+    const unitOnlyRow = validRows.find((r) => isUnitOnlyKalemName(r.kalem_adi))
+    if (unitOnlyRow) {
+      alert(`"${unitOnlyRow.kalem_adi.trim()}" bir ölçü birimidir; kalem adı olarak eklenemez.`)
       return
     }
 

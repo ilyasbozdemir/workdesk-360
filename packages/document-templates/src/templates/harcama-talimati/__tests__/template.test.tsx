@@ -100,4 +100,30 @@ describe("HarcamaTalimati — Şablon Bileşeni Görsel & HTML Testleri", () => 
     expect(html).toContain("46.34.02.05 - 03.5.2.02");
     expect(html).toContain('data-field-name="butceTertibi"');
   });
+
+  it("6. Ham kanun maddesi (22/a, 22/d vb.) string builder ile tam usul metnine dönüştürülür", () => {
+    const html = renderToStaticMarkup(
+      <HarcamaTalimati
+        data={{
+          ...baseData,
+          teminSekli: "22/a",
+        }}
+      />,
+    );
+    expect(html).toContain("4734 Sayılı Kanunun 22/a maddesi gereğince Doğrudan Temin");
+  });
+
+  it("7. Resolver tarafından çözümlenen muhasebeYetkilisiAdi yönelme ekiyle doğru render edilir", () => {
+    const html = renderToStaticMarkup(
+      <HarcamaTalimati
+        data={{
+          ...baseData,
+          mutemetAdi: undefined,
+          muhasebeYetkilisiAdi: "Durali Demircan",
+        }}
+      />,
+    );
+    expect(html).toContain("Durali Demircan");
+    expect(html).toContain("Durali Demircan</strong>’a");
+  });
 });

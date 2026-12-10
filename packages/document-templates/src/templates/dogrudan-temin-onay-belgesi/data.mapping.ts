@@ -59,6 +59,16 @@ export const dataMapping: ProcessMapping = {
     sutun: "butce_tertibi",
     aciklama: "Bütçe Tertibi",
   },
+  fiyatFarkiSartlari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Verilecekse Şartları",
+  },
+  fiyatFarkiDayanagi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Dayanağı",
+  },
   teminSekli: {
     tablo: "DATA_TeminDosyasi",
     sutun: "ihale_sekli",
@@ -219,6 +229,16 @@ export const IdareOnayBelgesiMapping: ProcessMapping = {
     tablo: "DATA_TeminDosyasi",
     sutun: "butce_tertibi",
     aciklama: "Bütçe Tertibi",
+  },
+  fiyatFarkiSartlari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Verilecekse Şartları",
+  },
+  fiyatFarkiDayanagi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Dayanağı",
   },
   teminSekli: {
     tablo: "DATA_TeminDosyasi",

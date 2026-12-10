@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react'
+import { matchesTurkishSearch } from '../../../../../shared/utils/turkishSearch'
 import { TeminDosyasi, useDosyalarHooks } from '../dosyalar.hooks'
 import { useProjeHooks } from '../../../hooks/useProjeHooks'
 import { useTabStore } from '../../../store/tabStore'
@@ -6,7 +7,8 @@ import { useRouterState } from '@tanstack/react-router'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { logActivity } from '../../../utils/logger'
 import { formatDosyaNo } from '../../../utils/formatDosyaNo'
-import { dialogs } from '../../../components/ui/AlertDialogProvider'
+import { formatMoney } from '@renderer/utils/formatters'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 
 export function useDosyalarScreenLogic() {
@@ -282,13 +284,10 @@ export function useDosyalarScreenLogic() {
   }, [dosyalar])
 
   const filteredDosyalar = dosyalar.filter((d) => {
-    const matchSearch =
-      (d.konu || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.temin_no || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.birim_adi || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.proje_adi || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.proje_kodu || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (d.tags || '').toLowerCase().includes(searchQuery.toLowerCase())
+    const matchSearch = matchesTurkishSearch(
+      [d.konu, d.temin_no, d.birim_adi, d.proje_adi, d.proje_kodu, d.tags],
+      searchQuery
+    )
     const matchTur = filterTur === 'hepsi' || d.tur === filterTur
 
     const dosyaYili =
@@ -349,9 +348,6 @@ export function useDosyalarScreenLogic() {
   const toplamMaliyet = aktifDosyalar.reduce((acc, d) => acc + (d.yaklasik_maliyet || 0), 0)
   const tamamlananCount = aktifDosyalar.filter((d) => d.status === 'tamamlandi').length
   const taslakCount = aktifDosyalar.filter((d) => !d.durum_asama_id).length
-
-  const formatMoney = (val: number) =>
-    val ? val.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) : '0.00'
 
   const getDosyaNoLabel = (d: any) => formatDosyaNo(d)
 

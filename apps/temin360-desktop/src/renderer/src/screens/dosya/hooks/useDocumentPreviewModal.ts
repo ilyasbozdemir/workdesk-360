@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useCallback } from 'react'
 import { DocumentPreviewModalV3Props } from '../components/DocumentPreviewModalV3/types'
 import { useDocumentPreviewData } from '../components/DocumentPreviewModalV3/hooks/useDocumentPreviewData'
+import { buildSanitizedDebugJson } from '../components/DocumentPreviewModalV3/utils/debugSanitizer'
 import { useSettingsStore } from '../../../store/settingsStore'
 import {
   getAdjacentStageTemplate,
@@ -122,44 +123,28 @@ export function useDocumentPreviewModal(props: DocumentPreviewModalV3Props) {
     previewData.activeTemplateConf?.name?.replace(/([A-Z])/g, ' $1').trim() ||
     'Belge Önizleme'
 
-  const debugData = useMemo(
-    () => ({
-      isLoading: previewData.isLoading,
-      previewScale: previewData.previewScale,
-      orientation: previewData.orientation,
-      selectedDocId: previewData.selectedDocId,
-      isEditingMode: previewData.isEditingMode,
-      formData: previewData.formData,
-      personelListesi: previewData.personelListesi,
-      firmaListesi: previewData.firmaListesi,
-      birimListesi: previewData.birimListesi,
-      localShowLogoLeft: previewData.localShowLogoLeft,
-      localShowLogoRight: previewData.localShowLogoRight,
-      templateOptions: previewData.templateOptions,
-      previewContainerRef: '[React Ref]',
-      ActiveComponent:
-        previewData.ActiveComponent?.displayName || previewData.ActiveComponent?.name || null,
-      setFormData: typeof previewData.setFormData,
-      onSelectTemplate: typeof previewData.setSelectedDocId
-    }),
-    [previewData]
-  )
-
   const debugJson = useMemo(
     () =>
-      JSON.stringify(
-        debugData,
-        (_key, value) => {
-          if (value === undefined) return '[undefined]'
-          if (typeof value === 'function') {
-            return `[Function: ${value.name || 'anonymous'}]`
-          }
-          if (typeof value === 'bigint') return value.toString()
-          return value
-        },
-        2
-      ),
-    [debugData]
+      buildSanitizedDebugJson({
+        isLoading: previewData.isLoading,
+        previewScale: previewData.previewScale,
+        orientation: previewData.orientation,
+        selectedDocId: previewData.selectedDocId,
+        isEditingMode: previewData.isEditingMode,
+        localShowLogoLeft: previewData.localShowLogoLeft,
+        localShowLogoRight: previewData.localShowLogoRight,
+        formData: (previewData.formData || {}) as Record<string, unknown>
+      }),
+    [
+      previewData.isLoading,
+      previewData.previewScale,
+      previewData.orientation,
+      previewData.selectedDocId,
+      previewData.isEditingMode,
+      previewData.localShowLogoLeft,
+      previewData.localShowLogoRight,
+      previewData.formData
+    ]
   )
 
   return {
