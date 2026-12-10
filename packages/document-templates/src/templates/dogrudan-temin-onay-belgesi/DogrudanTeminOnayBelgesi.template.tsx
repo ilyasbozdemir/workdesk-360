@@ -259,29 +259,6 @@ export function DogrudanTeminOnayBelgesi({
                 colSpan={2}
                 style={{
                   border: "1px solid #000",
-                  padding: "4px 8px",
-                  fontSize: "9.5pt",
-                  textAlign: "justify",
-                  lineHeight: 1.35,
-                }}
-              >
-                <EditableField
-                  name="isinAciklamasi"
-                  value={
-                    data.isinAciklamasi ||
-                    (data as any).notlar ||
-                    ""
-                  }
-                  placeholder="İşin kapsamı, teslim süresi veya özel notları giriniz..."
-                  multiline
-                />
-              </td>
-            </tr>
-            <tr>
-              <td
-                colSpan={2}
-                style={{
-                  border: "1px solid #000",
                   padding: 0,
                   verticalAlign: "top",
                 }}
@@ -381,6 +358,29 @@ export function DogrudanTeminOnayBelgesi({
                     </tr>
                   </tbody>
                 </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  padding: "6px 8px",
+                  fontSize: "9.5pt",
+                  textAlign: "justify",
+                  lineHeight: 1.35,
+                }}
+              >
+                <EditableField
+                  name="isinAciklamasi"
+                  value={
+                    data.isinAciklamasi ||
+                    (data as any).notlar ||
+                    ""
+                  }
+                  placeholder="Diğer açıklamalar, işin kapsamı, teslim süresi veya özel notları giriniz..."
+                  multiline
+                />
               </td>
             </tr>
 
