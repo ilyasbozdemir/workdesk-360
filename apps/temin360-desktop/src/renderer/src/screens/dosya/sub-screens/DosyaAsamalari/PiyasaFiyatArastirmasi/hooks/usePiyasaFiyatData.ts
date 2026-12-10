@@ -93,6 +93,10 @@ export function usePiyasaFiyatData(
   const [piyasaFiyatOnayDurumu, setPiyasaFiyatOnayDurumu] = useState<'taslak' | 'onaylandi'>('taslak')
   const [piyasaFiyatOnayTarihi, setPiyasaFiyatOnayTarihi] = useState<string | null>(null)
   const loadSeqRef = useRef(0)
+  // Kaydedilmekte olan hücreler: loadData bu anahtarlar için iyimser (optimistic)
+  // değeri korur; arka planda çalışan bir yeniden yükleme girilen fiyatı ezemez.
+  const pendingPriceKeysRef = useRef<Set<string>>(new Set())
+  const priceVersionRef = useRef<Record<string, number>>({})
 
   const loadData = useCallback(async (silent = false): Promise<void> => {
     if (!activeDosyaId) return
@@ -214,7 +218,19 @@ export function usePiyasaFiyatData(
         resBids.data.forEach((row: any) => {
           bidsMap[`${row.temin_kalem_id}_${row.temin_firma_id}`] = row.birim_fiyat || 0
         })
-        setBids(bidsMap)
+        // Kaydetme tamamlanmadan gelen yeniden yükleme, kullanıcının az önce
+        // girdiği fiyatı ezmemelidir. Bekleyen anahtarlarda iyimser değeri koru.
+        setBids((prev) => {
+          const next: Record<string, number> = { ...bidsMap }
+          for (const key of pendingPriceKeysRef.current) {
+            if (Object.prototype.hasOwnProperty.call(prev, key)) {
+              next[key] = prev[key]
+            } else {
+              delete next[key]
+            }
+          }
+          return next
+        })
         setIsEditingFirms(resBids.data.length === 0)
       }
       void runDossierSelfHeal(activeDosyaId)
@@ -230,6 +246,8 @@ export function usePiyasaFiyatData(
   useEffect(() => {
     if (prevDosyaIdRef.current !== activeDosyaId) {
       prevDosyaIdRef.current = activeDosyaId
+      pendingPriceKeysRef.current.clear()
+      priceVersionRef.current = {}
       setBids({})
       setItems([])
       setInvitedFirms([])
@@ -352,13 +370,22 @@ export function usePiyasaFiyatData(
     priceStr: string
   ): Promise<void> => {
     if (!activeDosyaId || piyasaFiyatOnayDurumu === 'onaylandi') return
+    const price = parseFloat(priceStr)
+    // Boş veya 0 girişi mevcut geçerli fiyatı otomatik silmez.
+    // Fiyat silme yalnızca açık "temizle" akışıyla yapılır.
+    if (!Number.isFinite(price) || price <= 0) return
     loadSeqRef.current += 1
-    const price = parseFloat(priceStr) || 0
     const key = `${kalemId}_${teminFirmaId}`
     const hadPrevious = Object.prototype.hasOwnProperty.call(bids, key)
     const previousPrice = bids[key]
+    const version = (priceVersionRef.current[key] || 0) + 1
+    priceVersionRef.current[key] = version
+    pendingPriceKeysRef.current.add(key)
+
+    const isLatest = () => priceVersionRef.current[key] === version
 
     const revertBid = () => {
+      if (!isLatest()) return
       setBids((prev) => {
         const next = { ...prev }
         if (hadPrevious) {
@@ -382,7 +409,10 @@ export function usePiyasaFiyatData(
         teminFirmaId,
         birimFiyat: price
       })
+      // Bu hücre için daha yeni bir düzenleme yapıldıysa eski sonucu yok say.
+      if (!isLatest()) return
       if (!upsertRes.success) {
+        pendingPriceKeysRef.current.delete(key)
         revertBid()
         console.error('Error saving bid:', upsertRes.error)
         recordDiagnosticEvent({
@@ -396,6 +426,8 @@ export function usePiyasaFiyatData(
         return
       }
 
+      pendingPriceKeysRef.current.delete(key)
+
       const procurementClient = getProcurementClient()
       const resInvited = await procurementClient.listDossierFirms(activeDosyaId)
       if (resInvited.success) {
@@ -405,6 +437,8 @@ export function usePiyasaFiyatData(
       documentPreloadService.invalidateCache(activeDosyaId)
       emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
     } catch (err: any) {
+      if (!isLatest()) return
+      pendingPriceKeysRef.current.delete(key)
       revertBid()
       console.error('Error saving bid:', err)
       recordDiagnosticEvent({

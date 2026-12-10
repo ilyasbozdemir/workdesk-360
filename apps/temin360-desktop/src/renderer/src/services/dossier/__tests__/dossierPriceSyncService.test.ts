@@ -26,7 +26,7 @@ describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe
   })
 
   it('Senaryo 1 – Fiyat Senkronizasyonu: Fiyat araştırmasında güncellenen teklif fiyatı mükerrer kayıt oluşturmadan Muayene Kabul ve Dosya Künyesine yansımalı', async () => {
-    // 1. upsertKalemBidPrice çağrıldığında önce eski kayıtları silmeli, tekil güncel kaydı eklemeli
+    // 1. upsertKalemBidPrice çağrıldığında DELETE + INSERT yerine tekil UPSERT kullanılmalı
     mockInvoke.mockImplementation(async (channel: string, sql: string) => {
       if (channel === 'db:run') {
         return { success: true }
@@ -166,19 +166,15 @@ describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe
     })
 
     expect(upsertRes.firmaToplam).toBe(8333)
-    expect(mockInvoke).toHaveBeenCalledWith(
-      'db:transaction',
-      expect.arrayContaining([
-        expect.objectContaining({
-          sql: expect.stringContaining('DELETE FROM DATA_TeminKalemTeklif'),
-          params: [275, 501, 10]
-        }),
-        expect.objectContaining({
-          sql: expect.stringContaining('INSERT INTO DATA_TeminKalemTeklif'),
-          params: [275, 275, 501, 10, 8333, 1]
-        })
-      ])
-    )
+    // DELETE + INSERT yerine tek atomik UPSERT gönderilmeli; eski satır silinmez.
+    const txCall = mockInvoke.mock.calls.find((call) => call[0] === 'db:transaction')
+    expect(txCall).toBeTruthy()
+    const txQueries = txCall?.[1] as Array<{ sql: string; params?: any[] }>
+    expect(txQueries).toHaveLength(1)
+    expect(txQueries[0].sql).toContain('ON CONFLICT(temin_dosya_id, temin_kalem_id, temin_firma_id)')
+    expect(txQueries[0].sql).toContain('DO UPDATE SET')
+    expect(txQueries[0].sql).not.toContain('DELETE FROM DATA_TeminKalemTeklif')
+    expect(txQueries[0].params).toEqual([275, 275, 501, 10, 8333, 1])
 
     const canonical = await fetchCanonicalDossierPricing(275)
     expect(canonical.kalemler).toHaveLength(1)
@@ -409,6 +405,54 @@ describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe
       executedSql.some(
         (q) =>
           q.sql.includes('UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = 0') && q.params[0] === 301
+      )
+    ).toBe(true)
+  })
+
+  it('8. Eski şemada ON CONFLICT başarısız olursa mevcut fiyat silinmeden güvenli UPDATE + koşullu INSERT yedeği kullanılmalı', async () => {
+    const transactions: Array<Array<{ sql: string; params?: any[] }>> = []
+    mockInvoke.mockImplementation(async (channel: string, sqlOrQueries: any, params: any[] = []) => {
+      if (channel === 'db:transaction') {
+        const queries = sqlOrQueries as Array<{ sql: string; params?: any[] }>
+        transactions.push(queries)
+        // İlk UPSERT denemesi eski şemada (indeks yok) başarısız olsun.
+        if (queries.some((q) => q.sql.includes('ON CONFLICT'))) {
+          return { success: false, error: 'no such index: idx_teminteklif_dosya_kalem_firma_unique' }
+        }
+        return { success: true }
+      }
+      const sql = String(sqlOrQueries || '')
+      if (sql.includes('FROM DATA_TeminKalem WHERE temin_dosya_id = ?')) {
+        return { success: true, data: [{ id: 1, miktar: 2 }] }
+      }
+      if (sql.includes('FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ?')) {
+        return { success: true, data: [{ id: 10, temin_kalem_id: 1, temin_firma_id: 100, birim_fiyat: 200 }] }
+      }
+      if (sql.includes('FROM DATA_TeminFirma WHERE temin_dosya_id = ?')) {
+        return { success: true, data: [{ id: 100 }] }
+      }
+      if (sql.includes('FROM DATA_TeminDosyasi WHERE id = ?')) {
+        return { success: true, data: [{ hesaplama_esasi: 'Ortalama' }] }
+      }
+      return { success: true, data: [] }
+    })
+
+    const res = await upsertKalemBidPrice({
+      dosyaId: 301,
+      kalemId: 1,
+      teminFirmaId: 100,
+      birimFiyat: 250
+    })
+
+    expect(res.success).toBe(true)
+    // İlk deneme UPSERT, ardından yedek UPDATE + INSERT gelmeli.
+    expect(transactions.length).toBeGreaterThanOrEqual(2)
+    const fallbackQueries = transactions[transactions.length - 1]
+    expect(fallbackQueries.every((q) => !q.sql.includes('DELETE FROM DATA_TeminKalemTeklif'))).toBe(true)
+    expect(fallbackQueries.some((q) => q.sql.includes('UPDATE DATA_TeminKalemTeklif'))).toBe(true)
+    expect(
+      fallbackQueries.some(
+        (q) => q.sql.includes('INSERT INTO DATA_TeminKalemTeklif') && q.sql.includes('WHERE NOT EXISTS')
       )
     ).toBe(true)
   })

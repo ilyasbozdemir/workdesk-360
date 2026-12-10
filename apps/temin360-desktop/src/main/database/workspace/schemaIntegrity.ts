@@ -904,6 +904,51 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     )
   }
 
+  // 12b. DATA_TeminKalemTeklif tekilleştirme ve tekil indeks
+  // Aynı (temin_dosya_id, temin_kalem_id, temin_firma_id) için mükerrer satırlar
+  // birikmiş olabilir. Önce en güncel (MAX(id)) kayıt korunarak mükerrerler temizlenir,
+  // ardından atomik UPSERT'in dayandığı benzersiz indeks oluşturulur.
+  if (isPhysicalTable(db, 'DATA_TeminKalemTeklif')) {
+    try {
+      db.exec(`
+        UPDATE DATA_TeminKalemTeklif
+        SET temin_dosya_id = dosya_id
+        WHERE (temin_dosya_id IS NULL OR temin_dosya_id = 0)
+          AND dosya_id IS NOT NULL AND dosya_id != 0;
+      `)
+      const duplicateRow = db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM (
+             SELECT 1 FROM DATA_TeminKalemTeklif
+             GROUP BY temin_dosya_id, temin_kalem_id, temin_firma_id
+             HAVING COUNT(*) > 1
+           )`
+        )
+        .get() as { cnt?: number } | undefined
+      const duplicateCount = Number(duplicateRow?.cnt || 0)
+      if (duplicateCount > 0) {
+        db.exec(`
+          DELETE FROM DATA_TeminKalemTeklif
+          WHERE id NOT IN (
+            SELECT MAX(id) FROM DATA_TeminKalemTeklif
+            GROUP BY temin_dosya_id, temin_kalem_id, temin_firma_id
+          );
+        `)
+        console.warn(
+          `[schemaIntegrity] DATA_TeminKalemTeklif: ${duplicateCount} mükerrer teklif grubu en güncel kayıt korunarak temizlendi.`
+        )
+      }
+      db.exec(
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_teminteklif_dosya_kalem_firma_unique
+         ON DATA_TeminKalemTeklif(temin_dosya_id, temin_kalem_id, temin_firma_id);`
+      )
+    } catch (dedupeErr: unknown) {
+      // Eski/bozuk şemada bu adım atlanabilir; asıl yazma akışı UPSERT yedeğiyle çalışmaya devam eder.
+      const msg = dedupeErr instanceof Error ? dedupeErr.message : String(dedupeErr)
+      console.warn('[schemaIntegrity] DATA_TeminKalemTeklif tekil indeks uyarısı:', msg)
+    }
+  }
+
   // 13. Kalem, OlcuBirimi, Personel, Ihtiyac, Belge Kolonları
   const kalemCols = [
     { name: 'sira_no', def: 'INTEGER' },

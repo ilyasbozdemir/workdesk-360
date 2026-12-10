@@ -410,106 +410,118 @@ export async function upsertKalemBidPrice(params: {
   const cleanPrice = Number.isFinite(Number(birimFiyat)) && Number(birimFiyat) >= 0 ? Number(birimFiyat) : 0
 
   try {
-    // 1. Aynı (dosya, kalem, firma) için varsa eski/mükerrer kayıtları atomik transaction içinde güncelle
-    const upsertQueries = [
-      {
-        sql: `DELETE FROM DATA_TeminKalemTeklif
-         WHERE temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?`,
-        params: [dosyaId, kalemId, teminFirmaId]
-      },
-      {
-        sql: `INSERT INTO DATA_TeminKalemTeklif (
-           temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat, kdv_tutari, teklif_verildi_mi
-         ) VALUES (?, ?, ?, ?, ?, 0, ?)`,
-        params: [dosyaId, dosyaId, kalemId, teminFirmaId, cleanPrice, cleanPrice > 0 ? 1 : 0]
-      }
-    ]
-    let writeOk = true
-    let writeErr = ''
-    if (typeof executor.transaction === 'function') {
-      const txRes: any = await executor.transaction(upsertQueries)
-      if (txRes && typeof txRes === 'object' && txRes.success === false) {
-        writeOk = false
-        writeErr = txRes.error || 'Transaction failed'
-      }
-    } else {
-      // Transaction desteği yoksa önce UPDATE ile mevcut kaydı koruyarak güncellemeyi dene
-      const existingRes = await executor.query(
-        `SELECT id FROM DATA_TeminKalemTeklif
-         WHERE temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?
-         ORDER BY id ASC`,
-        [dosyaId, kalemId, teminFirmaId]
-      )
-      const existingRows = existingRes.success && Array.isArray(existingRes.data) ? existingRes.data : []
-      if (existingRows.length === 1) {
-        const r: any = await executor.run(
-          `UPDATE DATA_TeminKalemTeklif
-           SET birim_fiyat = ?, teklif_verildi_mi = ?
-           WHERE id = ?`,
-          [cleanPrice, cleanPrice > 0 ? 1 : 0, existingRows[0].id]
-        )
-        if (r && typeof r === 'object' && r.success === false) {
-          writeOk = false
-          writeErr = r.error || 'SQL execution failed'
-        }
-      } else {
-        for (const q of upsertQueries) {
-          const r: any = await executor.run(q.sql, q.params)
-          if (r && typeof r === 'object' && r.success === false) {
-            writeOk = false
-            writeErr = r.error || 'SQL execution failed'
-            break
+    const bidFlag = cleanPrice > 0 ? 1 : 0
+    const keyWhere = `temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?`
+    const keyParams = [dosyaId, kalemId, teminFirmaId]
+
+    const runQueries = async (
+      queries: Array<{ sql: string; params?: any[] }>
+    ): Promise<{ ok: boolean; error: string }> => {
+      if (typeof executor.transaction === 'function') {
+        try {
+          const txRes: any = await executor.transaction(queries)
+          if (txRes && typeof txRes === 'object' && txRes.success === false) {
+            return { ok: false, error: txRes.error || 'Transaction failed' }
           }
+          return { ok: true, error: '' }
+        } catch (txErr: any) {
+          return { ok: false, error: txErr?.message || String(txErr) }
         }
       }
+      for (const q of queries) {
+        const r: any = await executor.run(q.sql, q.params)
+        if (r && typeof r === 'object' && r.success === false) {
+          return { ok: false, error: r.error || 'SQL execution failed' }
+        }
+      }
+      return { ok: true, error: '' }
     }
 
-    if (!writeOk) {
-      // Eski şema (.temin) uyumluluğu: dosya_id / teklif_verildi_mi sütunları yoksa minimal sütunlarla tekrar dene
-      const fallbackQueries = [
+    // 1. Tekil UPSERT: (temin_dosya_id, temin_kalem_id, temin_firma_id) benzersiz indeksi
+    //    üzerinden tek atomik ifadeyle güncelle. Eski satırı silip yeniden ekleme yapılmaz;
+    //    böylece INSERT başarısız olsa bile önceki geçerli fiyat korunur.
+    const upsertSql = `INSERT INTO DATA_TeminKalemTeklif (
+         temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat, kdv_tutari, teklif_verildi_mi
+       ) VALUES (?, ?, ?, ?, ?, 0, ?)
+       ON CONFLICT(temin_dosya_id, temin_kalem_id, temin_firma_id)
+       DO UPDATE SET
+         birim_fiyat = excluded.birim_fiyat,
+         dosya_id = excluded.dosya_id,
+         teklif_verildi_mi = excluded.teklif_verildi_mi`
+
+    let writeRes = await runQueries([
+      {
+        sql: upsertSql,
+        params: [dosyaId, dosyaId, kalemId, teminFirmaId, cleanPrice, bidFlag]
+      }
+    ])
+
+    if (!writeRes.ok) {
+      // Eski şema (.temin) uyumluluğu: ON CONFLICT indeksi veya yeni sütunlar yoksa
+      // önce UPDATE (mevcut fiyat korunur), kayıt yoksa INSERT ile ilerle.
+      const fullFallback = [
         {
-          sql: `DELETE FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ? AND temin_kalem_id = ? AND temin_firma_id = ?`,
-          params: [dosyaId, kalemId, teminFirmaId]
+          sql: `UPDATE DATA_TeminKalemTeklif
+                SET birim_fiyat = ?, teklif_verildi_mi = ?
+                WHERE ${keyWhere}`,
+          params: [cleanPrice, bidFlag, ...keyParams]
         },
         {
-          sql: `INSERT INTO DATA_TeminKalemTeklif (temin_dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat) VALUES (?, ?, ?, ?)`,
-          params: [dosyaId, kalemId, teminFirmaId, cleanPrice]
+          sql: `INSERT INTO DATA_TeminKalemTeklif (
+                  temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat, kdv_tutari, teklif_verildi_mi
+                )
+                SELECT ?, ?, ?, ?, ?, 0, ?
+                WHERE NOT EXISTS (
+                  SELECT 1 FROM DATA_TeminKalemTeklif WHERE ${keyWhere}
+                )`,
+          params: [dosyaId, dosyaId, kalemId, teminFirmaId, cleanPrice, bidFlag, ...keyParams]
         }
       ]
-      let fallbackOk = true
-      if (typeof executor.transaction === 'function') {
-        const fbRes: any = await executor.transaction(fallbackQueries)
-        if (fbRes && typeof fbRes === 'object' && fbRes.success === false) {
-          fallbackOk = false
-          writeErr = fbRes.error || writeErr
-        }
-      } else {
-        for (const q of fallbackQueries) {
-          const r: any = await executor.run(q.sql, q.params)
-          if (r && typeof r === 'object' && r.success === false) {
-            fallbackOk = false
-            writeErr = r.error || writeErr
-            break
+      writeRes = await runQueries(fullFallback)
+
+      if (!writeRes.ok) {
+        const minimalFallback = [
+          {
+            sql: `UPDATE DATA_TeminKalemTeklif
+                  SET birim_fiyat = ?
+                  WHERE ${keyWhere}`,
+            params: [cleanPrice, ...keyParams]
+          },
+          {
+            sql: `INSERT INTO DATA_TeminKalemTeklif (
+                    temin_dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat
+                  )
+                  SELECT ?, ?, ?, ?
+                  WHERE NOT EXISTS (
+                    SELECT 1 FROM DATA_TeminKalemTeklif WHERE ${keyWhere}
+                  )`,
+            params: [dosyaId, kalemId, teminFirmaId, cleanPrice, ...keyParams]
           }
-        }
+        ]
+        writeRes = await runQueries(minimalFallback)
       }
-      if (!fallbackOk) {
+
+      if (writeRes.ok) {
         recordDiagnosticEvent({
           dosyaId,
           ekran: 'piyasa',
-          seviye: 'HATA',
-          baslik: 'Teklif fiyatı veritabanına kaydedilemedi',
-          detay: writeErr
+          seviye: 'ONARILDI',
+          baslik: 'Teklif fiyatı eski şema uyumluluk moduyla kaydedildi',
+          detay:
+            'DATA_TeminKalemTeklif tablosunda eksik sütun/indeks nedeniyle güvenli UPDATE-INSERT yedeği kullanıldı.'
         })
-        return { success: false, firmaToplam: 0, yaklasikMaliyet: 0, error: writeErr }
       }
+    }
+
+    if (!writeRes.ok) {
       recordDiagnosticEvent({
         dosyaId,
         ekran: 'piyasa',
-        seviye: 'ONARILDI',
-        baslik: 'Teklif fiyatı eski şema uyumluluk moduyla kaydedildi',
-        detay: 'DATA_TeminKalemTeklif tablosunda eksik sütun nedeniyle yedek sorgu kullanıldı.'
+        seviye: 'HATA',
+        baslik: 'Teklif fiyatı veritabanına kaydedilemedi',
+        detay: writeRes.error
       })
+      return { success: false, firmaToplam: 0, yaklasikMaliyet: 0, error: writeRes.error }
     }
 
     // 2. Güncel tüm kalemleri ve teklifleri çekerek firma toplamını ve yaklaşık maliyeti hesapla

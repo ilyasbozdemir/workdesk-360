@@ -51,6 +51,15 @@ export const INDEX_REGISTRY: Record<string, LogicalIndex[]> = {
       columns: ['temin_dosya_id', 'temin_kalem_id'],
       origin: 'foreign_key_helper',
     },
+    {
+      // Aynı dosya + kalem + firma için tek teklif satırı garanti eder.
+      // upsertKalemBidPrice bu indeks üzerinden atomik UPSERT yapar.
+      name: 'idx_teminteklif_dosya_kalem_firma_unique',
+      tableName: 'DATA_TeminKalemTeklif',
+      columns: ['temin_dosya_id', 'temin_kalem_id', 'temin_firma_id'],
+      unique: true,
+      origin: 'table_definition',
+    },
   ],
   DATA_TeminBelgeSnapshot: [
     {

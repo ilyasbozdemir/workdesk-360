@@ -47,7 +47,12 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
       const cleanValue = trimmed.replace(/\./g, "").replace(",", ".");
       try {
         const parsedDec = new Decimal(cleanValue);
-        if (parsedDec.isFinite() && !parsedDec.isNegative() && parsedDec.minus(initVal).abs().gt(1e-9)) {
+        if (
+          parsedDec.isFinite() &&
+          !parsedDec.isNegative() &&
+          !parsedDec.isZero() &&
+          parsedDec.minus(initVal).abs().gt(1e-9)
+        ) {
           commit(parsedDec.toString());
         }
       } catch {
@@ -75,6 +80,11 @@ export const BidPriceInput: React.FC<BidPriceInputProps> = ({
       return;
     }
     if (!parsedDec.isFinite() || parsedDec.isNegative()) {
+      setTempValue(formatTrDisplay(initialValue));
+      return;
+    }
+    // Boş/0 girişi mevcut geçerli fiyatı silmez; açık "temizle" akışı ayrıdır.
+    if (parsedDec.isZero()) {
       setTempValue(formatTrDisplay(initialValue));
       return;
     }
