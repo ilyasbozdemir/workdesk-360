@@ -96,7 +96,7 @@ describe('DosyaEvrakAkisi Sub-Screen Components', () => {
       expect(screen.getByText('Mal Alımı')).toBeDefined()
       expect(screen.getByText('Sözleşmesiz')).toBeDefined()
       expect(screen.getByText('3 Belge')).toBeDefined()
-      expect(screen.getByText('1 İmzalı')).toBeDefined()
+      expect(screen.getByText('1 İmzalı Nüsha')).toBeDefined()
     })
   })
 
@@ -134,8 +134,8 @@ describe('DosyaEvrakAkisi Sub-Screen Components', () => {
       fireEvent.click(item1)
       expect(handleSelect).toHaveBeenCalledWith('template_ihtiyac_belgesi')
 
-      // Click on + İmzalı Belge Yükle button
-      const uploadButton = screen.getByText(/İmzalı Belge \/ PDF Yükle/i)
+      // Click on PDF Yükle button
+      const uploadButton = screen.getByText(/PDF Yükle/i)
       fireEvent.click(uploadButton)
       expect(handleUpload).toHaveBeenCalled()
     })

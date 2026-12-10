@@ -8,6 +8,7 @@ import {
 } from '../types/devletIhale2886.types'
 import { TasinmazKunyeSection } from './muhammen-bedel/TasinmazKunyeSection'
 import { KiymetTakdirKomisyonuCard } from './muhammen-bedel/KiymetTakdirKomisyonuCard'
+import { formatMoney } from '@renderer/utils/formatters'
 import { EmsalArastirmalariCard } from './muhammen-bedel/EmsalArastirmalariCard'
 import { MuhammenBedelHesaplamaSection } from './muhammen-bedel/MuhammenBedelHesaplamaSection'
 import { KiymetTakdirTutanakModal } from './muhammen-bedel/KiymetTakdirTutanakModal'
@@ -197,9 +198,6 @@ export function MuhammenBedelVeTakdirTab({
       handleBirimFiyatChange(emsalOrtalama)
     }
   }
-
-  const formatMoney = (n: number): string =>
-    n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   return (
     <div className="space-y-4">

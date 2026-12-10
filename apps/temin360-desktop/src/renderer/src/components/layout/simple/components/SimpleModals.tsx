@@ -90,7 +90,7 @@ export const SimpleModals: React.FC<SimpleModalsProps> = ({
                   </div>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>Yaklaşık Maliyet (₺)</label>
+                  <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>Yaklaşık Maliyet (TL)</label>
                   <input
                     name="amount"
                     type="number"
@@ -175,7 +175,7 @@ export const SimpleModals: React.FC<SimpleModalsProps> = ({
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>Birim Fiyat (₺)</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>Birim Fiyat (TL)</label>
                     <input
                       name="price"
                       type="number"
@@ -242,7 +242,7 @@ export const SimpleModals: React.FC<SimpleModalsProps> = ({
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>Teklif Edilen Toplam Tutar (₺)</label>
+                  <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>Teklif Edilen Toplam Tutar (TL)</label>
                   <input
                     name="price"
                     type="number"

@@ -312,16 +312,30 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
     }
 
     // ── C) MİF & ÖEB KAYITLARI RE'SEN ÜRETİMİ ──
-    const mifListesi: MifKayit[] = dosyalar
+    const enrichedDosyalar = dosyalar.map((d) => {
+      const snap = snapshotsByDosya.get(Number(d.id))
+      const firma = firmaMap.get(Number(d.id))
+      return {
+        ...d,
+        kazanan_firma: firma?.unvan || null,
+        kazanan_vkn: firma?.vergiNo || null,
+        ekonomik_kod: extractEkonomikKod(d.odenek_kalemi, d.tur),
+        snapshot_ym: snap?.snapshotYm || 0,
+        has_onay: Boolean(snap?.hasOnay)
+      }
+    })
+
+    const mifListesi: MifKayit[] = enrichedDosyalar
       .filter((d) => {
-        const snap = snapshotsByDosya.get(Number(d.id))
-        const ym = Number(d.yaklasik_maliyet) || (snap?.snapshotYm || 0)
-        return ym > 0 || Number(d.net_odenen) > 0 || snap?.hasOnay
+        const hasWinner = Boolean(d.kazanan_firma)
+        const ym = Number(d.yaklasik_maliyet) || Number(d.snapshot_ym) || 0
+        const brut = Number(d.net_odenen) || ym
+        const isTamam = d.status === 'tamamlandi' || Number(d.durum_asama_id) >= 3
+        return hasWinner && brut > 0 && (isTamam || Number(d.net_odenen) > 0)
       })
       .slice(0, 15)
       .map((d, idx) => {
-        const snap = snapshotsByDosya.get(Number(d.id))
-        const ym = Number(d.yaklasik_maliyet) || (snap?.snapshotYm || 0)
+        const ym = Number(d.yaklasik_maliyet) || Number(d.snapshot_ym) || 0
         const brut = Number(d.net_odenen) || ym || 0
         const kdv = brut * 0.2
         const damga = brut * 0.00948
@@ -329,15 +343,14 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
         const karar = (d.kesinti_karar_pulu && Number(d.kesinti_karar_pulu) > 0) ? brut * 0.00569 : 0
         const netOdenecek = brut + kdv - damga - karar
         const isTamam = d.status === 'tamamlandi' || Number(d.durum_asama_id) === 4
-        const firma = firmaMap.get(d.id) || { unvan: `${d.konu} İsteklisi`, vergiNo: '1111111111' }
 
         return {
           id: `mif-dosya-${d.id || idx}`,
           mifNo: `2026/MİF-${String(d.id || idx + 1).padStart(4, '0')}`,
           dosyaId: d.id,
           dosyaNo: d.temin_no,
-          alacakliUnvan: firma.unvan,
-          alacakliVkn: firma.vergiNo,
+          alacakliUnvan: d.kazanan_firma,
+          alacakliVkn: d.kazanan_vkn || '-',
           alacakliIban: 'TR' + String(d.id + 10).padStart(24, '0'),
           faturaNo: `GIB2026${String(d.id).padStart(8, '0')}`,
           faturaTarihi: d.tarih || '2026-03-01',
@@ -438,7 +451,7 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
       tkysListesi,
       emanetListesi,
       sozlesmeListesi,
-      dosyalar,
+      dosyalar: enrichedDosyalar,
       hasRealData
     }
   } catch (err) {

@@ -90,6 +90,9 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
       if (cleanPath === APP_ROUTES.DOSYA_CIKTI_MERKEZI) {
         return "Çıktı & Belge Merkezi";
       }
+      if (cleanPath === APP_ROUTES.DOSYA_BELGE_YONETIMI) {
+        return "Dosya & Evrak Hazırlama";
+      }
       return "Süreç Akışı & İşlemler";
     }
     if (cleanPath.startsWith("/malzemeler")) return "Malzeme & Kalemler";
@@ -216,12 +219,21 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             const Component = routeComponents[cleanPath];
             if (!Component) return null;
 
+            const isDossierScopedTab =
+              cleanPath === "/dosya" ||
+              cleanPath.startsWith("/dosya/") ||
+              cleanPath.startsWith("/rota-yonetimi");
+            const tabKey = isDossierScopedTab
+              ? `${tab.path}::dosya_${activeDosyaId ?? "none"}`
+              : tab.path;
+
             return (
               <div
-                key={tab.path}
+                key={tabKey}
                 style={{ display: isActive ? "block" : "none" }}
                 aria-hidden={!isActive ? "true" : undefined}
-                className={cleanPath === APP_ROUTES.BELGE_ONIZLEME
+                className={cleanPath === APP_ROUTES.BELGE_ONIZLEME ||
+                    cleanPath === APP_ROUTES.DOSYA_BELGE_YONETIMI
                   ? "h-full w-full absolute inset-0 p-0 overflow-hidden"
                   : "h-full w-full absolute inset-0 p-6 overflow-auto custom-scrollbar"}
               >

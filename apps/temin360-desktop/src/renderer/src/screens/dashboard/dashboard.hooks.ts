@@ -5,6 +5,7 @@ import { useAppEventListener } from '../../utils/appEvents'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useModuleStore } from '../../store/moduleStore'
 import { RESMI_MODUL_PAKETLERI } from '../modul-magazasi/data/moduller.data'
+import { formatTRY } from '@renderer/utils/formatters'
 
 export interface BirimHarcamaStat {
   id: number
@@ -816,10 +817,7 @@ export function useAnnouncements() {
                 month: 'short',
                 year: 'numeric'
               })
-              const formattedMaliyet = new Intl.NumberFormat('tr-TR', {
-                style: 'currency',
-                currency: 'TRY'
-              }).format(row.yaklasik_maliyet || 0)
+              const formattedMaliyet = formatTRY(row.yaklasik_maliyet || 0)
 
               let title = 'Temin Dosyası Güncellemesi'
               let content = `"${row.konu || 'Konu Belirtilmedi'}" (${row.temin_no || 'No Yok'}) dosyası işlem görüyor.`

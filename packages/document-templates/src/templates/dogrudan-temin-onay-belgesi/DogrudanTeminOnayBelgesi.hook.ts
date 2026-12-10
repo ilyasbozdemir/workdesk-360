@@ -18,6 +18,34 @@ export const ALIM_TURU_OPTIONS = [
   "Danışmanlık Hizmet Alımı",
 ];
 
+function normalizeAlimTuruOption(raw?: unknown): string {
+  const val = String(raw ?? "").trim();
+  if (!val) return "Mal Alımı";
+  const lower = val.toLocaleLowerCase("tr-TR");
+  const exact = ALIM_TURU_OPTIONS.find(
+    (opt) => opt.toLocaleLowerCase("tr-TR") === lower,
+  );
+  if (exact) return exact;
+  if (lower.includes("danışman") || lower.includes("danisman")) {
+    return "Danışmanlık Hizmet Alımı";
+  }
+  if (
+    lower.includes("yapım") ||
+    lower.includes("yapim") ||
+    lower.includes("inşaat") ||
+    lower.includes("insaat")
+  ) {
+    return "Yapım İşi";
+  }
+  if (lower.includes("hizmet")) {
+    return "Hizmet Alımı";
+  }
+  if (lower.includes("mal")) {
+    return "Mal Alımı";
+  }
+  return val;
+}
+
 export const AVANS_OPTIONS = [
   "Avans verilmeyecektir.",
   "Avans verilecektir.",
@@ -74,19 +102,17 @@ export interface UseDogrudanTeminOnayBelgesiResult {
 }
 
 export function useDogrudanTeminOnayBelgesi(
-  params: UseDogrudanTeminOnayBelgesiParams = {}
+  params: UseDogrudanTeminOnayBelgesiParams = {},
 ): UseDogrudanTeminOnayBelgesiResult {
   const { data = {} } = params;
 
   return useMemo(() => {
-    const idareAdi =
-      data.idareAdi ||
+    const idareAdi = data.idareAdi ||
       data.kurumAdi ||
       (data.antetSatirlari && data.antetSatirlari[1]) ||
       "İDARE ADI";
 
-    const vmakamina =
-      data.vmakamina ||
+    const vmakamina = data.vmakamina ||
       data.makam ||
       data.makamAdi ||
       data.mudurluk ||
@@ -94,8 +120,7 @@ export function useDogrudanTeminOnayBelgesi(
         ? `${data.kurumAdi.toUpperCase()} HARCAMA YETKİLİSİ MAKAMINA`
         : "HARCAMA YETKİLİSİ MAKAMINA");
 
-    const rawButceTertibi =
-      data.butceTertibi ||
+    const rawButceTertibi = data.butceTertibi ||
       data.odenekTertibi ||
       data.butce_tertibi ||
       data.butceKodu ||
@@ -105,10 +130,22 @@ export function useDogrudanTeminOnayBelgesi(
     const butceTertibiList: string[] =
       Array.isArray(rawButceTertibi) && rawButceTertibi.length > 0
         ? rawButceTertibi.map(String)
-        : typeof rawButceTertibi === "string" && rawButceTertibi.trim() !== "" && rawButceTertibi.trim() !== "-"
-        ? rawButceTertibi.split(/[\n,;]+/).map((s: string) => s.trim()).filter(Boolean)
-        : Array.isArray(data.kalemler) && data.kalemler.some((k: any) => k.butce_kodu || k.butceTertibi || k.butce_tertibi)
-        ? (Array.from(new Set(data.kalemler.map((k: any) => k.butce_kodu || k.butceTertibi || k.butce_tertibi).filter(Boolean))) as string[])
+        : typeof rawButceTertibi === "string" &&
+            rawButceTertibi.trim() !== "" && rawButceTertibi.trim() !== "-"
+        ? rawButceTertibi.split(/[\n,;]+/).map((s: string) => s.trim()).filter(
+          Boolean,
+        )
+        : Array.isArray(data.kalemler) &&
+            data.kalemler.some((k: any) =>
+              k.butce_kodu || k.butceTertibi || k.butce_tertibi
+            )
+        ? (Array.from(
+          new Set(
+            data.kalemler.map((k: any) =>
+              k.butce_kodu || k.butceTertibi || k.butce_tertibi
+            ).filter(Boolean),
+          ),
+        ) as string[])
         : [];
 
     const eklerList = Array.isArray(data.ekler) ? data.ekler : [];
@@ -117,124 +154,127 @@ export function useDogrudanTeminOnayBelgesi(
       Array.isArray(data.customRows) && data.customRows.length > 0
         ? data.customRows
         : [
-            {
-              id: "teminNo",
-              label: "Doğrudan Temin Numarası",
-              name: "teminNo",
-              value: data.teminNo || data.dosyaNo || data.evrakSayisi || "-",
-              placeholder: "Temin Numarası",
-            },
-            {
-              id: "isAdi",
-              label: "İşin Adı",
-              name: "isAdi",
-              value: data.isAdi || data.dosyaKonusu || "",
-              placeholder: "İşin Adı",
-              isBold: true,
-            },
-            {
-              id: "teminSekli",
-              label: "Temin Şekli",
-              name: "teminSekli",
-              value:
-                data.teminSekli ||
-                "4734 Sayılı K.İ.K. Madde 22/d (Doğrudan Temin - Parasal Limit)",
-              placeholder: "Temin Usulü",
-              selectOptions: TEMIN_SEKLI_OPTIONS,
-            },
-            {
-              id: "alimTuru",
-              label: "Alım Türü",
-              name: "alimTuru",
-              value: data.alimTuru || data.teklifSozlesmeTuru || "Mal Alımı",
-              placeholder: "Alım Türü",
-              selectOptions: ALIM_TURU_OPTIONS,
-            },
-            {
-              id: "yaklasikMaliyet",
-              label: "Yaklaşık Maliyet",
-              name: "yaklasikMaliyet",
-              value: formatCurrency(data.yaklasikMaliyet),
-              placeholder: "0,00 ₺",
-              isBold: true,
-            },
-            {
-              id: "odenekTutari",
-              label: "Kullanılabilir Ödenek Tutarı",
-              name: "odenekTutari",
-              value:
-                data.odenekTutari || data.kullanilabilirOdenek || data.kullanilabilir_odenek || data.odenek_tutari
-                  ? formatCurrency(
-                      data.odenekTutari || data.kullanilabilirOdenek || data.kullanilabilir_odenek || data.odenek_tutari
-                    )
-                  : data.yaklasikMaliyet
-                  ? formatCurrency(data.yaklasikMaliyet)
-                  : "Yeterli Ödenek Mevcuttur",
-              placeholder: "Ödenek Tutarı",
-            },
-            {
-              id: "projeNo",
-              label: "Yatırım Proje Numarası (varsa)",
-              name: "projeNo",
-              value: data.projeNo || "-",
-              placeholder: "Proje No veya -",
-            },
-            {
-              id: "butceTertibi",
-              label: "Bütçe Tertibi",
-              name: "butceTertibi",
-              value: butceTertibiList.join(", ") || "Belirtilmedi",
-              placeholder: "Bütçe Tertibi",
-            },
-            {
-              id: "avansSartlari",
-              label: "Avans Verilecekse şartları",
-              name: "avansSartlari",
-              value: data.avansSartlari || "Avans verilmeyecektir.",
-              placeholder: "Avans Şartları",
-              selectOptions: AVANS_OPTIONS,
-            },
-            {
-              id: "fiyatFarkiSartlari",
-              label: "Fiyat Farkı Verilecekse Şartları",
-              name: "fiyatFarkiSartlari",
-              value:
-                data.fiyatFarkiSartlari ||
-                data.fiyat_farki_dayanagi ||
-                data.fiyatFarkiDayanagi ||
-                (data.fiyat_farki_var_mi === 0 || data.fiyatFarkiVarMi === false
-                  ? "Fiyat Farkı Ödenmeyecek."
-                  : undefined) ||
-                "Fiyat Farkı Ödenmeyecek.",
-              placeholder: "Fiyat Farkı Şartları",
-              selectOptions: FIYAT_FARKI_OPTIONS,
-            },
-            {
-              id: "dokumanHazirlik",
-              label: "Doküman Hazırlanıp Hazırlanmayacağı",
-              name: "dokumanHazirlik",
-              value: data.dokumanHazirlik || "Hazırlanmayacaktır.",
-              placeholder: "Doküman Durumu",
-              selectOptions: DOKUMAN_OPTIONS,
-            },
-          ];
+          {
+            id: "teminNo",
+            label: "Doğrudan Temin Numarası",
+            name: "teminNo",
+            value: data.teminNo || data.dosyaNo || data.evrakSayisi || "-",
+            placeholder: "Temin Numarası",
+          },
+          {
+            id: "isAdi",
+            label: "İşin Adı",
+            name: "isAdi",
+            value: data.isAdi || data.dosyaKonusu || "",
+            placeholder: "İşin Adı",
+            isBold: true,
+          },
+          {
+            id: "teminSekli",
+            label: "Temin Şekli",
+            name: "teminSekli",
+            value:
+              `4734 sayılı Kanun\`un ${data.teminSekli} maddesi gereğince Doğrudan Temin`,
+            placeholder: "Temin Usulü",
+          },
+          {
+            id: "alimTuru",
+            label: "Alım Türü",
+            name: "alimTuru",
+            value: normalizeAlimTuruOption(
+              data.alimTuru || data.teklifSozlesmeTuru,
+            ),
+            placeholder: "Alım Türü",
+            selectOptions: ALIM_TURU_OPTIONS,
+          },
+          {
+            id: "yaklasikMaliyet",
+            label: "Yaklaşık Maliyet",
+            name: "yaklasikMaliyet",
+            value: formatCurrency(data.yaklasikMaliyet),
+            placeholder: "0,00 TL",
+            isBold: true,
+          },
+          {
+            id: "odenekTutari",
+            label: "Kullanılabilir Ödenek Tutarı",
+            name: "odenekTutari",
+            value: data.odenekTutari || data.kullanilabilirOdenek ||
+                data.kullanilabilir_odenek || data.odenek_tutari
+              ? formatCurrency(
+                data.odenekTutari || data.kullanilabilirOdenek ||
+                  data.kullanilabilir_odenek || data.odenek_tutari,
+              )
+              : data.yaklasikMaliyet
+              ? formatCurrency(data.yaklasikMaliyet)
+              : "Yeterli Ödenek Mevcuttur",
+            placeholder: "Ödenek Tutarı",
+          },
+          {
+            id: "projeNo",
+            label: "Yatırım Proje Numarası (varsa)",
+            name: "projeNo",
+            value: data.projeNo || "-",
+            placeholder: "Proje No veya -",
+          },
+          {
+            id: "butceTertibi",
+            label: "Bütçe Tertibi",
+            name: "butceTertibi",
+            value: butceTertibiList.join(", ") || "-",
+            placeholder: "Bütçe Tertibi",
+          },
+          {
+            id: "avansSartlari",
+            label: "Avans Verilecekse şartları",
+            name: "avansSartlari",
+            value: data.avansSartlari || "Avans verilmeyecektir.",
+            placeholder: "Avans Şartları",
+            selectOptions: AVANS_OPTIONS,
+          },
+          {
+            id: "fiyatFarkiSartlari",
+            label: "Fiyat Farkı Verilecekse Şartları",
+            name: "fiyatFarkiSartlari",
+            value: data.fiyatFarkiSartlari ||
+              data.fiyat_farki_dayanagi ||
+              data.fiyatFarkiDayanagi ||
+              (data.fiyat_farki_var_mi === 0 || data.fiyatFarkiVarMi === false
+                ? "Fiyat Farkı Ödenmeyecek."
+                : undefined) ||
+              "Fiyat Farkı Ödenmeyecek.",
+            placeholder: "Fiyat Farkı Şartları",
+            selectOptions: FIYAT_FARKI_OPTIONS,
+          },
+          {
+            id: "dokumanHazirlik",
+            label: "Doküman Hazırlanıp Hazırlanmayacağı",
+            name: "dokumanHazirlik",
+            value: data.dokumanHazirlik || "Hazırlanmayacaktır.",
+            placeholder: "Doküman Durumu",
+            selectOptions: DOKUMAN_OPTIONS,
+          },
+        ];
 
     const onayTarihi = String(
-      data.onayTarihi || data.dosyaTarihi || data.tarih || "........"
+      data.onayTarihi || data.dosyaTarihi || data.tarih || "........",
     );
 
     const hazirlayanAdi = String(
-      data.hazirlayanPersonelAdi || data.gerceklestirmeGorevlisiAdi || ""
+      data.hazirlayanPersonelAdi || data.gerceklestirmeGorevlisiAdi || "",
     ).trim();
     const hazirlayanUnvan = String(
-      data.hazirlayanPersonelUnvan || data.gerceklestirmeGorevlisiUnvani || "Gerçekleştirme Görevlisi"
+      data.hazirlayanPersonelUnvan || data.gerceklestirmeGorevlisiUnvani ||
+        "Gerçekleştirme Görevlisi",
     ).trim();
 
     const onaylayanAdi = String(
-      data.onaylayanPersonelAdi || data.harcamaYetkilisiAdi || data.baskanAdi || ""
+      data.onaylayanPersonelAdi || data.harcamaYetkilisiAdi || data.baskanAdi ||
+        "",
     ).trim();
     const onaylayanUnvan = String(
-      data.onaylayanPersonelUnvan || data.harcamaYetkilisiUnvani || "Harcama Yetkilisi"
+      data.onaylayanPersonelUnvan || data.harcamaYetkilisiUnvani ||
+        "Harcama Yetkilisi",
     ).trim();
 
     return {

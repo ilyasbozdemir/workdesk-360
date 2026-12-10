@@ -23,6 +23,10 @@ export interface BadgeInfo {
 export interface DosyaListItem {
   id: number
   temin_no?: string | null
+  evrak_sayisi?: string | null
+  butce_yili?: number | null
+  dosya_acilis_tarihi?: string | null
+  created_at?: string | null
   konu?: string | null
   tur?: string | null
   yaklasik_maliyet?: number | null
