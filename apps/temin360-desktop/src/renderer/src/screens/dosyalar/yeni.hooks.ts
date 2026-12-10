@@ -650,6 +650,40 @@ export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
       return
     }
 
+    // Mevzuat kural motoru (backend re-validation): fiyat farkı dayanağı
+    // "Ödenmeyecek" dışında bir değerse kayıt öncesi kural motoruna doğrula.
+    // Sözleşmesiz alımlarda fiyat farkı seçilmişse burada engellenir.
+    const secilenFiyatFarki = formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'
+    if (secilenFiyatFarki !== 'Fiyat Farkı Ödenmeyecek') {
+      try {
+        const hasContract = formData.teklif_sozlesme_turu !== 'Sözleşmesiz'
+        const compliance: any = await window.electron.ipcRenderer.invoke(
+          'procurement:check-compliance',
+          {
+            procurementType: 'DOGRUDAN_TEMIN',
+            feature: 'FIYAT_FARKI',
+            alimKonusu: formData.tur,
+            hasContract,
+            declaredBeforeOffer: true,
+            hasContractPriceDiffClause: hasContract,
+            referenceDate: formData.dosya_acilis_tarihi || undefined
+          },
+          'UI_SAVE'
+        )
+        if (compliance && compliance.success === false) {
+          setValidationError(
+            compliance.error?.message ||
+              'Seçilen fiyat farkı dayanağı mevcut mevzuat kuralları gereği uygulanamaz.'
+          )
+          return
+        }
+      } catch (complianceErr) {
+        // Doğrulama servisi erişilemezse kayıt engellenmez; asıl kural kontrolü
+        // UI'da ve kayıt sonrası denetim kayıtlarında devam eder.
+        console.warn('Fiyat farkı mevzuat doğrulaması çalıştırılamadı:', complianceErr)
+      }
+    }
+
     const normalizeTr = (s: string) => s.trim().toLocaleLowerCase('tr-TR')
     let baseKonu = formData.konu?.trim() || ''
 

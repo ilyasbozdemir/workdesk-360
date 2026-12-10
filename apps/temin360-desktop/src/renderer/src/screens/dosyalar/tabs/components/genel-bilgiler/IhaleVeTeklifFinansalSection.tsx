@@ -404,48 +404,86 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
           </select>
         </div>
 
-        {!(
-          !formData.ihale_sekli ||
-          formData.ihale_sekli.startsWith('22/') ||
-          formData.ihale_sekli.toLowerCase().includes('doğrudan')
-        ) && (
+        <div>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
+            Fiyat Farkı Dayanağı
+          </label>
+          <select
+            title="Fiyat Farkı Dayanağı"
+            disabled={fiyatFarkiRule.disabled}
+            value={
+              fiyatFarkiRule.disabled
+                ? 'Fiyat Farkı Ödenmeyecek'
+                : formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'
+            }
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                fiyat_farki_dayanagi: e.target.value
+              })
+            }
+            className={`w-full px-3.5 py-2.5 border rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+              fiyatFarkiRule.disabled
+                ? 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
+                : 'bg-slate-55 dark:bg-slate-955 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+            }`}
+          >
+            <option value="Fiyat Farkı Ödenmeyecek">Fiyat Farkı Ödenmeyecek</option>
+            <option value="31.08.2013 Tarih ve 2013/5216 Sayılı Mal Alımı Bakanlar Kurulu Kararına Göre">
+              31.08.2013 Tarih ve 2013/5216 Sayılı Mal Alımı Bakanlar Kurulu Kararına Göre
+            </option>
+            <option value="31.08.2013 Tarih ve 2013/5215 Sayılı Hizmet Alımı Bakanlar Kurulu Kararına Göre">
+              31.08.2013 Tarih ve 2013/5215 Sayılı Hizmet Alımı Bakanlar Kurulu Kararına Göre
+            </option>
+          </select>
+          {fiyatFarkiRule.disabled ? (
+            <div className="mt-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 px-2.5 py-2 space-y-1">
+              {fiyatFarkiRule.messages.map((m) => (
+                <div key={`${m.ruleId}-${m.effect}`}>
+                  <p className="text-[10px] leading-snug font-semibold text-amber-800 dark:text-amber-300">
+                    {m.text}
+                  </p>
+                  {m.legalBasis.length > 0 && (
+                    <p className="text-[9px] leading-snug text-amber-700/80 dark:text-amber-400/80">
+                      Mevzuat dayanağı: {m.legalBasis.map((b) => b.text).join('; ')}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+              {fiyatFarkiRule.applicableBasisHint || 'İlgili BKK'} — Teklif aşamasından önce
+              belirtilmeli ve sözleşmede açık hüküm bulunmalıdır.
+            </p>
+          )}
+        </div>
+
+        {ekFiyatFarkiRule.disabled && (
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
-              Fiyat Farkı Dayanağı
+              Ek Fiyat Farkı
             </label>
-            <select
-              title="Fiyat Farkı Dayanağı"
-              disabled={fiyatFarkiRule.disabled}
-              value={
-                fiyatFarkiRule.disabled
-                  ? 'Fiyat Farkı Ödenmeyecek'
-                  : formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'
-              }
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  fiyat_farki_dayanagi: e.target.value
-                })
-              }
-              className={`w-full px-3.5 py-2.5 border rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 ${
-                fiyatFarkiRule.disabled
-                  ? 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
-                  : 'bg-slate-55 dark:bg-slate-955 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
-              }`}
-            >
-              <option value="Fiyat Farkı Ödenmeyecek">Fiyat Farkı Ödenmeyecek</option>
-              <option value="31.08.2013 Tarih ve 2013/5216 Sayılı Mal Alımı Bakanlar Kurulu Kararına Göre">
-                31.08.2013 Tarih ve 2013/5216 Sayılı Mal Alımı Bakanlar Kurulu Kararına Göre
-              </option>
-              <option value="31.08.2013 Tarih ve 2013/5215 Sayılı Hizmet Alımı Bakanlar Kurulu Kararına Göre">
-                31.08.2013 Tarih ve 2013/5215 Sayılı Hizmet Alımı Bakanlar Kurulu Kararına Göre
-              </option>
-            </select>
-            <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-              {fiyatFarkiRule.disabled
-                ? `Devre dışı (${fiyatFarkiRule.matchedRuleIds.join(', ')}): Sözleşme düzenlenmeyen alımlarda fiyat farkı uygulanmaz. Ek fiyat farkı kapsam dışıdır (${ekFiyatFarkiRule.matchedRuleIds.join(', ')}).`
-                : `${fiyatFarkiRule.applicableBasisHint || 'İlgili BKK'} — Teklif aşamasından önce belirtilmeli ve sözleşmede açık hüküm bulunmalıdır.`}
-            </p>
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900">
+              <input type="checkbox" disabled checked={false} readOnly className="cursor-not-allowed" />
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                Doğrudan teminde uygulanamaz
+              </span>
+            </div>
+            <div className="mt-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 px-2.5 py-2 space-y-1">
+              {ekFiyatFarkiRule.messages.map((m) => (
+                <div key={`${m.ruleId}-${m.effect}`}>
+                  <p className="text-[10px] leading-snug font-semibold text-amber-800 dark:text-amber-300">
+                    {m.text}
+                  </p>
+                  {m.legalBasis.length > 0 && (
+                    <p className="text-[9px] leading-snug text-amber-700/80 dark:text-amber-400/80">
+                      Mevzuat dayanağı: {m.legalBasis.map((b) => b.text).join('; ')}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

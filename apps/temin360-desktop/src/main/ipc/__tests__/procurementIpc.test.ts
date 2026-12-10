@@ -172,7 +172,62 @@ describe('Main Composition Root & Procurement IPC Bridge', () => {
     expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.CREATE_AND_INVITE_FIRM)
     expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_FIRM)
     expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.REMOVE_DOSSIER_FIRM)
+    expect(channels).toContain(IPC_PROCUREMENT_CHANNELS.CHECK_COMPLIANCE)
     expect(new Set(channels).size).toBe(channels.length)
+  })
+
+  it('doğrudan teminde ek fiyat farkını backend seviyesinde reddeder ve denetim kaydı yazar', async () => {
+    const { ipcMain, ipcRenderer } = createMockIpcPair()
+    registerProcurementIpc({ ipc: ipcMain, workspace })
+
+    const res: any = await ipcRenderer.invoke(
+      IPC_PROCUREMENT_CHANNELS.CHECK_COMPLIANCE,
+      {
+        procurementType: 'DOGRUDAN_TEMIN',
+        feature: 'EK_FIYAT_FARKI',
+        referenceDate: '2026-12-01'
+      },
+      'TEST_USER'
+    )
+
+    expect(res.success).toBe(false)
+    expect(res.error.code).toBe('LEGISLATION_RULE_VIOLATION')
+    expect(res.error.message).toContain('ek fiyat farkı kapsamına girmez')
+    expect(Array.isArray(res.error.details?.legalBasis)).toBe(true)
+
+    const log = db
+      .prepare("SELECT * FROM LOG_SystemLog WHERE title = 'PRICE_DIFF_RULE_BLOCKED'")
+      .get() as { message?: string } | undefined
+    expect(log).toBeTruthy()
+    expect(log?.message).toContain('EK_FIYAT_FARKI')
+  })
+
+  it('sözleşme ve şartlar sağlandığında fiyat farkını backend doğrulamasından geçirir', async () => {
+    const { ipcMain, ipcRenderer } = createMockIpcPair()
+    registerProcurementIpc({ ipc: ipcMain, workspace })
+
+    const res: any = await ipcRenderer.invoke(
+      IPC_PROCUREMENT_CHANNELS.CHECK_COMPLIANCE,
+      {
+        procurementType: 'DOGRUDAN_TEMIN',
+        feature: 'FIYAT_FARKI',
+        alimKonusu: 'mal',
+        hasContract: true,
+        declaredBeforeOffer: true,
+        hasContractPriceDiffClause: true,
+        referenceDate: '2026-12-01'
+      },
+      'TEST_USER'
+    )
+
+    expect(res.success).toBe(true)
+    expect(res.data.allowed).toBe(true)
+    expect(res.data.applicableBasisHint).toContain('2013/5216')
+
+    const log = db
+      .prepare("SELECT * FROM LOG_SystemLog WHERE title = 'PRICE_DIFF_RULE_ALLOWED'")
+      .get()
+    expect(log).toBeTruthy()
   })
 
   it('executes getFile and enterQuote over IPC with dynamically created records', async () => {

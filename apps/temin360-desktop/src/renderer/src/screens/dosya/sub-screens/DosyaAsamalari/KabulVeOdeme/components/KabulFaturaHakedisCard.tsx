@@ -194,7 +194,7 @@ export function KabulFaturaHakedisCard({
           </div>
         </div>
 
-        {fiyatFarkiRule.allowed && (
+        {fiyatFarkiRule.allowed ? (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -208,6 +208,24 @@ export function KabulFaturaHakedisCard({
               <Sparkles className="w-3.5 h-3.5" />
               {isFiyatFarkiEnabled ? 'Fiyat Farkı: Aktif' : 'Fiyat Farkı Ekle'}
             </button>
+          </div>
+        ) : (
+          <div className="max-w-xs rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 space-y-1">
+            <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+              Fiyat farkı uygulanamaz
+            </p>
+            {fiyatFarkiRule.messages.map((m) => (
+              <div key={`${m.ruleId}-${m.effect}`}>
+                <p className="text-[10px] leading-snug text-amber-800/90 dark:text-amber-300/90">
+                  {m.text}
+                </p>
+                {m.legalBasis.length > 0 && (
+                  <p className="text-[9px] leading-snug text-amber-700/80 dark:text-amber-400/80">
+                    Mevzuat dayanağı: {m.legalBasis.map((b) => b.text).join('; ')}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>

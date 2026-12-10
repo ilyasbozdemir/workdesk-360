@@ -1,12 +1,17 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import {
+  CompliancePolicyService,
   createDirectProcurementContainer,
+  IPC_PROCUREMENT_CHANNELS,
   registerAllProcurementIpcHandlers,
+  serializeIpcResult,
+  SqliteAuditLog,
   TOKENS,
   type DirectProcurementContainer,
   type DirectProcurementFacade,
   type DirectProcurementService,
-  type IpcMainLike
+  type IpcMainLike,
+  type RuleEvaluationContext
 } from '@temin360/direct-procurement-core'
 import { workspaceManager } from '../database/workspace'
 import { MainSqlExecutor, type MainDb, type WorkspaceLike } from '../infrastructure/MainSqlExecutor'
@@ -91,6 +96,28 @@ export function registerProcurementIpc(options?: {
             validateIpcSender(event as IpcMainInvokeEvent, channel)
           }
         }
+  )
+
+  // Fiyat farkı / ek fiyat farkı mevzuat doğrulaması (backend re-validation).
+  // UI'daki disabled durumu atlatılsa bile kayıt öncesi burada reddedilir ve
+  // LOG_SystemLog'a denetim kaydı yazılır.
+  const complianceService = runtime.container.resolve<CompliancePolicyService>(
+    TOKENS.CompliancePolicyService
+  )
+  const auditLog = new SqliteAuditLog(runtime.sqlExecutor)
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.CHECK_COMPLIANCE,
+    async (event, context: RuleEvaluationContext, actor?: string) => {
+      if (!options?.skipSenderGuard) {
+        validateIpcSender(event as IpcMainInvokeEvent, IPC_PROCUREMENT_CHANNELS.CHECK_COMPLIANCE)
+      }
+      const result = await complianceService.validatePriceDifferenceRequest(
+        context,
+        auditLog,
+        actor || 'SYSTEM'
+      )
+      return serializeIpcResult(result)
+    }
   )
 
   return runtime
