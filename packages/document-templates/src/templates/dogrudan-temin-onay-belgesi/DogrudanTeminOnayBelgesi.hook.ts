@@ -103,6 +103,7 @@ export interface UseDogrudanTeminOnayBelgesiResult {
   vmakamina: string;
   butceTertibiList: string[];
   eklerList: any[];
+  yaklasikMaliyetPersoneller: GorevlendirilenPersonelItem[];
   gorevlendirilenPersoneller: GorevlendirilenPersonelItem[];
   muayenePersoneller: GorevlendirilenPersonelItem[];
   rows: OnayBelgesiRowItem[];
@@ -293,6 +294,35 @@ export function useDogrudanTeminOnayBelgesi(
       ? data.personelListesi
       : [];
 
+    const rawYaklasikMaliyet = (() => {
+      if (
+        Array.isArray(data.yaklasikMaliyetKomisyonu) &&
+        data.yaklasikMaliyetKomisyonu.length > 0
+      ) {
+        return data.yaklasikMaliyetKomisyonu;
+      }
+      if (Array.isArray(data.komisyon) && data.komisyon.length > 0) {
+        return data.komisyon.filter((m: any) => {
+          const tur = String(m?.komisyonTuru || m?.komisyon_turu || m?.gorev || m?.gorevi || "").toLocaleLowerCase("tr-TR");
+          return (
+            (tur.includes("yaklaşık") || tur.includes("yaklasik")) &&
+            !tur.includes("piyasa") &&
+            !tur.includes("fiyat")
+          );
+        });
+      }
+      return [];
+    })();
+
+    const yaklasikMaliyetPersoneller: GorevlendirilenPersonelItem[] =
+      enrichCommissionMembersFromPersonel(rawYaklasikMaliyet, personelPool)
+        .map((m: any) => ({
+          adSoyad: String(m?.adSoyad || m?.ad_soyad || "").trim(),
+          unvan: String(m?.unvan || "").trim(),
+          gorev: String(m?.gorevi || m?.gorev || "").trim(),
+        }))
+        .filter((item: GorevlendirilenPersonelItem) => Boolean(item.adSoyad));
+
     const rawGorevliler = (() => {
       if (
         Array.isArray(data.fiyatArastirmaGorevlileri) &&
@@ -377,6 +407,7 @@ export function useDogrudanTeminOnayBelgesi(
       vmakamina,
       butceTertibiList,
       eklerList,
+      yaklasikMaliyetPersoneller,
       gorevlendirilenPersoneller,
       muayenePersoneller,
       rows,

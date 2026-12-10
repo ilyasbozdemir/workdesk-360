@@ -21,6 +21,7 @@ export function DogrudanTeminOnayBelgesi({
     vmakamina,
     butceTertibiList,
     eklerList,
+    yaklasikMaliyetPersoneller,
     gorevlendirilenPersoneller,
     muayenePersoneller,
     rows,
@@ -258,6 +259,29 @@ export function DogrudanTeminOnayBelgesi({
                 colSpan={2}
                 style={{
                   border: "1px solid #000",
+                  padding: "4px 8px",
+                  fontSize: "9.5pt",
+                  textAlign: "justify",
+                  lineHeight: 1.35,
+                }}
+              >
+                <EditableField
+                  name="isinAciklamasi"
+                  value={
+                    data.isinAciklamasi ||
+                    (data as any).notlar ||
+                    ""
+                  }
+                  placeholder="İşin kapsamı, teslim süresi veya özel notları giriniz..."
+                  multiline
+                />
+              </td>
+            </tr>
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
                   padding: 0,
                   verticalAlign: "top",
                 }}
@@ -275,7 +299,7 @@ export function DogrudanTeminOnayBelgesi({
                         style={{
                           width: "50%",
                           borderRight: "1px solid #000",
-                          height: "140px",
+                          height: "130px",
                           verticalAlign: "top",
                           padding: "6px 8px",
                           fontSize: "9pt",
@@ -283,67 +307,68 @@ export function DogrudanTeminOnayBelgesi({
                           lineHeight: 1.35,
                         }}
                       >
-                        <div
-                          style={{
-                            fontWeight: "bold",
-                            marginBottom: "4px",
-                            textDecoration: "underline",
-                          }}
-                        >
-                          Görevlendirilen Personel &amp; Komisyonlar
-                        </div>
-
-                        <p style={{ margin: "0 0 4px 0", textAlign: "justify" }}>
-                          Bu işin piyasa fiyat araştırmasında aşağıda isim ve
-                          unvanları yazılı personel(ler) görevlendirilmiştir:
-                        </p>
-                        {gorevlendirilenPersoneller.length > 0 ? (
-                          <ul
-                            style={{
-                              margin: "0 0 8px 0",
-                              paddingLeft: "16px",
-                              listStyleType: "disc",
-                            }}
-                          >
-                            {gorevlendirilenPersoneller.map((p, idx) => (
-                              <li key={`piyasa-${p.adSoyad}-${idx}`} style={{ marginBottom: "2px" }}>
-                                <strong>{p.adSoyad}</strong>
-                                {p.unvan ? ` - ${p.unvan}` : ""}
-                                {p.gorev ? ` (${p.gorev})` : ""}
-                              </li>
+                        {yaklasikMaliyetPersoneller.length > 0 && (
+                          <div style={{ marginBottom: "10px" }}>
+                            <p style={{ margin: "0 0 3px 0" }}>
+                              Bu işin yaklaşık maliyetinin tespitinde aşağıda
+                              isimleri yazılı personel görevlendirilmiştir.
+                            </p>
+                            {yaklasikMaliyetPersoneller.map((p, idx) => (
+                              <div key={`ym-${p.adSoyad}-${idx}`}>
+                                {idx + 1}-) {p.adSoyad}
+                                {p.unvan ? ` (${p.unvan})` : ""}
+                              </div>
                             ))}
-                          </ul>
-                        ) : (
-                          <div style={{ marginBottom: "8px" }}>
-                            <EditableField
-                              name="gorevlendirmeMetni"
-                              value={(data as any).gorevlendirmeMetni || ""}
-                              placeholder="Piyasa fiyat araştırması görevlisi atanmamış..."
-                              multiline
-                            />
                           </div>
                         )}
 
-                        <p style={{ margin: "0 0 4px 0", textAlign: "justify" }}>
-                          Bu işin Muayene ve Kabul Komisyonu aşağıda isimleri
-                          yazılı personelden oluşturulmuştur:
+                        <p style={{ margin: "0 0 3px 0" }}>
+                          Bu işin piyasa araştırmasında aşağıda isimleri yazılı
+                          personel görevlendirilmiştir.
+                        </p>
+                        {gorevlendirilenPersoneller.length > 0 ? (
+                          <div>
+                            {gorevlendirilenPersoneller.map((p, idx) => (
+                              <div key={`piyasa-${p.adSoyad}-${idx}`}>
+                                {idx + 1}-) {p.adSoyad}
+                                {p.unvan ? ` (${p.unvan})` : ""}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <EditableField
+                            name="gorevlendirmeMetni"
+                            value={(data as any).gorevlendirmeMetni || ""}
+                            placeholder="Piyasa araştırması görevlisi atanmamış..."
+                            multiline
+                          />
+                        )}
+                      </td>
+                      <td
+                        style={{
+                          width: "50%",
+                          height: "130px",
+                          verticalAlign: "top",
+                          padding: "6px 8px",
+                          fontSize: "9pt",
+                          textAlign: "left",
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        <p style={{ margin: "0 0 3px 0" }}>
+                          Bu işin Muayene Kabul Komisyonu aşağıda isimleri
+                          yazılı personelden oluşturulmuştur.
                         </p>
                         {muayenePersoneller.length > 0 ? (
-                          <ul
-                            style={{
-                              margin: 0,
-                              paddingLeft: "16px",
-                              listStyleType: "disc",
-                            }}
-                          >
+                          <div>
                             {muayenePersoneller.map((p, idx) => (
-                              <li key={`muayene-${p.adSoyad}-${idx}`} style={{ marginBottom: "2px" }}>
-                                <strong>{p.adSoyad}</strong>
-                                {p.unvan ? ` - ${p.unvan}` : ""}
-                                {p.gorev ? ` (${p.gorev})` : ""}
-                              </li>
+                              <div key={`muayene-${p.adSoyad}-${idx}`}>
+                                {p.gorev ? `${p.gorev}: ` : ""}
+                                {p.adSoyad}
+                                {p.unvan ? ` (${p.unvan})` : ""}
+                              </div>
                             ))}
-                          </ul>
+                          </div>
                         ) : (
                           <EditableField
                             name="muayeneKomisyonMetni"
@@ -352,38 +377,6 @@ export function DogrudanTeminOnayBelgesi({
                             multiline
                           />
                         )}
-                      </td>
-                      <td
-                        style={{
-                          width: "50%",
-                          height: "140px",
-                          verticalAlign: "top",
-                          padding: "6px 8px",
-                          fontSize: "9.5pt",
-                          textAlign: "justify",
-                          lineHeight: 1.35,
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontWeight: "bold",
-                            fontSize: "9pt",
-                            marginBottom: "4px",
-                            textDecoration: "underline",
-                          }}
-                        >
-                          İşin Niteliği ve Özel Şartlar
-                        </div>
-                        <EditableField
-                          name="isinAciklamasi"
-                          value={
-                            data.isinAciklamasi ||
-                            (data as any).notlar ||
-                            "Yukarıda belirtilen ihtiyacın 4734 sayılı Kamu İhale Kanununun 22/d maddesi uyarınca doğrudan temin usulüyle karşılanması ve piyasa fiyat araştırması yapılarak alımın gerçekleştirilmesi hususunda onaylarınızı arz ederim."
-                          }
-                          placeholder="İşin kapsamı, teslim süresi veya özel notları giriniz..."
-                          multiline
-                        />
                       </td>
                     </tr>
                   </tbody>
