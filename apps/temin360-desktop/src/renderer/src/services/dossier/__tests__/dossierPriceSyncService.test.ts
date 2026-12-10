@@ -3,7 +3,9 @@ import {
   calculateDogrudanTeminInvoiceFinancials as calculateInvoiceFinancials,
   fetchCanonicalDossierPricing,
   isDogrudanTeminDosyasi,
-  upsertKalemBidPrice
+  upsertKalemBidPrice,
+  recalculateDossierTotals,
+  clearDossierBidPrices
 } from '../dossierPriceSyncService'
 
 describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe Doğrulama Testleri', () => {
@@ -165,9 +167,17 @@ describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe
 
     expect(upsertRes.firmaToplam).toBe(8333)
     expect(mockInvoke).toHaveBeenCalledWith(
-      'db:run',
-      expect.stringContaining('DELETE FROM DATA_TeminKalemTeklif'),
-      [275, 501, 10]
+      'db:transaction',
+      expect.arrayContaining([
+        expect.objectContaining({
+          sql: expect.stringContaining('DELETE FROM DATA_TeminKalemTeklif'),
+          params: [275, 501, 10]
+        }),
+        expect.objectContaining({
+          sql: expect.stringContaining('INSERT INTO DATA_TeminKalemTeklif'),
+          params: [275, 275, 501, 10, 8333, 1]
+        })
+      ])
     )
 
     const canonical = await fetchCanonicalDossierPricing(275)
@@ -313,5 +323,93 @@ describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe
     expect(canonical.kalemler[0].kazanan_birim_fiyat).toBe(8333)
     expect(canonical.kalemler[0].kazanan_kalem_toplam).toBe(8333)
     expect(canonical.firmalar[0].toplam_teklif_tutari).toBe(8333)
+  })
+
+  it('6. recalculateDossierTotals malzeme miktarı değiştiğinde firma teklif toplamlarını ve yaklaşık maliyeti otomatik günceller', async () => {
+    const executedSql: Array<{ sql: string; params: any[] }> = []
+    mockInvoke.mockImplementation(async (channel: string, sql: string, params: any[] = []) => {
+      if (channel === 'db:run') {
+        executedSql.push({ sql, params })
+        return { success: true }
+      }
+      if (sql.includes('FROM DATA_TeminKalem WHERE temin_dosya_id = ?')) {
+        // Miktar 2 -> 5 yapılmış
+        return { success: true, data: [{ id: 1, miktar: 5 }] }
+      }
+      if (sql.includes('FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ?')) {
+        return {
+          success: true,
+          data: [
+            { id: 10, temin_kalem_id: 1, temin_firma_id: 100, birim_fiyat: 200 },
+            { id: 11, temin_kalem_id: 1, temin_firma_id: 101, birim_fiyat: 300 }
+          ]
+        }
+      }
+      if (sql.includes('FROM DATA_TeminFirma WHERE temin_dosya_id = ?')) {
+        return { success: true, data: [{ id: 100 }, { id: 101 }] }
+      }
+      if (sql.includes('FROM DATA_TeminDosyasi WHERE id = ?')) {
+        return { success: true, data: [{ hesaplama_esasi: 'En Düşük Fiyat' }] }
+      }
+      return { success: true, data: [] }
+    })
+
+    const res = await recalculateDossierTotals({ dosyaId: 301 })
+    expect(res.success).toBe(true)
+    expect(res.yaklasikMaliyet).toBe(1000)
+
+    const firm100Update = executedSql.find(
+      (q) => q.sql.includes('UPDATE DATA_TeminFirma') && q.params[3] === 100
+    )
+    const firm101Update = executedSql.find(
+      (q) => q.sql.includes('UPDATE DATA_TeminFirma') && q.params[3] === 101
+    )
+    expect(firm100Update?.params[0]).toBe(1000)
+    expect(firm101Update?.params[0]).toBe(1500)
+  })
+
+  it('7. clearDossierBidPrices tek firma veya tüm tablo temizliğinde teklifleri ve toplamları sıfırlar', async () => {
+    const executedSql: Array<{ sql: string; params: any[] }> = []
+    mockInvoke.mockImplementation(async (channel: string, sql: string, params: any[] = []) => {
+      if (channel === 'db:run') {
+        executedSql.push({ sql, params })
+        return { success: true }
+      }
+      if (sql.includes('FROM DATA_TeminKalem WHERE temin_dosya_id = ?')) {
+        return { success: true, data: [{ id: 1, miktar: 2 }] }
+      }
+      if (sql.includes('FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ?')) {
+        return { success: true, data: [] }
+      }
+      if (sql.includes('FROM DATA_TeminFirma WHERE temin_dosya_id = ?')) {
+        return { success: true, data: [{ id: 100 }] }
+      }
+      if (sql.includes('FROM DATA_TeminDosyasi WHERE id = ?')) {
+        return { success: true, data: [{ hesaplama_esasi: 'Ortalama' }] }
+      }
+      return { success: true, data: [] }
+    })
+
+    const singleRes = await clearDossierBidPrices({ dosyaId: 301, teminFirmaId: 100 })
+    expect(singleRes.success).toBe(true)
+    expect(
+      executedSql.some(
+        (q) =>
+          q.sql.includes('DELETE FROM DATA_TeminKalemTeklif') &&
+          q.sql.includes('temin_firma_id = ?') &&
+          q.params[1] === 100
+      )
+    ).toBe(true)
+
+    executedSql.length = 0
+    const allRes = await clearDossierBidPrices({ dosyaId: 301 })
+    expect(allRes.success).toBe(true)
+    expect(allRes.yaklasikMaliyet).toBe(0)
+    expect(
+      executedSql.some(
+        (q) =>
+          q.sql.includes('UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = 0') && q.params[0] === 301
+      )
+    ).toBe(true)
   })
 })

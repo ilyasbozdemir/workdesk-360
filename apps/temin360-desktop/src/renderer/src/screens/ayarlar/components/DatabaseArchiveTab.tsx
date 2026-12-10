@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { formatTRY } from '@renderer/utils/formatters'
 import {
   Download,
   Upload,
@@ -220,15 +221,12 @@ export const DatabaseArchiveTab: React.FC<DatabaseArchiveTabProps> = ({
             <div className="text-base font-bold text-purple-700 dark:text-purple-300 truncate">
               {loadingSummary
                 ? '...'
-                : (
+                : formatTRY(
                     yearSummary?.totalSozlesmeBedeli ||
-                    yearSummary?.totalYaklasikMaliyet ||
-                    0
-                  ).toLocaleString('tr-TR', {
-                    style: 'currency',
-                    currency: 'TRY',
-                    maximumFractionDigits: 0
-                  })}
+                      yearSummary?.totalYaklasikMaliyet ||
+                      0,
+                    { maximumFractionDigits: 0 }
+                  )}
             </div>
             <span className="text-[10px] text-purple-600/70">Yıllık gerçekleşme</span>
           </div>

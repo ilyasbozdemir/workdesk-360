@@ -1,13 +1,11 @@
 import React, { useState } from 'react'
 import { Gavel, Trophy, Users, Plus, CheckCircle2 } from 'lucide-react'
 import { TeklifVerenIstekli } from '../types/devletIhale2886.types'
+import { formatMoney } from '@renderer/utils/formatters'
 
 export function IhaleGunuVeTekliflerTab(): React.JSX.Element {
   const [muhammenBedel, setMuhammenBedel] = useState<number>(0)
   const [istekliler, setIstekliler] = useState<TeklifVerenIstekli[]>([])
-
-  const formatMoney = (n: number): string =>
-    n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   const enYuksekTeklif =
     istekliler.length > 0 ? Math.max(...istekliler.map((i) => i.sonTeklifTutari || 0)) : 0

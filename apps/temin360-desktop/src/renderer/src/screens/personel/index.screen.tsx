@@ -9,6 +9,8 @@ import { PersonelFormView } from './components/PersonelFormView'
 import { PersonelListView } from './components/PersonelListView'
 import { PersonelIzinMerkeziView } from './components/PersonelIzinMerkeziView'
 import { Users, CalendarDays } from 'lucide-react'
+import { VCardSerializer } from '@worksuite-360/export'
+import { personelVCardMapper } from '../../services/export/mappers/TeminExportMappers'
 
 type ScreenState = 'list' | 'view' | 'form'
 
@@ -66,18 +68,8 @@ export default function PersonelScreen({
 
   useEffect(() => {
     if (viewingPersonel) {
-      const vcard = [
-        'BEGIN:VCARD',
-        'VERSION:3.0',
-        `FN:${viewingPersonel.ad_soyad}`,
-        viewingPersonel.unvan ? `TITLE:${viewingPersonel.unvan}` : '',
-        viewingPersonel.birim ? `ORG:${viewingPersonel.birim}` : '',
-        viewingPersonel.telefon ? `TEL;TYPE=CELL:${viewingPersonel.telefon}` : '',
-        viewingPersonel.eposta ? `EMAIL;TYPE=PREF,INTERNET:${viewingPersonel.eposta}` : '',
-        'END:VCARD'
-      ]
-        .filter(Boolean)
-        .join('\n')
+      const serializer = new VCardSerializer()
+      const vcard = serializer.serializeCard(personelVCardMapper.map(viewingPersonel), '3.0')
 
       QRCode.toDataURL(vcard, {
         margin: 2,

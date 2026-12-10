@@ -324,7 +324,7 @@ describe("Komisyon Yönetimi ve Belge İmza Entegrasyonu (Paraf / Koordinasyon /
   });
 
   describe("4. Aynı Evrak Üzerinde Çoklu Islak İmza Alanı ve Unvan / Komisyon Görevi Gösterimi", () => {
-    it("PiyasaFiyatGorevliler bileşeninde birden fazla ıslak imza alanı oluşturur ve her üyenin unvanı ile komisyon görevini gösterir", () => {
+    it("PiyasaFiyatGorevliler bileşeninde birden fazla ıslak imza alanı oluşturur, unvanı gösterir ve komisyon görevini tekrarlamaz", () => {
       const gorevliler = [
         {
           id: "1",
@@ -352,15 +352,15 @@ describe("Komisyon Yönetimi ve Belge İmza Entegrasyonu (Paraf / Koordinasyon /
 
       expect(html).toContain("Ahmet Yılmaz");
       expect(html).toContain("Destek Hizmetleri Müdürü");
-      expect(html).toContain("Komisyon Başkanı");
+      expect(html).not.toContain("Komisyon Başkanı");
 
       expect(html).toContain("Mehmet Demir");
       expect(html).toContain("İnşaat Mühendisi");
-      expect(html).toContain("Fiyat Araştırma Görevlisi");
+      expect(html).not.toContain("Fiyat Araştırma Görevlisi");
 
       expect(html).toContain("Ayşe Kaya");
       expect(html).toContain("Mali Hizmetler Uzmanı");
-      expect(html).toContain("Üye");
+      expect(html).not.toContain(">Üye<");
     });
 
     it("MuayeneKabulTutanagi şablonunda birden fazla komisyon üyesi için ıslak imza bloğu, unvan ve komisyon görevini doğru görüntüler", () => {
