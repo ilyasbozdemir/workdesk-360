@@ -19,6 +19,7 @@ import {
   ValidationReport,
 } from "./types/contracts";
 import { smartMergeDocumentData } from "./mergers/smartMerge";
+import { normalizeDocumentForStorage } from "./adapters/documentNormalizer";
 
 /** Merkezi şablon snapshot şema sürümü */
 export const DEFAULT_TEMPLATE_SNAPSHOT_VERSION = 1;
@@ -534,10 +535,14 @@ export class DocumentEngine {
       throw new Error("Depolama adaptörü tanımlanmamış, belge kaydedilemedi.");
     }
 
+    const normalizedPayload = normalizeDocumentForStorage(
+      (data || {}) as Record<string, unknown>,
+    );
+
     const res = await adapter.saveDocument({
       dosyaId,
       templateKey: canonicalKey,
-      data: data as Record<string, unknown>,
+      data: normalizedPayload,
       sablonVersiyon,
     });
 
