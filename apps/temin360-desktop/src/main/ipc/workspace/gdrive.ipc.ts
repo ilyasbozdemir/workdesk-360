@@ -14,12 +14,17 @@ import { fetchWithRetry, isNetworkOnline, isOfflineError } from '../../utils/net
 import { isBackupManifest, type BackupManifest } from '../../../shared/types/backupManifest'
 import {
   evaluateUploadConflict,
+  shouldAdoptRemoteBackup,
   summarizeRemoteBackups,
   type RemoteBackupFile,
   type RemoteBackupSummary
 } from './gdriveConflict'
 
-export { summarizeRemoteBackups, evaluateUploadConflict } from './gdriveConflict'
+export {
+  summarizeRemoteBackups,
+  evaluateUploadConflict,
+  shouldAdoptRemoteBackup
+} from './gdriveConflict'
 export type { RemoteBackupFile, RemoteBackupSummary } from './gdriveConflict'
 
 /**
@@ -642,6 +647,106 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
     }
   )
 
+  /**
+   * Buluttaki daha yeni yedeği doğrulanmış şekilde indirip aktif çalışma alanını
+   * güncel sürümle değiştirir (#114 "önce bulutu al" modeli).
+   *
+   * Güvenlik zinciri: manifest JSON indirilir (veya manifestteki SHA-256 özeti
+   * kullanılır) → ZIP başlığı → verifyAndRestoreBackupBuffer (SHA-256 + boyut +
+   * ZIP yapısı + SQLite quick_check, `.bak` güvenlik kopyası ve atomik
+   * değiştirme) → workspaceManager.open() ile temp DB'ye alma.
+   * Herhangi bir adım başarısız olursa yerel çalışma alanı korunur ve
+   * { ok: false } dönülür; çağıran taraf çakışma davranışına düşer.
+   */
+  async function adoptRemoteBackup(input: {
+    cleanToken: string
+    remoteFileId: string
+    remoteFileName: string
+    remoteManifestFileId?: string | null
+    remoteSha256?: string | null
+    remoteBackupId?: string | null
+  }): Promise<{ ok: true; fileName: string } | { ok: false; error: string }> {
+    const { cleanToken, remoteFileId, remoteFileName } = input
+    try {
+      // 1. Manifest JSON (varsa) — sha256/boyut doğrulaması buradan beslenir
+      let targetManifest: BackupManifest | null = null
+      if (input.remoteManifestFileId) {
+        const mRes = await fetchWithRetry(
+          `https://www.googleapis.com/drive/v3/files/${input.remoteManifestFileId}?alt=media`,
+          { headers: { Authorization: `Bearer ${cleanToken}` } }
+        )
+        if (mRes.ok) {
+          const rawM = (await mRes.json()) as unknown
+          if (isBackupManifest(rawM)) {
+            targetManifest = rawM
+          } else {
+            console.warn('[Google Drive] Adopt: manifest şema doğrulaması başarısız, özet SHA ile devam ediliyor.')
+          }
+        } else {
+          console.warn(`[Google Drive] Adopt: manifest indirilemedi (HTTP ${mRes.status}), özet SHA ile devam ediliyor.`)
+        }
+      }
+
+      // 2. .temin dosyasını indir
+      const res = await fetchWithRetry(
+        `https://www.googleapis.com/drive/v3/files/${remoteFileId}?alt=media`,
+        { headers: { Authorization: `Bearer ${cleanToken}` } }
+      )
+      if (!res.ok) {
+        return { ok: false, error: `Bulut yedeği indirilemedi (HTTP ${res.status}).` }
+      }
+      const buffer = Buffer.from(await res.arrayBuffer())
+      if (!buffer || buffer.length < 512 || buffer.subarray(0, 2).toString() !== 'PK') {
+        return { ok: false, error: 'İndirilen bulut yedeği geçerli bir TEMİN 360 arşivi değil.' }
+      }
+
+      // 3. Bütünlük doğrulaması + güvenli geri yükleme (aktif dosyayı değiştirir, .bak alır)
+      const restoreResult = verifyAndRestoreBackupBuffer(buffer, {
+        fileName: remoteFileName,
+        targetManifest,
+        expectedSha256: targetManifest?.sha256 ? undefined : input.remoteSha256 || undefined,
+        overwriteActive: true,
+        currentPath: workspaceManager.getCurrentFilePath()
+      })
+
+      // 4. Güncel sürümü temp çalışma DB'sine al
+      closeAllSecondaryWindows()
+      workspaceManager.open(restoreResult.targetPath, true)
+
+      try {
+        const newDb = workspaceManager.getDb()
+        newDb
+          .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastBackupFileId', ?)`)
+          .run(remoteFileId)
+        newDb
+          .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastBackupFileName', ?)`)
+          .run(remoteFileName)
+        const adoptedBackupId = targetManifest?.backupId || input.remoteBackupId
+        if (adoptedBackupId) {
+          newDb
+            .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastBackupId', ?)`)
+            .run(adoptedBackupId)
+        }
+        newDb
+          .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastGdriveSync', ?)`)
+          .run(new Date().toISOString())
+        const activeMeta = workspaceManager.getMeta()
+        if (activeMeta && adoptedBackupId) {
+          activeMeta.last_backup_id = adoptedBackupId
+        }
+        workspaceManager.markSynced('gdrive')
+        workspaceManager.save(true)
+      } catch (dbErr) {
+        console.warn('[Google Drive] Adopt sonrası senkron bilgisi güncellenemedi:', dbErr)
+      }
+
+      return { ok: true, fileName: remoteFileName }
+    } catch (err: any) {
+      console.warn('[Google Drive] Bulut sürümü alma (adopt) başarısız:', err?.message || err)
+      return { ok: false, error: err?.message || String(err) }
+    }
+  }
+
   ipcMain.handle(
     'workspace:backup-gdrive',
     async (_, args?: { token?: string; force?: boolean; allowConflictOverwrite?: boolean }) => {
@@ -655,6 +760,86 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
 
         // Dosyada güncelleme/değişiklik yoksa gereksiz Google Drive yüklemesi yapma
         if (!args?.force && !hadUnsavedChanges && !workspaceManager.hasChanges('gdrive')) {
+          // "Önce bulutu al" (#114): yerel temp DB'de değişiklik yoksa ve bulutta
+          // daha yeni sürüm varsa, yükleme yerine buluttaki sürüm doğrulanarak
+          // temp çalışma DB'sine alınır. Eski/bekleyen cihaz yeni veriyi ezemez,
+          // kendini güncel sürümle yeniler. Kontrol edilemezse mevcut skip
+          // davranışı korunur (yükleme yapılmadığı için ezme riski yoktur).
+          try {
+            const adoptDb = workspaceManager.getDb()
+            let adoptToken = args?.token
+            if (!adoptToken) {
+              try {
+                const row = adoptDb
+                  .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
+                  .get() as { value?: string }
+                adoptToken = row?.value
+              } catch {
+                // Ayar tablosu yoksa fallback refresh denenir
+              }
+            }
+            if (!adoptToken) {
+              adoptToken = (await tryRefreshToken(adoptDb)) || undefined
+            }
+            if (adoptToken) {
+              const cleanAdoptToken = String(adoptToken)
+                .trim()
+                .replace(/^["']|["']$/g, '')
+                .replace(/^Bearer\s+/i, '')
+                .replace(/[\r\n\s]+/g, '')
+              const adoptFolderId = await getOrCreateAppFolder(cleanAdoptToken)
+              const adoptMeta = workspaceManager.getMeta()
+              const adoptProjectId = adoptMeta?.project_id || ''
+              const adoptRevision = adoptMeta?.data_revision || 1
+              const remote = adoptProjectId
+                ? await fetchRemoteBackupSummary(cleanAdoptToken, adoptFolderId, adoptProjectId)
+                : null
+              const evaluation = evaluateUploadConflict({
+                remote,
+                localRevision: adoptRevision,
+                localLastBackupId: adoptMeta?.last_backup_id || null,
+                localDeviceId: getAnonymousDeviceId()
+              })
+              if (
+                shouldAdoptRemoteBackup({
+                  evaluation,
+                  force: args?.force,
+                  allowConflictOverwrite: args?.allowConflictOverwrite,
+                  hasUnsavedChanges: false
+                })
+              ) {
+                const adopted = await adoptRemoteBackup({
+                  cleanToken: cleanAdoptToken,
+                  remoteFileId: evaluation.remoteFileId as string,
+                  remoteFileName: evaluation.remoteFileName as string,
+                  remoteManifestFileId: evaluation.remoteManifestFileId,
+                  remoteSha256: evaluation.remoteSha256,
+                  remoteBackupId: evaluation.remoteBackupId
+                })
+                if (adopted.ok) {
+                  const adoptMsg =
+                    'Bulutta daha yeni bir sürüm bulundu; çalışma alanı doğrulanan bulut sürümüyle güncellendi. Bu cihazdan yükleme yapılmadı.'
+                  broadcastGdriveStatus({
+                    status: 'synced',
+                    message: adoptMsg,
+                    fileId: evaluation.remoteFileId as string,
+                    fileName: adopted.fileName
+                  })
+                  return {
+                    success: true,
+                    adopted: true,
+                    skipped: true,
+                    fileId: evaluation.remoteFileId,
+                    backupFileName: adopted.fileName,
+                    message: adoptMsg
+                  }
+                }
+                console.warn('[Google Drive] Otomatik sürüm alma başarısız, yükleme atlandı:', adopted.error)
+              }
+            }
+          } catch (adoptErr) {
+            console.warn('[Google Drive] Bulut sürüm kontrolü yapılamadı, yükleme atlanıyor:', adoptErr)
+          }
           console.log('[Google Drive] Dosyada değişiklik bulunmadığı için yükleme atlandı.')
           broadcastGdriveStatus({
             status: 'skipped',
@@ -772,6 +957,45 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
               localDeviceId: anonymousDeviceId
             })
             if (evaluation.conflict) {
+              // Yerel temp DB'de değişiklik yoksa buluttaki yeni sürüm doğrulanarak
+              // alınır (yükleme yapılmaz); yerel değişiklik varsa aşağıda çakışma
+              // olarak durdurulur, kullanıcının işi sessizce ezilmez.
+              if (
+                shouldAdoptRemoteBackup({
+                  evaluation,
+                  force: args?.force,
+                  allowConflictOverwrite: args?.allowConflictOverwrite,
+                  hasUnsavedChanges: hadUnsavedChanges
+                })
+              ) {
+                const adopted = await adoptRemoteBackup({
+                  cleanToken,
+                  remoteFileId: evaluation.remoteFileId as string,
+                  remoteFileName: evaluation.remoteFileName as string,
+                  remoteManifestFileId: evaluation.remoteManifestFileId,
+                  remoteSha256: evaluation.remoteSha256,
+                  remoteBackupId: evaluation.remoteBackupId
+                })
+                if (adopted.ok) {
+                  const adoptMsg =
+                    'Bulutta daha yeni bir sürüm bulundu; çalışma alanı doğrulanan bulut sürümüyle güncellendi. Bu cihazdan yükleme yapılmadı.'
+                  broadcastGdriveStatus({
+                    status: 'synced',
+                    message: adoptMsg,
+                    fileId: evaluation.remoteFileId as string,
+                    fileName: adopted.fileName
+                  })
+                  return {
+                    success: true,
+                    adopted: true,
+                    skipped: true,
+                    fileId: evaluation.remoteFileId,
+                    backupFileName: adopted.fileName,
+                    message: adoptMsg
+                  }
+                }
+                console.warn('[Google Drive] Otomatik sürüm alma başarısız, çakışma olarak durduruluyor:', adopted.error)
+              }
               const deviceHint = evaluation.suggestNetworkShare
                 ? ' Aynı ağda birden çok kişi/cihaz çalışıyorsa çakışma yaşamamak için "Ağ Paylaşımı" modülüne bağlanın; bağımsız Drive yedeklemesiyle çalışmayın.'
                 : ''

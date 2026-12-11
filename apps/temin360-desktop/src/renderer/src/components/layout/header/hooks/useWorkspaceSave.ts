@@ -33,9 +33,11 @@ export function useWorkspaceSave(): UseWorkspaceSaveReturn {
           }
           window.dispatchEvent(new CustomEvent('workspace-saved'))
           setSaveFeedback(
-            gdriveRes?.skipped
-              ? '✓ Kaydedildi (Drive yedeği güncel)'
-              : "✓ Kaydedildi ve Drive'a yedeklendi"
+            gdriveRes?.adopted
+              ? '✓ Kaydedildi (buluttan güncel sürüm alındı)'
+              : gdriveRes?.skipped
+                ? '✓ Kaydedildi (Drive yedeği güncel)'
+                : "✓ Kaydedildi ve Drive'a yedeklendi"
           )
         } else if (gdriveRes?.conflict) {
           setSaveFeedback(

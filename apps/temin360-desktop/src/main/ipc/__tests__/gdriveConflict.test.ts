@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   evaluateUploadConflict,
+  shouldAdoptRemoteBackup,
   summarizeRemoteBackups,
   type RemoteBackupFile,
   type RemoteBackupSummary
@@ -13,6 +14,7 @@ function manifestFile(
   overrides: Partial<RemoteBackupFile> & { appProperties: Record<string, string> }
 ): RemoteBackupFile {
   return {
+    id: overrides.id,
     name: overrides.name ?? 'Proje_2026-12-01_10-00.json',
     createdTime: overrides.createdTime ?? '2026-12-01T10:00:00.000Z',
     modifiedTime: overrides.modifiedTime,
@@ -27,6 +29,10 @@ function summary(overrides: Partial<RemoteBackupSummary>): RemoteBackupSummary {
     latestDeviceId: 'device-cloud',
     latestDeviceName: 'Ofis PC',
     latestCreatedAt: '2026-12-01T10:00:00.000Z',
+    latestFileId: 'temin-file-1',
+    latestManifestFileId: 'manifest-file-1',
+    latestFileName: 'Proje_2026-12-01_10-00.temin',
+    latestSha256: 'abc123',
     deviceIds: ['device-cloud'],
     deviceLabels: ['Ofis PC'],
     deviceCount: 1,
@@ -63,6 +69,25 @@ describe('summarizeRemoteBackups', () => {
     const res = summarizeRemoteBackups(files, PROJECT_ID)
     expect(res.latestDataRevision).toBe(0)
     expect(res.latestBackupId).toBeNull()
+  })
+
+  it('en güncel manifestin dosya kimliklerini ve SHA bilgisini özetler', () => {
+    const files = [
+      manifestFile({
+        id: 'manifest-9',
+        appProperties: {
+          dataRevision: '5',
+          backupId: 'b5',
+          deviceId: 'd2',
+          sha256: 'deadbeef'
+        }
+      })
+    ]
+    const res = summarizeRemoteBackups(files, PROJECT_ID)
+    expect(res.latestFileId).toBe('temin-file-1')
+    expect(res.latestManifestFileId).toBe('manifest-9')
+    expect(res.latestFileName).toBe('Proje_2026-12-01_10-00.temin')
+    expect(res.latestSha256).toBe('deadbeef')
   })
 
   it('boş listede sıfır revizyon ve tek cihaz bilgisi döner', () => {
@@ -166,5 +191,79 @@ describe('evaluateUploadConflict (#114)', () => {
     expect(res.conflict).toBe(true)
     expect(res.uncertain).toBe(true)
     expect(res.reason).toBe('REMOTE_UNCERTAIN')
+  })
+})
+
+describe('shouldAdoptRemoteBackup (temp DB yerine bulutu al)', () => {
+  const newer = () =>
+    evaluateUploadConflict({
+      remote: summary({ latestDataRevision: 7 }),
+      localRevision: 5,
+      localLastBackupId: 'backup-local',
+      localDeviceId: 'device-local'
+    })
+
+  it('bulut yeni + yerel değişiklik yok + otomatik akış ise adopt eder', () => {
+    expect(
+      shouldAdoptRemoteBackup({ evaluation: newer(), hasUnsavedChanges: false })
+    ).toBe(true)
+  })
+
+  it('yerel temp değişiklik varsa adopt etmez (kullanıcı işi korunur)', () => {
+    expect(
+      shouldAdoptRemoteBackup({ evaluation: newer(), hasUnsavedChanges: true })
+    ).toBe(false)
+  })
+
+  it('elle zorunlu yüklemede (force) adopt etmez, onay akışı korunur', () => {
+    expect(
+      shouldAdoptRemoteBackup({ evaluation: newer(), force: true, hasUnsavedChanges: false })
+    ).toBe(false)
+  })
+
+  it('allowConflictOverwrite ile adopt etmez', () => {
+    expect(
+      shouldAdoptRemoteBackup({
+        evaluation: newer(),
+        allowConflictOverwrite: true,
+        hasUnsavedChanges: false
+      })
+    ).toBe(false)
+  })
+
+  it('eşzamanlı revizyonda adopt etmez (kullanıcı kararı gerekir)', () => {
+    const concurrent = evaluateUploadConflict({
+      remote: summary({ latestDataRevision: 5 }),
+      localRevision: 5,
+      localLastBackupId: 'backup-local',
+      localDeviceId: 'device-local'
+    })
+    expect(
+      shouldAdoptRemoteBackup({ evaluation: concurrent, hasUnsavedChanges: false })
+    ).toBe(false)
+  })
+
+  it('belirsizlikte (REMOTE_UNCERTAIN) adopt etmez', () => {
+    const uncertain = evaluateUploadConflict({
+      remote: null,
+      localRevision: 5,
+      localLastBackupId: 'backup-local',
+      localDeviceId: 'device-local'
+    })
+    expect(
+      shouldAdoptRemoteBackup({ evaluation: uncertain, hasUnsavedChanges: false })
+    ).toBe(false)
+  })
+
+  it('indirilecek dosya kimliği yoksa adopt etmez', () => {
+    const noFile = evaluateUploadConflict({
+      remote: summary({ latestDataRevision: 7, latestFileId: null, latestFileName: null }),
+      localRevision: 5,
+      localLastBackupId: 'backup-local',
+      localDeviceId: 'device-local'
+    })
+    expect(
+      shouldAdoptRemoteBackup({ evaluation: noFile, hasUnsavedChanges: false })
+    ).toBe(false)
   })
 })

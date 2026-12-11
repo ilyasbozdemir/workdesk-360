@@ -2,6 +2,7 @@
 // Bu modül Electron/IO bağımlılığı içermez; hem main süreç hem testler kullanır.
 
 export interface RemoteBackupFile {
+  id?: string
   name?: string
   createdTime?: string
   modifiedTime?: string
@@ -14,6 +15,13 @@ export interface RemoteBackupSummary {
   latestDeviceId: string | null
   latestDeviceName: string | null
   latestCreatedAt: string | null
+  /** En güncel manifestin hedeflediği .temin Drive dosya kimliği */
+  latestFileId: string | null
+  /** En güncel manifestin Drive dosya kimliği (JSON) */
+  latestManifestFileId: string | null
+  /** En güncel .temin dosya adı (manifest adından türetilir) */
+  latestFileName: string | null
+  latestSha256: string | null
   deviceIds: string[]
   deviceLabels: string[]
   deviceCount: number
@@ -72,6 +80,10 @@ export function summarizeRemoteBackups(
     latestDeviceName:
       latest?.appProperties?.deviceLabel || latest?.appProperties?.deviceName || null,
     latestCreatedAt: latest?.createdTime || latest?.modifiedTime || null,
+    latestFileId: latest?.appProperties?.targetFileId || null,
+    latestManifestFileId: latest?.id || null,
+    latestFileName: latest?.name ? latest.name.replace(/\.json$/i, '.temin') : null,
+    latestSha256: latest?.appProperties?.sha256 || null,
     deviceIds,
     deviceLabels,
     deviceCount: deviceIds.length
@@ -89,6 +101,11 @@ export interface UploadConflictEvaluation {
   remoteDeviceCount: number
   remoteDevices: string[]
   suggestNetworkShare: boolean
+  /** Buluttaki en güncel .temin dosyasının Drive kimliği (adopt için) */
+  remoteFileId: string | null
+  remoteManifestFileId: string | null
+  remoteFileName: string | null
+  remoteSha256: string | null
 }
 
 const NO_CONFLICT: UploadConflictEvaluation = {
@@ -99,7 +116,11 @@ const NO_CONFLICT: UploadConflictEvaluation = {
   remoteBackupId: null,
   remoteDeviceCount: 0,
   remoteDevices: [],
-  suggestNetworkShare: false
+  suggestNetworkShare: false,
+  remoteFileId: null,
+  remoteManifestFileId: null,
+  remoteFileName: null,
+  remoteSha256: null
 }
 
 /**
@@ -144,7 +165,11 @@ export function evaluateUploadConflict(input: {
       remoteBackupId: remote.latestBackupId,
       remoteDeviceCount: remote.deviceCount,
       remoteDevices: remote.deviceLabels,
-      suggestNetworkShare: remote.deviceCount > 1
+      suggestNetworkShare: remote.deviceCount > 1,
+      remoteFileId: remote.latestFileId,
+      remoteManifestFileId: remote.latestManifestFileId,
+      remoteFileName: remote.latestFileName,
+      remoteSha256: remote.latestSha256
     }
   }
 
@@ -166,9 +191,45 @@ export function evaluateUploadConflict(input: {
       remoteBackupId: remote.latestBackupId,
       remoteDeviceCount: remote.deviceCount,
       remoteDevices: remote.deviceLabels,
-      suggestNetworkShare: true
+      suggestNetworkShare: true,
+      remoteFileId: remote.latestFileId,
+      remoteManifestFileId: remote.latestManifestFileId,
+      remoteFileName: remote.latestFileName,
+      remoteSha256: remote.latestSha256
     }
   }
 
-  return { ...NO_CONFLICT, remoteRevision: remote.latestDataRevision }
+  return {
+    ...NO_CONFLICT,
+    remoteRevision: remote.latestDataRevision,
+    remoteFileId: remote.latestFileId,
+    remoteManifestFileId: remote.latestManifestFileId,
+    remoteFileName: remote.latestFileName,
+    remoteSha256: remote.latestSha256
+  }
+}
+
+/**
+ * Temp çalışma DB'si yerine buluttaki yeni sürümün otomatik alınması (issue #114
+ * "önce bulutu al, sonra yükle" modeli) için güvenli koşul:
+ *
+ * - Bulut yerelden KESİN yeni olmalı (REMOTE_NEWER). Eşzamanlı revizyon/belirsizlikte
+ *   ASLA otomatik alınmaz; kullanıcı kararı gerekir.
+ * - Yerel temp DB'de kaydedilmemiş kullanıcı değişikliği OLMAMALI
+ *   (hasUnsavedChanges === false). Boşta bekleyen eski cihaz, yeni sürümü alıp
+ *   temp'ini onunla yeniler; üzerine yazma olmaz.
+ * - Yalnızca otomatik akışta (force/allowConflictOverwrite yokken). Elle zorunlu
+ *   yükleme mevcut onay akışını korur.
+ */
+export function shouldAdoptRemoteBackup(input: {
+  evaluation: UploadConflictEvaluation
+  force?: boolean
+  allowConflictOverwrite?: boolean
+  hasUnsavedChanges: boolean
+}): boolean {
+  const { evaluation, force, allowConflictOverwrite, hasUnsavedChanges } = input
+  if (!evaluation.conflict || evaluation.reason !== 'REMOTE_NEWER') return false
+  if (force || allowConflictOverwrite) return false
+  if (hasUnsavedChanges) return false
+  return Boolean(evaluation.remoteFileId && evaluation.remoteFileName)
 }

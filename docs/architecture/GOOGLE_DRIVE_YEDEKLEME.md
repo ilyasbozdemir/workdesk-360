@@ -20,11 +20,32 @@ Yüklemeden önce buluttaki en güncel manifest (`projectId`, `dataRevision`,
 
 | Durum | Davranış |
 | --- | --- |
+| Bulut revizyonu yerel revizyondan yeni + yerel değişiklik yok | Yükleme yapılmaz; bulut sürümü doğrulanarak temp DB'ye alınır (adopt). |
 | Bulut revizyonu yerel revizyondan yeni | Otomatik yükleme durdurulur; kullanıcıya hangi cihazda yeni sürüm olduğu bildirilir. |
 | Aynı revizyonda farklı cihazdan bağımsız değişiklik | Eşzamanlı değişiklik çakışması olarak durdurulur; "son yazan kazanır" uygulanmaz. Ağ Paylaşımı önerilir. |
 | Bulut durumu doğrulanamıyor (ağ/API hatası) | Fail-closed: yükleme durdurulur, yerel ve bulut verisi korunur. |
 | Değişiklik yok | Otomatik yedekleme gönderilmez. |
 | Elle zorunlu yükleme | Çakışma varsa açık kullanıcı onayı istenir; onay olmadan başka sürüm ezilmez. |
+
+## Temp çalışma DB'si modeli ("önce bulutu al, sonra yükle")
+
+Dosya açıldığında `.temin` içeriği doğrudan düzenlenmez: `DtmWorkspace`,
+dosyayı temp dizinine (`dtm_temp/database.sqlite`) kopyalar ve tüm
+düzenlemeler bu temp DB üzerinde yapılır. `save()` yalnızca en sonda temp
+içeriğini asıl dosyaya atomik geri yazar.
+
+Otomatik yedekleme/senkron anında sıra şudur:
+
+1. Temp DB'de son senkronizasyondan bu yana kullanıcı değişikliği yoksa
+   önce buluttaki en güncel sürüm kontrol edilir.
+2. Bulutta yerelden yeni sürüm varsa yükleme YAPILMAZ; bulut sürümü
+   doğrulanarak (manifest SHA-256 + boyut + SQLite bütünlük kontrolü,
+   `.bak` güvenlik kopyası ile) indirilir ve temp çalışma DB'si bu
+   sürümle yenilenir. Boşta bekleyen eski cihaz kendini güncel sürüme
+   çeker, yeni veriyi ezemez.
+3. Temp DB'de yerel değişiklik varsa sürüm alma yapılmaz; yükleme
+   çakışma olarak durdurulur ve kullanıcı bilgilendirilir. Kullanıcının
+   yerel işi sessizce ezilmez ya da atılmaz.
 
 ## Bütünlük
 
