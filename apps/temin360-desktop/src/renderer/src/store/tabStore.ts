@@ -90,12 +90,11 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.OLCU_BIRIMLERI)) return 'Ölçü Birimleri'
   if (path.startsWith(APP_ROUTES.PROFIL)) return 'Kullanıcı Profili'
   if (path.startsWith(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)) return STEP_LABELS.STEP_1_NUMBERED
-  if (path.startsWith(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI))
-    return `2. Teklifler & ${STEP_LABELS.STEP_2}`
-  if (path.startsWith(APP_ROUTES.SIPARIS_VE_SOZLESME)) return '3. Sipariş & Sözleşme'
-  if (path.startsWith(APP_ROUTES.KABUL_VE_ODEME)) return '4. Muayene & Kabul & Ödeme İşlemleri'
+  if (path.startsWith(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI)) return STEP_LABELS.STEP_2_NUMBERED
+  if (path.startsWith(APP_ROUTES.SIPARIS_VE_SOZLESME)) return STEP_LABELS.STEP_3_NUMBERED
+  if (path.startsWith(APP_ROUTES.KABUL_VE_ODEME)) return STEP_LABELS.STEP_4_NUMBERED
   if (path.startsWith(APP_ROUTES.KLASOR_VE_KAPAKLAR)) return '5. Klasör & Kapaklar'
-  if (path.startsWith('/dosya/malzemeler/liste')) return 'İhtiyaç Listesi'
+  if (path.startsWith('/dosya/malzemeler/liste')) return STEP_LABELS.STEP_1
   if (path.startsWith('/dosya/malzemeler/son-alim')) return 'Son Alım Fiyat Cetveli'
   if (path.startsWith('/dosya/luzum/talep-formu')) return 'İhtiyaç Talep Formu'
   if (path.startsWith('/dosya/luzum/belge')) return 'Lüzum Müzekkeresi'

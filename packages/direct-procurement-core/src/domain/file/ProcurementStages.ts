@@ -38,8 +38,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
   {
     id: 1,
     key: "1-ihtiyac-tespiti-ve-baslangic",
-    name: "1. Aşama: Hazırlık & İhtiyaç Tespiti",
-    shortName: "1. Hazırlık",
+    name: "1. Aşama: İhtiyaç Listesi & Maliyet & Onay",
+    shortName: "1. İhtiyaç Listesi & Maliyet & Onay",
     color: "blue",
     badgeBg:
       "bg-blue-100 dark:bg-blue-950/60 border-blue-300 dark:border-blue-800",
@@ -78,8 +78,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
   {
     id: 2,
     key: "2-piyasa-fiyat-arastirmasi",
-    name: "2. Aşama: Teklifler & Piyasa Fiyat Araştırması",
-    shortName: "2. Araştırma",
+    name: "2. Aşama: Piyasa Fiyat Araştırması",
+    shortName: "2. Piyasa Fiyat Araştırması",
     color: "indigo",
     badgeBg:
       "bg-indigo-100 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-800",
@@ -113,8 +113,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
   {
     id: 3,
     key: "3-siparis-ve-sozlesme",
-    name: "3. Aşama: Sipariş & Sözleşme",
-    shortName: "3. Sipariş",
+    name: "3. Aşama: Yüklenici & Sipariş İşlemleri",
+    shortName: "3. Yüklenici & Sipariş İşlemleri",
     color: "purple",
     badgeBg:
       "bg-purple-100 dark:bg-purple-950/60 border-purple-300 dark:border-purple-800",
@@ -141,7 +141,7 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
     id: 4,
     key: "4-kabul-ve-odeme-islemleri",
     name: "4. Aşama: Muayene & Kabul & Ödeme",
-    shortName: "4. Kabul & Ödeme",
+    shortName: "4. Muayene & Kabul & Ödeme",
     color: "teal",
     badgeBg:
       "bg-teal-100 dark:bg-teal-950/60 border-teal-300 dark:border-teal-800",
@@ -180,7 +180,7 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
     id: 5,
     key: "5-klasor-ve-kapaklar",
     name: "5. Aşama: Klasör & Kapaklar",
-    shortName: "5. Kapaklar",
+    shortName: "5. Klasör & Kapaklar",
     color: "amber",
     badgeBg:
       "bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800",

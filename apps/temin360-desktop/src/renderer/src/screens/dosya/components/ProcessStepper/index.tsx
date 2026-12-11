@@ -123,7 +123,7 @@ export function ProcessStepper({ currentRoute }: ProcessStepperProps): React.JSX
                     step.id
                   )}
                 </div>
-                <span className="hidden lg:inline">{step.shortLabel}</span>
+                <span className="hidden lg:inline truncate max-w-44">{step.shortLabel}</span>
               </button>
 
               {/* Bağlantı Çizgisi */}
