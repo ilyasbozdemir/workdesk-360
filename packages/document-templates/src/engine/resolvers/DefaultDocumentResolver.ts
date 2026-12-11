@@ -6,6 +6,7 @@ import {
 import { TemplateResolver } from "../../resolver/TemplateResolver";
 import { getTemplateMapping } from "../../registry";
 import { isMuayeneOrKabulTemplate } from "../../services/commissionResolver";
+import { defineNonEnumerableAliases } from "../../services/nonEnumerableAliases";
 
 export type ProcessMappingProvider = (processPath: string) => any;
 
@@ -168,7 +169,7 @@ export class DefaultDocumentResolver
       ? (Array.isArray(baseData.muayeneKomisyonu) ? baseData.muayeneKomisyonu : undefined)
       : (Array.isArray(baseData.fiyatKomisyonu) ? baseData.fiyatKomisyonu : undefined);
 
-    return {
+    const resolvedResult = {
       ...baseData,
       ...(activeCommissionList && activeCommissionList.length > 0
         ? {
@@ -261,8 +262,18 @@ export class DefaultDocumentResolver
         (baseData.aciklama as string) ||
         effectiveKonu,
       ihtiyacKalemleri: items,
-      kalemler: items,
-      items: items,
     };
+
+    // baseData'dan gelen mükerrer liste anahtarlarını temizle; aliaslar
+    // kanonik listeye bağlanır.
+    delete (resolvedResult as Record<string, unknown>).kalemler
+    delete (resolvedResult as Record<string, unknown>).items
+
+    // Aynı kalem listesi tek kanonik anahtarda tutulur; eski `kalemler` /
+    // `items` erişimleri non-enumerable alias olarak çalışmaya devam eder.
+    return defineNonEnumerableAliases(resolvedResult as Record<string, unknown>, {
+      kalemler: 'ihtiyacKalemleri',
+      items: 'ihtiyacKalemleri'
+    }) as typeof resolvedResult;
   }
 }
