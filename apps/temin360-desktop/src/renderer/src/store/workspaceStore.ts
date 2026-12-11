@@ -42,6 +42,8 @@ interface WorkspaceState {
   activeTeminNo: string | null
   /** Aktif dosyanın bütçe/dosya yılı */
   activeDosyaYili: number | null
+  /** Aktif dosyanın yaklaşık maliyeti (üst çubukta gösterilir) */
+  activeYaklasikMaliyet: number | null
   isCreatingDosya: boolean
   activeMeta: WorkspaceMeta | null
   activeStarredDocs: string[]
@@ -99,6 +101,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     : null,
   activeTeminNo: null,
   activeDosyaYili: null,
+  activeYaklasikMaliyet: null,
   isCreatingDosya: false,
   activeMeta: null,
   activeStarredDocs: [],
@@ -181,6 +184,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         activeDosyaId: id,
         activeTeminNo: null,
         activeDosyaYili: null,
+        activeYaklasikMaliyet: null,
         ...(isChanged ? { activeStarredDocs: [] } : {})
       })
 
@@ -208,8 +212,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       }
 
       window.electron.ipcRenderer
-        .invoke('db:query', 'SELECT starred_docs, evrak_sayisi, temin_no, butce_yili FROM DATA_TeminDosyasi WHERE id = ?', [id])
-        .then(async (res: { success: boolean; data?: Array<{ starred_docs?: string; evrak_sayisi?: string; temin_no?: string; butce_yili?: number }> }) => {
+        .invoke('db:query', 'SELECT starred_docs, evrak_sayisi, temin_no, butce_yili, yaklasik_maliyet FROM DATA_TeminDosyasi WHERE id = ?', [id])
+        .then(async (res: { success: boolean; data?: Array<{ starred_docs?: string; evrak_sayisi?: string; temin_no?: string; butce_yili?: number; yaklasik_maliyet?: number }> }) => {
           // Kullanıcı bu sırada başka dosyaya geçtiyse eski sorgu sonucunu yoksay
           if (get().activeDosyaId !== id) return
 
@@ -218,7 +222,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
             set({
               activeTeminNo: row.temin_no ? String(row.temin_no).trim() : null,
               activeDosyaYili:
-                typeof row.butce_yili === 'number' && row.butce_yili > 0 ? row.butce_yili : null
+                typeof row.butce_yili === 'number' && row.butce_yili > 0 ? row.butce_yili : null,
+              activeYaklasikMaliyet:
+                typeof row.yaklasik_maliyet === 'number' ? row.yaklasik_maliyet : null
             })
             try {
               const docs = row.starred_docs ? JSON.parse(row.starred_docs) : []
@@ -291,7 +297,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     } else {
       sessionStorage.removeItem('workspace_dosya_id')
       localStorage.removeItem('active_dosya_id')
-      set({ activeDosyaId: null, activeTeminNo: null, activeDosyaYili: null, activeStarredDocs: [] })
+      set({ activeDosyaId: null, activeTeminNo: null, activeDosyaYili: null, activeYaklasikMaliyet: null, activeStarredDocs: [] })
       useGlobalDocumentPreviewStore.getState().syncActiveDosya(null)
       if (isChanged && typeof window !== 'undefined') {
         window.dispatchEvent(
@@ -308,19 +314,21 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     try {
       const res = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT temin_no, butce_yili FROM DATA_TeminDosyasi WHERE id = ?',
+        'SELECT temin_no, butce_yili, yaklasik_maliyet FROM DATA_TeminDosyasi WHERE id = ?',
         [id]
       )
       // Kullanıcı bu sırada başka dosyaya geçtiyse eski sonucu yoksay
       if (get().activeDosyaId !== id) return
       const row = res?.data?.[0] as
-        | { temin_no?: string; butce_yili?: number }
+        | { temin_no?: string; butce_yili?: number; yaklasik_maliyet?: number }
         | undefined
       if (!row) return
       set({
         activeTeminNo: row.temin_no ? String(row.temin_no).trim() : null,
         activeDosyaYili:
-          typeof row.butce_yili === 'number' && row.butce_yili > 0 ? row.butce_yili : null
+          typeof row.butce_yili === 'number' && row.butce_yili > 0 ? row.butce_yili : null,
+        activeYaklasikMaliyet:
+          typeof row.yaklasik_maliyet === 'number' ? row.yaklasik_maliyet : null
       })
     } catch (err) {
       console.warn('[workspaceStore] loadActiveDosyaIdentity failed:', err)
@@ -428,7 +436,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           tamperReason: undefined,
           activeDosyaId: null,
           activeTeminNo: null,
-          activeDosyaYili: null
+          activeDosyaYili: null,
+          activeYaklasikMaliyet: null
         })
 
         // Add to recent files
@@ -473,7 +482,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       tamperReason: undefined,
       activeDosyaId: null,
       activeTeminNo: null,
-      activeDosyaYili: null
+      activeDosyaYili: null,
+      activeYaklasikMaliyet: null
     })
   },
   loadActiveMeta: async () => {

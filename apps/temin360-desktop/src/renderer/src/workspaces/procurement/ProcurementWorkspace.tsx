@@ -7,6 +7,7 @@ import { routeComponents } from "@renderer/components/layout/routeComponents";
 import { normalizePath, useTabStore } from "@renderer/store/tabStore";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
 import { formatActiveDosyaLabel } from "@renderer/utils/formatDosyaNo";
+import { formatTRY } from "@renderer/utils/formatters";
 import { KurulumModal } from "@renderer/screens/kurulum/KurulumModal";
 import { useWorkspaceSetupCheck } from "@renderer/screens/kurulum/useWorkspaceSetupCheck";
 
@@ -17,7 +18,7 @@ interface ProcurementWorkspaceProps {
 export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   { expiredPaths },
 ) => {
-  const { activeDosyaId, fileName, activeTeminNo, activeDosyaYili } = useWorkspaceStore();
+  const { activeDosyaId, fileName, activeTeminNo, activeDosyaYili, activeYaklasikMaliyet } = useWorkspaceStore();
   const loadActiveDosyaIdentity = useWorkspaceStore((s) => s.loadActiveDosyaIdentity);
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
@@ -63,6 +64,11 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
       }),
     [activeTeminNo, activeDosyaYili, activeDosyaId]
   );
+
+  const activeDosyaMaliyetLabel = useMemo(() => {
+    if (typeof activeYaklasikMaliyet !== "number") return null;
+    return formatTRY(activeYaklasikMaliyet, { maximumFractionDigits: 0 });
+  }, [activeYaklasikMaliyet]);
 
   // Aktif sekmenin başlığı
   const currentTabLabel = useMemo(() => {
@@ -174,6 +180,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
               onClick={() => addTab(APP_ROUTES.DOSYALAR)}
               className="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
               title={modeLabel}
+              data-testid="procurement-mode-badge"
             >
               {modeLabel}
             </button>
@@ -218,6 +225,11 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
                 <span className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
                   Aktif Dosya: {activeDosyaLabel}
+                  {activeDosyaMaliyetLabel && (
+                    <span className="ml-0.5 pl-1.5 border-l border-blue-300/60 dark:border-blue-700/60 font-mono normal-case tracking-normal text-[10px] text-blue-700/90 dark:text-blue-300/90">
+                      {activeDosyaMaliyetLabel}
+                    </span>
+                  )}
                 </span>
               )
               : (

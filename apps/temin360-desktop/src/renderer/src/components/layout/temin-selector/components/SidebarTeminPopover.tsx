@@ -1,14 +1,12 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Edit, Eye, FileText, Gavel, TrendingUp, X } from 'lucide-react'
+import { Edit, Eye, FileText, Gavel, X } from 'lucide-react'
 import { cn } from '../../../../utils/cn'
 import { formatDosyaNo } from '../../../../utils/formatDosyaNo'
-import { formatMoney } from '@renderer/utils/formatters'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { TUR_COLOR, TUR_LABEL } from '../teminSelector.constants'
 import {
-  formatCompactRailCost,
   getDosya2886SelectorDisplayMeta,
   getDosyaSelectorDisplayMeta,
   getMevzuatBadgeInfo
@@ -117,16 +115,10 @@ export function SidebarTeminPopover(): React.JSX.Element {
   const activeDisplayMeta = is2886
     ? getDosya2886SelectorDisplayMeta(active2886Dosya)
     : getDosyaSelectorDisplayMeta(selectedDosya)
-  const activeCostCompact = is2886
-    ? formatCompactRailCost(
-        active2886Dosya?.muhammenBedel?.takdirEdilenMuhammenBedel ||
-          active2886Dosya?.muhammenBedel?.hesaplananBedel
-      )
-    : formatCompactRailCost(selectedDosya?.yaklasik_maliyet)
   const railPrimaryText = activeDisplayMeta.compactNo || activeDisplayMeta.yil
 
   const triggerTitle = selectedDosya
-    ? `Aktif Dosya: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${selectedDosya.konu}${selectedDosya.yaklasik_maliyet ? ` · Yaklaşık Maliyet: ${formatMoney(selectedDosya.yaklasik_maliyet)} ₺` : ''} (Değiştirmek için tıklayın veya üzerine gelin)`
+    ? `Aktif Dosya: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${selectedDosya.konu} (Değiştirmek için tıklayın veya üzerine gelin)`
     : is2886 && active2886Dosya
       ? `Aktif 2886 Dosyası: ${activeDisplayMeta.fullLabel ? `${activeDisplayMeta.fullLabel} — ` : ''}${active2886Dosya.ihaleAdi} (Değiştirmek için tıklayın veya üzerine gelin)`
       : 'Doğrudan Temin Dosyası Seçin (KİK Md. 22)'
@@ -155,7 +147,7 @@ export function SidebarTeminPopover(): React.JSX.Element {
         }}
         className={cn(
           'shrink-0 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all duration-200 border cursor-pointer relative overflow-hidden',
-          hasActiveFile && (railPrimaryText || activeCostCompact)
+          hasActiveFile && railPrimaryText
             ? 'w-full max-w-[48px] 2xl:max-w-[54px] px-1 py-1.5'
             : 'w-8 h-8 2xl:w-9 2xl:h-9',
           isOpen
@@ -170,21 +162,14 @@ export function SidebarTeminPopover(): React.JSX.Element {
         ) : (
           <FileText className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0" />
         )}
-        {hasActiveFile && (railPrimaryText || activeCostCompact) && (
+        {hasActiveFile && railPrimaryText && (
           <span
             data-testid="rail-temin-meta"
             className="w-full flex flex-col items-center leading-none min-w-0"
           >
-            {railPrimaryText && (
-              <span className="text-[9px] font-mono font-extrabold leading-tight truncate max-w-full">
-                {railPrimaryText}
-              </span>
-            )}
-            {activeCostCompact && (
-              <span className="text-[8px] font-mono font-semibold opacity-85 leading-tight truncate max-w-full">
-                {activeCostCompact}
-              </span>
-            )}
+            <span className="text-[9px] font-mono font-extrabold leading-tight truncate max-w-full">
+              {railPrimaryText}
+            </span>
           </span>
         )}
         {hasActiveFile && (
@@ -237,11 +222,6 @@ export function SidebarTeminPopover(): React.JSX.Element {
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                     {selectedDosya.konu}
                   </span>
-                  {selectedDosya.yaklasik_maliyet ? (
-                    <span className="hidden md:inline-flex items-center gap-1 shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/40 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 font-mono">
-                      <TrendingUp className="w-3 h-3" />₺{formatMoney(selectedDosya.yaklasik_maliyet)}
-                    </span>
-                  ) : null}
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
