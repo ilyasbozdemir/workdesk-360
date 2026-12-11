@@ -23,9 +23,7 @@ export function useWorkspaceSave(): UseWorkspaceSaveReturn {
 
       if (isGDriveConfigured) {
         setSaveFeedback('☁️ Google Drive bulutuna yedekleniyor...')
-        const gdriveRes = await window.electron?.ipcRenderer.invoke('workspace:backup-gdrive', {
-          force: true
-        })
+        const gdriveRes = await window.electron?.ipcRenderer.invoke('workspace:backup-gdrive')
         if (gdriveRes?.success) {
           if (gdriveRes.fileId) {
             localStorage.setItem('lastGdriveUploadedFileId', gdriveRes.fileId)
@@ -38,6 +36,10 @@ export function useWorkspaceSave(): UseWorkspaceSaveReturn {
             gdriveRes?.skipped
               ? '✓ Kaydedildi (Drive yedeği güncel)'
               : "✓ Kaydedildi ve Drive'a yedeklendi"
+          )
+        } else if (gdriveRes?.conflict) {
+          setSaveFeedback(
+            `⚠️ Kaydedildi, bulut yedeği durduruldu: ${gdriveRes.error || 'Daha yeni bir bulut yedeği var.'}`
           )
         } else {
           setSaveFeedback(`⚠️ Kaydedildi, bulut uyarısı: ${gdriveRes?.error || 'Yetki hatası'}`)

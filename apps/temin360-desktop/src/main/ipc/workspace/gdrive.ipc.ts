@@ -12,6 +12,44 @@ import { getDeviceInfo } from '../../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../../utils/anonymousDevice'
 import { fetchWithRetry, isNetworkOnline, isOfflineError } from '../../utils/networkStatus'
 import { isBackupManifest, type BackupManifest } from '../../../shared/types/backupManifest'
+import {
+  evaluateUploadConflict,
+  summarizeRemoteBackups,
+  type RemoteBackupFile,
+  type RemoteBackupSummary
+} from './gdriveConflict'
+
+export { summarizeRemoteBackups, evaluateUploadConflict } from './gdriveConflict'
+export type { RemoteBackupFile, RemoteBackupSummary } from './gdriveConflict'
+
+/**
+ * Buluttaki manifest özetini okur. Ağ/API hatasında `null` döner; çağıran taraf
+ * bu belirsizliği `evaluateUploadConflict` ile REMOTE_UNCERTAIN çakışması olarak
+ * ele alır (fail-closed: emin olunamazsa otomatik yükleme durdurulur).
+ */
+async function fetchRemoteBackupSummary(
+  token: string,
+  folderId: string,
+  projectId: string
+): Promise<RemoteBackupSummary | null> {
+  try {
+    const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`)
+    const fields = encodeURIComponent('files(id,name,createdTime,modifiedTime,appProperties)')
+    const res = await fetchWithRetry(
+      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=createdTime desc`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
+    if (!res.ok) {
+      console.warn('[Google Drive] Uzak manifest listesi okunamadı:', res.status)
+      return null
+    }
+    const data = (await res.json()) as { files?: RemoteBackupFile[] }
+    return summarizeRemoteBackups(data.files || [], projectId)
+  } catch (err) {
+    console.warn('[Google Drive] Uzak manifest özeti alınamadı:', err)
+    return null
+  }
+}
 
 // Shared Google Drive Token Refresh Helper (DB'den dinamik okunur, asla hardcoded değil)
 async function tryRefreshToken(db: any): Promise<string | null> {
@@ -141,7 +179,7 @@ async function pruneOldBackups(
 }
 
 function broadcastGdriveStatus(payload: {
-  status: 'uploading' | 'synced' | 'skipped' | 'error'
+  status: 'uploading' | 'synced' | 'skipped' | 'error' | 'conflict'
   message?: string
   error?: string
   fileId?: string
@@ -606,7 +644,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
 
   ipcMain.handle(
     'workspace:backup-gdrive',
-    async (_, args?: { token?: string; force?: boolean }) => {
+    async (_, args?: { token?: string; force?: boolean; allowConflictOverwrite?: boolean }) => {
       try {
         const filePath = workspaceManager.getCurrentFilePath()
         if (!filePath) {
@@ -717,6 +755,52 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           const activeMeta = workspaceManager.getMeta()
           const anonymousDeviceId = getAnonymousDeviceId()
           const sha256 = crypto.createHash('sha256').update(currentData).digest('hex')
+          const projectId = activeMeta?.project_id || crypto.randomUUID()
+          const localRevision = activeMeta?.data_revision || 1
+
+          // Çoklu cihaz çakışma koruması (#114): buluttaki en güncel manifest bu
+          // cihazdan yeniyse, aynı revizyondan farklı cihazda bağımsız değişiklik
+          // varsa veya bulut durumu doğrulanamıyorsa otomatik yükleme durdurulur.
+          // Kullanıcı açıkça onaylamadıkça (allowConflictOverwrite) eski veri yeni
+          // veriyi ezmez; "son yazan kazanır" uygulanmaz.
+          if (!args?.allowConflictOverwrite) {
+            const remote = await fetchRemoteBackupSummary(cleanToken, folderId, projectId)
+            const evaluation = evaluateUploadConflict({
+              remote,
+              localRevision,
+              localLastBackupId: activeMeta?.last_backup_id || null,
+              localDeviceId: anonymousDeviceId
+            })
+            if (evaluation.conflict) {
+              const deviceHint = evaluation.suggestNetworkShare
+                ? ' Aynı ağda birden çok kişi/cihaz çalışıyorsa çakışma yaşamamak için "Ağ Paylaşımı" modülüne bağlanın; bağımsız Drive yedeklemesiyle çalışmayın.'
+                : ''
+              const conflictMessage =
+                evaluation.reason === 'REMOTE_UNCERTAIN'
+                  ? 'Buluttaki en güncel yedek doğrulanamadığı için yükleme durduruldu. Bağlantınızı kontrol edip tekrar deneyin; emin olunamayan durumda mevcut yerel ve bulut verileri korunur.'
+                  : evaluation.reason === 'CONCURRENT_REVISION'
+                    ? `Aynı revizyondan (${localRevision}) farklı bir cihazda da değişiklik yapıldığı tespit edildi. İki sürüm de korundu; otomatik yükleme durduruldu.${deviceHint}`
+                    : `Bulutta daha yeni bir yedek var (bulut revizyonu ${evaluation.remoteRevision}, bu cihaz ${localRevision}). Eski verinin yeni veriyi ezmesini önlemek için yükleme durduruldu.${deviceHint}`
+              broadcastGdriveStatus({
+                status: 'conflict',
+                message: conflictMessage,
+                error: conflictMessage
+              })
+              return {
+                success: false,
+                conflict: true,
+                uncertain: evaluation.uncertain,
+                reason: evaluation.reason,
+                localRevision,
+                remoteRevision: evaluation.remoteRevision,
+                remoteBackupId: evaluation.remoteBackupId,
+                remoteDeviceCount: evaluation.remoteDeviceCount,
+                remoteDevices: evaluation.remoteDevices,
+                suggestNetworkShare: evaluation.suggestNetworkShare,
+                error: conflictMessage
+              }
+            }
+          }
 
           // Versioned timestamped filename: e.g. Acme_2026-09-06_17-46.temin
           const now = new Date()
@@ -732,12 +816,12 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           const manifest: BackupManifest = {
             manifestVersion: 1,
             backupId: crypto.randomUUID(),
-            projectId: activeMeta?.project_id || crypto.randomUUID(),
+            projectId,
             fileName: backupFileName,
             sha256,
             fileSize: currentData.length,
             createdAt: new Date().toISOString(),
-            dataRevision: activeMeta?.data_revision || 1,
+            dataRevision: localRevision,
             parentBackupId: activeMeta?.last_backup_id || null,
             appVersion: currentAppVersion,
             deviceId: anonymousDeviceId
@@ -848,7 +932,11 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
               sha256: manifest.sha256,
               dataRevision: String(manifest.dataRevision),
               appVersion: currentAppVersion,
-              deviceId: anonymousDeviceId
+              deviceId: anonymousDeviceId,
+              deviceName: safeProp(devInfo.hostname),
+              deviceLabel: safeProp(devInfo.deviceLabel),
+              userName: safeProp(devInfo.username),
+              userFullName: safeProp(devInfo.userFullName)
             }
           })
           const manifestContent = Buffer.from(JSON.stringify(manifest, null, 2), 'utf-8')
@@ -879,11 +967,22 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
             console.warn(
               '[Google Drive] Kısmi Başarısızlık: .temin yüklendi ancak manifest.json yüklenemedi.'
             )
+            // Yedek + manifest tek başarı birimidir. Manifest yazılamadıysa
+            // yetim .temin dosyası bulutta bırakılmaz; geri silinir.
+            try {
+              await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${uploadedFile.id}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${cleanToken}` }
+              })
+            } catch (cleanupErr) {
+              console.warn('[Google Drive] Yetim .temin dosyası silinemedi:', cleanupErr)
+            }
             return {
               success: false,
               partial: true,
+              rolledBack: true,
               error:
-                'Yedekleme kısmi başarısız oldu: .temin yüklendi ancak JSON manifesti Google Drive üzerine yüklenemedi. Bütünlük garantisi için lütfen tekrar deneyin.'
+                'Yedekleme kısmi başarısız oldu: JSON manifesti yüklenemediği için .temin dosyası geri alındı. Bütünlük garantisi için lütfen tekrar deneyin.'
             }
           }
 
