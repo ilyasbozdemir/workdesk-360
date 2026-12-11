@@ -12,6 +12,7 @@ import {
   writeLocalProfile
 } from '../../utils/localProfile'
 import { applyPassword } from './dbAuthHandlers'
+import { isSmtpRequiredForPassword, SMTP_REQUIRED_SETTING_KEY } from './passwordPolicy'
 import { verifyPassword } from './authCrypto'
 
 // Kimlik bilgisi anahtarları genel ayar IPC'si üzerinden okunamaz/yazılamaz.
@@ -236,6 +237,7 @@ export function registerDbSettingsHandlers(): void {
           }
 
           // 2. E-posta (SMTP) ayarı kontrolü
+          // Yönetici "requireSmtpForPassword" ayarını kapatmadıkça SMTP zorunludur.
           const smtpHost =
             getSetting('smtpHost') ||
             getSetting('smtp_host') ||
@@ -246,12 +248,20 @@ export function registerDbSettingsHandlers(): void {
             getSetting('smtp_user') ||
             settingsMap.smtpUser ||
             settingsMap.smtp_user
-          if (!smtpHost || !smtpUser) {
+          const smtpRequired = isSmtpRequiredForPassword(
+            getSetting(SMTP_REQUIRED_SETTING_KEY) ?? settingsMap[SMTP_REQUIRED_SETTING_KEY]
+          )
+          if ((!smtpHost || !smtpUser) && smtpRequired) {
             return {
               success: false,
               error:
-                'E-posta (SMTP) ayarları yapılandırılmadan güvenlik parolası belirlenemez! E-posta sunucusu kurulmazsa parolanızı unuttuğunuzda sistem kurtarma e-postası gönderemez ve verilerinizi yazılım ekibi dahil hiç kimse kurtaramaz. Lütfen önce Ayarlar > E-Posta sekmesinden SMTP kurulumunu tamamlayın.'
+                'E-posta (SMTP) ayarları yapılandırılmadan güvenlik parolası belirlenemez! E-posta sunucusu kurulmazsa parolanızı unuttuğunuzda sistem kurtarma e-postası gönderemez ve verilerinizi yazılım ekibi dahil hiç kimse kurtaramaz. Lütfen önce Ayarlar > E-Posta sekmesinden SMTP kurulumunu tamamlayın (veya yönetici olarak Profil > Giriş ve Yönetici Bilgileri bölümünden "Parola değişikliği e-postaya bağlı" ayarını kapatın).'
             }
+          }
+          if ((!smtpHost || !smtpUser) && !smtpRequired) {
+            console.warn(
+              '[Güvenlik] SMTP zorunluluğu yönetici tarafından kapatıldı; parola değişikliği e-posta yapılandırması olmadan yapılıyor. Parola unutulursa kurtarma e-postası gönderilemez.'
+            )
           }
 
           applyPassword(db, user, pass, hostname)

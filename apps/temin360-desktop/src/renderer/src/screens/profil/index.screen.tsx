@@ -34,6 +34,7 @@ export default function ProfilScreen(): React.JSX.Element {
   const [ekapPassword, setEkapPassword] = useState('')
   const [institutionLogo, setInstitutionLogo] = useState<string | null>(null)
   const [useDesktopUserAsDefault, setUseDesktopUserAsDefault] = useState(false)
+  const [requireSmtpForPassword, setRequireSmtpForPassword] = useState(true)
   const [pcInfo, setPcInfo] = useState<{
     hostname?: string
     osUsername?: string
@@ -77,6 +78,7 @@ export default function ProfilScreen(): React.JSX.Element {
         setEkapPassword(settings.ekapPassword || '')
         setInstitutionLogo(settings.institutionLogo || null)
         setUseDesktopUserAsDefault(settings.useDesktopUserAsDefault === 'true')
+        setRequireSmtpForPassword(settings.requireSmtpForPassword !== 'false')
 
         const info = await window.electron.ipcRenderer
           .invoke('system:get-pc-info')
@@ -114,7 +116,8 @@ export default function ProfilScreen(): React.JSX.Element {
         adminPassword,
         ekapUsername,
         ekapPassword,
-        useDesktopUserAsDefault: String(useDesktopUserAsDefault)
+        useDesktopUserAsDefault: String(useDesktopUserAsDefault),
+        requireSmtpForPassword: String(requireSmtpForPassword)
       }
       const res = await window.electron.ipcRenderer.invoke('db:save-settings', dataToSave)
       if (!res?.success) {
@@ -262,6 +265,8 @@ export default function ProfilScreen(): React.JSX.Element {
         pcInfo={pcInfo}
         useDesktopUserAsDefault={useDesktopUserAsDefault}
         setUseDesktopUserAsDefault={setUseDesktopUserAsDefault}
+        requireSmtpForPassword={requireSmtpForPassword}
+        setRequireSmtpForPassword={setRequireSmtpForPassword}
       />
 
       {/* 3. BÖLÜM: DENETİM VE GÜVENLİK İZLEME */}

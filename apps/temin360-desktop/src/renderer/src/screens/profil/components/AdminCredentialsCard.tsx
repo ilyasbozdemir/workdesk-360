@@ -30,6 +30,8 @@ interface AdminCredentialsCardProps {
   } | null
   useDesktopUserAsDefault?: boolean
   setUseDesktopUserAsDefault?: (val: boolean) => void
+  requireSmtpForPassword?: boolean
+  setRequireSmtpForPassword?: (val: boolean) => void
 }
 
 export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
@@ -50,7 +52,9 @@ export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
   onSaveCredentials,
   pcInfo,
   useDesktopUserAsDefault,
-  setUseDesktopUserAsDefault
+  setUseDesktopUserAsDefault,
+  requireSmtpForPassword = true,
+  setRequireSmtpForPassword
 }) => {
   const [showPassword, setShowPassword] = useState(false)
   const [showEkapPassword, setShowEkapPassword] = useState(false)
@@ -186,9 +190,21 @@ export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
                 </p>
               ) : (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  En az 6 karakter. Parola koruması için Ayarlar &gt; E-Posta (SMTP) yapılandırması zorunludur.
+                  En az 6 karakter.{' '}
+                  {requireSmtpForPassword
+                    ? 'Parola koruması için Ayarlar > E-Posta (SMTP) yapılandırması zorunludur.'
+                    : 'SMTP bağı kapalı: parola değişikliği e-posta doğrulaması olmadan yapılır; parola unutulursa kurtarma e-postası gönderilemez.'}
                 </p>
               )}
+              <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-350 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={requireSmtpForPassword}
+                  onChange={(e) => setRequireSmtpForPassword?.(e.target.checked)}
+                  className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                />
+                <span>Parola değişikliğini e-posta (SMTP) yapılandırmasına bağla</span>
+              </label>
             </div>
           </div>
 

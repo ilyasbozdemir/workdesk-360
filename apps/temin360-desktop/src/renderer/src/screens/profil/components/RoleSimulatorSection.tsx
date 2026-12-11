@@ -2,12 +2,19 @@ import React from 'react'
 import { ShieldCheck, UserCheck, Check, Sparkles, AlertCircle } from 'lucide-react'
 import {
   KAMU_USER_ROLES,
-  KamuUserRole,
-  useWorkspaceContextStore
+  toggleRoleSelection,
+  useWorkspaceContextStore,
+  type KamuUserRole
 } from '@renderer/store/workspaceContextStore'
 
 export const RoleSimulatorSection: React.FC = () => {
   const { userRoles, setUserRoles } = useWorkspaceContextStore()
+
+  // Elle çoklu seçim: her rol bağımsız olarak eklenir/çıkarılır.
+  // En az bir rol her zaman korunur (boş yetki seti UI'ı kilitler).
+  const toggleRole = (roleKey: KamuUserRole): void => {
+    setUserRoles(toggleRoleSelection(userRoles, roleKey))
+  }
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5">
@@ -19,13 +26,13 @@ export const RoleSimulatorSection: React.FC = () => {
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             5018 Sayılı Kamu Mali Yönetimi ve Kontrol Kanunu gereğince çalışma masası işlem yetkileri,
-            onay adımları ve görev tanımı.
+            onay adımları ve görev tanımı. Birden fazla görev elle seçilebilir.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-            Aktif Görev: Tanımlı
+            Aktif Yetki: {userRoles.length}
           </span>
         </div>
       </div>
@@ -33,22 +40,11 @@ export const RoleSimulatorSection: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {Object.values(KAMU_USER_ROLES).map((role) => {
           const isSelected = userRoles.includes(role.key)
+          const isLastSelected = isSelected && userRoles.length === 1
           return (
             <div
               key={role.key}
-              onClick={() => {
-                if (role.key === 'admin') {
-                  setUserRoles([
-                    'admin',
-                    'satin_alma',
-                    'mali_hizmetler',
-                    'muhasebe',
-                    'harcama_yetkilisi'
-                  ])
-                } else {
-                  setUserRoles([role.key])
-                }
-              }}
+              onClick={() => toggleRole(role.key)}
               className={`p-4 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between gap-3 ${
                 isSelected
                   ? 'bg-slate-50 dark:bg-slate-800/80 border-indigo-500 dark:border-indigo-500 ring-2 ring-indigo-500/20 shadow-sm'
@@ -78,7 +74,11 @@ export const RoleSimulatorSection: React.FC = () => {
 
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between">
                 <span className="text-[11px] font-medium text-slate-400">
-                  {isSelected ? (
+                  {isLastSelected ? (
+                    <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
+                      En az bir yetki kalmalı
+                    </span>
+                  ) : isSelected ? (
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                       <Check size={13} /> Aktif Yetki
                     </span>
@@ -93,7 +93,7 @@ export const RoleSimulatorSection: React.FC = () => {
                       : 'bg-slate-100 text-slate-500 dark:bg-slate-800'
                   }`}
                 >
-                  {isSelected ? 'SEÇİLİ' : 'GEÇİŞ YAP'}
+                  {isSelected ? (isLastSelected ? 'ZORUNLU' : 'ÇIKAR') : '+ EKLE'}
                 </span>
               </div>
             </div>
