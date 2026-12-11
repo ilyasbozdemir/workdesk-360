@@ -13,6 +13,7 @@ import { resolveFormula } from "./helpers/resolveFormula";
 import { resolveTableArray } from "./helpers/resolveTableArray";
 import { resolveCommissionMembers } from "./helpers/resolveCommissionMembers";
 import { resolveSingleColumn } from "./helpers/resolveSingleColumn";
+import { templateLogger } from "../utils/logger";
 
 export {
   formatDateTR,
@@ -132,6 +133,19 @@ export async function resolveTemplateData(
 
     // 4. Single table columns or JSON array of strings
     if (rule.tablo && rule.sutun && rule.sutun !== "*") {
+      // DATA_TeminKomisyon tablosundaki rol bazlı tekil alanlar (muhasebeYetkilisiAdi, mutemetAdi vb.)
+      // körü körüne ilk satırı (LIMIT 1) almamalıdır; resolveCommissionMembers / resolveTableArray çözer.
+      if (
+        rule.tablo === "DATA_TeminKomisyon" &&
+        (sablonDegiskeni === "muhasebeYetkilisiAdi" ||
+          sablonDegiskeni === "muhasebeYetkilisi" ||
+          sablonDegiskeni === "mutemetAdi" ||
+          sablonDegiskeni === "mutemetUnvan" ||
+          sablonDegiskeni === "gerceklestirmeGorevlisiAdi" ||
+          sablonDegiskeni === "gerceklestirmeGorevlisiUnvan")
+      ) {
+        continue;
+      }
       await resolveSingleColumn(
         rule,
         sablonDegiskeni,
@@ -161,10 +175,7 @@ export async function resolveTemplateData(
         }
       }
     } catch (err) {
-      console.warn(
-        "[resolveTemplateData] Kurum logoları çekilemedi:",
-        err instanceof Error ? err.message : String(err),
-      );
+      templateLogger.warnFallback("resolveTemplateData", "Kurum logoları çekilemedi", err);
     }
 
     // Fallback: settings table for both left & right logos in a single query
@@ -193,9 +204,10 @@ export async function resolveTemplateData(
           if (clean) resolvedPayload["sagLogo"] = logoVal;
         }
       } catch (err) {
-        console.warn(
-          "[resolveTemplateData] Ayarlar tablosundan logolar çekilemedi:",
-          err instanceof Error ? err.message : String(err),
+        templateLogger.warnFallback(
+          "resolveTemplateData",
+          "Ayarlar tablosundan logolar çekilemedi",
+          err,
         );
       }
     }
@@ -215,10 +227,7 @@ export async function resolveTemplateData(
       );
     }
   } catch (err) {
-    console.warn(
-      "[resolveTemplateData] Dosya tarihi çekilemedi:",
-      err instanceof Error ? err.message : String(err),
-    );
+    templateLogger.warnFallback("resolveTemplateData", "Dosya tarihi çekilemedi", err);
   }
 
   for (const key of Object.keys(resolvedPayload)) {

@@ -463,6 +463,48 @@ function main() {
     process.exit(1)
   }
 
+  // 1.2 Release dalı: her RC kendi dalında yayınlanır (release/v<version>).
+  // Böylece dal adı sürümün gerisinde kalmaz; eski release dalları silinmez.
+  const releaseBranch = `release/v${version}`
+
+  if (!flags.dryRun) {
+    const currentBranch = execSilent('git rev-parse --abbrev-ref HEAD').trim()
+    if (currentBranch !== releaseBranch) {
+      const localExists = execSilent(`git branch --list "${releaseBranch}"`).trim().length > 0
+      const remoteExists = flags.noPush
+        ? false
+        : execSilent(`git ls-remote --heads origin "${releaseBranch}"`).trim().length > 0
+
+      if (localExists || remoteExists) {
+        // Dal zaten var: yalnızca mevcut HEAD ile aynıysa geçiş güvenli.
+        const branchHead = execSilent(`git rev-parse "${releaseBranch}"`).trim()
+        const head = execSilent('git rev-parse HEAD').trim()
+        if (branchHead && branchHead !== head) {
+          console.error(
+            c.red(
+              `\n❌ "${releaseBranch}" dalı mevcut ve mevcut HEAD'den farklı. Yanlış dalda release yapmamak için durduruldu.`
+            )
+          )
+          console.error(
+            c.yellow(
+              'Lütfen doğru dalı elle checkout edin veya bu dalı uzak/yerel olarak temizleyin.'
+            )
+          )
+          process.exit(1)
+        }
+        console.log(c.cyan(`🌿 "${releaseBranch}" dalına geçiliyor...`))
+        exec(`git checkout "${releaseBranch}"`)
+      } else {
+        console.log(c.cyan(`🌿 Yeni release dalı oluşturuluyor: ${releaseBranch} (HEAD'den)`))
+        exec(`git checkout -b "${releaseBranch}"`)
+      }
+    } else {
+      console.log(c.cyan(`🌿 Release dalı: ${releaseBranch}`))
+    }
+  } else {
+    console.log(c.yellow(`[DRY RUN] 🌿 Release dalı: ${releaseBranch}`))
+  }
+
   if (shouldBump && version !== oldVersion) {
     console.log(c.cyan(`🔄 Versiyon geçişi: ${oldVersion} → ${c.bold(version)}`))
 
@@ -563,12 +605,12 @@ function main() {
   // 7. Push
   if (!flags.noPush && !flags.dryRun) {
     console.log(c.cyan("\n🚀 Remote'a push ediliyor..."))
-    exec('git push')
+    exec(`git push -u origin "${releaseBranch}"`)
     exec(`git push origin ${tag}`)
     console.log(c.green('✅ Commit ve tag push edildi'))
   } else if (flags.noPush) {
     console.log(c.yellow('\nℹ️  Push atlandı (--no-push). Manuel push için:'))
-    console.log(c.dim(`    git push && git push origin ${tag}`))
+    console.log(c.dim(`    git push -u origin "${releaseBranch}" && git push origin ${tag}`))
   }
 
   // 8. Özet

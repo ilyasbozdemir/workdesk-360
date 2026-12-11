@@ -3,12 +3,13 @@ import {
   ColumnDef,
   getTemplateTableColumns,
 } from "../../document/DocumentTable";
-import {
-  PageLimitConfig,
-  paginateData,
-} from "../../document/DynamicPaginatedTable";
+import type { PageLimitConfig } from "../../document/DynamicPaginatedTable";
+import { computeDocumentPagination } from "../../services/documentViewModelService";
 import { toTrDate } from "../../document/ApprovalSignature";
 import { LuzumMuzekkeresiTeslimTesellumType } from "./LuzumMuzekkeresiTeslimTesellum.schema";
+import { formatTurkishNumber } from "../../utils/textHelpers";
+import { normalizeProcurementItems } from "../../normalizers/itemNormalizer";
+export { formatTurkishNumber };
 
 export interface ProcessedTeslimKalem {
   id?: number | string;
@@ -61,68 +62,15 @@ export interface UseLuzumTeslimTesellumResult {
   getStartIndex: (pageIdx: number) => number;
 }
 
-export function formatTurkishNumber(val: any): string {
-  if (val === undefined || val === null || val === "") return "0";
-
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    if (trimmed.includes(".") && trimmed.includes(",")) {
-      return trimmed;
-    }
-    const parsed = Number(trimmed.replace(",", "."));
-    if (!Number.isNaN(parsed)) {
-      return parsed.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
-    }
-    return trimmed;
-  }
-
-  if (typeof val === "number") {
-    return val.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
-  }
-
-  return String(val);
-}
+// formatTurkishNumber merkezi ../../utils/textHelpers üzerinden sağlanır.
 
 export function normalizeTeslimKalemleri(
   data: Record<string, any> = {},
 ): ProcessedTeslimKalem[] {
-  const rawList: any[] =
-    (Array.isArray(data.ihtiyacKalemleri) && data.ihtiyacKalemleri.length > 0 &&
-      data.ihtiyacKalemleri) ||
-    (Array.isArray(data.kalemler) && data.kalemler.length > 0 &&
-      data.kalemler) ||
-    (Array.isArray(data.malzemeler) && data.malzemeler.length > 0 &&
-      data.malzemeler) ||
-    (Array.isArray(data.items) && data.items.length > 0 && data.items) ||
-    [];
-
-  return rawList.map((k: any, idx: number) => {
-    const miktarFormatted = formatTurkishNumber(k.miktar ?? 1);
-    const miktarRaw = typeof k.miktar === "number"
-      ? k.miktar
-      : Number(String(k.miktar || "1").replace(",", ".")) || 1;
-
-    const rawKdv = k.kdvOrani ?? k.kdv ?? k.kdv_orani;
-    const kdvFormatted = rawKdv !== undefined && rawKdv !== null && String(rawKdv).trim() !== ""
-      ? `%${String(rawKdv).replace("%", "")}`
-      : "-";
-
-    const ad = k.malzemeAdi || k.kalemAdi || k.hizmetAdi || k.imalatAdi || k.danismanlikKonusu || k.ad || "";
-    const kod = k.kodu || k.tasinirKodu || k.pozNo || k.hizmetKodu || "";
-    const ozellik = k.ozelligi || k.teknikTarifi || k.aciklama || "";
-    const birim = k.birimi || k.birim || k.olcuBirimi || "Adet";
-
-    return {
-      ...k,
-      siraNo: k.siraNo || idx + 1,
-      kodu: kod,
-      malzemeAdi: ad,
-      ozelligi: ozellik,
-      birimi: birim,
-      kdvOrani: kdvFormatted,
-      miktar: miktarFormatted,
-      miktarRaw,
-    };
+  return normalizeProcurementItems(data, {
+    kdvPrefixPercent: true,
+    kdvFallback: "-",
+    ozelligiPriority: "ozelligiFirst",
   });
 }
 
@@ -146,16 +94,18 @@ export function useLuzumMuzekkeresiTeslimTesellum(
     return (data as any).tarih || data.dosyaTarihi || (data as any).onayaSunulanTarih || defaultToday;
   }, [data, defaultToday]);
 
-  const limits: PageLimitConfig = useMemo(() => {
-    return {
-      firstPage: firstPageLimit ?? 10,
-      middle: middlePageLimit ?? 15,
-      lastPage: lastPageLimit ?? 8,
-    };
-  }, [firstPageLimit, middlePageLimit, lastPageLimit]);
-
   const items = useMemo(() => normalizeTeslimKalemleri(data), [data]);
-  const pages = useMemo(() => paginateData(items, limits), [items, limits]);
+
+  const { limits, pages, getStartIndex } = useMemo(
+    () =>
+      computeDocumentPagination(items, {
+        baseLimits: { firstPage: 10, middle: 15, lastPage: 8 },
+        firstPageLimit,
+        middlePageLimit,
+        lastPageLimit,
+      }),
+    [items, firstPageLimit, middlePageLimit, lastPageLimit],
+  );
 
   const tableColumns = useMemo(() => {
     if (customColumns && customColumns.length > 0) {
@@ -252,11 +202,6 @@ export function useLuzumMuzekkeresiTeslimTesellum(
       };
     });
   }, [data]);
-
-  const getStartIndex = (pageIdx: number): number => {
-    if (pageIdx === 0) return 0;
-    return (limits.firstPage || 10) + (pageIdx - 1) * (limits.middle || 15);
-  };
 
   return {
     tableColumns,

@@ -20,7 +20,7 @@ describe('ProcurementStages (Direct Procurement Core)', () => {
     expect(getStageById('ihtiyac-raporu')).toEqual(IHTIYAC_RAPORU_STAGE)
     expect(getStageById(1)?.key).toBe('1-ihtiyac-tespiti-ve-baslangic')
     expect(getStageById('3-siparis-ve-sozlesme')?.id).toBe(3)
-    expect(getStageById(4)?.shortName).toBe('4. Kabul & Ödeme')
+    expect(getStageById(4)?.shortName).toBe('4. Muayene & Kabul & Ödeme')
     expect(getStageById(null)).toBeUndefined()
   })
 

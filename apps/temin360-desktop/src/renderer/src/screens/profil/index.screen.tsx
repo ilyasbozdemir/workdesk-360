@@ -34,6 +34,7 @@ export default function ProfilScreen(): React.JSX.Element {
   const [ekapPassword, setEkapPassword] = useState('')
   const [institutionLogo, setInstitutionLogo] = useState<string | null>(null)
   const [useDesktopUserAsDefault, setUseDesktopUserAsDefault] = useState(false)
+  const [requireSmtpForPassword, setRequireSmtpForPassword] = useState(true)
   const [pcInfo, setPcInfo] = useState<{
     hostname?: string
     osUsername?: string
@@ -77,6 +78,7 @@ export default function ProfilScreen(): React.JSX.Element {
         setEkapPassword(settings.ekapPassword || '')
         setInstitutionLogo(settings.institutionLogo || null)
         setUseDesktopUserAsDefault(settings.useDesktopUserAsDefault === 'true')
+        setRequireSmtpForPassword(settings.requireSmtpForPassword !== 'false')
 
         const info = await window.electron.ipcRenderer
           .invoke('system:get-pc-info')
@@ -100,6 +102,11 @@ export default function ProfilScreen(): React.JSX.Element {
   }
 
   const handleSaveCredentials = async (): Promise<void> => {
+    if (adminPassword && adminPassword.length < 6) {
+      showToast('Parola en az 6 karakter uzunluğunda olmalıdır.', 'error')
+      return
+    }
+
     setSaving(true)
     try {
       const dataToSave = {
@@ -109,14 +116,19 @@ export default function ProfilScreen(): React.JSX.Element {
         adminPassword,
         ekapUsername,
         ekapPassword,
-        useDesktopUserAsDefault: String(useDesktopUserAsDefault)
+        useDesktopUserAsDefault: String(useDesktopUserAsDefault),
+        requireSmtpForPassword: String(requireSmtpForPassword)
       }
-      await window.electron.ipcRenderer.invoke('db:save-settings', dataToSave)
+      const res = await window.electron.ipcRenderer.invoke('db:save-settings', dataToSave)
+      if (!res?.success) {
+        showToast(res?.error || 'Ayarlar kaydedilirken hata oluştu!', 'error')
+        return
+      }
       await reloadSettingsStore()
       await fetchPasswordHistory()
       showToast('Kullanıcı güvenlik ve giriş ayarları başarıyla kaydedildi.', 'success')
-    } catch {
-      showToast('Ayarlar kaydedilirken hata oluştu!', 'error')
+    } catch (err: any) {
+      showToast(err?.message || 'Ayarlar kaydedilirken hata oluştu!', 'error')
     } finally {
       setSaving(false)
     }
@@ -253,6 +265,8 @@ export default function ProfilScreen(): React.JSX.Element {
         pcInfo={pcInfo}
         useDesktopUserAsDefault={useDesktopUserAsDefault}
         setUseDesktopUserAsDefault={setUseDesktopUserAsDefault}
+        requireSmtpForPassword={requireSmtpForPassword}
+        setRequireSmtpForPassword={setRequireSmtpForPassword}
       />
 
       {/* 3. BÖLÜM: DENETİM VE GÜVENLİK İZLEME */}

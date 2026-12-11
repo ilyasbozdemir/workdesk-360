@@ -6,6 +6,7 @@ import {
   ExcelStylePrintModal,
   PrintSettings,
 } from "../../../../components/ui/ExcelStylePrintModal";
+import { formatTRY } from "@renderer/utils/formatters";
 
 export interface SimpleDocumentPreviewProps {
   selectedFile: SimpleFile;
@@ -31,12 +32,7 @@ export const SimpleDocumentPreview: React.FC<SimpleDocumentPreviewProps> = ({
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
 
-  const money = (n: number) =>
-    new Intl.NumberFormat("tr-TR", {
-      style: "currency",
-      currency: "TRY",
-      maximumFractionDigits: 0,
-    }).format(n);
+  const money = (n: number) => formatTRY(n, { maximumFractionDigits: 0 });
 
   const handleExecutePrint = async (settings: PrintSettings): Promise<void> => {
     setIsPrinting(true);
