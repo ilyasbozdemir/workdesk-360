@@ -92,7 +92,7 @@ export function formatDosyaNo(d: any): string {
   }
 
   // 1. Başta olabilecek DT- veya HAK- ön eklerini temizle
-  let cleaned = rawNo.replace(/^(DT|HAK)[-_/ ]+/i, '').trim()
+  const cleaned = rawNo.replace(/^(DT|HAK)[-_/ ]+/i, '').trim()
 
   // 2. Çift yıl tekrarlarını temizle (Örn: "2026/2026/1" veya "2026-2026-1")
   const doubleYearRegex = /^(\d{4})[/-]\1[/-](\d+)$/
