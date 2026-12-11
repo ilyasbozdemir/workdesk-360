@@ -1,4 +1,21 @@
 /**
+ * Aktif dosya etiketi: öncelik resmi temin numarası (örn: 2026/57).
+ * Temin numarası yoksa yıl · ID, o da yoksa #ID biçiminde geri düşer.
+ * ID tek başına gösterilmez; yalnızca son çare fallback'tir.
+ */
+export function formatActiveDosyaLabel(input: {
+  teminNo?: string | null
+  butceYili?: number | null
+  dosyaId?: number | null
+}): string {
+  const teminNo = String(input.teminNo || '').trim()
+  if (teminNo) return teminNo
+  if (input.butceYili && input.dosyaId) return `${input.butceYili} · #${input.dosyaId}`
+  if (input.dosyaId) return `#${input.dosyaId}`
+  return ''
+}
+
+/**
  * Doğrudan Temin ve Hakediş Dosya Numarası Standart Formatlayıcı
  * Örnek Çıktılar:
  * - "2026/1" -> "DT-2026/1"

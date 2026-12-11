@@ -38,6 +38,10 @@ interface WorkspaceState {
   fileName: string
   isAuthenticated: boolean
   activeDosyaId: number | null
+  /** Aktif dosyanın resmi temin numarası (örn: 2026/57) */
+  activeTeminNo: string | null
+  /** Aktif dosyanın bütçe/dosya yılı */
+  activeDosyaYili: number | null
   isCreatingDosya: boolean
   activeMeta: WorkspaceMeta | null
   activeStarredDocs: string[]
@@ -91,6 +95,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   activeDosyaId: sessionStorage.getItem('workspace_dosya_id')
     ? parseInt(sessionStorage.getItem('workspace_dosya_id')!, 10)
     : null,
+  activeTeminNo: null,
+  activeDosyaYili: null,
   isCreatingDosya: false,
   activeMeta: null,
   activeStarredDocs: [],
@@ -169,7 +175,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       localStorage.setItem('active_dosya_id', id.toString())
 
       // Aktif dosya ID'sini senkron güncelle (navigate ve açık modallar bayat ID görmesin)
-      set({ activeDosyaId: id, ...(isChanged ? { activeStarredDocs: [] } : {}) })
+      set({
+        activeDosyaId: id,
+        activeTeminNo: null,
+        activeDosyaYili: null,
+        ...(isChanged ? { activeStarredDocs: [] } : {})
+      })
 
       // Açık belge önizleme sekmelerini ve yüzen belge balonunu yeni aktif dosyaya geçir
       if (isChanged) {
@@ -195,13 +206,18 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       }
 
       window.electron.ipcRenderer
-        .invoke('db:query', 'SELECT starred_docs, evrak_sayisi, temin_no FROM DATA_TeminDosyasi WHERE id = ?', [id])
-        .then(async (res: { success: boolean; data?: Array<{ starred_docs?: string; evrak_sayisi?: string; temin_no?: string }> }) => {
+        .invoke('db:query', 'SELECT starred_docs, evrak_sayisi, temin_no, butce_yili FROM DATA_TeminDosyasi WHERE id = ?', [id])
+        .then(async (res: { success: boolean; data?: Array<{ starred_docs?: string; evrak_sayisi?: string; temin_no?: string; butce_yili?: number }> }) => {
           // Kullanıcı bu sırada başka dosyaya geçtiyse eski sorgu sonucunu yoksay
           if (get().activeDosyaId !== id) return
 
           if (res.success && res.data && res.data.length > 0) {
             const row = res.data[0]
+            set({
+              activeTeminNo: row.temin_no ? String(row.temin_no).trim() : null,
+              activeDosyaYili:
+                typeof row.butce_yili === 'number' && row.butce_yili > 0 ? row.butce_yili : null
+            })
             try {
               const docs = row.starred_docs ? JSON.parse(row.starred_docs) : []
               set({ activeStarredDocs: docs })
@@ -273,7 +289,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     } else {
       sessionStorage.removeItem('workspace_dosya_id')
       localStorage.removeItem('active_dosya_id')
-      set({ activeDosyaId: null, activeStarredDocs: [] })
+      set({ activeDosyaId: null, activeTeminNo: null, activeDosyaYili: null, activeStarredDocs: [] })
       useGlobalDocumentPreviewStore.getState().syncActiveDosya(null)
       if (isChanged && typeof window !== 'undefined') {
         window.dispatchEvent(
@@ -384,7 +400,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           isReadOnly: false,
           isTampered: false,
           tamperReason: undefined,
-          activeDosyaId: null
+          activeDosyaId: null,
+          activeTeminNo: null,
+          activeDosyaYili: null
         })
 
         // Add to recent files
@@ -427,7 +445,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       isReadOnly: false,
       isTampered: false,
       tamperReason: undefined,
-      activeDosyaId: null
+      activeDosyaId: null,
+      activeTeminNo: null,
+      activeDosyaYili: null
     })
   },
   loadActiveMeta: async () => {
