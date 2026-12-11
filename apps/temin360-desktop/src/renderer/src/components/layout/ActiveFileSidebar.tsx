@@ -8,6 +8,10 @@ import { subPagesMapping } from '../../constants/surecler'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { checkIsSablonDisabled } from '../../screens/dosya/sub-screens/DosyaAsamalari/useDosyaAsamasiSablons'
 import { cn } from '../../utils/cn'
+import {
+  isMalAlimiThreeStep,
+  MAL_ALIMI_STEPS
+} from '../../screens/dosya/components/ProcessStepper/steps.config'
 import { useClickOutside } from '../../hooks/useClickOutside'
 
 const parseStatusAndName = (name?: string | null): { status: string | null; cleanName: string } => {
@@ -143,19 +147,37 @@ export function ActiveFileSidebar(): React.JSX.Element | null {
     stagesToUse.push({ asama_sira: 5, asama_adi: 'Klasör & Kapaklar' })
   }
 
-  const stagesToUseMapped = stagesToUse.map((asama) => {
-    return {
-      ...asama,
-      asama_adi: asama.asama_adi
-    }
-  })
-
   const { sablons, dosyaContext, activeDosya } = useCiktiMerkeziData(activeDosyaId)
+  const isMalThreeStep = isMalAlimiThreeStep(
+    dosyaContext?.alimTuru ?? activeDosya?.tur ?? activeDosya?.alim_turu
+  )
+
+  const stagesToUseMapped = stagesToUse
+    .filter((asama) => !(isMalThreeStep && asama.asama_sira === 4))
+    .map((asama) => {
+      if (isMalThreeStep && asama.asama_sira === 3) {
+        return {
+          ...asama,
+          asama_adi: MAL_ALIMI_STEPS[2].label
+        }
+      }
+      return {
+        ...asama,
+        asama_adi: asama.asama_adi
+      }
+    })
 
   const STAGE_KATEGORI: Record<number, string[]> = {
     1: ['1-ihtiyac-tespiti-ve-baslangic', '1. İhtiyaç Tespiti & Başlangıç'],
     2: ['2-piyasa-fiyat-arastirmasi', '2. Piyasa Fiyat Araştırması'],
-    3: ['3-siparis-ve-sozlesme', '3. Sipariş & Sözleşme'],
+    3: isMalThreeStep
+      ? [
+          '3-siparis-ve-sozlesme',
+          '3. Sipariş & Sözleşme',
+          '4-kabul-ve-odeme-islemleri',
+          '4. Muayene & Kabul & Ödeme İşlemleri'
+        ]
+      : ['3-siparis-ve-sozlesme', '3. Sipariş & Sözleşme'],
     4: ['4-kabul-ve-odeme-islemleri', '4. Muayene & Kabul & Ödeme İşlemleri'],
     5: ['5-klasor-ve-kapaklar', '5. Klasör & Kapaklar']
   }

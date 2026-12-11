@@ -86,7 +86,8 @@ export const PersonelInlineSelect: React.FC<PersonelInlineSelectProps> = ({
   const matched = personelList.find(
     (p: any) =>
       p.ad_soyad &&
-      cleanPersonelName(p.ad_soyad).toLowerCase() === cleanVal.toLowerCase(),
+      cleanPersonelName(p.ad_soyad).toLocaleLowerCase("tr-TR") ===
+        cleanVal.toLocaleLowerCase("tr-TR"),
   );
   const selectedValue = matched ? String(matched.id || matched.ad_soyad) : "";
 
@@ -103,13 +104,22 @@ export const PersonelInlineSelect: React.FC<PersonelInlineSelectProps> = ({
           onChange={(e) => {
             const val = e.target.value;
             const p = personelList.find(
-              (item: any) => String(item.id || item.ad_soyad) === val,
+              (item: any) =>
+                String(item.id || item.ad_soyad) === val ||
+                cleanPersonelName(item.ad_soyad).toLowerCase() ===
+                  cleanPersonelName(val).toLowerCase(),
             );
             if (p && onFieldChange) {
               const cleanName = cleanPersonelName(p.ad_soyad);
+              const resolvedUnvan =
+                p.unvan ||
+                (p as any).gorev ||
+                (p as any).kadro_unvani ||
+                (p as any).gorevi ||
+                "";
               onFieldChange(nameField, cleanName);
               if (unvanField) {
-                onFieldChange(unvanField, p.unvan || "");
+                onFieldChange(unvanField, resolvedUnvan);
               }
             } else if (onFieldChange && val === "") {
               onFieldChange(nameField, "");

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, Suspense, lazy } from 'react'
-import { Info, Wifi } from 'lucide-react'
+import { Globe, Info, Wifi, WifiOff } from 'lucide-react'
 import packageJson from '../../../../../package.json'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTabStore } from '../../store/tabStore'
@@ -31,6 +32,7 @@ export function Footer(): React.JSX.Element {
   const [showNetwork, setShowNetwork] = useState(false)
   const [appVersion, setAppVersion] = useState(packageJson.version)
   const [localIp, setLocalIp] = useState<string | null>(null)
+  const isOnline = useOnlineStatus()
 
   const fetchVersion = (): void => {
     if ((window as any).api?.getAppVersion) {
@@ -109,6 +111,33 @@ export function Footer(): React.JSX.Element {
       </div>
 
       <div className="flex items-center space-x-2">
+        <span
+          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+            isOnline
+              ? 'bg-emerald-50/70 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-900/60'
+              : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+          }`}
+          title={
+            isOnline
+              ? 'İnternet bağlantısı aktif'
+              : 'İnternet bağlantısı yok — çevrimdışı modda çalışıyorsunuz'
+          }
+        >
+          {isOnline ? (
+            <>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden />
+              <Globe className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <span>İnternet Bağlı</span>
+            </>
+          ) : (
+            <>
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden />
+              <WifiOff className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+              <span>Çevrimdışı</span>
+            </>
+          )}
+        </span>
+
         <span className="flex items-center gap-1.5 font-mono text-[11px]">
           <>v{appVersion}</>
         </span>

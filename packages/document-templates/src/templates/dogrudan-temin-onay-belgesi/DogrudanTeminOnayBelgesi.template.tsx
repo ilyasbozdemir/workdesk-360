@@ -21,6 +21,9 @@ export function DogrudanTeminOnayBelgesi({
     vmakamina,
     butceTertibiList,
     eklerList,
+    yaklasikMaliyetPersoneller,
+    gorevlendirilenPersoneller,
+    muayenePersoneller,
     rows,
     onayTarihi,
     hazirlayanAdi,
@@ -29,9 +32,13 @@ export function DogrudanTeminOnayBelgesi({
     onaylayanUnvan,
   } = useDogrudanTeminOnayBelgesi({ data, pageSize, orientation });
 
+  const hideHeader = (data as any)?.antetGoster === false ||
+    (data as any)?.hideHeader === true;
+
   return (
     <DocumentLayout
       data={data as any}
+      hideHeader={hideHeader}
       hideFooter={false}
       pageSize={pageSize}
       orientation={orientation}
@@ -47,29 +54,32 @@ export function DogrudanTeminOnayBelgesi({
           lineHeight: 1.4,
         }}
       >
-        {/* TITLE */}
-        <div
-          style={{
-            textAlign: "center",
-            fontWeight: "bold",
-            fontSize: "13pt",
-            marginBottom: "12px",
-            textTransform: "uppercase",
-            letterSpacing: "0.5px",
-          }}
-        >
-          ONAY BELGESİ
-        </div>
-
-        {/* FIRST TABLE (İdare Bilgileri) */}
+        {/* UNIFIED BORDER-COLLAPSE TABLE (Tüm bölümler tek birleşik çerçevede) */}
         <table
           style={{
             width: "100%",
             borderCollapse: "collapse",
-            marginBottom: "8px",
+            border: "1px solid #000",
           }}
         >
           <tbody>
+            {/* TITLE */}
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  textAlign: "center",
+                  fontWeight: "bold",
+                  fontSize: "12pt",
+                  padding: "10px 8px",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                }}
+              >
+                ONAY BELGESİ
+              </td>
+            </tr>
             <tr>
               <td
                 style={{
@@ -128,49 +138,43 @@ export function DogrudanTeminOnayBelgesi({
                 />
               </td>
             </tr>
-          </tbody>
-        </table>
+            {/* CENTERED MAKAM / MUHATAP ROW */}
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  textAlign: "center",
+                  fontWeight: "bold",
+                  padding: "10px 8px",
+                  textTransform: "uppercase",
+                  fontSize: "10pt",
+                }}
+              >
+                <EditableField
+                  name="vmakamina"
+                  value={vmakamina}
+                  placeholder="Makam Adı (Örn: HARCAMA YETKİLİSİ MAKAMINA)"
+                />
+              </td>
+            </tr>
 
-        {/* CENTERED MAKAM / MUHATAP BOX */}
-        <div
-          style={{
-            border: "1px solid #000",
-            textAlign: "center",
-            fontWeight: "bold",
-            padding: "6px",
-            margin: "8px 0",
-            textTransform: "uppercase",
-            fontSize: "10pt",
-          }}
-        >
-          <EditableField
-            name="vmakamina"
-            value={vmakamina}
-            placeholder="Makam Adı (Örn: HARCAMA YETKİLİSİ MAKAMINA)"
-          />
-        </div>
-
-        {/* SECOND SECTION: BILGILER */}
-        <div
-          style={{
-            textAlign: "center",
-            fontWeight: "bold",
-            fontSize: "10pt",
-            margin: "12px 0 6px 0",
-            textTransform: "uppercase",
-          }}
-        >
-          DOĞRUDAN TEMİN İLE İLGİLİ BİLGİLER
-        </div>
-
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            marginBottom: "8px",
-          }}
-        >
-          <tbody>
+            {/* SECOND SECTION: BILGILER */}
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  textAlign: "center",
+                  fontWeight: "bold",
+                  fontSize: "10pt",
+                  padding: "10px 8px",
+                  textTransform: "uppercase",
+                }}
+              >
+                DOĞRUDAN TEMİN İLE İLGİLİ BİLGİLER
+              </td>
+            </tr>
             {rows.map((row) => (
               <tr key={row.id}>
                 <td
@@ -192,121 +196,249 @@ export function DogrudanTeminOnayBelgesi({
                     fontWeight: row.isBold ? "bold" : "normal",
                   }}
                 >
-                  {row.id === "butceTertibi" ? (
-                    butceTertibiList.length > 0 ? (
-                      <div>
-                        {butceTertibiList.map((item: string, idx: number) => (
-                          <div key={idx}>
-                            <EditableField
-                              name={`butceTertibi_${idx}`}
-                              value={item}
-                              placeholder="Bütçe Tertibi"
-                            />
+                  {row.id === "butceTertibi"
+                    ? (
+                      butceTertibiList.length > 0
+                        ? (
+                          <div>
+                            {butceTertibiList.map((
+                              item: string,
+                              idx: number,
+                            ) => (
+                              <div key={idx}>
+                                <EditableField
+                                  name={`butceTertibi_${idx}`}
+                                  value={item}
+                                  placeholder="Bütçe Tertibi"
+                                />
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <EditableField
-                        name="butceTertibi_0"
-                        value="Belirtilmedi"
-                        placeholder="Bütçe Tertibi"
-                      />
+                        )
+                        : (
+                          <EditableField
+                            name="butceTertibi_0"
+                            value="Belirtilmedi"
+                            placeholder="Bütçe Tertibi"
+                          />
+                        )
                     )
-                  ) : row.renderValue ? (
-                    row.renderValue()
-                  ) : (
-                    <EditableField
-                      name={row.name}
-                      value={row.value}
-                      placeholder={row.placeholder}
-                      selectOptions={row.selectOptions}
-                    />
-                  )}
+                    : row.renderValue
+                    ? (
+                      row.renderValue()
+                    )
+                    : (
+                      <EditableField
+                        name={row.name}
+                        value={row.value}
+                        placeholder={row.placeholder}
+                        selectOptions={row.selectOptions}
+                      />
+                    )}
                 </td>
               </tr>
             ))}
-          </tbody>
-        </table>
-
-        {/* THIRD SECTION: DIĞER AÇIKLAMALAR */}
-        <div
-          style={{
-            textAlign: "center",
-            fontWeight: "bold",
-            fontSize: "10pt",
-            margin: "12px 0 6px 0",
-            textTransform: "uppercase",
-          }}
-        >
-          DOĞRUDAN TEMİN İLE İLGİLİ DİĞER AÇIKLAMALAR
-        </div>
-        <div
-          style={{
-            border: "1px solid #000",
-            minHeight: "60px",
-            padding: "6px 8px",
-            fontSize: "9.5pt",
-            textAlign: "justify",
-            marginBottom: "10px",
-          }}
-        >
-          <EditableField
-            name="isinAciklamasi"
-            value={
-              data.isinAciklamasi ||
-              "Yukarıda belirtilen ihtiyacın 4734 sayılı Kamu İhale Kanununun 22/d maddesi uyarınca doğrudan temin usulüyle karşılanması ve piyasa fiyat araştırması yapılarak alımın gerçekleştirilmesi hususunda onaylarınızı arz ederim."
-            }
-            placeholder="Açıklama giriniz..."
-            multiline
-          />
-        </div>
-
-        {/* FOURTH SECTION: ONAY */}
-        <div
-          style={{
-            textAlign: "center",
-            fontWeight: "bold",
-            fontSize: "10pt",
-            margin: "14px 0 6px 0",
-            textTransform: "uppercase",
-          }}
-        >
-          ONAY
-        </div>
-
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            border: "1px solid #000",
-            pageBreakInside: "avoid",
-          }}
-        >
-          <tbody>
+            {/* THIRD SECTION: DIĞER AÇIKLAMALAR */}
             <tr>
-              {/* LEFT COLUMN (Arz Eden) */}
               <td
+                colSpan={2}
                 style={{
                   border: "1px solid #000",
-                  padding: "10px",
-                  width: "50%",
-                  verticalAlign: "top",
                   textAlign: "center",
-                  fontSize: "9.5pt",
+                  fontWeight: "bold",
+                  fontSize: "10pt",
+                  padding: "10px 8px",
+                  textTransform: "uppercase",
                 }}
               >
+                DOĞRUDAN TEMİN İLE İLGİLİ DİĞER AÇIKLAMALAR
+              </td>
+            </tr>
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  padding: 0,
+                  verticalAlign: "top",
+                }}
+              >
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    tableLayout: "fixed",
+                  }}
+                >
+                  <tbody>
+                    <tr>
+                      <td
+                        style={{
+                          width: "50%",
+                          borderRight: "1px solid #000",
+                          height: "130px",
+                          verticalAlign: "top",
+                          padding: "6px 8px",
+                          fontSize: "9pt",
+                          textAlign: "left",
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {yaklasikMaliyetPersoneller.length > 0 && (
+                          <div style={{ marginBottom: "10px" }}>
+                            <p style={{ margin: "0 0 3px 0" }}>
+                              Bu işin yaklaşık maliyetinin tespitinde aşağıda
+                              isimleri yazılı personel görevlendirilmiştir.
+                            </p>
+                            {yaklasikMaliyetPersoneller.map((p, idx) => (
+                              <div key={`ym-${p.adSoyad}-${idx}`}>
+                                {idx + 1}-) {p.adSoyad}
+                                {p.unvan ? ` (${p.unvan})` : ""}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <p style={{ margin: "0 0 3px 0" }}>
+                          Bu işin piyasa araştırmasında aşağıda isimleri yazılı
+                          personel görevlendirilmiştir.
+                        </p>
+                        {gorevlendirilenPersoneller.length > 0 ? (
+                          <div>
+                            {gorevlendirilenPersoneller.map((p, idx) => (
+                              <div key={`piyasa-${p.adSoyad}-${idx}`}>
+                                {idx + 1}-) {p.adSoyad}
+                                {p.unvan ? ` (${p.unvan})` : ""}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <EditableField
+                            name="gorevlendirmeMetni"
+                            value={(data as any).gorevlendirmeMetni || ""}
+                            placeholder="Piyasa araştırması görevlisi atanmamış..."
+                            multiline
+                          />
+                        )}
+                      </td>
+                      <td
+                        style={{
+                          width: "50%",
+                          height: "130px",
+                          verticalAlign: "top",
+                          padding: "6px 8px",
+                          fontSize: "9pt",
+                          textAlign: "left",
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        <p style={{ margin: "0 0 3px 0" }}>
+                          Bu işin Muayene Kabul Komisyonu aşağıda isimleri
+                          yazılı personelden oluşturulmuştur.
+                        </p>
+                        {muayenePersoneller.length > 0 ? (
+                          <div>
+                            {muayenePersoneller.map((p, idx) => (
+                              <div key={`muayene-${p.adSoyad}-${idx}`}>
+                                {p.gorev ? `${p.gorev}: ` : ""}
+                                {p.adSoyad}
+                                {p.unvan ? ` (${p.unvan})` : ""}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <EditableField
+                            name="muayeneKomisyonMetni"
+                            value={(data as any).muayeneKomisyonMetni || ""}
+                            placeholder="Muayene ve Kabul Komisyonu atanmamış..."
+                            multiline
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  padding: "6px 8px",
+                  fontSize: "9.5pt",
+                  textAlign: "justify",
+                  lineHeight: 1.35,
+                }}
+              >
+                <EditableField
+                  name="isinAciklamasi"
+                  value={
+                    data.isinAciklamasi ||
+                    (data as any).notlar ||
+                    ""
+                  }
+                  placeholder="Diğer açıklamalar, işin kapsamı, teslim süresi veya özel notları giriniz..."
+                  multiline
+                />
+              </td>
+            </tr>
+
+            {/* FOURTH SECTION: ONAY */}
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  textAlign: "center",
+                  fontWeight: "bold",
+                  fontSize: "10pt",
+                  padding: "10px 8px",
+                  textTransform: "uppercase",
+                }}
+              >
+                ONAY
+              </td>
+            </tr>
+            <tr>
+              <td
+                colSpan={2}
+                style={{
+                  border: "1px solid #000",
+                  padding: 0,
+                }}
+              >
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    pageBreakInside: "avoid",
+                  }}
+                >
+                  <tbody>
+                    <tr>
+                      {/* LEFT COLUMN (Arz Eden) */}
+                      <td
+                        style={{
+                          borderRight: "1px solid #000",
+                          padding: "16px 10px 18px 10px",
+                          width: "50%",
+                          verticalAlign: "top",
+                          textAlign: "center",
+                          fontSize: "9.5pt",
+                        }}
+                      >
                 <div
                   style={{
-                    textAlign: "justify",
-                    marginBottom: "20px",
-                    textIndent: "15px",
+                    textAlign: "center",
+                    marginBottom: "18px",
                     lineHeight: 1.35,
                   }}
                 >
                   Yukarıda belirtilen işin doğrudan temin yoluyla satın alınması
                   hususunda onaylarınızı arz ederim.
                 </div>
-                <div style={{ marginTop: "25px", textAlign: "center" }}>
+                <div style={{ marginTop: "22px", textAlign: "center" }}>
                   <div>
                     <DateEditableField
                       name="tarih"
@@ -314,7 +446,7 @@ export function DogrudanTeminOnayBelgesi({
                       placeholder="GG.AA.YYYY"
                     />
                   </div>
-                  <div style={{ marginTop: "20px", fontWeight: "bold" }}>
+                  <div style={{ marginTop: "42px", fontWeight: "bold" }}>
                     <EditableField
                       name="hazirlayanPersonelAdi"
                       value={hazirlayanAdi}
@@ -332,21 +464,26 @@ export function DogrudanTeminOnayBelgesi({
                 </div>
               </td>
 
-              {/* RIGHT COLUMN (Onaylayan) */}
-              <td
-                style={{
-                  border: "1px solid #000",
-                  padding: "10px",
-                  width: "50%",
-                  verticalAlign: "top",
-                  textAlign: "center",
-                  fontSize: "9.5pt",
-                }}
-              >
-                <div style={{ fontWeight: "bold", marginBottom: "20px" }}>
+                      {/* RIGHT COLUMN (Onaylayan) */}
+                      <td
+                        style={{
+                          padding: "16px 10px 18px 10px",
+                          width: "50%",
+                          verticalAlign: "top",
+                          textAlign: "center",
+                          fontSize: "9.5pt",
+                        }}
+                      >
+                <div
+                  style={{
+                    fontWeight: "bold",
+                    marginBottom: "18px",
+                    textAlign: "center",
+                  }}
+                >
                   UYGUNDUR
                 </div>
-                <div style={{ marginTop: "40px", textAlign: "center" }}>
+                <div style={{ marginTop: "36px", textAlign: "center" }}>
                   <div>
                     <DateEditableField
                       name="onayTarihi"
@@ -354,7 +491,7 @@ export function DogrudanTeminOnayBelgesi({
                       placeholder="GG.AA.YYYY"
                     />
                   </div>
-                  <div style={{ marginTop: "20px", fontWeight: "bold" }}>
+                  <div style={{ marginTop: "42px", fontWeight: "bold" }}>
                     <EditableField
                       name="onaylayanPersonelAdi"
                       value={onaylayanAdi}
@@ -370,6 +507,10 @@ export function DogrudanTeminOnayBelgesi({
                   </div>
                   <div>Harcama Yetkilisi</div>
                 </div>
+              </td>
+            </tr>
+                  </tbody>
+                </table>
               </td>
             </tr>
           </tbody>

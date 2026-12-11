@@ -7,7 +7,8 @@
  * 4. En Avantajlı Fiyat ve Fiyat Karşılaştırma Cetveli
  */
 
-import { roundKurus, formatTL } from './paraVeYuvarlamaUtils'
+import { roundKurus } from './paraVeYuvarlamaUtils'
+import { formatTL } from '../formatters'
 
 export interface TeklifKalemi {
   firmaId?: string

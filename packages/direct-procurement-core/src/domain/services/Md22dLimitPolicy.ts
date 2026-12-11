@@ -1,4 +1,5 @@
-import { md22dLimiti, type IdareTipi, type Money } from '@temin360/domain'
+import { md22dLimiti, type IdareTipi } from '../kik/limits'
+import type { Money } from '../money'
 
 /**
  * Parasal limit değerlendirme sonucu.

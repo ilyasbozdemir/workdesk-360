@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "baseUrl": ".",
     "paths": {
-      "@temin360/contracts": ["../contracts/index.ts"]
+      "@temin360/direct-procurement-core/contracts": ["../direct-procurement-core/src/contracts/index.ts"]
     }
   },
   "include": ["src/**/*"]

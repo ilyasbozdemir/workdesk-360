@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
-import { TemplateRegistry, DocumentRenderer } from '@worksuite-360/document-engine'
+import { TemplateRegistry, DocumentRenderer, DocumentEngine } from '@worksuite-360/document-engine'
 import {
   registerTeminTemplates,
+  configureTeminEngine,
+  DocumentValidationService,
   LuzumMuzekkeresiResolver,
   IhtiyacListesiResolver,
   IhtiyacTalepFormuResolver,
@@ -70,6 +72,41 @@ describe('registerTeminTemplates — IoC Şablon Enjeksiyonu', () => {
 
     expect(customRegistry.has('luzum_muzekkeresi')).toBe(true)
     expect(customRegistry.has('ihtiyac_listesi')).toBe(true)
+  })
+
+  it('5. configureTeminEngine tekrar çağrıldığında base-template-schema kuralını mükerrer kaydetmez ve warning kaydetmeyi engellemez', () => {
+    DocumentValidationService.clearRules()
+    configureTeminEngine()
+    configureTeminEngine()
+
+    const globalRules = DocumentValidationService.getRulesForTemplate('harcama_talimati')
+    const baseRules = globalRules.filter((r) => r.id === 'base-template-schema')
+    expect(baseRules).toHaveLength(1)
+
+    // Eksik/kısmi snapshot verisi yalnızca warning üretir, isValid = true kalır
+    const warningReport = DocumentEngine.validate('harcama_talimati', { baslik: 'Kısmi Veri' })
+    expect(warningReport.isValid).toBe(true)
+
+    // Gerçek error seviyesindeki kural ise isValid = false üretir
+    DocumentValidationService.registerRule('harcama_talimati', {
+      id: 'test-required-error',
+      description: 'Test error kuralı',
+      severity: 'error',
+      validate: (payload) =>
+        !payload?.zorunluAlan
+          ? [
+              DocumentValidationService.createIssue({
+                code: 'REQUIRED_ERROR',
+                field: 'zorunluAlan',
+                message: 'Zorunlu alan eksik',
+                severity: 'error',
+              }),
+            ]
+          : [],
+    })
+    const errorReport = DocumentEngine.validate('harcama_talimati', { baslik: 'Eksik' })
+    expect(errorReport.isValid).toBe(false)
+    expect(errorReport.errors.length).toBeGreaterThan(0)
   })
 })
 

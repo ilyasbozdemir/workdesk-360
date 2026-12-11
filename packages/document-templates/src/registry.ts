@@ -1,5 +1,5 @@
 import type { ProcessMapping } from "./resolver/types";
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 import { ANCILLARY_MAPPINGS } from "./constants/ancillary-mappings";
 import { toCanonicalDocId } from "./constants/template-constants";
 import type React from "react";
@@ -25,7 +25,7 @@ import { DogrudanTeminOnayBelgesi } from "./templates/dogrudan-temin-onay-belges
 import { ButceSorgusu } from "./templates/butce-sorgusu";
 import { DogrudanTeminSozlesmesi } from "./templates/dogrudan-temin-sozlesmesi";
 import { SozlesmeyeDavet } from "./templates/sozlesmeye-davet";
-import { MuayeneKabulKomisyonu } from "./templates/muayene-kabul-komisyonu";
+import { MuayeneKabulKomisyonu } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi";
 import { MuayeneKabulTutanagi } from "./templates/muayene-kabul-tutanagi";
 import { HarcamaPusulasi } from "./templates/harcama-pusulasi";
 import { OdemeYazisi } from "./templates/odeme-yazisi";
@@ -67,7 +67,7 @@ import { dataMapping as dogrudanTeminOnayBelgesiMapping } from "./templates/dogr
 import { dataMapping as butceSorgusuMapping } from "./templates/butce-sorgusu/data.mapping";
 import { dataMapping as dogrudanTeminSozlesmesiMapping } from "./templates/dogrudan-temin-sozlesmesi/data.mapping";
 import { dataMapping as sozlesmeyeDavetMapping } from "./templates/sozlesmeye-davet/data.mapping";
-import { dataMapping as muayeneKabulKomisyonuMapping } from "./templates/muayene-kabul-komisyonu/data.mapping";
+import { dataMapping as muayeneKabulKomisyonuMapping } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/data.mapping";
 import { dataMapping as muayeneKabulTutanagiMapping } from "./templates/muayene-kabul-tutanagi/data.mapping";
 import { dataMapping as harcamaPusulasiMapping } from "./templates/harcama-pusulasi/data.mapping";
 import { dataMapping as odemeYazisiMapping } from "./templates/odeme-yazisi/data.mapping";
@@ -272,11 +272,11 @@ export const templateRegistry = {
   komisyon_gorevlendirme_onayi: {
     id: "komisyon-gorevlendirme-onayi",
     name: "KomisyonGorevlendirmeOnayi",
-    title: "Piyasa Fiyat Araştırması ve Muayene Kabul Görevlendirme Onayı",
+    title: "Komisyon Görevlendirme Onayı",
     category: "1-ihtiyac-tespiti-ve-baslangic",
     categoryLabel: "Hazırlık & İhtiyaç",
     description:
-      "Piyasa Araştırma veya Muayene Kabul Komisyon üyelerinin görevlendirme oluru",
+      "Piyasa fiyat araştırma ve muayene kabul komisyonlarının görevlendirme onay yazısı",
     component: KomisyonGorevlendirmeOnayi,
     orientation: "portrait",
     groups: ["piyasa_arastirma", "muayene_kabul", "olur_onay"],
@@ -302,7 +302,7 @@ export const templateRegistry = {
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
-      supportsOlur: true,
+      supportsOlur: false,
       supportsCommission: true,
       supportedCommissionTypes: [
         "piyasa_fiyat",
@@ -318,9 +318,7 @@ export const templateRegistry = {
         onaylayan: "show",
       },
     },
-    standartFormKodu: "4734 KİK m.22",
-    standartFormAdi:
-      "Piyasa Fiyat Araştırması ve Muayene Kabul Görevlendirme Onayı",
+    standartFormAdi: "Komisyon Görevlendirme Onayı",
   },
   komisyon_gorevlendirme_onayi_eki: {
     id: "komisyon-gorevlendirme-onayi-eki",
@@ -404,7 +402,7 @@ export const templateRegistry = {
   son_alim_fiyat_cetveli: {
     id: "son-alim-fiyat-cetveli",
     name: "SonAlimFiyatCetveli",
-    title: "Son Alım Fiyat Araştırma ve Mukayese Cetveli",
+    title: "Son Alım Fiyat Cetveli",
     category: "1-ihtiyac-tespiti-ve-baslangic",
     categoryLabel: "Hazırlık & İhtiyaç",
     description:
@@ -417,7 +415,7 @@ export const templateRegistry = {
     mapping: sonAlimFiyatCetveliMapping,
     version: 1,
     capabilities: { ...DEFAULT_CAPS, supportsOlur: true, supportsLogos: true },
-    standartFormAdi: "Son Alım Fiyat Araştırma ve Mukayese Cetveli",
+    standartFormAdi: "Son Alım Fiyat Cetveli",
   },
 
   // 2. Piyasa Fiyat Araştırması
@@ -576,9 +574,9 @@ export const templateRegistry = {
   dogrudan_temin_onay_belgesi: {
     id: "dogrudan-temin-onay-belgesi",
     name: "DogrudanTeminOnayBelgesi",
-    title: "Harcama Talimatı",
-    category: "3-siparis-ve-sozlesme",
-    categoryLabel: "Sipariş & Sözleşme",
+    title: "Doğrudan Temin Onay Belgesi",
+    category: "2-piyasa-fiyat-arastirmasi",
+    categoryLabel: "Piyasa Fiyat Araştırması",
     description: "Karara bağlanan alımın yetkili makam onay belgesi",
     component: DogrudanTeminOnayBelgesi,
     orientation: "portrait",
@@ -595,29 +593,6 @@ export const templateRegistry = {
     },
     kikKodu: "KİK024.0/M",
     kikAdi: "Harcama Talimatı",
-  },
-  dogrudan_temin_sonuc_onay_belgesi: {
-    id: "dogrudan-temin-sonuc-onay-belgesi",
-    name: "DogrudanTeminSonucOnayBelgesi",
-    title: "Piyasa Fiyat Araştırması Sonuç Onay Belgesi",
-    category: "3-siparis-ve-sozlesme",
-    categoryLabel: "Sipariş & Sözleşme",
-    description: "Alım sonucunun yetkili makam onay belgesi",
-    component: DogrudanTeminOnayBelgesi,
-    orientation: "portrait",
-    group: "olur_onay",
-    workflowProfile: "olur_onay",
-    dataMapping: dogrudanTeminOnayBelgesiMapping,
-    mapping: dogrudanTeminOnayBelgesiMapping,
-    version: 1,
-    capabilities: {
-      ...DEFAULT_CAPS,
-      supportsOlur: true,
-      supportsFirmaListesi: true,
-      supportsLogos: true,
-    },
-    standartFormKodu: "4734 KİK m.22",
-    standartFormAdi: "Piyasa Fiyat Araştırması Sonuç Onay Belgesi",
   },
   butce_sorgusu: {
     id: "butce-sorgusu",
@@ -962,7 +937,7 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   piyasa_fiyat_arastirma_tutanagi: "piyasa_fiyat_arastirma_tutanagi",
   kabul_edilen_teklif: "kabul_edilen_teklif",
   dogrudan_temin_onay_belgesi: "dogrudan_temin_onay_belgesi",
-  dogrudan_temin_sonuc_onay_belgesi: "dogrudan_temin_sonuc_onay_belgesi",
+  dogrudan_temin_sonuc_onay_belgesi: "dogrudan_temin_onay_belgesi",
   butce_sorgusu: "butce_sorgusu",
   dogrudan_temin_sozlesmesi: "dogrudan_temin_sozlesmesi",
   sozlesmeye_davet: "sozlesmeye_davet",
@@ -1004,7 +979,7 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   "piyasa-fiyat-arastirma-tutanagi": "piyasa_fiyat_arastirma_tutanagi",
   "kabul-edilen-teklif": "kabul_edilen_teklif",
   "dogrudan-temin-onay-belgesi": "dogrudan_temin_onay_belgesi",
-  "dogrudan-temin-sonuc-onay-belgesi": "dogrudan_temin_sonuc_onay_belgesi",
+  "dogrudan-temin-sonuc-onay-belgesi": "dogrudan_temin_onay_belgesi",
   "butce-sorgusu": "butce_sorgusu",
   "dogrudan-temin-sozlesmesi": "dogrudan_temin_sozlesmesi",
   "sozlesmeye-davet": "sozlesmeye_davet",
