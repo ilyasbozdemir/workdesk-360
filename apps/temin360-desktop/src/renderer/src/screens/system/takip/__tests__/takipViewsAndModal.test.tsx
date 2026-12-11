@@ -318,7 +318,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
       ).toBeGreaterThan(0)
       expect(screen.getByText('32.000 ₺')).toBeTruthy()
       expect(screen.getByText('Bilgi İşlem Dairesi')).toBeTruthy()
-      expect(screen.getByText('1. Hazırlık')).toBeTruthy()
+      expect(screen.getByText('1. İhtiyaç Listesi & Maliyet & Onay')).toBeTruthy()
     })
 
     it('Kapat butonu ve ESC tuşu dialogu kapatır', () => {
@@ -362,7 +362,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
 
       // Click Stage 2 stepper button (Piyasa Fiyat Araştırması)
       const stage2Btn = screen.getByRole('button', {
-        name: /2\. Piyasa & Teklif/i
+        name: /2\. Piyasa Fiyat Araştırması/i
       })
       fireEvent.click(stage2Btn)
 

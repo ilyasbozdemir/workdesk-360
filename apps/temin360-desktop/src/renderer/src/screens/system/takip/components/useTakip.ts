@@ -18,6 +18,7 @@ import {
 } from "./takip.types";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { fetchCanonicalDossierPricing } from "../../../../services/dossier/dossierPriceSyncService";
+import { STEP_LABELS } from "../../../../constants/stepLabels";
 
 export const STAGE_ROUTES: Record<number, string> = {
   1: "/dosya/hazirlik-ve-ihtiyac",
@@ -27,10 +28,10 @@ export const STAGE_ROUTES: Record<number, string> = {
 };
 
 export const STAGE_SHORT_LABELS: Record<number, string> = {
-  1: "Hazırlık",
-  2: "Araştırma",
-  3: "Yüklenici & Sipariş",
-  4: "Muayene & Kabul & Ödeme",
+  1: STEP_LABELS.STEP_1_SHORT,
+  2: STEP_LABELS.STEP_2_SHORT,
+  3: STEP_LABELS.STEP_3_SHORT,
+  4: STEP_LABELS.STEP_4_SHORT,
 };
 
 export function useTakip(): UseTakipReturn {
