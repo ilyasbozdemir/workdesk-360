@@ -34,10 +34,9 @@ interface UseKomisyonAtamaParams {
 
 export function detectAlimYontemi(row?: {
   ihale_sekli?: string | null
-  temin_usulu?: string | null
   ihale_tipi?: string | null
 }): AlimYontemiModu {
-  const combined = [row?.ihale_sekli, row?.temin_usulu, row?.ihale_tipi]
+  const combined = [row?.ihale_sekli, row?.ihale_tipi]
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
@@ -169,7 +168,7 @@ export function useKomisyonAtama({
           try {
             const dRes = await (window as any).electron.ipcRenderer.invoke(
               'db:query',
-              'SELECT ihale_sekli, temin_usulu, ihale_tipi FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
+              'SELECT ihale_sekli, ihale_tipi FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
               [activeDosyaId]
             )
             if (dRes?.success && dRes.data?.[0] && isMounted) {
