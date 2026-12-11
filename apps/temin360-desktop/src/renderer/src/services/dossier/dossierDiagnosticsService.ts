@@ -130,14 +130,14 @@ export async function runDossierSelfHeal(dosyaId: number): Promise<void> {
       try {
         const auditRes = await ipc.invoke(
           'db:query',
-          `SELECT table_name, action, created_at FROM sys_audit_logs
+          `SELECT table_name, operation_type, timestamp FROM sys_audit_logs
            WHERE table_name IN ('DATA_TeminKalemTeklif', 'DATA_TeminKalem')
-             AND action = 'DELETE'
+             AND operation_type = 'DELETE'
            ORDER BY id DESC LIMIT 1`
         )
         const lastDel = auditRes?.data?.[0]
         if (lastDel) {
-          auditHint = ` Son silme kaydı: ${lastDel.table_name} (${lastDel.created_at}).`
+          auditHint = ` Son silme kaydı: ${lastDel.table_name} (${lastDel.timestamp}).`
         }
       } catch {
         // sys_audit_logs yoksa sessiz geç
