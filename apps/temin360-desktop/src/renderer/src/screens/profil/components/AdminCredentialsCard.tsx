@@ -120,7 +120,9 @@ export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
               Bilgileri
             </h3>
             <span className="text-[11px] text-slate-400">
-              Uygulama açılışında kimlik doğrulama için kullanılır
+              Uygulama açılışında kimlik doğrulama için kullanılır • Yönetici
+              adı/unvan ve EKAP girişleri yalnızca bu bilgisayara özel saklanır;
+              çalışma dosyasıyla diğer cihazlara taşınmaz
             </span>
           </div>
 

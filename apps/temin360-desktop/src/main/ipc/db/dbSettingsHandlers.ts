@@ -4,6 +4,13 @@ import os from 'os'
 import path from 'path'
 import { workspaceManager } from '../../database/workspace'
 import { getSetting } from '../../utils/settingsHelper'
+import {
+  mergeLocalProfile,
+  partitionSettingsMap,
+  readLocalProfile,
+  seedLocalProfileFromSettings,
+  writeLocalProfile
+} from '../../utils/localProfile'
 import { applyPassword } from './dbAuthHandlers'
 import { verifyPassword } from './authCrypto'
 
@@ -129,6 +136,29 @@ export function registerDbSettingsHandlers(): void {
         // TANIM_Kurum table may not exist yet
       }
 
+      // PC'ye özel lokal profil (yönetici adı/unvan, EKAP girişleri):
+      // Çalışma dosyasıyla gezmez; bu cihazın kendi değeri kazanır. İlk açılışta
+      // lokal profil boşsa paylaşılan değerlerle bir kez tohumlanır.
+      try {
+        const localBefore = readLocalProfile()
+        const seeded = seedLocalProfileFromSettings(settingsObj, localBefore)
+        const seededChanged =
+          Object.keys(seeded).length !== Object.keys(localBefore).length ||
+          Object.entries(seeded).some(
+            ([k, v]) => localBefore[k as keyof typeof localBefore] !== v
+          )
+        if (seededChanged) writeLocalProfile(seeded)
+        Object.assign(settingsObj, mergeLocalProfile(settingsObj, seeded))
+        settingsObj.localProfileDevice = os.hostname()
+        try {
+          settingsObj.localProfileOsUser = os.userInfo().username
+        } catch {
+          settingsObj.localProfileOsUser = ''
+        }
+      } catch (localErr) {
+        console.warn('[localProfile] Lokal profil uygulanamadı:', localErr)
+      }
+
       return {
         activeKurumId: settingsObj.activeKurumId || '1',
         institutionName: settingsObj.institutionName || 'Bilinmeyen Kurum',
@@ -169,6 +199,15 @@ export function registerDbSettingsHandlers(): void {
   ipcMain.handle('db:save-settings', async (_, settingsMap: Record<string, string>) => {
     try {
       const db = workspaceManager.getDb()
+
+      // PC'ye özel alanlar (yönetici adı/unvan, EKAP girişleri) çalışma dosyasına
+      // YAZILMAZ; yalnızca bu cihazdaki lokal profile kaydedilir. Böylece X PC'de
+      // yazılan ad Drive/Ağ ile Y PC'ye sızmaz, Y PC'deki ad X'i ezmez.
+      const { local: localPart, workspace: workspacePart } = partitionSettingsMap(settingsMap)
+      if (Object.keys(localPart).length > 0) {
+        writeLocalProfile(localPart)
+      }
+
       const insertStmt = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
       const transaction = db.transaction((settings: Record<string, string>) => {
         for (const [key, value] of Object.entries(settings)) {
@@ -176,7 +215,7 @@ export function registerDbSettingsHandlers(): void {
           insertStmt.run(key, value)
         }
       })
-      transaction(settingsMap)
+      transaction(workspacePart)
 
       // Parola değişikliği: yalnızca yeni (boş olmayan) parola gönderildiyse ve mevcut parolayla
       // aynı değilse hashlenerek kaydedilir.

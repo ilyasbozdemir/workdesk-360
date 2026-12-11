@@ -5,6 +5,7 @@ import child_process from 'child_process'
 import crypto from 'crypto'
 import { workspaceManager } from '../../database/workspace'
 import { getSetting } from '../../utils/settingsHelper'
+import { readLocalProfile } from '../../utils/localProfile'
 import { hashPassword, verifyPassword, isHashedPassword } from './authCrypto'
 import { initSessionContext } from '@dt/database'
 
@@ -89,9 +90,14 @@ export function scrubPasswordHistory(db: any): void {
 export function savePasswordToHistory(db: any, user: string, _pass: string, hostname: string): void {
   try {
     let history = readHistory(db)
+    // Denetim kaydı işlem anındaki PC'ye özel lokal görüntü adıyla yazılır:
+    // X PC'de işlem yapan kişi X adıyla, Y PC'deki kişi M adıyla görünür;
+    // paylaşılan kullanıcı adı (adminUsername) tek başına karışıklığa yol açmaz.
+    const localDisplayName = readLocalProfile().adminName || undefined
     history.unshift({
       id: `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
       username: user,
+      displayName: localDisplayName,
       hostname,
       osUsername: os.userInfo().username,
       createdAt: new Date().toISOString()
