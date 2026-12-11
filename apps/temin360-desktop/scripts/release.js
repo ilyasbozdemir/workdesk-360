@@ -605,12 +605,12 @@ function main() {
   // 7. Push
   if (!flags.noPush && !flags.dryRun) {
     console.log(c.cyan("\n🚀 Remote'a push ediliyor..."))
-    exec('git push')
+    exec(`git push -u origin "${releaseBranch}"`)
     exec(`git push origin ${tag}`)
     console.log(c.green('✅ Commit ve tag push edildi'))
   } else if (flags.noPush) {
     console.log(c.yellow('\nℹ️  Push atlandı (--no-push). Manuel push için:'))
-    console.log(c.dim(`    git push && git push origin ${tag}`))
+    console.log(c.dim(`    git push -u origin "${releaseBranch}" && git push origin ${tag}`))
   }
 
   // 8. Özet
