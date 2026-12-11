@@ -230,7 +230,16 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
       }
     }
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
-    await newFirmButton.click({ force: true })
+
+    // "Yeni Firma" önce İstekli Firma Seçimi modalını açar; yeni firma kaydı
+    // formu onun içindeki "+ Yeni Firma Kaydı" butonuyla açılır.
+    const openNewFirmModal = async (): Promise<void> => {
+      await newFirmButton.click({ force: true })
+      const entryBtn = page.locator('button:has-text("Yeni Firma Kaydı")').first()
+      await expect(entryBtn).toBeVisible({ timeout: 10000 })
+      await entryBtn.click()
+    }
+    await openNewFirmModal()
 
     await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({ timeout: 10000 })
     await page.locator('input[placeholder*="ABC Medikal"], input[placeholder*="Örn:"]').first().fill(firma1Unvan)
@@ -244,7 +253,7 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
     await expect(page.locator(`text=${firma1Unvan}`).first()).toBeVisible({ timeout: 10000 })
 
     // Firma 2 Ekle
-    await newFirmButton.click({ force: true })
+    await openNewFirmModal()
     await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({ timeout: 10000 })
     await page.locator('input[placeholder*="ABC Medikal"], input[placeholder*="Örn:"]').first().fill(firma2Unvan)
     await page.locator('input[placeholder*="VKN"]').first().fill(firma2Vkn)

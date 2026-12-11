@@ -286,6 +286,11 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
     }
     await expect(newFirmBtn).toBeVisible({ timeout: 10000 })
     await newFirmBtn.click({ force: true })
+    // "Yeni Firma" önce İstekli Firma Seçimi modalını açar; yeni firma kaydı
+    // formu onun içindeki "+ Yeni Firma Kaydı" butonuyla açılır.
+    const newFirmEntryBtn = page.locator('button:has-text("Yeni Firma Kaydı")').first()
+    await expect(newFirmEntryBtn).toBeVisible({ timeout: 10000 })
+    await newFirmEntryBtn.click()
     await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({
       timeout: 10000
     })

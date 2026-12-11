@@ -175,7 +175,16 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       }
     }
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
-    await newFirmButton.click({ force: true })
+
+    // "Yeni Firma" önce İstekli Firma Seçimi modalını açar; yeni firma kaydı
+    // formu onun içindeki "+ Yeni Firma Kaydı" butonuyla açılır.
+    const openNewFirmModal = async (): Promise<void> => {
+      await newFirmButton.click({ force: true })
+      const entryBtn = page.locator('button:has-text("Yeni Firma Kaydı")').first()
+      await expect(entryBtn).toBeVisible({ timeout: 10000 })
+      await entryBtn.click()
+    }
+    await openNewFirmModal()
 
     // Modal açıldı
     await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({ timeout: 10000 })
@@ -192,7 +201,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     console.log('[Stage 4 Test] Firma 1 arayüz üzerinden eklendi ve listede görüntülendi.')
 
     // Firma 2 Ekle
-    await newFirmButton.click({ force: true })
+    await openNewFirmModal()
     await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({ timeout: 10000 })
     await page.locator('input[placeholder*="ABC Medikal"], input[placeholder*="Örn:"]').first().fill(firma2Unvan)
     await page.locator('input[placeholder*="VKN"]').first().fill(firma2Vkn)

@@ -230,7 +230,7 @@ test.describe('Aşama 3: İhtiyaç ve Kalem İşlemleri (Gerçek UI ve Kalıcıl
     // ADIM 4: Kalem Düzenle ve Değişikliği SQLite Üzerinden Doğrula
     // -------------------------------------------------------------
     // Kalem 1 satırındaki düzenle butonuna tıkla
-    const editBtn = page.locator('button[title="İhtiyaç Kalemi Düzenle"]').first()
+    const editBtn = page.locator('button[title="Kalem Adı, Özellik, Miktar Düzenle"]').first()
     await editBtn.click()
 
     // Düzenleme satırında miktar alanını bul ve güncelle
