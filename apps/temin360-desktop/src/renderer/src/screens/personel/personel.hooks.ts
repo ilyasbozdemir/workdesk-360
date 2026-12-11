@@ -42,6 +42,19 @@ export interface PersonelWithRoles extends Partial<Personel> {
   assignedRoles?: string[]; // rol_kodu listesi
 }
 
+type SqlStatement = { sql: string; params: unknown[] }
+
+/** Boş/undefined metni veritabanında NULL olarak saklar; mevcut değeri korumak için çağıran taraf filtreler. */
+function normalizeOptionalText(value: unknown): string | null {
+  if (value === undefined || value === null) return null
+  const str = String(value)
+  return str.trim() === '' ? null : str
+}
+
+function normalizeForCompare(value: unknown): string {
+  return (value ?? "").toString().trim()
+}
+
 const ensureUnvanGecmisiTable = async (): Promise<void> => {
   await window.electron.ipcRenderer.invoke(
     "db:run",
@@ -246,92 +259,118 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
 
   const updatePersonelMutation = useMutation({
     mutationFn: async (personel: PersonelWithRoles & { id: number }) => {
-      // Önceki unvanı kontrol et
+      // Mevcut kaydı oku: kısmi güncellemelerde gönderilmeyen alanlar korunur.
       const oldRes = await window.electron.ipcRenderer.invoke(
         "db:query",
-        "SELECT unvan, gorev, birim FROM TANIM_Personel WHERE id = ?",
+        "SELECT * FROM TANIM_Personel WHERE id = ?",
         [personel.id],
-      );
-      const oldUnvan = oldRes.data?.[0]?.unvan || "";
-      const oldGorev = oldRes.data?.[0]?.gorev || "";
+      )
+      if (!oldRes?.success) throw new Error(oldRes?.error || "Personel okunamadı")
+      const old = oldRes.data?.[0]
+      if (!old) throw new Error("Personel bulunamadı")
 
-      const sql =
-        `UPDATE TANIM_Personel SET ad_soyad = ?, unvan = ?, gorev = ?, birim = ?, birim_id = ?, sicil_no = ?, telefon = ?, eposta = ?, aktif_mi = ?, avatar = ? WHERE id = ?`;
-      const params = [
-        personel.ad_soyad,
-        personel.unvan || null,
-        personel.gorev || null,
-        personel.birim || null,
-        personel.birim_id ?? null,
-        personel.sicil_no || null,
-        personel.telefon || null,
-        personel.eposta || null,
-        personel.aktif_mi !== undefined ? personel.aktif_mi : 1,
-        personel.avatar || null,
-        personel.id,
-      ];
+      const has = (key: keyof Personel): boolean =>
+        Object.prototype.hasOwnProperty.call(personel, key) &&
+        (personel as unknown as Record<string, unknown>)[key as string] !== undefined
 
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        sql,
-        params,
-      );
-      if (!res.success) throw new Error(res.error);
+      const nextAdSoyad = personel.ad_soyad ?? old.ad_soyad
+      const nextUnvan = has("unvan")
+        ? normalizeOptionalText(personel.unvan)
+        : normalizeOptionalText(old.unvan)
+      const nextGorev = has("gorev")
+        ? normalizeOptionalText(personel.gorev)
+        : normalizeOptionalText(old.gorev)
+      const nextBirim = has("birim")
+        ? normalizeOptionalText(personel.birim)
+        : normalizeOptionalText(old.birim)
+      const nextBirimId =
+        personel.birim_id !== undefined ? personel.birim_id : (old.birim_id ?? null)
+      const nextSicilNo = has("sicil_no")
+        ? normalizeOptionalText(personel.sicil_no)
+        : normalizeOptionalText(old.sicil_no)
+      const nextTelefon = has("telefon")
+        ? normalizeOptionalText(personel.telefon)
+        : normalizeOptionalText(old.telefon)
+      const nextEposta = has("eposta")
+        ? normalizeOptionalText(personel.eposta)
+        : normalizeOptionalText(old.eposta)
+      const nextAktifMi =
+        personel.aktif_mi !== undefined ? personel.aktif_mi : (old.aktif_mi ?? 1)
+      const nextAvatar = has("avatar")
+        ? normalizeOptionalText(personel.avatar)
+        : normalizeOptionalText(old.avatar)
 
-      // Eğer unvan veya görev değişmişse ve yeni unvan varsa, geçmişe otomatik olarak yeni dönem ekle
-      if (
-        personel.unvan &&
-        (personel.unvan !== oldUnvan || personel.gorev !== oldGorev)
-      ) {
-        const today = new Date().toISOString().split("T")[0];
-        // Önceki açık (bitiş tarihi olmayan) geçmiş kayıtlarını bugünün tarihiyle kapat
-        await window.electron.ipcRenderer.invoke(
-          "db:run",
-          `UPDATE TANIM_PersonelUnvanGecmisi 
-           SET bitis_tarihi = ?, aktif_mi = 0 
-           WHERE personel_id = ? AND (bitis_tarihi IS NULL OR bitis_tarihi = '')`,
-          [today, personel.id],
-        );
-
-        // Yeni unvan kaydını başlat
-        await window.electron.ipcRenderer.invoke(
-          "db:run",
-          `INSERT INTO TANIM_PersonelUnvanGecmisi (personel_id, unvan, gorev, birim, baslangic_tarihi, aktif_mi, aciklama) 
-           VALUES (?, ?, ?, ?, ?, 1, 'Unvan/Görev Güncellemesi')`,
-          [
+      const statements: SqlStatement[] = [
+        {
+          sql: `UPDATE TANIM_Personel SET
+                  ad_soyad = ?, unvan = ?, gorev = ?, birim = ?, birim_id = ?,
+                  sicil_no = ?, telefon = ?, eposta = ?, aktif_mi = ?, avatar = ?
+                WHERE id = ?`,
+          params: [
+            nextAdSoyad,
+            nextUnvan,
+            nextGorev,
+            nextBirim,
+            nextBirimId,
+            nextSicilNo,
+            nextTelefon,
+            nextEposta,
+            nextAktifMi,
+            nextAvatar,
             personel.id,
-            personel.unvan,
-            personel.gorev || null,
-            personel.birim || null,
-            today,
           ],
-        );
+        },
+      ]
+
+      // Unvan/görev/birim gerçekten değiştiyse geçmişe yeni dönem ekle.
+      // Gönderilmeyen (undefined) alanlar "değişiklik" sayılmaz; yalnızca açıkça
+      // farklılaşan değerler dönem kapatıp yeni dönem açar.
+      const historyChanged =
+        normalizeForCompare(nextUnvan) !== normalizeForCompare(old.unvan) ||
+        normalizeForCompare(nextGorev) !== normalizeForCompare(old.gorev) ||
+        normalizeForCompare(nextBirim) !== normalizeForCompare(old.birim)
+
+      if (nextUnvan && historyChanged) {
+        const today = new Date().toISOString().split("T")[0]
+        statements.push(
+          {
+            sql: `UPDATE TANIM_PersonelUnvanGecmisi
+                  SET bitis_tarihi = ?, aktif_mi = 0, updated_at = CURRENT_TIMESTAMP
+                  WHERE personel_id = ? AND (bitis_tarihi IS NULL OR bitis_tarihi = '')`,
+            params: [today, personel.id],
+          },
+          {
+            sql: `INSERT INTO TANIM_PersonelUnvanGecmisi
+                    (personel_id, unvan, gorev, birim, baslangic_tarihi, aktif_mi, aciklama)
+                  VALUES (?, ?, ?, ?, ?, 1, 'Unvan/Görev Güncellemesi')`,
+            params: [personel.id, nextUnvan, nextGorev, nextBirim, today],
+          },
+        )
       }
 
-      // Rol atamalarını güncelle
-      if (personel.assignedRoles) {
-        const transactions: { sql: string; params: unknown[] }[] = [];
-        transactions.push({
-          sql:
-            "UPDATE TANIM_Roller SET varsayilan_personel_id = NULL WHERE varsayilan_personel_id = ?",
+      // Rol atamaları yalnızca açıkça gönderildiyse senkronize edilir.
+      // assignedRoles === undefined ise roller korunur; [] ise roller bilinçli temizlenir.
+      if (personel.assignedRoles !== undefined) {
+        statements.push({
+          sql: "UPDATE TANIM_Roller SET varsayilan_personel_id = NULL WHERE varsayilan_personel_id = ?",
           params: [personel.id],
-        });
-
+        })
         for (const r of personel.assignedRoles) {
-          transactions.push({
-            sql:
-              "UPDATE TANIM_Roller SET varsayilan_personel_id = ? WHERE rol_kodu = ?",
+          statements.push({
+            sql: "UPDATE TANIM_Roller SET varsayilan_personel_id = ? WHERE rol_kodu = ?",
             params: [personel.id, r],
-          });
+          })
         }
-
-        await window.electron.ipcRenderer.invoke(
-          "db:transaction",
-          transactions,
-        );
       }
 
-      return res;
+      // Tüm yazma işlemleri tek atomik transaction içinde çalışır; herhangi biri
+      // başarısız olursa personel, geçmiş ve rol atamaları birlikte geri alınır.
+      const res = await window.electron.ipcRenderer.invoke(
+        "db:transaction",
+        statements,
+      )
+      if (!res.success) throw new Error(res.error)
+      return res
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["personel"] });
@@ -347,6 +386,14 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
           sql:
             "UPDATE TANIM_Roller SET varsayilan_personel_id = NULL WHERE varsayilan_personel_id = ?",
           params: [id],
+        },
+        {
+          sql: `UPDATE TANIM_Birim SET
+                  harcama_yetkilisi_id = CASE WHEN harcama_yetkilisi_id = ? THEN NULL ELSE harcama_yetkilisi_id END,
+                  gerceklestirme_gorevlisi_id = CASE WHEN gerceklestirme_gorevlisi_id = ? THEN NULL ELSE gerceklestirme_gorevlisi_id END,
+                  ilgili_personel_id = CASE WHEN ilgili_personel_id = ? THEN NULL ELSE ilgili_personel_id END
+                WHERE harcama_yetkilisi_id = ? OR gerceklestirme_gorevlisi_id = ? OR ilgili_personel_id = ?`,
+          params: [id, id, id, id, id, id],
         },
         {
           sql: "DELETE FROM TANIM_PersonelUnvanGecmisi WHERE personel_id = ?",
@@ -438,20 +485,39 @@ export function usePersonelUnvanGecmisi(personelId?: number): {
       item: Partial<PersonelUnvanGecmisi> & { id: number },
     ) => {
       await ensureUnvanGecmisiTable();
-      const sql = `UPDATE TANIM_PersonelUnvanGecmisi SET 
-        unvan = ?, gorev = ?, birim = ?, baslangic_tarihi = ?, bitis_tarihi = ?, aktif_mi = ?, dayanak_belge = ?, aciklama = ? 
-        WHERE id = ?`;
-      const params = [
-        item.unvan,
-        item.gorev || null,
-        item.birim || null,
-        item.baslangic_tarihi,
-        item.bitis_tarihi || null,
-        item.aktif_mi ?? (item.bitis_tarihi ? 0 : 1),
-        item.dayanak_belge || null,
-        item.aciklama || null,
-        item.id,
-      ];
+      // Kısmi güncelleme: yalnızca gönderilen alanlar yazılır, gönderilmeyen
+      // unvan/görev/birim vb. mevcut değerlerini korur.
+      const sets: string[] = []
+      const params: unknown[] = []
+      const assign = (column: string, value: unknown): void => {
+        sets.push(`${column} = ?`)
+        params.push(value)
+      }
+
+      if (item.unvan !== undefined) assign("unvan", item.unvan)
+      if (item.gorev !== undefined) assign("gorev", normalizeOptionalText(item.gorev))
+      if (item.birim !== undefined) assign("birim", normalizeOptionalText(item.birim))
+      if (item.baslangic_tarihi !== undefined) assign("baslangic_tarihi", item.baslangic_tarihi)
+      if (item.bitis_tarihi !== undefined) {
+        assign("bitis_tarihi", item.bitis_tarihi || null)
+      }
+      if (item.aktif_mi !== undefined) {
+        assign("aktif_mi", item.aktif_mi)
+      } else if (item.bitis_tarihi !== undefined) {
+        assign("aktif_mi", item.bitis_tarihi ? 0 : 1)
+      }
+      if (item.dayanak_belge !== undefined) {
+        assign("dayanak_belge", normalizeOptionalText(item.dayanak_belge))
+      }
+      if (item.aciklama !== undefined) {
+        assign("aciklama", normalizeOptionalText(item.aciklama))
+      }
+
+      if (sets.length === 0) return { success: true }
+      sets.push("updated_at = CURRENT_TIMESTAMP")
+      params.push(item.id)
+
+      const sql = `UPDATE TANIM_PersonelUnvanGecmisi SET ${sets.join(", ")} WHERE id = ?`
       const res = await window.electron.ipcRenderer.invoke(
         "db:run",
         sql,

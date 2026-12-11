@@ -70,7 +70,6 @@ const ROUTE_BY_DOSYA_ADI: Record<string, string> = {
   'fiyat-arastirmasi': '/dosya/cikti-merkezi',
   'piyasa-fiyat-arastirma-gorevlendirmesi': '/dosya/cikti-merkezi',
   'teklif-mektubu-dagitim-cizelgesi': '/dosya/cikti-merkezi',
-  'dogrudan-temin-sonuc-onay-belgesi': '/dosya/cikti-merkezi',
   'dogrudan-temin-sozlesmesi': '/dosya/cikti-merkezi',
   'dogrudan-temin-sozlesmesi-alternatif': '/dosya/cikti-merkezi',
   'dogrudan-temin-sozlesmesi-uzun': '/dosya/cikti-merkezi',
@@ -220,6 +219,24 @@ export function seedTemplates(db: Database.Database): void {
     )
     for (const [dosyaAdi, bilgi] of TEMPLATE_GROUP_MAP.entries()) {
       updateGrup.run(bilgi.grup_adi, bilgi.grup_siralama, `${dosyaAdi}.html`)
+    }
+
+    // Mükerrer "Piyasa Fiyat Araştırması Sonuç Onay Belgesi" kaydını DB'den temizle
+    try {
+      db.prepare(
+        `DELETE FROM TANIM_Sablon WHERE dosya_adi IN ('dogrudan-temin-sonuc-onay-belgesi', 'dogrudan-temin-sonuc-onay-belgesi.html') OR ad = 'Piyasa Fiyat Araştırması Sonuç Onay Belgesi'`
+      ).run()
+      db.prepare(
+        `DELETE FROM DATA_TeminBelgeSnapshot WHERE sablon_kodu IN ('dogrudan-temin-sonuc-onay-belgesi', 'dogrudan_temin_sonuc_onay_belgesi')`
+      ).run()
+      db.prepare(
+        `DELETE FROM DATA_TeminBelge WHERE sablon_kodu IN ('dogrudan-temin-sonuc-onay-belgesi', 'dogrudan_temin_sonuc_onay_belgesi')`
+      ).run()
+      db.prepare(
+        `UPDATE TANIM_Sablon SET kategori = '2. Piyasa Fiyat Araştırması' WHERE dosya_adi IN ('dogrudan-temin-onay-belgesi', 'dogrudan-temin-onay-belgesi.html')`
+      ).run()
+    } catch {
+      // Eski şemalarda ilgili kolonlar yoksa sessizce geç
     }
   } catch (err: any) {
     console.error('Error seeding templates:', err)

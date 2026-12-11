@@ -54,7 +54,7 @@ export const SimpleSidebar: React.FC<SimpleSidebarProps> = ({
         { name: 'Teklif Yönetimi', icon: '▧', path: '/firmalar' },
         { name: 'Sipariş İşlemleri', icon: '▣', path: '/dosya/siparis-ve-sozlesme' },
         { name: 'Muayene ve Kabul', icon: '✓', path: '/dosya/kabul-ve-odeme' },
-        { name: 'Ödeme & Maliye', icon: '₺', path: APP_ROUTES.BKMYBS_MALI_YONETIM }
+        { name: 'Ödeme & Maliye', icon: 'TL', path: APP_ROUTES.BKMYBS_MALI_YONETIM }
       ].map((item) => (
         <div
           key={item.name}

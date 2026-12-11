@@ -153,7 +153,7 @@ export function registerFinanceServiceHandlers(): void {
           updated_at = datetime('now')
         WHERE id = ?
       `
-      const maliNotFull = `[5018 Mali Onay ${new Date().toLocaleDateString('tr-TR')}]: Fatura No: ${payload.faturaNo || '-'}, Tutar: ${payload.netTutar} ₺${payload.maliNot ? ` - Not: ${payload.maliNot}` : ''}`
+      const maliNotFull = `[5018 Mali Onay ${new Date().toLocaleDateString('tr-TR')}]: Fatura No: ${payload.faturaNo || '-'}, Tutar: ${payload.netTutar} TL${payload.maliNot ? ` - Not: ${payload.maliNot}` : ''}`
 
       const info = db.prepare(updateSql).run(
         payload.netTutar,

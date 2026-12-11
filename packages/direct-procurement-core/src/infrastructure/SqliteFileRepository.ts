@@ -1,4 +1,4 @@
-import { Money } from '@temin360/domain'
+import { Money } from '../domain/money'
 import type { FileRepository, SqlExecutor, SqlStatement } from '../application/ports'
 import { Bidder } from '../domain/file/Bidder'
 import { DirectProcurementFile } from '../domain/file/DirectProcurementFile'

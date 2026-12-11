@@ -14,53 +14,151 @@ import {
 export interface FormatCurrencyOptions {
   currency?: string
   showSymbol?: boolean
+  symbolPosition?: 'suffix' | 'prefix'
   fallback?: string
   minimumFractionDigits?: number
   maximumFractionDigits?: number
 }
 
+function parseCurrencyInput(val: number | string): number {
+  if (typeof val === 'number') return val
+  const trimmed = val.trim()
+  if (!trimmed) return Number.NaN
+
+  if (trimmed.includes(',')) {
+    const clean = trimmed
+      .replace(/[^\d,-]/g, '')
+      .replace(/\./g, '')
+      .replace(',', '.')
+    return parseFloat(clean)
+  }
+
+  const clean = trimmed.replace(/[^\d.-]/g, '')
+  return parseFloat(clean)
+}
+
 /**
- * Sayısal değeri Türkçe para birimi formatına dönüştürür (Örn: "12.345,67 ₺")
+ * Sayısal değeri Türkçe para birimi formatına dönüştürür (Örn: "12.345,67 ₺" veya "₺12.345,67")
  *
  * @param val - Formatlanacak sayı veya metin
  * @param options - Para birimi sembolü (string) veya detaylı yapılandırma nesnesi
  */
 export function formatCurrency(
   val: number | string | null | undefined,
-  options: FormatCurrencyOptions | string = '₺'
+  options: FormatCurrencyOptions | string = 'TL'
 ): string {
   const opt: FormatCurrencyOptions =
     typeof options === 'string'
-      ? { currency: options, fallback: '-' }
-      : { currency: '₺', fallback: '-', showSymbol: true, ...options }
+      ? { currency: options, fallback: '-', showSymbol: true, symbolPosition: 'suffix' }
+      : {
+          currency: 'TL',
+          fallback: '-',
+          showSymbol: true,
+          symbolPosition: 'suffix',
+          ...options
+        }
 
   const fallback = opt.fallback ?? '-'
   const showSymbol = opt.showSymbol !== false
-  const currencySuffix = showSymbol && opt.currency ? ` ${opt.currency.trim()}` : ''
+  const symbol = showSymbol && opt.currency ? opt.currency.trim() : ''
 
   if (val === null || val === undefined || val === '') {
     return fallback
   }
 
-  const num =
-    typeof val === 'number' ? val : parseFloat(String(val).replace(/\./g, '').replace(',', '.'))
+  const num = parseCurrencyInput(val)
 
-  if (isNaN(num)) {
+  if (!Number.isFinite(num)) {
     return fallback
   }
 
-  return (
-    num.toLocaleString('tr-TR', {
-      minimumFractionDigits: opt.minimumFractionDigits ?? 2,
-      maximumFractionDigits: opt.maximumFractionDigits ?? 2
-    }) + currencySuffix
-  ).trim()
+  const maxDigits = opt.maximumFractionDigits ?? 2
+  const minDigits =
+    opt.minimumFractionDigits !== undefined
+      ? Math.min(opt.minimumFractionDigits, maxDigits)
+      : Math.min(2, maxDigits)
+
+  const normalized = Object.is(num, -0) ? 0 : num
+  const isNegative = normalized < 0
+  const formattedAbs = Math.abs(normalized).toLocaleString('tr-TR', {
+    minimumFractionDigits: minDigits,
+    maximumFractionDigits: maxDigits
+  })
+
+  const sign = isNegative ? '-' : ''
+  if (!symbol) {
+    return `${sign}${formattedAbs}`
+  }
+
+  if (opt.symbolPosition === 'prefix') {
+    return `${sign}${symbol}${formattedAbs}`
+  }
+
+  return `${sign}${formattedAbs} ${symbol}`
 }
 
 /**
  * `formatCurrency` için alias
  */
 export const formatPara = formatCurrency
+
+/**
+ * Sayıyı Türk Lirası formatına dönüştürür (Örn: "1.450.250,50 ₺").
+ * Null/undefined/geçersiz değerlerde "0,00 ₺" (sembolsüz ise "0,00") döner.
+ */
+export function formatTL(
+  val: number | string | null | undefined,
+  includeSymbol: boolean = true
+): string {
+  return formatCurrency(val, {
+    currency: '₺',
+    showSymbol: includeSymbol,
+    symbolPosition: 'suffix',
+    fallback: includeSymbol ? '0,00 ₺' : '0,00'
+  })
+}
+
+/**
+ * Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }) davranışıyla uyumlu
+ * ön-ek sembollü TL formatlayıcısı (Örn: "₺12.345,67" veya maximumFractionDigits: 0 ile "₺12.346").
+ */
+export function formatTRY(
+  val: number | string | null | undefined,
+  options: Omit<FormatCurrencyOptions, 'currency' | 'symbolPosition'> = {}
+): string {
+  const maxDigits = options.maximumFractionDigits ?? 2
+  const defaultFallback =
+    options.showSymbol === false
+      ? maxDigits === 0
+        ? '0'
+        : '0,00'
+      : maxDigits === 0
+        ? '₺0'
+        : '₺0,00'
+
+  return formatCurrency(val, {
+    ...options,
+    currency: '₺',
+    symbolPosition: 'prefix',
+    fallback: options.fallback ?? defaultFallback
+  })
+}
+
+/**
+ * Sembolsüz Türkçe tutar formatlayıcısı (Örn: "12.345,67").
+ * Sembolün dışarıda yazıldığı arayüzler için tasarlanmıştır; geçersiz/boş değerlerde "0,00" döner.
+ */
+export function formatMoney(val: number | string | null | undefined): string {
+  return formatCurrency(val, {
+    showSymbol: false,
+    fallback: '0,00'
+  })
+}
+
+/**
+ * `formatMoney` için alias ("1.234,56" formatı)
+ */
+export const formatTutar = formatMoney
 
 export interface FormatDateOptions {
   includeTime?: boolean
