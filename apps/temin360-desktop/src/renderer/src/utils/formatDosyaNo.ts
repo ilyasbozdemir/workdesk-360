@@ -9,7 +9,17 @@ export function formatActiveDosyaLabel(input: {
   dosyaId?: number | null
 }): string {
   const teminNo = String(input.teminNo || '').trim()
-  if (teminNo) return teminNo
+  if (teminNo) {
+    // temin_no bazen yalnızca sıra numarasıdır (örn: "50"). Bu durumda
+    // dosya yılını ekleyerek "2026/50" biçiminde göster; yıl zaten
+    // içeriyorsa ("2026/50", "DT-2026/50") değeri olduğu gibi koru.
+    if (/^\d{4}[/-]/.test(teminNo) || teminNo.includes('/')) return teminNo
+    if (/^\d+$/.test(teminNo)) {
+      const yil = input.butceYili || new Date().getFullYear()
+      return `${yil}/${teminNo}`
+    }
+    return teminNo
+  }
   if (input.butceYili && input.dosyaId) return `${input.butceYili} · #${input.dosyaId}`
   if (input.dosyaId) return `#${input.dosyaId}`
   return ''
