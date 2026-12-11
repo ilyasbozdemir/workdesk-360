@@ -1,11 +1,11 @@
 app: temin360-desktop
 target: temin360-desktop
 target_scope: dogrudan-temin
-version: 1.0.0-rc.38
+version: 1.0.0-rc.85
 suite: workdesk-360
 schema_min: 1
-schema_max: 48
-release_date: '2026-11-21'
+schema_max: 50
+release_date: '2026-11-24'
 inheritsHistoricalSuiteManifests: true
 shared_schema_scope: dogrudan-temin
 changes:
@@ -75,3 +75,54 @@ changes:
     raw_sql:
       - ALTER TABLE DATA_TeminDosyasi ADD COLUMN ihale_usulu TEXT DEFAULT NULL;
       - ALTER TABLE DATA_TeminDosyasi ADD COLUMN tedarik_sekli TEXT DEFAULT NULL;
+  - schema: 49
+    type: update
+    description: DATA_TeminDosyasi tablosuna Piyasa Fiyat Onay/Kilit durumu (piyasa_fiyat_onay_durumu, piyasa_fiyat_onay_tarihi, piyasa_fiyat_onay_kullanici) ve Yaklaşık Maliyet Cetveli Düzenleme Tarihi (maliyet_cetveli_tarihi) kolonları eklendi.
+    columns_added:
+      - table: DATA_TeminDosyasi
+        column: piyasa_fiyat_onay_durumu
+      - table: DATA_TeminDosyasi
+        column: piyasa_fiyat_onay_tarihi
+      - table: DATA_TeminDosyasi
+        column: piyasa_fiyat_onay_kullanici
+      - table: DATA_TeminDosyasi
+        column: maliyet_cetveli_tarihi
+    raw_sql:
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_durumu TEXT DEFAULT 'taslak';
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_tarihi DATETIME DEFAULT NULL;
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_kullanici TEXT DEFAULT NULL;
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN maliyet_cetveli_tarihi DATE DEFAULT NULL;
+  - schema: 50
+    type: create
+    description: Tedarikçi faturalarını tekilleştirilmiş (seri-yıl-sıra ve VKN bazlı unique partial index) yapıda saklamak için faturalar tablosu eklendi.
+    tables_added:
+      - faturalar
+    raw_sql:
+      - |
+        CREATE TABLE IF NOT EXISTS faturalar (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          temin_dosya_id INTEGER DEFAULT NULL,
+          firma_id INTEGER DEFAULT NULL,
+          tedarikci_vkn TEXT NOT NULL,
+          tedarikci_unvan TEXT DEFAULT NULL,
+          fatura_turu TEXT NOT NULL DEFAULT 'E_FATURA',
+          seri_kodu TEXT DEFAULT NULL,
+          fatura_yili INTEGER NOT NULL,
+          sira_no TEXT DEFAULT NULL,
+          fatura_no_orijinal TEXT NOT NULL,
+          fatura_no_normalize TEXT NOT NULL,
+          fatura_tarihi TEXT NOT NULL,
+          ara_toplam TEXT NOT NULL DEFAULT '0.00',
+          kdv_toplam TEXT NOT NULL DEFAULT '0.00',
+          genel_toplam TEXT NOT NULL DEFAULT '0.00',
+          aciklama TEXT DEFAULT NULL,
+          durum TEXT NOT NULL DEFAULT 'AKTIF',
+          iptal_nedeni TEXT DEFAULT NULL,
+          iptal_tarihi TEXT DEFAULT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY(temin_dosya_id) REFERENCES DATA_TeminDosyasi(id) ON DELETE SET NULL,
+          FOREIGN KEY(firma_id) REFERENCES TANIM_Firma(id) ON DELETE SET NULL
+        );
+      - CREATE UNIQUE INDEX IF NOT EXISTS idx_faturalar_active_unique ON faturalar(tedarikci_vkn, fatura_yili, fatura_no_normalize) WHERE durum = 'AKTIF';
+      - CREATE INDEX IF NOT EXISTS idx_faturalar_similar_lookup ON faturalar(tedarikci_vkn, fatura_tarihi, genel_toplam) WHERE durum = 'AKTIF';

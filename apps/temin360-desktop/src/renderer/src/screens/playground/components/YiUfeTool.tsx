@@ -2,9 +2,9 @@ import React, { useState, useMemo } from 'react'
 import { TrendingUp, Copy, Check } from 'lucide-react'
 import {
   calculateFiyatFarki,
-  formatCurrency,
   SAMPLE_YIUFE_INDEXES
 } from '../../../utils/turkishCalculationUtils'
+import { formatTL as formatCurrency } from '@renderer/utils/formatters'
 
 interface YiUfeToolProps {
   onCopy: (text: string, key?: string) => void

@@ -1,10 +1,11 @@
-import { applyRefreshPolicy } from '@temin360/document-templates'
+import { applyRefreshPolicy, InstitutionalHeaderProvider } from '@temin360/document-templates'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import { TemplateKey, resolveTemplateKey } from '@temin360/document-templates'
 import { DocumentRenderer, DocumentEngine } from '@worksuite-360/document-engine'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
+import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { buildExportFileName } from '../../../../../../utils/exportFileName'
 import { formatDateString } from '../../../../contextBuilder/dateHelpers'
 import { Personel } from '../../types'
@@ -69,6 +70,10 @@ export function compileDocumentHtml({
     solLogo: localShowLogoLeft ? activeSolLogo : null,
     sagLogo: localShowLogoRight ? activeSagLogo : null,
     olurYazisi: formData.olurYazisi !== false,
+    kurumIci:
+      formData.kurumIci !== undefined
+        ? formData.kurumIci !== false
+        : storeSettings.defaultKurumIci,
     orientation
   }
 
@@ -180,6 +185,7 @@ export async function saveDocumentToDb({
     showLogoLeft: localShowLogoLeft,
     showLogoRight: localShowLogoRight,
     olurYazisi: formData.olurYazisi !== false,
+    kurumIci: formData.kurumIci !== false,
     orientation
   }
   const jsonStr = JSON.stringify(dataToSave)
@@ -189,8 +195,9 @@ export async function saveDocumentToDb({
     dosyaId: activeDosyaId,
     templateKey: resolvedId,
     data: dataToSave,
-    validateBeforeSave: false
+    validateBeforeSave: true
   })
+  emitAppEvent('documents:changed', { dosyaId: activeDosyaId, documentId: resolvedId })
 
   // Önbelleği güncel kaydetme verisiyle senkronize et ve eski önbelleğin yeni veriyi ezmesini önle
   documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, dataToSave)
@@ -198,16 +205,42 @@ export async function saveDocumentToDb({
     documentPreloadService.updateCachedResolvedData(selectedDocId, activeDosyaId, dataToSave)
   }
 
-  // Dosya genelinde de sunulacak makamı senkronize et
-  if (activeDosyaId && explicitMakam && window.electron?.ipcRenderer) {
-    try {
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'UPDATE DATA_TeminDosyasi SET sunulacak_makam = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-        [explicitMakam, activeDosyaId]
-      )
-    } catch (e) {
-      console.warn('[saveDocumentToDb] Dosya sunulacak_makam güncelleme hatası:', e)
+  // Dosya genelinde de sunulacak makamı ve evrak sayısını senkronize et
+  if (activeDosyaId && window.electron?.ipcRenderer) {
+    if (explicitMakam) {
+      try {
+        await window.electron.ipcRenderer.invoke(
+          'db:query',
+          'UPDATE DATA_TeminDosyasi SET sunulacak_makam = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+          [explicitMakam, activeDosyaId]
+        )
+      } catch (e) {
+        console.warn('[saveDocumentToDb] Dosya sunulacak_makam güncelleme hatası:', e)
+      }
+    }
+
+    const explicitEvrakSayisi = formData.evrakSayisi ? String(formData.evrakSayisi).replace(/^E-/i, '').trim() : null
+    if (explicitEvrakSayisi && !explicitEvrakSayisi.includes('/') && /^\d+-\d+\.\d+-\d+$/.test(explicitEvrakSayisi)) {
+      try {
+        let updateSql = 'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        const params: any[] = [explicitEvrakSayisi, activeDosyaId]
+
+        const match = explicitEvrakSayisi.match(/-(\d+)$/)
+        if (match) {
+          const evrakSeq = parseInt(match[1], 10)
+          if (!isNaN(evrakSeq) && evrakSeq > 0 && evrakSeq < 100000) {
+            const fileYear = new Date().getFullYear()
+            const newTeminNo = `${fileYear}/${evrakSeq}`
+            updateSql = 'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ?, temin_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+            params.splice(1, 0, newTeminNo)
+          }
+        }
+
+        await window.electron.ipcRenderer.invoke('db:query', updateSql, params)
+        InstitutionalHeaderProvider.clearCache(activeDosyaId)
+      } catch (e) {
+        console.warn('[saveDocumentToDb] Dosya evrak_sayisi güncelleme hatası:', e)
+      }
     }
   }
 
@@ -347,6 +380,19 @@ export async function refreshDocumentFromDb({
     currentFormData && typeof currentFormData === 'object'
       ? applyRefreshPolicy(freshData, currentFormData, { overwritePersonnel })
       : freshData
+
+  // Eski otomatik evrak sayısı formatı (örn: 56383307-934.01-0001 veya 2025/1) varsa
+  // yenileme sırasında yeni standart formata (Z-56383307-934.01-2026/1) yükselt
+  const currentEvrak = String(mergedData?.evrakSayisi || '').trim()
+  const freshEvrak = String(freshData?.evrakSayisi || '').trim()
+  const isLegacyAutoFormat =
+    !currentEvrak ||
+    /^(?:[EZ]-)?\d+-\d+\.\d+-\d+$/i.test(currentEvrak) ||
+    /^\d{4}\/\d+$/.test(currentEvrak)
+  if (isLegacyAutoFormat && /^[EZ]-\d+-\d+\.\d+-\d{4}\/\d+$/i.test(freshEvrak)) {
+    mergedData.evrakSayisi = freshEvrak
+    mergedData.evrakNo = freshEvrak
+  }
 
   documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, mergedData)
   return mergedData

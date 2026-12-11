@@ -9,6 +9,7 @@ import {
   FolderTree
 } from 'lucide-react'
 import { APP_ROUTES } from './routeConstants'
+import { STEP_LABELS } from './stepLabels'
 
 export interface ProcessStage {
   name: string
@@ -20,20 +21,20 @@ export interface ProcessStage {
 
 export const subPagesMapping: ProcessStage[] = [
   {
-    name: 'İhtiyaç Listesi & Maliyet & Onay',
+    name: STEP_LABELS.STEP_1,
     path: APP_ROUTES.HAZIRLIK_VE_IHTIYAC,
     icon: PackageSearch,
     stage: 1
   },
   {
-    name: 'Teklifler & Piyasa Fiyat Araştırması',
+    name: `Teklifler & ${STEP_LABELS.STEP_2}`,
     path: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI,
     icon: PackageSearch,
     stage: 2
   },
   { name: 'Yaklaşık Maliyet', path: APP_ROUTES.YAKLASIK_MALIYET, icon: Compass, stage: 2 },
   {
-    name: 'Yüklenici & Sipariş İşlemleri',
+    name: STEP_LABELS.STEP_3,
     path: APP_ROUTES.SIPARIS_VE_SOZLESME,
     icon: FileCheck,
     stage: 3

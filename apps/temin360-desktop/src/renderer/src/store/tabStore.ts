@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useSettingsStore } from './settingsStore'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
+import { STEP_LABELS } from '@renderer/constants/stepLabels'
 import { overlayManager } from '../services/overlay/overlayManager'
 
 export interface TabItem {
@@ -45,7 +46,8 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.DOSYALAR)) return 'Doğrudan Temin'
   if (path.startsWith(APP_ROUTES.BELGELERIM)) return 'Belgelerim & Şablonlar'
   if (path.startsWith(APP_ROUTES.PROJELER)) return 'Proje Yönetimi'
-  if (path.startsWith(APP_ROUTES.FIRMALAR)) return 'Firmalar'
+  if (path.startsWith(APP_ROUTES.FIRMALAR)) return 'Kayıtlı Firmalar'
+  if (path.startsWith(APP_ROUTES.DENETIM_MASASI)) return 'Denetim Masası'
   if (path.startsWith(APP_ROUTES.PERSONEL)) return 'Personel Yönetimi'
   if (path.startsWith(APP_ROUTES.MEVZUAT)) {
     const query = fullPath.split('?')[1] || ''
@@ -87,13 +89,12 @@ export function getTabLabel(fullPath: string): string {
   }
   if (path.startsWith(APP_ROUTES.OLCU_BIRIMLERI)) return 'Ölçü Birimleri'
   if (path.startsWith(APP_ROUTES.PROFIL)) return 'Kullanıcı Profili'
-  if (path.startsWith(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)) return '1. İhtiyaç Listesi & Maliyet & Onay'
-  if (path.startsWith(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI))
-    return '2. Teklifler & Piyasa Fiyat Araştırması'
-  if (path.startsWith(APP_ROUTES.SIPARIS_VE_SOZLESME)) return '3. Sipariş & Sözleşme'
-  if (path.startsWith(APP_ROUTES.KABUL_VE_ODEME)) return '4. Muayene & Kabul & Ödeme İşlemleri'
+  if (path.startsWith(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)) return STEP_LABELS.STEP_1_NUMBERED
+  if (path.startsWith(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI)) return STEP_LABELS.STEP_2_NUMBERED
+  if (path.startsWith(APP_ROUTES.SIPARIS_VE_SOZLESME)) return STEP_LABELS.STEP_3_NUMBERED
+  if (path.startsWith(APP_ROUTES.KABUL_VE_ODEME)) return STEP_LABELS.STEP_4_NUMBERED
   if (path.startsWith(APP_ROUTES.KLASOR_VE_KAPAKLAR)) return '5. Klasör & Kapaklar'
-  if (path.startsWith('/dosya/malzemeler/liste')) return 'İhtiyaç Listesi'
+  if (path.startsWith('/dosya/malzemeler/liste')) return STEP_LABELS.STEP_1
   if (path.startsWith('/dosya/malzemeler/son-alim')) return 'Son Alım Fiyat Cetveli'
   if (path.startsWith('/dosya/luzum/talep-formu')) return 'İhtiyaç Talep Formu'
   if (path.startsWith('/dosya/luzum/belge')) return 'Lüzum Müzekkeresi'
@@ -120,6 +121,8 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.HARCAMA_MERKEZI)) return 'Harcama Merkezi & İhale'
   if (path.startsWith(APP_ROUTES.DOSYA_KUNYE)) return 'Dosya Detayı'
   if (path.startsWith(APP_ROUTES.DOSYA_EVRAK_AKISI)) return '📂 Evrak Akışı & İnceleme'
+  if (path.startsWith(APP_ROUTES.DOSYA_BELGE_YONETIMI)) return 'Dosya & Evrak Hazırlama'
+  if (path.startsWith(APP_ROUTES.DOSYA_SUREC_HARITASI)) return 'Dosya & Evrak Hazırlama'
   if (path.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
     const query = fullPath.split('?')[1] || ''
     const sp = new URLSearchParams(query)
@@ -143,8 +146,16 @@ export function getTabLabel(fullPath: string): string {
     if (tab === 'mevzuat') return 'BKMYBS — Mevzuat & Parametreler'
     return 'BKMYBS & Mali Yönetim (Beta)'
   }
-  if (path.startsWith(APP_ROUTES.DOSYA_DETAY)) return 'Dosya Detayları'
-  if (path.startsWith(APP_ROUTES.TAKIP)) return 'Takip & Durum'
+  if (
+    path === '/dosya' ||
+    path.startsWith(APP_ROUTES.DOSYA_DETAY) ||
+    path.startsWith(APP_ROUTES.TAKIP) ||
+    path.startsWith('/dosya/detay') ||
+    path.startsWith('/dosya/takip') ||
+    /^\/dosya\/\d+(\/|$)/.test(path)
+  ) {
+    return 'Dosya Detayları'
+  }
   if (path.startsWith(APP_ROUTES.RAPORLAR)) return 'Raporlar'
   if (path.startsWith(APP_ROUTES.TEMA)) return 'Tema Ayarları'
   if (path.startsWith(APP_ROUTES.TASINIR_KOD)) return 'Taşınır Kodları'
@@ -303,6 +314,46 @@ export const useTabStore = create<TabState>((set, get) => ({
           label,
           history: newHistory,
           currentIndex: newHistory.length - 1
+        }
+        set({ tabs: updatedTabs, activeTabPath: path })
+        return
+      }
+    }
+
+    // Dosya Takip & Detay sekmeleri tekil sekmede birleştirilir (aynı ekran için "Yeni Sekme" / mükerrer sekme açılmaz)
+    const isDosyaDetayFamily = (p: string): boolean => {
+      const c = p.split('?')[0]
+      return (
+        c === '/dosya' ||
+        c.startsWith(APP_ROUTES.TAKIP) ||
+        c.startsWith(APP_ROUTES.DOSYA_DETAY) ||
+        c.startsWith(APP_ROUTES.DOSYA_KUNYE) ||
+        c.startsWith('/dosya/detay') ||
+        c.startsWith('/dosya/takip') ||
+        /^\/dosya\/\d+(\/|$)/.test(c)
+      )
+    }
+
+    if (isDosyaDetayFamily(cleanPath)) {
+      const existingDetayIndex = tabs.findIndex((t) => isDosyaDetayFamily(t.path))
+      if (existingDetayIndex > -1) {
+        const firstTab = tabs[existingDetayIndex]
+        const updatedTabs = tabs.filter(
+          (t, idx) => idx === existingDetayIndex || !isDosyaDetayFamily(t.path)
+        )
+        const newHistory = firstTab.history.slice(0, firstTab.currentIndex + 1)
+        if (firstTab.path !== path) {
+          newHistory.push(path)
+        }
+        const targetIdx = updatedTabs.findIndex((t) => isDosyaDetayFamily(t.path))
+        if (targetIdx > -1) {
+          updatedTabs[targetIdx] = {
+            ...firstTab,
+            path,
+            label: 'Dosya Detayları',
+            history: newHistory,
+            currentIndex: newHistory.length - 1
+          }
         }
         set({ tabs: updatedTabs, activeTabPath: path })
         return

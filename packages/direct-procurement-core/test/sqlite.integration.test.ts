@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3'
-import { Money } from '@temin360/domain'
-import { BetterSqliteExecutor, composeDirectProcurement, DomainError } from '../src'
+import { BetterSqliteExecutor, composeDirectProcurement, DomainError, Money } from '../src'
 
 // Gerçek tablo tanımları (uygulamanın kendi şeması) -> DDL
 import { DATA_TeminDosyasi } from '../../database/src/tables/DATA_TeminDosyasi'

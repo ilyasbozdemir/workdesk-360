@@ -216,6 +216,14 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
         disableDocumentGuidance={disableDocumentGuidance}
         nextTemplate={nextTemplate}
         onSelectTemplate={setSelectedDocId}
+        kurumIci={(formData as any).kurumIci !== false}
+        onChangeKurumIci={(val) =>
+          setFormData((prev: any) => ({
+            ...prev,
+            kurumIci: val,
+            _kurumIciManualOverride: true
+          }))
+        }
       />
 
       {/* 3. Ana Gövde: Sidebar + Boyutlandırma Ayırıcı + Belge Tuvali */}

@@ -1,7 +1,8 @@
 import React from 'react'
 import { Calendar, Edit3, Copy, Trash2, Sparkles, Building2 } from 'lucide-react'
 import { Dosya2886Item } from '../../../../components/layout/temin-selector/teminSelector.types'
-import { formatMoney, getTurBadge, getUsulLabel } from './dosyaYonetimi2886.utils'
+import { getTurBadge, getUsulLabel } from './dosyaYonetimi2886.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 
 interface DosyaYonetimi2886GridProps {
   filteredDosyalar: Dosya2886Item[]

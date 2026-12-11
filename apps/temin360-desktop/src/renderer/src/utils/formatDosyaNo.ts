@@ -1,4 +1,31 @@
 /**
+ * Aktif dosya etiketi: öncelik resmi temin numarası (örn: 2026/57).
+ * Temin numarası yoksa yıl · ID, o da yoksa #ID biçiminde geri düşer.
+ * ID tek başına gösterilmez; yalnızca son çare fallback'tir.
+ */
+export function formatActiveDosyaLabel(input: {
+  teminNo?: string | null
+  butceYili?: number | null
+  dosyaId?: number | null
+}): string {
+  const teminNo = String(input.teminNo || '').trim()
+  if (teminNo) {
+    // temin_no bazen yalnızca sıra numarasıdır (örn: "50"). Bu durumda
+    // dosya yılını ekleyerek "2026/50" biçiminde göster; yıl zaten
+    // içeriyorsa ("2026/50", "DT-2026/50") değeri olduğu gibi koru.
+    if (/^\d{4}[/-]/.test(teminNo) || teminNo.includes('/')) return teminNo
+    if (/^\d+$/.test(teminNo)) {
+      const yil = input.butceYili || new Date().getFullYear()
+      return `${yil}/${teminNo}`
+    }
+    return teminNo
+  }
+  if (input.butceYili && input.dosyaId) return `${input.butceYili} · #${input.dosyaId}`
+  if (input.dosyaId) return `#${input.dosyaId}`
+  return ''
+}
+
+/**
  * Doğrudan Temin ve Hakediş Dosya Numarası Standart Formatlayıcı
  * Örnek Çıktılar:
  * - "2026/1" -> "DT-2026/1"
@@ -23,7 +50,42 @@ export function formatDosyaNo(d: any): string {
     (d.created_at ? new Date(d.created_at).getFullYear() : null) ||
     new Date().getFullYear()
 
+  // Belgeye verilen resmi evrak sayısı varsa (örn: 56383307-934.01-0020):
+  // Kamu idaresinde dosya numarası belgeye verilen sayıdır.
+  const rawEvrak = (d.evrak_sayisi !== undefined && d.evrak_sayisi !== null ? String(d.evrak_sayisi) : '')
+    .replace(/^E-/i, '')
+    .trim()
+  let evrakSeq: number | null = null
+  if (rawEvrak) {
+    const match = rawEvrak.match(/-(\d+)$/)
+    if (match) {
+      const parsed = parseInt(match[1], 10)
+      if (!isNaN(parsed) && parsed > 0 && parsed < 100000) {
+        evrakSeq = parsed
+      }
+    }
+  }
+
   const rawNo = (d.temin_no !== undefined && d.temin_no !== null ? String(d.temin_no) : '').trim()
+
+  if (evrakSeq !== null) {
+    let rawSeq: number | null = null
+    if (rawNo) {
+      const parts = rawNo.split(/[/_ -]+/)
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const num = parseInt(parts[i], 10)
+        if (!isNaN(num) && num !== yil && num > 0 && num < 100000) {
+          rawSeq = num
+          break
+        }
+      }
+    }
+    // Eğer temin_no boşsa veya resmi evrak sayısının sıra numarası ile uyumsuzsa,
+    // kamu idaresi kuralı gereği belgeye verilen sayıyı esas al
+    if (rawSeq === null || rawSeq !== evrakSeq) {
+      return `${prefix}-${yil}/${evrakSeq}`
+    }
+  }
 
   if (!rawNo) {
     return d.id ? `${prefix}-${yil}/${d.id}` : `${prefix}-${yil}/1`

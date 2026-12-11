@@ -1,17 +1,12 @@
 import { useMemo } from "react";
 import { ColumnDef, getTemplateTableColumns } from "../../document/DocumentTable";
-import {
-  DEFAULT_LIMITS,
-  LANDSCAPE_LIMITS,
-  PageLimitConfig,
-  paginateData,
-} from "../../document/DynamicPaginatedTable";
-import { toTrDate } from "../../document/ApprovalSignature";
+import type { PageLimitConfig } from "../../document/DynamicPaginatedTable";
 import {
   normalizeIhtiyacKalemleri,
   ProcessedIhtiyacKalem,
-  resolveIhtiyacListesiLimits,
 } from "../ihtiyac-listesi/IhtiyacListesi.hook";
+import { toTrDate } from "../../utils/textHelpers";
+import { computeDocumentPagination } from "../../services/documentViewModelService";
 import { IhtiyacTalepFormuType } from "./IhtiyacTalepFormu.schema";
 
 export const DEFAULT_TALEP_FORMU_EKLER = "EKİ: Talebe ait teknik şartnameler";
@@ -91,19 +86,17 @@ export function useIhtiyacTalepFormu(
   return useMemo(() => {
     const personelList: any[] = (data as any).personelListesi || [];
 
-    const fLimit = firstPageLimit ?? (data as any).firstPageLimit ?? null;
-    const mLimit = middlePageLimit ?? (data as any).middlePageLimit ?? null;
-    const lLimit = lastPageLimit ?? (data as any).lastPageLimit ?? null;
-
-    const limits = resolveIhtiyacListesiLimits(
-      orientation,
-      fLimit,
-      mLimit,
-      lLimit
-    );
-
     const items = normalizeIhtiyacKalemleri(data);
-    const pages = paginateData(items, limits);
+    const { limits, pages, fLimit, getStartIndex } = computeDocumentPagination(
+      items,
+      {
+        orientation,
+        firstPageLimit: firstPageLimit ?? (data as any).firstPageLimit ?? null,
+        middlePageLimit: middlePageLimit ?? (data as any).middlePageLimit ?? null,
+        lastPageLimit: lastPageLimit ?? (data as any).lastPageLimit ?? null,
+        signatureAware: {},
+      },
+    );
 
     const tableColumns =
       columns && columns.length > 0
@@ -171,11 +164,6 @@ export function useIhtiyacTalepFormu(
 
     const altNotlar = getDynamicAltNotlar(data);
     const ekler = data.ekler || DEFAULT_TALEP_FORMU_EKLER;
-
-    const getStartIndex = (pageIdx: number): number => {
-      if (pageIdx === 0) return 0;
-      return limits.firstPage + (pageIdx - 1) * limits.middle;
-    };
 
     return {
       tableColumns,

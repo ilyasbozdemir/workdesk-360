@@ -212,7 +212,7 @@ export function BaseLuzumMuzekkeresi(props: BaseLuzumMuzekkeresiProps) {
 
             {isLastPage && (
               <>
-                {data.isinAciklamasi && (
+                {data.showIsinAciklamasi && data.isinAciklamasi && (
                   <div
                     style={{
                       marginTop: "15px",
