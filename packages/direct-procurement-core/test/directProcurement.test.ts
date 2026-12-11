@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { Money } from '@temin360/domain'
 import {
+  Money,
   AveragePricing, LowestPricing, MedianPricing, BASE_PROFILE, DIRECT_PROCUREMENT_PROFILE, OPEN_TENDER_PROFILE,
   DeductionCalculator, Md22dLimitPolicy, DomainError, InMemoryFileRepository, CollectingEventPublisher,
   OpenFileUseCase, EnterQuoteUseCase, SelectWinnerUseCase, ApproveResultUseCase, RecordAcceptanceUseCase,

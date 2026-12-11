@@ -6,6 +6,7 @@ import {
   KomisyonAtamaFooter,
   KomisyonAtamaTable,
   KomisyonAtamaTabs,
+  KomisyonOverlapWarning,
   KomisyonSyncToggle,
   KurumInfoBar,
   useKomisyonAtama
@@ -18,6 +19,7 @@ interface DosyaKomisyonDetayViewProps {
   initialTab?: 'kadro' | 'revizyon'
   onBack: () => void
   onRefreshList?: () => void
+  isEmbedded?: boolean
 }
 
 export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
@@ -26,7 +28,8 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
   isTanimi,
   initialTab = 'kadro',
   onBack,
-  onRefreshList
+  onRefreshList,
+  isEmbedded = false
 }) => {
   const queryClient = useQueryClient()
   const [activeScreenTab, setActiveScreenTab] = useState<'kadro' | 'revizyon'>(initialTab)
@@ -37,6 +40,8 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
   const {
     activeTab: komisyonType,
     setActiveTab: setKomisyonType,
+    alimYontemi,
+    overlapWarnings,
     personeller,
     gorevler,
     kurumInfo,
@@ -127,7 +132,7 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
             title="Dosyalar Listesine Geri Dön"
           >
             <ArrowLeft className="w-4 h-4 text-blue-600" />
-            <span>Tüm Dosyalar</span>
+            <span>{isEmbedded ? 'Tüm Dosyalar Özeti (Rapor)' : 'Tüm Dosyalar'}</span>
           </button>
 
           <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
@@ -142,8 +147,7 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Bu temin dosyasına ait komisyon görevlilerini düzenleyebilir ve geçmiş atama
-              revizyonlarını inceleyebilirsiniz.
+              Buradaki değişiklikler <strong>yalnızca aktif dosyayı etkiler</strong>. Yeni dosyada personeller en sonki dosyaya göre manuel gelir.
             </p>
           </div>
         </div>
@@ -201,12 +205,18 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
           {/* Piyasa vs Muayene Sekmeleri */}
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <KomisyonAtamaTabs activeTab={komisyonType} onSelectTab={setKomisyonType} />
+              <KomisyonAtamaTabs
+                activeTab={komisyonType}
+                onSelectTab={setKomisyonType}
+                alimYontemi={alimYontemi}
+              />
               <KomisyonSyncToggle
                 checked={syncToGlobalCommission}
                 onChange={setSyncToGlobalCommission}
               />
             </div>
+
+            <KomisyonOverlapWarning warnings={overlapWarnings} />
 
             {/* Üye Listesi Tablosu */}
             <div className="space-y-2">
@@ -214,6 +224,8 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
                 rows={currentRows}
                 personeller={personeller}
                 gorevler={gorevler}
+                activeTab={komisyonType}
+                alimYontemi={alimYontemi}
                 onPersonelChange={handlePersonelChange}
                 onGorevChange={handleGorevChange}
                 onToggleBelgedeGoster={handleToggleBelgedeGoster}
@@ -223,10 +235,11 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
               />
             </div>
 
-            {/* Alt İşlem Butonları (Kaydet, Şablon Önizle vb.) */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+            {/* Alt İşlem Butonları (Her Zaman Altta Sabit & Görünür) */}
+            <div className="sticky bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-3 pb-1 -mx-4 px-4 border-t border-slate-200 dark:border-slate-800 rounded-b-2xl shadow-[0_-4px_12px_-4px_rgba(0,0,0,0.06)]">
               <KomisyonAtamaFooter
                 activeTab={komisyonType}
+                alimYontemi={alimYontemi}
                 loading={atamaLoading}
                 saving={saving}
                 saveSuccess={saveSuccess}

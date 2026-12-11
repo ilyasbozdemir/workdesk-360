@@ -158,10 +158,11 @@ export function BaseIhtiyacListesi(props: BaseIhtiyacListesiProps) {
                     <ApprovalSignature
                       title={data.olurBaslik || "OLUR"}
                       date={onayTarihi}
-                      adSoyad={data.onaylayanPersonelAdi}
-                      unvan={data.onaylayanPersonelUnvan}
+                      adSoyad={data.onaylayanPersonelAdi || data.harcamaYetkilisiAdi}
+                      unvan={data.onaylayanPersonelUnvan || data.harcamaYetkilisiUnvan}
                       showSpace={true}
                       marginTop={40}
+                      disablePersonelSelect={true}
                     />
                   </SignatureBlockContainer>
                 )

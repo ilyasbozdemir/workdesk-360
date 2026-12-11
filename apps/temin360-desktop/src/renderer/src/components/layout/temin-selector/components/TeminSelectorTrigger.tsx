@@ -43,16 +43,16 @@ export const TeminSelectorTrigger = React.memo(function TeminSelectorTrigger(
   return (
     <button
       onClick={(): void => setIsOpen(!isOpen)}
-      className="flex items-center gap-2 px-3 sm:px-5 py-1.5 rounded-2xl transition-all text-xs font-semibold border border-dashed max-w-150 w-auto min-w-0 justify-center cursor-pointer shadow-2xs bg-blue-50/40 dark:bg-blue-950/20 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 hover:bg-blue-50 hover:border-blue-400 mx-auto select-none"
-      title="Doğrudan Temin Dosyası Seçmek İçin Tıkla"
+      className="h-7 flex items-center gap-1.5 px-2.5 rounded-lg transition-all text-[11px] font-medium border border-dashed max-w-full w-auto min-w-0 justify-center cursor-pointer bg-blue-50/50 dark:bg-blue-950/25 text-blue-700 dark:text-blue-300 border-blue-300/80 dark:border-blue-800/80 hover:bg-blue-50 hover:border-blue-400 mx-auto select-none"
+      title="Çalışmak İstediğiniz Doğrudan Temin Dosyasını Seçin (KİK Md. 22)"
     >
-      <FileText className="w-4 h-4 text-blue-500 shrink-0" />
+      <FileText className="w-3.5 h-3.5 text-blue-500 shrink-0" />
       <span className="truncate">
-        Çalışmak İstediğiniz Doğrudan Temin Dosyasını Seçin (KİK Md. 22)...
+        Dosya Seçin (KİK 22)...
       </span>
       <ChevronDown
         className={cn(
-          'w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ml-1.5 shrink-0',
+          'w-3 h-3 text-slate-400 transition-transform duration-200 shrink-0',
           isOpen && 'rotate-180'
         )}
       />

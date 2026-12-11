@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import { Clock } from 'lucide-react'
-import { calculateGecikmeCezasi, formatCurrency } from '../../../utils/turkishCalculationUtils'
+import { calculateGecikmeCezasi } from '../../../utils/turkishCalculationUtils'
+import { formatTL as formatCurrency } from '@renderer/utils/formatters'
 
 export function GecikmeCezasiTool(): React.JSX.Element {
   const [cezaSozlesmeBedeli, setCezaSozlesmeBedeli] = useState<string>('750000')

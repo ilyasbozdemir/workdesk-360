@@ -1,5 +1,9 @@
-import React from 'react'
+import React, { useMemo, useState } from 'react'
 import { copyToClipboard } from '../../../../../utils/copyToClipboard'
+import {
+  DEBUG_SECTION_LABELS,
+  type DebugSectionKey
+} from '../utils/debugSanitizer'
 
 function escapeDebugRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -70,6 +74,24 @@ export function DocumentPreviewDebugModal({
   debugSearch,
   setDebugSearch
 }: DocumentPreviewDebugModalProps): React.JSX.Element | null {
+  const [activeSection, setActiveSection] = useState<'all' | DebugSectionKey>('all')
+
+  const parsed = useMemo(() => {
+    try {
+      return JSON.parse(debugJson) as {
+        sections?: Partial<Record<DebugSectionKey, Record<string, unknown>>>
+      }
+    } catch {
+      return null
+    }
+  }, [debugJson])
+
+  const sectionKeys = Object.keys(DEBUG_SECTION_LABELS) as DebugSectionKey[]
+  const visibleJson = useMemo(() => {
+    if (activeSection === 'all' || !parsed?.sections) return debugJson
+    return JSON.stringify(parsed.sections[activeSection] ?? {}, null, 2)
+  }, [activeSection, parsed, debugJson])
+
   if (!isOpen) return null
 
   return (
@@ -99,7 +121,7 @@ export function DocumentPreviewDebugModal({
             <button
               type="button"
               className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700"
-              onClick={() => void copyToClipboard(debugJson)}
+              onClick={() => void copyToClipboard(visibleJson)}
             >
               JSON Kopyala
             </button>
@@ -107,10 +129,13 @@ export function DocumentPreviewDebugModal({
               type="button"
               className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700"
               onClick={() => {
-                const url = URL.createObjectURL(new Blob([debugJson], { type: 'application/json' }))
+                const url = URL.createObjectURL(new Blob([visibleJson], { type: 'application/json' }))
                 const link = document.createElement('a')
                 link.href = url
-                link.download = 'document-preview-debug.json'
+                link.download =
+                  activeSection === 'all'
+                    ? 'document-preview-debug.json'
+                    : `document-preview-debug-${activeSection}.json`
                 link.click()
                 URL.revokeObjectURL(url)
               }}
@@ -140,12 +165,40 @@ export function DocumentPreviewDebugModal({
             className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400"
           />
           <span className="shrink-0 text-xs text-slate-500">
-            {debugJson.split('\n').length} satır
+            {visibleJson.split('\n').length} satır
           </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800 px-5 py-2.5">
+          {(['all', ...sectionKeys] as const).map((key) => {
+            const isActive = activeSection === key
+            const count =
+              key === 'all'
+                ? undefined
+                : Object.keys(parsed?.sections?.[key] ?? {}).length
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveSection(key)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-indigo-500 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {key === 'all' ? 'Tümü' : DEBUG_SECTION_LABELS[key]}
+                {count !== undefined && (
+                  <span className={`ml-1.5 ${isActive ? 'text-indigo-100' : 'text-slate-500'}`}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </div>
         <div className="min-h-0 flex-1 overflow-auto px-5 py-4 font-mono text-[12px] leading-6">
           <pre className="min-w-max whitespace-pre">
-            {debugJson.split('\n').map((line, index) => (
+            {visibleJson.split('\n').map((line, index) => (
               <div key={index} className="flex gap-5 hover:bg-white/5">
                 <span className="w-10 shrink-0 select-none text-right text-slate-600">
                   {index + 1}

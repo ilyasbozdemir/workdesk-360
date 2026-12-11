@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { formatTRY } from '@renderer/utils/formatters'
 import {
   Coins,
   Search,
@@ -49,13 +50,7 @@ export default function PiyasaFiyatArastirmasiScreen(): React.JSX.Element {
     title?: string
   } | null>(null)
 
-  const formatCurrency = (val: number): string => {
-    return new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 2
-    }).format(val || 0)
-  }
+  const formatCurrency = (val: number): string => formatTRY(val || 0)
 
   const loadData = useCallback(async () => {
     if (!window?.electron?.ipcRenderer) return

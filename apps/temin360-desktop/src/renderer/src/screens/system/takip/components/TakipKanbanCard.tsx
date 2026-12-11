@@ -128,7 +128,7 @@ export function TakipKanbanCard({
         }}
         onDoubleClick={() => onOpenSurec(dosya)}
         className={`group relative flex flex-col gap-1.5 p-2.5 rounded-xl border transition-all duration-200 cursor-pointer select-none bg-white dark:bg-slate-900 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 ${
-          openMenuId === dosya.id ? 'z-50' : 'z-auto'
+          openMenuId === dosya.id ? 'z-50 overflow-visible' : 'z-auto'
         } ${
           isActive
             ? 'border-blue-500 ring-2 ring-blue-500/20 dark:ring-blue-500/30 shadow-blue-500/10 bg-blue-50/15 dark:bg-blue-950/20'
@@ -267,7 +267,7 @@ export function TakipKanbanCard({
       }}
       onDoubleClick={() => onOpenSurec(dosya)}
       className={`group relative flex flex-col gap-2.5 p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer select-none bg-white dark:bg-slate-900 shadow-2xs hover:shadow-md hover:-translate-y-0.5 ${
-        openMenuId === dosya.id ? 'z-50' : 'z-auto'
+        openMenuId === dosya.id ? 'z-50 overflow-visible' : 'z-auto'
       } ${
         isActive
           ? 'border-blue-500 ring-2 ring-blue-500/20 dark:ring-blue-500/30 shadow-blue-500/10'
