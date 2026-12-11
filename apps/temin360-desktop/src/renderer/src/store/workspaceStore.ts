@@ -58,6 +58,8 @@ interface WorkspaceState {
   setActiveFile: (path: string | null) => void
   setIsAuthenticated: (auth: boolean) => void
   setActiveDosyaId: (id: number | null) => void
+  /** Aktif dosyanın temin_no / bütçe yılını veritabanından yeniden yükler. */
+  loadActiveDosyaIdentity: () => Promise<void>
   setActiveStarredDocs: (docs: string[]) => void
   openWorkspace: (
     filePath: string,
@@ -298,6 +300,30 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           })
         )
       }
+    }
+  },
+  loadActiveDosyaIdentity: async () => {
+    const id = get().activeDosyaId
+    if (!id) return
+    try {
+      const res = await window.electron.ipcRenderer.invoke(
+        'db:query',
+        'SELECT temin_no, butce_yili FROM DATA_TeminDosyasi WHERE id = ?',
+        [id]
+      )
+      // Kullanıcı bu sırada başka dosyaya geçtiyse eski sonucu yoksay
+      if (get().activeDosyaId !== id) return
+      const row = res?.data?.[0] as
+        | { temin_no?: string; butce_yili?: number }
+        | undefined
+      if (!row) return
+      set({
+        activeTeminNo: row.temin_no ? String(row.temin_no).trim() : null,
+        activeDosyaYili:
+          typeof row.butce_yili === 'number' && row.butce_yili > 0 ? row.butce_yili : null
+      })
+    } catch (err) {
+      console.warn('[workspaceStore] loadActiveDosyaIdentity failed:', err)
     }
   },
   openWorkspace: async (filePath: string, allowMigration: boolean = false) => {

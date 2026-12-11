@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Sparkles } from "lucide-react";
 import { ActiveFileShortcuts } from "@renderer/components/layout/ActiveFileShortcuts";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
@@ -18,6 +18,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   { expiredPaths },
 ) => {
   const { activeDosyaId, fileName, activeTeminNo, activeDosyaYili } = useWorkspaceStore();
+  const loadActiveDosyaIdentity = useWorkspaceStore((s) => s.loadActiveDosyaIdentity);
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
   const {
@@ -37,6 +38,14 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
     if (saved === "ihale") return "4734 Açık İhale & İstisna";
     return "Doğrudan Temin (4734)";
   }, []);
+
+  // İlk açılışta aktif dosya oturumdan gelir ve setActiveDosyaId çağrılmaz;
+  // bu yüzden temin_no / bütçe yılını burada bir kez yükle.
+  useEffect(() => {
+    if (activeDosyaId && !activeTeminNo) {
+      void loadActiveDosyaIdentity();
+    }
+  }, [activeDosyaId, activeTeminNo, loadActiveDosyaIdentity]);
 
   const isDosyaRoute = useMemo(() => {
     const cleanPath = normalizePath(activeTabPath).split("?")[0];
