@@ -3,10 +3,13 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useTabStore } from "../../../../store/tabStore";
 import { useWorkspaceStore } from "../../../../store/workspaceStore";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
+import { formatActiveDosyaLabel } from "../../../../utils/formatDosyaNo";
+import { STEP_LABELS } from "../../../../constants/stepLabels";
 import { AktarimDurumBadge } from "@renderer/screens/dosyalar/components/Badges";
 import { IcsExportModal } from "@renderer/components/ui/IcsExportModal";
 import {
   BookOpen,
+  Building2,
   Calculator,
   Calendar,
   CheckSquare,
@@ -58,20 +61,33 @@ export function TakipActiveDosyaSummary({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-6">
       {/* Dossier Basic Info */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-        <div className="space-y-1.5 flex-1 min-w-[260px]">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-450 uppercase tracking-widest bg-blue-100/40 dark:bg-blue-955/40 px-2.5 py-1 rounded-full border border-blue-500/15">
-              {activeDosya.temin_no || "Dosya No Belirtilmedi"}
+        <div className="space-y-2 flex-1 min-w-[260px]">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-widest bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 rounded-full border border-blue-500/20">
+              {formatActiveDosyaLabel({
+                teminNo: activeDosya.temin_no,
+                butceYili: activeDosya.butce_yili,
+                dosyaId: activeDosya.id
+              }) || "Dosya No Belirtilmedi"}
             </span>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border ${
+              className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border ${
                 activeDosya.status === "tamamlandi"
-                  ? "bg-emerald-100/40 text-emerald-600 border-emerald-500/15"
+                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
                   : activeDosya.status === "iptal"
-                  ? "bg-rose-100/40 text-rose-600 border-rose-500/15"
-                  : "bg-amber-100/40 text-amber-600 border-amber-500/15"
+                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-500/20"
               }`}
             >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  activeDosya.status === "tamamlandi"
+                    ? "bg-emerald-500"
+                    : activeDosya.status === "iptal"
+                    ? "bg-rose-500"
+                    : "bg-amber-500 animate-pulse"
+                }`}
+              />
               {activeDosya.status === "tamamlandi"
                 ? "Tamamlandı"
                 : activeDosya.status === "iptal"
@@ -85,100 +101,103 @@ export function TakipActiveDosyaSummary({
               lockReason={activeDosya.lock_reason}
             />
           </div>
-          <h2 className="text-lg font-bold text-slate-850 dark:text-slate-100">
+          <h2 className="text-lg font-extrabold leading-snug tracking-tight text-slate-850 dark:text-slate-100">
             {activeDosya.konu}
           </h2>
-          <p className="text-xs text-slate-550 dark:text-slate-400 capitalize">
-            Tür:{" "}
-            <span className="font-semibold text-slate-700 dark:text-slate-350">
+          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-1 font-semibold text-slate-600 dark:text-slate-300">
+              <Layers className="w-3 h-3 text-slate-400" />
               {activeDosya.tur} Alımı
-            </span>{" "}
-            | Birim:{" "}
-            <span className="font-semibold text-slate-700 dark:text-slate-350">
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-1 font-semibold text-slate-600 dark:text-slate-300">
+              <Building2 className="w-3 h-3 text-slate-400" />
               {activeDosya.birim_adi || "Birim Belirtilmedi"}
             </span>
-          </p>
+          </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 flex-wrap select-none">
-          <div className="text-right mr-1">
-            <div className="flex items-center justify-end gap-1.5">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                Yaklaşık Maliyet
-              </span>
-              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/40">
-                {activeDosya.hesaplama_esasi?.toLowerCase().includes("düşük") ||
-                    activeDosya.hesaplama_esasi?.toLowerCase().includes("dusuk")
-                  ? "En Düşük Esası"
-                  : "Ortalama Esası"}
+        <div className="flex flex-col items-end gap-3">
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 px-4 py-2.5">
+            <div className="text-right">
+              <div className="flex items-center justify-end gap-1.5">
+                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+                  Yaklaşık Maliyet
+                </span>
+                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/40">
+                  {activeDosya.hesaplama_esasi?.toLowerCase().includes("düşük") ||
+                  activeDosya.hesaplama_esasi?.toLowerCase().includes("dusuk")
+                    ? "En Düşük Esası"
+                    : "Ortalama Esası"}
+                </span>
+              </div>
+              <span className="text-xl font-mono font-extrabold text-slate-855 dark:text-slate-100">
+                {formatCurrency(activeDosya.yaklasik_maliyet || 0)}
               </span>
             </div>
-            <span className="text-xl font-mono font-extrabold text-slate-855 dark:text-slate-100">
-              {formatCurrency(activeDosya.yaklasik_maliyet || 0)}
-            </span>
           </div>
 
-          <button
-            onClick={() => {
-              const route =
-                `${APP_ROUTES.BKMYBS_MALI_YONETIM}?tab=mif&dosyaId=${activeDosya.id}`;
-              addTab(route);
-              navigate({ to: route });
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all cursor-pointer shadow-xs"
-            title="5018 BKMYBS Mali Masasına Aktar & MİF / Ödeme Emri Üret"
-          >
-            <Coins className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            Mali Masaya Aktar
-          </button>
-
-          <button
-            onClick={onEditClick}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-600 dark:hover:text-white border border-blue-200 dark:border-blue-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-            title="Dosya konusu, alım türü, birim ve temel künye bilgilerini düzenle"
-          >
-            <Edit size={14} />
-            Dosya Bilgileri
-          </button>
-
-          <button
-            onClick={() => {
-              const route =
-                `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`;
-              addTab(route);
-              navigate({ to: route });
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white border border-indigo-200 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-            title="Bu dosyanın 4 aşamadaki resmî belgelerini üretin ve yönetin"
-          >
-            <Files size={14} />
-            Dosya &amp; Evrak Hazırlama
-          </button>
-
-          <button
-            onClick={() => {
-              useWorkspaceStore.getState().setActiveDosyaId(activeDosya.id);
-              addTab(APP_ROUTES.DENETIM_MASASI);
-              navigate({ to: APP_ROUTES.DENETIM_MASASI as any });
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-600 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-            title="Bu dosya için Denetim Masası (belgeler, paketler, dağıtım ve yazdırma merkezi) ekranını aç"
-          >
-            <LayoutDashboard size={14} />
-            Denetim Masası
-          </button>
-
-          <div className="relative dosya-menu-container">
+          <div className="flex items-center justify-end gap-2 flex-wrap select-none">
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsMenuOpen(!isMenuOpen);
+              onClick={() => {
+                const route =
+                  `${APP_ROUTES.BKMYBS_MALI_YONETIM}?tab=mif&dosyaId=${activeDosya.id}`;
+                addTab(route);
+                navigate({ to: route });
               }}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-205 hover:bg-slate-55 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-800 h-10 w-10 flex items-center justify-center"
-              title="Dosya İşlemleri"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all cursor-pointer shadow-xs"
+              title="5018 BKMYBS Mali Masasına Aktar & MİF / Ödeme Emri Üret"
             >
-              <MoreVertical size={16} />
+              <Coins className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              Mali Masaya Aktar
             </button>
+
+            <button
+              onClick={onEditClick}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-600 dark:hover:text-white border border-blue-200 dark:border-blue-800/60 text-xs font-bold transition-all cursor-pointer shadow-xs"
+              title="Dosya konusu, alım türü, birim ve temel künye bilgilerini düzenle"
+            >
+              <Edit size={14} />
+              Dosya Bilgileri
+            </button>
+
+            <button
+              onClick={() => {
+                const route =
+                  `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`;
+                addTab(route);
+                navigate({ to: route });
+              }}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold transition-all cursor-pointer shadow-xs"
+              title="Bu dosyanın 4 aşamadaki resmî belgelerini üretin ve yönetin"
+            >
+              <Files size={14} />
+              Dosya &amp; Evrak Hazırlama
+            </button>
+
+            <button
+              onClick={() => {
+                useWorkspaceStore.getState().setActiveDosyaId(activeDosya.id);
+                addTab(APP_ROUTES.DENETIM_MASASI);
+                navigate({ to: APP_ROUTES.DENETIM_MASASI as any });
+              }}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-600 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-xs"
+              title="Bu dosya için Denetim Masası (belgeler, paketler, dağıtım ve yazdırma merkezi) ekranını aç"
+            >
+              <LayoutDashboard size={14} />
+              Denetim Masası
+            </button>
+
+            <div className="relative dosya-menu-container">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsMenuOpen(!isMenuOpen);
+                }}
+                className="h-9 w-9 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-800 flex items-center justify-center"
+                title="Dosya İşlemleri"
+              >
+                <MoreVertical size={16} />
+              </button>
 
             {isMenuOpen && (
               <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 py-2 flex flex-col text-xs font-semibold animate-in fade-in slide-in-from-top-2 duration-200">
@@ -248,6 +267,7 @@ export function TakipActiveDosyaSummary({
           </div>
         </div>
       </div>
+    </div>
 
       {/* 4 Ana Süreç Aşaması Kartları */}
       <div>
@@ -277,7 +297,7 @@ export function TakipActiveDosyaSummary({
                 </div>
               </div>
               <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 block group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                İhtiyaç & Hazırlık
+                {STEP_LABELS.STEP_1}
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight mt-1">
                 Malzeme Kalemleri, Lüzum Müzekkeresi & Başlangıç Onayı
@@ -401,7 +421,7 @@ export function TakipActiveDosyaSummary({
                 </div>
               </div>
               <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 block group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                Muayene, Kabul & Ödeme
+                {STEP_LABELS.STEP_4}
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight mt-1">
                 Muayene Kabul Tutanağı, TİF & Ödeme Emri Belgesi
