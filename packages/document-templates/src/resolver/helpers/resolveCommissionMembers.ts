@@ -1,4 +1,5 @@
 import { TemplateRegistryService } from '../../services/templateRegistryService';
+import { defineNonEnumerableAliases } from '../../services/nonEnumerableAliases';
 import {
   KOMISYON_GOREVLERI,
   findMemberByCommissionRole,
@@ -186,20 +187,23 @@ export async function resolveCommissionMembers(
       const unvan = safeMemberText(m.resolved_unvan || m.unvan || m.title, '');
       const defaultRole = m.asil_mi === 0 ? 'Yedek Üye' : 'Üye';
       const gorev = safeMemberText(m.gorev || m.gorev_adi || m.gorevi || m.role, defaultRole);
-      return {
-        adSoyad,
-        ad_soyad: adSoyad,
-        name: adSoyad,
-        unvan,
-        title: unvan,
-        gorev,
-        gorevi: gorev,
-        role: gorev,
-        pozisyonu: unvan,
-        personel_id: m.personel_id,
+      const canonical = {
+        id: m.personel_id || m.id,
         personelId: m.personel_id,
-        id: m.personel_id || m.id
-      };
+        adSoyad,
+        unvan,
+        gorev,
+        rol: gorev
+      } as Record<string, any>
+      return defineNonEnumerableAliases(canonical, {
+        ad_soyad: 'adSoyad',
+        name: 'adSoyad',
+        title: 'unvan',
+        pozisyonu: 'unvan',
+        gorevi: 'gorev',
+        role: 'gorev',
+        personel_id: 'personelId'
+      })
     });
 
     if (sablonDegiskeni === 'fiyatKomisyonu' || sablonDegiskeni === 'gorevlendirilenler') {

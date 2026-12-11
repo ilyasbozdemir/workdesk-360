@@ -1,6 +1,7 @@
 import type { CommissionSignatureType } from '@temin360/direct-procurement-core/contracts';
 import { normalizeTemplateKey, toCanonicalDocId } from '../constants/template-constants';
 import { cleanPersonelName } from '../utils/textHelpers';
+import { defineNonEnumerableAliases } from './nonEnumerableAliases';
 
 export type CommissionCategory = 'maliyet' | 'muayene' | 'ihale' | 'unmapped';
 
@@ -407,26 +408,30 @@ export function formatCommissionMemberForDocument(
       ? 'Başkan'
       : 'Üye';
 
-  return {
+  const formatted = {
     id: member.id ?? member.role_id ?? member.personel_id ?? member.personelId,
     personelId: member.personel_id ?? member.personelId ?? member.id ?? null,
     adSoyad: rawName,
-    ad_soyad: rawName,
     unvan: rawUnvan,
     gorev: cleanGorev,
-    gorevi: cleanGorev,
-    komisyonGorevi: cleanGorev,
     rol,
     asilMi,
     asliYedek,
     imzaTuru,
-    imza_turu: imzaTuru,
     birimId: member.birim_id ?? member.birimId ?? member.unitId ?? null,
     birim: member.birim ?? member.birim_adi ?? member.birimAdi ?? member.unitName ?? undefined,
     aktifKatilim: Boolean(
       member.aktif_katilim || member.aktifKatilim || member.yedek_aktif || member.yedekAktif
     ),
-  };
+  } as FormattedCommissionMember
+
+  // Eski alias'lar JSON'da görünmez ama şablonlar erişebilir.
+  return defineNonEnumerableAliases(formatted as unknown as Record<string, unknown>, {
+    ad_soyad: 'adSoyad',
+    gorevi: 'gorev',
+    komisyonGorevi: 'gorev',
+    imza_turu: 'imzaTuru'
+  }) as FormattedCommissionMember;
 }
 
 /**
