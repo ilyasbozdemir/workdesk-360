@@ -5,6 +5,7 @@ import { useWorkspaceStore } from "../../../../store/workspaceStore";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { formatActiveDosyaLabel } from "../../../../utils/formatDosyaNo";
 import { STEP_LABELS } from "../../../../constants/stepLabels";
+import { teminLabel } from '@renderer/constants/teminTurleri';
 import { AktarimDurumBadge } from "@renderer/screens/dosyalar/components/Badges";
 import { IcsExportModal } from "@renderer/components/ui/IcsExportModal";
 import {
@@ -60,7 +61,7 @@ export function TakipActiveDosyaSummary({
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-6">
       {/* Dossier Basic Info */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
+      <div className="flex flex-col gap-4 pb-5 border-b border-slate-100 dark:border-slate-800 xl:flex-row xl:items-start xl:justify-between">
         <div className="space-y-2 flex-1 min-w-[260px]">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-widest bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 rounded-full border border-blue-500/20">
@@ -107,7 +108,7 @@ export function TakipActiveDosyaSummary({
           <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
             <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-1 font-semibold text-slate-600 dark:text-slate-300">
               <Layers className="w-3 h-3 text-slate-400" />
-              {activeDosya.tur} Alımı
+              {teminLabel(activeDosya.tur)}
             </span>
             <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-1 font-semibold text-slate-600 dark:text-slate-300">
               <Building2 className="w-3 h-3 text-slate-400" />
@@ -116,8 +117,8 @@ export function TakipActiveDosyaSummary({
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-3">
-          <div className="flex items-center gap-3 rounded-2xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 px-4 py-2.5">
+        <div className="flex w-full flex-col items-stretch gap-3 xl:w-auto xl:items-end">
+          <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 px-4 py-2.5 sm:w-auto sm:justify-start">
             <div className="text-right">
               <div className="flex items-center justify-end gap-1.5">
                 <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
@@ -136,7 +137,7 @@ export function TakipActiveDosyaSummary({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 flex-wrap select-none">
+          <div className="flex flex-wrap items-center justify-start gap-2 select-none xl:justify-end">
             <button
               onClick={() => {
                 const route =
@@ -144,7 +145,7 @@ export function TakipActiveDosyaSummary({
                 addTab(route);
                 navigate({ to: route });
               }}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all cursor-pointer shadow-xs"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 h-9 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all cursor-pointer shadow-xs"
               title="5018 BKMYBS Mali Masasına Aktar & MİF / Ödeme Emri Üret"
             >
               <Coins className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -153,7 +154,7 @@ export function TakipActiveDosyaSummary({
 
             <button
               onClick={onEditClick}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-600 dark:hover:text-white border border-blue-200 dark:border-blue-800/60 text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-600 dark:hover:text-white border border-blue-200 dark:border-blue-800/60 text-xs font-bold transition-all cursor-pointer shadow-xs"
               title="Dosya konusu, alım türü, birim ve temel künye bilgilerini düzenle"
             >
               <Edit size={14} />
@@ -167,7 +168,7 @@ export function TakipActiveDosyaSummary({
                 addTab(route);
                 navigate({ to: route });
               }}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold transition-all cursor-pointer shadow-xs"
               title="Bu dosyanın 4 aşamadaki resmî belgelerini üretin ve yönetin"
             >
               <Files size={14} />
@@ -180,7 +181,7 @@ export function TakipActiveDosyaSummary({
                 addTab(APP_ROUTES.DENETIM_MASASI);
                 navigate({ to: APP_ROUTES.DENETIM_MASASI as any });
               }}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-600 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-600 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-xs"
               title="Bu dosya için Denetim Masası (belgeler, paketler, dağıtım ve yazdırma merkezi) ekranını aç"
             >
               <LayoutDashboard size={14} />

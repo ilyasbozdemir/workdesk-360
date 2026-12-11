@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { teminLabel } from '@renderer/constants/teminTurleri'
 import {
   AlertCircle,
   Briefcase,
@@ -256,7 +257,7 @@ export function TakipDosyaDetayBilgileri({
                 Alım Türü
               </span>
               <span className="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase mt-0.5 block">
-                {d.tur ? `${d.tur} Alımı` : 'Mal Alımı'}
+                {teminLabel(d.tur, 'Mal Alımı')}
               </span>
             </div>
 
