@@ -377,7 +377,8 @@ export function resolveFirmsAndItems(
       return {
         ...kalem,
         id: kalemId,
-        siraNo: kalem.siraNo || kalem.sira_no || idx + 1,
+        siraNo: idx + 1,
+        sira_no: idx + 1,
         kodu: koduVal,
         tasinirKodu: kalem.tasinirKodu || koduVal || '',
         pozNo: kalem.pozNo || items[idx]?.poz_no || '',
@@ -500,7 +501,7 @@ export function resolveFirmsAndItems(
               : '0,00'
 
         return {
-          siraNo: k.siraNo || idx + 1,
+          siraNo: idx + 1,
           malzemeKodu: k.kodu || k.malzemeKodu || k.tasinir_kodu || '',
           malzemeAdi: k.malzemeAdi || k.kalem_adi || '',
           ozelligi: k.ozelligi || k.aciklama || '',

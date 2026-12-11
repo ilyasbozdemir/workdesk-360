@@ -1,0 +1,534 @@
+{
+  "ui": {
+    "screenTitle": "Dosya & Evrak Hazırlama",
+    "backButtonLabel": "Dosya Detayına Dön",
+    "heroEyebrow": "Şimdi yapılacak",
+    "parallelHeading": "Bunlar da şimdi yapılabilir",
+    "upcomingPrefix": "Sonra",
+    "upcomingEmpty": "Bekleyen kilitli belge yok",
+    "upcomingBlockerPrefix": "Önce",
+    "doneHeading": "Tamamlananlar",
+    "doneEmpty": "Henüz belge yok. İlk belgeyi hazırlayınca burada görünür.",
+    "forbiddenHeading": "Bu alım türünde kullanılamayan belgeler",
+    "allMandatoryDoneTitle": "Zorunlu belgelerin hepsi hazır",
+    "allMandatoryDoneSubtitle": "İsteğe bağlı belgeler varsa tamamlama alanından ekleyebilirsin.",
+    "drawerTitle": "Eksik bilgileri tamamla",
+    "drawerSubtitle": "Bu belgenin hazırlanabilmesi için yalnızca eksik önşart alanları listelenir.",
+    "drawerSaveLabel": "Kaydet",
+    "drawerCancelLabel": "Kapat",
+    "buttons": {
+      "fillMissing": "Eksikleri doldur",
+      "createWithoutSoft": "Önerilenler olmadan hazırla",
+      "createReady": "Belgeyi hazırla",
+      "openDoc": "Aç",
+      "refreshDoc": "Yenile",
+      "forbidden": "Kullanılamaz"
+    },
+    "badges": {
+      "done": "Tamam",
+      "hardMissing": "Zorunlu eksik",
+      "softMissing": "önerilir"
+    }
+  },
+  "procurementTypes": {
+    "Mal": "Mal alımı",
+    "Hizmet": "Hizmet alımı",
+    "Yapim": "Yapım işi",
+    "Danismanlik": "Danışmanlık"
+  },
+  "stages": [
+    {
+      "step": 1,
+      "label": "İhtiyaç",
+      "fullLabel": "1. İhtiyaç & Hazırlık",
+      "routeKey": "HAZIRLIK_VE_IHTIYAC"
+    },
+    {
+      "step": 2,
+      "label": "Fiyat araştırması",
+      "fullLabel": "2. Piyasa Fiyat Araştırması",
+      "routeKey": "PIYASA_FIYAT_ARASTIRMASI"
+    },
+    {
+      "step": 3,
+      "label": "Sipariş",
+      "fullLabel": "3. Yüklenici & Sipariş",
+      "routeKey": "SIPARIS_VE_SOZLESME"
+    },
+    {
+      "step": 4,
+      "label": "Kabul & ödeme",
+      "fullLabel": "4. Kabul & Ödeme",
+      "routeKey": "KABUL_VE_ODEME"
+    }
+  ],
+  "data": {
+    "items": {
+      "id": "items",
+      "label": "En az 1 kalem",
+      "field": "kalemSayisi",
+      "inputType": "number",
+      "checkType": "gt0",
+      "defaultValue": 3,
+      "placeholder": "Örn: 3",
+      "hint": "Dosyaya eklenecek ihtiyaç / poz kalemi adedi"
+    },
+    "unit": {
+      "id": "unit",
+      "label": "Harcama birimi",
+      "field": "harcamaBirimi",
+      "inputType": "text",
+      "checkType": "nonEmpty",
+      "defaultValue": "Fen İşleri Müdürlüğü",
+      "placeholder": "Örn: Fen İşleri Müdürlüğü",
+      "hint": "Antet ve harcama yetkilisi çözümlemesi için harcama birimi"
+    },
+    "staff": {
+      "id": "staff",
+      "label": "Araştırma görevlisi",
+      "field": "gorevliAtandi",
+      "inputType": "boolean",
+      "checkType": "truthy",
+      "defaultValue": true,
+      "hint": "Piyasa fiyat araştırmasını yürütecek görevli personel"
+    },
+    "firm": {
+      "id": "firm",
+      "label": "En az 1 istekli firma",
+      "field": "firmaSayisi",
+      "inputType": "number",
+      "checkType": "gt0",
+      "defaultValue": 3,
+      "placeholder": "Örn: 3",
+      "hint": "Teklif mektubu gönderilecek istekli firma sayısı"
+    },
+    "price": {
+      "id": "price",
+      "label": "Fiyat / teklif verisi",
+      "field": "fiyatlarGirildi",
+      "inputType": "boolean",
+      "checkType": "truthy",
+      "defaultValue": true,
+      "hint": "Firmalardan gelen birim fiyat teklifleri"
+    },
+    "winner": {
+      "id": "winner",
+      "label": "Kazanan firma ve tutar",
+      "field": "kazananBelirli",
+      "inputType": "boolean",
+      "checkType": "truthy",
+      "defaultValue": true,
+      "hint": "Piyasa araştırması sonucu seçilen yüklenici"
+    },
+    "receiver": {
+      "id": "receiver",
+      "label": "Taşınır kayıt yetkilisi",
+      "field": "teslimAlanAtandi",
+      "inputType": "boolean",
+      "checkType": "truthy",
+      "defaultValue": true,
+      "hint": "Mal alımlarında ambara fiziki teslimi alacak tek görevli"
+    },
+    "commission": {
+      "id": "commission",
+      "label": "Kabul komisyonu",
+      "field": "kabulKomisyonuVar",
+      "inputType": "boolean",
+      "checkType": "truthy",
+      "defaultValue": true,
+      "hint": "Muayene ve kabul işlemlerini yapacak komisyon üyeleri"
+    },
+    "invoice": {
+      "id": "invoice",
+      "label": "Fatura bilgisi",
+      "field": "faturaVar",
+      "inputType": "boolean",
+      "checkType": "truthy",
+      "defaultValue": true,
+      "hint": "Yüklenici tarafından kesilen fatura numarası ve tarihi"
+    }
+  },
+  "chronology": [
+    "onay-belgesi",
+    "pfa-tutanagi",
+    "siparis",
+    "teslim-tesellum",
+    "muayene-kabul"
+  ],
+  "levels": [
+    { "level": 1, "minXp": 0, "title": "Hazırlık Başlangıcı" },
+    { "level": 2, "minXp": 80, "title": "İhtiyaç Uzmanı" },
+    { "level": 3, "minXp": 180, "title": "Piyasa Araştırmacısı" },
+    { "level": 4, "minXp": 300, "title": "Sözleşme & Kabul Sorumlusu" },
+    { "level": 5, "minXp": 420, "title": "Doğrudan Temin Ustası" }
+  ],
+  "achievements": [
+    {
+      "id": "first_doc",
+      "title": "İlk Evrak",
+      "description": "İlk belgeyi oluşturdun",
+      "rule": { "type": "minSaved", "count": 1 }
+    },
+    {
+      "id": "stage1_clear",
+      "title": "Hazırlık Tamam",
+      "description": "1. aşamanın tüm zorunlu belgeleri hazır",
+      "rule": { "type": "stageComplete", "stage": 1 }
+    },
+    {
+      "id": "stage2_clear",
+      "title": "Piyasa Kapandı",
+      "description": "2. aşamanın tüm zorunlu belgeleri hazır",
+      "rule": { "type": "stageComplete", "stage": 2 }
+    },
+    {
+      "id": "all_mandatory",
+      "title": "Dosya Kapanışa Hazır",
+      "description": "Tüm zorunlu belgeler tamamlandı",
+      "rule": { "type": "allMandatoryComplete" }
+    }
+  ],
+  "nodes": [
+    {
+      "key": "ihtiyac-listesi",
+      "templateId": "ihtiyac-listesi",
+      "snapshotAliases": ["luzum-muzekkeresi", "ihtiyac-talep-formu"],
+      "title": "İhtiyaç Listesi / Lüzum Müzekkeresi",
+      "hint": "Alınacak mal veya hizmetlerin resmî listesi. Sürecin başlangıcı.",
+      "stage": 1,
+      "xp": 40,
+      "uygunluk": {},
+      "needs": [
+        { "kind": "data", "id": "items", "sev": "hard" },
+        { "kind": "data", "id": "unit", "sev": "soft" }
+      ]
+    },
+    {
+      "key": "piyasa-gorevlendirme",
+      "templateId": "piyasa-fiyat-arastirma-gorevlendirmesi",
+      "snapshotAliases": [
+        "piyasa-fiyat-arastirma-gorevlendirmesi",
+        "komisyon-gorevlendirme-onayi"
+      ],
+      "title": "Piyasa Araştırma Görevlendirmesi",
+      "hint": "Fiyat araştırmasını yapacak görevlileri belirler.",
+      "stage": 1,
+      "xp": 35,
+      "uygunluk": {},
+      "needs": [
+        { "kind": "data", "id": "unit", "sev": "hard" },
+        { "kind": "data", "id": "staff", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "ihtiyac-listesi",
+          "label": "İhtiyaç listesi",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "onay-belgesi",
+      "templateId": "dogrudan-temin-onay-belgesi",
+      "snapshotAliases": ["dogrudan-temin-onay-belgesi", "harcama-talimati"],
+      "title": "Onay Belgesi / Harcama Talimatı",
+      "hint": "Harcama yetkilisinin oluru. Yaklaşık maliyetten önce veya sonra alınabilir.",
+      "stage": 1,
+      "xp": 45,
+      "uygunluk": {},
+      "needs": [
+        { "kind": "data", "id": "items", "sev": "hard" },
+        { "kind": "data", "id": "unit", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "ihtiyac-listesi",
+          "label": "İhtiyaç listesi",
+          "sev": "soft"
+        },
+        {
+          "kind": "doc",
+          "key": "yaklasik-maliyet",
+          "label": "Yaklaşık maliyet (sıra serbest)",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "arastirma-mektubu",
+      "templateId": "arastirma-mektubu",
+      "snapshotAliases": [
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu"
+      ],
+      "title": "Teklif İsteme Mektubu",
+      "hint": "Firmalardan birim fiyat teklifi istenir.",
+      "stage": 2,
+      "xp": 35,
+      "uygunluk": {},
+      "needs": [
+        { "kind": "data", "id": "items", "sev": "hard" },
+        { "kind": "data", "id": "firm", "sev": "soft" },
+        {
+          "kind": "doc",
+          "key": "onay-belgesi",
+          "label": "Onay belgesi",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "yaklasik-maliyet",
+      "templateId": "yaklasik-maliyet-cetveli",
+      "snapshotAliases": [
+        "yaklasik-maliyet-cetveli",
+        "yaklasik-maliyet-hesap-cetveli"
+      ],
+      "title": "Yaklaşık Maliyet Hesap Cetveli",
+      "hint": "Gelen tekliflerden yaklaşık maliyet hesaplanır.",
+      "stage": 2,
+      "xp": 40,
+      "uygunluk": {},
+      "needs": [
+        { "kind": "data", "id": "items", "sev": "hard" },
+        { "kind": "data", "id": "price", "sev": "hard" },
+        { "kind": "data", "id": "firm", "sev": "soft" }
+      ]
+    },
+    {
+      "key": "pfa-tutanagi",
+      "templateId": "piyasa-fiyat-arastirma-tutanagi",
+      "snapshotAliases": [
+        "piyasa-fiyat-arastirma-tutanagi",
+        "fiyat-arastirma-tutanagi"
+      ],
+      "title": "Piyasa Fiyat Araştırması Tutanağı",
+      "hint": "Fiyatlar karşılaştırılır, kazanan firma belirlenir.",
+      "stage": 2,
+      "xp": 50,
+      "uygunluk": {},
+      "needs": [
+        { "kind": "data", "id": "items", "sev": "hard" },
+        { "kind": "data", "id": "firm", "sev": "hard" },
+        { "kind": "data", "id": "price", "sev": "hard" },
+        { "kind": "data", "id": "winner", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "piyasa-gorevlendirme",
+          "label": "Görevlendirme",
+          "sev": "soft"
+        },
+        {
+          "kind": "doc",
+          "key": "onay-belgesi",
+          "label": "Onay belgesi",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "siparis",
+      "templateId": "kabul-edilen-teklif",
+      "snapshotAliases": [
+        "kabul-edilen-teklif",
+        "siparis-mektubu",
+        "siparis-ve-karar-mektubu"
+      ],
+      "title": "Kabul Edilen Teklif / Sipariş Yazısı",
+      "hint": "Kazanan yükleniciye sipariş bildirilir.",
+      "stage": 3,
+      "xp": 40,
+      "uygunluk": { "Yapim": "opsiyonel", "Danismanlik": "opsiyonel" },
+      "needs": [
+        { "kind": "data", "id": "winner", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "pfa-tutanagi",
+          "label": "PFA tutanağı",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "sozlesme",
+      "templateId": "dogrudan-temin-sozlesmesi",
+      "snapshotAliases": ["dogrudan-temin-sozlesmesi", "standart-sozlesme"],
+      "title": "Doğrudan Temin Sözleşmesi",
+      "hint": "Kural olarak ihtiyari; idare gerek görürse düzenlenir.",
+      "stage": 3,
+      "xp": 35,
+      "uygunluk": { "Mal": "opsiyonel", "Hizmet": "opsiyonel" },
+      "needs": [{ "kind": "data", "id": "winner", "sev": "hard" }]
+    },
+    {
+      "key": "teslim-tesellum",
+      "templateId": "luzum-muzekkeresi-teslim-tesellum",
+      "snapshotAliases": [
+        "luzum-muzekkeresi-teslim-tesellum",
+        "teslim-tesellum-belgesi"
+      ],
+      "title": "Teslim Tesellüm Belgesi",
+      "hint": "Malın ambara fiilî teslimi.",
+      "stage": 4,
+      "xp": 35,
+      "uygunluk": {
+        "Hizmet": "yasakli",
+        "Yapim": "yasakli",
+        "Danismanlik": "yasakli"
+      },
+      "forbiddenReason": "Tebliğ 40666 uyarınca yalnızca fiziki mal alımlarında düzenlenebilir.",
+      "needs": [
+        { "kind": "data", "id": "winner", "sev": "hard" },
+        { "kind": "data", "id": "receiver", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "siparis",
+          "label": "Sipariş yazısı",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "puantaj",
+      "routeKey": "KABUL_VE_ODEME",
+      "snapshotAliases": ["puantaj-cetveli"],
+      "title": "Puantaj Cetveli",
+      "hint": "Süreli ve personelli hizmetlerde çalışma kaydı.",
+      "stage": 4,
+      "xp": 35,
+      "uygunluk": { "Mal": "yok", "Yapim": "yok", "Danismanlik": "opsiyonel" },
+      "needs": [
+        { "kind": "data", "id": "winner", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "siparis",
+          "label": "Sipariş / iş emri",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "muayene-kabul",
+      "templateId": "muayene-kabul-tutanagi",
+      "snapshotAliases": [
+        "muayene-kabul-tutanagi",
+        "muayene-kabul-komisyonu",
+        "hizmet-isleri-kabul-tutanagi"
+      ],
+      "title": "Muayene ve Kabul Tutanağı",
+      "hint": "Teslim edilen iş veya malın kabulü.",
+      "stage": 4,
+      "xp": 45,
+      "uygunluk": { "Yapim": "yok" },
+      "needs": [
+        { "kind": "data", "id": "winner", "sev": "hard" },
+        { "kind": "data", "id": "commission", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "siparis",
+          "label": "Sipariş / sözleşme",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "kik-kabul",
+      "templateId": "kik049-yapim-gecici-kabul-tutanagi",
+      "snapshotAliases": [
+        "kik048-yapim-gecici-kabul-teklif",
+        "kik049-yapim-gecici-kabul-tutanagi",
+        "kik050-yapim-kesin-kabul-teklif",
+        "kik051-yapim-kesin-kabul-tutanagi"
+      ],
+      "title": "Geçici / Kesin Kabul (KİK048–051)",
+      "hint": "Yapım işlerinde geçici ve kesin kabul.",
+      "stage": 4,
+      "xp": 50,
+      "uygunluk": { "Mal": "yok", "Hizmet": "yok", "Danismanlik": "yok" },
+      "needs": [
+        { "kind": "data", "id": "winner", "sev": "hard" },
+        { "kind": "data", "id": "commission", "sev": "hard" }
+      ]
+    },
+    {
+      "key": "tif",
+      "routeKey": "KABUL_VE_ODEME",
+      "snapshotAliases": [
+        "tasinir-islem-fisi",
+        "tasinir-kayit-yetkilisi-gorusu"
+      ],
+      "title": "Taşınır İşlem Fişi (TİF)",
+      "hint": "Kabul edilen mal taşınır kaydına alınır.",
+      "stage": 4,
+      "xp": 40,
+      "uygunluk": { "Hizmet": "yok", "Yapim": "yok", "Danismanlik": "yok" },
+      "needs": [
+        { "kind": "data", "id": "invoice", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "muayene-kabul",
+          "label": "Muayene ve kabul tutanağı",
+          "sev": "hard"
+        }
+      ]
+    },
+    {
+      "key": "harcama-pusulasi",
+      "templateId": "harcama-pusulasi",
+      "title": "Harcama Pusulası",
+      "hint": "Fatura düzenleyemeyen gerçek kişilerle yapılan alımlar için.",
+      "stage": 4,
+      "xp": 30,
+      "uygunluk": {
+        "Mal": "opsiyonel",
+        "Hizmet": "opsiyonel",
+        "Yapim": "opsiyonel",
+        "Danismanlik": "opsiyonel"
+      },
+      "needs": [
+        { "kind": "data", "id": "winner", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "onay-belgesi",
+          "label": "Onay belgesi",
+          "sev": "soft"
+        }
+      ]
+    },
+    {
+      "key": "odeme-emri",
+      "routeKey": "BKMYBS_MALI_YONETIM",
+      "snapshotAliases": ["odeme-emri-belgesi", "odeme-yazisi"],
+      "title": "Ödeme Emri Belgesi (MİF / ÖEB)",
+      "hint": "Ödeme için kapanış belgesi.",
+      "stage": 4,
+      "xp": 60,
+      "uygunluk": {},
+      "needs": [
+        { "kind": "data", "id": "invoice", "sev": "hard" },
+        {
+          "kind": "doc",
+          "key": "muayene-kabul",
+          "label": "Kabul tutanağı",
+          "sev": "hard"
+        },
+        {
+          "kind": "doc",
+          "key": "kik-kabul",
+          "label": "Geçici/kesin kabul",
+          "sev": "hard"
+        },
+        {
+          "kind": "doc",
+          "key": "onay-belgesi",
+          "label": "Onay belgesi",
+          "sev": "soft"
+        },
+        {
+          "kind": "doc",
+          "key": "pfa-tutanagi",
+          "label": "PFA tutanağı",
+          "sev": "soft"
+        }
+      ]
+    }
+  ]
+}

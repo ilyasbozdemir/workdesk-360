@@ -449,6 +449,16 @@ export function DocumentPreviewFormBuilder({
     }
 
     if (typeof rawVal === "object") {
+      const obj = rawVal as Record<string, any>;
+      const objName = String(
+        obj.adSoyad || obj.ad_soyad || obj.personelAdi || obj.name || obj.ad || ""
+      ).trim();
+      const objTitle = String(
+        obj.unvan || obj.unvani || obj.title || obj.gorev || obj.gorevi || obj.role || ""
+      ).trim();
+      if (objName && objTitle) return `${objName} (${objTitle})`;
+      if (objName) return objName;
+      if (objTitle) return objTitle;
       try {
         return JSON.stringify(rawVal);
       } catch {

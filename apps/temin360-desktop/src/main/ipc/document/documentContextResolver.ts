@@ -10,6 +10,7 @@ import {
   getIpcKurumBizimText,
   getIpcKurumIhtiyacYeri,
 } from "./documentUtils";
+import { generateOnayEvrakSayisi } from "./evrakSayisiGenerator";
 
 export function resolveDocumentPayload(
   db: any,
@@ -28,7 +29,7 @@ export function resolveDocumentPayload(
     // 1. Fetch active personnel list
     const personelListesi = db
       .prepare(
-        "SELECT id, ad_soyad, unvan, telefon, eposta, birim, birim_id, sicil_no, aktif_mi FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' OR aktif_mi IS NULL ORDER BY ad_soyad ASC",
+        "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no, aktif_mi FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' OR aktif_mi IS NULL ORDER BY ad_soyad ASC",
       )
       .all();
 
@@ -501,90 +502,64 @@ export function resolveDocumentPayload(
       ? formatTurkishDate(rawTutanakTarihi)
       : "";
 
-    // Resolve official EBYS / E-DETSİS evrakSayisi format (E-10234521-934.01-0001)
-    let detsisNo = String(
-      (dosya as any)?.detsis_kodu ||
+    // Birim eşleştirme (DETSİS kodu ve Harcama Yetkilisi için)
+    const matchedBirimRow = (birimListesi as any[]).find(
+      (b: any) => b.id === (dosya as any)?.birim_id,
+    );
+
+    // Resolve official EBYS / E-DETSİS evrakSayisi format ([Belge_Turu]-[DETSIS_NO]-[SDP_KODU]-[YIL]/[SIRA_NO])
+    const detsisNo = String(
+      matchedBirimRow?.detsis_kodu ||
+        (dosya as any)?.detsis_kodu ||
         (kurum as any)?.detsis_kodu ||
         (kurum as any)?.detsis_no ||
         (kurum as any)?.dtvt_kodu ||
         settingsMap.detsisKodu ||
         settingsMap.detsis_kodu ||
-        "",
+        "56383307",
     ).trim();
-    if (!detsisNo || detsisNo === "-" || detsisNo === "00000000") {
-      detsisNo = "10234521";
-    }
 
-    const rawTur = String((dosya as any)?.tur || "mal").toLowerCase();
-    let sdpAltKodu = "01";
-    if (rawTur.includes("hizmet") || rawTur.includes("danismanlik")) {
-      sdpAltKodu = "02";
-    } else if (rawTur.includes("yapim")) {
-      sdpAltKodu = "03";
-    }
-    const sdpKodu = `934.${sdpAltKodu}`;
+    const activeYear = new Date().getFullYear();
+    let existingEvrakForYear: Array<string | null> = [];
+    try {
+      const yearRows = db
+        .prepare(
+          `SELECT evrak_sayisi FROM DATA_TeminDosyasi
+           WHERE (is_deleted IS NULL OR is_deleted = 0)
+             AND (
+               butce_yili = ?
+               OR evrak_sayisi LIKE ?
+               OR strftime('%Y', coalesce(dosya_acilis_tarihi, created_at)) = ?
+             )`,
+        )
+        .all(activeYear, `%-${activeYear}/%`, String(activeYear)) as Array<{
+          evrak_sayisi?: string | null;
+        }>;
+      existingEvrakForYear = yearRows.map((r) => r.evrak_sayisi ?? null);
+    } catch {}
 
-    const fileYear = (dosya as any)?.butce_yili ||
-      ((dosya as any)?.dosya_acilis_tarihi
-        ? new Date((dosya as any).dosya_acilis_tarihi).getFullYear()
-        : null) ||
-      ((dosya as any)?.created_at
-        ? new Date((dosya as any).created_at).getFullYear()
-        : null) ||
-      new Date().getFullYear();
+    const resolvedEvrakSayisi = generateOnayEvrakSayisi({
+      belgeTuru:
+        settingsMap.belgeTuru ||
+        settingsMap.evrakBelgeTuru ||
+        (kurum as any)?.belge_turu ||
+        "Z",
+      detsisNo,
+      alimTuru: (dosya as any)?.tur,
+      activeYear,
+      existingEvrakSayilariForYear: existingEvrakForYear,
+      currentDosyaEvrakSayisi: (dosya as any)?.evrak_sayisi,
+    });
 
-    let seqNumber: number | null = null;
-    const teminNoStr = String((dosya as any)?.temin_no || "").trim();
-    if (teminNoStr) {
-      const parts = teminNoStr.split(/[/_ -]+/);
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const num = parseInt(parts[i], 10);
-        if (!isNaN(num) && num !== fileYear && num > 0 && num < 2000) {
-          seqNumber = num;
-          break;
-        }
-      }
-    }
-
-    if (!seqNumber || seqNumber <= 0) {
-      try {
-        const countRow = db
-          .prepare(
-            `SELECT COUNT(*) as cnt FROM DATA_TeminDosyasi 
-             WHERE (coalesce(butce_yili, strftime('%Y', coalesce(dosya_acilis_tarihi, created_at))) = ? 
-                    OR temin_no LIKE ?) 
-               AND id <= ? AND (is_deleted IS NULL OR is_deleted = 0)`,
-          )
-          .get(fileYear, `%${fileYear}%`, dosyaId);
-        if (countRow?.cnt && countRow.cnt > 0) {
-          seqNumber = countRow.cnt;
-        }
-      } catch {}
-    }
-
-    if (!seqNumber || seqNumber <= 0) {
-      seqNumber = 1;
-    }
-
-    const paddedSayi = String(seqNumber).padStart(4, "0");
-    const officialEvrakSayisi =
-      detsisNo && detsisNo !== "00000000" && detsisNo !== "-"
-        ? `${detsisNo}-${sdpKodu}-${paddedSayi}`
-        : `${fileYear}/${seqNumber}`;
-
-    const existingEvrak = String((dosya as any)?.evrak_sayisi || "")
-      .replace(/^E-/i, "")
-      .replace(/^-+/, "")
-      .trim();
-    const resolvedEvrakSayisi = existingEvrak && !existingEvrak.includes("/") &&
-        /^\d+-\d+\.\d+-\d+$/.test(existingEvrak)
-      ? existingEvrak
-      : officialEvrakSayisi;
-
-    if (!existingEvrak && resolvedEvrakSayisi && dosyaId) {
+    const existingEvrak = String((dosya as any)?.evrak_sayisi || "").trim();
+    const isLegacyAutoEvrak =
+      !existingEvrak ||
+      /^(?:[EZ]-)?\d+-\d+\.\d+-\d+$/i.test(existingEvrak) ||
+      /^\d{4}\/\d+$/.test(existingEvrak);
+    if (isLegacyAutoEvrak && resolvedEvrakSayisi && existingEvrak !== resolvedEvrakSayisi && dosyaId) {
       try {
         db.prepare(
-          "UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ? AND (evrak_sayisi IS NULL OR trim(evrak_sayisi) = '')",
+          "UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ?",
         ).run(resolvedEvrakSayisi, dosyaId);
       } catch {}
     }
@@ -614,9 +589,6 @@ export function resolveDocumentPayload(
     }
 
     // Birim Harcama Yetkilisi
-    const matchedBirimRow = (birimListesi as any[]).find(
-      (b: any) => b.id === (dosya as any)?.birim_id,
-    );
     const birimHarcamaPersonel = matchedBirimRow?.harcama_yetkilisi_id
       ? (personelListesi as any[]).find(
         (p: any) => p.id === matchedBirimRow.harcama_yetkilisi_id,
@@ -961,8 +933,11 @@ export function resolveDocumentPayload(
       evrakSayisi: resolvedEvrakSayisi,
       evrakNo: resolvedEvrakSayisi,
       detsisNo,
-      sayisi: paddedSayi,
-      dosyaSayisi: teminNoStr || paddedSayi,
+      sayisi: resolvedEvrakSayisi.split("/").pop() || "1",
+      dosyaSayisi:
+        String((dosya as any)?.temin_no || "").trim() ||
+        resolvedEvrakSayisi.split("/").pop() ||
+        "1",
       ihtiyacKalemleri,
       kalemler: ihtiyacKalemleri,
       items: ihtiyacKalemleri,

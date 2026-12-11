@@ -1,5 +1,40 @@
 import { TemplateRegistryService } from '../../services/templateRegistryService';
-import { resolveCommissionCategory } from '../../services/commissionResolver';
+import {
+  KOMISYON_GOREVLERI,
+  findMemberByCommissionRole,
+  resolveCommissionCategory,
+} from '../../services/commissionResolver';
+
+function safeMemberText(val: unknown, fallback = ''): string {
+  if (val === undefined || val === null) return fallback;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.includes('[object Object]')) return fallback;
+    return trimmed;
+  }
+  if (typeof val === 'number' || typeof val === 'boolean') {
+    return String(val);
+  }
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    const candidate =
+      obj.adSoyad ??
+      obj.ad_soyad ??
+      obj.name ??
+      obj.unvan ??
+      obj.title ??
+      obj.gorev ??
+      obj.gorevi ??
+      obj.role ??
+      obj.label;
+    if (candidate !== undefined && candidate !== null && typeof candidate !== 'object') {
+      const str = String(candidate).trim();
+      return str.includes('[object Object]') ? fallback : str;
+    }
+    return fallback;
+  }
+  return fallback;
+}
 
 export async function resolveCommissionMembers(
   sablonDegiskeni: string,
@@ -46,6 +81,79 @@ export async function resolveCommissionMembers(
     };
 
     if (fileKomRows && fileKomRows.length > 0) {
+      // Dosyanın Piyasa Fiyat Araştırması komisyonundan Muhasebe Yetkilisi sabit görev tanımıyla çözülür.
+      const muhasebeMember = findMemberByCommissionRole(
+        fileKomRows,
+        KOMISYON_GOREVLERI.MUHASEBE_YETKILISI,
+        'maliyet',
+      );
+      if (muhasebeMember) {
+        const mName = String(
+          muhasebeMember.resolved_ad_soyad || muhasebeMember.ad_soyad || ''
+        )
+          .split('(')[0]
+          .trim();
+        if (mName) {
+          resolvedPayload.muhasebeYetkilisiAdi = mName;
+          resolvedPayload.muhasebeYetkilisi = mName;
+          resolvedPayload.mutemetAdi = mName;
+          const mUnvan = String(
+            muhasebeMember.resolved_unvan || muhasebeMember.unvan || ''
+          ).trim();
+          if (mUnvan) {
+            resolvedPayload.muhasebeYetkilisiUnvan = mUnvan;
+            resolvedPayload.mutemetUnvan = mUnvan;
+          }
+        }
+      }
+
+      const gerceklestirmeMember = findMemberByCommissionRole(
+        fileKomRows,
+        KOMISYON_GOREVLERI.GERCEKLESTIRME_GOREVLISI,
+        'maliyet',
+      );
+      if (gerceklestirmeMember) {
+        const gName = String(
+          gerceklestirmeMember.resolved_ad_soyad || gerceklestirmeMember.ad_soyad || ''
+        )
+          .split('(')[0]
+          .trim();
+        if (gName) {
+          resolvedPayload.gerceklestirmeGorevlisiAdi = gName;
+          const gUnvan = String(
+            gerceklestirmeMember.resolved_unvan || gerceklestirmeMember.unvan || ''
+          ).trim();
+          if (gUnvan) {
+            resolvedPayload.gerceklestirmeGorevlisiUnvan = gUnvan;
+            resolvedPayload.gerceklestirmeGorevlisiUnvani = gUnvan;
+          }
+        }
+      }
+
+      const harcamaMember = findMemberByCommissionRole(
+        fileKomRows,
+        KOMISYON_GOREVLERI.HARCAMA_YETKILISI,
+        'maliyet',
+      );
+      if (harcamaMember) {
+        const hName = String(
+          harcamaMember.resolved_ad_soyad || harcamaMember.ad_soyad || ''
+        )
+          .split('(')[0]
+          .trim();
+        if (hName) {
+          resolvedPayload.harcamaYetkilisiAdi = hName;
+          resolvedPayload.onaylayanPersonelAdi = hName;
+          const hUnvan = String(
+            harcamaMember.resolved_unvan || harcamaMember.unvan || ''
+          ).trim();
+          if (hUnvan) {
+            resolvedPayload.harcamaYetkilisiUnvan = hUnvan;
+            resolvedPayload.onaylayanPersonelUnvan = hUnvan;
+          }
+        }
+      }
+
       const visibleRows = fileKomRows.filter(isVisibleMember);
       const pool = visibleRows.length > 0 ? visibleRows : [];
       if (
@@ -73,17 +181,26 @@ export async function resolveCommissionMembers(
       return true;
     });
 
-    resolvedPayload[sablonDegiskeni] = uniqueMembers.map((m: any) => ({
-      adSoyad: m.resolved_ad_soyad || m.ad_soyad || m.adSoyad || '',
-      ad_soyad: m.resolved_ad_soyad || m.ad_soyad || m.adSoyad || '',
-      unvan: m.resolved_unvan || m.unvan || '',
-      gorev: m.gorev || m.gorev_adi || (m.asil_mi === 0 ? 'Yedek Üye' : 'Üye'),
-      gorevi: m.gorev || m.gorev_adi || (m.asil_mi === 0 ? 'Yedek Üye' : 'Üye'),
-      pozisyonu: m.resolved_unvan || m.unvan || '',
-      personel_id: m.personel_id,
-      personelId: m.personel_id,
-      id: m.personel_id || m.id
-    }));
+    resolvedPayload[sablonDegiskeni] = uniqueMembers.map((m: any) => {
+      const adSoyad = safeMemberText(m.resolved_ad_soyad || m.ad_soyad || m.adSoyad || m.name, '');
+      const unvan = safeMemberText(m.resolved_unvan || m.unvan || m.title, '');
+      const defaultRole = m.asil_mi === 0 ? 'Yedek Üye' : 'Üye';
+      const gorev = safeMemberText(m.gorev || m.gorev_adi || m.gorevi || m.role, defaultRole);
+      return {
+        adSoyad,
+        ad_soyad: adSoyad,
+        name: adSoyad,
+        unvan,
+        title: unvan,
+        gorev,
+        gorevi: gorev,
+        role: gorev,
+        pozisyonu: unvan,
+        personel_id: m.personel_id,
+        personelId: m.personel_id,
+        id: m.personel_id || m.id
+      };
+    });
 
     if (sablonDegiskeni === 'fiyatKomisyonu' || sablonDegiskeni === 'gorevlendirilenler') {
       resolvedPayload.gorevlendirilenler = resolvedPayload[sablonDegiskeni];

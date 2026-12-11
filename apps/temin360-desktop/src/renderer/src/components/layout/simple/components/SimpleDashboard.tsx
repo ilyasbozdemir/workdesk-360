@@ -1,5 +1,6 @@
 import React from 'react'
 import { SimpleFile } from '../types'
+import { formatTRY } from '@renderer/utils/formatters'
 
 export interface SimpleDashboardProps {
   files: SimpleFile[]
@@ -22,12 +23,7 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
   onSelectFile,
   onOpenNewFileModal
 }) => {
-  const money = (n: number) =>
-    new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 0
-    }).format(n)
+  const money = (n: number) => formatTRY(n, { maximumFractionDigits: 0 })
 
   const statusClass = (s: string) =>
     s === 'Tamamlandı' ? 's-green' : s === 'Onay bekliyor' ? 's-orange' : s === 'Hazırlanıyor' ? 's-blue' : 's-gray'
@@ -77,7 +73,7 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
         </div>
         <div className="simple-stat">
           <div className="simple-stat-top">
-            Toplam hacim <span className="simple-stat-icon">₺</span>
+            Toplam hacim <span className="simple-stat-icon">TL</span>
           </div>
           <div className="simple-stat-value" style={{ fontSize: 20 }}>
             {money(files.reduce((acc, f) => acc + (f.amount || 0), 0))}

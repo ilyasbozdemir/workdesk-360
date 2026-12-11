@@ -1,0 +1,66 @@
+{
+  "name": "@worksuite-360/export",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WorkDesk 360 ekosistemi ortak, modüler dışa aktarma platformu (vCard, iCalendar, CSV, JSON, PDF, ODT, ODS)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./vcard": {
+      "types": "./dist/formats/vcard/index.d.ts",
+      "import": "./dist/formats/vcard/index.js",
+      "default": "./dist/formats/vcard/index.js"
+    },
+    "./ical": {
+      "types": "./dist/formats/ical/index.d.ts",
+      "import": "./dist/formats/ical/index.js",
+      "default": "./dist/formats/ical/index.js"
+    },
+    "./csv": {
+      "types": "./dist/formats/csv/index.d.ts",
+      "import": "./dist/formats/csv/index.js",
+      "default": "./dist/formats/csv/index.js"
+    },
+    "./json": {
+      "types": "./dist/formats/json/index.d.ts",
+      "import": "./dist/formats/json/index.js",
+      "default": "./dist/formats/json/index.js"
+    },
+    "./pdf": {
+      "types": "./dist/formats/pdf/index.d.ts",
+      "import": "./dist/formats/pdf/index.js",
+      "default": "./dist/formats/pdf/index.js"
+    },
+    "./odt": {
+      "types": "./dist/formats/odt/index.d.ts",
+      "import": "./dist/formats/odt/index.js",
+      "default": "./dist/formats/odt/index.js"
+    },
+    "./ods": {
+      "types": "./dist/formats/ods/index.d.ts",
+      "import": "./dist/formats/ods/index.js",
+      "default": "./dist/formats/ods/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "@worksuite-360/core": "workspace:*",
+    "jszip": "^3.10.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.7"
+  }
+}

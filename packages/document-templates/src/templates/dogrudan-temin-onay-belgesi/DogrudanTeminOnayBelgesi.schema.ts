@@ -26,6 +26,8 @@ export const DogrudanTeminOnayBelgesiSchema = BaseDocumentSchema.extend({
   onaylayanPersonelAdi: z.string().optional().describe("Harcama Yetkilisi Adı"),
   onaylayanPersonelUnvan: z.string().optional().describe("Harcama Yetkilisi Unvanı"),
   ekler: z.array(z.string()).optional().describe("Ekler Listesi"),
+  komisyon: z.array(z.any()).optional().describe("Görevlendirilen Personeller"),
+  fiyatArastirmaGorevlileri: z.array(z.any()).optional().describe("Piyasa Fiyat Araştırma Görevlileri"),
 });
 
 export type DogrudanTeminOnayBelgesiType = z.infer<typeof DogrudanTeminOnayBelgesiSchema>;

@@ -7,7 +7,8 @@
  * 4. %10 Bütçe / Ödenek Sınırı Kontrolü (4734 Sayılı Kanun Md. 62/ı)
  */
 
-import { roundKurus, formatTL } from './paraVeYuvarlamaUtils'
+import { roundKurus } from './paraVeYuvarlamaUtils'
+import { formatTL } from '../formatters'
 
 /**
  * İŞ ARTIŞI / İŞ EKSİLİŞİ DENETÇİSİ (4735 Md. 24)

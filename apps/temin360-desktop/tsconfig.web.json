@@ -15,7 +15,7 @@
     "baseUrl": ".",
     "paths": {
       "@renderer/*": ["src/renderer/src/*"],
-      "@temin360/contracts": ["../../packages/contracts/index.ts"],
+      "@temin360/direct-procurement-core/contracts": ["../../packages/direct-procurement-core/src/contracts/index.ts"],
       "@workdesk-360/workflow-engine": ["../../packages/workflow-engine/src/index.ts"]
     }
   }

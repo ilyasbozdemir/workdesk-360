@@ -544,7 +544,7 @@ describe('LOC Counter (count-loc.js) Kapsamlı Test Paketi', () => {
     it('isPackageRelatedToApp fonksiyonu her uygulamanın yalnızca kendi domainindeki paketleri dahil eder', () => {
       // Temin 360 kontrolleri
       expect(isPackageRelatedToApp('temin360-desktop', 'temin360-desktop')).toBe(true)
-      expect(isPackageRelatedToApp('@temin360/contracts', 'temin360-desktop')).toBe(true)
+      expect(isPackageRelatedToApp('@temin360/direct-procurement-core', 'temin360-desktop')).toBe(true)
       expect(isPackageRelatedToApp('@temin360/document-templates', 'temin360-desktop')).toBe(true)
       expect(isPackageRelatedToApp('@dt/database', 'temin360-desktop')).toBe(true)
       // Genel platform motorları Temin 360 kapsamına girmez
