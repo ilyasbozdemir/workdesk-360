@@ -5,6 +5,7 @@ import { electronAPI } from '@electron-toolkit/preload'
 const allowedChannels = new Set([
   // DB
   'db:query',
+  'search:query', // Global Search (FTS5) — mevcut useEntitySearch sözleşmesi
   'db:run',
   'db:execute',
   'db:get',
