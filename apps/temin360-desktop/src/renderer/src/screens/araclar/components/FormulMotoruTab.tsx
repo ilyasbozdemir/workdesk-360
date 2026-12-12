@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Cpu, AlertTriangle } from 'lucide-react'
-import { calistirFormul, STANDART_FORMUL_KATALOGU, formatTL } from '../../../utils/ihale'
+import { calistirFormul, STANDART_FORMUL_KATALOGU } from '../../../utils/ihale'
+import { formatTL } from '@renderer/utils/formatters'
 
 export function FormulMotoruTab(): React.JSX.Element {
   const [customFormul, setCustomFormul] = useState<string>(

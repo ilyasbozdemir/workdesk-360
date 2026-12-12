@@ -4,7 +4,7 @@
  * Onaylayan: sistem/şablon ayarlarından veya dosyadan tek kişi (onaylayanPersonelAdi / onaylayanPersonelUnvan).
  * Sunulacak Makam: ilgili birim/makam (sunulacakMakamAdi).
  */
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 
 export const ihtiyacListesiRoute = {
   templateId: "ihtiyac-listesi",

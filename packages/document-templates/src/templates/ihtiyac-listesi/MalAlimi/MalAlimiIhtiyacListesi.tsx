@@ -3,7 +3,7 @@ import { BaseIhtiyacListesi } from "../BaseIhtiyacListesi";
 import { MalAlimiIhtiyacListesiType } from "./MalAlimiIhtiyacListesi.schema";
 
 export const MAL_ALIMI_TABLE_COLUMNS: ColumnDef[] = [
-  { key: "siraNo", label: "Sıra No", width: "5%", align: "center" },
+  { key: "siraNo", label: "Sıra No", width: "5%", align: "center", autoIndex: true },
   { key: "kodu", label: "Taşınır Kodu", width: "12%", align: "left" },
   { key: "malzemeAdi", label: "Malzeme Adı", width: "28%", align: "left" },
   {

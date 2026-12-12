@@ -123,9 +123,9 @@ export function TakipHeader({
   };
 
   return (
-    <header className="flex items-center justify-between flex-wrap gap-2.5 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+    <header className="flex flex-col gap-2.5 pb-2.5 border-b border-slate-200/80 dark:border-slate-800 xl:flex-row xl:items-center xl:justify-between">
       {/* Sol: Kompakt Başlık & İkon */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0 shrink-0">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-600 dark:border-blue-900/50 dark:bg-blue-950/50 dark:text-blue-400">
           <ClipboardList size={17} strokeWidth={2} />
         </div>
@@ -140,12 +140,13 @@ export function TakipHeader({
         </div>
       </div>
 
-      {/* Sağ: Düzenli Gruplanmış Görünüm Seçici ve Aksiyon Grubu */}
-      <div className="flex items-center flex-wrap gap-2.5">
+      {/* Sağ: Düzenli Gruplanmış Görünüm Seçici ve Aksiyon Grubu.
+          Dar ekranda satırlar dağılmak yerine tek satır yatay kaydırılır. */}
+      <div className="flex items-center gap-2.5 overflow-x-auto pb-0.5 custom-scrollbar">
         {/* 1. GRUP: Görünüm Navigasyonu (Segmented Switch) */}
         <nav
           aria-label="Dosya görünüm seçenekleri"
-          className="flex items-center p-0.5 rounded-lg border border-slate-200/80 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/70"
+          className="flex shrink-0 items-center p-0.5 rounded-lg border border-slate-200/80 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/70"
         >
           {VIEW_OPTIONS.map(({ id, label, icon: Icon, title }) => {
             const isActive = activeView === id;
@@ -174,7 +175,7 @@ export function TakipHeader({
         <div className="hidden sm:block w-px h-5 bg-slate-200 dark:bg-slate-800 mx-0.5" />
 
         {/* 2. GRUP: Araçlar & Aksiyonlar */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {/* YAPAY ZEKA ASİSTANI */}
           {onOpenAI && (
             <button

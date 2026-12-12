@@ -463,6 +463,25 @@ function main() {
     process.exit(1)
   }
 
+  // 1.2 Dal kuralı: Release, çalışılan MEVCUT dal üzerinde alınır.
+  // Geliştirme commit'leri feat/fix/chore dallarında birikir; her RC için
+  // otomatik "release/vX" dalı AÇILMAZ. Release yalnızca açıkça istendiğinde
+  // bu script çalıştırılır.
+  const currentBranch = execSilent('git rev-parse --abbrev-ref HEAD').trim()
+  if (!flags.dryRun) {
+    if (/^release\//i.test(currentBranch)) {
+      console.log(
+        c.yellow(
+          `⚠️  Mevcut dal "${currentBranch}" bir release dalı. Geliştirme commit'leri için feat/fix/chore dalı önerilir.`
+        )
+      )
+    } else {
+      console.log(c.cyan(`🌿 Release mevcut dal üzerinde alınacak: ${currentBranch}`))
+    }
+  } else {
+    console.log(c.yellow(`[DRY RUN] 🌿 Release dalı: ${currentBranch}`))
+  }
+
   if (shouldBump && version !== oldVersion) {
     console.log(c.cyan(`🔄 Versiyon geçişi: ${oldVersion} → ${c.bold(version)}`))
 
@@ -563,12 +582,12 @@ function main() {
   // 7. Push
   if (!flags.noPush && !flags.dryRun) {
     console.log(c.cyan("\n🚀 Remote'a push ediliyor..."))
-    exec('git push')
+    exec('git push -u origin HEAD')
     exec(`git push origin ${tag}`)
     console.log(c.green('✅ Commit ve tag push edildi'))
   } else if (flags.noPush) {
     console.log(c.yellow('\nℹ️  Push atlandı (--no-push). Manuel push için:'))
-    console.log(c.dim(`    git push && git push origin ${tag}`))
+    console.log(c.dim(`    git push -u origin HEAD && git push origin ${tag}`))
   }
 
   // 8. Özet

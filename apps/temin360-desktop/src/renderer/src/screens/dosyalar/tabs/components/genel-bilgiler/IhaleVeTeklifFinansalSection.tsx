@@ -6,7 +6,8 @@ import { useSettingsStore } from '../../../../../store/settingsStore'
 import { useDosyalarHooks } from '../../../../dosyalar/dosyalar.hooks'
 import { TagInput } from '../../../../../components/ui/TagInput'
 import { ProjectInlineSection } from '../../../../../components/ui/ProjectInlineSection'
-import { dialogs } from '../../../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../../../components/ui/alertDialogContext'
+import { evaluateProcurementRule } from '@temin360/direct-procurement-core'
 
 export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JSX.Element {
   const { formData, setFormData, limitType, getIhaleSekliExplanation } = props
@@ -19,6 +20,21 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
   const defaultEsas = activeDosya?.hesaplama_esasi || 'Ortalama fiyat esasına göre'
 
   const [isAiChecking, setIsAiChecking] = useState(false)
+
+  const hasContract = formData.teklif_sozlesme_turu !== 'Sözleşmesiz'
+  const fiyatFarkiRule = evaluateProcurementRule({
+    procurementType: 'DOGRUDAN_TEMIN',
+    feature: 'FIYAT_FARKI',
+    alimKonusu: formData.tur,
+    hasContract,
+    referenceDate: formData.dosya_acilis_tarihi || formData.son_teklif_verme_tarihi || undefined
+  })
+  const ekFiyatFarkiRule = evaluateProcurementRule({
+    procurementType: 'DOGRUDAN_TEMIN',
+    feature: 'EK_FIYAT_FARKI',
+    alimKonusu: formData.tur,
+    referenceDate: formData.dosya_acilis_tarihi || formData.son_teklif_verme_tarihi || undefined
+  })
 
   React.useEffect(() => {
     loadSettings()
@@ -240,7 +256,7 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
                 Yaklaşık Maliyet Hesabı
@@ -286,7 +302,7 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
               </p>
             </div>
 
-            {formData.yaklasik_maliyet_hesaplamasi === 'onceden' && (
+            {(formData.yaklasik_maliyet_hesaplamasi || 'burada') === 'onceden' && (
               <div className="animate-in fade-in duration-200">
                 <label className="block text-xs font-bold text-slate-650 dark:text-slate-400 mb-1.5">
                   Hesaplanan Yaklaşık Maliyet Tutar *
@@ -309,56 +325,57 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
               </div>
             )}
 
-            {formData.yaklasik_maliyet_hesaplamasi === 'burada' && (
-              <>
-                <div className="animate-in fade-in duration-200">
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
-                    Hesaplama Yöntemi / Dayanağı
-                  </label>
-                  <select
-                    title="Hesaplama Yöntemi / Dayanağı"
-                    value={
-                      formData.komisyon_takdiri || 'Sadece araştırma fiyatları dikkate alınacak'
-                    }
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        komisyon_takdiri: e.target.value
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
-                  >
-                    <option value="Sadece araştırma fiyatları dikkate alınacak">
-                      Sadece araştırma fiyatları dikkate alınacak
-                    </option>
-                    <option value="Komisyon takdiri kullanılacak">
-                      Komisyon takdiri kullanılacak
-                    </option>
-                    <option value="Son alım fiyatlarını da kullan">
-                      Son alım fiyatlarını da kullan
-                    </option>
-                  </select>
-                </div>
+            {(formData.yaklasik_maliyet_hesaplamasi || 'burada') === 'burada' && (
+              <div className="animate-in fade-in duration-200">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
+                  Hesaplama Yöntemi / Dayanağı
+                </label>
+                <select
+                  title="Hesaplama Yöntemi / Dayanağı"
+                  value={
+                    formData.komisyon_takdiri || 'Sadece araştırma fiyatları dikkate alınacak'
+                  }
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      komisyon_takdiri: e.target.value
+                    })
+                  }
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="Sadece araştırma fiyatları dikkate alınacak">
+                    Sadece araştırma fiyatları dikkate alınacak
+                  </option>
+                  <option value="Komisyon takdiri kullanılacak">
+                    Komisyon takdiri kullanılacak
+                  </option>
+                  <option value="Son alım fiyatlarını da kullan">
+                    Son alım fiyatlarını da kullan
+                  </option>
+                </select>
+              </div>
+            )}
 
-                <div className="animate-in fade-in duration-200">
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
-                    Hesaplama Esası
-                  </label>
-                  <select
-                    value={formData.hesaplama_esasi || defaultEsas}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        hesaplama_esasi: e.target.value
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-200"
-                  >
-                    <option value="En Düşük fiyat esasına göre">En Düşük fiyat esasına göre</option>
-                    <option value="Ortalama fiyat esasına göre">Ortalama fiyat esasına göre</option>
-                  </select>
-                </div>
-              </>
+            {(formData.yaklasik_maliyet_hesaplamasi || 'burada') !== 'hesaplanmayacak' && (
+              <div className="animate-in fade-in duration-200">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
+                  Hesaplama Esası
+                </label>
+                <select
+                  title="Hesaplama Esası"
+                  value={formData.hesaplama_esasi || defaultEsas}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      hesaplama_esasi: e.target.value
+                    })
+                  }
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-200 font-semibold"
+                >
+                  <option value="En Düşük fiyat esasına göre">En Düşük fiyat esasına göre</option>
+                  <option value="Ortalama fiyat esasına göre">Ortalama fiyat esasına göre</option>
+                </select>
+              </div>
             )}
           </div>
         </div>
@@ -369,12 +386,16 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
           </label>
           <select
             value={formData.teklif_sozlesme_turu || 'Birim Fiyat'}
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextTur = e.target.value
               setFormData({
                 ...formData,
-                teklif_sozlesme_turu: e.target.value
+                teklif_sozlesme_turu: nextTur,
+                ...(nextTur === 'Sözleşmesiz'
+                  ? { fiyat_farki_dayanagi: 'Fiyat Farkı Ödenmeyecek' }
+                  : {})
               })
-            }
+            }}
             className="w-full px-3.5 py-2.5 bg-slate-55 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
           >
             <option value="Birim Fiyat">Birim Fiyatlı Teklif</option>
@@ -389,14 +410,23 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
           </label>
           <select
             title="Fiyat Farkı Dayanağı"
-            value={formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'}
+            disabled={fiyatFarkiRule.disabled}
+            value={
+              fiyatFarkiRule.disabled
+                ? 'Fiyat Farkı Ödenmeyecek'
+                : formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'
+            }
             onChange={(e) =>
               setFormData({
                 ...formData,
                 fiyat_farki_dayanagi: e.target.value
               })
             }
-            className="w-full px-3.5 py-2.5 bg-slate-55 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+            className={`w-full px-3.5 py-2.5 border rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+              fiyatFarkiRule.disabled
+                ? 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
+                : 'bg-slate-55 dark:bg-slate-955 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+            }`}
           >
             <option value="Fiyat Farkı Ödenmeyecek">Fiyat Farkı Ödenmeyecek</option>
             <option value="31.08.2013 Tarih ve 2013/5216 Sayılı Mal Alımı Bakanlar Kurulu Kararına Göre">
@@ -406,7 +436,56 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
               31.08.2013 Tarih ve 2013/5215 Sayılı Hizmet Alımı Bakanlar Kurulu Kararına Göre
             </option>
           </select>
+          {fiyatFarkiRule.disabled ? (
+            <div className="mt-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 px-2.5 py-2 space-y-1">
+              {fiyatFarkiRule.messages.map((m) => (
+                <div key={`${m.ruleId}-${m.effect}`}>
+                  <p className="text-[10px] leading-snug font-semibold text-amber-800 dark:text-amber-300">
+                    {m.text}
+                  </p>
+                  {m.legalBasis.length > 0 && (
+                    <p className="text-[9px] leading-snug text-amber-700/80 dark:text-amber-400/80">
+                      Mevzuat dayanağı: {m.legalBasis.map((b) => b.text).join('; ')}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+              {fiyatFarkiRule.applicableBasisHint || 'İlgili BKK'} — Teklif aşamasından önce
+              belirtilmeli ve sözleşmede açık hüküm bulunmalıdır.
+            </p>
+          )}
         </div>
+
+        {ekFiyatFarkiRule.disabled && (
+          <div>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">
+              Ek Fiyat Farkı
+            </label>
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900">
+              <input type="checkbox" disabled checked={false} readOnly className="cursor-not-allowed" />
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                Doğrudan teminde uygulanamaz
+              </span>
+            </div>
+            <div className="mt-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 px-2.5 py-2 space-y-1">
+              {ekFiyatFarkiRule.messages.map((m) => (
+                <div key={`${m.ruleId}-${m.effect}`}>
+                  <p className="text-[10px] leading-snug font-semibold text-amber-800 dark:text-amber-300">
+                    {m.text}
+                  </p>
+                  {m.legalBasis.length > 0 && (
+                    <p className="text-[9px] leading-snug text-amber-700/80 dark:text-amber-400/80">
+                      Mevzuat dayanağı: {m.legalBasis.map((b) => b.text).join('; ')}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="block text-xs font-bold text-slate-600 dark:text-slate-455 mb-1.5">

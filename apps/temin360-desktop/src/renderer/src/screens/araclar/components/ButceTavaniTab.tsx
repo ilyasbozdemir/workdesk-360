@@ -8,7 +8,8 @@ import {
   RefreshCw,
   CheckCircle2
 } from 'lucide-react'
-import { denetleButceYuzdeOnSiniri, formatTL } from '../../../utils/ihale'
+import { denetleButceYuzdeOnSiniri } from '../../../utils/ihale'
+import { formatTL } from '@renderer/utils/formatters'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 
 export function ButceTavaniTab(): React.JSX.Element {

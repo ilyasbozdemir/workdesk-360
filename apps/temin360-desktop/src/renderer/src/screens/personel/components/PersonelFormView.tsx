@@ -156,16 +156,16 @@ export function PersonelFormView({
 
             <div>
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Kurum İçi / İhale Görevi
+                Görevi
               </label>
               <Input
-                placeholder="Örn: Harcama Yetkilisi, Satın Alma Sorumlusu, Komisyon Üyesi"
+                placeholder="Örn: Fen İşleri Müdürü V., Mali Hizmetler Müdür V., Birim Sorumlusu"
                 value={formData.gorev || ''}
                 onChange={(e) => setFormData({ ...formData, gorev: e.target.value })}
                 className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-sm py-2 h-11"
               />
               <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                Personelin imza atarken ve süreçleri yürütürken üstlendiği görev.
+                Personelin fiilen yürüttüğü görevi (örn. müdür vekili, şef, birim sorumlusu).
               </p>
             </div>
           </div>
