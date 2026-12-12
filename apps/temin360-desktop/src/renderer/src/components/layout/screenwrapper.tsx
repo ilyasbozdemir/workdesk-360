@@ -74,8 +74,7 @@ export function PageWrapper(): React.ReactNode {
     closeWorkspace,
     fileName,
   } = useWorkspaceStore();
-  const { unifiedStepperMode, alwaysShowQuickMenu, loadSettings, layoutMode } =
-    useSettingsStore();
+  const { loadSettings, layoutMode } = useSettingsStore();
   const { activeWorkspace } = useWorkspaceContextStore();
 
   const { tabs, activeTabPath, addTab, clearTabs, clearDosyaTabs } =
