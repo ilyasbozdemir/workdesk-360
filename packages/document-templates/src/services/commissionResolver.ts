@@ -431,7 +431,7 @@ export function formatCommissionMemberForDocument(
     gorevi: 'gorev',
     komisyonGorevi: 'gorev',
     imza_turu: 'imzaTuru'
-  }) as FormattedCommissionMember;
+  }) as unknown as FormattedCommissionMember;
 }
 
 /**
