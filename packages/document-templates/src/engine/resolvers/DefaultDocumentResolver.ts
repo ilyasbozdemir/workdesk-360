@@ -269,11 +269,28 @@ export class DefaultDocumentResolver
     delete (resolvedResult as Record<string, unknown>).kalemler
     delete (resolvedResult as Record<string, unknown>).items
 
-    // Aynı kalem listesi tek kanonik anahtarda tutulur; eski `kalemler` /
-    // `items` erişimleri non-enumerable alias olarak çalışmaya devam eder.
-    return defineNonEnumerableAliases(resolvedResult as Record<string, unknown>, {
+    const aliasMap: Record<string, string> = {
       kalemler: 'ihtiyacKalemleri',
       items: 'ihtiyacKalemleri'
-    }) as typeof resolvedResult;
+    }
+
+    // Aynı değeri taşıyan diğer aliasları da tekilleştir. Değerler farklıysa
+    // (anlam ayrımı olabilir) dokunma; yalnızca birebir eşit olanlar alias olur.
+    const candidateAliases: Array<[string, string]> = [
+      ['aciklama', 'isinAciklamasi'],
+      ['onayaSunulanTarih', 'onayTarihi']
+    ]
+    for (const [alias, canonical] of candidateAliases) {
+      const aliasVal = (resolvedResult as Record<string, unknown>)[alias]
+      const canonicalVal = (resolvedResult as Record<string, unknown>)[canonical]
+      if (aliasVal !== undefined && aliasVal === canonicalVal) {
+        delete (resolvedResult as Record<string, unknown>)[alias]
+        aliasMap[alias] = canonical
+      }
+    }
+
+    // Aynı veri tek kanonik anahtarda tutulur; eski erişimler
+    // non-enumerable alias olarak çalışmaya devam eder.
+    return defineNonEnumerableAliases(resolvedResult as Record<string, unknown>, aliasMap) as typeof resolvedResult;
   }
 }
