@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { TakipScreen } from '../../system/takip/takip.screen';
 import {
   AlertTriangle,
   Building2,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useWorkspaceStore } from '../../../store/workspaceStore';
 import { useTabStore } from '../../../store/tabStore';
+import { useGlobalDocumentPreviewStore } from '../../../store/globalDocumentPreviewStore';
 import { APP_ROUTES } from '../../../constants/routeConstants';
 import { formatTRY } from '@renderer/utils/formatters';
 import { hasAnyDocumentSnapshot } from '@temin360/direct-procurement-core';
@@ -67,11 +69,14 @@ export default function DosyaDetayScreen({
   const activeDosyaYili = useWorkspaceStore((s) => s.activeDosyaYili);
   const activeYaklasikMaliyet = useWorkspaceStore((s) => s.activeYaklasikMaliyet);
   const { addTab } = useTabStore();
+  const openDocument = useGlobalDocumentPreviewStore((s) => s.openDocument);
   const navigate = useNavigate();
 
   const [dosya, setDosya] = useState<DossierRow | null>(null);
   const [snapshots, setSnapshots] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<DosyaDetayTabId>('belgeler');
+  const [showClassic, setShowClassic] = useState(false);
+  const savedViewModeRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!activeDosyaId) return;
@@ -145,15 +150,41 @@ export default function DosyaDetayScreen({
     navigate({ to: path as any });
   };
 
-  const goClassicDetail = (): void => {
-    onClose?.();
+  // Klasik detay görünümünü AYNI ekranın içinde açar (ayrı sayfaya gitmez).
+  // TakipScreen zaten `takip:view-mode-changed` olayını dinliyor; modu "detay"
+  // yapıp aktif dosyayı geçirerek klasik sekmeleri/menüleri burada render ederiz.
+  const showClassicView = (): void => {
     try {
+      // Kullanıcının orijinal Takip görünüm tercihini sakla
+      savedViewModeRef.current = localStorage.getItem('temin_takip_view_mode');
       localStorage.setItem('temin_takip_view_mode', 'detay');
     } catch {
       /* ignore */
     }
-    addTab(APP_ROUTES.TAKIP);
-    navigate({ to: APP_ROUTES.TAKIP });
+    window.dispatchEvent(
+      new CustomEvent('takip:view-mode-changed', {
+        detail: { mode: 'detay', dosyaId: activeDosyaId, tab: 'ozet' }
+      })
+    );
+    setShowClassic(true);
+  };
+
+  const backToNewView = (): void => {
+    try {
+      if (savedViewModeRef.current) {
+        localStorage.setItem('temin_takip_view_mode', savedViewModeRef.current);
+      } else {
+        localStorage.removeItem('temin_takip_view_mode');
+      }
+    } catch {
+      /* ignore */
+    }
+    window.dispatchEvent(
+      new CustomEvent('takip:view-mode-changed', {
+        detail: { mode: 'detay', dosyaId: activeDosyaId }
+      })
+    );
+    setShowClassic(false);
   };
 
   if (!activeDosyaId) {
@@ -200,13 +231,40 @@ export default function DosyaDetayScreen({
   );
   const missingActiveDocs = missingDocs.filter((d) => d.stageId === 1);
 
-  const openDoc = (code: string): void => {
-    try {
-      sessionStorage.setItem('temin_belge_onizleme_kod', code);
-    } catch {
-      /* ignore */
-    }
-    go(APP_ROUTES.BELGE_ONIZLEME);
+  // Klasik görünüm: aynı ekranın içinde, kendi sekmeleri/menüsüyle TakipScreen
+  if (showClassic) {
+    return (
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Satın Alma Masası</span><span>/</span>
+            <span>Doğrudan Temin (4734)</span><span>/</span>
+            <span className="font-bold text-blue-600 dark:text-blue-400">{teminLabel}</span>
+            <span>/</span><span>Klasik Dosya Detayı</span>
+          </div>
+          <button type="button" onClick={backToNewView}
+            className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-600 hover:text-white dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer">
+            ← Yeni birleşik görünüme dön
+          </button>
+        </div>
+        <div className="min-h-[calc(100vh-11rem)] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
+          <TakipScreen />
+        </div>
+      </div>
+    );
+  }
+
+  const openDoc = (code: string, stageId: number): void => {
+    // Doğru mekanizma: GlobalDocumentPreviewStore.openDocument — sekmeyi açar,
+    // BelgeOnizleme.screen doc parametresinden şablonu yükler.
+    openDocument({
+      documentId: code,
+      dosyaId: activeDosyaId,
+      dosyaNo: teminLabel,
+      documentTitle: code.replace(/-/g, ' '),
+      stage: stageId,
+      source: { kind: 'dosya', dosyaId: activeDosyaId }
+    });
   };
 
   return (
@@ -277,7 +335,7 @@ export default function DosyaDetayScreen({
               {/* Eski ↔ Yeni anahtarı */}
               <div className="flex h-9 items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                 <span className="flex h-8 items-center rounded-lg bg-white px-2.5 text-[10px] font-bold text-blue-600 shadow-2xs dark:bg-slate-900 dark:text-blue-400">Yeni</span>
-                <button type="button" onClick={goClassicDetail} title="Eski dosya detay görünümüne geç"
+                <button type="button" onClick={showClassicView} title="Klasik dosya detay görünümünü bu ekranda aç"
                   className="flex h-8 items-center rounded-lg px-2.5 text-[10px] font-bold text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer">
                   Eski
                 </button>
@@ -400,7 +458,7 @@ export default function DosyaDetayScreen({
                             </td>
                             <td className="border-b border-slate-50 px-2 py-2.5 text-right dark:border-slate-800/60">
                               {ready ? (
-                                <button type="button" onClick={() => openDoc(doc.code)}
+                                <button type="button" onClick={() => openDoc(doc.code, doc.stageId)}
                                   className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 cursor-pointer">
                                   Aç
                                 </button>
