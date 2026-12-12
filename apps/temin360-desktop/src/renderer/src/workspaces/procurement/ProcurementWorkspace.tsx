@@ -222,7 +222,24 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             )}
             {activeDosyaId
               ? (
-                <span className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      localStorage.setItem("temin_takip_view_mode", "detay")
+                    } catch {
+                      // localStorage kapalıysa yalnızca olay ile yönlendir
+                    }
+                    window.dispatchEvent(
+                      new CustomEvent("takip:view-mode-changed", {
+                        detail: { mode: "detay", dosyaId: activeDosyaId, tab: "kunye" }
+                      })
+                    )
+                    addTab(APP_ROUTES.TAKIP)
+                  }}
+                  title="Aktif dosyanın detayını aç"
+                  className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                >
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
                   Aktif Dosya: {activeDosyaLabel}
                   {activeDosyaMaliyetLabel && (
@@ -230,7 +247,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
                       {activeDosyaMaliyetLabel}
                     </span>
                   )}
-                </span>
+                </button>
               )
               : (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
