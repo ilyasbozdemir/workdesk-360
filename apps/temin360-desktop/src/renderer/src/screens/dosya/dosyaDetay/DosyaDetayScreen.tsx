@@ -292,6 +292,47 @@ export default function DosyaDetayScreen({
                 <b className="text-lg text-blue-700 dark:text-blue-300">{menu.stages.length}</b>
               </div>
             </div>
+            <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <h4 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                Beklenen / Eksik Belgeler
+              </h4>
+              <div className="flex flex-wrap gap-1.5">
+                {documents
+                  .filter((d) => !hasAnyDocumentSnapshot(snapshots, [d.code]))
+                  .map((d) => (
+                    <button
+                      key={d.code}
+                      type="button"
+                      onClick={() => go(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300 cursor-pointer"
+                    >
+                      {d.code.replace(/-/g, ' ')}
+                      <span className="text-amber-500">· Düzelt</span>
+                    </button>
+                  ))}
+                {documents.every((d) => hasAnyDocumentSnapshot(snapshots, [d.code])) && (
+                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    Tüm belgeler hazır.
+                  </span>
+                )}
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => go(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)}
+                  className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer"
+                >
+                  İhtiyaç &amp; Belgeler
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
+                  className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                >
+                  Yazdırma &amp; Dağıtım
+                </button>
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
