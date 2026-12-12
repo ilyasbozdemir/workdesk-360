@@ -27,8 +27,11 @@ import { DosyaNotlariWidget } from '../../notlar/components/DosyaNotlariWidget';
 interface DossierRow {
   tur?: string;
   temin_no?: string;
+  konu?: string;
+  status?: string;
   butce_yili?: number;
   yaklasik_maliyet?: number;
+  hesaplama_esasi?: string;
   birim_id?: number | null;
   birim_adi?: string | null;
 }
@@ -68,7 +71,7 @@ export default function DosyaDetayScreen({
     Promise.all([
       window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT tur, temin_no, butce_yili, yaklasik_maliyet, birim_id FROM DATA_TeminDosyasi WHERE id = ?',
+        'SELECT tur, temin_no, konu, status, butce_yili, yaklasik_maliyet, hesaplama_esasi, birim_id FROM DATA_TeminDosyasi WHERE id = ?',
         [activeDosyaId]
       ),
       window.electron.ipcRenderer.invoke(
@@ -147,6 +150,27 @@ export default function DosyaDetayScreen({
     activeTeminNo ||
     (activeDosyaYili ? `${activeDosyaYili}` : `#${activeDosyaId}`);
   const maliyet = Number(dosya?.yaklasik_maliyet ?? activeYaklasikMaliyet ?? 0);
+  const statusLabel =
+    dosya?.status === 'tamamlandi'
+      ? 'Tamamlandı'
+      : dosya?.status === 'iptal'
+        ? 'İptal Edildi'
+        : 'Devam Ediyor';
+  const statusClass =
+    dosya?.status === 'tamamlandi'
+      ? 'border-emerald-500/20 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+      : dosya?.status === 'iptal'
+        ? 'border-rose-500/20 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+        : 'border-amber-500/20 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300';
+  const statusDot =
+    dosya?.status === 'tamamlandi'
+      ? 'bg-emerald-500'
+      : dosya?.status === 'iptal'
+        ? 'bg-rose-500'
+        : 'bg-amber-500 animate-pulse';
+  const isLowestBasis = String(dosya?.hesaplama_esasi || '')
+    .toLocaleLowerCase('tr-TR')
+    .includes('düşük');
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 p-4 sm:p-6">
@@ -165,9 +189,15 @@ export default function DosyaDetayScreen({
                 <span className="rounded-full border border-emerald-500/20 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                   {menu.alimTuruLabel}
                 </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${statusClass}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
+                  {statusLabel}
+                </span>
               </div>
-              <h1 className="mt-2 text-lg font-extrabold tracking-tight text-slate-850 dark:text-slate-100">
-                Dosya Detayı &amp; Denetim Merkezi
+              <h1 className="mt-2 text-lg font-extrabold leading-snug tracking-tight text-slate-850 dark:text-slate-100">
+                {dosya?.konu || 'Dosya Detayı & Denetim Merkezi'}
               </h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -189,9 +219,14 @@ export default function DosyaDetayScreen({
           <div className="flex flex-col items-stretch gap-2.5 xl:items-end">
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/60 px-4 py-2.5 dark:border-amber-900/50 dark:bg-amber-950/20">
               <div className="text-right">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                  Yaklaşık Maliyet
-                </span>
+                <div className="flex items-center justify-end gap-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                    Yaklaşık Maliyet
+                  </span>
+                  <span className="rounded bg-amber-100/80 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    {isLowestBasis ? 'En Düşük Esası' : 'Ortalama Esası'}
+                  </span>
+                </div>
                 <span className="font-mono text-xl font-extrabold text-slate-850 dark:text-slate-100">
                   {formatTRY(maliyet, { maximumFractionDigits: 0 })}
                 </span>
