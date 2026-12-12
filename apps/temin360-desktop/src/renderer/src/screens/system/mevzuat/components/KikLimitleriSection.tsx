@@ -3,7 +3,7 @@ import { AlertTriangle, Edit2, Info, Plus } from 'lucide-react'
 import { LimitDonemKaydi, useKikLimitDonemleri } from '../kik-limitleri.hooks'
 import { donemTarihAraligiUret } from '../../../../constants/madde-22d-donemler'
 import { useSettingsStore } from '../../../../store/settingsStore'
-import { formatCurrency } from '@renderer/utils/formatters'
+import { formatTRY as formatCurrency } from '@renderer/utils/formatters'
 
 export function KikLimitleriSection(): React.JSX.Element {
   const { donemler, isLoading, addMutation, yaklasanDonemUyarisiGosterilsinMi } =
@@ -110,13 +110,6 @@ export function KikLimitleriSection(): React.JSX.Element {
     setNewBitis(donem.bitis_tarihi)
     setNewBuyuksehir(donem.buyuksehir_limit.toString().replace('.', ','))
     setNewDiger(donem.diger_limit.toString().replace('.', ','))
-  }
-
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY'
-    }).format(val)
   }
 
   return (

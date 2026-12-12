@@ -5,6 +5,8 @@ import {
 } from "@worksuite-360/document-engine";
 import { TemplateResolver } from "../../resolver/TemplateResolver";
 import { getTemplateMapping } from "../../registry";
+import { isMuayeneOrKabulTemplate } from "../../services/commissionResolver";
+import { defineNonEnumerableAliases } from "../../services/nonEnumerableAliases";
 
 export type ProcessMappingProvider = (processPath: string) => any;
 
@@ -142,19 +144,9 @@ export class DefaultDocumentResolver
           }
         }
 
-        // Genel Personel Fallback
-        if (!hazirlayanAdi) {
-          const fbRows = await queryExecutor(
-            "SELECT ad_soyad, unvan, telefon, eposta FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY ad_soyad ASC LIMIT 1",
-            [],
-          );
-          if (fbRows && fbRows[0]) {
-            hazirlayanAdi = fbRows[0].ad_soyad || "";
-            hazirlayanUnvan = fbRows[0].unvan || "";
-            hazirlayanTel = fbRows[0].telefon || "";
-            hazirlayanMail = fbRows[0].eposta || "";
-          }
-        }
+        // Rol İzolasyonu (Tebliğ 40666): Dosyada Hazırlayan/Talep Eden atanmamışsa
+        // TANIM_Personel'den rastgele ilk kişiyi (örn. Belediye Başkanı / Harcama Yetkilisi)
+        // otomatik çekme; boş bırak ki kullanıcı manuel veya personel seçiciden belirlesin.
       } catch {
         // Fallback error safely ignored
       }
@@ -172,8 +164,25 @@ export class DefaultDocumentResolver
       (baseData.items as any[]) ||
       [];
 
-    return {
+    const isMuayeneTpl = isMuayeneOrKabulTemplate(templateKey);
+    const activeCommissionList = isMuayeneTpl
+      ? (Array.isArray(baseData.muayeneKomisyonu) ? baseData.muayeneKomisyonu : undefined)
+      : (Array.isArray(baseData.fiyatKomisyonu) ? baseData.fiyatKomisyonu : undefined);
+
+    const resolvedResult = {
       ...baseData,
+      ...(activeCommissionList && activeCommissionList.length > 0
+        ? {
+            gorevlendirilenler:
+              Array.isArray(baseData.gorevlendirilenler) && baseData.gorevlendirilenler.length > 0
+                ? baseData.gorevlendirilenler
+                : activeCommissionList,
+            dagitimListesi:
+              Array.isArray(baseData.dagitimListesi) && baseData.dagitimListesi.length > 0
+                ? baseData.dagitimListesi
+                : activeCommissionList,
+          }
+        : {}),
       dosyaId: dosyaId || 0,
       dosyaNo: (baseData.dosyaNo as string) ||
         (baseData.teminNo as string) ||
@@ -194,29 +203,42 @@ export class DefaultDocumentResolver
       evrakSayisi: headerData.evrakSayisi || (baseData.evrakSayisi as string) ||
         "",
       sunulacakMakamAdi: (() => {
-        const hMakam = (headerData.sunulacakMakamAdi || headerData.sunulacakMakam)
-          ? String(headerData.sunulacakMakamAdi || headerData.sunulacakMakam).trim()
-          : '';
-        const bMakam = baseData.sunulacakMakamAdi ? String(baseData.sunulacakMakamAdi).trim() : '';
-        const kAdi = headerData.kurumAdi ? String(headerData.kurumAdi).trim() : '';
-        const sKurum = (headerData as any).sunulacakKurumAdi ? String((headerData as any).sunulacakKurumAdi).trim() : '';
+        const hMakam =
+          (headerData.sunulacakMakamAdi || headerData.sunulacakMakam)
+            ? String(headerData.sunulacakMakamAdi || headerData.sunulacakMakam)
+              .trim()
+            : "";
+        const bMakam = baseData.sunulacakMakamAdi
+          ? String(baseData.sunulacakMakamAdi).trim()
+          : "";
+        const kAdi = headerData.kurumAdi
+          ? String(headerData.kurumAdi).trim()
+          : "";
+        const sKurum = (headerData as any).sunulacakKurumAdi
+          ? String((headerData as any).sunulacakKurumAdi).trim()
+          : "";
 
         const isBareB = !bMakam ||
           bMakam === kAdi ||
           bMakam === sKurum ||
-          (kAdi && bMakam.toLocaleLowerCase('tr-TR') === kAdi.toLocaleLowerCase('tr-TR')) ||
-          (sKurum && bMakam.toLocaleLowerCase('tr-TR') === sKurum.toLocaleLowerCase('tr-TR')) ||
-          (hMakam && hMakam.toLocaleUpperCase('tr-TR').includes('MAKAM') &&
-            !bMakam.toLocaleUpperCase('tr-TR').includes('MAKAM') &&
-            !bMakam.toLocaleUpperCase('tr-TR').endsWith('NE') &&
-            !bMakam.toLocaleUpperCase('tr-TR').endsWith('NA'));
+          (kAdi &&
+            bMakam.toLocaleLowerCase("tr-TR") ===
+              kAdi.toLocaleLowerCase("tr-TR")) ||
+          (sKurum &&
+            bMakam.toLocaleLowerCase("tr-TR") ===
+              sKurum.toLocaleLowerCase("tr-TR")) ||
+          (hMakam && hMakam.toLocaleUpperCase("tr-TR").includes("MAKAM") &&
+            !bMakam.toLocaleUpperCase("tr-TR").includes("MAKAM") &&
+            !bMakam.toLocaleUpperCase("tr-TR").endsWith("NE") &&
+            !bMakam.toLocaleUpperCase("tr-TR").endsWith("NA"));
 
         if (hMakam && isBareB) {
           return hMakam;
         }
-        return bMakam || hMakam || (headerData.harcamaYetkilisiUnvan
-          ? `${headerData.harcamaYetkilisiUnvan.toUpperCase()}`
-          : "HARCAMA YETKİLİSİ MAKAMINA");
+        return bMakam || hMakam ||
+          (headerData.harcamaYetkilisiUnvan
+            ? `${headerData.harcamaYetkilisiUnvan.toUpperCase()}`
+            : "HARCAMA YETKİLİSİ MAKAMINA");
       })(),
       hazirlayanPersonelAdi: hazirlayanAdi,
       hazirlayanPersonelUnvan: hazirlayanUnvan,
@@ -240,8 +262,35 @@ export class DefaultDocumentResolver
         (baseData.aciklama as string) ||
         effectiveKonu,
       ihtiyacKalemleri: items,
-      kalemler: items,
-      items: items,
     };
+
+    // baseData'dan gelen mükerrer liste anahtarlarını temizle; aliaslar
+    // kanonik listeye bağlanır.
+    delete (resolvedResult as Record<string, unknown>).kalemler
+    delete (resolvedResult as Record<string, unknown>).items
+
+    const aliasMap: Record<string, string> = {
+      kalemler: 'ihtiyacKalemleri',
+      items: 'ihtiyacKalemleri'
+    }
+
+    // Aynı değeri taşıyan diğer aliasları da tekilleştir. Değerler farklıysa
+    // (anlam ayrımı olabilir) dokunma; yalnızca birebir eşit olanlar alias olur.
+    const candidateAliases: Array<[string, string]> = [
+      ['aciklama', 'isinAciklamasi'],
+      ['onayaSunulanTarih', 'onayTarihi']
+    ]
+    for (const [alias, canonical] of candidateAliases) {
+      const aliasVal = (resolvedResult as Record<string, unknown>)[alias]
+      const canonicalVal = (resolvedResult as Record<string, unknown>)[canonical]
+      if (aliasVal !== undefined && aliasVal === canonicalVal) {
+        delete (resolvedResult as Record<string, unknown>)[alias]
+        aliasMap[alias] = canonical
+      }
+    }
+
+    // Aynı veri tek kanonik anahtarda tutulur; eski erişimler
+    // non-enumerable alias olarak çalışmaya devam eder.
+    return defineNonEnumerableAliases(resolvedResult as Record<string, unknown>, aliasMap) as typeof resolvedResult;
   }
 }

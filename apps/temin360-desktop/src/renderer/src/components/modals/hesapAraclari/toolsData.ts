@@ -14,7 +14,8 @@ import {
   U
 } from './decimalUtils'
 import { amountToWordsTL } from '../../../utils/sayiyiYaziyaCevir'
-import { yaziyiSayiyaCevir, formatTL } from '../../../utils/ihale/paraVeYuvarlamaUtils'
+import { yaziyiSayiyaCevir } from '../../../utils/ihale/paraVeYuvarlamaUtils'
+import { formatTL } from '@renderer/utils/formatters'
 
 export const TOOLS: ToolGroup[] = [
   {

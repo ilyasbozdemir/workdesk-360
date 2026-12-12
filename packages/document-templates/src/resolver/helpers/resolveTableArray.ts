@@ -1,4 +1,9 @@
 import type { TableColumnMapping } from "../types";
+import {
+  KOMISYON_GOREVLERI,
+  findMemberByCommissionRole,
+  resolveDossierCommissionForTemplate,
+} from "../../services/commissionResolver";
 
 /**
  * İzin verilen güvenli SQLite tabloları allowlist'i.
@@ -281,6 +286,80 @@ export async function resolveTableArray(
         throw subqueryErr;
       }
     }
+  } else if (safeTable === "DATA_TeminKomisyon") {
+    try {
+      rows = await queryExecutor(
+        `SELECT tk.*,
+                COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as resolved_ad_soyad,
+                p.unvan as personel_unvan,
+                COALESCE(NULLIF(tk.birim, ''), NULLIF(p.birim, ''), '') as resolved_birim
+         FROM ${safeTable} tk
+         LEFT JOIN TANIM_Personel p ON (
+           (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
+           OR
+           ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
+         )
+         WHERE tk.${safeIliskiliId} = ? AND (tk.belgede_goster = 1 OR tk.belgede_goster IS NULL)
+         ORDER BY tk.id ASC`,
+        [activeDosyaId],
+      );
+    } catch {
+      rows = await queryExecutor(
+        `SELECT * FROM ${safeTable} WHERE ${safeIliskiliId} = ? ORDER BY id ASC`,
+        [activeDosyaId],
+      );
+    }
+
+    let personelList: any[] = [];
+    try {
+      personelList = await queryExecutor(
+        `SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') as unvan, gorev, birim, birim_id
+         FROM TANIM_Personel`,
+        [],
+      );
+    } catch {
+      personelList = [];
+    }
+
+    const explicitCategory =
+      sablonDegiskeni === "muayeneKomisyonu"
+        ? "muayene"
+        : sablonDegiskeni === "fiyatKomisyonu"
+          ? "maliyet"
+          : undefined;
+
+    resolvedPayload[sablonDegiskeni] = resolveDossierCommissionForTemplate(rows, {
+      templateId,
+      targetCategory: explicitCategory,
+      personelList,
+    });
+
+    // Dosyanın Piyasa Fiyat Araştırması komisyonundan Muhasebe Yetkilisi sabit görev tanımıyla çözülür.
+    const muhasebeMember = findMemberByCommissionRole(
+      rows,
+      KOMISYON_GOREVLERI.MUHASEBE_YETKILISI,
+      "maliyet",
+    );
+    if (muhasebeMember) {
+      const mName = String(
+        muhasebeMember.resolved_ad_soyad || muhasebeMember.ad_soyad || "",
+      )
+        .split("(")[0]
+        .trim();
+      if (mName) {
+        resolvedPayload.muhasebeYetkilisiAdi = mName;
+        resolvedPayload.muhasebeYetkilisi = mName;
+        resolvedPayload.mutemetAdi = mName;
+        const mUnvan = String(
+          muhasebeMember.unvan || muhasebeMember.personel_unvan || "",
+        ).trim();
+        if (mUnvan) {
+          resolvedPayload.muhasebeYetkilisiUnvan = mUnvan;
+          resolvedPayload.mutemetUnvan = mUnvan;
+        }
+      }
+    }
+    return;
   } else {
     rows = await queryExecutor(
       `SELECT * FROM ${safeTable} WHERE ${safeIliskiliId} = ? ORDER BY id ASC`,
@@ -395,7 +474,8 @@ export async function resolveTableArray(
     const item: Record<string, any> = {
       ...row,
       id: row.id,
-      siraNo: row.sira_no || idx + 1,
+      siraNo: idx + 1,
+      sira_no: idx + 1,
       kodu: row.poz_no || row.tasinir_kodu || row.hizmet_kodu || "",
       tasinirKodu: row.tasinir_kodu || "",
       pozNo: row.poz_no || "",
@@ -419,6 +499,7 @@ export async function resolveTableArray(
 
     if (rule.altEslestirme) {
       for (const [templateKey, dbColumn] of Object.entries(rule.altEslestirme)) {
+        if (templateKey === "siraNo" || templateKey === "sira_no") continue;
         item[templateKey] = row[dbColumn] ?? row[templateKey] ??
           item[templateKey] ?? "";
       }

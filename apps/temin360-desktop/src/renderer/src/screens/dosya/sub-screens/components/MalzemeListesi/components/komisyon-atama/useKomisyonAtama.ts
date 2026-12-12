@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { emitAppEvent } from '@renderer/utils/appEvents'
 import { documentPreloadService } from '@renderer/services/documentPreloadService'
 import { DEFAULT_MALIYET_ROLES, DEFAULT_MUAYENE_ROLES, getRoleDefaults } from './constants'
-import type { KomisyonRow, KomisyonType, KurumInfo, PersonelItem } from './types'
+import type {
+  AlimYontemiModu,
+  KomisyonRow,
+  KomisyonType,
+  KurumInfo,
+  OverlapWarningItem,
+  PersonelItem
+} from './types'
 import { resolveCommissionCategory, isTaskEligibleForMuayene } from '@temin360/document-templates'
 import {
   seedDossierCommission,
@@ -11,6 +18,11 @@ import {
   getLastDossierCommissions,
   applyCommissionToAllDossiers
 } from '@renderer/services/commission/commissionSeedService'
+import { syncDossierCommissionSnapshots } from '@renderer/services/commission/syncCommissionSnapshots'
+import {
+  mergePersonnelSourceMeta,
+  parsePersonnelSourceMeta
+} from '@renderer/services/dossier/dossierPersonnelResolutionService'
 
 interface UseKomisyonAtamaParams {
   isOpen: boolean
@@ -18,6 +30,41 @@ interface UseKomisyonAtamaParams {
   initialType?: KomisyonType
   activeDosyaId?: number | null
   onOpenDocument?: (docName: string) => void
+}
+
+export function detectAlimYontemi(row?: {
+  ihale_sekli?: string | null
+  ihale_tipi?: string | null
+}): AlimYontemiModu {
+  const combined = [row?.ihale_sekli, row?.ihale_tipi]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+  if (!combined) return 'dogrudan_temin'
+  if (combined.includes('doğrudan') || combined.includes('dogrudan') || combined.includes('22/')) {
+    return 'dogrudan_temin'
+  }
+  if (
+    combined.includes('açık ihale') ||
+    combined.includes('acik ihale') ||
+    combined.includes('belli istekli') ||
+    combined.includes('pazarlık') ||
+    combined.includes('pazarlik') ||
+    combined.includes('19') ||
+    combined.includes('20') ||
+    combined.includes('21/') ||
+    combined.includes('ihale')
+  ) {
+    return 'ihale'
+  }
+  return 'dogrudan_temin'
+}
+
+export function sanitizeGorevName(val: unknown, fallback = 'Üye'): string {
+  if (typeof val !== 'string') return fallback
+  const trimmed = val.trim()
+  if (!trimmed || trimmed.includes('[object Object]')) return fallback
+  return trimmed
 }
 
 export function useKomisyonAtama({
@@ -32,6 +79,7 @@ export function useKomisyonAtama({
   const [personeller, setPersoneller] = useState<PersonelItem[]>([])
   const [gorevler, setGorevler] = useState<string[]>([])
   const [kurumInfo, setKurumInfo] = useState<KurumInfo | null>(null)
+  const [alimYontemi, setAlimYontemi] = useState<AlimYontemiModu>('dogrudan_temin')
 
   const [maliyetRows, setMaliyetRows] = useState<KomisyonRow[]>(
     DEFAULT_MALIYET_ROLES.map((item, idx) => ({
@@ -115,8 +163,21 @@ export function useKomisyonAtama({
           console.warn('Görev tanımları yüklenemedi:', e)
         }
 
-        // 3. Mevcut DATA_TeminKomisyon kayıtları
+        // 3. Mevcut DATA_TeminKomisyon kayıtları ve dosya alım yöntemi
         if (activeDosyaId) {
+          try {
+            const dRes = await (window as any).electron.ipcRenderer.invoke(
+              'db:query',
+              'SELECT ihale_sekli, ihale_tipi FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
+              [activeDosyaId]
+            )
+            if (dRes?.success && dRes.data?.[0] && isMounted) {
+              setAlimYontemi(detectAlimYontemi(dRes.data[0]))
+            }
+          } catch (e) {
+            console.warn('Dosya alım yöntemi okunamadı:', e)
+          }
+
           const kRes = await (window as any).electron.ipcRenderer.invoke(
             'db:query',
             'SELECT * FROM DATA_TeminKomisyon WHERE temin_dosya_id = ? ORDER BY id ASC',
@@ -161,7 +222,7 @@ export function useKomisyonAtama({
 
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || 'Fiyat Araştırma Görevlisi',
+                    gorev: sanitizeGorevName(matched?.gorev, 'Fiyat Araştırma Görevlisi'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: hasBelgedeGoster ? matched.belgede_goster === 1 : true,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -201,7 +262,7 @@ export function useKomisyonAtama({
 
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || (idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
+                    gorev: sanitizeGorevName(matched?.gorev, idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: hasBelgedeGoster ? matched.belgede_goster === 1 : true,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -249,7 +310,7 @@ export function useKomisyonAtama({
                       : 'Asil'
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || 'Fiyat Araştırma Görevlisi',
+                    gorev: sanitizeGorevName(matched?.gorev, 'Fiyat Araştırma Görevlisi'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: matched?.belgede_goster !== 0,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -284,7 +345,7 @@ export function useKomisyonAtama({
                       : 'Asil'
                   return {
                     sira: idx + 1,
-                    gorev: matched?.gorev || (idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
+                    gorev: sanitizeGorevName(matched?.gorev, idx === 0 ? 'Komisyon Başkanı' : 'Üye'),
                     personelId: matched?.personel_id || null,
                     belgedeGoster: matched?.belgede_goster !== 0,
                     imzaTuru: (matched?.imza_turu as any) || 'İmza',
@@ -393,7 +454,7 @@ export function useKomisyonAtama({
   const handleSave = async (tabToSave: KomisyonType = activeTab): Promise<boolean> => {
     if (!activeDosyaId) return false
 
-    if (!dataLoaded) {
+    if (!dataLoaded || personeller.length === 0) {
       console.warn('[KomisyonAtamaModal] Veri yüklenmeden kayıt engellendi.')
       return false
     }
@@ -407,28 +468,31 @@ export function useKomisyonAtama({
         : 'Muayene Kabul ve Tespit Komisyonu'
       const rows = isMaliyet ? maliyetRows : muayeneRows
 
+      const txQueries: Array<{ sql: string; params: any[] }> = []
+
       if (isMaliyet) {
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `DELETE FROM DATA_TeminKomisyon 
+        txQueries.push({
+          sql: `DELETE FROM DATA_TeminKomisyon 
            WHERE temin_dosya_id = ? 
            AND (komisyon_id = 1 OR komisyon_turu LIKE '%maliyet%' OR komisyon_turu LIKE '%fiyat%')`,
-          [activeDosyaId]
-        )
+          params: [activeDosyaId]
+        })
       } else {
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `DELETE FROM DATA_TeminKomisyon 
+        txQueries.push({
+          sql: `DELETE FROM DATA_TeminKomisyon 
            WHERE temin_dosya_id = ? 
            AND (komisyon_id = 2 OR komisyon_turu LIKE '%muayene%' OR komisyon_turu LIKE '%kabul%')`,
-          [activeDosyaId]
-        )
+          params: [activeDosyaId]
+        })
       }
+
+      const assignedMembers: Array<{ row: KomisyonRow; p: PersonelItem }> = []
 
       for (const row of rows) {
         if (!row.personelId) continue
         const p = personeller.find((item) => item.id === row.personelId)
         if (!p) continue
+        assignedMembers.push({ row, p })
 
         const isYedekRow =
           row.asliYedek === 'Yedek' || row.gorev.toLowerCase().includes('yedek')
@@ -444,12 +508,11 @@ export function useKomisyonAtama({
         const imzaTuruVal = row.imzaTuru || 'İmza'
         const asliYedekVal = isYedekRow ? 'Yedek' : 'Asil'
 
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO DATA_TeminKomisyon 
+        txQueries.push({
+          sql: `INSERT INTO DATA_TeminKomisyon 
            (temin_dosya_id, komisyon_id, personel_id, ad_soyad, unvan, gorev, rol, komisyon_turu, belgede_goster, vekalet_unvani, baslangic_tarihi, bitis_tarihi, belge_kapsami, hedef_belgeler, asli_yedek, imza_turu, birim_id, birim)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
+          params: [
             activeDosyaId,
             komId,
             p.id,
@@ -469,25 +532,42 @@ export function useKomisyonAtama({
             p.birim_id || null,
             p.birim || null
           ]
-        )
+        })
+      }
 
+      const txRes = await (window as any).electron.ipcRenderer.invoke('db:transaction', txQueries)
+      if (!txRes?.success) {
+        throw new Error(txRes?.error || 'Komisyon atomik kayıt işlemi başarısız.')
+      }
+
+      for (const { row, p } of assignedMembers) {
         if (isMaliyet) {
-          if (row.gorev === 'Harcama Yetkilisi') {
-            await (window as any).electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE DATA_TeminDosyasi 
-               SET onay_personel_id = ? 
-               WHERE id = ?`,
-              [p.id, activeDosyaId]
+          const isHarcamaRow = row.gorev === 'Harcama Yetkilisi'
+          const isGerceklestirmeRow = row.gorev === 'Gerçekleştirme Görevlisi'
+          if (isHarcamaRow || isGerceklestirmeRow) {
+            const dosyaRes = await (window as any).electron.ipcRenderer.invoke(
+              'db:query',
+              'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
+              [activeDosyaId]
             )
-          } else if (row.gorev === 'Gerçekleştirme Görevlisi') {
-            await (window as any).electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE DATA_TeminDosyasi 
-               SET hazirlayan_personel_id = ? 
-               WHERE id = ?`,
-              [p.id, activeDosyaId]
-            )
+            const rawPrefs = dosyaRes?.success && dosyaRes.data?.[0]?.sablon_tercihleri
+            const sourceMeta = parsePersonnelSourceMeta(rawPrefs)
+            const targetField = isHarcamaRow ? 'onay_personel_id' : 'sunan_personel_id'
+
+            if (!sourceMeta[targetField]?.lockedByManual) {
+              const nextPrefs = mergePersonnelSourceMeta(rawPrefs, {
+                [targetField]: {
+                  source: 'komisyon_maliyet',
+                  sourceLabel: 'Piyasa Fiyat Araştırma Komisyonu kaydından getirildi',
+                  lockedByManual: false
+                }
+              })
+              await (window as any).electron.ipcRenderer.invoke(
+                'db:run',
+                `UPDATE DATA_TeminDosyasi SET ${targetField} = ?, sablon_tercihleri = ? WHERE id = ?`,
+                [p.id, nextPrefs, activeDosyaId]
+              )
+            }
           }
         }
       }
@@ -620,6 +700,7 @@ export function useKomisyonAtama({
       }
 
       if (activeDosyaId) {
+        await syncDossierCommissionSnapshots(activeDosyaId)
         documentPreloadService.invalidateCache(activeDosyaId)
         emitAppEvent('commissions:changed', { dosyaId: activeDosyaId })
       }
@@ -662,7 +743,9 @@ export function useKomisyonAtama({
         const docToOpen = targetDoc
           ? targetDoc
           : activeTab === 'yaklasik_maliyet'
-            ? 'piyasa-fiyat-arastirma-gorevlendirmesi'
+            ? alimYontemi === 'ihale'
+              ? 'yaklasik-maliyet-cetveli'
+              : 'piyasa-fiyat-arastirma-tutanagi'
             : 'muayene-kabul-komisyonu'
         onOpenDocument(docToOpen)
       }
@@ -671,7 +754,9 @@ export function useKomisyonAtama({
       const docToOpen = targetDoc
         ? targetDoc
         : activeTab === 'yaklasik_maliyet'
-          ? 'piyasa-fiyat-arastirma-gorevlendirmesi'
+          ? alimYontemi === 'ihale'
+            ? 'yaklasik-maliyet-cetveli'
+            : 'piyasa-fiyat-arastirma-tutanagi'
           : 'muayene-kabul-komisyonu'
       onOpenDocument(docToOpen)
     }
@@ -738,13 +823,20 @@ export function useKomisyonAtama({
     }
   }
 
-  const handleAddRow = (gorevName = 'Üye') => {
+  const handleAddRow = (gorevName?: unknown) => {
+    const defaultGorev =
+      activeTab === 'yaklasik_maliyet'
+        ? alimYontemi === 'dogrudan_temin'
+          ? 'Görevli'
+          : 'Komisyon Üyesi'
+        : 'Üye'
+    const resolvedGorev = sanitizeGorevName(gorevName ?? defaultGorev, defaultGorev)
     if (activeTab === 'yaklasik_maliyet') {
       setMaliyetRows((prev) => [
         ...prev,
         {
           sira: prev.length + 1,
-          gorev: gorevName,
+          gorev: resolvedGorev,
           personelId: null,
           belgedeGoster: true,
           vekaletUnvani: '',
@@ -758,7 +850,7 @@ export function useKomisyonAtama({
         ...prev,
         {
           sira: prev.length + 1,
-          gorev: gorevName,
+          gorev: resolvedGorev,
           personelId: null,
           belgedeGoster: true,
           vekaletUnvani: '',
@@ -1046,9 +1138,38 @@ export function useKomisyonAtama({
     }
   }
 
+  const overlapWarnings = useMemo<OverlapWarningItem[]>(() => {
+    const personelById = new Map(personeller.map((p) => [p.id, p]))
+    const muayeneByPersonelId = new Map<number, KomisyonRow>()
+    for (const row of muayeneRows) {
+      if (row.personelId != null && !muayeneByPersonelId.has(row.personelId)) {
+        muayeneByPersonelId.set(row.personelId, row)
+      }
+    }
+
+    const warnings: OverlapWarningItem[] = []
+    const seen = new Set<number>()
+    for (const row of maliyetRows) {
+      if (row.personelId == null || seen.has(row.personelId)) continue
+      const muRow = muayeneByPersonelId.get(row.personelId)
+      if (!muRow) continue
+      seen.add(row.personelId)
+      const p = personelById.get(row.personelId)
+      warnings.push({
+        personelId: row.personelId,
+        adSoyad: p?.ad_soyad || `Personel #${row.personelId}`,
+        maliyetGorev: row.gorev || 'Görevli',
+        muayeneGorev: muRow.gorev || 'Üye'
+      })
+    }
+    return warnings
+  }, [maliyetRows, muayeneRows, personeller])
+
   return {
     activeTab,
     setActiveTab,
+    alimYontemi,
+    overlapWarnings,
     personeller,
     gorevler,
     kurumInfo,

@@ -52,6 +52,9 @@ export const routeComponents: Record<string, () => React.ReactElement> = {
   "/taslakyonetim": lazyRoute(() =>
     import("../../screens/system/TaslakYoneticisi")
   ),
+  "/denetim-masasi": lazyRoute(() =>
+    import("../../screens/denetim-masasi/DenetimMasasi.screen")
+  ),
   "/raporlar": lazyRoute(() => import("../../screens/raporlar/index.screen")),
   "/okaskod": lazyRoute(() => import("../../screens/okaskod/index.screen")),
   "/butcekod": lazyRoute(() => import("../../screens/butcekod/index.screen")),
@@ -98,6 +101,10 @@ export const routeComponents: Record<string, () => React.ReactElement> = {
     () => import("../../screens/dosya/SubScreens.screen"),
     "HazirlikVeIhtiyac",
   ),
+  "/dosya/surec-haritasi": lazyRoute(
+    () => import("../../screens/dosya/SubScreens.screen"),
+    "DosyaBelgeYonetimiScreen",
+  ),
   "/dosya/piyasa-fiyat-arastirmasi": lazyRoute(
     () => import("../../screens/dosya/SubScreens.screen"),
     "PiyasaFiyatArastirmasi",
@@ -141,6 +148,10 @@ export const routeComponents: Record<string, () => React.ReactElement> = {
   "/dosya/evrak-akisi": lazyRoute(
     () => import("../../screens/dosya/SubScreens.screen"),
     "DosyaEvrakAkisiScreen",
+  ),
+  "/dosya/belge-yonetimi": lazyRoute(
+    () => import("../../screens/dosya/SubScreens.screen"),
+    "DosyaBelgeYonetimiScreen",
   ),
   "/test-ekranlari": lazyRoute(
     () => import("../../screens/test-ekranlari/index.screen"),

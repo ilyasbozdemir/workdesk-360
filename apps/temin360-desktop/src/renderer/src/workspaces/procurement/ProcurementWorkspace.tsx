@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { ActiveFileShortcuts } from "@renderer/components/layout/ActiveFileShortcuts";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
@@ -6,8 +6,11 @@ import { useSettingsStore } from "@renderer/store/settingsStore";
 import { routeComponents } from "@renderer/components/layout/routeComponents";
 import { normalizePath, useTabStore } from "@renderer/store/tabStore";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
+import { formatActiveDosyaLabel } from "@renderer/utils/formatDosyaNo";
+import { formatTRY } from "@renderer/utils/formatters";
 import { KurulumModal } from "@renderer/screens/kurulum/KurulumModal";
 import { useWorkspaceSetupCheck } from "@renderer/screens/kurulum/useWorkspaceSetupCheck";
+import DosyaDetayScreen from "@renderer/screens/dosya/dosyaDetay/DosyaDetayScreen";
 
 interface ProcurementWorkspaceProps {
   expiredPaths: Record<string, boolean>;
@@ -16,9 +19,26 @@ interface ProcurementWorkspaceProps {
 export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   { expiredPaths },
 ) => {
-  const { activeDosyaId, fileName } = useWorkspaceStore();
+  const {
+    activeDosyaId,
+    fileName,
+    activeTeminNo,
+    activeDosyaYili,
+    activeYaklasikMaliyet,
+  } = useWorkspaceStore();
+  const loadActiveDosyaIdentity = useWorkspaceStore((s) =>
+    s.loadActiveDosyaIdentity
+  );
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
+  const [showDosyaDetay, setShowDosyaDetay] = useState(false);
+
+  // "Dosya Detayı" butonu (takip üst çubuğu) birleşik ekranı açar.
+  useEffect(() => {
+    const open = (): void => setShowDosyaDetay(true);
+    window.addEventListener("dosya-detay:open", open);
+    return () => window.removeEventListener("dosya-detay:open", open);
+  }, []);
   const {
     needsSetup,
     isModalOpen,
@@ -37,11 +57,35 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
     return "Doğrudan Temin (4734)";
   }, []);
 
+  // İlk açılışta aktif dosya oturumdan gelir ve setActiveDosyaId çağrılmaz;
+  // bu yüzden temin_no / bütçe yılını burada bir kez yükle.
+  useEffect(() => {
+    if (activeDosyaId && !activeTeminNo) {
+      void loadActiveDosyaIdentity();
+    }
+  }, [activeDosyaId, activeTeminNo, loadActiveDosyaIdentity]);
+
   const isDosyaRoute = useMemo(() => {
     const cleanPath = normalizePath(activeTabPath).split("?")[0];
     return cleanPath.startsWith("/dosya") ||
       cleanPath === APP_ROUTES.YENI_DOSYA;
   }, [activeTabPath]);
+
+  // Aktif dosya etiketi: ID yerine resmi temin numarası (varsa yıl ile birlikte).
+  const activeDosyaLabel = useMemo(
+    () =>
+      formatActiveDosyaLabel({
+        teminNo: activeTeminNo,
+        butceYili: activeDosyaYili,
+        dosyaId: activeDosyaId,
+      }),
+    [activeTeminNo, activeDosyaYili, activeDosyaId],
+  );
+
+  const activeDosyaMaliyetLabel = useMemo(() => {
+    if (typeof activeYaklasikMaliyet !== "number") return null;
+    return formatTRY(activeYaklasikMaliyet, { maximumFractionDigits: 0 });
+  }, [activeYaklasikMaliyet]);
 
   // Aktif sekmenin başlığı
   const currentTabLabel = useMemo(() => {
@@ -89,6 +133,9 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
       }
       if (cleanPath === APP_ROUTES.DOSYA_CIKTI_MERKEZI) {
         return "Çıktı & Belge Merkezi";
+      }
+      if (cleanPath === APP_ROUTES.DOSYA_BELGE_YONETIMI) {
+        return "Dosya & Evrak Hazırlama";
       }
       return "Süreç Akışı & İşlemler";
     }
@@ -150,6 +197,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
               onClick={() => addTab(APP_ROUTES.DOSYALAR)}
               className="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
               title={modeLabel}
+              data-testid="procurement-mode-badge"
             >
               {modeLabel}
             </button>
@@ -162,7 +210,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
                   className="font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
                   title="Aktif Dosya Sürecine Git"
                 >
-                  Dosya #{activeDosyaId}
+                  Dosya {activeDosyaLabel}
                 </button>
               </>
             )}
@@ -191,10 +239,20 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             )}
             {activeDosyaId
               ? (
-                <span className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setShowDosyaDetay(true)}
+                  title="Aktif dosyanın detay ve denetim merkezini aç"
+                  className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                >
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                  Aktif Dosya: #{activeDosyaId}
-                </span>
+                  Aktif Dosya: {activeDosyaLabel}
+                  {activeDosyaMaliyetLabel && (
+                    <span className="ml-0.5 pl-1.5 border-l border-blue-300/60 dark:border-blue-700/60 font-mono normal-case tracking-normal text-[10px] text-blue-700/90 dark:text-blue-300/90">
+                      {activeDosyaMaliyetLabel}
+                    </span>
+                  )}
+                </button>
               )
               : (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
@@ -216,12 +274,20 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             const Component = routeComponents[cleanPath];
             if (!Component) return null;
 
+            const isDossierScopedTab = cleanPath === "/dosya" ||
+              cleanPath.startsWith("/dosya/") ||
+              cleanPath.startsWith("/rota-yonetimi");
+            const tabKey = isDossierScopedTab
+              ? `${tab.path}::dosya_${activeDosyaId ?? "none"}`
+              : tab.path;
+
             return (
               <div
-                key={tab.path}
+                key={tabKey}
                 style={{ display: isActive ? "block" : "none" }}
                 aria-hidden={!isActive ? "true" : undefined}
-                className={cleanPath === APP_ROUTES.BELGE_ONIZLEME
+                className={cleanPath === APP_ROUTES.BELGE_ONIZLEME ||
+                    cleanPath === APP_ROUTES.DOSYA_BELGE_YONETIMI
                   ? "h-full w-full absolute inset-0 p-0 overflow-hidden"
                   : "h-full w-full absolute inset-0 p-6 overflow-auto custom-scrollbar"}
               >
@@ -231,6 +297,12 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
           })}
         </main>
       </div>
+
+      {showDosyaDetay && (
+        <div className="fixed inset-0 z-[300] overflow-auto bg-slate-50 dark:bg-slate-950">
+          <DosyaDetayScreen onClose={() => setShowDosyaDetay(false)} />
+        </div>
+      )}
 
       <KurulumModal
         isOpen={isModalOpen && isDisclaimerAccepted}

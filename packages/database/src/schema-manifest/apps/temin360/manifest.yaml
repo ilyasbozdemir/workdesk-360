@@ -1,11 +1,11 @@
 app: temin360-desktop
 target: temin360-desktop
 target_scope: dogrudan-temin
-version: 1.0.0-rc.38
+version: 1.0.0-rc.89
 suite: workdesk-360
 schema_min: 1
-schema_max: 48
-release_date: '2026-11-21'
+schema_max: 51
+release_date: '2026-11-24'
 inheritsHistoricalSuiteManifests: true
 shared_schema_scope: dogrudan-temin
 changes:
@@ -75,3 +75,67 @@ changes:
     raw_sql:
       - ALTER TABLE DATA_TeminDosyasi ADD COLUMN ihale_usulu TEXT DEFAULT NULL;
       - ALTER TABLE DATA_TeminDosyasi ADD COLUMN tedarik_sekli TEXT DEFAULT NULL;
+  - schema: 49
+    type: update
+    description: DATA_TeminDosyasi tablosuna Piyasa Fiyat Onay/Kilit durumu (piyasa_fiyat_onay_durumu, piyasa_fiyat_onay_tarihi, piyasa_fiyat_onay_kullanici) ve Yaklaşık Maliyet Cetveli Düzenleme Tarihi (maliyet_cetveli_tarihi) kolonları eklendi.
+    columns_added:
+      - table: DATA_TeminDosyasi
+        column: piyasa_fiyat_onay_durumu
+      - table: DATA_TeminDosyasi
+        column: piyasa_fiyat_onay_tarihi
+      - table: DATA_TeminDosyasi
+        column: piyasa_fiyat_onay_kullanici
+      - table: DATA_TeminDosyasi
+        column: maliyet_cetveli_tarihi
+    raw_sql:
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_durumu TEXT DEFAULT 'taslak';
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_tarihi DATETIME DEFAULT NULL;
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN piyasa_fiyat_onay_kullanici TEXT DEFAULT NULL;
+      - ALTER TABLE DATA_TeminDosyasi ADD COLUMN maliyet_cetveli_tarihi DATE DEFAULT NULL;
+  - schema: 50
+    type: create
+    description: Tedarikçi faturalarını tekilleştirilmiş (seri-yıl-sıra ve VKN bazlı unique partial index) yapıda saklamak için faturalar tablosu eklendi.
+    tables_added:
+      - faturalar
+    raw_sql:
+      - |
+        CREATE TABLE IF NOT EXISTS faturalar (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          temin_dosya_id INTEGER DEFAULT NULL,
+          firma_id INTEGER DEFAULT NULL,
+          tedarikci_vkn TEXT NOT NULL,
+          tedarikci_unvan TEXT DEFAULT NULL,
+          fatura_turu TEXT NOT NULL DEFAULT 'E_FATURA',
+          seri_kodu TEXT DEFAULT NULL,
+          fatura_yili INTEGER NOT NULL,
+          sira_no TEXT DEFAULT NULL,
+          fatura_no_orijinal TEXT NOT NULL,
+          fatura_no_normalize TEXT NOT NULL,
+          fatura_tarihi TEXT NOT NULL,
+          ara_toplam TEXT NOT NULL DEFAULT '0.00',
+          kdv_toplam TEXT NOT NULL DEFAULT '0.00',
+          genel_toplam TEXT NOT NULL DEFAULT '0.00',
+          aciklama TEXT DEFAULT NULL,
+          durum TEXT NOT NULL DEFAULT 'AKTIF',
+          iptal_nedeni TEXT DEFAULT NULL,
+          iptal_tarihi TEXT DEFAULT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY(temin_dosya_id) REFERENCES DATA_TeminDosyasi(id) ON DELETE SET NULL,
+          FOREIGN KEY(firma_id) REFERENCES TANIM_Firma(id) ON DELETE SET NULL
+        );
+      - CREATE UNIQUE INDEX IF NOT EXISTS idx_faturalar_active_unique ON faturalar(tedarikci_vkn, fatura_yili, fatura_no_normalize) WHERE durum = 'AKTIF';
+      - CREATE INDEX IF NOT EXISTS idx_faturalar_similar_lookup ON faturalar(tedarikci_vkn, fatura_tarihi, genel_toplam) WHERE durum = 'AKTIF';
+  - schema: 51
+    type: create
+    description: Global Search için DATA_TeminDosyasi FTS5 indeksi (fts_dosya, kendi içeriğini tutar) ve INSERT/UPDATE/DELETE trigger'ları eklendi. Türkçe arama arama_norm kolonuyla (replace zinciri) desteklenir. Trigger'lar ana tablo transaction'ında çalışır; rebuild yalnızca ilk kurulum/recovery için INSERT...SELECT ile yapılır.
+    raw_sql:
+      - "DROP TRIGGER IF EXISTS fts_dosya_au;"
+      - "DROP TRIGGER IF EXISTS fts_dosya_ad;"
+      - "DROP TRIGGER IF EXISTS fts_dosya_ai;"
+      - "DROP TABLE IF EXISTS fts_dosya;"
+      - "CREATE VIRTUAL TABLE IF NOT EXISTS fts_dosya USING fts5(temin_no, konu, birim, tur, arama_norm);"
+      - "CREATE TRIGGER IF NOT EXISTS fts_dosya_ai AFTER INSERT ON DATA_TeminDosyasi BEGIN INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) VALUES(new.id, new.temin_no, new.konu, new.birim, new.tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(new.temin_no,'') || ' ' || COALESCE(new.konu,'') || ' ' || COALESCE(new.birim,'') || ' ' || COALESCE(new.tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i')); END;"
+      - "CREATE TRIGGER IF NOT EXISTS fts_dosya_ad AFTER DELETE ON DATA_TeminDosyasi BEGIN DELETE FROM fts_dosya WHERE rowid = old.id; END;"
+      - "CREATE TRIGGER IF NOT EXISTS fts_dosya_au AFTER UPDATE ON DATA_TeminDosyasi BEGIN DELETE FROM fts_dosya WHERE rowid = old.id; INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) VALUES(new.id, new.temin_no, new.konu, new.birim, new.tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(new.temin_no,'') || ' ' || COALESCE(new.konu,'') || ' ' || COALESCE(new.birim,'') || ' ' || COALESCE(new.tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i')); END;"
+      - "INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) SELECT id, temin_no, konu, birim, tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(temin_no,'') || ' ' || COALESCE(konu,'') || ' ' || COALESCE(birim,'') || ' ' || COALESCE(tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i') FROM DATA_TeminDosyasi WHERE id NOT IN (SELECT rowid FROM fts_dosya);"

@@ -2,12 +2,14 @@ import React, { useState } from "react";
 import { Eye, EyeOff, HelpCircle, Plus, Settings, Trash2 } from "lucide-react";
 import { PersonelCombobox } from "../PersonelCombobox";
 import { KomisyonRowDetail } from "./KomisyonRowDetail";
-import type { KomisyonRow, PersonelItem } from "./types";
+import type { AlimYontemiModu, KomisyonRow, KomisyonType, PersonelItem } from "./types";
 
 interface KomisyonAtamaTableProps {
   rows: KomisyonRow[];
   personeller: PersonelItem[];
   gorevler?: string[];
+  activeTab?: KomisyonType;
+  alimYontemi?: AlimYontemiModu;
   onPersonelChange: (sira: number, personelId: number | null) => void;
   onGorevChange: (sira: number, newGorev: string) => void;
   onToggleBelgedeGoster: (sira: number) => void;
@@ -23,6 +25,7 @@ interface KomisyonAtamaTableProps {
 const DEFAULT_SUGGESTED_ROLES = [
   "Komisyon Başkanı",
   "Üye",
+  "Komisyon Üyesi",
   "Fiyat Araştırma Görevlisi",
   "Harcama Yetkilisi",
   "Satın Alma Harcama Yetkilisi",
@@ -32,10 +35,22 @@ const DEFAULT_SUGGESTED_ROLES = [
   "Uzman Üye",
 ];
 
+const DOGRUDAN_TEMIN_PIYASA_ROLES = [
+  "Görevli",
+  "Piyasa Fiyat Araştırması Görevlisi",
+  "Fiyat Araştırma Görevlisi",
+  "Harcama Yetkilisi",
+  "Satın Alma Harcama Yetkilisi",
+  "Gerçekleştirme Görevlisi",
+  "Muhasebe Yetkilisi",
+];
+
 export const KomisyonAtamaTable: React.FC<KomisyonAtamaTableProps> = ({
   rows,
   personeller,
   gorevler = [],
+  activeTab = "yaklasik_maliyet",
+  alimYontemi = "dogrudan_temin",
   onPersonelChange,
   onGorevChange,
   onToggleBelgedeGoster,
@@ -49,9 +64,17 @@ export const KomisyonAtamaTable: React.FC<KomisyonAtamaTableProps> = ({
     setExpandedRows((prev) => ({ ...prev, [sira]: !prev[sira] }));
   };
 
-  const allRoles = Array.from(
-    new Set([...DEFAULT_SUGGESTED_ROLES, ...gorevler]),
-  );
+  const isDogrudanTeminPiyasa =
+    activeTab === "yaklasik_maliyet" && alimYontemi === "dogrudan_temin";
+
+  const allRoles = isDogrudanTeminPiyasa
+    ? Array.from(
+        new Set([
+          ...DOGRUDAN_TEMIN_PIYASA_ROLES,
+          ...gorevler.filter((g) => !g.toLowerCase().includes("başkan")),
+        ]),
+      )
+    : Array.from(new Set([...DEFAULT_SUGGESTED_ROLES, ...gorevler]));
 
   return (
     <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
@@ -62,17 +85,11 @@ export const KomisyonAtamaTable: React.FC<KomisyonAtamaTableProps> = ({
               <th className="py-2.5 px-3 font-bold text-slate-600 dark:text-slate-400 w-12 text-center border-r border-slate-200 dark:border-slate-800">
                 #
               </th>
-              <th className="py-2.5 px-3 font-bold text-slate-600 dark:text-slate-400 w-48 border-r border-slate-200 dark:border-slate-800">
+              <th className="py-2.5 px-3 font-bold text-slate-600 dark:text-slate-400 w-60 border-r border-slate-200 dark:border-slate-800">
                 Komisyondaki Görevi / Rolü
               </th>
               <th className="py-2.5 px-3 font-bold text-slate-600 dark:text-slate-400">
                 Atanan Personel (Birim / Ad Soyad / Unvan)
-              </th>
-              <th
-                className="py-2.5 px-2.5 font-bold text-slate-600 dark:text-slate-400 w-36 text-center border-l border-slate-200 dark:border-slate-800"
-                title="Komisyon görevinden bağımsız olarak evrak üzerindeki imza yerleşim türünü (Paraf, Koordinasyon veya Islak İmza) belirler"
-              >
-                İmza Türü
               </th>
               <th
                 className="py-2.5 px-3 font-bold text-slate-600 dark:text-slate-400 w-28 text-center border-l border-slate-200 dark:border-slate-800"
@@ -146,24 +163,6 @@ export const KomisyonAtamaTable: React.FC<KomisyonAtamaTableProps> = ({
                         )}
                       </div>
                     </td>
-                    <td className="py-1.5 px-2.5 text-center border-l border-slate-100 dark:border-slate-800">
-                      <select
-                        data-testid={`komisyon-row-imzaturu-${row.sira}`}
-                        value={row.imzaTuru || "İmza"}
-                        onChange={(e) =>
-                          onRowFieldChange?.(
-                            row.sira,
-                            "imzaTuru",
-                            e.target.value as any,
-                          )}
-                        title="Komisyon görevinden (Başkan/Üye) bağımsız olarak belge üzerindeki imza yerleşimini seçin"
-                        className="w-full px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none cursor-pointer"
-                      >
-                        <option value="İmza">✒️ Islak İmza</option>
-                        <option value="Paraf">✏️ Paraf</option>
-                        <option value="Koordinasyon">🔀 Koordinasyon</option>
-                      </select>
-                    </td>
                     <td className="py-1.5 px-3 text-center border-l border-slate-100 dark:border-slate-800">
                       <button
                         type="button"
@@ -233,14 +232,21 @@ export const KomisyonAtamaTable: React.FC<KomisyonAtamaTableProps> = ({
         </table>
       </div>
 
-      <div className="p-2 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+      <div className="p-2 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        {isDogrudanTeminPiyasa ? (
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 px-1">
+            4734 Md. 22 Doğrudan Temin: En az 1 görevli yeterlidir; Başkan zorunluluğu yoktur.
+          </span>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
-          onClick={onAddRow}
+          onClick={() => onAddRow()}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 rounded-lg transition-all shadow-2xs cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          Yeni Üye Ekle
+          {isDogrudanTeminPiyasa ? "Yeni Görevli Ekle" : "Yeni Üye Ekle"}
         </button>
       </div>
     </div>

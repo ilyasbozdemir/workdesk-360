@@ -168,7 +168,7 @@ export function useWorkspaceLifecycle(
       try {
         const initialFile = await window.electron?.ipcRenderer.invoke('get-initial-file')
         if (initialFile) {
-          console.log('[PageWrapper] Başlangıçta çift tıklanan dosya açılıyor:', initialFile)
+          console.log('[screenwrapper] Başlangıçta çift tıklanan dosya açılıyor:', initialFile)
           await handleOpenExternalWorkspace(initialFile)
           return
         }

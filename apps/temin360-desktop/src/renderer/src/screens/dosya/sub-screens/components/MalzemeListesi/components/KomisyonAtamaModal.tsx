@@ -4,6 +4,7 @@ import {
   KomisyonAtamaFooter,
   KomisyonAtamaTable,
   KomisyonAtamaTabs,
+  KomisyonOverlapWarning,
   KomisyonSyncToggle,
   KurumInfoBar,
   useKomisyonAtama
@@ -22,6 +23,8 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
   const {
     activeTab,
     setActiveTab,
+    alimYontemi,
+    overlapWarnings,
     personeller,
     gorevler,
     kurumInfo,
@@ -55,6 +58,7 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
   const modalFooter = (
     <KomisyonAtamaFooter
       activeTab={activeTab}
+      alimYontemi={alimYontemi}
       loading={loading}
       saving={saving}
       saveSuccess={saveSuccess}
@@ -91,7 +95,13 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
           </div>
         )}
 
-        <KomisyonAtamaTabs activeTab={activeTab} onSelectTab={setActiveTab} />
+        <KomisyonAtamaTabs
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          alimYontemi={alimYontemi}
+        />
+
+        <KomisyonOverlapWarning warnings={overlapWarnings} />
 
         <KomisyonSyncToggle checked={syncToGlobalCommission} onChange={setSyncToGlobalCommission} />
 
@@ -99,6 +109,8 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
           rows={currentRows}
           personeller={personeller}
           gorevler={gorevler}
+          activeTab={activeTab}
+          alimYontemi={alimYontemi}
           onPersonelChange={handlePersonelChange}
           onGorevChange={handleGorevChange}
           onToggleBelgedeGoster={handleToggleBelgedeGoster}

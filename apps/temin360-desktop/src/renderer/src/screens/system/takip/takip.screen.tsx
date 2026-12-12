@@ -2,12 +2,12 @@
 import React, { useState } from "react";
 import {
   BookOpen,
+  ChevronDown,
   Columns3,
-  FileText,
   Files,
+  FileText,
   LayoutDashboard,
   Package,
-  Users,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { APP_ROUTES } from "../../../constants/routeConstants";
@@ -29,12 +29,10 @@ import { TakipGridView } from "./components/TakipGridView";
 import { TakipListView } from "./components/TakipListView";
 import { TakipDosyaDetayDialog } from "./components/TakipDosyaDetayDialog";
 import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
-import { DosyaInspectorView } from "../../dosyalar/components/inspector/DosyaInspectorView";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TeminDosyasi } from "../../dosyalar/dosyalar.hooks";
 import { useDosyalarHooks } from "../../dosyalar/dosyalar.hooks";
-import { groupUniqueCommissioners } from "../../../utils/commissionGrouping";
-import { dialogs } from "../../../components/ui/AlertDialogProvider";
+import { dialogs } from "../../../components/ui/alertDialogContext";
 import { logActivity } from "../../../utils/logger";
 import { AITextGeneratorModal } from "../../../components/ui/AITextGeneratorModal";
 import { EkapIknModal } from "../../dosyalar/components/EkapIknModal";
@@ -96,7 +94,9 @@ export function TakipScreen(): React.JSX.Element {
 
   // Yapay Zeka Danışmanı Modalı
   const [showAIModal, setShowAIModal] = useState(false);
-  const [selectedFileForAI, setSelectedFileForAI] = useState<Partial<TeminDosyasi> | null>(null);
+  const [selectedFileForAI, setSelectedFileForAI] = useState<
+    Partial<TeminDosyasi> | null
+  >(null);
 
   const handleOpenAI = (dosya?: Partial<TeminDosyasi>) => {
     setSelectedFileForAI(
@@ -104,13 +104,15 @@ export function TakipScreen(): React.JSX.Element {
         konu: "Genel Mevzuat Danışmanlığı",
         yaklasik_maliyet: 0,
         temin_no: "Belirtilmemiş",
-      }
+      },
     );
     setShowAIModal(true);
   };
 
   // Yaklaşık Maliyet Ayarları Modalı
-  const [selectedDosyaForMaliyet, setSelectedDosyaForMaliyet] = useState<any | null>(null);
+  const [selectedDosyaForMaliyet, setSelectedDosyaForMaliyet] = useState<
+    any | null
+  >(null);
 
   const handleOpenMaliyetAyarlari = (dosya: any) => {
     setSelectedDosyaForMaliyet({ ...dosya });
@@ -120,7 +122,8 @@ export function TakipScreen(): React.JSX.Element {
     if (!selectedDosyaForMaliyet) return;
     let finalMaliyet = Number(selectedDosyaForMaliyet.yaklasik_maliyet) || 0;
     const kdvRate = Number(selectedDosyaForMaliyet.kdv) || 0;
-    const isKdvDahil = Number(selectedDosyaForMaliyet.yaklasik_maliyet_kdv_dahil_mi) === 1;
+    const isKdvDahil =
+      Number(selectedDosyaForMaliyet.yaklasik_maliyet_kdv_dahil_mi) === 1;
 
     if (isKdvDahil && kdvRate > 0) {
       finalMaliyet = Number((finalMaliyet / (1 + kdvRate / 100)).toFixed(2));
@@ -130,7 +133,8 @@ export function TakipScreen(): React.JSX.Element {
       id: selectedDosyaForMaliyet.id,
       yaklasik_maliyet: finalMaliyet,
       kdv: selectedDosyaForMaliyet.kdv,
-      yaklasik_maliyet_hesaplamasi: selectedDosyaForMaliyet.yaklasik_maliyet_hesaplamasi,
+      yaklasik_maliyet_hesaplamasi:
+        selectedDosyaForMaliyet.yaklasik_maliyet_hesaplamasi,
       yaklasik_maliyet_kdv_dahil_mi: 0,
     });
     queryClient.invalidateQueries({ queryKey: ["temin_dosyalari"] });
@@ -158,7 +162,7 @@ export function TakipScreen(): React.JSX.Element {
     await logActivity(
       "EKAP İptal / Kilit",
       `Dosya EKAP üzerinden kilitlendi (İKN: ${ekapInputVal})`,
-      "info"
+      "info",
     );
     queryClient.invalidateQueries({ queryKey: ["temin_dosyalari"] });
     setEkapModalOpen(false);
@@ -187,7 +191,9 @@ export function TakipScreen(): React.JSX.Element {
   // Yeni Pencerede Aç
   const handleOpenInNewWindowCustom = (dosya: TeminDosyasi) => {
     if (!dosya) return;
-    const wpParam = activeFilePath ? `&wp=${encodeURIComponent(activeFilePath)}` : "";
+    const wpParam = activeFilePath
+      ? `&wp=${encodeURIComponent(activeFilePath)}`
+      : "";
     window.electron?.ipcRenderer.send("window:open-secondary", {
       path: "/dosyalar",
       search: `?id=${dosya.id}&mode=window${wpParam}`,
@@ -211,7 +217,9 @@ export function TakipScreen(): React.JSX.Element {
         queryClient.invalidateQueries({ queryKey: ["temin_dosyalari"] });
       } catch (error: any) {
         let errorMsg = error?.message || "Bilinmeyen bir hata oluştu.";
-        if (errorMsg.includes("FOREIGN KEY") || errorMsg.includes("CONSTRAINT")) {
+        if (
+          errorMsg.includes("FOREIGN KEY") || errorMsg.includes("CONSTRAINT")
+        ) {
           errorMsg =
             "Bu dosyayı silemezsiniz çünkü bu dosyaya bağlı alt kayıtlar (fatura, komisyon üyeleri, yüklenen evraklar vb.) mevcut. Dosyayı kalıcı olarak silebilmek için önce o kayıtları silmeniz gerekmektedir.\n\nTeknik Hata: " +
             errorMsg;
@@ -281,7 +289,13 @@ export function TakipScreen(): React.JSX.Element {
         {
           mode?: TakipViewMode;
           dosyaId?: number;
-          tab?: "ozet" | "kunye" | "kalemler" | "komisyon" | "mevzuat" | "evraklar";
+          tab?:
+            | "ozet"
+            | "kunye"
+            | "kalemler"
+            | "komisyon"
+            | "mevzuat"
+            | "evraklar";
         }
       >;
       if (custom.detail?.dosyaId) {
@@ -291,9 +305,17 @@ export function TakipScreen(): React.JSX.Element {
         setViewMode(custom.detail.mode);
       }
       if (custom.detail?.tab) {
-        setActiveTab(custom.detail.tab);
+        const incoming = custom.detail.tab;
+        if (incoming === "mevzuat") {
+          setActiveTab("ozet");
+          setShowMevzuatGuide(true);
+        } else if (incoming === "kunye" || incoming === "komisyon") {
+          setActiveTab("ozet");
+        } else {
+          setActiveTab(incoming);
+        }
       } else if (custom.detail?.mode === "detay") {
-        setActiveTab("kunye");
+        setActiveTab("ozet");
       }
     };
     window.addEventListener("takip:view-mode-changed", handleViewModeChanged);
@@ -382,24 +404,15 @@ export function TakipScreen(): React.JSX.Element {
 
   // Tabbed Görünüm (Dosya Detayı alt sekmeleri)
   const [activeTab, setActiveTab] = useState<
-    "ozet" | "kunye" | "kalemler" | "komisyon" | "mevzuat" | "evraklar"
+    "ozet" | "kalemler" | "evraklar"
   >("ozet");
-
-  const uniqueCommissionCount = React.useMemo(() => {
-    return groupUniqueCommissioners(komisyonlar).uniqueCount;
-  }, [komisyonlar]);
+  const [showMevzuatGuide, setShowMevzuatGuide] = useState(false);
 
   const tabs = [
     {
       id: "ozet",
-      label: "Genel Bakış & Tarihler",
+      label: "Genel Bakış & Künye",
       icon: LayoutDashboard,
-      badge: null,
-    },
-    {
-      id: "kunye",
-      label: "Dosya Detayı & Parametreler",
-      icon: FileText,
       badge: null,
     },
     {
@@ -413,18 +426,6 @@ export function TakipScreen(): React.JSX.Element {
       label: "Malzeme & Firmalar",
       icon: Package,
       badge: kalemler.length > 0 ? kalemler.length : null,
-    },
-    {
-      id: "komisyon",
-      label: "Yetkili & Komisyon Detayları",
-      icon: Users,
-      badge: uniqueCommissionCount > 0 ? uniqueCommissionCount : null,
-    },
-    {
-      id: "mevzuat",
-      label: "İş Akışı & Yönerge",
-      icon: BookOpen,
-      badge: null,
     },
   ];
 
@@ -444,7 +445,7 @@ export function TakipScreen(): React.JSX.Element {
           activeView={viewMode}
           setActiveView={setViewMode}
           onOpenAI={() => handleOpenAI()}
-          onGoToDetayTab={() => setActiveTab("kunye")}
+          onGoToDetayTab={() => setActiveTab("ozet")}
           onOpenWizard={() => {
             navigate({
               to: APP_ROUTES.YENI_DOSYA,
@@ -655,6 +656,13 @@ export function TakipScreen(): React.JSX.Element {
                           stageRoutes={STAGE_ROUTES}
                           stageShortLabels={STAGE_SHORT_LABELS}
                         />
+
+                        <TakipDosyaDetayBilgileri
+                          activeDosya={activeDosya}
+                          komisyonlar={komisyonlar}
+                          onEditClick={handleEditDosya}
+                          mode="ozet"
+                        />
                       </div>
 
                       <div className="lg:col-span-4 space-y-6">
@@ -689,18 +697,56 @@ export function TakipScreen(): React.JSX.Element {
                         />
                       </div>
                     </div>
-                  </div>
-                )}
 
-                {/* SEKME 2: DOSYA KÜNYESİ & DETAY PARAMETRELERİ (BİRLEŞİK KÜNYE GÖRÜNÜMÜ) */}
-                {activeTab === "kunye" && (
-                  <div className="space-y-6">
-                    <TakipDosyaDetayBilgileri
-                      activeDosya={activeDosya}
-                      komisyonlar={komisyonlar}
-                      onEditClick={handleEditDosya}
-                      mode="kunye"
-                    />
+                    {/* AÇILIR-KAPANIR MEVZUAT YÖNERGESİ & AŞAMA REHBERİ */}
+                    <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setShowMevzuatGuide((prev) => !prev)}
+                        className="w-full flex items-center justify-between gap-3 px-6 py-4 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <BookOpen className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                                İş Akışı & Mevzuat Yönergesi
+                              </span>
+                              <span className="text-[10px] px-2 py-0.5 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40 rounded-full font-bold uppercase tracking-wider">
+                                Tebliğ 40666 · RG 32245
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              4734 Md. 22 doğrudan temin aşamaları, resmî tebliğ
+                              bağlantısı ve süreç açıklamaları
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          <span>
+                            {showMevzuatGuide ? "Gizle" : "Rehberi Göster"}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${
+                              showMevzuatGuide ? "rotate-180" : ""
+                            }`}
+                          />
+                        </div>
+                      </button>
+
+                      {showMevzuatGuide && (
+                        <div className="px-6 pb-6 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-6 animate-in fade-in duration-200">
+                          <TakipIsAkisiYonergesi />
+                          <TakipAsamaAciklamalari
+                            stages={stages}
+                            currentAsamaSira={currentAsamaSira}
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -717,30 +763,6 @@ export function TakipScreen(): React.JSX.Element {
                     <TakipKalemlerVeFirmalarGrid
                       kalemler={kalemler}
                       firmalar={firmalar}
-                    />
-                  </div>
-                )}
-
-                {/* SEKME 4: YETKİLİ & KOMİSYON DETAYLARI */}
-                {activeTab === "komisyon" && (
-                  <div className="space-y-6">
-                    <TakipDosyaDetayBilgileri
-                      activeDosya={activeDosya}
-                      komisyonlar={komisyonlar}
-                      onEditClick={handleEditDosya}
-                      mode="komisyon"
-                    />
-                  </div>
-                )}
-
-                {/* SEKME 4: İŞ AKIŞI & MEVZUAT YÖNERGESİ */}
-                {activeTab === "mevzuat" && (
-                  <div className="space-y-6">
-                    <TakipIsAkisiYonergesi />
-
-                    <TakipAsamaAciklamalari
-                      stages={stages}
-                      currentAsamaSira={currentAsamaSira}
                     />
                   </div>
                 )}
@@ -815,7 +837,7 @@ export function TakipScreen(): React.JSX.Element {
           handleCloseDetailModal();
           setActiveDosyaId(d.id);
           setViewMode("detay");
-          setActiveTab("kunye");
+          setActiveTab("ozet");
         }}
         handleOpenInNewWindow={handleOpenInNewWindowCustom}
         handleOpenMaliyetAyarlari={handleOpenMaliyetAyarlari}
@@ -834,28 +856,31 @@ export function TakipScreen(): React.JSX.Element {
           fieldName="Mevzuat Analizi"
           title="Yapay Zeka Asistanı"
           initialPrompt=""
-          systemInstruction={
-            selectedFileForAI.konu === 'Genel Mevzuat Danışmanlığı'
-              ? 'Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcıya genel mevzuat veya idari işleyiş hakkında rehberlik edeceksin.\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum veya kişi isimlerini maskele.'
-              : `Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcı sana sistemdeki bir dosyası hakkında danışacak.\n\nŞu anki Aktif Dosya Bilgileri:\n- Dosya No: [DOSYA_NO]\n- Konu: [DOSYA_KONU]\n- Maliyet: [DOSYA_MALIYET]\n- İhale Şekli (Madde): [DOSYA_IHALE_SEKLI]\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum, şahıs isimleri veya adresleri [Kurum Adı], [İlgili Kişi] şeklinde maskele. Eğer dosyayla ilgili analiz veya rehberlik yaparken dosya numarası, konu, maliyet veya ihale şeklinden bahsedeceksen kesinlikle [DOSYA_NO], [DOSYA_KONU], [DOSYA_MALIYET], [DOSYA_IHALE_SEKLI] şeklinde olan bu yer tutucuları aynen koru, gerçek veriyi asla kullanma.`
-          }
+          systemInstruction={selectedFileForAI.konu ===
+              "Genel Mevzuat Danışmanlığı"
+            ? "Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcıya genel mevzuat veya idari işleyiş hakkında rehberlik edeceksin.\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum veya kişi isimlerini maskele."
+            : `Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcı sana sistemdeki bir dosyası hakkında danışacak.\n\nŞu anki Aktif Dosya Bilgileri:\n- Dosya No: [DOSYA_NO]\n- Konu: [DOSYA_KONU]\n- Maliyet: [DOSYA_MALIYET]\n- İhale Şekli (Madde): [DOSYA_IHALE_SEKLI]\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum, şahıs isimleri veya adresleri [Kurum Adı], [İlgili Kişi] şeklinde maskele. Eğer dosyayla ilgili analiz veya rehberlik yaparken dosya numarası, konu, maliyet veya ihale şeklinden bahsedeceksen kesinlikle [DOSYA_NO], [DOSYA_KONU], [DOSYA_MALIYET], [DOSYA_IHALE_SEKLI] şeklinde olan bu yer tutucuları aynen koru, gerçek veriyi asla kullanma.`}
           placeholderMappings={{
-            '[DOSYA_NO]': selectedFileForAI.temin_no || 'Belirtilmemiş',
-            '[DOSYA_KONU]': selectedFileForAI.konu || 'Belirtilmemiş',
-            '[DOSYA_MALIYET]':
-              (selectedFileForAI.yaklasik_maliyet || 0).toLocaleString('tr-TR') + ' TL',
-            '[DOSYA_IHALE_SEKLI]': selectedFileForAI.ihale_sekli || 'Belirtilmemiş',
-            '[KURUM_ADI]': activeMeta?.institution || 'Belirtilmemiş',
-            '[BIRIM_ADI]': (selectedFileForAI as any).birim_adi || 'Belirtilmemiş'
+            "[DOSYA_NO]": selectedFileForAI.temin_no || "Belirtilmemiş",
+            "[DOSYA_KONU]": selectedFileForAI.konu || "Belirtilmemiş",
+            "[DOSYA_MALIYET]":
+              (selectedFileForAI.yaklasik_maliyet || 0).toLocaleString(
+                "tr-TR",
+              ) + " TL",
+            "[DOSYA_IHALE_SEKLI]": selectedFileForAI.ihale_sekli ||
+              "Belirtilmemiş",
+            "[KURUM_ADI]": activeMeta?.institution || "Belirtilmemiş",
+            "[BIRIM_ADI]": (selectedFileForAI as any).birim_adi ||
+              "Belirtilmemiş",
           }}
           onClose={() => {
-            setShowAIModal(false)
-            setSelectedFileForAI(null)
+            setShowAIModal(false);
+            setSelectedFileForAI(null);
           }}
           onApply={(text) => {
-            console.log('AI tavsiyesi:', text)
-            setShowAIModal(false)
-            setSelectedFileForAI(null)
+            console.log("AI tavsiyesi:", text);
+            setShowAIModal(false);
+            setSelectedFileForAI(null);
           }}
         />
       )}

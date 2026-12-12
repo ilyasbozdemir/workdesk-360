@@ -66,11 +66,11 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
 
   describe('stages.ts stage resolution & filtering', () => {
     it('aşama ID veya anahtarlarına göre doğru aşamayı çözümler', () => {
-      expect(getStageById(1)?.shortName).toBe('1. Hazırlık')
-      expect(getStageById(2)?.shortName).toBe('2. Araştırma')
-      expect(getStageById(3)?.shortName).toBe('3. Sipariş')
-      expect(getStageById(4)?.shortName).toBe('4. Kabul & Ödeme')
-      expect(getStageById(5)?.shortName).toBe('5. Kapaklar')
+      expect(getStageById(1)?.shortName).toBe('1. İhtiyaç Listesi & Maliyet & Onay')
+      expect(getStageById(2)?.shortName).toBe('2. Piyasa Fiyat Araştırması')
+      expect(getStageById(3)?.shortName).toBe('3. Yüklenici & Sipariş İşlemleri')
+      expect(getStageById(4)?.shortName).toBe('4. Muayene & Kabul & Ödeme')
+      expect(getStageById(5)?.shortName).toBe('5. Klasör & Kapaklar')
       expect(getStageById('ihtiyac-raporu')?.shortName).toBe('İhtiyaç Raporu')
       expect(getStageById(0)?.shortName).toBe('İhtiyaç Raporu')
     })
@@ -141,8 +141,7 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
         />
       )
 
-      expect(screen.getByText('1. Hazırlık')).toBeTruthy()
-      expect(screen.getByText('Kılavuzlu Mod')).toBeTruthy()
+      expect(screen.getByText('1. İhtiyaç Listesi & Maliyet & Onay')).toBeTruthy()
       const nextBtn = screen.getByText('Sıradaki Belge')
       expect(nextBtn).toBeTruthy()
 
@@ -150,7 +149,7 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
       expect(onSelect).toHaveBeenCalledWith('harcama_talimati')
     })
 
-    it('serbest modda (disableDocumentGuidance=true) Serbest Mod rozeti gösterir ve yönlendirmeyi dayatmaz', () => {
+    it('serbest modda (disableDocumentGuidance=true) Sıradaki Belge yönlendirmesini dayatmaz', () => {
       render(
         <DocumentPreviewHeader
           {...defaultHeaderProps}
@@ -160,14 +159,13 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
         />
       )
 
-      expect(screen.getByText('1. Hazırlık')).toBeTruthy()
-      expect(screen.getByText('Serbest Mod')).toBeTruthy()
+      expect(screen.getByText('1. İhtiyaç Listesi & Maliyet & Onay')).toBeTruthy()
       expect(screen.queryByText('Sıradaki Belge')).toBeNull()
     })
   })
 
   describe('DocumentPreviewSidebar stage tabs & document listing', () => {
-    it('aşama sekmelerini (1. Hazırlık, 2. Araştırma...) ve belge listesini render eder', () => {
+    it('aşama sekmelerini (1. İhtiyaç Listesi & Maliyet & Onay, 2. Piyasa Fiyat Araştırması...) ve belge listesini render eder', () => {
       const onSelect = vi.fn()
       render(
         <DocumentPreviewSidebar
@@ -192,16 +190,16 @@ describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => 
       )
 
       // Aşama butonları
-      expect(screen.getAllByText('1. Hazırlık').length).toBeGreaterThanOrEqual(1)
-      expect(screen.getAllByText('2. Araştırma').length).toBeGreaterThanOrEqual(1)
-      expect(screen.getAllByText('3. Sipariş').length).toBeGreaterThanOrEqual(1)
+      expect(screen.getAllByText('1. İhtiyaç Listesi & Maliyet & Onay').length).toBeGreaterThanOrEqual(1)
+      expect(screen.getAllByText('2. Piyasa Fiyat Araştırması').length).toBeGreaterThanOrEqual(1)
+      expect(screen.getAllByText('3. Yüklenici & Sipariş İşlemleri').length).toBeGreaterThanOrEqual(1)
 
       // 1. Aşamaya ait belgeler listelenmeli
       expect(screen.getByText('İhtiyaç Listesi')).toBeTruthy()
       expect(screen.getByText('Harcama Talimatı')).toBeTruthy()
 
       // Farklı aşamaya tıklanınca o aşamadaki belgeleri listelemeli
-      fireEvent.click(screen.getAllByText('2. Araştırma')[0])
+      fireEvent.click(screen.getAllByText('2. Piyasa Fiyat Araştırması')[0])
       expect(screen.getByText('Piyasa Fiyat Araştırma Tutanağı')).toBeTruthy()
       expect(screen.getByText('Yaklaşık Maliyet Cetveli')).toBeTruthy()
     })

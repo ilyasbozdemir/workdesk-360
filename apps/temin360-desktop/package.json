@@ -1,6 +1,6 @@
 {
   "name": "temin360-desktop",
-  "version": "1.0.0-rc.38",
+  "version": "1.0.0-rc.89",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -62,7 +62,6 @@
     "@tanstack/react-query": "^5.100.14",
     "@tanstack/react-router": "^1.170.8",
     "@tanstack/react-table": "^8.21.3",
-    "@temin360/contracts": "workspace:*",
     "@temin360/direct-procurement-core": "workspace:*",
     "@temin360/document-templates": "workspace:*",
     "@tiptap/extension-table": "^3.26.0",
@@ -75,6 +74,7 @@
     "@tiptap/starter-kit": "^3.26.0",
     "@workdesk-360/workflow-engine": "workspace:*",
     "@worksuite-360/document-engine": "workspace:*",
+    "@worksuite-360/export": "workspace:*",
     "adm-zip": "^0.5.17",
     "better-sqlite3": "^12.10.0",
     "call-bind": "^1.0.9",

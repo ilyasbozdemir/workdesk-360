@@ -5,6 +5,7 @@ import { electronAPI } from '@electron-toolkit/preload'
 const allowedChannels = new Set([
   // DB
   'db:query',
+  'search:query', // Global Search (FTS5) — mevcut useEntitySearch sözleşmesi
   'db:run',
   'db:execute',
   'db:get',
@@ -15,6 +16,7 @@ const allowedChannels = new Set([
   'db:save-settings',
   'db:check-auth-setup',
   'db:setup-auth',
+  'db:set-remember-me',
   'db:get-password-history',
   'system:get-pc-info',
   'db:send-recovery-email',
@@ -22,6 +24,8 @@ const allowedChannels = new Set([
   'db:reset-password',
   'db:export-smtp',
   'db:import-smtp',
+  'email:verify-smtp',
+  'email:send-firm-distribution',
   // Excel / CSV / Import / Export
   'db:export-kalem-excel',
   'db:import-kalem-excel',
@@ -125,6 +129,7 @@ const allowedChannels = new Set([
   'belge:open-excel',
   'open-excel',
   // Network / Sync
+  'network:is-online',
   'network:start-server',
   'network:stop-server',
   'network:connect-client',
@@ -236,9 +241,40 @@ const allowedChannels = new Set([
   'workflow:get-notifications',
   'workflow:mark-notification-read',
   'workflow:mark-all-notifications-read',
+  // Direct Procurement Core Channels (@temin360/direct-procurement-core)
+  'procurement:get-file',
+  'procurement:enter-quote',
+  'procurement:select-winner',
+  'procurement:approve-result',
+  'procurement:record-acceptance',
+  'procurement:approve-acceptance',
+  'procurement:calculate-deductions',
+  'procurement:get-printers',
+  'procurement:print-document',
+  'procurement:get-file-list-item',
+  'procurement:get-file-detail-view',
+  'procurement:check-compliance',
+  'procurement:generate-ekap-form',
+  'procurement:firms:list-pool',
+  'procurement:firms:list-dossier',
+  'procurement:firms:invite',
+  'procurement:firms:create-and-invite',
+  'procurement:firms:update',
+  'procurement:firms:remove',
+  // Unified Export Platform & Calendar (.ics)
+  'export:save-file',
+  'calendar:list-dossiers',
+  'calendar:build-ics-preview',
+  'calendar:export-ics',
   // Native Electron Dialog Sync Channels (Issue #20400 Focus Lock Fix)
   'dialog:alert-sync',
-  'dialog:confirm-sync'
+  'dialog:confirm-sync',
+  // Fatura (5018 / BKMYBS) Channels
+  'fatura:list',
+  'fatura:check-duplicate',
+  'fatura:create',
+  'fatura:cancel',
+  'fatura:scan-duplicates'
 ])
 
 // Native Dialogs synchronous bridge for standard alert() and confirm() APIs

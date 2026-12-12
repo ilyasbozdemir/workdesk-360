@@ -589,6 +589,7 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     const documentData = {
       dosyaKonusu: 'Ortak Model Test Konusu',
       isinAciklamasi: 'Önizleme ve PDF veri paritesi açıklaması',
+      showIsinAciklamasi: true,
       tarih: '20.10.2026',
       sunulacakMakamAdi: 'Destek Hizmetleri Makamı'
     }
