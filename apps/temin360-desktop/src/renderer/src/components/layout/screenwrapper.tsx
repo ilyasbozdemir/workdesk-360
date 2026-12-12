@@ -57,6 +57,7 @@ import { useWorkspaceLifecycle } from "./hooks/useWorkspaceLifecycle";
 import { DetachedWindowLayout } from "./components/DetachedWindowLayout";
 import { SimpleLayout } from "./simple/SimpleLayout";
 import { TamperAlertBanner } from "../audit/TamperAlertBanner";
+import { GlobalSearchPalette } from "./GlobalSearchPalette";
 
 /**
  * Ana layout wrapper bileşeni.
@@ -217,6 +218,7 @@ export function screenwrapper(): React.ReactNode {
   if (layoutMode === "simple") {
     return (
       <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
+        <GlobalSearchPalette />
         <DisclaimerModal />
         <SayiyiYaziyaCevirModal
           isOpen={isSayiModalOpen}
@@ -257,6 +259,7 @@ export function screenwrapper(): React.ReactNode {
   // --- Varsayılan layout (Header + TabsBar + Workspace + Footer) ---
   return (
     <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
+      <GlobalSearchPalette />
       <DisclaimerModal />
       <SayiyiYaziyaCevirModal
         isOpen={isSayiModalOpen}

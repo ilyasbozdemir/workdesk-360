@@ -4,10 +4,22 @@ import type {
   SearchResponseDto,
   SearchResultItemDto
 } from '../../../shared/types/search'
-import { matchesTurkishSearch } from './turkishSearchNormalizer'
+import { matchesTurkishSearch, normalizeTurkishSearchText } from './turkishSearchNormalizer'
 
 export class SearchRepository {
   constructor(private readonly db: Database.Database) {}
+
+  /** fts_dosya tablosunun (schema v51 migration) varlığını kontrol eder. */
+  private hasDosyaFts(): boolean {
+    try {
+      const row = this.db
+        .prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='fts_dosya'")
+        .get() as { ok: number } | undefined
+      return !!row?.ok
+    } catch {
+      return false
+    }
+  }
 
   search(request: SearchRequestDto): SearchResponseDto {
     const query = String(request.query ?? '').trim()
@@ -112,28 +124,95 @@ export class SearchRepository {
       }
 
       case 'dosya': {
+        // FTS5 external-content indeksi (schema v51) kullanılır.
+        // arama_norm kolonu trigger'larda Türkçe normalizasyonla üretilir;
+        // FTS5 bu kolon üzerinde MATCH yapar. is_deleted filtresi FTS5 tarafından
+        // kendiliğinden uygulanmaz; ana tabloyla JOIN yapılarak uygulanır.
+        // FTS5 yoksa (eski DB / migration çalışmamışsa) mevcut JS yöntemine düşülür.
+        const ftsAvailable = this.hasDosyaFts()
+        const normalized = normalizeTurkishSearchText(query)
+        // FTS5 sorgu sözdiziminden özel karakterleri arındır, her token'a prefix (*) ekle.
+        const ftsQuery = normalized
+          .split(' ')
+          .filter(Boolean)
+          .map((t) => `${t.replace(/["()*:^\-]/g, '')}*`)
+          .join(' ')
+
+        if (ftsAvailable && ftsQuery) {
+          const whereActive = activeOnly
+            ? 'AND d.id IN (SELECT id FROM DATA_TeminDosyasi WHERE COALESCE(is_deleted, 0) = 0)'
+            : ''
+          const rows = this.db
+            .prepare(
+              `SELECT d.id, d.temin_no, d.konu, d.birim, d.tur,
+                      bm25(fts_dosya) AS score
+               FROM fts_dosya
+               JOIN DATA_TeminDosyasi d ON d.id = fts_dosya.rowid
+               WHERE fts_dosya.arama_norm MATCH ?
+               ${whereActive}
+               ORDER BY score ASC
+               LIMIT ? OFFSET ?`
+            )
+            .all(ftsQuery, limit, offset) as Array<{
+            id: number
+            temin_no: string | null
+            konu: string
+            birim: string | null
+            tur: string | null
+            score: number
+          }>
+
+          // FTS5 matched kayıt sayısı (toplam) için ayrı sorgu
+          const totalRow = this.db
+            .prepare(
+              `SELECT COUNT(*) AS c
+               FROM fts_dosya
+               JOIN DATA_TeminDosyasi d ON d.id = fts_dosya.rowid
+               WHERE fts_dosya.arama_norm MATCH ?
+               ${whereActive}`
+            )
+            .get(ftsQuery) as { c: number }
+
+          matched = rows.map((r) => ({
+            id: r.id,
+            entity: 'dosya' as const,
+            title: r.konu,
+            subtitle: r.birim || r.tur || null,
+            code: r.temin_no || null
+          }))
+
+          return {
+            success: true,
+            entity: request.entity,
+            query,
+            total: totalRow.c,
+            items: matched
+          }
+        }
+
+        // Fallback: FTS5 yoksa veya boş normalize sorguysa mevcut yöntem
         const where = activeOnly ? 'WHERE COALESCE(is_deleted, 0) = 0' : ''
         const rows = this.db
           .prepare(
-            `SELECT id, temin_no, konu, birim_adi, tur
+            `SELECT id, temin_no, konu, birim, tur
              FROM DATA_TeminDosyasi ${where}`
           )
           .all() as Array<{
           id: number
           temin_no: string | null
           konu: string
-          birim_adi: string | null
+          birim: string | null
           tur: string | null
         }>
 
         matched = rows
-          .filter((r) => matchesTurkishSearch([r.temin_no, r.konu, r.birim_adi, r.tur], query))
+          .filter((r) => matchesTurkishSearch([r.temin_no, r.konu, r.birim, r.tur], query))
           .sort((a, b) => a.konu.localeCompare(b.konu, 'tr-TR'))
           .map((r) => ({
             id: r.id,
             entity: 'dosya',
             title: r.konu,
-            subtitle: r.birim_adi || r.tur || null,
+            subtitle: r.birim || r.tur || null,
             code: r.temin_no || null
           }))
         break

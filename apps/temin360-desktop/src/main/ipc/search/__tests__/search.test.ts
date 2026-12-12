@@ -97,7 +97,7 @@ describe('Türkçe Büyük/Küçük Harf Duyarsız Arama (#105)', () => {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         temin_no TEXT,
         konu TEXT NOT NULL,
-        birim_adi TEXT,
+        birim TEXT,
         tur TEXT,
         is_deleted INTEGER DEFAULT 0
       );

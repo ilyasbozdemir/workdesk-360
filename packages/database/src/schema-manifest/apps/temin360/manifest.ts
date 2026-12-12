@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.89",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 50,
+  schema_max: 51,
   release_date: "2026-11-24",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -150,6 +150,22 @@ export const temin360Manifest = {
       description: "Tedarikçi faturalarını tekilleştirilmiş (seri-yıl-sıra ve VKN bazlı unique partial index) yapıda saklamak için faturalar tablosu eklendi.",
       tables_added: ["faturalar"],
       raw_sql: ["CREATE TABLE IF NOT EXISTS faturalar (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  temin_dosya_id INTEGER DEFAULT NULL,\n  firma_id INTEGER DEFAULT NULL,\n  tedarikci_vkn TEXT NOT NULL,\n  tedarikci_unvan TEXT DEFAULT NULL,\n  fatura_turu TEXT NOT NULL DEFAULT 'E_FATURA',\n  seri_kodu TEXT DEFAULT NULL,\n  fatura_yili INTEGER NOT NULL,\n  sira_no TEXT DEFAULT NULL,\n  fatura_no_orijinal TEXT NOT NULL,\n  fatura_no_normalize TEXT NOT NULL,\n  fatura_tarihi TEXT NOT NULL,\n  ara_toplam TEXT NOT NULL DEFAULT '0.00',\n  kdv_toplam TEXT NOT NULL DEFAULT '0.00',\n  genel_toplam TEXT NOT NULL DEFAULT '0.00',\n  aciklama TEXT DEFAULT NULL,\n  durum TEXT NOT NULL DEFAULT 'AKTIF',\n  iptal_nedeni TEXT DEFAULT NULL,\n  iptal_tarihi TEXT DEFAULT NULL,\n  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,\n  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,\n  FOREIGN KEY(temin_dosya_id) REFERENCES DATA_TeminDosyasi(id) ON DELETE SET NULL,\n  FOREIGN KEY(firma_id) REFERENCES TANIM_Firma(id) ON DELETE SET NULL\n);\n", "CREATE UNIQUE INDEX IF NOT EXISTS idx_faturalar_active_unique ON faturalar(tedarikci_vkn, fatura_yili, fatura_no_normalize) WHERE durum = 'AKTIF';", "CREATE INDEX IF NOT EXISTS idx_faturalar_similar_lookup ON faturalar(tedarikci_vkn, fatura_tarihi, genel_toplam) WHERE durum = 'AKTIF';"]
+    },
+    {
+      schema: 51,
+      type: "create",
+      description: "Global Search için DATA_TeminDosyasi FTS5 indeksi (fts_dosya, kendi içeriğini tutar) ve INSERT/UPDATE/DELETE trigger'ları eklendi. Türkçe arama arama_norm kolonuyla (replace zinciri) desteklenir. Trigger'lar ana tablo transaction'ında çalışır; rebuild yalnızca ilk kurulum/recovery için INSERT...SELECT ile yapılır.",
+      raw_sql: [
+        "DROP TRIGGER IF EXISTS fts_dosya_au;",
+        "DROP TRIGGER IF EXISTS fts_dosya_ad;",
+        "DROP TRIGGER IF EXISTS fts_dosya_ai;",
+        "DROP TABLE IF EXISTS fts_dosya;",
+        "CREATE VIRTUAL TABLE IF NOT EXISTS fts_dosya USING fts5(temin_no, konu, birim, tur, arama_norm);",
+        "CREATE TRIGGER IF NOT EXISTS fts_dosya_ai AFTER INSERT ON DATA_TeminDosyasi BEGIN INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) VALUES(new.id, new.temin_no, new.konu, new.birim, new.tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(new.temin_no,'') || ' ' || COALESCE(new.konu,'') || ' ' || COALESCE(new.birim,'') || ' ' || COALESCE(new.tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i')); END;",
+        "CREATE TRIGGER IF NOT EXISTS fts_dosya_ad AFTER DELETE ON DATA_TeminDosyasi BEGIN DELETE FROM fts_dosya WHERE rowid = old.id; END;",
+        "CREATE TRIGGER IF NOT EXISTS fts_dosya_au AFTER UPDATE ON DATA_TeminDosyasi BEGIN DELETE FROM fts_dosya WHERE rowid = old.id; INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) VALUES(new.id, new.temin_no, new.konu, new.birim, new.tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(new.temin_no,'') || ' ' || COALESCE(new.konu,'') || ' ' || COALESCE(new.birim,'') || ' ' || COALESCE(new.tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i')); END;",
+        "INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) SELECT id, temin_no, konu, birim, tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(temin_no,'') || ' ' || COALESCE(konu,'') || ' ' || COALESCE(birim,'') || ' ' || COALESCE(tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i') FROM DATA_TeminDosyasi WHERE id NOT IN (SELECT rowid FROM fts_dosya);"
+      ]
     }
   ]
 };
