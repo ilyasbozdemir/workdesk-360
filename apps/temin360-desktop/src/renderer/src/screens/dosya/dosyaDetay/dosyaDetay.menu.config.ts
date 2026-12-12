@@ -10,7 +10,7 @@ import { teminMeta } from '../../../constants/teminTurleri'
 
 export type AlimTuruKey = 'mal' | 'hizmet' | 'yapim_isi' | 'danismanlik'
 
-export type DosyaDetayTabId = 'ozet' | 'belgeler' | 'malzeme' | 'yazdirma' | 'gecmis'
+export type DosyaDetayTabId = 'ozet' | 'belgeler' | 'malzeme' | 'yazdirma' | 'gecmis' | 'klasik'
 
 export interface DosyaDetayTabDef {
   id: DosyaDetayTabId
@@ -39,7 +39,8 @@ export const DOSYA_DETAY_TABS: readonly DosyaDetayTabDef[] = [
   { id: 'belgeler', label: 'Belgeler & Evrak Akışı', source: 'ortak' },
   { id: 'malzeme', label: 'Malzeme & Firmalar', source: 'takip' },
   { id: 'yazdirma', label: 'Yazdırma & Dağıtım', source: 'denetim' },
-  { id: 'gecmis', label: 'Geçmiş', source: 'denetim' }
+  { id: 'gecmis', label: 'Geçmiş', source: 'denetim' },
+  { id: 'klasik', label: 'Klasik Detay', source: 'takip' }
 ]
 
 const ORTAK_ILK_IKI: readonly AkisAsamaDef[] = [

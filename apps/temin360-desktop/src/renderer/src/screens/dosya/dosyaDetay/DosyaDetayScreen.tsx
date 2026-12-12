@@ -13,6 +13,7 @@ import {
   History,
   Info,
   Layers,
+  LayoutDashboard,
   Package,
   Pencil,
   Printer,
@@ -51,7 +52,8 @@ const TAB_ICONS: Record<DosyaDetayTabId, React.ElementType> = {
   belgeler: FolderOpen,
   malzeme: Package,
   yazdirma: Printer,
-  gecmis: History
+  gecmis: History,
+  klasik: LayoutDashboard
 };
 
 /**
@@ -75,7 +77,6 @@ export default function DosyaDetayScreen({
   const [dosya, setDosya] = useState<DossierRow | null>(null);
   const [snapshots, setSnapshots] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<DosyaDetayTabId>('belgeler');
-  const [showClassic, setShowClassic] = useState(false);
 
   useEffect(() => {
     if (!activeDosyaId) return;
@@ -149,16 +150,7 @@ export default function DosyaDetayScreen({
     navigate({ to: path as any });
   };
 
-  // Klasik detay görünümünü AYNI ekranın içinde açar (ayrı sayfaya gitmez).
-  // TakipScreen zaten `takip:view-mode-changed` olayını dinliyor; modu "detay"
-  // yapıp aktif dosyayı geçirerek klasik sekmeleri/menüleri burada render ederiz.
-  const showClassicView = (): void => {
-    setShowClassic(true);
-  };
-
-  const backToNewView = (): void => {
-    setShowClassic(false);
-  };
+  // Eski ↔ Yeni anahtarı: ilgili sekmeye geçer (ayrı sayfa değil)
 
   if (!activeDosyaId) {
     return (
@@ -203,29 +195,6 @@ export default function DosyaDetayScreen({
     (d) => !hasAnyDocumentSnapshot(snapshots, [d.code]) && d.stageId > 1
   );
   const missingActiveDocs = missingDocs.filter((d) => d.stageId === 1);
-
-  // Klasik görünüm: aynı ekranın içinde, kendi sekmeleri/menüsüyle TakipScreen
-  if (showClassic) {
-    return (
-      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 p-3 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            <span>Satın Alma Masası</span><span>/</span>
-            <span>Doğrudan Temin (4734)</span><span>/</span>
-            <span className="font-bold text-blue-600 dark:text-blue-400">{teminLabel}</span>
-            <span>/</span><span>Klasik Dosya Detayı</span>
-          </div>
-          <button type="button" onClick={backToNewView}
-            className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-600 hover:text-white dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer">
-            ← Yeni birleşik görünüme dön
-          </button>
-        </div>
-        <div className="min-h-[calc(100vh-11rem)] rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5">
-          <DosyaDetayKlasik />
-        </div>
-      </div>
-    );
-  }
 
   const openDoc = (code: string, stageId: number): void => {
     // Doğru mekanizma: GlobalDocumentPreviewStore.openDocument — sekmeyi açar,
@@ -307,9 +276,16 @@ export default function DosyaDetayScreen({
             <div className="flex flex-wrap items-center justify-end gap-2">
               {/* Eski ↔ Yeni anahtarı */}
               <div className="flex h-9 items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
-                <span className="flex h-8 items-center rounded-lg bg-white px-2.5 text-[10px] font-bold text-blue-600 shadow-2xs dark:bg-slate-900 dark:text-blue-400">Yeni</span>
-                <button type="button" onClick={showClassicView} title="Klasik dosya detay görünümünü bu ekranda aç"
-                  className="flex h-8 items-center rounded-lg px-2.5 text-[10px] font-bold text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer">
+                <button type="button" onClick={() => setActiveTab('belgeler')}
+                  className={`flex h-8 items-center rounded-lg px-2.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                    activeTab === 'klasik' ? 'text-slate-500 dark:text-slate-400' : 'bg-white text-blue-600 shadow-2xs dark:bg-slate-900 dark:text-blue-400'
+                  }`}>
+                  Yeni
+                </button>
+                <button type="button" onClick={() => setActiveTab('klasik')} title="Klasik dosya detay sekmesine geç"
+                  className={`flex h-8 items-center rounded-lg px-2.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                    activeTab === 'klasik' ? 'bg-white text-blue-600 shadow-2xs dark:bg-slate-900 dark:text-blue-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}>
                   Eski
                 </button>
               </div>
@@ -646,6 +622,11 @@ export default function DosyaDetayScreen({
               className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer">
               <History className="h-3.5 w-3.5" /> Denetim Masası (Geçmiş) ekranına git <ChevronRight className="h-3.5 w-3.5" />
             </button>
+          )}
+
+          {/* ── KLASİK DETAY: eski Takip detay sekmeleri bu sekmenin içinde ── */}
+          {activeTab === 'klasik' && (
+            <DosyaDetayKlasik />
           )}
         </div>
       </section>
