@@ -21,7 +21,6 @@ import { formatTRY } from '@renderer/utils/formatters';
 import { hasAnyDocumentSnapshot } from '@temin360/direct-procurement-core';
 import { getDosyaDetayMenu, type DosyaDetayTabId } from './dosyaDetay.menu.config';
 import { getBelgeYazdirmaAyari } from './dosyaDetay.print.config';
-import DenetimMasasiScreen from '../../denetim-masasi/DenetimMasasi.screen';
 import { DosyaNotlariWidget } from '../../notlar/components/DosyaNotlariWidget';
 
 interface DossierRow {
@@ -506,10 +505,29 @@ export default function DosyaDetayScreen({
             </button>
           )}
 
-          {/* ── YAZDIRMA & DAĞITIM: mevcut Denetim Masası gömülü (silinmedi) ── */}
+          {/* ── YAZDIRMA & DAĞITIM: ayrı ekranlara yönlendirme (gömme yok) ── */}
           {activeTab === 'yazdirma' && (
-            <div className="min-h-[420px] overflow-hidden rounded-xl border border-slate-100 dark:border-slate-800">
-              <DenetimMasasiScreen />
+            <div className="space-y-3">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Belge bazlı yazdırma ayarları (nüsha, yön, renk) bu dosya için tanımlıdır.
+                Yazdırma ve dağıtım işlemleri ayrı Denetim Masası ekranında yürütülür.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
+                  className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  Yazdırma Merkezi'ni Aç <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
+                  className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  Dağıtım Merkezi'ni Aç <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
 
