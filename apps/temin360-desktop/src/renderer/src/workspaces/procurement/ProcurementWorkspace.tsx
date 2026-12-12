@@ -292,15 +292,8 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
       </div>
 
       {showDosyaDetay && (
-        <div
-          className="fixed inset-0 z-[300] overflow-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setShowDosyaDetay(false)
-          }}
-        >
-          <div className="mx-auto max-w-[1600px] rounded-2xl bg-slate-50 shadow-2xl dark:bg-slate-950">
-            <DosyaDetayScreen onClose={() => setShowDosyaDetay(false)} />
-          </div>
+        <div className="fixed inset-0 z-[300] overflow-auto bg-slate-50 dark:bg-slate-950">
+          <DosyaDetayScreen onClose={() => setShowDosyaDetay(false)} />
         </div>
       )}
 
