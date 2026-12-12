@@ -18,6 +18,7 @@ import { useTabStore } from '../../../store/tabStore';
 import { APP_ROUTES } from '../../../constants/routeConstants';
 import { formatTRY } from '@renderer/utils/formatters';
 import { hasAnyDocumentSnapshot } from '@temin360/direct-procurement-core';
+import DenetimMasasiScreen from '../../denetim-masasi/DenetimMasasi.screen';
 import {
   getDosyaDetayMenu,
   type DosyaDetayTabId
@@ -336,13 +337,20 @@ export default function DosyaDetayScreen({
             </button>
           )}
 
-          {(activeTab === 'yazdirma' || activeTab === 'gecmis') && (
+          {activeTab === 'yazdirma' && (
+            <div className="min-h-[420px] overflow-hidden rounded-xl border border-slate-100 dark:border-slate-800">
+              {/* Eski ekran SİLİNMEDEN buraya kopyalandı (non-destructive merge). */}
+              <DenetimMasasiScreen />
+            </div>
+          )}
+
+          {activeTab === 'gecmis' && (
             <button
               type="button"
               onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
               className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              Denetim Masası ({activeTab === 'yazdirma' ? 'Yazdırma & Dağıtım' : 'Geçmiş'}) ekranına git
+              Denetim Masası (Geçmiş) ekranına git
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           )}
