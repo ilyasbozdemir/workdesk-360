@@ -269,6 +269,29 @@ export default function DosyaDetayScreen({
 
         <div className="p-4 sm:p-5">
           {activeTab === 'belgeler' && (
+            <>
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-700/70 dark:text-emerald-300/70">Hazır</span>
+                <b className="text-lg text-emerald-700 dark:text-emerald-300">
+                  {documents.filter((d) => hasAnyDocumentSnapshot(snapshots, [d.code])).length}
+                </b>
+              </div>
+              <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-amber-700/70 dark:text-amber-300/70">Eksik</span>
+                <b className="text-lg text-amber-700 dark:text-amber-300">
+                  {documents.filter((d) => !hasAnyDocumentSnapshot(snapshots, [d.code])).length}
+                </b>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Belge</span>
+                <b className="text-lg text-slate-700 dark:text-slate-200">{documents.length}</b>
+              </div>
+              <div className="rounded-xl border border-blue-200/70 bg-blue-50/60 p-3 dark:border-blue-900/50 dark:bg-blue-950/20">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-blue-700/70 dark:text-blue-300/70">Aşama</span>
+                <b className="text-lg text-blue-700 dark:text-blue-300">{menu.stages.length}</b>
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
@@ -311,6 +334,7 @@ export default function DosyaDetayScreen({
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {activeTab === 'ozet' && (
