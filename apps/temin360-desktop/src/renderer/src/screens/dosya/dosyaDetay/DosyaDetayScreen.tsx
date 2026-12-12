@@ -11,20 +11,18 @@ import {
   Package,
   Printer,
   ShieldCheck,
-  X
+  X,
+  Zap
 } from 'lucide-react';
 import { useWorkspaceStore } from '../../../store/workspaceStore';
 import { useTabStore } from '../../../store/tabStore';
 import { APP_ROUTES } from '../../../constants/routeConstants';
 import { formatTRY } from '@renderer/utils/formatters';
 import { hasAnyDocumentSnapshot } from '@temin360/direct-procurement-core';
+import { getDosyaDetayMenu, type DosyaDetayTabId } from './dosyaDetay.menu.config';
+import { getBelgeYazdirmaAyari } from './dosyaDetay.print.config';
 import DenetimMasasiScreen from '../../denetim-masasi/DenetimMasasi.screen';
 import { DosyaNotlariWidget } from '../../notlar/components/DosyaNotlariWidget';
-import {
-  getDosyaDetayMenu,
-  type DosyaDetayTabId
-} from './dosyaDetay.menu.config';
-import { getBelgeYazdirmaAyari } from './dosyaDetay.print.config';
 
 interface DossierRow {
   tur?: string;
@@ -43,6 +41,11 @@ const TAB_ICONS: Record<DosyaDetayTabId, React.ElementType> = {
   gecmis: History
 };
 
+/**
+ * Dosya Detayı & Denetim Merkezi — birleşik ekran (ikinci ekran).
+ * Klasik takip ekranı (takip.screen.tsx) SİLİNMEZ; bu ekran onun yanında çalışır
+ * ve "Eski" anahtarıyla klasik görünüme dönülebilir.
+ */
 export default function DosyaDetayScreen({
   onClose
 }: {
@@ -65,7 +68,7 @@ export default function DosyaDetayScreen({
     Promise.all([
       window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT tur, temin_no, butce_yili, yaklasik_maliyet, birim_id, birim_adi FROM DATA_TeminDosyasi WHERE id = ?',
+        'SELECT tur, temin_no, butce_yili, yaklasik_maliyet, birim_id FROM DATA_TeminDosyasi WHERE id = ?',
         [activeDosyaId]
       ),
       window.electron.ipcRenderer.invoke(
@@ -106,9 +109,29 @@ export default function DosyaDetayScreen({
     return list;
   }, [menu.stages]);
 
+  const readyDocs = useMemo(
+    () => documents.filter((d) => hasAnyDocumentSnapshot(snapshots, [d.code])),
+    [documents, snapshots]
+  );
+  const missingDocs = useMemo(
+    () => documents.filter((d) => !hasAnyDocumentSnapshot(snapshots, [d.code])),
+    [documents, snapshots]
+  );
+
   const go = (path: string): void => {
     addTab(path);
     navigate({ to: path as any });
+  };
+
+  const goClassicDetail = (): void => {
+    onClose?.();
+    try {
+      localStorage.setItem('temin_takip_view_mode', 'detay');
+    } catch {
+      /* ignore */
+    }
+    addTab(APP_ROUTES.TAKIP);
+    navigate({ to: APP_ROUTES.TAKIP });
   };
 
   if (!activeDosyaId) {
@@ -120,12 +143,14 @@ export default function DosyaDetayScreen({
   }
 
   const teminLabel =
-    dosya?.temin_no || activeTeminNo || (activeDosyaYili ? `${activeDosyaYili}` : `#${activeDosyaId}`);
+    dosya?.temin_no ||
+    activeTeminNo ||
+    (activeDosyaYili ? `${activeDosyaYili}` : `#${activeDosyaId}`);
   const maliyet = Number(dosya?.yaklasik_maliyet ?? activeYaklasikMaliyet ?? 0);
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 p-4 sm:p-6">
-      {/* 1. DOSYA BAŞLIĞI */}
+      {/* 1. DOSYA BAŞLIĞI + SÜREÇ ŞERİDİ */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="flex min-w-0 items-start gap-3">
@@ -151,7 +176,7 @@ export default function DosyaDetayScreen({
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   <Building2 className="h-3 w-3 text-slate-400" />
-                  {dosya?.birim_adi || (dosya?.birim_id ? `Birim #${dosya.birim_id}` : 'Birim atanmamış')}
+                  {dosya?.birim_id ? `Birim #${dosya.birim_id}` : 'Birim atanmamış'}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   <ShieldCheck className="h-3 w-3 text-slate-400" />
@@ -172,30 +197,23 @@ export default function DosyaDetayScreen({
                 </span>
               </div>
             </div>
+
             <div className="flex flex-wrap items-center gap-2">
-              {/* Eski ↔ Yeni görünüm anahtarı */}
+              {/* Eski ↔ Yeni anahtarı */}
               <div className="flex h-9 items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                 <span className="flex h-8 items-center rounded-lg bg-white px-2.5 text-[10px] font-bold text-blue-600 shadow-2xs dark:bg-slate-900 dark:text-blue-400">
                   Yeni
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    onClose?.();
-                    try {
-                      localStorage.setItem('temin_takip_view_mode', 'detay');
-                    } catch {
-                      /* ignore */
-                    }
-                    addTab(APP_ROUTES.TAKIP);
-                    navigate({ to: APP_ROUTES.TAKIP });
-                  }}
+                  onClick={goClassicDetail}
                   title="Eski dosya detay görünümüne geç"
                   className="flex h-8 items-center rounded-lg px-2.5 text-[10px] font-bold text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
                 >
                   Eski
                 </button>
               </div>
+
               <button
                 type="button"
                 onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
@@ -262,7 +280,7 @@ export default function DosyaDetayScreen({
         </div>
       </section>
 
-      {/* 2. SEKMELER + İÇERİK */}
+      {/* 2. SEKMELER */}
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 dark:border-slate-800">
           {menu.tabs.map((tab) => {
@@ -292,116 +310,139 @@ export default function DosyaDetayScreen({
         </div>
 
         <div className="p-4 sm:p-5">
+          {/* ── BELGELER & EVRAK AKIŞI: mockup'taki iki sütunlu düzen ── */}
           {activeTab === 'belgeler' && (
-            <>
-            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-700/70 dark:text-emerald-300/70">Hazır</span>
-                <b className="text-lg text-emerald-700 dark:text-emerald-300">
-                  {documents.filter((d) => hasAnyDocumentSnapshot(snapshots, [d.code])).length}
-                </b>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+              <div className="min-w-0 overflow-x-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="text-left text-[10px] uppercase tracking-wider text-slate-400">
+                      <th className="border-b border-slate-100 px-2 py-2 dark:border-slate-800">Belge</th>
+                      <th className="border-b border-slate-100 px-2 py-2 dark:border-slate-800">Aşama</th>
+                      <th className="border-b border-slate-100 px-2 py-2 dark:border-slate-800">Durum</th>
+                      <th className="border-b border-slate-100 px-2 py-2 text-right dark:border-slate-800">Nüsha</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {documents.map((doc) => {
+                      const ready = hasAnyDocumentSnapshot(snapshots, [doc.code]);
+                      const print = getBelgeYazdirmaAyari(doc.code);
+                      return (
+                        <tr key={doc.code} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          <td className="border-b border-slate-50 px-2 py-2.5 font-bold text-slate-700 dark:border-slate-800/60 dark:text-slate-200">
+                            {doc.code.replace(/-/g, ' ')}
+                          </td>
+                          <td className="border-b border-slate-50 px-2 py-2.5 text-slate-500 dark:border-slate-800/60 dark:text-slate-400">
+                            {doc.stageId} · {doc.stageLabel}
+                          </td>
+                          <td className="border-b border-slate-50 px-2 py-2.5 dark:border-slate-800/60">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                ready
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                  : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                              }`}
+                            >
+                              {ready ? 'Hazır' : 'Eksik'}
+                            </span>
+                          </td>
+                          <td className="border-b border-slate-50 px-2 py-2.5 text-right font-mono text-slate-500 dark:border-slate-800/60 dark:text-slate-400">
+                            {print.copies}× {print.orientation === 'landscape' ? 'Yatay' : 'Dikey'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-amber-700/70 dark:text-amber-300/70">Eksik</span>
-                <b className="text-lg text-amber-700 dark:text-amber-300">
-                  {documents.filter((d) => !hasAnyDocumentSnapshot(snapshots, [d.code])).length}
-                </b>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Belge</span>
-                <b className="text-lg text-slate-700 dark:text-slate-200">{documents.length}</b>
-              </div>
-              <div className="rounded-xl border border-blue-200/70 bg-blue-50/60 p-3 dark:border-blue-900/50 dark:bg-blue-950/20">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-blue-700/70 dark:text-blue-300/70">Aşama</span>
-                <b className="text-lg text-blue-700 dark:text-blue-300">{menu.stages.length}</b>
-              </div>
-            </div>
-            <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-              <h4 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
-                Beklenen / Eksik Belgeler
-              </h4>
-              <div className="flex flex-wrap gap-1.5">
-                {documents
-                  .filter((d) => !hasAnyDocumentSnapshot(snapshots, [d.code]))
-                  .map((d) => (
-                    <button
-                      key={d.code}
-                      type="button"
-                      onClick={() => go(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300 cursor-pointer"
-                    >
-                      {d.code.replace(/-/g, ' ')}
-                      <span className="text-amber-500">· Düzelt</span>
-                    </button>
-                  ))}
-                {documents.every((d) => hasAnyDocumentSnapshot(snapshots, [d.code])) && (
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    Tüm belgeler hazır.
-                  </span>
-                )}
-              </div>
-              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => go(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)}
-                  className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer"
-                >
-                  İhtiyaç &amp; Belgeler
-                </button>
-                <button
-                  type="button"
-                  onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
-                  className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-                >
-                  Yazdırma &amp; Dağıtım
-                </button>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="text-left text-[10px] uppercase tracking-wider text-slate-400">
-                    <th className="border-b border-slate-100 px-2 py-2 dark:border-slate-800">Belge</th>
-                    <th className="border-b border-slate-100 px-2 py-2 dark:border-slate-800">Aşama</th>
-                    <th className="border-b border-slate-100 px-2 py-2 dark:border-slate-800">Durum</th>
-                    <th className="border-b border-slate-100 px-2 py-2 text-right dark:border-slate-800">Nüsha</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {documents.map((doc) => {
-                    const ready = hasAnyDocumentSnapshot(snapshots, [doc.code]);
-                    const print = getBelgeYazdirmaAyari(doc.code);
-                    return (
-                      <tr key={doc.code} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="border-b border-slate-50 px-2 py-2.5 font-bold text-slate-700 dark:border-slate-800/60 dark:text-slate-200">
+
+              <aside className="space-y-3">
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <h4 className="mb-2 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Belge Durumu
+                    <span className="text-[9px] font-semibold text-slate-400">
+                      {readyDocs.length}/{documents.length} hazır
+                    </span>
+                  </h4>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-lg bg-emerald-50 p-2 text-center dark:bg-emerald-950/30">
+                      <b className="block text-base text-emerald-600 dark:text-emerald-400">{readyDocs.length}</b>
+                      <span className="text-[8px] font-bold uppercase text-slate-400">Hazır</span>
+                    </div>
+                    <div className="rounded-lg bg-amber-50 p-2 text-center dark:bg-amber-950/30">
+                      <b className="block text-base text-amber-600 dark:text-amber-400">{missingDocs.length}</b>
+                      <span className="text-[8px] font-bold uppercase text-slate-400">Eksik</span>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-2 text-center dark:bg-slate-800/50">
+                      <b className="block text-base text-slate-600 dark:text-slate-300">{menu.stages.length}</b>
+                      <span className="text-[8px] font-bold uppercase text-slate-400">Aşama</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <h4 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Beklenen / Eksik
+                  </h4>
+                  {missingDocs.length === 0 ? (
+                    <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      Tüm belgeler hazır.
+                    </p>
+                  ) : (
+                    missingDocs.slice(0, 6).map((doc) => (
+                      <div
+                        key={doc.code}
+                        className="mb-1.5 flex items-center justify-between gap-2 rounded-lg bg-amber-50/70 px-2 py-1.5 dark:bg-amber-950/20"
+                      >
+                        <span className="min-w-0 truncate text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                           {doc.code.replace(/-/g, ' ')}
-                        </td>
-                        <td className="border-b border-slate-50 px-2 py-2.5 text-slate-500 dark:border-slate-800/60 dark:text-slate-400">
-                          {doc.stageId} · {doc.stageLabel}
-                        </td>
-                        <td className="border-b border-slate-50 px-2 py-2.5 dark:border-slate-800/60">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              ready
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                            }`}
-                          >
-                            {ready ? 'Hazır' : 'Eksik'}
-                          </span>
-                        </td>
-                        <td className="border-b border-slate-50 px-2 py-2.5 text-right font-mono text-slate-500 dark:border-slate-800/60 dark:text-slate-400">
-                          {print.copies}× {print.orientation === 'landscape' ? 'Yatay' : 'Dikey'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => go(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)}
+                          className="shrink-0 rounded-md border border-amber-200 bg-white px-1.5 py-0.5 text-[9px] font-bold text-amber-700 dark:border-amber-900/60 dark:bg-slate-900 dark:text-amber-300 cursor-pointer"
+                        >
+                          Düzelt
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <h4 className="mb-2 flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <Zap className="h-3.5 w-3.5 text-amber-500" /> Hızlı Üretim
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => go(APP_ROUTES.HAZIRLIK_VE_IHTIYAC)}
+                    className="mb-1.5 flex w-full items-center justify-between rounded-lg bg-blue-50 px-2.5 py-2 text-[11px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+                  >
+                    Aşama 1 Belge Paketi
+                    <span className="rounded-md bg-blue-600 px-1.5 py-0.5 text-[9px] text-white">Üret</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
+                    className="mb-1.5 flex w-full items-center justify-between rounded-lg bg-slate-100 px-2.5 py-2 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    Yazdırma Merkezi
+                    <span className="rounded-md bg-white px-1.5 py-0.5 text-[9px] text-slate-600 dark:bg-slate-900 dark:text-slate-300">Aç</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
+                    className="flex w-full items-center justify-between rounded-lg bg-slate-100 px-2.5 py-2 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    Dağıtım Merkezi
+                    <span className="rounded-md bg-white px-1.5 py-0.5 text-[9px] text-slate-600 dark:bg-slate-900 dark:text-slate-300">Aç</span>
+                  </button>
+                </div>
+              </aside>
             </div>
-            </>
           )}
 
+          {/* ── ÖZET & KÜNYE ── */}
           {activeTab === 'ozet' && (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
               <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -419,6 +460,7 @@ export default function DosyaDetayScreen({
             </div>
           )}
 
+          {/* ── MALZEME & FİRMALAR ── */}
           {activeTab === 'malzeme' && (
             <button
               type="button"
@@ -429,21 +471,21 @@ export default function DosyaDetayScreen({
             </button>
           )}
 
+          {/* ── YAZDIRMA & DAĞITIM: mevcut Denetim Masası gömülü (silinmedi) ── */}
           {activeTab === 'yazdirma' && (
             <div className="min-h-[420px] overflow-hidden rounded-xl border border-slate-100 dark:border-slate-800">
-              {/* Eski ekran SİLİNMEDEN buraya kopyalandı (non-destructive merge). */}
               <DenetimMasasiScreen />
             </div>
           )}
 
+          {/* ── GEÇMİŞ ── */}
           {activeTab === 'gecmis' && (
             <button
               type="button"
               onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
               className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              Denetim Masası (Geçmiş) ekranına git
-              <ChevronRight className="h-3.5 w-3.5" />
+              Denetim Masası (Geçmiş) ekranına git <ChevronRight className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
