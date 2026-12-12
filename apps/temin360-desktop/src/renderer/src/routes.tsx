@@ -5,7 +5,7 @@ import {
   createRouter,
   Navigate,
 } from "@tanstack/react-router";
-import { PageWrapper } from "./components/layout/PageWrapper";
+import { PageWrapper } from "./components/layout/screenwrapper";
 import { APP_ROUTES } from "./constants/routeConstants";
 import { lazyRoute } from "./utils/lazyRoute";
 
