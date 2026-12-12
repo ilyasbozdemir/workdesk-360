@@ -32,8 +32,11 @@ export function useOnayBelgesiChecklist({
       yaklasikMaliyet: Number(activeDosya?.yaklasik_maliyet || 0),
       harcamaYetkilisiAdi:
         activeDosya?.harcama_yetkilisi ||
+        activeDosya?.harcama_yetkilisi_adi ||
         activeDosya?.harcamaYetkilisiAdi ||
         activeDosya?.harcamaYetkilisi ||
+        activeDosya?.onaylayan ||
+        activeDosya?.baskan_adi ||
         null,
       fiyatFarkiDayanagi: activeDosya?.fiyat_farki_dayanagi || null
     })

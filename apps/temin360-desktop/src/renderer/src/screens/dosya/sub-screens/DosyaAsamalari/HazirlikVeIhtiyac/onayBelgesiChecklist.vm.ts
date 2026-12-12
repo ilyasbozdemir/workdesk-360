@@ -152,11 +152,35 @@ export function buildOnayBelgesiChecklistVM(
     }
   ]
 
+  const hasOnayBelgesi = hasDoc([STAGE_DOCUMENT_CODES.DOGRUDA_TEMIN_ONAY_BELGESI], snapshots)
+  const mandatoryMissingBefore = items.filter((i) => i.isMandatory && i.status === 'missing').length
+
+  // Nihai amaç: onay belgesi. Zorunlu ön koşullar tamamsa belgeyi açmaya yönlendir.
+  items.push({
+    id: 'onay-belgesi',
+    title: 'Onay Belgesi',
+    description: hasOnayBelgesi
+      ? 'Onay belgesi oluşturulmuş.'
+      : mandatoryMissingBefore === 0
+        ? 'Zorunlu koşullar tamam. Onay belgesini oluşturabilirsiniz.'
+        : 'Önce yukarıdaki zorunlu eksikleri tamamlayın, sonra onay belgesini oluşturun.',
+    status: hasOnayBelgesi ? 'ok' : mandatoryMissingBefore === 0 ? 'warning' : 'missing',
+    isMandatory: false,
+    action: hasOnayBelgesi
+      ? undefined
+      : {
+          kind: 'open-document',
+          label: 'Onay Belgesini Aç',
+          documentCode: STAGE_DOCUMENT_CODES.DOGRUDA_TEMIN_ONAY_BELGESI
+        }
+  })
+
   const okCount = items.filter((i) => i.status === 'ok').length
   const missingCount = items.filter((i) => i.status === 'missing').length
   const warningCount = items.filter((i) => i.status === 'warning').length
-  const mandatoryMissingCount = items.filter((i) => i.isMandatory && i.status === 'missing')
-    .length
+  const mandatoryItems = items.filter((i) => i.isMandatory)
+  const mandatoryMissingCount = mandatoryItems.filter((i) => i.status === 'missing').length
+  const mandatoryOkCount = mandatoryItems.filter((i) => i.status === 'ok').length
 
   return {
     items,
@@ -165,7 +189,10 @@ export function buildOnayBelgesiChecklistVM(
     missingCount,
     warningCount,
     mandatoryMissingCount,
-    readinessPercent: items.length > 0 ? Math.round((okCount / items.length) * 100) : 0,
+    readinessPercent:
+      mandatoryItems.length > 0
+        ? Math.round((mandatoryOkCount / mandatoryItems.length) * 100)
+        : 100,
     isReady: mandatoryMissingCount === 0
   }
 }

@@ -58,7 +58,8 @@ describe('buildOnayBelgesiChecklistVM (Onay Belgesi ön koşulları)', () => {
       harcamaYetkilisiAdi: 'Yetkili A'
     })
     expect(vm.items.find((i) => i.id === 'fiyat-farki-dayanagi')?.status).toBe('warning')
-    expect(vm.warningCount).toBe(1)
+    expect(vm.items.find((i) => i.id === 'onay-belgesi')?.status).toBe('warning')
+    expect(vm.warningCount).toBe(2)
     expect(vm.isReady).toBe(true)
   })
 
