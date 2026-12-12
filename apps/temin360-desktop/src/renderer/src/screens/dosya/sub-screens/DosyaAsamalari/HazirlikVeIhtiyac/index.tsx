@@ -1,14 +1,10 @@
 import React from 'react'
 import { Package } from 'lucide-react'
-import { normalizeDocumentCode } from '@temin360/direct-procurement-core'
 import { SubScreen } from '../../../SubScreens.screen'
 import { STEP_LABELS } from '../../../../../constants/stepLabels'
 import { MalzemeEkleModal } from '../../components/MalzemeListesi/MalzemeEkleModal'
 import { MalzemeTablosu } from '../../components/MalzemeListesi/MalzemeTablosu'
 import { DossierDiagnosticsBanner } from '../components/DossierDiagnosticsBanner'
-import { OnayBelgesiChecklistCard } from './components/OnayBelgesiChecklistCard'
-import { useOnayBelgesiChecklist } from './hooks/useOnayBelgesiChecklist'
-import type { OnayChecklistItemVM } from './onayBelgesiChecklist.vm'
 import { useHazirlikVeIhtiyac } from './hooks'
 
 export function HazirlikVeIhtiyac(): React.JSX.Element {
@@ -33,32 +29,6 @@ export function HazirlikVeIhtiyac(): React.JSX.Element {
     isHizmet
   } = useHazirlikVeIhtiyac()
 
-  const checklistVm = useOnayBelgesiChecklist({
-    activeDosya,
-    items: malzemeState.items,
-    snapshotDocuments: malzemeState.snapshotDocuments
-  })
-
-  // VM'deki aksiyonları mevcut ekran yeteneklerine bağlar (UI iş mantığı içermez).
-  const handleChecklistAction = (item: OnayChecklistItemVM): void => {
-    const action = item.action
-    if (!action) return
-
-    if (action.kind === 'add-item') {
-      malzemeState.setIsAddModalOpen(true)
-      return
-    }
-
-    if (action.kind === 'open-document') {
-      const targetCode = normalizeDocumentCode(action.documentCode)
-      const target = sablons.find((s) => {
-        const code = normalizeDocumentCode(s.dosya_adi || s.ad || '')
-        return code === targetCode || code.includes(targetCode) || targetCode.includes(code)
-      })
-      if (target) handleOpenPreviewForSablon(target, target.ad || 'Belge')
-    }
-  }
-
   return (
     <SubScreen
       title={
@@ -82,7 +52,6 @@ export function HazirlikVeIhtiyac(): React.JSX.Element {
       onClosePreview={() => setPreviewModalOpen(false)}
     >
       <DossierDiagnosticsBanner ekran="hazirlik" />
-      <OnayBelgesiChecklistCard vm={checklistVm} onAction={handleChecklistAction} />
       <MalzemeEkleModal state={malzemeState} activeDosya={activeDosya} />
 
       <MalzemeTablosu
