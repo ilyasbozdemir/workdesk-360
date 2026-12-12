@@ -172,6 +172,29 @@ export default function DosyaDetayScreen({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {/* Eski ↔ Yeni görünüm anahtarı */}
+              <div className="flex h-9 items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                <span className="flex h-8 items-center rounded-lg bg-white px-2.5 text-[10px] font-bold text-blue-600 shadow-2xs dark:bg-slate-900 dark:text-blue-400">
+                  Yeni
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.();
+                    try {
+                      localStorage.setItem('temin_takip_view_mode', 'detay');
+                    } catch {
+                      /* ignore */
+                    }
+                    addTab(APP_ROUTES.TAKIP);
+                    navigate({ to: APP_ROUTES.TAKIP });
+                  }}
+                  title="Eski dosya detay görünümüne geç"
+                  className="flex h-8 items-center rounded-lg px-2.5 text-[10px] font-bold text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  Eski
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => go(APP_ROUTES.DENETIM_MASASI)}
