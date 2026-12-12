@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { TakipScreen } from '../../system/takip/takip.screen';
+import { DosyaDetayKlasik } from './DosyaDetayKlasik';
 import {
   AlertTriangle,
   Building2,
@@ -76,7 +76,6 @@ export default function DosyaDetayScreen({
   const [snapshots, setSnapshots] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<DosyaDetayTabId>('belgeler');
   const [showClassic, setShowClassic] = useState(false);
-  const savedViewModeRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!activeDosyaId) return;
@@ -154,36 +153,10 @@ export default function DosyaDetayScreen({
   // TakipScreen zaten `takip:view-mode-changed` olayını dinliyor; modu "detay"
   // yapıp aktif dosyayı geçirerek klasik sekmeleri/menüleri burada render ederiz.
   const showClassicView = (): void => {
-    try {
-      // Kullanıcının orijinal Takip görünüm tercihini sakla
-      savedViewModeRef.current = localStorage.getItem('temin_takip_view_mode');
-      localStorage.setItem('temin_takip_view_mode', 'detay');
-    } catch {
-      /* ignore */
-    }
-    window.dispatchEvent(
-      new CustomEvent('takip:view-mode-changed', {
-        detail: { mode: 'detay', dosyaId: activeDosyaId, tab: 'ozet' }
-      })
-    );
     setShowClassic(true);
   };
 
   const backToNewView = (): void => {
-    try {
-      if (savedViewModeRef.current) {
-        localStorage.setItem('temin_takip_view_mode', savedViewModeRef.current);
-      } else {
-        localStorage.removeItem('temin_takip_view_mode');
-      }
-    } catch {
-      /* ignore */
-    }
-    window.dispatchEvent(
-      new CustomEvent('takip:view-mode-changed', {
-        detail: { mode: 'detay', dosyaId: activeDosyaId }
-      })
-    );
     setShowClassic(false);
   };
 
@@ -247,8 +220,8 @@ export default function DosyaDetayScreen({
             ← Yeni birleşik görünüme dön
           </button>
         </div>
-        <div className="min-h-[calc(100vh-11rem)] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
-          <TakipScreen />
+        <div className="min-h-[calc(100vh-11rem)] rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5">
+          <DosyaDetayKlasik />
         </div>
       </div>
     );
