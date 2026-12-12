@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { ActiveFileShortcuts } from "@renderer/components/layout/ActiveFileShortcuts";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
@@ -10,6 +10,7 @@ import { formatActiveDosyaLabel } from "@renderer/utils/formatDosyaNo";
 import { formatTRY } from "@renderer/utils/formatters";
 import { KurulumModal } from "@renderer/screens/kurulum/KurulumModal";
 import { useWorkspaceSetupCheck } from "@renderer/screens/kurulum/useWorkspaceSetupCheck";
+import DosyaDetayScreen from "@renderer/screens/dosya/dosyaDetay/DosyaDetayScreen";
 
 interface ProcurementWorkspaceProps {
   expiredPaths: Record<string, boolean>;
@@ -22,6 +23,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   const loadActiveDosyaIdentity = useWorkspaceStore((s) => s.loadActiveDosyaIdentity);
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
+  const [showDosyaDetay, setShowDosyaDetay] = useState(false);
   const {
     needsSetup,
     isModalOpen,
@@ -224,20 +226,8 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
               ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.setItem("temin_takip_view_mode", "detay")
-                    } catch {
-                      // localStorage kapalıysa yalnızca olay ile yönlendir
-                    }
-                    window.dispatchEvent(
-                      new CustomEvent("takip:view-mode-changed", {
-                        detail: { mode: "detay", dosyaId: activeDosyaId, tab: "kunye" }
-                      })
-                    )
-                    addTab(APP_ROUTES.TAKIP)
-                  }}
-                  title="Aktif dosyanın detayını aç"
+                  onClick={() => setShowDosyaDetay(true)}
+                  title="Aktif dosyanın detay ve denetim merkezini aç"
                   className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
@@ -293,6 +283,19 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
           })}
         </main>
       </div>
+
+      {showDosyaDetay && (
+        <div
+          className="fixed inset-0 z-[300] overflow-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowDosyaDetay(false)
+          }}
+        >
+          <div className="mx-auto max-w-[1600px] rounded-2xl bg-slate-50 shadow-2xl dark:bg-slate-950">
+            <DosyaDetayScreen onClose={() => setShowDosyaDetay(false)} />
+          </div>
+        </div>
+      )}
 
       <KurulumModal
         isOpen={isModalOpen && isDisclaimerAccepted}
