@@ -19,6 +19,7 @@ import { APP_ROUTES } from '../../../constants/routeConstants';
 import { formatTRY } from '@renderer/utils/formatters';
 import { hasAnyDocumentSnapshot } from '@temin360/direct-procurement-core';
 import DenetimMasasiScreen from '../../denetim-masasi/DenetimMasasi.screen';
+import { DosyaNotlariWidget } from '../../notlar/components/DosyaNotlariWidget';
 import {
   getDosyaDetayMenu,
   type DosyaDetayTabId
@@ -402,16 +403,19 @@ export default function DosyaDetayScreen({
           )}
 
           {activeTab === 'ozet' && (
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              Dosya künyesi burada gösterilecek. Şimdilik takip ekranındaki Genel Bakış
-              bileşenine yönlendiriliyor.
-              <button
-                type="button"
-                onClick={() => go(APP_ROUTES.TAKIP)}
-                className="mt-3 flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
-              >
-                Takip Ekranına Git <ChevronRight className="h-3.5 w-3.5" />
-              </button>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                Dosya künyesi burada gösterilecek. Şimdilik takip ekranındaki Genel Bakış
+                bileşenine yönlendiriliyor.
+                <button
+                  type="button"
+                  onClick={() => go(APP_ROUTES.TAKIP)}
+                  className="mt-3 flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+                >
+                  Takip Ekranına Git <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <DosyaNotlariWidget dosyaId={activeDosyaId} dosyaNo={teminLabel} />
             </div>
           )}
 
