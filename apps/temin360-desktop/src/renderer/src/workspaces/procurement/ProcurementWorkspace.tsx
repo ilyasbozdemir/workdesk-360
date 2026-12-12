@@ -19,8 +19,16 @@ interface ProcurementWorkspaceProps {
 export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   { expiredPaths },
 ) => {
-  const { activeDosyaId, fileName, activeTeminNo, activeDosyaYili, activeYaklasikMaliyet } = useWorkspaceStore();
-  const loadActiveDosyaIdentity = useWorkspaceStore((s) => s.loadActiveDosyaIdentity);
+  const {
+    activeDosyaId,
+    fileName,
+    activeTeminNo,
+    activeDosyaYili,
+    activeYaklasikMaliyet,
+  } = useWorkspaceStore();
+  const loadActiveDosyaIdentity = useWorkspaceStore((s) =>
+    s.loadActiveDosyaIdentity
+  );
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
   const [showDosyaDetay, setShowDosyaDetay] = useState(false);
@@ -69,9 +77,9 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
       formatActiveDosyaLabel({
         teminNo: activeTeminNo,
         butceYili: activeDosyaYili,
-        dosyaId: activeDosyaId
+        dosyaId: activeDosyaId,
       }),
-    [activeTeminNo, activeDosyaYili, activeDosyaId]
+    [activeTeminNo, activeDosyaYili, activeDosyaId],
   );
 
   const activeDosyaMaliyetLabel = useMemo(() => {
@@ -266,8 +274,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             const Component = routeComponents[cleanPath];
             if (!Component) return null;
 
-            const isDossierScopedTab =
-              cleanPath === "/dosya" ||
+            const isDossierScopedTab = cleanPath === "/dosya" ||
               cleanPath.startsWith("/dosya/") ||
               cleanPath.startsWith("/rota-yonetimi");
             const tabKey = isDossierScopedTab

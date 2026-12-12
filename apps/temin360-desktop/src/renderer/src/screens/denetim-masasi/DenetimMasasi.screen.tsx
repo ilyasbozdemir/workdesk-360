@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Files,
   History,
@@ -7,167 +7,187 @@ import {
   Printer,
   Receipt,
   Send,
-  SlidersHorizontal
-} from 'lucide-react'
-import { useWorkspaceStore } from '../../store/workspaceStore'
-import { useDosyaAsamasiSablons } from '../dosya/sub-screens/DosyaAsamalari/useDosyaAsamasiSablons'
-import { useGlobalDocumentPreviewStore } from '../../store/globalDocumentPreviewStore'
+  SlidersHorizontal,
+} from "lucide-react";
+import { useWorkspaceStore } from "../../store/workspaceStore";
+import { useDosyaAsamasiSablons } from "../dosya/sub-screens/DosyaAsamalari/useDosyaAsamasiSablons";
+import { useGlobalDocumentPreviewStore } from "../../store/globalDocumentPreviewStore";
 import {
+  type OutputProfileConfigState,
   outputProfileService,
-  type OutputProfileConfigState
-} from '../../services/print/OutputProfileService'
+} from "../../services/print/OutputProfileService";
 import {
   documentPackageService,
-  type DocumentPresetV2
-} from '../../services/print/DocumentPackageService'
+  type DocumentPresetV2,
+} from "../../services/print/DocumentPackageService";
 import {
   printerPreferenceService,
-  type PrintJobRecord
-} from '../../services/print/PrinterPreferenceService'
+  type PrintJobRecord,
+} from "../../services/print/PrinterPreferenceService";
 import {
+  type DistributionRecord,
   distributionService,
-  type DistributionRecord
-} from '../../services/print/DistributionService'
-import { usePrintQueueStore } from '../../store/printQueueStore'
-import TaslakYoneticisi from '../system/taslak-yoneticisi/taslak-yoneticisi.screen'
-import { GenelBakisTab } from './tabs/GenelBakisTab'
-import { MerkeziBelgelerTab } from './tabs/MerkeziBelgelerTab'
-import { DagitmaMerkeziTab } from './tabs/DagitmaMerkeziTab'
-import { GelenFaturalarTab } from './tabs/GelenFaturalarTab'
-import { CiktiProfilleriTab } from './tabs/CiktiProfilleriTab'
-import { YazdirmaMerkeziTab } from './tabs/YazdirmaMerkeziTab'
-import { GecmisTab } from './tabs/GecmisTab'
+} from "../../services/print/DistributionService";
+import { usePrintQueueStore } from "../../store/printQueueStore";
+import TaslakYoneticisi from "../system/taslak-yoneticisi/taslak-yoneticisi.screen";
+import { GenelBakisTab } from "./tabs/GenelBakisTab";
+import { MerkeziBelgelerTab } from "./tabs/MerkeziBelgelerTab";
+import { DagitmaMerkeziTab } from "./tabs/DagitmaMerkeziTab";
+import { GelenFaturalarTab } from "./tabs/GelenFaturalarTab";
+import { CiktiProfilleriTab } from "./tabs/CiktiProfilleriTab";
+import { YazdirmaMerkeziTab } from "./tabs/YazdirmaMerkeziTab";
+import { GecmisTab } from "./tabs/GecmisTab";
 
 type DenetimTabId =
-  | 'genel'
-  | 'belgeler'
-  | 'taslaklar'
-  | 'dagitim'
-  | 'faturalar'
-  | 'profiller'
-  | 'yazdirma'
-  | 'gecmis'
+  | "genel"
+  | "belgeler"
+  | "taslaklar"
+  | "dagitim"
+  | "faturalar"
+  | "profiller"
+  | "yazdirma"
+  | "gecmis";
 
 export default function DenetimMasasiScreen(): React.JSX.Element {
-  const { activeDosyaId } = useWorkspaceStore()
-  const { sablons, handleOpenPreviewForSablon, quickPrint } = useDosyaAsamasiSablons()
-  const openGlobalPreview = useGlobalDocumentPreviewStore((s) => s.openDocument)
-  const queueItems = usePrintQueueStore((s) => s.items)
+  const { activeDosyaId } = useWorkspaceStore();
+  const { sablons, handleOpenPreviewForSablon, quickPrint } =
+    useDosyaAsamasiSablons();
+  const openGlobalPreview = useGlobalDocumentPreviewStore((s) =>
+    s.openDocument
+  );
+  const queueItems = usePrintQueueStore((s) => s.items);
 
-  const [activeTab, setActiveTab] = useState<DenetimTabId>('genel')
-  const [activeDosya, setActiveDosya] = useState<any | null>(null)
-  const [snapshots, setSnapshots] = useState<any[]>([])
-  const [faturalar, setFaturalar] = useState<any[]>([])
-  const [attachments, setAttachments] = useState<any[]>([])
-  const [invitedFirms, setInvitedFirms] = useState<any[]>([])
+  const [activeTab, setActiveTab] = useState<DenetimTabId>("genel");
+  const [activeDosya, setActiveDosya] = useState<any | null>(null);
+  const [snapshots, setSnapshots] = useState<any[]>([]);
+  const [faturalar, setFaturalar] = useState<any[]>([]);
+  const [attachments, setAttachments] = useState<any[]>([]);
+  const [invitedFirms, setInvitedFirms] = useState<any[]>([]);
   const [dossierStats, setDossierStats] = useState({
     activeDossiersCount: 0,
     pendingDossiersCount: 0,
-    completedDossiersCount: 0
-  })
+    completedDossiersCount: 0,
+  });
   const [outputConfig, setOutputConfig] = useState<OutputProfileConfigState>({
     profiles: [],
-    templateDefaults: {}
-  })
+    templateDefaults: {},
+  });
   const [packages, setPackages] = useState<DocumentPresetV2[]>(() =>
     documentPackageService.loadPackages()
-  )
+  );
   const [distributions, setDistributions] = useState<DistributionRecord[]>(() =>
     distributionService.list(activeDosyaId)
-  )
+  );
   const [jobHistory, setJobHistory] = useState<PrintJobRecord[]>(() =>
     printerPreferenceService.getJobHistory()
-  )
+  );
 
   const loadData = useCallback(async () => {
-    const ipc = (window as any).electron?.ipcRenderer
-    const loadedOut = await outputProfileService.load()
-    setOutputConfig(loadedOut)
-    setPackages(documentPackageService.loadPackages())
-    setDistributions(distributionService.list(activeDosyaId))
-    setJobHistory(printerPreferenceService.getJobHistory())
+    const ipc = (window as any).electron?.ipcRenderer;
+    const loadedOut = await outputProfileService.load();
+    setOutputConfig(loadedOut);
+    setPackages(documentPackageService.loadPackages());
+    setDistributions(distributionService.list(activeDosyaId));
+    setJobHistory(printerPreferenceService.getJobHistory());
 
-    if (!ipc) return
+    if (!ipc) return;
 
     try {
       const countsRes = await ipc.invoke(
-        'db:query',
+        "db:query",
         `SELECT
            COUNT(*) as total,
            SUM(CASE WHEN durum_asama_id = 5 OR status = 'tamamlandi' THEN 1 ELSE 0 END) as completed
-         FROM DATA_TeminDosyasi WHERE (is_deleted = 0 OR is_deleted IS NULL)`
-      )
-      const total = Number(countsRes?.data?.[0]?.total || 0)
-      const completed = Number(countsRes?.data?.[0]?.completed || 0)
+         FROM DATA_TeminDosyasi WHERE (is_deleted = 0 OR is_deleted IS NULL)`,
+      );
+      const total = Number(countsRes?.data?.[0]?.total || 0);
+      const completed = Number(countsRes?.data?.[0]?.completed || 0);
       setDossierStats({
         activeDossiersCount: total,
         pendingDossiersCount: Math.max(0, total - completed),
-        completedDossiersCount: completed
-      })
+        completedDossiersCount: completed,
+      });
 
       if (activeDosyaId) {
         const [dRes, snapRes, fatRes, attRes, firmRes] = await Promise.all([
-          ipc.invoke('db:query', 'SELECT * FROM DATA_TeminDosyasi WHERE id = ?', [activeDosyaId]),
           ipc.invoke(
-            'db:query',
-            'SELECT id, sablon_kodu, updated_at FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-            [activeDosyaId]
-          ),
-          ipc.invoke('fatura:list', { temin_dosya_id: activeDosyaId }),
-          ipc.invoke(
-            'db:query',
-            'SELECT id, belge_adi AS dosya_adi, dosya_yolu, sablon_id, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC',
-            [activeDosyaId]
+            "db:query",
+            "SELECT * FROM DATA_TeminDosyasi WHERE id = ?",
+            [activeDosyaId],
           ),
           ipc.invoke(
-            'db:query',
+            "db:query",
+            "SELECT id, sablon_kodu, updated_at FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)",
+            [activeDosyaId],
+          ),
+          ipc.invoke("fatura:list", { temin_dosya_id: activeDosyaId }),
+          ipc.invoke(
+            "db:query",
+            "SELECT id, belge_adi AS dosya_adi, dosya_yolu, sablon_id, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC",
+            [activeDosyaId],
+          ),
+          ipc.invoke(
+            "db:query",
             `SELECT tf.id, tf.firma_id, tf.unvan, COALESCE(NULLIF(tf.email, ''), f.email, '') AS email
              FROM DATA_TeminFirma tf
              LEFT JOIN TANIM_Firma f ON tf.firma_id = f.id
              WHERE tf.temin_dosya_id = ?`,
-            [activeDosyaId]
-          )
-        ])
-        setActiveDosya(dRes?.data?.[0] || null)
-        setSnapshots(snapRes?.success && Array.isArray(snapRes.data) ? snapRes.data : [])
-        setFaturalar(fatRes?.success && Array.isArray(fatRes.data) ? fatRes.data : [])
-        setAttachments(attRes?.success && Array.isArray(attRes.data) ? attRes.data : [])
-        setInvitedFirms(firmRes?.success && Array.isArray(firmRes.data) ? firmRes.data : [])
+            [activeDosyaId],
+          ),
+        ]);
+        setActiveDosya(dRes?.data?.[0] || null);
+        setSnapshots(
+          snapRes?.success && Array.isArray(snapRes.data) ? snapRes.data : [],
+        );
+        setFaturalar(
+          fatRes?.success && Array.isArray(fatRes.data) ? fatRes.data : [],
+        );
+        setAttachments(
+          attRes?.success && Array.isArray(attRes.data) ? attRes.data : [],
+        );
+        setInvitedFirms(
+          firmRes?.success && Array.isArray(firmRes.data) ? firmRes.data : [],
+        );
       } else {
-        setActiveDosya(null)
-        setSnapshots([])
-        const fatRes = await ipc.invoke('fatura:list')
-        setFaturalar(fatRes?.success && Array.isArray(fatRes.data) ? fatRes.data : [])
-        setAttachments([])
-        setInvitedFirms([])
+        setActiveDosya(null);
+        setSnapshots([]);
+        const fatRes = await ipc.invoke("fatura:list");
+        setFaturalar(
+          fatRes?.success && Array.isArray(fatRes.data) ? fatRes.data : [],
+        );
+        setAttachments([]);
+        setInvitedFirms([]);
       }
     } catch (err) {
-      console.warn('DenetimMasasi veri yükleme hatası:', err)
+      console.warn("DenetimMasasi veri yükleme hatası:", err);
     }
-  }, [activeDosyaId])
+  }, [activeDosyaId]);
 
   useEffect(() => {
-    void loadData()
-  }, [loadData])
+    void loadData();
+  }, [loadData]);
 
-  const tabs: Array<{ id: DenetimTabId; label: string; icon: React.ElementType }> = [
-    { id: 'genel', label: '1. Genel Bakış', icon: LayoutDashboard },
-    { id: 'belgeler', label: '2. Merkezi Belgeler', icon: Files },
-    { id: 'taslaklar', label: '3. Süreç Taslakları & Paketler', icon: Layers },
-    { id: 'dagitim', label: '4. Dağıtım Merkezi', icon: Send },
-    { id: 'faturalar', label: '5. Gelen Faturalar', icon: Receipt },
-    { id: 'profiller', label: '6. Çıktı Profilleri', icon: SlidersHorizontal },
-    { id: 'yazdirma', label: '7. Yazdırma Merkezi', icon: Printer },
-    { id: 'gecmis', label: '8. Geçmiş', icon: History }
-  ]
+  const tabs: Array<
+    { id: DenetimTabId; label: string; icon: React.ElementType }
+  > = [
+    { id: "genel", label: "1. Genel Bakış", icon: LayoutDashboard },
+    { id: "belgeler", label: "2. Merkezi Belgeler", icon: Files },
+    { id: "taslaklar", label: "3. Süreç Taslakları & Paketler", icon: Layers },
+    { id: "dagitim", label: "4. Dağıtım Merkezi", icon: Send },
+    { id: "faturalar", label: "5. Gelen Faturalar", icon: Receipt },
+    { id: "profiller", label: "6. Çıktı Profilleri", icon: SlidersHorizontal },
+    { id: "yazdirma", label: "7. Yazdırma Merkezi", icon: Printer },
+    { id: "gecmis", label: "8. Geçmiş", icon: History },
+  ];
 
-  const readyDocsCount = snapshots.length
-  const missingDocsCount = Math.max(0, sablons.length - readyDocsCount)
-  const queueArr = Object.values(queueItems || {})
+  const readyDocsCount = snapshots.length;
+  const missingDocsCount = Math.max(0, sablons.length - readyDocsCount);
+  const queueArr = Object.values(queueItems || {});
   const printQueuePendingCount =
-    queueArr.filter((q) => q.status === 'ready_to_print').length +
-    jobHistory.filter((j) => j.durum === 'pending').length
-  const printQueueFailedCount = jobHistory.filter((j) => j.durum === 'failed').length
+    queueArr.filter((q) => q.status === "ready_to_print").length +
+    jobHistory.filter((j) => j.durum === "pending").length;
+  const printQueueFailedCount =
+    jobHistory.filter((j) => j.durum === "failed").length;
 
   return (
     <div className="p-4 sm:p-6 space-y-5 h-full overflow-y-auto">
@@ -177,14 +197,15 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
             Denetim Masası
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            TEMİN 360 doğrudan temin belge üretimi, paketler, dağıtım, gelen faturalar, kurumsal
-            çıktı profilleri ve toplu yazdırma merkezi
+            TEMİN 360 doğrudan temin belge üretimi, paketler, dağıtım, gelen
+            faturalar, kurumsal çıktı profilleri ve toplu yazdırma merkezi
           </p>
         </div>
 
         {activeDosya && (
           <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-            Aktif Dosya: #{activeDosya.temin_no || activeDosya.id} — {activeDosya.konu}
+            Aktif Dosya: #{activeDosya.temin_no || activeDosya.id} —{" "}
+            {activeDosya.konu}
           </div>
         )}
       </div>
@@ -192,8 +213,8 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
       {/* 8 Çalışma Alanı Sekmesi */}
       <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         {tabs.map((t) => {
-          const Icon = t.icon
-          const active = activeTab === t.id
+          const Icon = t.icon;
+          const active = activeTab === t.id;
           return (
             <button
               key={t.id}
@@ -201,18 +222,18 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
               onClick={() => setActiveTab(t.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
                 active
-                  ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs border border-slate-200 dark:border-slate-700'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs border border-slate-200 dark:border-slate-700"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{t.label}</span>
             </button>
-          )
+          );
         })}
       </div>
 
-      {activeTab === 'genel' && (
+      {activeTab === "genel" && (
         <GenelBakisTab
           activeDosya={activeDosya}
           stats={{
@@ -220,10 +241,12 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
             readyDocsCount,
             missingDocsCount,
             invoicesCount: faturalar.length,
-            distributionsPendingCount: distributions.filter((d) => d.durum === 'hazirlandi')
+            distributionsPendingCount: distributions.filter((d) =>
+              d.durum === "hazirlandi"
+            )
               .length,
             printQueuePendingCount,
-            printQueueFailedCount
+            printQueueFailedCount,
           }}
           distributions={distributions}
           jobHistory={jobHistory}
@@ -231,7 +254,7 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
         />
       )}
 
-      {activeTab === 'belgeler' && (
+      {activeTab === "belgeler" && (
         <MerkeziBelgelerTab
           activeDosya={activeDosya}
           sablons={sablons}
@@ -245,19 +268,22 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
                 documentId: s.dosya_adi || s.kod,
                 dosyaId: activeDosyaId,
                 dosyaNo: activeDosya?.dosya_no || null,
-                documentTitle: s.ad || s.dosya_adi
-              })
+                documentTitle: s.ad || s.dosya_adi,
+              });
             } else {
-              void handleOpenPreviewForSablon(s, s.ad || s.dosya_adi || 'Belge')
+              void handleOpenPreviewForSablon(
+                s,
+                s.ad || s.dosya_adi || "Belge",
+              );
             }
           }}
           onQuickPrintSablon={(s) => void quickPrint(s)}
         />
       )}
 
-      {activeTab === 'taslaklar' && <TaslakYoneticisi />}
+      {activeTab === "taslaklar" && <TaslakYoneticisi />}
 
-      {activeTab === 'dagitim' && (
+      {activeTab === "dagitim" && (
         <DagitmaMerkeziTab
           activeDosyaId={activeDosyaId}
           activeDosya={activeDosya}
@@ -268,7 +294,7 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
         />
       )}
 
-      {activeTab === 'faturalar' && (
+      {activeTab === "faturalar" && (
         <GelenFaturalarTab
           activeDosya={activeDosya}
           faturalar={faturalar}
@@ -277,41 +303,42 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
         />
       )}
 
-      {activeTab === 'profiller' && (
+      {activeTab === "profiller" && (
         <CiktiProfilleriTab
           outputConfig={outputConfig}
           sablons={sablons}
           onSaveConfig={async (next) => {
-            await outputProfileService.save(next)
-            setOutputConfig(next)
+            await outputProfileService.save(next);
+            setOutputConfig(next);
           }}
         />
       )}
 
-      {activeTab === 'yazdirma' && (
+      {activeTab === "yazdirma" && (
         <YazdirmaMerkeziTab
           activeDosyaId={activeDosyaId}
           sablons={sablons}
           packages={packages}
           invitedFirmsCount={invitedFirms.length}
-          renderSablonHtml={(s) => String(s?.icerik || `<h1>${s?.ad || 'Belge'}</h1>`)}
+          renderSablonHtml={(s) =>
+            String(s?.icerik || `<h1>${s?.ad || "Belge"}</h1>`)}
           onPreviewSablon={(s) => {
             if (activeDosyaId) {
               openGlobalPreview({
                 documentId: s.dosya_adi || s.kod,
                 dosyaId: activeDosyaId,
                 dosyaNo: activeDosya?.dosya_no || null,
-                documentTitle: s.ad || s.dosya_adi
-              })
+                documentTitle: s.ad || s.dosya_adi,
+              });
             }
           }}
           onJobHistoryChange={setJobHistory}
         />
       )}
 
-      {activeTab === 'gecmis' && (
+      {activeTab === "gecmis" && (
         <GecmisTab jobHistory={jobHistory} distributions={distributions} />
       )}
     </div>
-  )
+  );
 }

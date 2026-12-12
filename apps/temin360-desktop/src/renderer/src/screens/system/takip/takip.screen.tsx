@@ -4,8 +4,8 @@ import {
   BookOpen,
   ChevronDown,
   Columns3,
-  FileText,
   Files,
+  FileText,
   LayoutDashboard,
   Package,
 } from "lucide-react";
@@ -29,11 +29,9 @@ import { TakipGridView } from "./components/TakipGridView";
 import { TakipListView } from "./components/TakipListView";
 import { TakipDosyaDetayDialog } from "./components/TakipDosyaDetayDialog";
 import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
-import { DosyaInspectorView } from "../../dosyalar/components/inspector/DosyaInspectorView";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TeminDosyasi } from "../../dosyalar/dosyalar.hooks";
 import { useDosyalarHooks } from "../../dosyalar/dosyalar.hooks";
-import { groupUniqueCommissioners } from "../../../utils/commissionGrouping";
 import { dialogs } from "../../../components/ui/alertDialogContext";
 import { logActivity } from "../../../utils/logger";
 import { AITextGeneratorModal } from "../../../components/ui/AITextGeneratorModal";
@@ -96,7 +94,9 @@ export function TakipScreen(): React.JSX.Element {
 
   // Yapay Zeka Danışmanı Modalı
   const [showAIModal, setShowAIModal] = useState(false);
-  const [selectedFileForAI, setSelectedFileForAI] = useState<Partial<TeminDosyasi> | null>(null);
+  const [selectedFileForAI, setSelectedFileForAI] = useState<
+    Partial<TeminDosyasi> | null
+  >(null);
 
   const handleOpenAI = (dosya?: Partial<TeminDosyasi>) => {
     setSelectedFileForAI(
@@ -104,13 +104,15 @@ export function TakipScreen(): React.JSX.Element {
         konu: "Genel Mevzuat Danışmanlığı",
         yaklasik_maliyet: 0,
         temin_no: "Belirtilmemiş",
-      }
+      },
     );
     setShowAIModal(true);
   };
 
   // Yaklaşık Maliyet Ayarları Modalı
-  const [selectedDosyaForMaliyet, setSelectedDosyaForMaliyet] = useState<any | null>(null);
+  const [selectedDosyaForMaliyet, setSelectedDosyaForMaliyet] = useState<
+    any | null
+  >(null);
 
   const handleOpenMaliyetAyarlari = (dosya: any) => {
     setSelectedDosyaForMaliyet({ ...dosya });
@@ -120,7 +122,8 @@ export function TakipScreen(): React.JSX.Element {
     if (!selectedDosyaForMaliyet) return;
     let finalMaliyet = Number(selectedDosyaForMaliyet.yaklasik_maliyet) || 0;
     const kdvRate = Number(selectedDosyaForMaliyet.kdv) || 0;
-    const isKdvDahil = Number(selectedDosyaForMaliyet.yaklasik_maliyet_kdv_dahil_mi) === 1;
+    const isKdvDahil =
+      Number(selectedDosyaForMaliyet.yaklasik_maliyet_kdv_dahil_mi) === 1;
 
     if (isKdvDahil && kdvRate > 0) {
       finalMaliyet = Number((finalMaliyet / (1 + kdvRate / 100)).toFixed(2));
@@ -130,7 +133,8 @@ export function TakipScreen(): React.JSX.Element {
       id: selectedDosyaForMaliyet.id,
       yaklasik_maliyet: finalMaliyet,
       kdv: selectedDosyaForMaliyet.kdv,
-      yaklasik_maliyet_hesaplamasi: selectedDosyaForMaliyet.yaklasik_maliyet_hesaplamasi,
+      yaklasik_maliyet_hesaplamasi:
+        selectedDosyaForMaliyet.yaklasik_maliyet_hesaplamasi,
       yaklasik_maliyet_kdv_dahil_mi: 0,
     });
     queryClient.invalidateQueries({ queryKey: ["temin_dosyalari"] });
@@ -158,7 +162,7 @@ export function TakipScreen(): React.JSX.Element {
     await logActivity(
       "EKAP İptal / Kilit",
       `Dosya EKAP üzerinden kilitlendi (İKN: ${ekapInputVal})`,
-      "info"
+      "info",
     );
     queryClient.invalidateQueries({ queryKey: ["temin_dosyalari"] });
     setEkapModalOpen(false);
@@ -187,7 +191,9 @@ export function TakipScreen(): React.JSX.Element {
   // Yeni Pencerede Aç
   const handleOpenInNewWindowCustom = (dosya: TeminDosyasi) => {
     if (!dosya) return;
-    const wpParam = activeFilePath ? `&wp=${encodeURIComponent(activeFilePath)}` : "";
+    const wpParam = activeFilePath
+      ? `&wp=${encodeURIComponent(activeFilePath)}`
+      : "";
     window.electron?.ipcRenderer.send("window:open-secondary", {
       path: "/dosyalar",
       search: `?id=${dosya.id}&mode=window${wpParam}`,
@@ -211,7 +217,9 @@ export function TakipScreen(): React.JSX.Element {
         queryClient.invalidateQueries({ queryKey: ["temin_dosyalari"] });
       } catch (error: any) {
         let errorMsg = error?.message || "Bilinmeyen bir hata oluştu.";
-        if (errorMsg.includes("FOREIGN KEY") || errorMsg.includes("CONSTRAINT")) {
+        if (
+          errorMsg.includes("FOREIGN KEY") || errorMsg.includes("CONSTRAINT")
+        ) {
           errorMsg =
             "Bu dosyayı silemezsiniz çünkü bu dosyaya bağlı alt kayıtlar (fatura, komisyon üyeleri, yüklenen evraklar vb.) mevcut. Dosyayı kalıcı olarak silebilmek için önce o kayıtları silmeniz gerekmektedir.\n\nTeknik Hata: " +
             errorMsg;
@@ -281,7 +289,13 @@ export function TakipScreen(): React.JSX.Element {
         {
           mode?: TakipViewMode;
           dosyaId?: number;
-          tab?: "ozet" | "kunye" | "kalemler" | "komisyon" | "mevzuat" | "evraklar";
+          tab?:
+            | "ozet"
+            | "kunye"
+            | "kalemler"
+            | "komisyon"
+            | "mevzuat"
+            | "evraklar";
         }
       >;
       if (custom.detail?.dosyaId) {
@@ -705,13 +719,16 @@ export function TakipScreen(): React.JSX.Element {
                               </span>
                             </div>
                             <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                              4734 Md. 22 doğrudan temin aşamaları, resmî tebliğ bağlantısı ve süreç açıklamaları
+                              4734 Md. 22 doğrudan temin aşamaları, resmî tebliğ
+                              bağlantısı ve süreç açıklamaları
                             </p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          <span>{showMevzuatGuide ? "Gizle" : "Rehberi Göster"}</span>
+                          <span>
+                            {showMevzuatGuide ? "Gizle" : "Rehberi Göster"}
+                          </span>
                           <ChevronDown
                             className={`w-4 h-4 transition-transform duration-200 ${
                               showMevzuatGuide ? "rotate-180" : ""
@@ -839,28 +856,31 @@ export function TakipScreen(): React.JSX.Element {
           fieldName="Mevzuat Analizi"
           title="Yapay Zeka Asistanı"
           initialPrompt=""
-          systemInstruction={
-            selectedFileForAI.konu === 'Genel Mevzuat Danışmanlığı'
-              ? 'Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcıya genel mevzuat veya idari işleyiş hakkında rehberlik edeceksin.\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum veya kişi isimlerini maskele.'
-              : `Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcı sana sistemdeki bir dosyası hakkında danışacak.\n\nŞu anki Aktif Dosya Bilgileri:\n- Dosya No: [DOSYA_NO]\n- Konu: [DOSYA_KONU]\n- Maliyet: [DOSYA_MALIYET]\n- İhale Şekli (Madde): [DOSYA_IHALE_SEKLI]\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum, şahıs isimleri veya adresleri [Kurum Adı], [İlgili Kişi] şeklinde maskele. Eğer dosyayla ilgili analiz veya rehberlik yaparken dosya numarası, konu, maliyet veya ihale şeklinden bahsedeceksen kesinlikle [DOSYA_NO], [DOSYA_KONU], [DOSYA_MALIYET], [DOSYA_IHALE_SEKLI] şeklinde olan bu yer tutucuları aynen koru, gerçek veriyi asla kullanma.`
-          }
+          systemInstruction={selectedFileForAI.konu ===
+              "Genel Mevzuat Danışmanlığı"
+            ? "Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcıya genel mevzuat veya idari işleyiş hakkında rehberlik edeceksin.\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum veya kişi isimlerini maskele."
+            : `Sen profesyonel bir kamu ihale ve doğrudan temin (4734 Sayılı Kanun) asistanısın. Kullanıcı sana sistemdeki bir dosyası hakkında danışacak.\n\nŞu anki Aktif Dosya Bilgileri:\n- Dosya No: [DOSYA_NO]\n- Konu: [DOSYA_KONU]\n- Maliyet: [DOSYA_MALIYET]\n- İhale Şekli (Madde): [DOSYA_IHALE_SEKLI]\n\nÖNEMLİ GİZLİLİK KURALI: Gerçek kurum, şahıs isimleri veya adresleri [Kurum Adı], [İlgili Kişi] şeklinde maskele. Eğer dosyayla ilgili analiz veya rehberlik yaparken dosya numarası, konu, maliyet veya ihale şeklinden bahsedeceksen kesinlikle [DOSYA_NO], [DOSYA_KONU], [DOSYA_MALIYET], [DOSYA_IHALE_SEKLI] şeklinde olan bu yer tutucuları aynen koru, gerçek veriyi asla kullanma.`}
           placeholderMappings={{
-            '[DOSYA_NO]': selectedFileForAI.temin_no || 'Belirtilmemiş',
-            '[DOSYA_KONU]': selectedFileForAI.konu || 'Belirtilmemiş',
-            '[DOSYA_MALIYET]':
-              (selectedFileForAI.yaklasik_maliyet || 0).toLocaleString('tr-TR') + ' TL',
-            '[DOSYA_IHALE_SEKLI]': selectedFileForAI.ihale_sekli || 'Belirtilmemiş',
-            '[KURUM_ADI]': activeMeta?.institution || 'Belirtilmemiş',
-            '[BIRIM_ADI]': (selectedFileForAI as any).birim_adi || 'Belirtilmemiş'
+            "[DOSYA_NO]": selectedFileForAI.temin_no || "Belirtilmemiş",
+            "[DOSYA_KONU]": selectedFileForAI.konu || "Belirtilmemiş",
+            "[DOSYA_MALIYET]":
+              (selectedFileForAI.yaklasik_maliyet || 0).toLocaleString(
+                "tr-TR",
+              ) + " TL",
+            "[DOSYA_IHALE_SEKLI]": selectedFileForAI.ihale_sekli ||
+              "Belirtilmemiş",
+            "[KURUM_ADI]": activeMeta?.institution || "Belirtilmemiş",
+            "[BIRIM_ADI]": (selectedFileForAI as any).birim_adi ||
+              "Belirtilmemiş",
           }}
           onClose={() => {
-            setShowAIModal(false)
-            setSelectedFileForAI(null)
+            setShowAIModal(false);
+            setSelectedFileForAI(null);
           }}
           onApply={(text) => {
-            console.log('AI tavsiyesi:', text)
-            setShowAIModal(false)
-            setSelectedFileForAI(null)
+            console.log("AI tavsiyesi:", text);
+            setShowAIModal(false);
+            setSelectedFileForAI(null);
           }}
         />
       )}
