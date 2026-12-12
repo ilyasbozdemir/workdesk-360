@@ -5,7 +5,7 @@ import {
   createRouter,
   Navigate,
 } from "@tanstack/react-router";
-import { PageWrapper } from "./components/layout/screenwrapper";
+import { screenwrapper } from "./components/layout/screenwrapper";
 import { APP_ROUTES } from "./constants/routeConstants";
 import { lazyRoute } from "./utils/lazyRoute";
 
@@ -197,7 +197,7 @@ const DosyaBelgeYonetimi = lazyRoute(
 );
 
 const rootRoute = createRootRoute({
-  component: PageWrapper,
+  component: screenwrapper,
 });
 
 const hesaplamaAraclariRoute = createRoute({

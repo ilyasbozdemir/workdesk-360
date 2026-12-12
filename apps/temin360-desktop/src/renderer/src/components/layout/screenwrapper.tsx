@@ -1,3 +1,15 @@
+/**
+ * screenwrapper.tsx — WorkDesk 360 Ana Layout Wrapper (Shell)
+ * 
+ * Bu dosya, uygulamanın ana pencere/screen wrapper'ünü içerir.
+ * Tüm layout-related hook'lar, modüller ve bileşenler burada import edip
+ * yeniden export edilerek tek bir entry point oluşturulur.
+ * 
+ * Kullanım:
+ *  - routes.tsx: import { screenwrapper } from './components/layout/screenwrapper'
+ *  - Diğer dosyalar: layout hook'ları doğrudan kullanın veya bu dosyadan re-export alın.
+ */
+
 import React, { useEffect } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,7 +58,13 @@ import { DetachedWindowLayout } from "./components/DetachedWindowLayout";
 import { SimpleLayout } from "./simple/SimpleLayout";
 import { TamperAlertBanner } from "../audit/TamperAlertBanner";
 
-export function PageWrapper(): React.ReactNode {
+/**
+ * Ana layout wrapper bileşeni.
+ * Uygulamanın pencere modu, auth kontrolü, sekme yönetimi ve modal lifecycle'ını
+ * tek noktadan yönetir. `temin_takip_view_mode` localStorage ayarı ile eski/yeni
+ * dosya detay görünümlü arasında geçiş de burayıThrough yönetir.
+ */
+export function screenwrapper(): React.ReactNode {
   const routerState = useRouterState();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -61,8 +79,11 @@ export function PageWrapper(): React.ReactNode {
     hashParams.get("mode") === "dosya_window";
   const isAnyWindowMode = isWindowMode || isDosyaWindowMode;
 
-  const { isSayiModalOpen, sayiInitialVal, setIsSayiModalOpen } =
-    useSayiyiYaziyaCevirModal();
+  const {
+    isSayiModalOpen,
+    sayiInitialVal,
+    setIsSayiModalOpen,
+  } = useSayiyiYaziyaCevirModal();
   const { isHesapModalOpen, setIsHesapModalOpen } = useHesapAraclariModal();
 
   const {
@@ -74,17 +95,18 @@ export function PageWrapper(): React.ReactNode {
     closeWorkspace,
     fileName,
   } = useWorkspaceStore();
-  const { loadSettings, layoutMode } = useSettingsStore();
+  const { unifiedStepperMode, alwaysShowQuickMenu, loadSettings, layoutMode } =
+    useSettingsStore();
   const { activeWorkspace } = useWorkspaceContextStore();
 
-  const { tabs, activeTabPath, addTab, clearTabs, clearDosyaTabs } =
-    useTabStore();
+  const { tabs, activeTabPath, addTab, clearTabs, clearDosyaTabs } = useTabStore();
 
   useDocumentTitle(routerState.location.pathname);
   useGlobalInteractivityGuard(
     `${routerState.location.href}::${activeTabPath || ""}`,
   );
 
+  // --- ID parametresi üzerinden dosya açma ---
   useEffect(() => {
     const idParam = searchParams.get("id");
     if (idParam) {
@@ -95,6 +117,7 @@ export function PageWrapper(): React.ReactNode {
     }
   }, [window.location.search, setActiveDosyaId, activeDosyaId]);
 
+  // --- Close / GDrive / Shutdown handler'ları ---
   const {
     isCloseModalOpen,
     setIsCloseModalOpen,
@@ -110,6 +133,7 @@ export function PageWrapper(): React.ReactNode {
 
   useWorkspaceLifecycle(isAnyWindowMode, navigate, queryClient);
 
+  // --- Ayarları / meta yükle ---
   useEffect(() => {
     if (activeFilePath && isAuthenticated) {
       loadSettings();
@@ -117,13 +141,16 @@ export function PageWrapper(): React.ReactNode {
     }
   }, [activeFilePath, isAuthenticated, loadSettings, loadActiveMeta]);
 
+  // --- Workspace değişişi (finance / procurement) ---
   useEffect(() => {
     if (isAnyWindowMode) return;
     if (activeFilePath && isAuthenticated) {
       addTab(routerState.location.href);
       const pathname = routerState.location.pathname;
       if (pathname.startsWith(APP_ROUTES.BKMYBS_MALI_YONETIM)) {
-        if (useWorkspaceContextStore.getState().activeWorkspace !== "finance") {
+        if (
+          useWorkspaceContextStore.getState().activeWorkspace !== "finance"
+        ) {
           useWorkspaceContextStore.getState().setActiveWorkspace("finance");
         }
       } else {
@@ -143,6 +170,7 @@ export function PageWrapper(): React.ReactNode {
     isAnyWindowMode,
   ]);
 
+  // --- Sekmeleri temizle (pencer kapatıldığında) ---
   useEffect(() => {
     if (isAnyWindowMode) return;
     if (!activeFilePath || !isAuthenticated) {
@@ -150,6 +178,7 @@ export function PageWrapper(): React.ReactNode {
     }
   }, [activeFilePath, isAuthenticated, clearTabs, isAnyWindowMode]);
 
+  // --- Dosya ID tracking & query invalidation ---
   const prevDosyaIdRef = React.useRef<number | null>(activeDosyaId);
   useEffect(() => {
     if (prevDosyaIdRef.current !== activeDosyaId) {
@@ -158,6 +187,7 @@ export function PageWrapper(): React.ReactNode {
     }
   }, [activeDosyaId, queryClient]);
 
+  // --- Son dosya kapatıldığında sekmeleri temizle ---
   useEffect(() => {
     if (isAnyWindowMode) return;
     if (activeDosyaId === null) {
@@ -165,6 +195,7 @@ export function PageWrapper(): React.ReactNode {
     }
   }, [activeDosyaId, clearDosyaTabs, isAnyWindowMode]);
 
+  // --- Mod modu routing ---
   if (isAnyWindowMode) {
     return (
       <DetachedWindowLayout
@@ -182,6 +213,7 @@ export function PageWrapper(): React.ReactNode {
     return <LockScreen />;
   }
 
+  // --- Simple layout modu ---
   if (layoutMode === "simple") {
     return (
       <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
@@ -222,6 +254,7 @@ export function PageWrapper(): React.ReactNode {
     );
   }
 
+  // --- Varsayılan layout (Header + TabsBar + Workspace + Footer) ---
   return (
     <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
       <DisclaimerModal />
