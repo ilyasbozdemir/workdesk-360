@@ -101,6 +101,11 @@ export function TakipHeader({
           useWorkspaceStore.getState().setActiveDosyaId(activeDosya.id);
           localStorage.setItem("temin_takip_view_mode", "detay");
           window.dispatchEvent(
+            new CustomEvent("dosya-detay:open", {
+              detail: { dosyaId: activeDosya.id },
+            }),
+          );
+          window.dispatchEvent(
             new CustomEvent("takip:view-mode-changed", {
               detail: {
                 mode: "detay",

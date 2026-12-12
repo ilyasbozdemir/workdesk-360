@@ -24,6 +24,13 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
   const [showDosyaDetay, setShowDosyaDetay] = useState(false);
+
+  // "Dosya Detayı" butonu (takip üst çubuğu) birleşik ekranı açar.
+  useEffect(() => {
+    const open = (): void => setShowDosyaDetay(true);
+    window.addEventListener("dosya-detay:open", open);
+    return () => window.removeEventListener("dosya-detay:open", open);
+  }, []);
   const {
     needsSetup,
     isModalOpen,
