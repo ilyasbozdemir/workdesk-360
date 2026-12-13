@@ -96,8 +96,9 @@ export const routeComponents: Record<string, () => React.ReactElement> = {
   "/dosya/detay": lazyRoute(() =>
     import("../../screens/dosya/dosyaDetay/DosyaDetayScreen")
   ),
-  "/dosya/detay-klasik": lazyRoute(() =>
-    import("../../screens/dosya/dosyaDetay/KlasikDosyaDetay.screen")
+  "/dosya/detay-klasik": lazyRoute(
+    () => import("../../screens/system/TakipScreen"),
+    "TakipScreen",
   ),
   "/dosya": lazyRoute(
     () => import("../../screens/system/TakipScreen"),

@@ -34,9 +34,7 @@ export function InlineBelgeOnizleme({
     ActiveComponent,
     formData,
     setFormData,
-    personelListesi,
-    firmaListesi,
-    birimListesi,
+    documentLayers,
     localShowLogoLeft,
     localShowLogoRight,
     orientation,
@@ -176,12 +174,11 @@ export function InlineBelgeOnizleme({
           orientation={orientation}
           ActiveComponent={ActiveComponent}
           selectedDocId={selectedDocId}
+          dosyaId={dosyaId}
           isEditingMode={false}
           formData={formData}
           setFormData={setFormData}
-          personelListesi={personelListesi}
-          firmaListesi={firmaListesi}
-          birimListesi={birimListesi}
+          documentLayers={documentLayers}
           localShowLogoLeft={localShowLogoLeft}
           localShowLogoRight={localShowLogoRight}
         />

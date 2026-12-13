@@ -146,13 +146,12 @@ export function getTabLabel(fullPath: string): string {
     if (tab === 'mevzuat') return 'BKMYBS — Mevzuat & Parametreler'
     return 'BKMYBS & Mali Yönetim (Beta)'
   }
-  if (path.startsWith('/dosya/detay-klasik')) {
-    return 'Klasik Dosya Detayı'
+  if (path.startsWith('/dosya/detay-klasik') || path.startsWith(APP_ROUTES.TAKIP)) {
+    return 'Dosya Takip (Eski)'
   }
   if (
     path === '/dosya' ||
     path.startsWith(APP_ROUTES.DOSYA_DETAY) ||
-    path.startsWith(APP_ROUTES.TAKIP) ||
     path.startsWith('/dosya/detay') ||
     path.startsWith('/dosya/takip') ||
     /^\/dosya\/\d+(\/|$)/.test(path)
@@ -353,7 +352,7 @@ export const useTabStore = create<TabState>((set, get) => ({
           updatedTabs[targetIdx] = {
             ...firstTab,
             path,
-            label: 'Dosya Detayları',
+            label: getTabLabel(path),
             history: newHistory,
             currentIndex: newHistory.length - 1
           }

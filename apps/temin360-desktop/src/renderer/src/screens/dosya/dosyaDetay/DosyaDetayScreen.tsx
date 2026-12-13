@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { LayoutGrid, Layers, ListChecks } from "lucide-react";
 import { useTakip } from "../../system/takip/components/useTakip";
 import { useTabStore } from "../../../store/tabStore";
 import { useGlobalDocumentPreviewStore } from "../../../store/globalDocumentPreviewStore";
@@ -18,6 +18,13 @@ import {
   STAGES,
 } from "./DosyaMerkeziView";
 import { InlineBelgeOnizleme } from "./InlineBelgeOnizleme";
+
+const DenetimOzetScreen = lazy(() => import("./KlasikDosyaDetay.screen"));
+const KlasikTakipScreen = lazy(() =>
+  import("../../system/TakipScreen").then((m) => ({ default: m.TakipScreen }))
+);
+
+type DetayViewMode = "merkez" | "denetim" | "takip";
 
 const DOC_NAME_TO_TEMPLATE: Record<string, string> = {
   "İhtiyaç Listesi Cetveli": "ihtiyac-listesi",
@@ -216,6 +223,7 @@ export default function DosyaDetayScreen({
   ]);
 
   const [localVm, setLocalVm] = useState<DosyaViewModel | null>(derivedVm);
+  const [viewMode, setViewMode] = useState<DetayViewMode>("merkez");
 
   // Aktif dosya veya DB verisi güncellendiğinde yerel vm'i senkronize et
   useEffect(() => {
@@ -302,48 +310,114 @@ export default function DosyaDetayScreen({
 
   return (
     <div className="w-full space-y-2">
-      {/* ÜST GEÇİŞ ÇUBUĞU */}
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 pt-3 sm:px-5">
+      {/* TEKİL ÜST GÖRÜNÜM SEÇİCİ — hiçbir görünüm silinmeden tek noktadan geçiş */}
+      <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 pt-3 sm:px-5">
         <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           Dosya Detayı · {vm.dosyaNo}
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            if (onOpenClassic) {
-              onOpenClassic();
-            } else {
-              addTab(APP_ROUTES.DOSYA_DETAY_KLASIK);
-            }
-          }}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-800 hover:text-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 cursor-pointer"
+        <div
+          role="tablist"
+          aria-label="Dosya detay görünümü"
+          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-slate-700 dark:bg-slate-800/90"
         >
-          Eski görünüme geç
-          <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "merkez"}
+            onClick={() => setViewMode("merkez")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+              viewMode === "merkez"
+                ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            <span>Dosya Merkezi</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "denetim"}
+            onClick={() => setViewMode("denetim")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+              viewMode === "denetim"
+                ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            <span>Denetim Özeti</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "takip"}
+            onClick={() => {
+              if (onOpenClassic) {
+                onOpenClassic();
+              } else {
+                setViewMode("takip");
+              }
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+              viewMode === "takip"
+                ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+            }`}
+          >
+            <ListChecks className="h-3.5 w-3.5" />
+            <span>Klasik Takip</span>
+          </button>
+        </div>
       </div>
 
-      {/* DOSYA MERKEZİ GÖRÜNÜMÜ */}
-      <DosyaMerkeziView
-        vm={vm}
-        onChange={handleVmChange}
-        onBelgeAc={openBelge}
-        onBelgeYazdir={openBelge}
-        onAksiyon={handleAksiyon}
-        onKaydet={handleKaydet}
-        renderBelgeOnizleme={(doc) => {
-          const templateId = resolveDocTemplateCode(doc);
-          return (
-            <InlineBelgeOnizleme
-              key={`${activeDosyaId ?? "none"}-${templateId}`}
-              templateId={templateId}
-              dosyaId={activeDosyaId}
-              docTitle={doc.n}
-              onOpenFull={() => openBelge(doc)}
-            />
-          );
-        }}
-      />
+      {/* SEÇİLİ GÖRÜNÜM */}
+      {viewMode === "merkez" && (
+        <DosyaMerkeziView
+          vm={vm}
+          onChange={handleVmChange}
+          onBelgeAc={openBelge}
+          onBelgeYazdir={openBelge}
+          onAksiyon={handleAksiyon}
+          onKaydet={handleKaydet}
+          renderBelgeOnizleme={(doc) => {
+            const templateId = resolveDocTemplateCode(doc);
+            return (
+              <InlineBelgeOnizleme
+                key={`${activeDosyaId ?? "none"}-${templateId}`}
+                templateId={templateId}
+                dosyaId={activeDosyaId}
+                docTitle={doc.n}
+                onOpenFull={() => openBelge(doc)}
+              />
+            );
+          }}
+        />
+      )}
+
+      {viewMode === "denetim" && (
+        <Suspense
+          fallback={
+            <div className="p-10 text-center text-xs text-slate-500">
+              Denetim özeti yükleniyor...
+            </div>
+          }
+        >
+          <DenetimOzetScreen onBackToNew={() => setViewMode("merkez")} />
+        </Suspense>
+      )}
+
+      {viewMode === "takip" && (
+        <Suspense
+          fallback={
+            <div className="p-10 text-center text-xs text-slate-500">
+              Klasik takip ekranı yükleniyor...
+            </div>
+          }
+        >
+          <KlasikTakipScreen />
+        </Suspense>
+      )}
     </div>
   );
 }

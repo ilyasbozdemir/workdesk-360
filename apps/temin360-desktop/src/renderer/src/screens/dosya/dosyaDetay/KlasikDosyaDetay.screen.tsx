@@ -315,7 +315,8 @@ export default function KlasikDosyaDetayScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("belgeler")}
+                  onClick={() =>
+                    setActiveTab("belgeler")}
                   className="flex h-8 items-center rounded-lg bg-white px-2.5 text-[10px] font-bold text-blue-600 shadow-2xs dark:bg-slate-900 dark:text-blue-400 cursor-pointer"
                 >
                   Eski

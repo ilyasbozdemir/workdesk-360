@@ -129,6 +129,9 @@ const TakipScreen = lazyRoute(
   () => import("./screens/system/TakipScreen"),
   "TakipScreen",
 );
+const DosyaDetayScreen = lazyRoute(() =>
+  import("./screens/dosya/dosyaDetay/DosyaDetayScreen")
+);
 const EbysScreen = lazyRoute(() => import("./screens/ebys/index.screen"));
 const ModulMagazasiScreen = lazyRoute(() =>
   import("./screens/modul-magazasi/index.screen")
@@ -496,6 +499,12 @@ const dosyaKunyeRoute = createRoute({
   component: DosyaDataInspectorScreen,
 });
 
+const dosyaDetayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: APP_ROUTES.DOSYA_DETAY,
+  component: DosyaDetayScreen,
+});
+
 // Dosya Aşamaları
 const hazirlikVeIhtiyacRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -692,6 +701,7 @@ const routeTree = rootRoute.addChildren([
   profilRoute,
   dosyaRoute,
   dosyaKunyeRoute,
+  dosyaDetayRoute,
   hazirlikVeIhtiyacRoute,
   piyasaFiyatArastirmasiRoute,
   siparisVeSozlesmeRoute,

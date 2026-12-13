@@ -145,8 +145,10 @@ export function TakipHeader({
         </div>
       </div>
 
-      {/* Sağ: Düzenli Gruplanmış Görünüm Seçici ve Aksiyon Grubu.
-          Dar ekranda satırlar dağılmak yerine tek satır yatay kaydırılır. */}
+      {
+        /* Sağ: Düzenli Gruplanmış Görünüm Seçici ve Aksiyon Grubu.
+          Dar ekranda satırlar dağılmak yerine tek satır yatay kaydırılır. */
+      }
       <div className="flex items-center gap-2.5 overflow-x-auto pb-0.5 custom-scrollbar">
         {/* 1. GRUP: Görünüm Navigasyonu (Segmented Switch) */}
         <nav
@@ -203,7 +205,10 @@ export function TakipHeader({
               title="Toplu dosya ekleme ve JSON içe aktarma araçları"
               aria-expanded={importMenuOpen}
             >
-              <FileDown size={13} className="text-slate-500 dark:text-slate-400" />
+              <FileDown
+                size={13}
+                className="text-slate-500 dark:text-slate-400"
+              />
               <span className="hidden sm:inline">İçe Aktar</span>
               <ChevronDown
                 size={12}
