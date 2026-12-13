@@ -21,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import type { MalzemeTabloPopoverProps } from "../types";
+import { STEP_LABELS } from "@renderer/constants/stepLabels";
 
 export interface PopoverItemConfig {
   id: string;
@@ -93,7 +94,7 @@ export function buildDocumentCategories(
   const rawCategories: PopoverCategoryConfig[] = [
     {
       id: "talepBaslangic",
-      title: "1. Ödenek, Talep & Hazırlık Belgeleri",
+      title: `${STEP_LABELS.STEP_1} Belgeleri`,
       icon: FolderPlus,
       iconColorClass: "text-teal-500",
       steps: [1, 2],
@@ -159,7 +160,7 @@ export function buildDocumentCategories(
     },
     {
       id: "onayBelgeleri",
-      title: "2. Onay Belgesi (Araştırmadan Önce)",
+      title: "Onay Belgesi (Araştırmadan Önce)",
       icon: FileCheck,
       iconColorClass: "text-amber-500",
       steps: [2],
@@ -176,7 +177,7 @@ export function buildDocumentCategories(
     },
     {
       id: "komisyon",
-      title: "3. Komisyon Görevlendirmeleri",
+      title: "Komisyon Görevlendirmeleri",
       icon: Users,
       iconColorClass: "text-blue-500",
       steps: [1, 2, 3, 4],
@@ -219,7 +220,7 @@ export function buildDocumentCategories(
     },
     {
       id: "fiyatArastirma",
-      title: "Fiyat Araştırma Belgeleri",
+      title: `${STEP_LABELS.STEP_2} Belgeleri`,
       icon: ClipboardList,
       iconColorClass: "text-indigo-500",
       steps: [2],
@@ -374,7 +375,7 @@ export function buildDocumentCategories(
     },
     {
       id: "kabulOdeme",
-      title: "Muayene & Kabul & Ödeme Belgeleri",
+      title: `${STEP_LABELS.STEP_4} Belgeleri`,
       icon: Check,
       iconColorClass: "text-emerald-600",
       steps: [4],
