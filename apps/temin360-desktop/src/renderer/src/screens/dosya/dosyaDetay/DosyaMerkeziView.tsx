@@ -12,7 +12,7 @@ import {
 /** Belge durumu: 0 Üretilmedi → 1 Taslak → 2 İmzada → 3 İmzalı */
 export type DocStatus = 0 | 1 | 2 | 3;
 /** Belgenin ihtiyaç duyabileceği ön koşul anahtarları */
-export type ReqKey = "yetkili" | "fark";
+export type ReqKey = "yetkili";
 
 export interface Stage {
   n: string;
@@ -53,13 +53,6 @@ interface ToastMsg {
   m: string;
   u?: () => void;
 }
-/** "Sıradaki adım" kartının verisi */
-interface Action {
-  title: string;
-  desc: string;
-  label: string;
-  run: () => void;
-}
 
 /** Dosya durumu: Yönetim panelindeki "Durum" select'ine bağlanır */
 export type Durum = "devam" | "tamamlandi";
@@ -96,6 +89,14 @@ export interface DosyaViewModel {
   yapilacaklar: Todo[];
   aksiyonlar?: Aksiyon[]; // verilmezse DEFAULT_AKSIYONLAR kullanılır
 }
+export interface QuickTool {
+  id: string;
+  title: string;
+  subtitle: string;
+  to: string;
+  tone?: "blue" | "amber" | "indigo" | "emerald" | "purple";
+}
+
 /** Bileşenin dış sözleşmesi */
 export interface DosyaMerkeziProps {
   vm: DosyaViewModel; // gösterilecek veri
@@ -104,6 +105,9 @@ export interface DosyaMerkeziProps {
   onBelgeYazdir?: (d: Doc) => void; // Belgeler sayfasındaki "Yazdır"
   onAksiyon?: (id: string) => void; // başlıktaki düğmeler
   onKaydet?: (vm: DosyaViewModel) => void; // Yönetim → "Kaydet"
+  onOpenStage?: (stageNo: number) => void; // Seçili aşamanın gerçek çalışma ekranına git
+  quickTools?: QuickTool[]; // Klasik Takip'ten birleştirilen Hızlı Araçlar
+  onQuickTool?: (tool: QuickTool) => void;
   renderBelgeOnizleme?: (d: Doc) => ReactNode; // Gerçek DocumentEngine önizleme bileşeni
 }
 
@@ -257,14 +261,6 @@ export const INITIAL_REQ: Record<ReqKey, Requirement> = {
     label: "Harcama yetkilisi",
     opts: ["Ahmet ARI — Belediye Başkanı", "Ali VELİ — Fen İşleri Müdürü"],
   },
-  fark: {
-    t: "Fiyat farkı dayanağı seçilmemiş",
-    why: "İsteğe bağlı · onay belgesinde kullanılır",
-    ok: false,
-    optional: true,
-    label: "Dayanak",
-    opts: ["Fiyat farkı yok", "Dayanak: 2026/3 genelge"],
-  },
 };
 
 // Para birimi biçimlendirici (TR yerel ayarı)
@@ -345,12 +341,12 @@ const Card = (
   },
 ) => (
   <section
-    className={`overflow-hidden rounded-2xl bg-white shadow-md shadow-slate-300/40 ring-1 ring-slate-900/5 dark:bg-slate-800 dark:shadow-none dark:ring-white/10 ${className}`}
+    className={`overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-[0_2px_6px_rgba(15,23,42,0.06),0_8px_20px_rgba(15,23,42,0.04)] dark:border-slate-700/70 dark:bg-slate-800/95 dark:shadow-none ${className}`}
   >
     {title && (
-      <header className="flex items-center justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-4 py-3 dark:border-slate-700 dark:from-slate-800 dark:to-slate-800">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-          <i className="h-4 w-1 rounded-full bg-gradient-to-b from-blue-500 to-indigo-500" />
+      <header className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-700/70 dark:bg-slate-800/80">
+        <h2 className="flex items-center gap-2 text-[13px] font-bold tracking-tight text-slate-900 dark:text-white">
+          <i className="h-4 w-1 rounded-full bg-gradient-to-b from-blue-500 to-indigo-600" />
           {title}
         </h2>
         <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -358,7 +354,7 @@ const Card = (
         </div>
       </header>
     )}
-    <div className="p-4">{children}</div>
+    <div className="p-3.5">{children}</div>
   </section>
 );
 
@@ -419,27 +415,114 @@ const Table = ({ head, children }: { head: string[]; children: ReactNode }) => (
   </div>
 );
 
-/* ═════════════════════════ SIRADAKİ ADIM ═════════════════════════ */
+/* ═════════════════════════ KONTROL ALANI ═════════════════════════ */
 
-/** Kullanıcıya bir sonraki mantıklı işlemi tek tuşla sunan kart */
-function NextAction({ a }: { a: Action }) {
+/** Dosya kontrol çubuğu: ön koşul durumu, canlı özet ve tetiklendikçe açılan araç paneli */
+function ControlBar({
+  req,
+  kalemCount,
+  firmCount,
+  signedCount,
+  totalDocs,
+  onFix,
+  quickTools,
+  onQuickTool,
+}: {
+  req: Record<ReqKey, Requirement>;
+  kalemCount: number;
+  firmCount: number;
+  signedCount: number;
+  totalDocs: number;
+  onFix: (k: ReqKey) => void;
+  quickTools?: QuickTool[];
+  onQuickTool?: (tool: QuickTool) => void;
+}) {
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const missingReq = (Object.entries(req) as [ReqKey, Requirement][]).filter(
+    ([, r]) => !r.ok && !r.optional,
+  );
+
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3 shadow-md shadow-slate-300/40 ring-1 ring-blue-500/30 dark:bg-slate-800 dark:shadow-none">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
-        <Icon name="bolt" className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1 basis-48">
-        <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-300">
-          Sıradaki adım
+    <div className="mb-2.5 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-700/70 dark:bg-slate-800/95">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-bold tracking-tight text-slate-800 dark:text-slate-100">
+            <span className="grid size-6 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+              <Icon name="layers" className="size-3.5" />
+            </span>
+            Kontrol Alanı
+          </span>
+          <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+          {missingReq.length > 0
+            ? (
+              missingReq.map(([key, r]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onFix(key)}
+                  className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-100 cursor-pointer dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-900"
+                >
+                  <Icon name="alert" className="size-3" />
+                  Eksik: {r.t}
+                </button>
+              ))
+            )
+            : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
+                <Icon name="check" className="size-3" />
+                Ön koşullar tamam
+              </span>
+            )}
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums dark:bg-slate-700/70 dark:text-slate-300">
+            {kalemCount} kalem · {firmCount} teklif · {signedCount}/{totalDocs}
+            {" "}
+            imzalı
+          </span>
         </div>
-        <div className="truncate text-sm font-semibold">{a.title}</div>
-        <div className="text-xs text-slate-500 dark:text-slate-400">
-          {a.desc}
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {quickTools && quickTools.length > 0 && (
+            <Btn
+              v={toolsOpen ? "primary" : "default"}
+              icon="bolt"
+              onClick={() => setToolsOpen((o) => !o)}
+              aria-expanded={toolsOpen}
+            >
+              Araçlar &amp; Modüller
+            </Btn>
+          )}
         </div>
       </div>
-      <Btn v="primary" onClick={a.run} className="w-full sm:w-auto">
-        {a.label}
-      </Btn>
+
+      {/* Tetiklendikçe açılan araç paneli */}
+      {toolsOpen && quickTools && quickTools.length > 0 && (
+        <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700/70">
+          {quickTools.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              onClick={() => {
+                setToolsOpen(false);
+                onQuickTool?.(tool);
+              }}
+              className="group flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/60 cursor-pointer dark:border-slate-700 dark:bg-slate-900/50 dark:hover:border-blue-700 dark:hover:bg-blue-950/30"
+            >
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  {tool.title}
+                </div>
+                <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {tool.subtitle}
+                </div>
+              </div>
+              <Icon
+                name="chevron"
+                className="size-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-500"
+              />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -527,25 +610,37 @@ interface WorkAreaProps {
   win: number;
   setWin: (i: number) => void;
   toast: (m: string, u?: () => void) => void;
+  onOpenStage?: (stageNo: number) => void;
 }
 
 /** Seçili aşamaya göre içerik değişir: kalemler, teklifler, sipariş, kabul, kapaklar */
 function WorkArea(
-  { stages, firms, ym, kalemler, sel, win, setWin, toast }: WorkAreaProps,
+  { stages, firms, ym, kalemler, sel, win, setWin, toast, onOpenStage }:
+    WorkAreaProps,
 ) {
   const w = firms[win] ?? firms[0] ?? null; // kazanan firma
   return (
     <Card
       title={`${sel}. ${stages[sel - 1].n}`}
-      aside={sel === 1 && (
-        <Btn
-          v="primary"
-          icon="plus"
-          onClick={() => toast("Kalem ekleme açıldı")}
-        >
-          Kalem ekle
-        </Btn>
-      )}
+      aside={onOpenStage
+        ? (
+          <Btn
+            v="primary"
+            icon="external"
+            onClick={() => onOpenStage(sel)}
+          >
+            Aşamaya Git
+          </Btn>
+        )
+        : sel === 1 && (
+          <Btn
+            v="primary"
+            icon="plus"
+            onClick={() => toast("Kalem ekleme açıldı")}
+          >
+            Kalem ekle
+          </Btn>
+        )}
     >
       {/* 1) İhtiyaç: kalem listesi + yaklaşık maliyet */}
       {sel === 1 && (
@@ -614,7 +709,8 @@ function WorkArea(
                 {w ? w.n : "Henüz kazanan firma seçilmedi"}
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-300">
-                <span className="tabular-nums">{fmt(w?.t ?? 0)}</span> · teslim 7 gün
+                <span className="tabular-nums">{fmt(w?.t ?? 0)}</span>{" "}
+                · teslim 7 gün
               </div>
             </div>
           </div>
@@ -656,7 +752,7 @@ function WorkArea(
                 </Badge>
               </td>
               <td className="text-right tabular-nums font-medium">
-                {fmt(w.t)}
+                {fmt(w?.t ?? 0)}
               </td>
             </tr>
           </Table>
@@ -664,19 +760,24 @@ function WorkArea(
       )}
 
       {/* 5) Klasör ve kapaklar: önizleme satırları */}
-      {sel === 5 &&
-        ["Klasör kapağı", "Dosya içindekiler"].map((n) => (
-          <div
-            key={n}
-            className="flex items-center justify-between border-b border-slate-100 py-2.5 last:border-0 dark:border-slate-700"
-          >
-            <span className="flex items-center gap-2 text-sm font-medium">
-              <Icon name="file" className="size-4 text-slate-400" />
-              {n}
-            </span>
-            <Btn onClick={() => toast("Önizleme açıldı")}>Önizle</Btn>
-          </div>
-        ))}
+      {sel === 5 && (
+        <div className="space-y-2">
+          {["Klasör kapağı", "Dosya içindekiler"].map((n) => (
+            <div
+              key={n}
+              className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2.5 transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:border-slate-700/70 dark:bg-slate-900/40"
+            >
+              <span className="flex items-center gap-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                <span className="grid size-7 place-items-center rounded-lg bg-white text-slate-500 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+                  <Icon name="file" className="size-3.5" />
+                </span>
+                {n}
+              </span>
+              <Btn onClick={() => toast("Önizleme açıldı")}>Önizle</Btn>
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }
@@ -839,7 +940,7 @@ function DocumentList(
           </label>
         </div>
         <div
-          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5"
+          className="flex flex-wrap gap-1.5"
           role="group"
           aria-label="Durum filtresi"
         >
@@ -849,13 +950,13 @@ function DocumentList(
               type="button"
               onClick={() => setFlt(k)}
               aria-pressed={flt === k}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset transition-colors ${
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset transition-colors cursor-pointer ${
                 flt === k
                   ? "bg-slate-900 text-white ring-slate-900 dark:bg-white dark:text-slate-900 dark:ring-white"
-                  : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600"
+                  : "bg-slate-50 text-slate-600 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900/60 dark:text-slate-300 dark:ring-slate-700"
               }`}
             >
-              {l} <span className="tabular-nums opacity-70">{n}</span>
+              {l} <span className="tabular-nums opacity-75">{n}</span>
             </button>
           ))}
         </div>
@@ -1134,16 +1235,18 @@ function AnalyticsPanel(
         <div className="text-xs text-slate-600 dark:text-slate-300">
           Tasarruf
           <div className="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-            {hasSavings && w ? (
-              <>
-                %{pct.toFixed(1).replace(".", ",")}{" "}
-                <span className="text-xs font-medium">· {fmt(ym - w.t)}</span>
-              </>
-            ) : (
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Teklif bekleniyor
-              </span>
-            )}
+            {hasSavings && w
+              ? (
+                <>
+                  %{pct.toFixed(1).replace(".", ",")}{" "}
+                  <span className="text-xs font-medium">· {fmt(ym - w.t)}</span>
+                </>
+              )
+              : (
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Teklif bekleniyor
+                </span>
+              )}
           </div>
         </div>
       </div>
@@ -1588,14 +1691,12 @@ function BelgelerSayfasi(
                             isCurrent
                               ? "bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-900"
                               : isDone
-                                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300"
+                              : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
                           }`}
-                          title={
-                            disabled
-                              ? `Ön koşul eksik: ${req[sec.req!].t}`
-                              : `Durumu "${step.label}" yap`
-                          }
+                          title={disabled
+                            ? `Ön koşul eksik: ${req[sec.req!].t}`
+                            : `Durumu "${step.label}" yap`}
                         >
                           <span
                             className={`size-1.5 rounded-full ${
@@ -1610,53 +1711,58 @@ function BelgelerSayfasi(
 
                   {/* Hızlı Aksiyon Düğmeleri */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {blocked(sec) ? (
-                      <>
-                        <Badge cls="bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-900">
-                          Eksik: {req[sec.req!].t}
-                        </Badge>
-                        <Btn v="primary" onClick={() => onFix(sec.req!)}>
-                          Düzelt
-                        </Btn>
-                      </>
-                    ) : (
-                      <>
-                        {sec.st === 0 && (
+                    {blocked(sec)
+                      ? (
+                        <>
+                          <Badge cls="bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-900">
+                            Eksik: {req[sec.req!].t}
+                          </Badge>
                           <Btn
                             v="primary"
-                            onClick={() => onAdvance(sec.id)}
+                            onClick={() => onFix(sec.req!)}
                           >
-                            Taslak Oluştur
+                            Düzelt
                           </Btn>
-                        )}
-                        {sec.st === 1 && (
-                          <Btn
-                            v="primary"
-                            icon="send"
-                            onClick={() => onAdvance(sec.id)}
-                          >
-                            İmzaya Gönder
-                          </Btn>
-                        )}
-                        {sec.st === 2 && (
-                          <Btn
-                            v="success"
-                            icon="check"
-                            onClick={() => onAdvance(sec.id)}
-                          >
-                            İmzalı Yap
-                          </Btn>
-                        )}
-                        {sec.st === 3 && (
-                          <Btn
-                            v="ghost"
-                            onClick={() => onSetStatus(sec.id, 2)}
-                          >
-                            İmzayı Geri Al
-                          </Btn>
-                        )}
-                      </>
-                    )}
+                        </>
+                      )
+                      : (
+                        <>
+                          {sec.st === 0 && (
+                            <Btn
+                              v="primary"
+                              onClick={() => onAdvance(sec.id)}
+                            >
+                              Taslak Oluştur
+                            </Btn>
+                          )}
+                          {sec.st === 1 && (
+                            <Btn
+                              v="primary"
+                              icon="send"
+                              onClick={() => onAdvance(sec.id)}
+                            >
+                              İmzaya Gönder
+                            </Btn>
+                          )}
+                          {sec.st === 2 && (
+                            <Btn
+                              v="success"
+                              icon="check"
+                              onClick={() => onAdvance(sec.id)}
+                            >
+                              İmzalı Yap
+                            </Btn>
+                          )}
+                          {sec.st === 3 && (
+                            <Btn
+                              v="ghost"
+                              onClick={() => onSetStatus(sec.id, 2)}
+                            >
+                              İmzayı Geri Al
+                            </Btn>
+                          )}
+                        </>
+                      )}
                     {!renderBelgeOnizleme && (
                       <>
                         <Btn
@@ -1679,76 +1785,83 @@ function BelgelerSayfasi(
               </div>
 
               {/* Gerçek DocumentEngine Önizleme (varsa) veya Varsayılan Kâğıt Önizleme */}
-              {renderBelgeOnizleme ? (
-                renderBelgeOnizleme(sec)
-              ) : (
-              <div
-                className="relative mx-auto max-w-[640px] overflow-hidden bg-white p-5 text-slate-900 shadow-lg ring-1 ring-slate-900/10 sm:p-9"
-                style={{ fontFamily: "Georgia, serif" }}
-              >
-                {sec.st < 3 && (
+              {renderBelgeOnizleme
+                ? (
+                  renderBelgeOnizleme(sec)
+                )
+                : (
                   <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 grid -rotate-12 select-none place-items-center text-5xl font-bold text-slate-900/5 sm:text-7xl"
+                    className="relative mx-auto max-w-[640px] overflow-hidden bg-white p-5 text-slate-900 shadow-lg ring-1 ring-slate-900/10 sm:p-9"
+                    style={{ fontFamily: "Georgia, serif" }}
                   >
-                    {FLOW[sec.st].label.toUpperCase()}
-                  </div>
-                )}
-                <div className="relative text-center">
-                  <div className="text-[11px] tracking-[.3em]">T.C.</div>
-                  <div className="text-sm font-bold">
-                    {vm.birim.toUpperCase()}
-                  </div>
-                  <h3 className="mt-3 text-base font-bold underline">
-                    {sec.n.toUpperCase()}
-                  </h3>
-                  <div className="mt-1 text-xs text-slate-500">
-                    Dosya No: {vm.dosyaNo} · Tarih: {tarih(vm.tarihler.acilis)}
-                  </div>
-                </div>
-                <table className="relative mt-5 w-full border-collapse text-xs">
-                  <tbody>
-                    {([
-                      ["İşin adı", vm.baslik],
-                      [
-                        "İşin türü",
-                        `${vm.tur} (4734 s. Kanun, doğrudan temin)`,
-                      ],
-                      ["Yaklaşık maliyet", fmt(vm.yaklasikMaliyet)],
-                      ...(kazanan
-                        ? [["Yüklenici", kazanan.n], [
-                          "Teklif tutarı",
-                          fmt(kazanan.t),
-                        ]]
-                        : []),
-                      ["Teslim tarihi", tarih(vm.tarihler.teslim)],
-                    ] as [string, string][]).map(([k, v]) => (
-                      <tr key={k}>
-                        <th className="w-2/5 border border-slate-400 bg-slate-50 p-1.5 text-left font-semibold">
-                          {k}
-                        </th>
-                        <td className="border border-slate-400 p-1.5">{v}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="relative mt-4 text-xs leading-relaxed">
-                  Yukarıda bilgileri yer alan işe ilişkin{" "}
-                  {sec.n.toLocaleLowerCase("tr")}{" "}
-                  ilgili mevzuat hükümlerine uygun olarak düzenlenmiştir.
-                </p>
-                <div className="relative mt-10 grid grid-cols-3 gap-2 text-center text-[11px]">
-                  {["Hazırlayan", "Kontrol", "Harcama Yetkilisi"].map((r) => (
-                    <div key={r}>
-                      <div className="mb-8 font-semibold">{r}</div>
-                      <div className="border-t border-slate-400 pt-1 text-slate-500">
-                        {sec.st === 3 ? "İmzalandı" : "Ad Soyad"}
+                    {sec.st < 3 && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 grid -rotate-12 select-none place-items-center text-5xl font-bold text-slate-900/5 sm:text-7xl"
+                      >
+                        {FLOW[sec.st].label.toUpperCase()}
+                      </div>
+                    )}
+                    <div className="relative text-center">
+                      <div className="text-[11px] tracking-[.3em]">T.C.</div>
+                      <div className="text-sm font-bold">
+                        {vm.birim.toUpperCase()}
+                      </div>
+                      <h3 className="mt-3 text-base font-bold underline">
+                        {sec.n.toUpperCase()}
+                      </h3>
+                      <div className="mt-1 text-xs text-slate-500">
+                        Dosya No: {vm.dosyaNo} · Tarih:{" "}
+                        {tarih(vm.tarihler.acilis)}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-              )}
+                    <table className="relative mt-5 w-full border-collapse text-xs">
+                      <tbody>
+                        {([
+                          ["İşin adı", vm.baslik],
+                          [
+                            "İşin türü",
+                            `${vm.tur} (4734 s. Kanun, doğrudan temin)`,
+                          ],
+                          ["Yaklaşık maliyet", fmt(vm.yaklasikMaliyet)],
+                          ...(kazanan
+                            ? [["Yüklenici", kazanan.n], [
+                              "Teklif tutarı",
+                              fmt(kazanan.t),
+                            ]]
+                            : []),
+                          ["Teslim tarihi", tarih(vm.tarihler.teslim)],
+                        ] as [string, string][]).map(([k, v]) => (
+                          <tr key={k}>
+                            <th className="w-2/5 border border-slate-400 bg-slate-50 p-1.5 text-left font-semibold">
+                              {k}
+                            </th>
+                            <td className="border border-slate-400 p-1.5">
+                              {v}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="relative mt-4 text-xs leading-relaxed">
+                      Yukarıda bilgileri yer alan işe ilişkin{" "}
+                      {sec.n.toLocaleLowerCase("tr")}{" "}
+                      ilgili mevzuat hükümlerine uygun olarak düzenlenmiştir.
+                    </p>
+                    <div className="relative mt-10 grid grid-cols-3 gap-2 text-center text-[11px]">
+                      {["Hazırlayan", "Kontrol", "Harcama Yetkilisi"].map((
+                        r,
+                      ) => (
+                        <div key={r}>
+                          <div className="mb-8 font-semibold">{r}</div>
+                          <div className="border-t border-slate-400 pt-1 text-slate-500">
+                            {sec.st === 3 ? "İmzalandı" : "Ad Soyad"}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </Card>
           )}
       </div>
@@ -1767,6 +1880,9 @@ export function DosyaMerkeziView(
     onBelgeYazdir,
     onAksiyon,
     onKaydet,
+    onOpenStage,
+    quickTools,
+    onQuickTool,
     renderBelgeOnizleme,
   }: DosyaMerkeziProps,
 ) {
@@ -1852,9 +1968,7 @@ export function DosyaMerkeziView(
     const d = docs.find((x) => x.id === id);
     if (!d || d.st === nextSt) return;
     const prevSt = d.st;
-    setDocs((ds) =>
-      ds.map((x) => (x.id === id ? { ...x, st: nextSt } : x))
-    );
+    setDocs((ds) => ds.map((x) => (x.id === id ? { ...x, st: nextSt } : x)));
     toast(
       `${d.n}: ${FLOW[nextSt].label}`,
       () =>
@@ -1918,40 +2032,6 @@ export function DosyaMerkeziView(
     setDocs((ds) => [...ds, { id, n, s, st: 0 as DocStatus }]);
     toast(`${n} eklendi`);
   };
-
-  /** "Sıradaki adım": önce zorunlu eksik, sonra ilk tamamlanmamış belge, hepsi bittiyse yazdırma */
-  const nextAction: Action = (() => {
-    const bl = (Object.entries(req) as [ReqKey, Requirement][]).find(([, r]) =>
-      !r.ok && !r.optional
-    );
-    if (bl) {
-      const n = docs.filter((d) => d.req === bl[0] && d.st === 0).length;
-      return {
-        title: bl[1].t,
-        desc: `${n} belge bu eksik yüzünden bekliyor`,
-        label: "Düzelt",
-        run: () => setFixKey(bl[0]),
-      };
-    }
-    const d = docs.find((x) => x.st < 3);
-    if (!d) {
-      return {
-        title: "Dosya tamamlandı",
-        desc: "Tüm belgeler imzalı. Klasör ve kapakları yazdırabilirsin.",
-        label: "Yazdır",
-        run: () => toast("Yazdırma Merkezi açıldı"),
-      };
-    }
-    return {
-      title: d.n,
-      desc: `Aşama ${d.s} · şu an: ${FLOW[d.st].label}`,
-      label: ["Oluştur", "İmzaya gönder", "İmzalı yap"][d.st],
-      run: () => {
-        setSel(d.s);
-        advance(d.id);
-      },
-    };
-  })();
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-200/70 via-slate-50 to-slate-50 px-2 pb-6 text-sm text-slate-800 antialiased dark:from-slate-950 dark:via-slate-900 dark:to-slate-900 dark:text-slate-100 md:px-4">
@@ -2021,8 +2101,11 @@ export function DosyaMerkeziView(
                     v={a.v}
                     icon={a.icon}
                     onClick={() => {
-                      onAksiyon?.(a.id);
-                      toast(`${a.label} tetiklendi`);
+                      if (onAksiyon) {
+                        onAksiyon(a.id);
+                      } else {
+                        toast(`${a.label} tetiklendi`);
+                      }
                     }}
                   >
                     {a.label}
@@ -2062,7 +2145,16 @@ export function DosyaMerkeziView(
         {sayfa === "merkez"
           ? (
             <>
-              <NextAction a={nextAction} />
+              <ControlBar
+                req={req}
+                kalemCount={vm.kalemler.length}
+                firmCount={vm.firmalar.length}
+                signedCount={docs.filter((d) => d.st === 3).length}
+                totalDocs={docs.length}
+                onFix={setFixKey}
+                quickTools={quickTools}
+                onQuickTool={onQuickTool}
+              />
               <StageStepper
                 stages={vm.asamalar}
                 docs={docs}
@@ -2070,18 +2162,35 @@ export function DosyaMerkeziView(
                 onSelect={setSel}
               />
 
-              {/* 3 sütunlu ana düzen: çalışma alanı | belgeler | analiz + yönetim */}
-              <main className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_1.1fr_.9fr]">
-                <WorkArea
-                  stages={vm.asamalar}
-                  firms={vm.firmalar}
-                  ym={vm.yaklasikMaliyet}
-                  kalemler={vm.kalemler}
-                  sel={sel}
-                  win={win}
-                  setWin={setWin}
-                  toast={toast}
-                />
+              {/* 3 sütunlu dengeli düzen: çalışma alanı + yönetim | belgeler | analiz */}
+              <main className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-[1.15fr_1.15fr_.9fr]">
+                <div className="space-y-3">
+                  <WorkArea
+                    stages={vm.asamalar}
+                    firms={vm.firmalar}
+                    ym={vm.yaklasikMaliyet}
+                    kalemler={vm.kalemler}
+                    sel={sel}
+                    win={win}
+                    setWin={setWin}
+                    toast={toast}
+                    onOpenStage={onOpenStage}
+                  />
+                  <ManagementPanel
+                    docs={docs}
+                    req={req}
+                    onFix={setFixKey}
+                    todo={todo}
+                    setTodo={setTodo}
+                    toast={toast}
+                    vm={vm}
+                    patch={patch}
+                    onKaydet={() => {
+                      onKaydet?.(vmRef.current);
+                      toast("Kaydedildi");
+                    }}
+                  />
+                </div>
                 <DocumentList
                   stages={vm.asamalar}
                   docs={docs}
@@ -2102,27 +2211,13 @@ export function DosyaMerkeziView(
                     toast(`Açıldı: ${d.n}`);
                   }}
                 />
-                <div className="grid grid-cols-1 items-start gap-3 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
+                <div className="md:col-span-2 xl:col-span-1">
                   <AnalyticsPanel
                     firms={vm.firmalar}
                     ym={vm.yaklasikMaliyet}
                     docs={docs}
                     req={req}
                     win={win}
-                  />
-                  <ManagementPanel
-                    docs={docs}
-                    req={req}
-                    onFix={setFixKey}
-                    todo={todo}
-                    setTodo={setTodo}
-                    toast={toast}
-                    vm={vm}
-                    patch={patch}
-                    onKaydet={() => {
-                      onKaydet?.(vmRef.current);
-                      toast("Kaydedildi");
-                    }}
                   />
                 </div>
               </main>

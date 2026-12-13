@@ -1,12 +1,12 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { LayoutGrid, Layers, ListChecks } from "lucide-react";
-import { useTakip } from "../../system/takip/components/useTakip";
+import { STAGE_ROUTES, useTakip } from "../../system/takip/components/useTakip";
 import { useTabStore } from "../../../store/tabStore";
+import { useWorkspaceStore } from "../../../store/workspaceStore";
 import { useGlobalDocumentPreviewStore } from "../../../store/globalDocumentPreviewStore";
 import { APP_ROUTES } from "../../../constants/routeConstants";
 import {
-  DEFAULT_AKSIYONLAR,
+  type Aksiyon,
   type Doc,
   type DocStatus,
   DosyaMerkeziView,
@@ -15,16 +15,61 @@ import {
   INITIAL_DOCS,
   INITIAL_REQ,
   type Kalem,
+  type QuickTool,
   STAGES,
 } from "./DosyaMerkeziView";
 import { InlineBelgeOnizleme } from "./InlineBelgeOnizleme";
 
-const DenetimOzetScreen = lazy(() => import("./KlasikDosyaDetay.screen"));
-const KlasikTakipScreen = lazy(() =>
-  import("../../system/TakipScreen").then((m) => ({ default: m.TakipScreen }))
-);
+const UNIFIED_AKSIYONLAR: Aksiyon[] = [
+  { id: "mali", label: "Mali Masaya Aktar", icon: "wallet", v: "success" },
+  { id: "duzenle", label: "Dosya Bilgileri", icon: "file" },
+  { id: "yazdir", label: "Çıktı Merkezi", icon: "printer" },
+];
 
-type DetayViewMode = "merkez" | "denetim" | "takip";
+const QUICK_TOOLS: QuickTool[] = [
+  {
+    id: "fatura-irsaliye",
+    title: "Fatura & İrsaliye",
+    subtitle: "Fatura ve irsaliye kayıtları",
+    to: "/dosya/fatura-ve-irsaliye",
+    tone: "emerald",
+  },
+  {
+    id: "yaklasik-maliyet",
+    title: "Yaklaşık Maliyet Cetveli",
+    subtitle: "Hesaplama ve inceleme",
+    to: "/dosya/firmalar-maliyet/yaklasik",
+    tone: "indigo",
+  },
+  {
+    id: "klasor-kapaklar",
+    title: "Klasör & Kapaklar",
+    subtitle: "Dosyalama ve kapak düzenleme",
+    to: "/dosya/klasor-ve-kapaklar",
+    tone: "amber",
+  },
+  {
+    id: "imzali-belgeler",
+    title: "İmzalı Belgeler",
+    subtitle: "İmzalanmış evrak arşivi",
+    to: "/dosya/imzali-belgeler",
+    tone: "purple",
+  },
+  {
+    id: "cikti-merkezi",
+    title: "Dosya Çıktı Merkezi",
+    subtitle: "Toplu çıktı ve yazdırma",
+    to: "/dosya/cikti-merkezi",
+    tone: "blue",
+  },
+  {
+    id: "notlar",
+    title: "Notlar & To-Do",
+    subtitle: "Dosya notları ve görevler",
+    to: "/notlar",
+    tone: "blue",
+  },
+];
 
 const DOC_NAME_TO_TEMPLATE: Record<string, string> = {
   "İhtiyaç Listesi Cetveli": "ihtiyac-listesi",
@@ -72,12 +117,12 @@ function normalizeText(raw?: string | null): string {
  * DOSYA DETAYI & MERKEZİ — DosyaMerkeziView + canlı DocumentEngine önizleme ekranı.
  * Tüm dosya, kalem, firma, belge ve tarih verileri `useTakip()` hook'undan gelir.
  */
-export default function DosyaDetayScreen({
-  onOpenClassic,
-}: {
-  onClose?: () => void;
-  onOpenClassic?: () => void;
-}): React.JSX.Element {
+export default function DosyaDetayScreen(
+  _props: {
+    onClose?: () => void;
+    onOpenClassic?: () => void;
+  },
+): React.JSX.Element {
   const takip = useTakip();
   const { addTab } = useTabStore();
   const navigate = useNavigate();
@@ -99,6 +144,7 @@ export default function DosyaDetayScreen({
     setTeslimTarihi,
     handleUpdateDosya,
     handleToggleSign,
+    handleEditDosya,
   } = takip;
 
   // Gerçek veriden türetilen temel DosyaViewModel
@@ -164,7 +210,6 @@ export default function DosyaDetayScreen({
         activeDosya.harcama_yetkilisi ||
         activeDosya.harcama_yetkilisi_ad,
     );
-    const hasFark = Boolean(activeDosya.fiyat_farki_dayanagi);
 
     return {
       baslik: activeDosya.konu || activeDosya.ad || "Doğrudan Temin Dosyası",
@@ -192,10 +237,6 @@ export default function DosyaDetayScreen({
           ...INITIAL_REQ.yetkili,
           ok: hasYetkili,
         },
-        fark: {
-          ...INITIAL_REQ.fark,
-          ok: hasFark,
-        },
       },
       yapilacaklar: [
         {
@@ -209,7 +250,7 @@ export default function DosyaDetayScreen({
           ),
         },
       ],
-      aksiyonlar: DEFAULT_AKSIYONLAR,
+      aksiyonlar: UNIFIED_AKSIYONLAR,
     };
   }, [
     activeDosya,
@@ -223,7 +264,6 @@ export default function DosyaDetayScreen({
   ]);
 
   const [localVm, setLocalVm] = useState<DosyaViewModel | null>(derivedVm);
-  const [viewMode, setViewMode] = useState<DetayViewMode>("merkez");
 
   // Aktif dosya veya DB verisi güncellendiğinde yerel vm'i senkronize et
   useEffect(() => {
@@ -292,15 +332,44 @@ export default function DosyaDetayScreen({
     });
   };
 
+  const navigateToRoute = (route: string): void => {
+    addTab(route);
+    navigate({ to: route as never });
+  };
+
+  const handleOpenStage = (stageNo: number): void => {
+    if (stageNo === 5) {
+      navigateToRoute("/dosya/klasor-ve-kapaklar");
+      return;
+    }
+    const route = STAGE_ROUTES[stageNo] || STAGE_ROUTES[1];
+    navigateToRoute(route);
+  };
+
   const handleAksiyon = (id: string): void => {
     if (id === "mali") {
-      addTab(APP_ROUTES.BKMYBS_MALI_YONETIM);
-      navigate({ to: APP_ROUTES.BKMYBS_MALI_YONETIM });
+      navigateToRoute(
+        `${APP_ROUTES.BKMYBS_MALI_YONETIM}?tab=mif&dosyaId=${activeDosya.id}`,
+      );
+      return;
+    }
+    if (id === "duzenle") {
+      handleEditDosya();
+      return;
+    }
+    if (id === "evrak") {
+      navigateToRoute(
+        `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`,
+      );
+      return;
+    }
+    if (id === "denetim") {
+      useWorkspaceStore.getState().setActiveDosyaId(activeDosya.id);
+      navigateToRoute(APP_ROUTES.DENETIM_MASASI);
       return;
     }
     if (id === "yazdir" || id === "dagit") {
-      addTab(APP_ROUTES.CIKTI_MERKEZI_DASHBOARD);
-      navigate({ to: APP_ROUTES.CIKTI_MERKEZI_DASHBOARD });
+      navigateToRoute(APP_ROUTES.CIKTI_MERKEZI_DASHBOARD);
     }
   };
 
@@ -309,115 +378,30 @@ export default function DosyaDetayScreen({
   };
 
   return (
-    <div className="w-full space-y-2">
-      {/* TEKİL ÜST GÖRÜNÜM SEÇİCİ — hiçbir görünüm silinmeden tek noktadan geçiş */}
-      <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 pt-3 sm:px-5">
-        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-          Dosya Detayı · {vm.dosyaNo}
-        </span>
-        <div
-          role="tablist"
-          aria-label="Dosya detay görünümü"
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-slate-700 dark:bg-slate-800/90"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "merkez"}
-            onClick={() => setViewMode("merkez")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-              viewMode === "merkez"
-                ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-            }`}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            <span>Dosya Merkezi</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "denetim"}
-            onClick={() => setViewMode("denetim")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-              viewMode === "denetim"
-                ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>Denetim Özeti</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "takip"}
-            onClick={() => {
-              if (onOpenClassic) {
-                onOpenClassic();
-              } else {
-                setViewMode("takip");
-              }
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-              viewMode === "takip"
-                ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-            }`}
-          >
-            <ListChecks className="h-3.5 w-3.5" />
-            <span>Klasik Takip</span>
-          </button>
-        </div>
-      </div>
-
-      {/* SEÇİLİ GÖRÜNÜM */}
-      {viewMode === "merkez" && (
-        <DosyaMerkeziView
-          vm={vm}
-          onChange={handleVmChange}
-          onBelgeAc={openBelge}
-          onBelgeYazdir={openBelge}
-          onAksiyon={handleAksiyon}
-          onKaydet={handleKaydet}
-          renderBelgeOnizleme={(doc) => {
-            const templateId = resolveDocTemplateCode(doc);
-            return (
-              <InlineBelgeOnizleme
-                key={`${activeDosyaId ?? "none"}-${templateId}`}
-                templateId={templateId}
-                dosyaId={activeDosyaId}
-                docTitle={doc.n}
-                onOpenFull={() => openBelge(doc)}
-              />
-            );
-          }}
-        />
-      )}
-
-      {viewMode === "denetim" && (
-        <Suspense
-          fallback={
-            <div className="p-10 text-center text-xs text-slate-500">
-              Denetim özeti yükleniyor...
-            </div>
-          }
-        >
-          <DenetimOzetScreen onBackToNew={() => setViewMode("merkez")} />
-        </Suspense>
-      )}
-
-      {viewMode === "takip" && (
-        <Suspense
-          fallback={
-            <div className="p-10 text-center text-xs text-slate-500">
-              Klasik takip ekranı yükleniyor...
-            </div>
-          }
-        >
-          <KlasikTakipScreen />
-        </Suspense>
-      )}
+    <div className="w-full">
+      <DosyaMerkeziView
+        vm={vm}
+        onChange={handleVmChange}
+        onBelgeAc={openBelge}
+        onBelgeYazdir={openBelge}
+        onAksiyon={handleAksiyon}
+        onKaydet={handleKaydet}
+        onOpenStage={handleOpenStage}
+        quickTools={QUICK_TOOLS}
+        onQuickTool={(tool) => navigateToRoute(tool.to)}
+        renderBelgeOnizleme={(doc) => {
+          const templateId = resolveDocTemplateCode(doc);
+          return (
+            <InlineBelgeOnizleme
+              key={`${activeDosyaId ?? "none"}-${templateId}`}
+              templateId={templateId}
+              dosyaId={activeDosyaId}
+              docTitle={doc.n}
+              onOpenFull={() => openBelge(doc)}
+            />
+          );
+        }}
+      />
     </div>
   );
 }
