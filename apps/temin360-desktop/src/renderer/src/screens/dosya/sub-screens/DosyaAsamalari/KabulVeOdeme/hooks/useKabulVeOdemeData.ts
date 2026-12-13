@@ -7,6 +7,7 @@ import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { useWorkspaceStore } from '../../../../../../store/workspaceStore'
 import { useDosyaAsamasiSablons } from '../../useDosyaAsamasiSablons'
 import { FirmaStats, KabulTutanakItem, KomisyonUye } from '../components/types'
+import { computeKabulTutanakOzet } from '../components/tutanaklar/kabulTutanakHesaplama'
 import { formatCurrency, formatDate } from '@renderer/utils/formatters'
 import { resolveCommissionCategory } from '@temin360/document-templates'
 import {
@@ -93,6 +94,9 @@ export function useKabulVeOdemeData() {
 
   const [tutanaklar, setTutanaklar] = useState<KabulTutanakItem[]>(cached?.tutanaklar || [])
   const [dosyaKalemler, setDosyaKalemler] = useState<any[]>([])
+  const [dosyaKdvDahil, setDosyaKdvDahil] = useState<boolean>(
+    Number(dosyaContext?.yaklasik_maliyet_kdv_dahil_mi) === 1
+  )
   const [isTutanakModalOpen, setIsTutanakModalOpen] = useState(false)
   const [editingTutanak, setEditingTutanak] = useState<KabulTutanakItem | null>(null)
 
@@ -159,35 +163,43 @@ export function useKabulVeOdemeData() {
             (f) => f.faturaNo && f.faturaNo.trim().toLowerCase() === normFatNo
           )
 
-          const tutarNum = Number(tutanakItem.tutar) || 0
-          const fin = calculateInvoiceFinancials(tutarNum, 20, 'Yok', false)
+          const hasKalemler = Array.isArray(tutanakItem.kalemler) && tutanakItem.kalemler.length > 0
+          const ozet = hasKalemler
+            ? computeKabulTutanakOzet(tutanakItem.kalemler || [], dosyaKdvDahil)
+            : null
+          const brutTutarNum = ozet ? ozet.kdvDahilToplam : Number(tutanakItem.tutar) || 0
+          const fallbackFin = calculateInvoiceFinancials(brutTutarNum, 20, 'Yok', false)
+          const matrahVal = ozet ? ozet.kdvHaricToplam : fallbackFin.matrah
+          const kdvTutariVal = ozet ? ozet.kdvToplam : fallbackFin.kdvTutari
+          const damgaVergisiVal = Number((matrahVal * 0.00948).toFixed(2))
+          const netOdenecekVal = Number((brutTutarNum - damgaVergisiVal).toFixed(2))
 
           if (idx !== -1) {
             const existingFat = currentFaturalar[idx]
             currentFaturalar[idx] = {
               ...existingFat,
               faturaTarihi: tutanakItem.faturaTarihi || existingFat.faturaTarihi,
-              firmaTutar: tutarNum > 0 ? tutarNum : existingFat.firmaTutar,
-              matrah: tutarNum > 0 ? fin.matrah : existingFat.matrah,
-              kdvTutari: tutarNum > 0 ? fin.kdvTutari : existingFat.kdvTutari,
-              damgaVergisi: tutarNum > 0 ? fin.damgaVergisi : existingFat.damgaVergisi,
+              firmaTutar: brutTutarNum > 0 ? brutTutarNum : existingFat.firmaTutar,
+              matrah: brutTutarNum > 0 ? matrahVal : existingFat.matrah,
+              kdvTutari: brutTutarNum > 0 ? kdvTutariVal : existingFat.kdvTutari,
+              damgaVergisi: brutTutarNum > 0 ? damgaVergisiVal : existingFat.damgaVergisi,
               kararPulu: 0, // Doğrudan teminde ihale karar pulu kesilmez
-              netOdenecek: tutarNum > 0 ? fin.netOdenecek : existingFat.netOdenecek
+              netOdenecek: brutTutarNum > 0 ? netOdenecekVal : existingFat.netOdenecek
             }
           } else {
             const newFat: FaturaKayit = {
               id: `fat-${Date.now()}`,
               faturaNo: rawFatNo,
               faturaTarihi: tutanakItem.faturaTarihi || new Date().toISOString().slice(0, 10),
-              firmaTutar: tutarNum,
+              firmaTutar: brutTutarNum,
               kdvOrani: 20,
-              matrah: fin.matrah,
-              kdvTutari: fin.kdvTutari,
+              matrah: matrahVal,
+              kdvTutari: kdvTutariVal,
               tevkifatOrani: 'Yok',
               tevkifatTutari: 0,
-              damgaVergisi: fin.damgaVergisi,
+              damgaVergisi: damgaVergisiVal,
               kararPulu: 0,
-              netOdenecek: fin.netOdenecek,
+              netOdenecek: netOdenecekVal,
               odemeYontemi: 'Hazine / Muhasebat Ödeme Emri',
               durum: 'beklemede',
               aciklama: `${tutanakItem.tutanakNo || 'Kabul Tutanağı'} ile oluşturulan fatura.`,
@@ -470,6 +482,15 @@ export function useKabulVeOdemeData() {
             }).format(val)
           : null
 
+      const hasKalemler = Array.isArray(tutanakItem.kalemler) && tutanakItem.kalemler.length > 0
+      const tutanakOzet = hasKalemler
+        ? computeKabulTutanakOzet(tutanakItem.kalemler || [], dosyaKdvDahil)
+        : null
+      const effectiveTutanakTutar =
+        tutanakItem.tutar !== undefined && tutanakItem.tutar !== null
+          ? tutanakItem.tutar
+          : tutanakOzet?.teslimatTutari
+
       overrideCtx = {
         ...(dosyaContext || {}),
         // Evrak kimliği
@@ -486,11 +507,13 @@ export function useKabulVeOdemeData() {
         yukleniciFirma: kazananFirmaUnvan,
         yukleniciAdi: kazananFirmaUnvan,
         yukleniciUnvani: kazananFirmaUnvan,
-        // Tutarlar
-        genelToplam: fmt(tutanakItem.tutar),
-        kdvDahilToplam: fmt(tutanakItem.tutar),
-        tutar: fmt(tutanakItem.tutar),
-        kabulEdilenTutar: fmt(tutanakItem.tutar),
+        // Tutarlar (dosya KDV ayarına göre: KDV Hariç dosyalarda matrah/KDV hariç esas alınır)
+        genelToplam: fmt(effectiveTutanakTutar),
+        kdvHaricToplam: fmt(tutanakOzet ? tutanakOzet.kdvHaricToplam : effectiveTutanakTutar),
+        kdvToplam: tutanakOzet ? fmt(tutanakOzet.kdvToplam) : null,
+        kdvDahilToplam: fmt(tutanakOzet ? tutanakOzet.kdvDahilToplam : effectiveTutanakTutar),
+        tutar: fmt(effectiveTutanakTutar),
+        kabulEdilenTutar: fmt(effectiveTutanakTutar),
         tutanakNo: tutanakItem.tutanakNo,
         // Yapım Kabul Özel Alanları (KİK048, KİK049, KİK050, KİK051)
         isinAdi: dosyaContext?.is_adi || dosyaContext?.konu || dosyaContext?.ad || 'Yapım İşi',
@@ -626,7 +649,7 @@ export function useKabulVeOdemeData() {
         window.electron.ipcRenderer.invoke(
           'db:query',
           `SELECT d.firma_id, f.unvan, f.vergi_no,
-                  d.yaklasik_maliyet, d.teslim_tarihi,
+                  d.yaklasik_maliyet, d.yaklasik_maliyet_kdv_dahil_mi, d.teslim_tarihi,
                   d.fiyat_farki_dayanagi, COALESCE(NULLIF(d.tur, ''), 'mal') as alim_turu,
                   d.dosya_acilis_tarihi, d.temin_tarihi, d.tarih,
                   d.ihtiyac_yeri, d.sablon_tercihleri
@@ -675,6 +698,7 @@ export function useKabulVeOdemeData() {
 
       if (dosyaRes.success && dosyaRes.data && dosyaRes.data.length > 0) {
         const row = dosyaRes.data[0]
+        setDosyaKdvDahil(Number(row.yaklasik_maliyet_kdv_dahil_mi) === 1)
         const winner = canonical?.kazananFirma || null
         const effectiveFirmaId = winner
           ? Number(winner.master_firma_id || winner.temin_firma_id)
@@ -843,6 +867,7 @@ export function useKabulVeOdemeData() {
     ciktiLoading,
     dosyaContext,
     dosyaKalemler,
+    dosyaKdvDahil,
     previewModalOpen,
     setPreviewModalOpen,
     previewData,

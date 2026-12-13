@@ -34,6 +34,7 @@ interface KabulTutanakModalProps {
   defaultTeslimAlan?: string
   defaultTutar?: number | null
   alimTuru?: string
+  dosyaKdvDahil?: boolean
   dosyaKalemler?: Array<{
     sira_no?: number
     malzeme_adi?: string
@@ -71,7 +72,8 @@ export function KabulTutanakModal({
   defaultTeslimAlan = '',
   defaultTutar = null,
   dosyaKalemler = [],
-  alimTuru = ''
+  alimTuru = '',
+  dosyaKdvDahil = false
 }: KabulTutanakModalProps): React.JSX.Element {
   const [tutanakNo, setTutanakNo] = useState('')
   const [tutanakNoError, setTutanakNoError] = useState<string | null>(null)
@@ -92,7 +94,7 @@ export function KabulTutanakModal({
   const [tutarInputText, setTutarInputText] = useState('')
   const [notlar, setNotlar] = useState('')
   const [kalemler, setKalemler] = useState<MalKalemiItem[]>([])
-  const [fiyatlarKdvDahil, setFiyatlarKdvDahil] = useState(true)
+  const [fiyatlarKdvDahil, setFiyatlarKdvDahil] = useState(dosyaKdvDahil)
   const [yapimSablonKodu, setYapimSablonKodu] = useState<string>(
     'kik049-yapim-gecici-kabul-tutanagi'
   )
@@ -177,7 +179,7 @@ export function KabulTutanakModal({
       setIsCustomTeslimYeri(false)
       setTeslimAlan(initialTutanak.teslimAlan || defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum(initialTutanak.durum || 'kabul')
-      setFiyatlarKdvDahil(true)
+      setFiyatlarKdvDahil(dosyaKdvDahil)
       setTutar(initialTutanak.tutar !== undefined && initialTutanak.tutar !== null ? String(initialTutanak.tutar) : '')
       setIsTutarFocused(false)
       setNotlar(initialTutanak.notlar || '')
@@ -199,7 +201,7 @@ export function KabulTutanakModal({
       setIsCustomTeslimYeri(false)
       setTeslimAlan(defaultTeslimAlan || DEFAULT_TESLİM_ALANLAR[0])
       setDurum('kabul')
-      setFiyatlarKdvDahil(true)
+      setFiyatlarKdvDahil(dosyaKdvDahil)
       setIsTutarFocused(false)
       setNotlar('')
       setTutar('')
@@ -257,7 +259,7 @@ export function KabulTutanakModal({
 
       const { teslimatTutari: computedSum } = computeKabulTutanakOzet(
         mappedKalemler,
-        true
+        dosyaKdvDahil
       )
 
       setKalemler(mappedKalemler)
@@ -286,7 +288,8 @@ export function KabulTutanakModal({
     defaultFaturaTarihi,
     defaultTeslimYeri,
     defaultTeslimAlan,
-    defaultTutar
+    defaultTutar,
+    dosyaKdvDahil
   ])
 
   const parseTurkishDecimal = (raw: string): number | null => {
@@ -314,7 +317,7 @@ export function KabulTutanakModal({
         return updated
       })
 
-      const { teslimatTutari } = computeKabulTutanakOzet(updatedList, true)
+      const { teslimatTutari } = computeKabulTutanakOzet(updatedList, dosyaKdvDahil)
       setTutar(String(teslimatTutari))
 
       return updatedList
@@ -837,7 +840,9 @@ export function KabulTutanakModal({
               />
             </div>
             <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-              KDV dahil toplamdan hesaplanır; yuvarlama farkı için elle düzenlenebilir.
+              {dosyaKdvDahil
+                ? 'Dosya KDV ayarına göre KDV Dahil toplamdan hesaplanır; yuvarlama farkı için elle düzenlenebilir.'
+                : 'Dosya KDV ayarına göre KDV Hariç (Matrah) toplamından hesaplanır; yuvarlama farkı için elle düzenlenebilir.'}
             </p>
           </div>
         </div>

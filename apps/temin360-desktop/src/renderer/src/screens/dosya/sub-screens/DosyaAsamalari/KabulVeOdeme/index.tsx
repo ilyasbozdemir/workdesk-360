@@ -23,6 +23,7 @@ export function KabulVeOdeme({ embedded = false }: KabulVeOdemeProps = {}): Reac
     activeDosyaId,
     dosyaContext,
     dosyaKalemler,
+    dosyaKdvDahil,
     disableDocumentGuidance,
     activeStarredDocs,
     sablons,
@@ -224,6 +225,7 @@ export function KabulVeOdeme({ embedded = false }: KabulVeOdemeProps = {}): Reac
         defaultTeslimYeri={teslimYeri}
         defaultTeslimAlan={komisyonBaskani}
         alimTuru={alimTuru}
+        dosyaKdvDahil={dosyaKdvDahil}
         dosyaKalemler={
           dosyaKalemler && dosyaKalemler.length > 0 ? dosyaKalemler : dosyaContext?.kalemler || []
         }
