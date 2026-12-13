@@ -1,1 +1,1 @@
-export * from './usePiyasaFiyatArastirmasi/index'
+export * from '../PiyasaFiyatArastirmasi/hooks'

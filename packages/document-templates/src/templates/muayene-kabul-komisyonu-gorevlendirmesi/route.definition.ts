@@ -1,0 +1,56 @@
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
+
+export const muayeneKabulRoute: TemplateRouteDefinition = {
+  templateId: "muayene-kabul-komisyonu",
+  version: 1,
+  isAppointmentDocument: true,
+  slots: [
+    {
+      id: "komisyon",
+      label: "Muayene ve Kabul Komisyon Üyeleri",
+      kind: "person-list",
+      defaultSource: "document",
+      required: true,
+      fieldKey: "muayeneKomisyonu",
+      targetFieldKeys: [
+        "komisyonUyeleri",
+        "komisyon",
+        "gorevlendirilenler",
+        "dagitimListesi",
+      ],
+      sourceFieldKeys: [
+        "muayeneKomisyonu",
+        "komisyonUyeleri",
+        "komisyon",
+        "gorevlendirilenler",
+        "dagitimListesi",
+      ],
+      description: "Muayene ve kabul işlemlerini gerçekleştiren komisyon üyeleri",
+    },
+    {
+      id: "onaylayan",
+      label: "Onay Makamı (Harcama Yetkilisi)",
+      kind: "person",
+      defaultSource: "settings",
+      required: true,
+      fieldKey: "onaylayanPersonelAdi",
+      titleFieldKey: "onaylayanPersonelUnvan",
+      targetFieldKeys: ["harcamaYetkilisiAdi"],
+      targetTitleFieldKeys: ["harcamaYetkilisiUnvan"],
+      sourceFieldKeys: ["onaylayanPersonelAdi", "harcamaYetkilisiAdi"],
+      sourceTitleFieldKeys: ["onaylayanPersonelUnvan", "harcamaYetkilisiUnvan"],
+      description: "Muayene kabul görevlendirmesini onaylayan harcama yetkilisi",
+    },
+    {
+      id: "antetBirim",
+      label: "Antet & Görevlendirme Makamı",
+      kind: "unit",
+      defaultSource: "settings",
+      required: false,
+      fieldKey: "kurumAdi",
+      targetFieldKeys: ["kurumAdi", "kurumumuz", "altKurumBizim"],
+      sourceFieldKeys: ["kurumAdi", "kurumumuz", "harcamaBirimi", "mudurluk"],
+      description: "Görevlendirmeyi yapan kurum veya başkanlık antet makamı",
+    },
+  ],
+};

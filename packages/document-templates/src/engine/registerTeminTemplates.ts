@@ -6,6 +6,7 @@ import {
 import { InstitutionalHeaderProvider } from "../header";
 import { resolveTemplateKey, TemplateKey, templateRegistry } from "../registry";
 import { DocumentValidationService } from "../services/documentValidationService";
+import { BaseTemplateSchema } from "../base.schema";
 import { resolveEvrakSayisi } from "../resolver/helpers/resolveEvrakSayisi";
 import { LuzumMuzekkeresiResolver } from "./resolvers/LuzumMuzekkeresiResolver";
 import { LuzumMuzekkeresiRenderer } from "./renderers/LuzumMuzekkeresiRenderer";
@@ -38,7 +39,34 @@ export function configureTeminEngine(
   // 1. Kurumsal antet sağlayıcısına DETSİS evrak sayısı üreticiyi bağla
   InstitutionalHeaderProvider.setEvrakSayisiResolver(resolveEvrakSayisi);
 
-  // 2. Document Engine'e Zod şema validatörünü bağla
+  // 2. Document Engine'e Zod şema validatörünü ve temel şema kuralını bağla
+  DocumentValidationService.registerRule("*", {
+    id: "base-template-schema",
+    description: "Temel şablon veri yapısı ve Zod şema uyumluluk kontrolü",
+    severity: "warning",
+    validate: (payload) => {
+      if (!payload || typeof payload !== "object") {
+        return [
+          DocumentValidationService.createIssue({
+            code: "INVALID_PAYLOAD",
+            message: "Belge verisi geçerli bir nesne değil.",
+            severity: "error",
+          }),
+        ];
+      }
+      const parsed = BaseTemplateSchema.safeParse(payload);
+      if (parsed.success) return [];
+      return parsed.error.issues.map((issue) =>
+        DocumentValidationService.createIssue({
+          code: "SCHEMA_WARNING",
+          field: issue.path.join(".") || undefined,
+          message: issue.message,
+          severity: "warning",
+        }),
+      );
+    },
+  });
+
   DocumentEngine.setValidator((templateKey, data) => {
     const canonicalKey = (resolveTemplateKey(templateKey) as string) ||
       templateKey;

@@ -159,7 +159,16 @@ export function registerArchiveHandlers() {
               .map(() => '?')
               .join(', ')})`
           )
-          dosyaRows.forEach((row: any) => insertDosya.run(Object.values(row)))
+          dosyaRows.forEach((row: any) => {
+            const safeRow = {
+              ...row,
+              konu:
+                row.konu && String(row.konu).trim()
+                  ? row.konu
+                  : row.dosya_adi || row.is_adi || 'Doğrudan Temin Alımı'
+            }
+            insertDosya.run(Object.values(safeRow))
+          })
 
           // Copy related tables
           const relatedTables = [

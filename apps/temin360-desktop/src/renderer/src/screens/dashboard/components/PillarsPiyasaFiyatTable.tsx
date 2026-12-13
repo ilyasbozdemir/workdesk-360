@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { formatTRY } from '@renderer/utils/formatters'
 import {
   Coins,
   Search,
@@ -38,13 +39,7 @@ export const PillarsPiyasaFiyatTable: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [filterDurum, setFilterDurum] = useState<'all' | 'yeterli' | 'eksik' | 'bekliyor'>('all')
 
-  const formatCurrency = (val: number): string => {
-    return new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 2
-    }).format(val || 0)
-  }
+  const formatCurrency = (val: number): string => formatTRY(val || 0)
 
   const loadData = useCallback(async () => {
     if (!window?.electron?.ipcRenderer) {

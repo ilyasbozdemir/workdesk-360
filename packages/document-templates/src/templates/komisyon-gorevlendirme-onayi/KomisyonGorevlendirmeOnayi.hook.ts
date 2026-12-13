@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { KomisyonGorevlendirmeOnayiType } from "./KomisyonGorevlendirmeOnayi.schema";
-import { formatOfficialEvrakSayisi } from "../../resolver/helpers/resolveEvrakSayisi";
+import { resolveFormattedEvrakNo } from "../../resolver/helpers/resolveEvrakSayisi";
+import { normalizeCommissionMemberList } from "../../services/commissionResolver";
 
 export interface KomisyonGorevlendirmeUye {
   adSoyad: string;
@@ -86,22 +87,6 @@ export function isExcludedFromCommissionTable(item: any, onaylayanAdi?: string):
   return false;
 }
 
-function normalizeMember(u: any): KomisyonGorevlendirmeUye {
-  if (typeof u === "string") {
-    return {
-      adSoyad: u.trim(),
-      unvan: "",
-      gorevi: "Üye",
-    };
-  }
-  return {
-    adSoyad: (u.adSoyad || u.ad_soyad || u.adi || u.ad || "").trim(),
-    unvan: (u.unvan || u.unvani || "").trim(),
-    gorevi: (u.gorevi || u.gorev || "Üye").trim(),
-    pozisyonu: (u.pozisyonu || u.unvan || u.unvani || "").trim(),
-  };
-}
-
 export function useKomisyonGorevlendirmeOnayi(
   params: UseKomisyonGorevlendirmeOnayiParams = {},
 ): UseKomisyonGorevlendirmeOnayiResult {
@@ -120,29 +105,15 @@ export function useKomisyonGorevlendirmeOnayi(
       : data.gorevliler || [];
     const rawMuayene = data.muayeneKomisyonu || [];
 
-    const dedupe = (list: any[]) => {
-      const seen = new Set<string>();
-      return list.filter((item) => {
-        const key = (item.adSoyad || item.ad_soyad || item.adi || item.ad || "").trim().toLowerCase();
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-    };
+    const fiyatUyeleri: KomisyonGorevlendirmeUye[] = normalizeCommissionMemberList(
+      rawFiyat,
+      { isExcluded: (m) => isExcludedFromCommissionTable(m, onaylayanAdi) },
+    );
 
-    const fiyatUyeleri: KomisyonGorevlendirmeUye[] = dedupe(
-      Array.isArray(rawFiyat) ? rawFiyat : [],
-    )
-      .filter((m) => !isExcludedFromCommissionTable(m, onaylayanAdi))
-      .map(normalizeMember)
-      .filter((m) => m.adSoyad.length > 0);
-
-    const muayeneUyeleri: KomisyonGorevlendirmeUye[] = dedupe(
-      Array.isArray(rawMuayene) ? rawMuayene : [],
-    )
-      .filter((m) => !isExcludedFromCommissionTable(m, onaylayanAdi))
-      .map(normalizeMember)
-      .filter((m) => m.adSoyad.length > 0);
+    const muayeneUyeleri: KomisyonGorevlendirmeUye[] = normalizeCommissionMemberList(
+      rawMuayene,
+      { isExcluded: (m) => isExcludedFromCommissionTable(m, onaylayanAdi) },
+    );
 
     const mainHeaderTitle = data.idareAdi ||
       data.sunulacakMakamAdi ||
@@ -159,19 +130,7 @@ export function useKomisyonGorevlendirmeOnayi(
 
     const isAdiMetni = data.isAdi ?? data.isinAdi ?? "Alımı yapılacak iş";
 
-    const evrakNo = data.evrakSayisi &&
-        String(data.evrakSayisi).startsWith("E-") &&
-        !String(data.evrakSayisi).includes("/")
-      ? data.evrakSayisi
-      : formatOfficialEvrakSayisi({
-        evrakSayisi: data.evrakSayisi,
-        detsisNo: data.detsisNo,
-        tur: (data as any)?.tur,
-        sayisi: (data as any)?.sayisi,
-        teminNo: (data as any)?.teminNo ||
-          (data as any)?.dosyaNo ||
-          (data as any)?.dosyaSayisi,
-      });
+    const evrakNo = resolveFormattedEvrakNo(data);
 
     const tarih = data.tarih ||
       data.onayaSunulanTarih ||

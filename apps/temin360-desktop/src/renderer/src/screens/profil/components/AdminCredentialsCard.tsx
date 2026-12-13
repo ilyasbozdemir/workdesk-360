@@ -30,6 +30,8 @@ interface AdminCredentialsCardProps {
   } | null
   useDesktopUserAsDefault?: boolean
   setUseDesktopUserAsDefault?: (val: boolean) => void
+  requireSmtpForPassword?: boolean
+  setRequireSmtpForPassword?: (val: boolean) => void
 }
 
 export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
@@ -50,7 +52,9 @@ export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
   onSaveCredentials,
   pcInfo,
   useDesktopUserAsDefault,
-  setUseDesktopUserAsDefault
+  setUseDesktopUserAsDefault,
+  requireSmtpForPassword = true,
+  setRequireSmtpForPassword
 }) => {
   const [showPassword, setShowPassword] = useState(false)
   const [showEkapPassword, setShowEkapPassword] = useState(false)
@@ -120,7 +124,9 @@ export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
               Bilgileri
             </h3>
             <span className="text-[11px] text-slate-400">
-              Uygulama açılışında kimlik doğrulama için kullanılır
+              Uygulama açılışında kimlik doğrulama için kullanılır • Yönetici
+              adı/unvan ve EKAP girişleri yalnızca bu bilgisayara özel saklanır;
+              çalışma dosyasıyla diğer cihazlara taşınmaz
             </span>
           </div>
 
@@ -167,7 +173,7 @@ export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
                   type={showPassword ? 'text' : 'password'}
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="En az 6 karakter"
                   className="bg-slate-50/50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 pr-10"
                 />
                 <button
@@ -178,6 +184,27 @@ export const AdminCredentialsCard: React.FC<AdminCredentialsCardProps> = ({
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {adminPassword && adminPassword.length > 0 && adminPassword.length < 6 ? (
+                <p className="text-[11px] text-rose-500 font-medium mt-1">
+                  ⚠️ Parola en az 6 karakter olmalıdır (Şu an: {adminPassword.length} karakter).
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  En az 6 karakter.{' '}
+                  {requireSmtpForPassword
+                    ? 'Parola koruması için Ayarlar > E-Posta (SMTP) yapılandırması zorunludur.'
+                    : 'SMTP bağı kapalı: parola değişikliği e-posta doğrulaması olmadan yapılır; parola unutulursa kurtarma e-postası gönderilemez.'}
+                </p>
+              )}
+              <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-350 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={requireSmtpForPassword}
+                  onChange={(e) => setRequireSmtpForPassword?.(e.target.checked)}
+                  className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                />
+                <span>Parola değişikliğini e-posta (SMTP) yapılandırmasına bağla</span>
+              </label>
             </div>
           </div>
 

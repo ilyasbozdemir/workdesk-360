@@ -134,9 +134,7 @@ export function useWorkspaceCloseHandler(
         } else if (type === 'gdrive') {
           setShutdownStatusText('Google Drive bulutuna yükleniyor...')
           const res = await withTimeout(
-            window.electron.ipcRenderer.invoke('workspace:backup-gdrive', {
-              force: true
-            }),
+            window.electron.ipcRenderer.invoke('workspace:backup-gdrive'),
             15000
           )
           if (res?.fileId) {
@@ -212,7 +210,13 @@ export function useWorkspaceCloseHandler(
           if (syncRes?.backupFileName) {
             localStorage.setItem('lastGdriveUploadedFileName', syncRes.backupFileName)
           }
-          window.dispatchEvent(new CustomEvent('workspace-saved'))
+          if (syncRes?.conflict) {
+            // Çakışma/belirsizlikte arka plan yüklemesi durdurulur; yerel ve
+            // bulut verisi korunur, kullanıcı bir sonraki elle denemede bilgilendirilir.
+            console.warn('[Auto-Sync] Google Drive yüklemesi çakışma nedeniyle durduruldu:', syncRes.error)
+          } else {
+            window.dispatchEvent(new CustomEvent('workspace-saved'))
+          }
         }
       } catch (e) {
         console.warn('[Auto-Sync] Arka plan senkronizasyonu ertelendi:', e)

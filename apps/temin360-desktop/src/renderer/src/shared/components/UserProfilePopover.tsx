@@ -18,6 +18,7 @@ import {
   KAMU_USER_ROLES,
   KamuUserRole,
   ActiveWorkspace,
+  toggleRoleSelection,
   useWorkspaceContextStore
 } from '@renderer/store/workspaceContextStore'
 import { useSettingsStore } from '@renderer/store/settingsStore'
@@ -46,8 +47,7 @@ export const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({
     userRoles,
     setUserRoles,
     activeWorkspace,
-    setActiveWorkspace,
-    setActiveFinanceSection
+    setActiveWorkspace
   } = useWorkspaceContextStore()
 
   const { adminName, adminUsername, adminTitle, institutionName } = useSettingsStore()
@@ -110,40 +110,9 @@ export const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({
     setIsOpen(false)
   }
 
-  // Kamu Görevi & Rol Değiştirme (Masayı ve Ekranı Kökten Yönlendirir)
-  const handleSelectRole = (roleKey: KamuUserRole) => {
-    if (roleKey === 'admin') {
-      setUserRoles([
-        'admin',
-        'satin_alma',
-        'mali_hizmetler',
-        'muhasebe',
-        'harcama_yetkilisi'
-      ])
-      // Admin her iki masaya da dilediği gibi geçebilir
-    } else if (roleKey === 'satin_alma') {
-      setUserRoles(['satin_alma'])
-      handleSwitchWorkspace('procurement')
-      return
-    } else if (roleKey === 'mali_hizmetler') {
-      setUserRoles(['mali_hizmetler'])
-      setActiveFinanceSection('financial-services')
-      handleSwitchWorkspace('finance')
-      return
-    } else if (roleKey === 'muhasebe') {
-      setUserRoles(['muhasebe'])
-      setActiveFinanceSection('accounting')
-      handleSwitchWorkspace('finance')
-      return
-    } else if (roleKey === 'harcama_yetkilisi') {
-      setUserRoles(['harcama_yetkilisi'])
-      setActiveFinanceSection('financial-services')
-      handleSwitchWorkspace('finance')
-      return
-    } else {
-      setUserRoles([roleKey])
-    }
-    setIsOpen(false)
+  // Kamu Görevi & Rol Seçimi (elle çoklu seçim; ekran/masa yönlendirmesi ayrı butonlarda)
+  const handleToggleRole = (roleKey: KamuUserRole): void => {
+    setUserRoles(toggleRoleSelection(userRoles, roleKey))
   }
 
   const handleNavigate = (to: string) => {
@@ -219,7 +188,9 @@ export const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({
             <div className="mt-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-[10px]">
               <span className="font-semibold text-slate-400">Aktif Görev:</span>
               <span className={`px-2 py-0.5 rounded font-bold truncate max-w-[170px] ${currentRoleDef.badgeBg}`}>
-                {currentRoleDef.name}
+                {userRoles.length > 1
+                  ? `${currentRoleDef.name} +${userRoles.length - 1}`
+                  : currentRoleDef.name}
               </span>
             </div>
           </div>
@@ -286,7 +257,7 @@ export const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({
               <span>Kamu Görevi &amp; Yetki Simülasyonu</span>
             </div>
             <span className="text-[9px] text-slate-400">
-              Ekrana Göre Yetki
+              Elle Çoklu Seçim
             </span>
           </div>
 
@@ -297,13 +268,13 @@ export const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({
                 <button
                   key={role.key}
                   type="button"
-                  onClick={() => handleSelectRole(role.key)}
+                  onClick={() => handleToggleRole(role.key)}
                   className={`w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2.5 cursor-pointer border ${
                     isSelected
                       ? 'bg-slate-100 dark:bg-slate-800 border-slate-300/80 dark:border-slate-700 font-bold text-slate-900 dark:text-slate-100 shadow-2xs'
                       : 'border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
-                  title={`${role.name}: ${role.description} (Tıklayarak bu role ve ekranına kökten geçin)`}
+                  title={`${role.name}: ${role.description} (Tıklayarak bu yetkiyi ekleyin/çıkarın)`}
                 >
                   <span
                     className="w-2.5 h-2.5 rounded-full shrink-0"

@@ -101,10 +101,6 @@ export function getIhaleMenus(navigate: NavigateFn, activeDosyaId: number | null
       name: 'İhale Mevzuatı',
       items: [
         {
-          label: '🧮 İhale & Kamu Maliyesi Hesaplama Araçları',
-          onClick: (): Promise<void> => navigate({ to: APP_ROUTES.HESAPLAMA_ARACLARI })
-        },
-        {
           label: 'İhale Eşik Değerleri & Limitler',
           onClick: (): Promise<void> => navigate({ to: APP_ROUTES.MEVZUAT })
         },

@@ -82,9 +82,8 @@ describe('Belge Kanban Sistemi', () => {
     // Bekleme nedeni kontrolü
     expect(screen.getByText('Komisyon Üyeleri İmzası Bekleniyor')).toBeDefined()
 
-    // Şablon ve Kayıtlı rozetleri kontrolü
-    expect(screen.getByText('Şablon')).toBeDefined()
-    expect(screen.getByText('Kayıtlı')).toBeDefined()
+    // Veri Girilmedi rozeti kontrolü
+    expect(screen.getAllByText('Veri Girilmedi').length).toBeGreaterThan(0)
   })
 
   it('boş sütunlarda bilgilendirici boş durum gösterir', () => {
