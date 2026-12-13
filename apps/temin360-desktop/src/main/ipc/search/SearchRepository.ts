@@ -65,29 +65,34 @@ export class SearchRepository {
         const where = activeOnly ? 'WHERE COALESCE(aktif_mi, 1) = 1' : ''
         const rows = this.db
           .prepare(
-            `SELECT id, kalem_adi, aciklama, birim, tasinir_kodu, kategori
+            `SELECT id, kalem_adi, ozelligi, birim, tasinir_kodu, kategori, poz_no, hizmet_kodu
              FROM TANIM_Kalem ${where}`
           )
           .all() as Array<{
           id: number
           kalem_adi: string
-          aciklama: string | null
+          ozelligi: string | null
           birim: string | null
           tasinir_kodu: string | null
           kategori: string | null
+          poz_no: string | null
+          hizmet_kodu: string | null
         }>
 
         matched = rows
           .filter((r) =>
-            matchesTurkishSearch([r.kalem_adi, r.aciklama, r.tasinir_kodu, r.kategori], query)
+            matchesTurkishSearch(
+              [r.kalem_adi, r.ozelligi, r.tasinir_kodu, r.kategori, r.poz_no, r.hizmet_kodu],
+              query
+            )
           )
           .sort((a, b) => a.kalem_adi.localeCompare(b.kalem_adi, 'tr-TR'))
           .map((r) => ({
             id: r.id,
             entity: 'malzeme',
             title: r.kalem_adi,
-            subtitle: r.aciklama || r.birim || null,
-            code: r.tasinir_kodu || null
+            subtitle: r.ozelligi || r.birim || null,
+            code: r.tasinir_kodu || r.poz_no || r.hizmet_kodu || null
           }))
         break
       }

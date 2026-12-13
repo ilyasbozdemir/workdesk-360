@@ -78,10 +78,12 @@ describe('Türkçe Büyük/Küçük Harf Duyarsız Arama (#105)', () => {
       CREATE TABLE TANIM_Kalem (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         kalem_adi TEXT NOT NULL,
-        aciklama TEXT,
+        ozelligi TEXT,
         birim TEXT,
         tasinir_kodu TEXT,
         kategori TEXT,
+        poz_no TEXT,
+        hizmet_kodu TEXT,
         aktif_mi INTEGER DEFAULT 1
       );
       CREATE TABLE TANIM_Personel (
@@ -113,7 +115,7 @@ describe('Türkçe Büyük/Küçük Harf Duyarsız Arama (#105)', () => {
       '2222222222',
       'Şükran Aydın'
     )
-    db.prepare('INSERT INTO TANIM_Kalem (kalem_adi, aciklama, birim) VALUES (?, ?, ?)').run(
+    db.prepare('INSERT INTO TANIM_Kalem (kalem_adi, ozelligi, birim) VALUES (?, ?, ?)').run(
       'SÜT TOZU 25 KG',
       'Gıda ürünü',
       'Çuval'
