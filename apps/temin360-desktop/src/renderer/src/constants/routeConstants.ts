@@ -10,6 +10,8 @@ export const APP_ROUTES = {
   DOSYA_SIHIRBAZ: "/dosyalar/sihirbaz",
   DOSYA_MANAGE: "/dosyalar/manage",
   DOSYA_DETAY: "/takip",
+  DOSYA_DETAY_MERKEZI: "/dosya/detay",
+  DOSYA_DETAY_KLASIK: "/dosya/detay-klasik",
   CIKTI_MERKEZI_DASHBOARD: "/cikti-merkezi",
   DENETIM_MASASI: "/denetim-masasi",
 

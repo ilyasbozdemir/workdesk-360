@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Sparkles } from "lucide-react";
 import { ActiveFileShortcuts } from "@renderer/components/layout/ActiveFileShortcuts";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
@@ -10,8 +10,6 @@ import { formatActiveDosyaLabel } from "@renderer/utils/formatDosyaNo";
 import { formatTRY } from "@renderer/utils/formatters";
 import { KurulumModal } from "@renderer/screens/kurulum/KurulumModal";
 import { useWorkspaceSetupCheck } from "@renderer/screens/kurulum/useWorkspaceSetupCheck";
-import DosyaDetayScreen from "@renderer/screens/dosya/dosyaDetay/DosyaDetayScreen";
-import KlasikDosyaDetayScreen from "@renderer/screens/dosya/dosyaDetay/KlasikDosyaDetay.screen";
 
 interface ProcurementWorkspaceProps {
   expiredPaths: Record<string, boolean>;
@@ -32,15 +30,15 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   );
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
-  const [showDosyaDetay, setShowDosyaDetay] = useState(false);
-  const [showKlasikDetay, setShowKlasikDetay] = useState(false);
 
-  // "Dosya Detayı" butonu (takip üst çubuğu) birleşik ekranı açar.
+  // "Dosya Detayı" butonu (takip üst çubuğu) birleşik ekranı normal sekme olarak açar.
   useEffect(() => {
-    const open = (): void => setShowDosyaDetay(true);
+    const open = (): void => {
+      addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI);
+    };
     window.addEventListener("dosya-detay:open", open);
     return () => window.removeEventListener("dosya-detay:open", open);
-  }, []);
+  }, [addTab]);
   const {
     needsSetup,
     isModalOpen,
@@ -243,7 +241,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
               ? (
                 <button
                   type="button"
-                  onClick={() => setShowDosyaDetay(true)}
+                  onClick={() => addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI)}
                   title="Aktif dosyanın detay ve denetim merkezini aç"
                   className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                 >
@@ -299,23 +297,6 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
           })}
         </main>
       </div>
-
-      {showDosyaDetay && !showKlasikDetay && (
-        <div className="fixed inset-0 z-[300] overflow-auto bg-slate-50 dark:bg-slate-950">
-          <DosyaDetayScreen
-            onClose={() => setShowDosyaDetay(false)}
-            onOpenClassic={() => setShowKlasikDetay(true)}
-          />
-        </div>
-      )}
-
-      {showKlasikDetay && (
-        <div className="fixed inset-0 z-[310] overflow-auto bg-slate-50 dark:bg-slate-950">
-          <KlasikDosyaDetayScreen
-            onBackToNew={() => setShowKlasikDetay(false)}
-          />
-        </div>
-      )}
 
       <KurulumModal
         isOpen={isModalOpen && isDisclaimerAccepted}

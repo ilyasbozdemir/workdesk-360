@@ -146,6 +146,9 @@ export function getTabLabel(fullPath: string): string {
     if (tab === 'mevzuat') return 'BKMYBS — Mevzuat & Parametreler'
     return 'BKMYBS & Mali Yönetim (Beta)'
   }
+  if (path.startsWith('/dosya/detay-klasik')) {
+    return 'Klasik Dosya Detayı'
+  }
   if (
     path === '/dosya' ||
     path.startsWith(APP_ROUTES.DOSYA_DETAY) ||

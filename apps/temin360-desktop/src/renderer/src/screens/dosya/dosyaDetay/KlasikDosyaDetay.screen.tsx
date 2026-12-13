@@ -18,6 +18,8 @@ import { TakipIsAkisiYonergesi } from '../../system/takip/components/TakipIsAkis
 import { TakipAsamaAciklamalari } from '../../system/takip/components/TakipAsamaAciklamalari';
 import { DosyaEvrakAkisiScreen } from '../../dosya/sub-screens/DosyaEvrakAkisi';
 import { DosyaNotlariWidget } from '../../notlar/components/DosyaNotlariWidget';
+import { useTabStore } from '../../../store/tabStore';
+import { APP_ROUTES } from '../../../constants/routeConstants';
 
 type KlasikTab = 'ozet' | 'evraklar' | 'kalemler';
 
@@ -32,6 +34,7 @@ export default function KlasikDosyaDetayScreen({
   onBackToNew?: () => void;
 }): React.JSX.Element {
   const takip = useTakip();
+  const { addTab } = useTabStore();
   const [activeTab, setActiveTab] = useState<KlasikTab>('ozet');
   const [showMevzuatGuide, setShowMevzuatGuide] = useState(false);
 
@@ -85,8 +88,17 @@ export default function KlasikDosyaDetayScreen({
     <div className="mx-auto w-full max-w-[1600px] space-y-4 p-4 sm:p-5">
       {/* ÜST ÇUBUK — sadece geri dönüş, giydirme yok */}
       <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={onBackToNew}
-          className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-600 hover:text-white dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => {
+            if (onBackToNew) {
+              onBackToNew();
+            } else {
+              addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI);
+            }
+          }}
+          className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-600 hover:text-white dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer"
+        >
           <ChevronDown className="h-3.5 w-3.5 rotate-90" /> Yeni birleşik görünüme dön
         </button>
         <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
