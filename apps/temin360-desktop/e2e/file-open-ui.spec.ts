@@ -102,7 +102,7 @@ test.describe('E2E: Kullanıcı Arayüzü Üzerinden Gerçek Dosya Açma ve Etki
     }
 
     // Gerçek arayüz etkileşimi 1: Sabit Doğrudan Temin (Md. 22) rozetinin varlığı ve doğruluğu
-    const modeBadge = page.locator('[title*="Doğrudan Temin"]').first()
+    const modeBadge = page.locator('[data-testid="procurement-mode-badge"]').first()
     await expect(modeBadge).toBeVisible({ timeout: 10000 })
 
     const modeText = await modeBadge.innerText()

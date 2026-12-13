@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Cloud,
   CloudDownload,
+  CloudOff,
   Info,
   Loader2,
   RefreshCw,
@@ -16,6 +17,7 @@ import {
 } from '../ui/google-drive/gdriveUtils'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useClickOutside } from '../../hooks/useClickOutside'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 
 export function GoogleDriveFooterWidget(): React.JSX.Element | null {
   const { fileName, activeMeta } = useWorkspaceStore()
@@ -35,9 +37,14 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
   }>({ status: 'idle' })
   const popoverRef = useRef<HTMLDivElement>(null)
   const isCheckingRef = useRef(false)
+  const isOnline = useOnlineStatus()
 
   const checkGoogleDriveUpdates = async (silent = false): Promise<void> => {
     if (!window.electron?.ipcRenderer) return
+    if (!isOnline) {
+      setIsChecking(false)
+      return
+    }
     if (isCheckingRef.current) return
     isCheckingRef.current = true
     if (!silent) setIsChecking(true)
@@ -262,6 +269,15 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
               Buluttan Güncelle
             </button>
           </div>
+        ) : !isOnline ? (
+          /* Çevrimdışı durumu */
+          <span
+            className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 font-medium px-1.5 py-0.5"
+            title="İnternet bağlantısı olmadığından Google Drive kontrolü beklemede."
+          >
+            <CloudOff className="w-3 h-3" />
+            <span>Drive Çevrimdışı</span>
+          </span>
         ) : authError ? (
           /* Durum 2: Google Drive Bağlı ancak Yetki Süresi Dolmuş */
           <button

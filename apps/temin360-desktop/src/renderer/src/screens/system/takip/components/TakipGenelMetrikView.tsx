@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { teminLabel } from '@renderer/constants/teminTurleri'
 import {
   Building,
   CheckCircle2,
@@ -273,7 +274,7 @@ export function TakipGenelMetrikView({
                   {activeDosya.temin_no || 'Dosya No Belirsiz'}
                 </span>
                 <span className="text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  {activeDosya.tur} Alımı
+                  {teminLabel(activeDosya.tur)}
                 </span>
                 <span className="text-xs font-semibold text-blue-200/80">
                   {activeDosya.birim_adi || 'Birim Belirtilmedi'}

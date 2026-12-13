@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import Database from 'better-sqlite3'
 import { DocumentValidationService } from '@temin360/document-templates'
-import { DocumentEngine } from '@worksuite-360/document-engine'
+import { DocumentEngine, normalizeDocumentForStorage } from '@worksuite-360/document-engine'
 
 describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () => {
   let mockDbStore: Map<string, any>
@@ -111,7 +111,9 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     })
 
     expect(mockDbStore.has(key)).toBe(true)
-    expect(mockDbStore.get(key).data).toEqual(previewDoc.data)
+    expect(mockDbStore.get(key).data).toEqual(
+      normalizeDocumentForStorage(previewDoc.data as Record<string, unknown>)
+    )
   })
 
   // Senaryo 2: Mevcut belge tekrar açıldığında kayıtlı verisi yüklenir
@@ -589,6 +591,7 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     const documentData = {
       dosyaKonusu: 'Ortak Model Test Konusu',
       isinAciklamasi: 'Önizleme ve PDF veri paritesi açıklaması',
+      showIsinAciklamasi: true,
       tarih: '20.10.2026',
       sunulacakMakamAdi: 'Destek Hizmetleri Makamı'
     }

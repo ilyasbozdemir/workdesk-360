@@ -219,7 +219,31 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
     setIsUploading(true)
     notify('Aktif dosya tarih damgasıyla Google Drive bulutuna yükleniyor...', 'info')
     try {
-      const res = await ipc('workspace:backup-gdrive', { ...tokenPayload(cToken), force: true })
+      const payload = { ...tokenPayload(cToken), force: true }
+      let res = await ipc('workspace:backup-gdrive', payload)
+      if (res?.conflict) {
+        const deviceInfo =
+          Array.isArray(res.remoteDevices) && res.remoteDevices.length > 0
+            ? `\n\nBuluttaki son yedek cihazları: ${res.remoteDevices.join(', ')}`
+            : ''
+        const networkHint = res.suggestNetworkShare
+          ? '\n\nAynı ağda birden çok kişi/cihaz çalışıyorsa çakışma yaşamamak için "Ağ Paylaşımı" modülüne bağlanın; bağımsız Drive yedeklemesiyle çalışmayın.'
+          : ''
+        const headline =
+          res.reason === 'REMOTE_UNCERTAIN'
+            ? 'Buluttaki en güncel yedek durumu doğrulanamadı (bağlantı/API hatası olabilir); bulutta daha yeni bir sürüm olup olmadığı kesin değildir.'
+            : res.reason === 'CONCURRENT_REVISION'
+              ? `Aynı revizyondan (${res.localRevision}) farklı bir cihazda da değişiklik yapılmış.`
+              : `Bulutta daha yeni bir yedek bulundu (bulut revizyonu ${res.remoteRevision}, bu cihaz ${res.localRevision}).`
+        const proceed = window.confirm(
+          `${headline}\n\nYine de bu cihazdaki veriyi yüklemek, bulut üzerine yeni bir sürüm olarak yazılacaktır. Devam etmek istiyor musunuz?${deviceInfo}${networkHint}`
+        )
+        if (!proceed) {
+          setIsUploading(false)
+          return notify('Yükleme kullanıcı tarafından iptal edildi; buluttaki yeni yedek korundu.', 'info')
+        }
+        res = await ipc('workspace:backup-gdrive', { ...payload, allowConflictOverwrite: true })
+      }
       if (!res.success) return notify(res.error || 'Yükleme başarısız.', 'error')
       if (res.fileId) {
         localStorage.setItem('lastGdriveUploadedFileId', res.fileId)

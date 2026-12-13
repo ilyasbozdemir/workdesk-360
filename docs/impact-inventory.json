@@ -1,0 +1,2891 @@
+{
+  "generatedAt": "2026-12-02T18:20:23.173Z",
+  "summary": {
+    "totalTemplates": 38,
+    "registeredTemplates": 30,
+    "unregisteredFolderTemplates": 2,
+    "ancillaryTemplates": 6,
+    "templatesUsingKalemInMapping": 16,
+    "templatesWithIndirectOrUncertainKalem": 12,
+    "totalWritePaths": 24,
+    "productionWorkflowWritePaths": 19,
+    "totalUncertainties": 35
+  },
+  "templates": [
+    {
+      "templateKey": "ihtiyac-listesi",
+      "registryKey": "ihtiyac_listesi",
+      "ad": "İhtiyaç Listesi Cetveli",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/ihtiyac-listesi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_IhtiyacRaporu",
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum",
+        "TANIM_Personel"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "kdv_orani",
+        "miktar",
+        "tasinir_kodu"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/ihtiyac-listesi/BaseIhtiyacListesi.tsx:2",
+        "packages/document-templates/src/templates/ihtiyac-listesi/DanismanlikHizmetAlimi/DanismanlikIhtiyacListesi.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-listesi/HizmetAlimi/HizmetAlimiIhtiyacListesi.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-listesi/IhtiyacListesi.hook.ts:5",
+        "packages/document-templates/src/templates/ihtiyac-listesi/IhtiyacListesi.template.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-listesi/MalAlimi/MalAlimiIhtiyacListesi.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-listesi/YapimIsleri/YapimIsleriIhtiyacListesi.tsx:1"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "ihtiyac-talep-formu",
+      "registryKey": "ihtiyac_talep_formu",
+      "ad": "İhtiyaç Talep Formu",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/ihtiyac-talep-formu/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "kdv_orani",
+        "miktar",
+        "tasinir_kodu"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/ihtiyac-talep-formu/BaseIhtiyacTalepFormu.tsx:3",
+        "packages/document-templates/src/templates/ihtiyac-talep-formu/DanismanlikHizmetAlimi/DanismanlikIhtiyacTalepFormu.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-talep-formu/HizmetAlimi/HizmetAlimiIhtiyacTalepFormu.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-talep-formu/IhtiyacTalepFormu.hook.ts:2",
+        "packages/document-templates/src/templates/ihtiyac-talep-formu/IhtiyacTalepFormu.template.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-talep-formu/MalAlimi/MalAlimiIhtiyacTalepFormu.tsx:1",
+        "packages/document-templates/src/templates/ihtiyac-talep-formu/YapimIsleri/YapimIsleriIhtiyacTalepFormu.tsx:1"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "luzum-muzekkeresi",
+      "registryKey": "luzum_muzekkeresi",
+      "ad": "Lüzum Müzekkeresi",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/luzum-muzekkeresi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum",
+        "TANIM_Personel"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "kdv_orani",
+        "miktar",
+        "tasinir_kodu"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/luzum-muzekkeresi/BaseLuzumMuzekkeresi.tsx:3",
+        "packages/document-templates/src/templates/luzum-muzekkeresi/DanismanlikHizmetAlimi/DanismanlikLuzumMuzekkeresi.tsx:1",
+        "packages/document-templates/src/templates/luzum-muzekkeresi/HizmetAlimi/HizmetAlimiLuzumMuzekkeresi.tsx:1",
+        "packages/document-templates/src/templates/luzum-muzekkeresi/LuzumMuzekkeresi.hook.ts:5",
+        "packages/document-templates/src/templates/luzum-muzekkeresi/LuzumMuzekkeresi.template.tsx:1",
+        "packages/document-templates/src/templates/luzum-muzekkeresi/MalAlimi/MalAlimiLuzumMuzekkeresi.tsx:1",
+        "packages/document-templates/src/templates/luzum-muzekkeresi/YapimIsleri/YapimIsleriLuzumMuzekkeresi.tsx:1"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "luzum-muzekkeresi-onay-eki",
+      "registryKey": "luzum_onay_eki",
+      "ad": "Lüzum Müzekkeresi Onay Eki",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/luzum-muzekkeresi-onay-eki/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum",
+        "TANIM_Personel"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "kdv_orani",
+        "miktar",
+        "tasinir_kodu"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/luzum-muzekkeresi-onay-eki/BaseLuzumMuzekkeresiOnayEki.tsx:3",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-onay-eki/DanismanlikHizmetAlimi/DanismanlikLuzumMuzekkeresiOnayEki.tsx:2",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-onay-eki/HizmetAlimi/HizmetAlimiLuzumMuzekkeresiOnayEki.tsx:2",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-onay-eki/LuzumMuzekkeresiOnayEki.hook.ts:2",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-onay-eki/MalAlimi/MalAlimiLuzumMuzekkeresiOnayEki.tsx:2",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-onay-eki/YapimIsleri/YapimIsleriLuzumMuzekkeresiOnayEki.tsx:2"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "luzum-muzekkeresi-teslim-tesellum",
+      "registryKey": "luzum_muzekkeresi_teslim_tesellum",
+      "ad": "Lüzum Müzekkeresi Teslim Tesellüm Tutanağı",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/luzum-muzekkeresi-teslim-tesellum/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Firma",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "kdv_orani",
+        "miktar",
+        "tasinir_kodu"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/luzum-muzekkeresi-teslim-tesellum/BaseLuzumMuzekkeresiTeslimTesellum.tsx:3",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-teslim-tesellum/LuzumMuzekkeresiTeslimTesellum.hook.ts:5",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-teslim-tesellum/LuzumMuzekkeresiTeslimTesellum.template.tsx:2",
+        "packages/document-templates/src/templates/luzum-muzekkeresi-teslim-tesellum/MalAlimi/MalAlimiLuzumMuzekkeresiTeslimTesellum.tsx:2"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "harcama-talimati",
+      "registryKey": "harcama_talimati",
+      "ad": "Harcama Talimatı",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/harcama-talimati/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet"
+      ],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet"
+      ]
+    },
+    {
+      "templateKey": "komisyon-gorevlendirme-onayi",
+      "registryKey": "komisyon_gorevlendirme_onayi",
+      "ad": "Piyasa Fiyat Araştırması ve Muayene Kabul Görevlendirme Onayı",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/komisyon-gorevlendirme-onayi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": false,
+      "uncertainties": [
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: IhaleKomisyonKarariMapping"
+      ]
+    },
+    {
+      "templateKey": "komisyon-gorevlendirme-onayi-eki",
+      "registryKey": "komisyon_gorevlendirme_onayi_eki",
+      "ad": "Görevlendirilen Komisyon ve Personel Listesi Eki",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/komisyon-gorevlendirme-onayi-eki/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": false,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "piyasa-fiyat-arastirma-gorevlendirmesi",
+      "registryKey": "piyasa_fiyat_arastirma_gorevlendirmesi",
+      "ad": "Piyasa Fiyat Araştırma Görevlendirme Onayı",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/piyasa-fiyat-arastirma-gorevlendirmesi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": false,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "son-alim-fiyat-cetveli",
+      "registryKey": "son_alim_fiyat_cetveli",
+      "ad": "Son Alım Fiyat Araştırma ve Mukayese Cetveli",
+      "category": "Hazırlık & İhtiyaç",
+      "mappingFile": "packages/document-templates/src/templates/son-alim-fiyat-cetveli/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum",
+        "TANIM_Personel"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "kdv_orani",
+        "miktar",
+        "sira_no",
+        "tasinir_kodu"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "sira"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/son-alim-fiyat-cetveli/sonAlimFiyat.helpers.ts:32",
+        "packages/document-templates/src/templates/son-alim-fiyat-cetveli/SonAlimFiyatCetveli.template.tsx:3",
+        "packages/document-templates/src/templates/son-alim-fiyat-cetveli/SonAlimYiUfeEki.tsx:3"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "fiyat-arastirma-mektubu",
+      "registryKey": "fiyat_arastirma_mektubu",
+      "ad": "Birim Fiyat Teklif Mektubu ve Fiyat İsteme Formu",
+      "category": "Teklifler & Piyasa",
+      "mappingFile": "packages/document-templates/src/templates/fiyat-arastirma-mektubu/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/fiyat-arastirma-mektubu/FiyatArastirmaMektubu.template.tsx:20"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: FiyatArastirmasiMapping, DagitimCizelgesiKarmaMapping"
+      ]
+    },
+    {
+      "templateKey": "birim-fiyat-teklif-mektubu",
+      "registryKey": "birim_fiyat_teklif_mektubu",
+      "ad": "Birim Fiyat Teklif Mektubu",
+      "category": "Teklifler & Piyasa",
+      "mappingFile": "packages/document-templates/src/templates/birim-fiyat-teklif-mektubu/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/birim-fiyat-teklif-mektubu/BirimFiyatTeklifMektubu.template.tsx:19"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: BirimFiyatTeklifCetveliMapping, TeklifMektubuMapping"
+      ]
+    },
+    {
+      "templateKey": "arastirma-mektubu",
+      "registryKey": "arastirma_mektubu",
+      "ad": "Piyasa Fiyat Araştırma ve Teklif İsteme Mektubu",
+      "category": "Teklifler & Piyasa",
+      "mappingFile": "packages/document-templates/src/templates/arastirma-mektubu/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/arastirma-mektubu/ArastirmaMektubu.template.tsx:22"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: TeklifMektubuDagitimCizelgesiMapping, DagitimCizelgesiMapping"
+      ]
+    },
+    {
+      "templateKey": "yaklasik-maliyet-cetveli",
+      "registryKey": "yaklasik_maliyet_cetveli",
+      "ad": "Yaklaşık Maliyet Hesap Cetveli",
+      "category": "Teklifler & Piyasa",
+      "mappingFile": "packages/document-templates/src/templates/yaklasik-maliyet-cetveli/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminFirma",
+        "DATA_TeminKalem",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum",
+        "TANIM_Personel"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": true,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.yaklasik_maliyet -> genelToplam"
+      ],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "id",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "sira"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/yaklasik-maliyet-cetveli/YaklasikMaliyetCetveli.hook.ts:139",
+        "packages/document-templates/src/templates/yaklasik-maliyet-cetveli/YaklasikMaliyetCetveli.template.tsx:465"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "piyasa-fiyat-arastirma-tutanagi",
+      "registryKey": "piyasa_fiyat_arastirma_tutanagi",
+      "ad": "Piyasa Fiyat Araştırması Tutanağı",
+      "category": "Teklifler & Piyasa",
+      "mappingFile": "packages/document-templates/src/templates/piyasa-fiyat-arastirma-tutanagi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminFirma",
+        "DATA_TeminKalem",
+        "DATA_TeminKomisyon",
+        "TANIM_Firma",
+        "TANIM_Kurum",
+        "TANIM_Personel"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": true,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.yaklasik_maliyet -> toplamBedel"
+      ],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/piyasa-fiyat-arastirma-tutanagi/components/PiyasaFiyatTeklifleriTable.tsx:300",
+        "packages/document-templates/src/templates/piyasa-fiyat-arastirma-tutanagi/PiyasaFiyatArastirmaTutanagi.hook.ts:128"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "kabul-edilen-teklif",
+      "registryKey": "kabul_edilen_teklif",
+      "ad": "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+      "category": "Sipariş & Sözleşme",
+      "mappingFile": "packages/document-templates/src/templates/kabul-edilen-teklif/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/kabul-edilen-teklif/KabulEdilenTeklif.template.tsx:15"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: KabulEdilenTeklifOdemeMapping"
+      ]
+    },
+    {
+      "templateKey": "dogrudan-temin-onay-belgesi",
+      "registryKey": "dogrudan_temin_onay_belgesi",
+      "ad": "Harcama Talimatı",
+      "category": "Sipariş & Sözleşme",
+      "mappingFile": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet"
+      ],
+      "kalemScope": "uncertain",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/DogrudanTeminOnayBelgesi.hook.ts:110"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/DogrudanTeminOnayBelgesi.hook.ts:110); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet",
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: DogrudanTeminSonucOnayBelgesiMapping, IdareOnayBelgesiMapping"
+      ]
+    },
+    {
+      "templateKey": "dogrudan-temin-sonuc-onay-belgesi",
+      "registryKey": "dogrudan_temin_sonuc_onay_belgesi",
+      "ad": "Piyasa Fiyat Araştırması Sonuç Onay Belgesi",
+      "category": "Sipariş & Sözleşme",
+      "mappingFile": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet"
+      ],
+      "kalemScope": "uncertain",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/DogrudanTeminOnayBelgesi.hook.ts:110"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/DogrudanTeminOnayBelgesi.hook.ts:110); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet",
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: DogrudanTeminSonucOnayBelgesiMapping, IdareOnayBelgesiMapping",
+        "Şablon kimliği (dogrudan-temin-sonuc-onay-belgesi) ile data.mapping.ts klasörü (dogrudan-temin-onay-belgesi) farklıdır; paylaşımlı mapping kullanılıyor."
+      ]
+    },
+    {
+      "templateKey": "butce-sorgusu",
+      "registryKey": "butce_sorgusu",
+      "ad": "Bütçe Ödenek Kontrol ve Bloke Belgesi",
+      "category": "Sipariş & Sözleşme",
+      "mappingFile": "packages/document-templates/src/templates/butce-sorgusu/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "dogrudan-temin-sozlesmesi",
+      "registryKey": "dogrudan_temin_sozlesmesi",
+      "ad": "Doğrudan Temin Mal / Hizmet Alımı Tip Sözleşmesi",
+      "category": "Sipariş & Sözleşme",
+      "mappingFile": "packages/document-templates/src/templates/dogrudan-temin-sozlesmesi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.yaklasik_maliyet -> genelToplam"
+      ],
+      "kalemScope": "uncertain",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/dogrudan-temin-sozlesmesi/DogrudanTeminSozlesmesi.template.tsx:18"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/dogrudan-temin-sozlesmesi/DogrudanTeminSozlesmesi.template.tsx:18); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> genelToplam",
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: DogrudanTeminSozlesmesiAlternatifMapping, DogrudanTeminSozlesmesiUzunMapping"
+      ]
+    },
+    {
+      "templateKey": "sozlesmeye-davet",
+      "registryKey": "sozlesmeye_davet",
+      "ad": "Sözleşmeye Davet Mektubu",
+      "category": "Sipariş & Sözleşme",
+      "mappingFile": "packages/document-templates/src/templates/sozlesmeye-davet/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/sozlesmeye-davet/SozlesmeyeDavet.template.tsx:19"
+      ],
+      "supportsKalemListesiFlag": false,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "muayene-kabul-tutanagi",
+      "registryKey": "muayene_kabul_tutanagi",
+      "ad": "Mal Alımları Muayene ve Kabul Komisyonu Tutanağı",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/muayene-kabul-tutanagi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/muayene-kabul-tutanagi/MuayeneKabulTutanagi.template.tsx:29"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: HizmetIsleriKabulTeklifBelgesiMapping, HizmetIsleriKabulTutanagiMapping, HakedisRaporuMapping"
+      ]
+    },
+    {
+      "templateKey": "muayene-kabul-komisyonu",
+      "registryKey": "muayene_kabul_komisyonu",
+      "ad": "Muayene ve Kabul Komisyonu Görevlendirmesi",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/muayene-kabul-komisyonu/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKomisyon",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "kik048-yapim-gecici-kabul-teklif",
+      "registryKey": "kik048_yapim_gecici_kabul_teklif",
+      "ad": "Yapım İşleri Geçici Kabul Teklif Belgesi",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/kik048-yapim-gecici-kabul-teklif/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ]
+    },
+    {
+      "templateKey": "kik049-yapim-gecici-kabul-tutanagi",
+      "registryKey": "kik049_yapim_gecici_kabul_tutanagi",
+      "ad": "Yapım İşleri Geçici Kabul Tutanağı",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/kik049-yapim-gecici-kabul-tutanagi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ]
+    },
+    {
+      "templateKey": "kik050-yapim-kesin-kabul-teklif",
+      "registryKey": "kik050_yapim_kesin_kabul_teklif",
+      "ad": "Yapım İşleri Kesin Kabul Teklif Belgesi",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/kik050-yapim-kesin-kabul-teklif/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ]
+    },
+    {
+      "templateKey": "kik051-yapim-kesin-kabul-tutanagi",
+      "registryKey": "kik051_yapim_kesin_kabul_tutanagi",
+      "ad": "Yapım İşleri Kesin Kabul Tutanağı",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/kik051-yapim-kesin-kabul-tutanagi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli"
+      ]
+    },
+    {
+      "templateKey": "harcama-pusulasi",
+      "registryKey": "harcama_pusulasi",
+      "ad": "Harcama Pusulası ve Klasör Dizi Fihristi",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/harcama-pusulasi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "uncertain",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/harcama-pusulasi/HarcamaPusulasi.template.tsx:51"
+      ],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/harcama-pusulasi/HarcamaPusulasi.template.tsx:51); veri previewData fallback veya snapshot üzerinden geliyor olabilir."
+      ]
+    },
+    {
+      "templateKey": "odeme-yazisi",
+      "registryKey": "odeme_yazisi",
+      "ad": "Muhasebe / Malmüdürlüğü Ödeme Gönderme Müzekkeresi",
+      "category": "Muayene & Kabul & Ödeme",
+      "mappingFile": "packages/document-templates/src/templates/odeme-yazisi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": false,
+      "uncertainties": [
+        "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: OdemeEmriBelgesiMapping"
+      ]
+    },
+    {
+      "templateKey": "dogrudan-temin-dosyasi",
+      "registryKey": "dogrudan_temin_dosyasi",
+      "ad": "Doğrudan Temin Dosyası (Dosya Kapağı)",
+      "category": "Klasör & Kapaklar",
+      "mappingFile": "packages/document-templates/src/templates/dogrudan-temin-dosyasi/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli",
+        "DATA_TeminDosyasi.sozlesme_bedeli -> toplamTutar",
+        "DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet"
+      ],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": true,
+      "uncertainties": [
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet, DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli, DATA_TeminDosyasi.sozlesme_bedeli -> toplamTutar"
+      ]
+    },
+    {
+      "templateKey": "tasinir-kayit-yetkilisi-gorusu",
+      "registryKey": null,
+      "ad": "tasinir-kayit-yetkilisi-gorusu (templateRegistry'de kayıtlı değil)",
+      "category": "Kayıt Dışı / Yardımcı",
+      "mappingFile": "packages/document-templates/src/templates/tasinir-kayit-yetkilisi-gorusu/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": false,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "uncertain",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/tasinir-kayit-yetkilisi-gorusu/TasinirKayitYetkilisiGorusu.template.tsx:3"
+      ],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": [
+        "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/tasinir-kayit-yetkilisi-gorusu/TasinirKayitYetkilisiGorusu.template.tsx:3); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+        "Şablon klasörü ve data.mapping.ts mevcut ancak packages/document-templates/src/registry.ts (templateRegistry) içine kayıtlı değil."
+      ]
+    },
+    {
+      "templateKey": "teknik-sartname",
+      "registryKey": null,
+      "ad": "teknik-sartname (templateRegistry'de kayıtlı değil)",
+      "category": "Kayıt Dışı / Yardımcı",
+      "mappingFile": "packages/document-templates/src/templates/teknik-sartname/data.mapping.ts",
+      "mappingExportName": "dataMapping",
+      "inTemplateRegistry": false,
+      "isAncillary": false,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "DATA_TeminKalem",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": true,
+      "templateTsxKalemEvidence": [
+        "packages/document-templates/src/templates/teknik-sartname/TeknikSartname.template.tsx:3"
+      ],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": [
+        "Şablon klasörü ve data.mapping.ts mevcut ancak packages/document-templates/src/registry.ts (templateRegistry) içine kayıtlı değil."
+      ]
+    },
+    {
+      "templateKey": "tasinir-islem-fisi",
+      "registryKey": "muayene_kabul_komisyonu",
+      "ad": "Taşınır İşlem Fişi (TİF) (Ancillary Mapping)",
+      "category": "Yardımcı / Kapak & TİF",
+      "mappingFile": "packages/document-templates/src/constants/ancillary-mappings.ts",
+      "mappingExportName": "TasinirIslemFisiMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": true,
+      "tables": [
+        "DATA_TeminKalem",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": true,
+      "usesDataTeminKalemWildcard": true,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "dossier-items",
+      "explicitKalemColumns": [
+        "aciklama",
+        "birim",
+        "kalem_adi",
+        "miktar"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim"
+      ],
+      "implicitWildcardItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": [
+        "registry.ts içinde \"tasinir-islem-fisi\" alias'ı \"muayene_kabul_komisyonu\" şablonuna yönleniyor; ancak ancillary-mappings.ts içinde ayrı TasinirIslemFisiMapping (DATA_TeminKalem bağımlı) tanımlı."
+      ]
+    },
+    {
+      "templateKey": "ihale-kapagi",
+      "registryKey": "dogrudan_temin_dosyasi",
+      "ad": "İhale / Dosya Kapağı (Ancillary Mapping)",
+      "category": "Yardımcı / Kapak & TİF",
+      "mappingFile": "packages/document-templates/src/constants/ancillary-mappings.ts",
+      "mappingExportName": "IhaleKapagiMapping",
+      "inTemplateRegistry": true,
+      "isAncillary": true,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [
+        "DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet"
+      ],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": [
+        "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet"
+      ]
+    },
+    {
+      "templateKey": "kapak-ici-indeks-sablonu",
+      "registryKey": null,
+      "ad": "Kapak İçi İndeks Şablonu (Ancillary Mapping)",
+      "category": "Yardımcı / Kapak & TİF",
+      "mappingFile": "packages/document-templates/src/constants/ancillary-mappings.ts",
+      "mappingExportName": "KapakIciIndeksSablonuMapping",
+      "inTemplateRegistry": false,
+      "isAncillary": true,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "klasor-sirtligi-3cm",
+      "registryKey": null,
+      "ad": "Klasör Sırtlığı (3 cm) (Ancillary Mapping)",
+      "category": "Yardımcı / Kapak & TİF",
+      "mappingFile": "packages/document-templates/src/constants/ancillary-mappings.ts",
+      "mappingExportName": "KlasorSirtligi3cmMapping",
+      "inTemplateRegistry": false,
+      "isAncillary": true,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "klasor-sirtligi-5cm",
+      "registryKey": null,
+      "ad": "Klasör Sırtlığı (5 cm) (Ancillary Mapping)",
+      "category": "Yardımcı / Kapak & TİF",
+      "mappingFile": "packages/document-templates/src/constants/ancillary-mappings.ts",
+      "mappingExportName": "KlasorSirtligi5cmMapping",
+      "inTemplateRegistry": false,
+      "isAncillary": true,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": []
+    },
+    {
+      "templateKey": "klasor-sirtligi-7-5cm",
+      "registryKey": null,
+      "ad": "Klasör Sırtlığı (7.5 cm) (Ancillary Mapping)",
+      "category": "Yardımcı / Kapak & TİF",
+      "mappingFile": "packages/document-templates/src/constants/ancillary-mappings.ts",
+      "mappingExportName": "KlasorSirtligi75cmMapping",
+      "inTemplateRegistry": false,
+      "isAncillary": true,
+      "tables": [
+        "DATA_TeminDosyasi",
+        "TANIM_Kurum"
+      ],
+      "usesDataTeminKalemInMapping": false,
+      "usesDataTeminKalemWildcard": false,
+      "usesDataTeminKalemTeklif": false,
+      "usesDataTeminFirma": false,
+      "usesCostDerivedFieldsFromDosya": [],
+      "kalemScope": "none",
+      "explicitKalemColumns": [],
+      "mappedItemFields": [],
+      "implicitWildcardItemFields": [],
+      "templateTsxReferencesKalem": false,
+      "templateTsxKalemEvidence": [],
+      "supportsKalemListesiFlag": null,
+      "uncertainties": []
+    }
+  ],
+  "writePaths": [
+    {
+      "id": "WP-01",
+      "category": "bulk-delete",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts",
+      "line": 84,
+      "functionName": "handleDeleteSelected",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "DELETE FROM DATA_TeminKalem WHERE id = ?"
+    },
+    {
+      "id": "WP-02",
+      "category": "excel-import",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts",
+      "line": 131,
+      "functionName": "handleExcelImport",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "tasinir_kodu",
+        "okas_kodu",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "aciklama"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "notes": "Döngü içinde satır satır db:run INSERT yapar; transaction kullanmaz ve items:changed olayı yayınlamaz."
+    },
+    {
+      "id": "WP-03",
+      "category": "create-single",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 307,
+      "functionName": "handleAddItem",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "db:transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "tasinir_kodu",
+        "okas_kodu",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "aciklama"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    },
+    {
+      "id": "WP-04",
+      "category": "delete",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 361,
+      "functionName": "handleDeleteItem",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "DELETE FROM DATA_TeminKalem WHERE id = ? AND temin_dosya_id = ?"
+    },
+    {
+      "id": "WP-05",
+      "category": "single-edit",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 413,
+      "functionName": "handleSaveEdit",
+      "sqlOperation": "UPDATE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": false,
+      "checksSnapshot": true,
+      "writtenDbColumns": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv_orani"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv"
+      ],
+      "extraDbColumns": [],
+      "sqlSnippet": "UPDATE DATA_TeminKalem SET kalem_adi = ?, aciklama = ?, miktar = ?, birim = ?, kdv_orani = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND temin_dosya_id = ?",
+      "notes": "Mevcut koruma yalnızca kalem_adi değişikliğinde ve hasSnapshots=true iken confirm() gösterir; miktar/birim/kdv/aciklama değişikliklerinde uyarı yoktur. Ayrıca tasinir_kodu/okas_kodu/poz_no bu formdan düzenlenmez."
+    },
+    {
+      "id": "WP-06",
+      "category": "reorder",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 445,
+      "functionName": "handleReorderItems",
+      "sqlOperation": "UPDATE",
+      "ipcChannel": "db:transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "sira_no"
+      ],
+      "mappedItemFields": [
+        "sira"
+      ],
+      "extraDbColumns": [],
+      "sqlSnippet": "UPDATE DATA_TeminKalem SET sira_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND temin_dosya_id = ?"
+    },
+    {
+      "id": "WP-07",
+      "category": "catalog-sync",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 490,
+      "functionName": "handleSyncItemFromLibrary",
+      "sqlOperation": "UPDATE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "kalem_adi",
+        "tasinir_kodu",
+        "okas_kodu",
+        "birim",
+        "tipi",
+        "kdv_orani"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "UPDATE DATA_TeminKalem SET kalem_adi = ?, tasinir_kodu = COALESCE(?, tasinir_kodu), okas_kodu = COALESCE(?, okas_kodu), birim = COALESCE(?, birim), tipi = COALESCE(?, tipi), kdv_or"
+    },
+    {
+      "id": "WP-08",
+      "category": "excel-inline-edit",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 525,
+      "functionName": "handleSaveAllExcelRows",
+      "sqlOperation": "UPDATE",
+      "ipcChannel": "db:transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "sira_no",
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv_orani",
+        "tasinir_kodu",
+        "okas_kodu",
+        "tipi"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "sira"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "UPDATE DATA_TeminKalem SET sira_no = ?, kalem_adi = ?, aciklama = ?, miktar = ?, birim = ?, kdv_orani = ?, tasinir_kodu = ?, okas_kodu = ?, tipi = ?, updated_at = CURRENT_TIMESTAMP"
+    },
+    {
+      "id": "WP-09",
+      "category": "create-library-bulk",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 581,
+      "functionName": "handleAddSelected",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "db:transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "tasinir_kodu",
+        "okas_kodu",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    },
+    {
+      "id": "WP-10",
+      "category": "create-batch",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 695,
+      "functionName": "handleBatchInsertItems",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "db:transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "tasinir_kodu",
+        "okas_kodu",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "aciklama"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    },
+    {
+      "id": "WP-11",
+      "category": "catalog-sync",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts",
+      "line": 932,
+      "functionName": "handleApplyKatalogUpdates",
+      "sqlOperation": "UPDATE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "kalem_adi",
+        "birim",
+        "tasinir_kodu",
+        "okas_kodu",
+        "kdv_orani",
+        "tipi",
+        "aciklama",
+        "poz_no",
+        "poz_tanimi"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "UPDATE DATA_TeminKalem SET kalem_adi = COALESCE(?, kalem_adi), birim = COALESCE(?, birim), tasinir_kodu = ?, okas_kodu = ?, kdv_orani = COALESCE(?, kdv_orani), tipi = COALESCE(?, t",
+      "notes": "Döngü içinde satır satır db:run UPDATE yapar; toplu transaction kullanmaz."
+    },
+    {
+      "id": "WP-12",
+      "category": "bulk-delete",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx",
+      "line": 199,
+      "functionName": "handleDeleteSelected",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "DELETE FROM DATA_TeminKalem WHERE id = ?",
+      "notes": "Dosyalar ekranındaki ikincil toplu silme yolu; temin_dosya_id filtresi ve açık DATA_TeminKalemTeklif silmesi olmadan döngüde DELETE yapar (FK CASCADE bağımlı)."
+    },
+    {
+      "id": "WP-13",
+      "category": "external-import",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts",
+      "line": 673,
+      "functionName": "executeDossierEzmeSync",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "db:transaction",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "DELETE FROM DATA_TeminKalem WHERE temin_dosya_id = ?"
+    },
+    {
+      "id": "WP-14",
+      "category": "external-import",
+      "file": "apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts",
+      "line": 696,
+      "functionName": "executeDossierEzmeSync",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "db:transaction",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "dosya_id",
+        "sira_no",
+        "kalem_adi",
+        "aciklama",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "tasinir_kodu",
+        "okas_kodu",
+        "tipi",
+        "poz_no"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem ( temin_dosya_id, dosya_id, sira_no, kalem_adi, aciklama, birim, miktar, kdv_orani, tasinir_kodu, okas_kodu, tipi, poz_no ) VALUES (?, ?, ?, ?, ?, ?, ?,"
+    },
+    {
+      "id": "WP-15",
+      "category": "ihtiyac-raporu-link",
+      "file": "apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts",
+      "line": 103,
+      "functionName": "linkToDosya",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "dbClient.transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "DELETE FROM DATA_TeminKalem WHERE temin_dosya_id = ?"
+    },
+    {
+      "id": "WP-16",
+      "category": "ihtiyac-raporu-link",
+      "file": "apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts",
+      "line": 111,
+      "functionName": "linkToDosya",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "dbClient.transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "sira_no",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "tasinir_kodu",
+        "okas_kodu",
+        "poz_no",
+        "aciklama",
+        "created_at",
+        "updated_at"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "extraDbColumns": [
+        "tipi",
+        "updated_at"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem ( temin_dosya_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani, tasinir_kodu, okas_kodu, poz_no, aciklama, created_at, updated_at ) VALUES (?, ?, "
+    },
+    {
+      "id": "WP-17",
+      "category": "ihtiyac-raporu-link",
+      "file": "apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts",
+      "line": 147,
+      "functionName": "linkToDosya",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "dbClient.transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "sira_no",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "tasinir_kodu",
+        "okas_kodu",
+        "poz_no",
+        "aciklama",
+        "created_at",
+        "updated_at"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "extraDbColumns": [
+        "tipi",
+        "updated_at"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem ( temin_dosya_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani, tasinir_kodu, okas_kodu, poz_no, aciklama, created_at, updated_at ) VALUES (?, ?, "
+    },
+    {
+      "id": "WP-18",
+      "category": "ihtiyac-raporu-link",
+      "file": "apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts",
+      "line": 178,
+      "functionName": "linkToDosya",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "dbClient.transaction",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "sira_no",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "tasinir_kodu",
+        "okas_kodu",
+        "poz_no",
+        "aciklama",
+        "created_at",
+        "updated_at"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "extraDbColumns": [
+        "tipi",
+        "updated_at"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem ( temin_dosya_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani, tasinir_kodu, okas_kodu, poz_no, aciklama, created_at, updated_at ) VALUES (?, ?, "
+    },
+    {
+      "id": "WP-19",
+      "category": "seed-demo",
+      "file": "apps/temin360-desktop/src/renderer/src/services/seed/seedDosyalar.ts",
+      "line": 51,
+      "functionName": "enrichExistingDosyalar",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "DELETE FROM DATA_TeminKalem"
+    },
+    {
+      "id": "WP-20",
+      "category": "seed-demo",
+      "file": "apps/temin360-desktop/src/renderer/src/services/seed/seedDosyalar.ts",
+      "line": 324,
+      "functionName": "enrichExistingDosyalar",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "kalem_adi",
+        "tipi",
+        "birim",
+        "miktar",
+        "kdv_orani",
+        "tasinir_kodu",
+        "aciklama"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem ( temin_dosya_id, kalem_adi, tipi, birim, miktar, kdv_orani, tasinir_kodu, aciklama ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    },
+    {
+      "id": "WP-21",
+      "category": "seed-demo",
+      "file": "apps/temin360-desktop/src/renderer/src/services/seed/seedDosyalar.ts",
+      "line": 541,
+      "functionName": "deleteIhaleDosyalariFromDb",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "` DELETE FROM DATA_TeminKalem WHERE temin_dosya_id IN (${nonDtDosyaSubQuery}) `"
+    },
+    {
+      "id": "WP-22",
+      "category": "seed-demo",
+      "file": "apps/temin360-desktop/src/renderer/src/services/seed/seedUtils.ts",
+      "line": 18,
+      "functionName": "cleanExistingSeedData",
+      "sqlOperation": "DELETE",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [],
+      "mappedItemFields": [],
+      "extraDbColumns": [],
+      "sqlSnippet": "DELETE FROM DATA_TeminKalem"
+    },
+    {
+      "id": "WP-23",
+      "category": "clone-dossier",
+      "file": "apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts",
+      "line": 249,
+      "functionName": "cloneDosyaWithItems",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "db:run",
+      "touchesTeklifTable": false,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "temin_dosya_id",
+        "kalem_adi",
+        "aciklama",
+        "birim",
+        "miktar",
+        "tasinir_kodu",
+        "okas_kodu",
+        "kdv_orani",
+        "tipi"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas"
+      ],
+      "extraDbColumns": [
+        "tipi"
+      ],
+      "sqlSnippet": "INSERT INTO DATA_TeminKalem (temin_dosya_id, kalem_adi, aciklama, birim, miktar, tasinir_kodu, okas_kodu, kdv_orani, tipi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    },
+    {
+      "id": "WP-24",
+      "category": "archive-copy",
+      "file": "apps/temin360-desktop/src/main/archive.ts",
+      "line": 177,
+      "functionName": "archiveDossiers (dynamic table copy)",
+      "sqlOperation": "INSERT",
+      "ipcChannel": "main-sqlite-direct",
+      "touchesTeklifTable": true,
+      "checksSnapshot": false,
+      "writtenDbColumns": [
+        "* (dinamik tablo kopyalama)"
+      ],
+      "mappedItemFields": [
+        "kalem_adi",
+        "aciklama",
+        "miktar",
+        "birim",
+        "kdv",
+        "tasinir_kodu",
+        "okas",
+        "poz_kodu",
+        "sira"
+      ],
+      "extraDbColumns": [],
+      "sqlSnippet": "relatedTables = [..., 'DATA_TeminKalem', ...] -> archiveDb INSERT",
+      "notes": "Aktif çalışma veritabanına değil, yeni oluşturulan arşiv SQLite dosyasına kopyalar (gateway kapsamı dışı aday)."
+    }
+  ],
+  "fieldMatrix": [
+    {
+      "itemField": "kalem_adi",
+      "dbColumns": [
+        "kalem_adi"
+      ],
+      "templateAliases": [
+        "malzemeAdi",
+        "kalemAdi",
+        "imalatAdi",
+        "hizmetAdi",
+        "danismanlikKonusu"
+      ],
+      "dependentTemplatesExplicit": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli",
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "dependentTemplatesWildcard": [],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-02 (handleExcelImport @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:131)",
+        "WP-03 (handleAddItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:307)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-05 (handleSaveEdit @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:413)",
+        "WP-07 (handleSyncItemFromLibrary @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:490)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-09 (handleAddSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:581)",
+        "WP-10 (handleBatchInsertItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:695)",
+        "WP-11 (handleApplyKatalogUpdates @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:932)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)",
+        "WP-23 (cloneDosyaWithItems @ apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts:249)"
+      ],
+      "notes": "Tüm kalem listesi ve teklif/kabul belgelerinde görünür; mevcut handleSaveEdit yalnız bu alan için uyarı verir."
+    },
+    {
+      "itemField": "aciklama",
+      "dbColumns": [
+        "aciklama",
+        "poz_tanimi"
+      ],
+      "templateAliases": [
+        "ozelligi",
+        "aciklama",
+        "teknikTarifi"
+      ],
+      "dependentTemplatesExplicit": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli",
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "dependentTemplatesWildcard": [],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-02 (handleExcelImport @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:131)",
+        "WP-03 (handleAddItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:307)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-05 (handleSaveEdit @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:413)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-10 (handleBatchInsertItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:695)",
+        "WP-11 (handleApplyKatalogUpdates @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:932)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)",
+        "WP-23 (cloneDosyaWithItems @ apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts:249)"
+      ],
+      "notes": "Teknik şartname ve kalem özellik sütunlarında görünür; Yapım işlerinde poz_tanimi ile birleşir."
+    },
+    {
+      "itemField": "miktar",
+      "dbColumns": [
+        "miktar"
+      ],
+      "templateAliases": [
+        "miktar"
+      ],
+      "dependentTemplatesExplicit": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli",
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "dependentTemplatesWildcard": [],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-02 (handleExcelImport @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:131)",
+        "WP-03 (handleAddItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:307)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-05 (handleSaveEdit @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:413)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-09 (handleAddSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:581)",
+        "WP-10 (handleBatchInsertItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:695)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)",
+        "WP-23 (cloneDosyaWithItems @ apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts:249)"
+      ],
+      "notes": "Yaklaşık maliyet, teklif toplamları, sipariş, sözleşme, muayene/kabul ve ödeme tutarlarını doğrudan etkiler."
+    },
+    {
+      "itemField": "birim",
+      "dbColumns": [
+        "birim",
+        "olcu_birimi"
+      ],
+      "templateAliases": [
+        "birimi",
+        "birim",
+        "olcuBirimi"
+      ],
+      "dependentTemplatesExplicit": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli",
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "dependentTemplatesWildcard": [],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-02 (handleExcelImport @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:131)",
+        "WP-03 (handleAddItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:307)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-05 (handleSaveEdit @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:413)",
+        "WP-07 (handleSyncItemFromLibrary @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:490)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-09 (handleAddSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:581)",
+        "WP-10 (handleBatchInsertItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:695)",
+        "WP-11 (handleApplyKatalogUpdates @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:932)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)",
+        "WP-23 (cloneDosyaWithItems @ apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts:249)"
+      ],
+      "notes": "Ölçü birimi değişimi teklif birim fiyatı ve miktar yorumunu geçersiz kılar."
+    },
+    {
+      "itemField": "kdv",
+      "dbColumns": [
+        "kdv_orani"
+      ],
+      "templateAliases": [
+        "kdvOrani"
+      ],
+      "dependentTemplatesExplicit": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli"
+      ],
+      "dependentTemplatesWildcard": [
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-02 (handleExcelImport @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:131)",
+        "WP-03 (handleAddItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:307)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-05 (handleSaveEdit @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:413)",
+        "WP-07 (handleSyncItemFromLibrary @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:490)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-09 (handleAddSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:581)",
+        "WP-10 (handleBatchInsertItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:695)",
+        "WP-11 (handleApplyKatalogUpdates @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:932)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)",
+        "WP-23 (cloneDosyaWithItems @ apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts:249)"
+      ],
+      "notes": "KDV dahil/hariç maliyet ve fatura/ödeme hesaplarını etkiler (bazı belgelerde sütun olarak basılır)."
+    },
+    {
+      "itemField": "tasinir_kodu",
+      "dbColumns": [
+        "tasinir_kodu"
+      ],
+      "templateAliases": [
+        "kodu",
+        "tasinirKodu"
+      ],
+      "dependentTemplatesExplicit": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli"
+      ],
+      "dependentTemplatesWildcard": [
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-02 (handleExcelImport @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:131)",
+        "WP-03 (handleAddItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:307)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-07 (handleSyncItemFromLibrary @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:490)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-09 (handleAddSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:581)",
+        "WP-10 (handleBatchInsertItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:695)",
+        "WP-11 (handleApplyKatalogUpdates @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:932)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)",
+        "WP-23 (cloneDosyaWithItems @ apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts:249)"
+      ],
+      "notes": "Mal alımı ihtiyaç listesi, TİF, taşınır kayıt görüşü ve stok eşleşmesinde kullanılır."
+    },
+    {
+      "itemField": "okas",
+      "dbColumns": [
+        "okas_kodu"
+      ],
+      "templateAliases": [
+        "okasKodu"
+      ],
+      "dependentTemplatesExplicit": [],
+      "dependentTemplatesWildcard": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli",
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-02 (handleExcelImport @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:131)",
+        "WP-03 (handleAddItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:307)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-07 (handleSyncItemFromLibrary @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:490)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-09 (handleAddSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:581)",
+        "WP-10 (handleBatchInsertItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:695)",
+        "WP-11 (handleApplyKatalogUpdates @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:932)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)",
+        "WP-23 (cloneDosyaWithItems @ apps/temin360-desktop/src/renderer/src/utils/cloneDosya.ts:249)"
+      ],
+      "notes": "DATA_TeminKalem.okas_kodu sütununda tutulur; çoğu data.mapping.ts altEslestirme içinde açıkça listelenmemiş (yalnız * wildcard üzerinden gelir)."
+    },
+    {
+      "itemField": "poz_kodu",
+      "dbColumns": [
+        "poz_no"
+      ],
+      "templateAliases": [
+        "kodu",
+        "pozNo"
+      ],
+      "dependentTemplatesExplicit": [],
+      "dependentTemplatesWildcard": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "son-alim-fiyat-cetveli",
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "yaklasik-maliyet-cetveli",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-11 (handleApplyKatalogUpdates @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:932)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)"
+      ],
+      "notes": "Yapım işleri kalemlerinde DATA_TeminKalem.poz_no; resolveTableArray.ts içinde kodu/pozNo olarak çözülür."
+    },
+    {
+      "itemField": "sira",
+      "dbColumns": [
+        "sira_no"
+      ],
+      "templateAliases": [
+        "siraNo"
+      ],
+      "dependentTemplatesExplicit": [
+        "son-alim-fiyat-cetveli",
+        "yaklasik-maliyet-cetveli"
+      ],
+      "dependentTemplatesWildcard": [
+        "ihtiyac-listesi",
+        "ihtiyac-talep-formu",
+        "luzum-muzekkeresi",
+        "luzum-muzekkeresi-onay-eki",
+        "luzum-muzekkeresi-teslim-tesellum",
+        "fiyat-arastirma-mektubu",
+        "birim-fiyat-teklif-mektubu",
+        "arastirma-mektubu",
+        "piyasa-fiyat-arastirma-tutanagi",
+        "kabul-edilen-teklif",
+        "sozlesmeye-davet",
+        "muayene-kabul-tutanagi",
+        "teknik-sartname",
+        "tasinir-islem-fisi"
+      ],
+      "writePaths": [
+        "WP-01 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/components/malzeme-tablosu/useMalzemeTablosuActions.ts:84)",
+        "WP-04 (handleDeleteItem @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:361)",
+        "WP-06 (handleReorderItems @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:445)",
+        "WP-08 (handleSaveAllExcelRows @ apps/temin360-desktop/src/renderer/src/screens/dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi.ts:525)",
+        "WP-12 (handleDeleteSelected @ apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199)",
+        "WP-13 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:673)",
+        "WP-14 (executeDossierEzmeSync @ apps/temin360-desktop/src/renderer/src/screens/system/harici-aktarim/hariciAktarimService.ts:696)",
+        "WP-15 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:103)",
+        "WP-16 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:111)",
+        "WP-17 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:147)",
+        "WP-18 (linkToDosya @ apps/temin360-desktop/src/renderer/src/services/ihtiyac-raporu/linkManager.ts:178)"
+      ],
+      "notes": "DATA_TeminKalem.sira_no; DocumentTable görsel sıra numarasını 1..N indeksle üretse de ORDER BY COALESCE(sira_no, id) satır sırasını değiştirir."
+    }
+  ],
+  "uncertainties": [
+    {
+      "category": "schema",
+      "subject": "DATA_TeminKalem ek sütunları (ItemField dışında kalanlar)",
+      "detail": "DATA_TeminKalem tablosunda ItemField (9 alan) dışında şu sütunlar vardır: tipi, barkod_id, poz_yili, poz_tanimi, poz_grubu_ref_id, olcu_birimi, yapi_sinifi, hizmet_kodu, hizmet_sinifi, sure, personel_sayisi, meslek_kodu, fiyat_donemi, gorsel_url, gorseller. Bunların etki analizine dahil edilip edilmeyeceği Aşama 2 öncesi netleştirilmelidir.",
+      "source": "packages/database/src/tables/DATA_TeminKalem.ts"
+    },
+    {
+      "category": "schema",
+      "subject": "Geri alınamaz işlemlerin (Irreversible) DB kaynakları",
+      "detail": "Aşama 2 ports.ts içindeki listIrreversibles(dosyaId) için stok düşümü (DATA_TIF / DATA_TIF_Kalem / ambar tabloları), kabul tutanağı (DATA_TeminBelge / DATA_TeminBelgeSnapshot), ödeme emri ve sonuç onayı durumlarının kesin SQLite kaynak tabloları ve durum değerleri Aşama 4 adaptörü öncesi doğrulanmalıdır.",
+      "source": "packages/database/src/tables/"
+    },
+    {
+      "category": "resolver",
+      "subject": "DefaultDocumentResolver + resolveFirmsAndItems dolaylı kalem/maliyet enjeksiyonu",
+      "detail": "DefaultDocumentResolver.ts data.mapping.ts üzerinde TemplateResolver çalıştırır; ancak renderer önizleme hattı (previewDataLoader -> resolveFirmsAndItems.ts) data.mapping.ts içinde DATA_TeminKalem tanımı olmasa bile dosya kalemlerini ve teklif/kazanan firma özetlerini baseData içine enjekte edebilmektedir. Bu nedenle yalnız data.mapping.ts taraması dolaylı bağımlı belgeleri eksik gösterebilir.",
+      "source": "packages/document-templates/src/engine/resolvers/DefaultDocumentResolver.ts & packages/document-templates/src/previewData/resolveFirmsAndItems.ts"
+    },
+    {
+      "category": "write-path",
+      "subject": "IhtiyacListesiTab.tsx ikincil silme yolu & harici aktarım/klonlama/seed ayrımı",
+      "detail": "Dosya detayındaki IhtiyacListesiTab.tsx:199 doğrudan DELETE FROM DATA_TeminKalem çalıştırmaktadır. Ayrıca hariciAktarimService.ts, cloneDosya.ts, linkManager.ts, seedDosyalar.ts ve archive.ts de DATA_TeminKalem yazar. Aşama 3 mimari kuralında seed/archive/clone dosyalarının istisna mı olacağı yoksa gateway üzerinden mi geçeceği netleştirilmelidir.",
+      "source": "apps/temin360-desktop/src/renderer/src/screens/dosyalar/tabs/IhtiyacListesiTab.tsx:199"
+    },
+    {
+      "category": "write-path",
+      "subject": "DATA_TeminKalemTeklif üzerindeki doğrudan yazma yolları",
+      "detail": "handleDeleteItem (useMalzemeListesi.ts:356) ve handleDeleteSelected (useMalzemeTablosuActions.ts:78) kalem silmeden önce DATA_TeminKalemTeklif satırlarını da siler. Aşama 3’te silme işlemi gateway üzerinden çalışırken eski teklif kayıtlarının korunması vs. FK ON DELETE CASCADE davranışı (DATA_TeminKalemTeklif.ts:28) çatışabilir; gerçek şema FK davranışı dikkatle ele alınmalıdır.",
+      "source": "packages/database/src/tables/DATA_TeminKalemTeklif.ts:28"
+    },
+    {
+      "category": "template",
+      "subject": "registry.ts DEFAULT_CAPS.supportsKalemListesi=true varsayılanı",
+      "detail": "8 adet kayıtlı şablon DEFAULT_CAPS üzerinden supportsKalemListesi=true miras alıyor ancak ne data.mapping.ts ne TSX bileşeni DATA_TeminKalem kullanıyor (harcama-talimati, butce-sorgusu, muayene-kabul-komisyonu, kik048-yapim-gecici-kabul-teklif, kik049-yapim-gecici-kabul-tutanagi, kik050-yapim-kesin-kabul-teklif, kik051-yapim-kesin-kabul-tutanagi, dogrudan-temin-dosyasi). Aşama 2 registry.ts bu flag'e değil gerçek veri/maliyet bağımlılığına göre tanımlanmalıdır.",
+      "source": "packages/document-templates/src/registry.ts:119"
+    },
+    {
+      "category": "template",
+      "subject": "harcama-talimati",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet",
+      "source": "packages/document-templates/src/templates/harcama-talimati/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "komisyon-gorevlendirme-onayi",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: IhaleKomisyonKarariMapping",
+      "source": "packages/document-templates/src/templates/komisyon-gorevlendirme-onayi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "fiyat-arastirma-mektubu",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: FiyatArastirmasiMapping, DagitimCizelgesiKarmaMapping",
+      "source": "packages/document-templates/src/templates/fiyat-arastirma-mektubu/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "birim-fiyat-teklif-mektubu",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: BirimFiyatTeklifCetveliMapping, TeklifMektubuMapping",
+      "source": "packages/document-templates/src/templates/birim-fiyat-teklif-mektubu/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "arastirma-mektubu",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: TeklifMektubuDagitimCizelgesiMapping, DagitimCizelgesiMapping",
+      "source": "packages/document-templates/src/templates/arastirma-mektubu/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "kabul-edilen-teklif",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: KabulEdilenTeklifOdemeMapping",
+      "source": "packages/document-templates/src/templates/kabul-edilen-teklif/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-onay-belgesi",
+      "detail": "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/DogrudanTeminOnayBelgesi.hook.ts:110); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-onay-belgesi",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-onay-belgesi",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: DogrudanTeminSonucOnayBelgesiMapping, IdareOnayBelgesiMapping",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-sonuc-onay-belgesi",
+      "detail": "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/DogrudanTeminOnayBelgesi.hook.ts:110); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-sonuc-onay-belgesi",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-sonuc-onay-belgesi",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: DogrudanTeminSonucOnayBelgesiMapping, IdareOnayBelgesiMapping",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-sonuc-onay-belgesi",
+      "detail": "Şablon kimliği (dogrudan-temin-sonuc-onay-belgesi) ile data.mapping.ts klasörü (dogrudan-temin-onay-belgesi) farklıdır; paylaşımlı mapping kullanılıyor.",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-onay-belgesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-sozlesmesi",
+      "detail": "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/dogrudan-temin-sozlesmesi/DogrudanTeminSozlesmesi.template.tsx:18); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-sozlesmesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-sozlesmesi",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> genelToplam",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-sozlesmesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-sozlesmesi",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: DogrudanTeminSozlesmesiAlternatifMapping, DogrudanTeminSozlesmesiUzunMapping",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-sozlesmesi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "muayene-kabul-tutanagi",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: HizmetIsleriKabulTeklifBelgesiMapping, HizmetIsleriKabulTutanagiMapping, HakedisRaporuMapping",
+      "source": "packages/document-templates/src/templates/muayene-kabul-tutanagi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "kik048-yapim-gecici-kabul-teklif",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli",
+      "source": "packages/document-templates/src/templates/kik048-yapim-gecici-kabul-teklif/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "kik049-yapim-gecici-kabul-tutanagi",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli",
+      "source": "packages/document-templates/src/templates/kik049-yapim-gecici-kabul-tutanagi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "kik050-yapim-kesin-kabul-teklif",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli",
+      "source": "packages/document-templates/src/templates/kik050-yapim-kesin-kabul-teklif/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "kik051-yapim-kesin-kabul-tutanagi",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli",
+      "source": "packages/document-templates/src/templates/kik051-yapim-kesin-kabul-tutanagi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "harcama-pusulasi",
+      "detail": "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/harcama-pusulasi/HarcamaPusulasi.template.tsx:51); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+      "source": "packages/document-templates/src/templates/harcama-pusulasi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "odeme-yazisi",
+      "detail": "Aynı data.mapping.ts içinde ek mapping export'ları mevcut: OdemeEmriBelgesiMapping",
+      "source": "packages/document-templates/src/templates/odeme-yazisi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "dogrudan-temin-dosyasi",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet, DATA_TeminDosyasi.sozlesme_bedeli -> sozlesmeBedeli, DATA_TeminDosyasi.sozlesme_bedeli -> toplamTutar",
+      "source": "packages/document-templates/src/templates/dogrudan-temin-dosyasi/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "tasinir-kayit-yetkilisi-gorusu",
+      "detail": "data.mapping.ts içinde DATA_TeminKalem tanımı yok ancak şablon bileşeni kalem/tablo alanlarını referanslıyor (packages/document-templates/src/templates/tasinir-kayit-yetkilisi-gorusu/TasinirKayitYetkilisiGorusu.template.tsx:3); veri previewData fallback veya snapshot üzerinden geliyor olabilir.",
+      "source": "packages/document-templates/src/templates/tasinir-kayit-yetkilisi-gorusu/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "tasinir-kayit-yetkilisi-gorusu",
+      "detail": "Şablon klasörü ve data.mapping.ts mevcut ancak packages/document-templates/src/registry.ts (templateRegistry) içine kayıtlı değil.",
+      "source": "packages/document-templates/src/templates/tasinir-kayit-yetkilisi-gorusu/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "teknik-sartname",
+      "detail": "Şablon klasörü ve data.mapping.ts mevcut ancak packages/document-templates/src/registry.ts (templateRegistry) içine kayıtlı değil.",
+      "source": "packages/document-templates/src/templates/teknik-sartname/data.mapping.ts"
+    },
+    {
+      "category": "template",
+      "subject": "tasinir-islem-fisi",
+      "detail": "registry.ts içinde \"tasinir-islem-fisi\" alias'ı \"muayene_kabul_komisyonu\" şablonuna yönleniyor; ancak ancillary-mappings.ts içinde ayrı TasinirIslemFisiMapping (DATA_TeminKalem bağımlı) tanımlı.",
+      "source": "packages/document-templates/src/constants/ancillary-mappings.ts"
+    },
+    {
+      "category": "template",
+      "subject": "ihale-kapagi",
+      "detail": "DATA_TeminKalem doğrudan eşlenmemiş ancak kalem miktarı/tekliften türeyen maliyet alanlarına bağlı: DATA_TeminDosyasi.yaklasik_maliyet -> yaklasikMaliyet",
+      "source": "packages/document-templates/src/constants/ancillary-mappings.ts"
+    }
+  ]
+}

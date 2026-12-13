@@ -25,25 +25,6 @@ export function roundToPrecision(num: number, decimals: number = 2): number {
 }
 
 /**
- * Sayıyı Türk Lirası para birimi formatına dönüştürür. (Örn: 1.450.250,50 ₺)
- */
-export function formatTL(
-  val: number | string | null | undefined,
-  includeSymbol: boolean = true
-): string {
-  if (val === null || val === undefined || val === '') return '0,00' + (includeSymbol ? ' ₺' : '')
-  const num = typeof val === 'number' ? val : parseTurkishFloat(String(val))
-  if (isNaN(num)) return '0,00' + (includeSymbol ? ' ₺' : '')
-
-  const formatted = new Intl.NumberFormat('tr-TR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(num)
-
-  return includeSymbol ? `${formatted} ₺` : formatted
-}
-
-/**
  * Türkçe formatlı string tutarı (1.250,50 veya 1250.50) float sayıya dönüştürür.
  */
 export function parseTurkishFloat(raw: string | number | null | undefined): number {

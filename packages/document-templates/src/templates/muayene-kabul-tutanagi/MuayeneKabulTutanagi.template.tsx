@@ -51,9 +51,18 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
         data.muayeneKomisyonu.length > 0
       ) {
         return data.muayeneKomisyonu.map((u: any) => ({
-          gorevi: u.gorevi || u.gorev || "Üye",
-          adSoyad: u.adSoyad || u.ad_soyad || "",
-          unvan: u.unvan || "",
+          gorevi:
+            typeof (u.gorevi || u.gorev || u.role) === "string"
+              ? (u.gorevi || u.gorev || u.role)
+              : "Üye",
+          adSoyad:
+            typeof (u.adSoyad || u.ad_soyad || u.name) === "string"
+              ? (u.adSoyad || u.ad_soyad || u.name)
+              : "",
+          unvan:
+            typeof (u.unvan || u.title) === "string"
+              ? (u.unvan || u.title)
+              : "",
         }));
       }
       if (

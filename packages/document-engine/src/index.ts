@@ -1,4 +1,6 @@
 export * from './types/contracts'
+export * from './types/normalizedDocument'
+export * from './adapters/documentNormalizer'
 export * from './TemplateRegistry'
 export * from './DocumentEngine'
 export * from './DocumentRenderer'

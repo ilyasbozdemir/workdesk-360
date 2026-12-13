@@ -1,13 +1,14 @@
 import {
   resolveTemplateKey,
-  getTemplateRouteDefinition
+  getTemplateRouteDefinition,
+  isMuayeneOrKabulTemplate
 } from '@temin360/document-templates'
 import type {
   ResolvedDocumentRoute,
   RouteAssignee,
   RouteOverride,
   RouteValues
-} from '@temin360/contracts'
+} from '@temin360/direct-procurement-core/contracts'
 import {
   resolveRoute,
   extractDocumentRouteValues,
@@ -138,11 +139,28 @@ export function saveRotaConfigForTemplate(
   dosyaId?: number | string | null
 ): void {
   const all = getAllSavedRotaConfigs()
+  const norm = normalizeKey(templateId)
   const key = makeScopedKey(templateId, dosyaId)
+
+  let sanitizedConfig = config
+  if (norm === GLOBAL_ROTA_KEY) {
+    const nextSlots = config.slots ? { ...config.slots } : undefined
+    if (nextSlots) {
+      delete nextSlots.komisyon
+      delete nextSlots.fiyatArastirmaGorevlileri
+      delete nextSlots.muayeneKomisyonu
+    }
+    sanitizedConfig = {
+      ...config,
+      komisyonUyeleri: undefined,
+      slots: nextSlots
+    }
+  }
+
   all[key] = {
-    belgeModu: config.belgeModu || 'standart',
-    rota: config.rota || [],
-    ...config,
+    belgeModu: sanitizedConfig.belgeModu || 'standart',
+    rota: sanitizedConfig.rota || [],
+    ...sanitizedConfig,
     updatedAt: new Date().toISOString()
   }
   persistAllRotaConfigs(all)
@@ -161,29 +179,143 @@ export function removeRotaConfigForTemplate(
 export function applyRotaConfigToAllTemplates(
   templateIds: string[],
   config: TemplateRotaConfig,
-  dosyaId?: number | string | null
+  dosyaId?: number | string | null,
+  sourceTemplateId?: string | null
 ): void {
   const all = getAllSavedRotaConfigs()
   const now = new Date().toISOString()
-  const normalizedConfig: TemplateRotaConfig = {
+
+  const stripCommission = (cfg: TemplateRotaConfig): TemplateRotaConfig => {
+    const nextSlots = cfg.slots ? { ...cfg.slots } : undefined
+    if (nextSlots) {
+      delete nextSlots.komisyon
+      delete nextSlots.fiyatArastirmaGorevlileri
+      delete nextSlots.muayeneKomisyonu
+    }
+    return {
+      ...cfg,
+      komisyonUyeleri: undefined,
+      slots: nextSlots
+    }
+  }
+
+  const baseConfigWithoutCommission = stripCommission({
     belgeModu: config.belgeModu || 'standart',
     rota: config.rota || [],
     ...config,
     updatedAt: now
-  }
+  })
+
+  // Genel (__global__) kayda hiçbir zaman tek tip komisyon listesi gömülmez;
+  // aksi halde Piyasa görevlileri Muayene belgelerine (veya tersi) sızar.
   const globalKey = makeScopedKey(GLOBAL_ROTA_KEY, dosyaId)
-  all[globalKey] = normalizedConfig
+  all[globalKey] = baseConfigWithoutCommission
+
+  const hasSourceCommission =
+    sourceTemplateId &&
+    sourceTemplateId !== GLOBAL_ROTA_KEY &&
+    Array.isArray(config.komisyonUyeleri) &&
+    config.komisyonUyeleri.length > 0
+  const sourceIsMuayene = isMuayeneOrKabulTemplate(sourceTemplateId)
 
   for (const tplId of templateIds) {
     const key = makeScopedKey(tplId, dosyaId)
-    all[key] = normalizedConfig
+    const tplIsMuayene = isMuayeneOrKabulTemplate(tplId)
+    if (hasSourceCommission && tplIsMuayene === sourceIsMuayene) {
+      all[key] = {
+        belgeModu: config.belgeModu || 'standart',
+        rota: config.rota || [],
+        ...config,
+        updatedAt: now
+      }
+    } else {
+      all[key] = baseConfigWithoutCommission
+    }
   }
   persistAllRotaConfigs(all)
 }
 
-function configToRouteValues(conf: TemplateRotaConfig | null): RouteValues {
+/**
+ * Dosya kadrosu (`DATA_TeminKomisyon`) güncellendiğinde localStorage içindeki bayat
+ * `komisyonUyeleri` önbelleğini temizler; antet, birim ve onaylayan ayarlarına dokunmaz.
+ */
+export function clearStaleRotaCommissionForDossier(
+  dosyaId?: number | string | null
+): void {
+  const all = getAllSavedRotaConfigs()
+  let changed = false
+  const targetPrefix =
+    dosyaId !== undefined && dosyaId !== null && String(dosyaId).trim() !== ''
+      ? `dosya_${dosyaId}__`
+      : null
+
+  for (const [key, conf] of Object.entries(all)) {
+    if (!conf || typeof conf !== 'object') continue
+    const matchesKey = targetPrefix ? key.startsWith(targetPrefix) : key.startsWith('dosya_')
+    if (!matchesKey) continue
+
+    const hasCommission =
+      (Array.isArray(conf.komisyonUyeleri) && conf.komisyonUyeleri.length > 0) ||
+      Boolean(
+        conf.slots &&
+          (conf.slots.komisyon ||
+            conf.slots.fiyatArastirmaGorevlileri ||
+            conf.slots.muayeneKomisyonu)
+      )
+
+    if (hasCommission) {
+      const nextSlots = conf.slots ? { ...conf.slots } : undefined
+      if (nextSlots) {
+        delete nextSlots.komisyon
+        delete nextSlots.fiyatArastirmaGorevlileri
+        delete nextSlots.muayeneKomisyonu
+      }
+      all[key] = {
+        ...conf,
+        komisyonUyeleri: undefined,
+        slots: nextSlots,
+        updatedAt: new Date().toISOString()
+      }
+      changed = true
+    }
+  }
+
+  if (changed) {
+    persistAllRotaConfigs(all)
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('commissions:changed', (e: Event) => {
+    const targetId = (e as CustomEvent<{ dosyaId?: number | null }>)?.detail?.dosyaId
+    clearStaleRotaCommissionForDossier(targetId ?? null)
+  })
+}
+
+function configToRouteValues(
+  conf: TemplateRotaConfig | null,
+  targetTemplateId?: string | null,
+  isDirectTemplateConf: boolean = false
+): RouteValues {
   if (!conf) return {}
-  const values: RouteValues = { ...(conf.slots || {}) }
+  const targetIsMuayene = isMuayeneOrKabulTemplate(targetTemplateId)
+  const values: RouteValues = {}
+
+  if (conf.slots) {
+    for (const [slotKey, slotVal] of Object.entries(conf.slots)) {
+      if (
+        slotKey === 'komisyon' ||
+        slotKey === 'fiyatArastirmaGorevlileri' ||
+        slotKey === 'muayeneKomisyonu'
+      ) {
+        // Komisyon slotları yalnızca şablona doğrudan kaydedilmişse ve aynı kategorideyse aktarılır
+        if (!isDirectTemplateConf) continue
+        if (slotKey === 'muayeneKomisyonu' && !targetIsMuayene) continue
+        if (slotKey === 'fiyatArastirmaGorevlileri' && targetIsMuayene) continue
+      }
+      values[slotKey] = slotVal
+    }
+  }
 
   if (!values.hazirlayan && conf.hazirlayanPersonelAdi?.trim()) {
     values.hazirlayan = {
@@ -218,7 +350,11 @@ function configToRouteValues(conf: TemplateRotaConfig | null): RouteValues {
     }
   }
 
-  if (Array.isArray(conf.komisyonUyeleri) && conf.komisyonUyeleri.length > 0) {
+  if (
+    isDirectTemplateConf &&
+    Array.isArray(conf.komisyonUyeleri) &&
+    conf.komisyonUyeleri.length > 0
+  ) {
     const list: RouteAssignee[] = conf.komisyonUyeleri
       .filter((u) => u && u.adSoyad && u.adSoyad.trim() !== '')
       .map((u) => ({
@@ -229,8 +365,11 @@ function configToRouteValues(conf: TemplateRotaConfig | null): RouteValues {
       }))
     if (list.length > 0) {
       if (!values.komisyon) values.komisyon = list
-      if (!values.fiyatArastirmaGorevlileri) values.fiyatArastirmaGorevlileri = list
-      if (!values.muayeneKomisyonu) values.muayeneKomisyonu = list
+      if (targetIsMuayene) {
+        if (!values.muayeneKomisyonu) values.muayeneKomisyonu = list
+      } else {
+        if (!values.fiyatArastirmaGorevlileri) values.fiyatArastirmaGorevlileri = list
+      }
     }
   }
 
@@ -246,10 +385,13 @@ export function buildSettingsRouteValues(
   dosyaId?: number | string | null
 ): RouteValues {
   const globalConf = getRotaConfigForTemplate(GLOBAL_ROTA_KEY, dosyaId)
-  const templateConf = getRotaConfigForTemplate(templateId, dosyaId)
+  const directTemplateConf =
+    templateId && templateId !== GLOBAL_ROTA_KEY
+      ? getDirectRotaConfig(templateId, dosyaId) || getDirectRotaConfig(templateId, null)
+      : null
   return {
-    ...configToRouteValues(globalConf),
-    ...configToRouteValues(templateConf)
+    ...configToRouteValues(globalConf, templateId, false),
+    ...configToRouteValues(directTemplateConf, templateId, true)
   }
 }
 
@@ -346,8 +488,26 @@ export function resolveTemplateRouteForDocument<T extends Record<string, any>>(
     const hasSlotOverride = (slotId: string) =>
       validOverrides.some((o) => o.slotId === slotId)
 
+    const directDosyaTplConf =
+      dosyaId !== undefined &&
+      dosyaId !== null &&
+      String(dosyaId).trim() !== '' &&
+      templateId !== GLOBAL_ROTA_KEY
+        ? getDirectRotaConfig(templateId, dosyaId)
+        : null
+
+    const hasResolvedStepFromDocument = (slotId: string) =>
+      resolvedRoute.steps.some((s) => s.id === slotId && s.origin === 'document' && s.value !== null)
+
     // 2. Hazırlayan, Onaylayan ve Olur Yazısı Senkronizasyonu
-    if (!hasSlotOverride('hazirlayan') && effectiveConf.hazirlayanPersonelAdi?.trim()) {
+    // Dosyadan (document) gelen yetkili verisini __global__ ayarıyla ezme;
+    // yalnızca alan boşsa veya bu dosya+şablon için açıkça özel rota kaydedilmişse uygula.
+    if (
+      !hasSlotOverride('hazirlayan') &&
+      effectiveConf.hazirlayanPersonelAdi?.trim() &&
+      (Boolean(directDosyaTplConf?.hazirlayanPersonelAdi?.trim()) ||
+        !hasResolvedStepFromDocument('hazirlayan'))
+    ) {
       const hAd = effectiveConf.hazirlayanPersonelAdi.trim()
       const hUnvan = effectiveConf.hazirlayanPersonelUnvan?.trim() || ''
       ;(enrichedData as any).hazirlayanPersonelAdi = hAd
@@ -355,13 +515,22 @@ export function resolveTemplateRouteForDocument<T extends Record<string, any>>(
       ;(enrichedData as any).hazirlayan = hAd
       ;(enrichedData as any).hazirlayanPersonel = hAd
     }
-    if (!hasSlotOverride('gerceklestirmeGorevlisi') && effectiveConf.gerceklestirmeGorevlisiAdi?.trim()) {
+    if (
+      !hasSlotOverride('gerceklestirmeGorevlisi') &&
+      effectiveConf.gerceklestirmeGorevlisiAdi?.trim() &&
+      (Boolean(directDosyaTplConf?.gerceklestirmeGorevlisiAdi?.trim()) ||
+        !String((enrichedData as any).gerceklestirmeGorevlisiAdi || '').trim())
+    ) {
       const gAd = effectiveConf.gerceklestirmeGorevlisiAdi.trim()
       const gUnvan = effectiveConf.gerceklestirmeGorevlisiUnvani?.trim() || ''
       ;(enrichedData as any).gerceklestirmeGorevlisiAdi = gAd
       ;(enrichedData as any).gerceklestirmeGorevlisiUnvan = gUnvan
     }
-    if (!hasSlotOverride('onaylayan') && !hasSlotOverride('harcamaYetkilisi') && effectiveConf.onaylayanPersonelAdi?.trim()) {
+    if (
+      !hasSlotOverride('onaylayan') &&
+      !hasSlotOverride('harcamaYetkilisi') &&
+      effectiveConf.onaylayanPersonelAdi?.trim()
+    ) {
       const oAd = effectiveConf.onaylayanPersonelAdi.trim()
       const oUnvan = effectiveConf.onaylayanPersonelUnvan?.trim() || ''
       ;(enrichedData as any).onaylayanPersonelAdi = oAd
@@ -371,7 +540,13 @@ export function resolveTemplateRouteForDocument<T extends Record<string, any>>(
       ;(enrichedData as any).baskanAdi = oAd
       ;(enrichedData as any).onaylayan = oAd
     }
-    if (!hasSlotOverride('makam') && effectiveConf.sunulacakMakamAdi?.trim()) {
+    if (
+      !hasSlotOverride('makam') &&
+      !hasSlotOverride('sunulacakMakam') &&
+      effectiveConf.sunulacakMakamAdi?.trim() &&
+      (Boolean(directDosyaTplConf?.sunulacakMakamAdi?.trim()) ||
+        !hasResolvedStepFromDocument('sunulacakMakam'))
+    ) {
       ;(enrichedData as any).sunulacakMakamAdi = effectiveConf.sunulacakMakamAdi.trim()
       ;(enrichedData as any).sunulacakMakam = effectiveConf.sunulacakMakamAdi.trim()
     }
@@ -379,15 +554,33 @@ export function resolveTemplateRouteForDocument<T extends Record<string, any>>(
       ;(enrichedData as any).olurYazisi = effectiveConf.olurYazisi
     }
 
-    // 3. Komisyon Üyeleri & Görevlendirilenler Senkronizasyonu
-    if (!hasSlotOverride('komisyon') && Array.isArray(effectiveConf.komisyonUyeleri) && effectiveConf.komisyonUyeleri.length > 0) {
-      const validMembers = effectiveConf.komisyonUyeleri.filter(
+    // 3. Komisyon Üyeleri & Görevlendirilenler Senkronizasyonu:
+    // - Dosyanın kendi canlı DATA_TeminKomisyon kadrosu (_hasLiveDossierCommission) varsa,
+    //   yalnızca bu dosya ve bu şablon için açıkça kaydedilmiş (directDosyaTplConf) komisyon listesi onu geçersiz kılabilir.
+    // - Piyasa komisyonu ile Muayene komisyonu ASLA birbirinin üzerine kopyalanmaz.
+    const candidateCommissionSource = documentData?._hasLiveDossierCommission
+      ? directDosyaTplConf?.komisyonUyeleri
+      : directDosyaTplConf?.komisyonUyeleri ||
+        getDirectRotaConfig(templateId, null)?.komisyonUyeleri
+
+    if (
+      !hasSlotOverride('komisyon') &&
+      !hasSlotOverride('fiyatArastirmaGorevlileri') &&
+      !hasSlotOverride('muayeneKomisyonu') &&
+      Array.isArray(candidateCommissionSource) &&
+      candidateCommissionSource.length > 0
+    ) {
+      const validMembers = candidateCommissionSource.filter(
         (u) => u && u.adSoyad && u.adSoyad.trim() !== ''
       )
       if (validMembers.length > 0) {
+        const isMuayene = isMuayeneOrKabulTemplate(templateId)
         ;(enrichedData as any).komisyonUyeleri = validMembers
-        ;(enrichedData as any).fiyatKomisyonu = validMembers
-        ;(enrichedData as any).muayeneKomisyonu = validMembers
+        if (isMuayene) {
+          ;(enrichedData as any).muayeneKomisyonu = validMembers
+        } else {
+          ;(enrichedData as any).fiyatKomisyonu = validMembers
+        }
         ;(enrichedData as any).gorevlendirilenler = validMembers
         ;(enrichedData as any).gorevliler = validMembers
         ;(enrichedData as any).dagitimListesi = validMembers

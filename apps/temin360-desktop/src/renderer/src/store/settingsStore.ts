@@ -1,87 +1,141 @@
-import { create } from 'zustand'
+import { create } from "zustand";
 
-interface SettingsState {
-  activeKurumId: number
-  setActiveKurumId: (id: number) => void
-  institutionName: string
-  institutionLogo: string | null
-  logoLeft: string | null
-  logoRight: string | null
-  showLogoLeft: boolean
-  showLogoRight: boolean
-  adminName: string
-  adminTitle: string
-  adminUsername: string
-  eButceKodu: string
-  say2000iKodu: string
-  detsisKodu: string
-  themeLightVars: string
-  themeDarkVars: string
-  limitType: string
-  finansmanKodu: string
-  institutionType: string
-  subInstitutionType: string
-  customSubInstitutionLabel: string
-  customSubInstitutionKurumumuz: string
-  customSubInstitutionKurumunuz: string
-  customSubInstitutionKurumu: string
-  customSubInstitutionKurumlari: string
-  kurumsalKod: string
-  fonksiyonelKod: string
-  muhasebeBirimKodu: string
-  muhasebeBirimAdi: string
-  harcamaBirimKodu: string
-  harcamaBirimAdi: string
-  setSubInstitutionType: (type: string) => void
-  ekapDonemKurali: string
-  isDisclaimerAccepted: boolean
-  disableDocumentGuidance: boolean
-  setDisableDocumentGuidance: (val: boolean) => void
-  unifiedStepperMode: boolean
-  setUnifiedStepperMode: (val: boolean) => void
-  setInstitutionName: (name: string) => void
-  setInstitutionLogo: (logo: string | null) => void
-  setAdminName: (name: string) => void
-  setAdminTitle: (title: string) => void
-  setAdminUsername: (username: string) => void
-  setEButceKodu: (code: string) => void
-  setSay2000iKodu: (code: string) => void
-  setDetsisKodu: (code: string) => void
-  setThemeLightVars: (vars: string) => void
-  setThemeDarkVars: (vars: string) => void
-  setLimitType: (limitType: string) => void
-  setFinansmanKodu: (finansmanKodu: string) => void
-  setInstitutionType: (type: string) => void
-  setKurumsalKod: (val: string) => void
-  setFonksiyonelKod: (val: string) => void
-  setMuhasebeBirimKodu: (val: string) => void
-  setMuhasebeBirimAdi: (val: string) => void
-  setHarcamaBirimKodu: (val: string) => void
-  setHarcamaBirimAdi: (val: string) => void
-  disclaimerHistory: string
-  setDisclaimerHistory: (history: string) => void
-  setDisclaimerAccepted: (val: boolean) => void
-  setShowLogoLeft: (val: boolean) => void
-  setShowLogoRight: (val: boolean) => void
-  trashRetentionDays: number
-  setTrashRetentionDays: (days: number) => void
-  isAiConfigured: boolean
-  aiProvider: string
-  defaultKurumIci: boolean
-  setDefaultKurumIci: (val: boolean) => Promise<void>
-  useDesktopUserAsDefault: boolean
-  setUseDesktopUserAsDefault: (val: boolean) => Promise<void>
-  alwaysShowQuickMenu: boolean
-  setAlwaysShowQuickMenu: (val: boolean) => Promise<void>
-  layoutMode: 'advanced' | 'simple'
-  setLayoutMode: (mode: 'advanced' | 'simple') => void
-  loadSettings: () => Promise<void>
+export interface ItemChangeAlertSettings {
+  enabled: boolean;
+  warnOnOnayBelgesi: boolean;
+  warnOnPiyasaArastirmasi: boolean;
+  warnOnIhtiyacBelgeleri: boolean;
+  warnOnSozlesmeKabul: boolean;
+  warnOnEdit: boolean;
+  warnOnDelete: boolean;
+  warnOnExcelAndSync: boolean;
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const DEFAULT_ITEM_CHANGE_ALERT_SETTINGS: ItemChangeAlertSettings = {
+  enabled: true,
+  warnOnOnayBelgesi: true,
+  warnOnPiyasaArastirmasi: true,
+  warnOnIhtiyacBelgeleri: true,
+  warnOnSozlesmeKabul: true,
+  warnOnEdit: true,
+  warnOnDelete: true,
+  warnOnExcelAndSync: true,
+};
+
+const ITEM_CHANGE_ALERT_STORAGE_KEY = "temin_item_change_alert_settings";
+
+function parseItemChangeAlertSettings(
+  raw: string | null | undefined,
+): ItemChangeAlertSettings {
+  if (!raw) return { ...DEFAULT_ITEM_CHANGE_ALERT_SETTINGS };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") {
+      return { ...DEFAULT_ITEM_CHANGE_ALERT_SETTINGS };
+    }
+    return {
+      enabled: parsed.enabled !== false,
+      warnOnOnayBelgesi: parsed.warnOnOnayBelgesi !== false,
+      warnOnPiyasaArastirmasi: parsed.warnOnPiyasaArastirmasi !== false,
+      warnOnIhtiyacBelgeleri: parsed.warnOnIhtiyacBelgeleri !== false,
+      warnOnSozlesmeKabul: parsed.warnOnSozlesmeKabul !== false,
+      warnOnEdit: parsed.warnOnEdit !== false,
+      warnOnDelete: parsed.warnOnDelete !== false,
+      warnOnExcelAndSync: parsed.warnOnExcelAndSync !== false,
+    };
+  } catch {
+    return { ...DEFAULT_ITEM_CHANGE_ALERT_SETTINGS };
+  }
+}
+
+interface SettingsState {
+  activeKurumId: number;
+  setActiveKurumId: (id: number) => void;
+  institutionName: string;
+  institutionLogo: string | null;
+  logoLeft: string | null;
+  logoRight: string | null;
+  showLogoLeft: boolean;
+  showLogoRight: boolean;
+  adminName: string;
+  adminTitle: string;
+  adminUsername: string;
+  eButceKodu: string;
+  say2000iKodu: string;
+  detsisKodu: string;
+  themeLightVars: string;
+  themeDarkVars: string;
+  limitType: string;
+  finansmanKodu: string;
+  institutionType: string;
+  subInstitutionType: string;
+  customSubInstitutionLabel: string;
+  customSubInstitutionKurumumuz: string;
+  customSubInstitutionKurumunuz: string;
+  customSubInstitutionKurumu: string;
+  customSubInstitutionKurumlari: string;
+  kurumsalKod: string;
+  fonksiyonelKod: string;
+  muhasebeBirimKodu: string;
+  muhasebeBirimAdi: string;
+  harcamaBirimKodu: string;
+  harcamaBirimAdi: string;
+  setSubInstitutionType: (type: string) => void;
+  ekapDonemKurali: string;
+  isDisclaimerAccepted: boolean;
+  disableDocumentGuidance: boolean;
+  setDisableDocumentGuidance: (val: boolean) => void;
+  unifiedStepperMode: boolean;
+  setUnifiedStepperMode: (val: boolean) => void;
+  setInstitutionName: (name: string) => void;
+  setInstitutionLogo: (logo: string | null) => void;
+  setAdminName: (name: string) => void;
+  setAdminTitle: (title: string) => void;
+  setAdminUsername: (username: string) => void;
+  setEButceKodu: (code: string) => void;
+  setSay2000iKodu: (code: string) => void;
+  setDetsisKodu: (code: string) => void;
+  setThemeLightVars: (vars: string) => void;
+  setThemeDarkVars: (vars: string) => void;
+  setLimitType: (limitType: string) => void;
+  setFinansmanKodu: (finansmanKodu: string) => void;
+  setInstitutionType: (type: string) => void;
+  setKurumsalKod: (val: string) => void;
+  setFonksiyonelKod: (val: string) => void;
+  setMuhasebeBirimKodu: (val: string) => void;
+  setMuhasebeBirimAdi: (val: string) => void;
+  setHarcamaBirimKodu: (val: string) => void;
+  setHarcamaBirimAdi: (val: string) => void;
+  disclaimerHistory: string;
+  setDisclaimerHistory: (history: string) => void;
+  setDisclaimerAccepted: (val: boolean) => void;
+  setShowLogoLeft: (val: boolean) => void;
+  setShowLogoRight: (val: boolean) => void;
+  trashRetentionDays: number;
+  setTrashRetentionDays: (days: number) => void;
+  isAiConfigured: boolean;
+  aiProvider: string;
+  defaultKurumIci: boolean;
+  setDefaultKurumIci: (val: boolean) => Promise<void>;
+  useDesktopUserAsDefault: boolean;
+  setUseDesktopUserAsDefault: (val: boolean) => Promise<void>;
+  alwaysShowQuickMenu: boolean;
+  setAlwaysShowQuickMenu: (val: boolean) => Promise<void>;
+  autoAddItemsToLibrary: boolean;
+  setAutoAddItemsToLibrary: (val: boolean) => Promise<void>;
+  layoutMode: "advanced" | "simple";
+  setLayoutMode: (mode: "advanced" | "simple") => void;
+  itemChangeAlertSettings: ItemChangeAlertSettings;
+  updateItemChangeAlertSettings: (
+    patch: Partial<ItemChangeAlertSettings>,
+  ) => Promise<void>;
+  loadSettings: () => Promise<void>;
+}
+
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   activeKurumId: 1,
   setActiveKurumId: (id) => set({ activeKurumId: id }),
-  institutionName: 'Kurum Bilgisi Bekleniyor...',
+  institutionName: "Kurum Bilgisi Bekleniyor...",
   institutionLogo: null,
   logoLeft: null,
   logoRight: null,
@@ -89,90 +143,142 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   showLogoRight: true,
   defaultKurumIci: true,
   setDefaultKurumIci: async (val: boolean) => {
-    set({ defaultKurumIci: val })
+    set({ defaultKurumIci: val });
     try {
       if (window.electron?.ipcRenderer) {
-        await window.electron.ipcRenderer.invoke('db:save-settings', {
-          defaultKurumIci: String(val)
-        })
+        await window.electron.ipcRenderer.invoke("db:save-settings", {
+          defaultKurumIci: String(val),
+        });
       }
     } catch (e) {
-      console.error('Failed to save defaultKurumIci setting:', e)
+      console.error("Failed to save defaultKurumIci setting:", e);
     }
   },
   useDesktopUserAsDefault: false,
   setUseDesktopUserAsDefault: async (val: boolean) => {
-    set({ useDesktopUserAsDefault: val })
+    set({ useDesktopUserAsDefault: val });
     try {
       if (window.electron?.ipcRenderer) {
-        await window.electron.ipcRenderer.invoke('db:save-settings', {
-          useDesktopUserAsDefault: String(val)
-        })
+        await window.electron.ipcRenderer.invoke("db:save-settings", {
+          useDesktopUserAsDefault: String(val),
+        });
       }
     } catch (e) {
-      console.error('Failed to save useDesktopUserAsDefault setting:', e)
+      console.error("Failed to save useDesktopUserAsDefault setting:", e);
     }
   },
   alwaysShowQuickMenu: true,
   setAlwaysShowQuickMenu: async (val: boolean) => {
-    set({ alwaysShowQuickMenu: val })
+    set({ alwaysShowQuickMenu: val });
     try {
       if (window.electron?.ipcRenderer) {
-        await window.electron.ipcRenderer.invoke('db:save-settings', {
-          alwaysShowQuickMenu: String(val)
-        })
+        await window.electron.ipcRenderer.invoke("db:save-settings", {
+          alwaysShowQuickMenu: String(val),
+        });
       }
     } catch (e) {
-      console.error('Failed to save alwaysShowQuickMenu setting:', e)
+      console.error("Failed to save alwaysShowQuickMenu setting:", e);
     }
   },
-  layoutMode:
-    (typeof window !== 'undefined' &&
-      (localStorage.getItem('temin_layout_mode') as 'advanced' | 'simple')) ||
-    'advanced',
-  setLayoutMode: (mode: 'advanced' | 'simple') => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('temin_layout_mode', mode)
+  autoAddItemsToLibrary: typeof window !== "undefined"
+    ? localStorage.getItem("temin_auto_add_items_to_library") !== "false"
+    : true,
+  setAutoAddItemsToLibrary: async (val: boolean) => {
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("temin_auto_add_items_to_library", String(val));
+      } catch {
+        // ignore storage quota errors
+      }
     }
-    set({ layoutMode: mode })
-    if (typeof window !== 'undefined' && window.electron?.ipcRenderer) {
+    set({ autoAddItemsToLibrary: val });
+    try {
+      if (window.electron?.ipcRenderer) {
+        await window.electron.ipcRenderer.invoke("db:save-settings", {
+          autoAddItemsToLibrary: String(val),
+        });
+      }
+    } catch (e) {
+      console.error("Failed to save autoAddItemsToLibrary setting:", e);
+    }
+  },
+  layoutMode: (typeof window !== "undefined" &&
+    (localStorage.getItem("temin_layout_mode") as "advanced" | "simple")) ||
+    "advanced",
+  setLayoutMode: (mode: "advanced" | "simple") => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("temin_layout_mode", mode);
+    }
+    set({ layoutMode: mode });
+    if (typeof window !== "undefined" && window.electron?.ipcRenderer) {
       window.electron.ipcRenderer
-        .invoke('db:save-settings', {
-          layoutMode: mode
+        .invoke("db:save-settings", {
+          layoutMode: mode,
         })
-        .catch(() => {})
+        .catch(() => {});
     }
   },
-  adminName: 'Sistem Yöneticisi',
-  adminTitle: 'Destek Sorumlusu',
-  adminUsername: 'admin',
-  eButceKodu: '',
-  say2000iKodu: '',
-  detsisKodu: '',
-  themeLightVars: '',
-  themeDarkVars: '',
-  limitType: 'diger',
-  finansmanKodu: '5',
-  institutionType: '',
-  subInstitutionType: 'belediye',
-  customSubInstitutionLabel: '',
-  customSubInstitutionKurumumuz: '',
-  customSubInstitutionKurumunuz: '',
-  customSubInstitutionKurumu: '',
-  customSubInstitutionKurumlari: '',
-  kurumsalKod: '',
-  fonksiyonelKod: '',
-  muhasebeBirimKodu: '',
-  muhasebeBirimAdi: '',
-  harcamaBirimKodu: '',
-  harcamaBirimAdi: '',
-  ekapDonemKurali: '',
+  itemChangeAlertSettings: parseItemChangeAlertSettings(
+    typeof window !== "undefined"
+      ? localStorage.getItem(ITEM_CHANGE_ALERT_STORAGE_KEY)
+      : null,
+  ),
+  updateItemChangeAlertSettings: async (
+    patch: Partial<ItemChangeAlertSettings>,
+  ) => {
+    const next: ItemChangeAlertSettings = {
+      ...get().itemChangeAlertSettings,
+      ...patch,
+    };
+    set({ itemChangeAlertSettings: next });
+    const serialized = JSON.stringify(next);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(ITEM_CHANGE_ALERT_STORAGE_KEY, serialized);
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    try {
+      if (typeof window !== "undefined" && window.electron?.ipcRenderer) {
+        await window.electron.ipcRenderer.invoke("db:save-settings", {
+          itemChangeAlertSettings: serialized,
+        });
+      }
+    } catch (e) {
+      console.error("Failed to save itemChangeAlertSettings:", e);
+    }
+  },
+  adminName: "Sistem Yöneticisi",
+  adminTitle: "Destek Sorumlusu",
+  adminUsername: "admin",
+  eButceKodu: "",
+  say2000iKodu: "",
+  detsisKodu: "",
+  themeLightVars: "",
+  themeDarkVars: "",
+  limitType: "diger",
+  finansmanKodu: "5",
+  institutionType: "",
+  subInstitutionType: "belediye",
+  customSubInstitutionLabel: "",
+  customSubInstitutionKurumumuz: "",
+  customSubInstitutionKurumunuz: "",
+  customSubInstitutionKurumu: "",
+  customSubInstitutionKurumlari: "",
+  kurumsalKod: "",
+  fonksiyonelKod: "",
+  muhasebeBirimKodu: "",
+  muhasebeBirimAdi: "",
+  harcamaBirimKodu: "",
+  harcamaBirimAdi: "",
+  ekapDonemKurali: "",
   isDisclaimerAccepted: false,
   disableDocumentGuidance: true,
   unifiedStepperMode: true,
-  disclaimerHistory: '[]',
+  disclaimerHistory: "[]",
   isAiConfigured: false,
-  aiProvider: 'gemini',
+  aiProvider: "gemini",
   trashRetentionDays: 30,
   setTrashRetentionDays: (val) => set({ trashRetentionDays: val }),
   setDisableDocumentGuidance: (val) => set({ disableDocumentGuidance: val }),
@@ -204,124 +310,143 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   setDisclaimerAccepted: (val) => set({ isDisclaimerAccepted: val }),
   loadSettings: async () => {
     try {
-      const settings = await window.electron.ipcRenderer.invoke('db:get-settings')
-      const aiProvider = settings.ai_provider || 'gemini'
-      const activeAiKey =
-        aiProvider === 'gemini'
-          ? settings.ai_gemini_api_key
-          : aiProvider === 'openai'
-            ? settings.ai_openai_api_key
-            : settings.ai_anthropic_api_key
+      const settings = await window.electron.ipcRenderer.invoke(
+        "db:get-settings",
+      );
+      const aiProvider = settings.ai_provider || "gemini";
+      const activeAiKey = aiProvider === "gemini"
+        ? settings.ai_gemini_api_key
+        : aiProvider === "openai"
+        ? settings.ai_openai_api_key
+        : settings.ai_anthropic_api_key;
       const isAiConfigured = Boolean(
         activeAiKey?.trim() ||
-        settings.ai_gemini_api_key?.trim() ||
-        settings.ai_openai_api_key?.trim() ||
-        settings.ai_anthropic_api_key?.trim()
-      )
+          settings.ai_gemini_api_key?.trim() ||
+          settings.ai_openai_api_key?.trim() ||
+          settings.ai_anthropic_api_key?.trim(),
+      );
 
       const cleanLogoUrl = (val: string | null | undefined): string | null => {
-        if (!val) return null
-        const trimmed = String(val).trim()
+        if (!val) return null;
+        const trimmed = String(val).trim();
         if (
-          trimmed === '' ||
+          trimmed === "" ||
           trimmed === '""' ||
           trimmed === "''" ||
-          trimmed === 'null' ||
-          trimmed === 'undefined'
+          trimmed === "null" ||
+          trimmed === "undefined"
         ) {
-          return null
+          return null;
         }
-        return trimmed
-      }
+        return trimmed;
+      };
 
       set({
-        activeKurumId: parseInt(settings.activeKurumId || '1', 10) || 1,
-        institutionName: settings.institutionName || 'Kurum Adı Bulunamadı',
+        activeKurumId: parseInt(settings.activeKurumId || "1", 10) || 1,
+        institutionName: settings.institutionName || "Kurum Adı Bulunamadı",
         institutionLogo: cleanLogoUrl(settings.institutionLogo),
         logoLeft: cleanLogoUrl(settings.logoLeft),
         logoRight: cleanLogoUrl(settings.logoRight),
-        showLogoLeft: settings.showLogoLeft !== 'false',
-        showLogoRight: settings.showLogoRight !== 'false',
-        adminName: settings.adminName || 'Sistem Yöneticisi',
-        adminTitle: settings.adminTitle || 'Destek Sorumlusu',
-        adminUsername: settings.adminUsername || 'admin',
-        eButceKodu: settings.eButceKodu || '',
-        say2000iKodu: settings.say2000iKodu || '',
-        detsisKodu: settings.detsisKodu || '',
-        themeLightVars: settings.themeLightVars || '',
-        themeDarkVars: settings.themeDarkVars || '',
-        limitType: settings.limitType || 'diger',
-        finansmanKodu: settings.finansmanKodu || '5',
-        institutionType: settings.institutionType || '',
-        subInstitutionType: settings.subInstitutionType || 'belediye',
-        customSubInstitutionLabel: settings.customSubInstitutionLabel || '',
-        customSubInstitutionKurumumuz: settings.customSubInstitutionKurumumuz || '',
-        customSubInstitutionKurumunuz: settings.customSubInstitutionKurumunuz || '',
-        customSubInstitutionKurumu: settings.customSubInstitutionKurumu || '',
-        customSubInstitutionKurumlari: settings.customSubInstitutionKurumlari || '',
-        kurumsalKod: settings.kurumsalKod || '',
-        fonksiyonelKod: settings.fonksiyonelKod || '',
-        muhasebeBirimKodu: settings.muhasebeBirimKodu || '',
-        muhasebeBirimAdi: settings.muhasebeBirimAdi || '',
-        harcamaBirimKodu: settings.harcamaBirimKodu || '',
-        harcamaBirimAdi: settings.harcamaBirimAdi || '',
-        ekapDonemKurali: settings.ekapDonemKurali || '',
-        disableDocumentGuidance: settings.disableDocumentGuidance !== 'false',
-        disclaimerHistory: settings.disclaimerHistory || '[]',
-        trashRetentionDays: parseInt(settings.trashRetentionDays || '30', 10) || 30,
+        showLogoLeft: settings.showLogoLeft !== "false",
+        showLogoRight: settings.showLogoRight !== "false",
+        adminName: settings.adminName || "Sistem Yöneticisi",
+        adminTitle: settings.adminTitle || "Destek Sorumlusu",
+        adminUsername: settings.adminUsername || "admin",
+        eButceKodu: settings.eButceKodu || "",
+        say2000iKodu: settings.say2000iKodu || "",
+        detsisKodu: settings.detsisKodu || "",
+        themeLightVars: settings.themeLightVars || "",
+        themeDarkVars: settings.themeDarkVars || "",
+        limitType: settings.limitType || "diger",
+        finansmanKodu: settings.finansmanKodu || "5",
+        institutionType: settings.institutionType || "",
+        subInstitutionType: settings.subInstitutionType || "belediye",
+        customSubInstitutionLabel: settings.customSubInstitutionLabel || "",
+        customSubInstitutionKurumumuz: settings.customSubInstitutionKurumumuz ||
+          "",
+        customSubInstitutionKurumunuz: settings.customSubInstitutionKurumunuz ||
+          "",
+        customSubInstitutionKurumu: settings.customSubInstitutionKurumu || "",
+        customSubInstitutionKurumlari: settings.customSubInstitutionKurumlari ||
+          "",
+        kurumsalKod: settings.kurumsalKod || "",
+        fonksiyonelKod: settings.fonksiyonelKod || "",
+        muhasebeBirimKodu: settings.muhasebeBirimKodu || "",
+        muhasebeBirimAdi: settings.muhasebeBirimAdi || "",
+        harcamaBirimKodu: settings.harcamaBirimKodu || "",
+        harcamaBirimAdi: settings.harcamaBirimAdi || "",
+        ekapDonemKurali: settings.ekapDonemKurali || "",
+        disableDocumentGuidance: settings.disableDocumentGuidance !== "false",
+        disclaimerHistory: settings.disclaimerHistory || "[]",
+        trashRetentionDays: parseInt(settings.trashRetentionDays || "30", 10) ||
+          30,
         isAiConfigured,
         aiProvider,
-        defaultKurumIci:
-          settings.defaultKurumIci !== undefined ? settings.defaultKurumIci !== 'false' : true,
-        useDesktopUserAsDefault: settings.useDesktopUserAsDefault === 'true',
-        alwaysShowQuickMenu:
-          settings.alwaysShowQuickMenu !== undefined ? settings.alwaysShowQuickMenu !== 'false' : true,
-        layoutMode:
-          (settings.layoutMode as 'advanced' | 'simple') ||
-          (typeof window !== 'undefined' &&
-            (localStorage.getItem('temin_layout_mode') as 'advanced' | 'simple')) ||
-          'advanced'
+        defaultKurumIci: settings.defaultKurumIci !== undefined
+          ? settings.defaultKurumIci !== "false"
+          : true,
+        useDesktopUserAsDefault: settings.useDesktopUserAsDefault === "true",
+        alwaysShowQuickMenu: settings.alwaysShowQuickMenu !== undefined
+          ? settings.alwaysShowQuickMenu !== "false"
+          : true,
+        autoAddItemsToLibrary: settings.autoAddItemsToLibrary !== undefined
+          ? settings.autoAddItemsToLibrary !== "false"
+          : typeof window !== "undefined"
+          ? localStorage.getItem("temin_auto_add_items_to_library") !== "false"
+          : true,
+        layoutMode: (settings.layoutMode as "advanced" | "simple") ||
+          (typeof window !== "undefined" &&
+            (localStorage.getItem("temin_layout_mode") as
+              | "advanced"
+              | "simple")) ||
+          "advanced",
+        itemChangeAlertSettings: parseItemChangeAlertSettings(
+          settings.itemChangeAlertSettings ||
+            (typeof window !== "undefined"
+              ? localStorage.getItem(ITEM_CHANGE_ALERT_STORAGE_KEY)
+              : null),
+        ),
         // isDisclaimerAccepted is intentionally not loaded from DB to show it on every app launch
-      })
+      });
     } catch (error) {
-      console.error('Ayarlar yüklenemedi:', error)
+      console.error("Ayarlar yüklenemedi:", error);
       set({
-        institutionName: 'Kurum Adı Bulunamadı',
+        institutionName: "Kurum Adı Bulunamadı",
         institutionLogo: null,
         logoLeft: null,
         logoRight: null,
         showLogoLeft: true,
         showLogoRight: true,
-        adminName: 'Sistem Yöneticisi',
-        adminTitle: 'Destek Sorumlusu',
-        adminUsername: 'admin',
-        eButceKodu: '',
-        say2000iKodu: '',
-        detsisKodu: '',
-        themeLightVars: '',
-        themeDarkVars: '',
-        limitType: 'diger',
-        finansmanKodu: '5',
-        institutionType: '',
-        subInstitutionType: 'belediye',
-        customSubInstitutionLabel: '',
-        customSubInstitutionKurumumuz: '',
-        customSubInstitutionKurumunuz: '',
-        customSubInstitutionKurumu: '',
-        customSubInstitutionKurumlari: '',
-        kurumsalKod: '',
-        fonksiyonelKod: '',
-        muhasebeBirimKodu: '',
-        muhasebeBirimAdi: '',
-        harcamaBirimKodu: '',
-        harcamaBirimAdi: '',
-        ekapDonemKurali: '',
+        adminName: "Sistem Yöneticisi",
+        adminTitle: "Destek Sorumlusu",
+        adminUsername: "admin",
+        eButceKodu: "",
+        say2000iKodu: "",
+        detsisKodu: "",
+        themeLightVars: "",
+        themeDarkVars: "",
+        limitType: "diger",
+        finansmanKodu: "5",
+        institutionType: "",
+        subInstitutionType: "belediye",
+        customSubInstitutionLabel: "",
+        customSubInstitutionKurumumuz: "",
+        customSubInstitutionKurumunuz: "",
+        customSubInstitutionKurumu: "",
+        customSubInstitutionKurumlari: "",
+        kurumsalKod: "",
+        fonksiyonelKod: "",
+        muhasebeBirimKodu: "",
+        muhasebeBirimAdi: "",
+        harcamaBirimKodu: "",
+        harcamaBirimAdi: "",
+        ekapDonemKurali: "",
         disableDocumentGuidance: true,
-        disclaimerHistory: '[]',
+        disclaimerHistory: "[]",
         isDisclaimerAccepted: false,
         isAiConfigured: false,
-        aiProvider: 'gemini'
-      })
+        aiProvider: "gemini",
+      });
     }
-  }
-}))
+  },
+}));
