@@ -533,7 +533,7 @@ interface WorkAreaProps {
 function WorkArea(
   { stages, firms, ym, kalemler, sel, win, setWin, toast }: WorkAreaProps,
 ) {
-  const w = firms[win]; // kazanan firma
+  const w = firms[win] ?? firms[0] ?? null; // kazanan firma
   return (
     <Card
       title={`${sel}. ${stages[sel - 1].n}`}
@@ -610,9 +610,11 @@ function WorkArea(
               <Icon name="trophy" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{w.n}</div>
+              <div className="truncate text-sm font-semibold">
+                {w ? w.n : "Henüz kazanan firma seçilmedi"}
+              </div>
               <div className="text-xs text-slate-600 dark:text-slate-300">
-                <span className="tabular-nums">{fmt(w.t)}</span> · teslim 7 gün
+                <span className="tabular-nums">{fmt(w?.t ?? 0)}</span> · teslim 7 gün
               </div>
             </div>
           </div>
@@ -991,9 +993,11 @@ function AnalyticsPanel(
   const mid =
     docs.filter((d) => (d.st === 1 || d.st === 2) && !blocked(d)).length; // taslak + imzada
   const wait = docs.filter(blocked).length; // ön koşul bekleyen
-  const max = Math.max(ym, ...firms.map((f) => f.t)); // çubuk ölçeği
-  const w = firms[win];
-  const pct = ((ym - w.t) / ym) * 100; // tasarruf yüzdesi
+  const max = Math.max(1, ym, ...firms.map((f) => f.t)); // çubuk ölçeği
+  const w = firms[win] ?? firms[0] ?? null;
+  const hasSavings = w !== null && ym > 0 && w.t > 0;
+  const pct = hasSavings ? ((ym - w.t) / ym) * 100 : 0; // tasarruf yüzdesi
+  const totalDocs = docs.length || 1;
 
   // Yatay çubuk: değer / max oranında dolar
   const Bar = (
@@ -1071,13 +1075,13 @@ function AnalyticsPanel(
               strokeWidth="9"
               strokeLinecap="round"
               className="stroke-emerald-500 transition-all"
-              strokeDasharray={`${(signed / docs.length) * 226.2} 226.2`}
+              strokeDasharray={`${(signed / totalDocs) * 226.2} 226.2`}
             />
           </svg>
           <div className="absolute inset-0 grid place-items-center text-center">
             <div>
               <div className="text-xl font-bold tabular-nums">
-                %{Math.round((signed / docs.length) * 100)}
+                %{Math.round((signed / totalDocs) * 100)}
               </div>
               <div className="text-[10px] text-slate-500">imzalı</div>
             </div>
@@ -1130,8 +1134,16 @@ function AnalyticsPanel(
         <div className="text-xs text-slate-600 dark:text-slate-300">
           Tasarruf
           <div className="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-            %{pct.toFixed(1).replace(".", ",")}{" "}
-            <span className="text-xs font-medium">· {fmt(ym - w.t)}</span>
+            {hasSavings && w ? (
+              <>
+                %{pct.toFixed(1).replace(".", ",")}{" "}
+                <span className="text-xs font-medium">· {fmt(ym - w.t)}</span>
+              </>
+            ) : (
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Teklif bekleniyor
+              </span>
+            )}
           </div>
         </div>
       </div>
