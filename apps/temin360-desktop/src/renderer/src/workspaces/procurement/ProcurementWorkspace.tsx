@@ -11,6 +11,7 @@ import { formatTRY } from "@renderer/utils/formatters";
 import { KurulumModal } from "@renderer/screens/kurulum/KurulumModal";
 import { useWorkspaceSetupCheck } from "@renderer/screens/kurulum/useWorkspaceSetupCheck";
 import DosyaDetayScreen from "@renderer/screens/dosya/dosyaDetay/DosyaDetayScreen";
+import KlasikDosyaDetayScreen from "@renderer/screens/dosya/dosyaDetay/KlasikDosyaDetay.screen";
 
 interface ProcurementWorkspaceProps {
   expiredPaths: Record<string, boolean>;
@@ -32,6 +33,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
   const [showDosyaDetay, setShowDosyaDetay] = useState(false);
+  const [showKlasikDetay, setShowKlasikDetay] = useState(false);
 
   // "Dosya Detayı" butonu (takip üst çubuğu) birleşik ekranı açar.
   useEffect(() => {
@@ -298,9 +300,20 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
         </main>
       </div>
 
-      {showDosyaDetay && (
+      {showDosyaDetay && !showKlasikDetay && (
         <div className="fixed inset-0 z-[300] overflow-auto bg-slate-50 dark:bg-slate-950">
-          <DosyaDetayScreen onClose={() => setShowDosyaDetay(false)} />
+          <DosyaDetayScreen
+            onClose={() => setShowDosyaDetay(false)}
+            onOpenClassic={() => setShowKlasikDetay(true)}
+          />
+        </div>
+      )}
+
+      {showKlasikDetay && (
+        <div className="fixed inset-0 z-[310] overflow-auto bg-slate-50 dark:bg-slate-950">
+          <KlasikDosyaDetayScreen
+            onBackToNew={() => setShowKlasikDetay(false)}
+          />
         </div>
       )}
 

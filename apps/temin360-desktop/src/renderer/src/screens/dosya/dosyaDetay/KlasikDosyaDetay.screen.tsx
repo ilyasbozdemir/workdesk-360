@@ -22,12 +22,15 @@ import { DosyaNotlariWidget } from '../../notlar/components/DosyaNotlariWidget';
 type KlasikTab = 'ozet' | 'evraklar' | 'kalemler';
 
 /**
- * Klasik Takip detayının SEKMELERİ ve İÇERİKLERİ.
- * TakipScreen'in tamamını (kanban/grid/list header'ıyla birlikte) göstermek yerine
- * yalnızca dosya detay sekmelerini bu component ile yeniden kullanırız.
+ * KLASİK DOSYA DETAYI — ayrı screen dosyası (KlasikDosyaDetay.screen.tsx).
+ * image-1'deki gibi giydirilmeden, kendi başlığı ve sekmeleriyle tam ekran açılır.
  * Tüm veri/state `useTakip()` hook'undan, tüm widget'lar mevcut bileşenlerdendir.
  */
-export function DosyaDetayKlasik(): React.JSX.Element {
+export default function KlasikDosyaDetayScreen({
+  onBackToNew
+}: {
+  onBackToNew?: () => void;
+}): React.JSX.Element {
   const takip = useTakip();
   const [activeTab, setActiveTab] = useState<KlasikTab>('ozet');
   const [showMevzuatGuide, setShowMevzuatGuide] = useState(false);
@@ -79,7 +82,18 @@ export function DosyaDetayKlasik(): React.JSX.Element {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-[1600px] space-y-4 p-4 sm:p-5">
+      {/* ÜST ÇUBUK — sadece geri dönüş, giydirme yok */}
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={onBackToNew}
+          className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-600 hover:text-white dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300 cursor-pointer">
+          <ChevronDown className="h-3.5 w-3.5 rotate-90" /> Yeni birleşik görünüme dön
+        </button>
+        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          Klasik Dosya Detayı · {activeDosya?.temin_no || '—'}
+        </span>
+      </div>
+
       {/* SEKMELER — klasik Takip detay menüsü */}
       <div className="border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
         <div className="flex gap-2 min-w-max">
