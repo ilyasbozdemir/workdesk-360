@@ -578,22 +578,79 @@ const BASE_TEMPLATE_KEYS = new Set([
 ]);
 
 /**
+ * Yalnızca `kurumIci === false` (Kurum Dışı yazışma) durumunda DocumentFooter'da
+ * kullanılan alt bilgi / iletişim alanları. `kurumIci !== false` olduğunda
+ * şablon verisinden ve JSON Debug çıktısından otomatik olarak gizlenir.
+ */
+const KURUM_DISI_FOOTER_KEYS = new Set([
+  "kurumAdres",
+  "kurumTelefon",
+  "kurumFaks",
+  "kurumWeb",
+  "kurumEposta",
+  "kurumKep",
+  "hazirlayanTelefon",
+  "hazirlayanEposta",
+]);
+
+const VARIANT_ITEM_PRESERVE_KEYS = [
+  "id",
+  "siraNo",
+  "pozNo",
+  "hizmetKodu",
+  "tasinirKodu",
+  "pursantaj",
+  "imalatAdi",
+  "hizmetAdi",
+  "danismanlikKonusu",
+  "teknikTarifi",
+  "kapsam",
+];
+
+type MappingLike = Record<string, { altEslestirme?: Record<string, string> } | unknown>;
+
+/**
  * Mustache / schema.json yaklaşımı:
  * Şablona yalnızca kendi mapping/schema'sında tanımlı alanları + ortak antet/düzen
- * alanlarını verir; başka şablonlara ait gereksiz alanları ve _* iç bayraklarını dışlar.
+ * alanlarını verir; başka şablonlara ait gereksiz alanları, alt dizilerdeki ham DB
+ * sütunlarını (temin_dosya_id, created_at vb.) ve _* iç bayraklarını dışlar.
  */
 export function projectTemplateData<T extends Record<string, unknown>>(
   data: T,
-  templateMappingKeys?: Iterable<string> | null,
+  templateMapping?: Iterable<string> | MappingLike | null,
 ): Record<string, unknown> {
   if (!data || typeof data !== "object") return {};
+  const isKurumDisi = data.kurumIci === false;
   const allowed = new Set<string>(BASE_TEMPLATE_KEYS);
+  if (isKurumDisi) {
+    for (const fk of KURUM_DISI_FOOTER_KEYS) {
+      allowed.add(fk);
+    }
+  }
+  const subKeyMaps = new Map<string, Set<string>>();
   let hasTemplateKeys = false;
-  if (templateMappingKeys) {
-    for (const k of templateMappingKeys) {
-      if (k) {
+
+  if (templateMapping) {
+    if (Symbol.iterator in Object(templateMapping)) {
+      for (const k of templateMapping as Iterable<string>) {
+        if (k) {
+          allowed.add(k);
+          hasTemplateKeys = true;
+        }
+      }
+    } else {
+      for (const [k, def] of Object.entries(templateMapping as MappingLike)) {
+        if (!k) continue;
         allowed.add(k);
         hasTemplateKeys = true;
+        const alt = (def as { altEslestirme?: Record<string, string> } | null)?.altEslestirme;
+        if (alt && typeof alt === "object") {
+          const itemAllowed = new Set<string>([
+            ...Object.keys(alt),
+            ...VARIANT_ITEM_PRESERVE_KEYS,
+          ]);
+          subKeyMaps.set(k, itemAllowed);
+        }
       }
     }
   }
@@ -602,8 +659,27 @@ export function projectTemplateData<T extends Record<string, unknown>>(
   for (const [key, value] of Object.entries(data)) {
     if (key.startsWith("_")) continue;
     if (MASTER_AND_UI_KEYS.has(key) && key !== "solLogo" && key !== "sagLogo") continue;
+    if (!isKurumDisi && KURUM_DISI_FOOTER_KEYS.has(key)) continue;
     if (value === undefined || typeof value === "function" || value === "[undefined]") continue;
     if (hasTemplateKeys && !allowed.has(key)) continue;
+
+    // Alt eşleştirmesi olan dizi alanlarında (örn. ihtiyacKalemleri) ham DB sütunlarını temizle
+    const itemAllowed = subKeyMaps.get(key);
+    if (itemAllowed && Array.isArray(value)) {
+      projected[key] = value.map((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+        const cleanItem: Record<string, unknown> = {};
+        for (const [ik, iv] of Object.entries(item as Record<string, unknown>)) {
+          if (iv === undefined || typeof iv === "function") continue;
+          if (itemAllowed.has(ik)) {
+            cleanItem[ik] = iv;
+          }
+        }
+        return cleanItem;
+      });
+      continue;
+    }
+
     projected[key] = value;
   }
   return projected;

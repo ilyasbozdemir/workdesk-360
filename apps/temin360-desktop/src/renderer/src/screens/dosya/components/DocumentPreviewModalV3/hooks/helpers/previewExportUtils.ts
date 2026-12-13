@@ -2,8 +2,8 @@ import { applyRefreshPolicy, InstitutionalHeaderProvider } from '@temin360/docum
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import {
+  getTemplateMapping,
   TemplateKey,
-  TEMPLATE_REGISTRY,
   resolveTemplateKey
 } from '@temin360/document-templates'
 import {
@@ -197,13 +197,10 @@ export async function saveDocumentToDb({
     orientation
   }
 
-  // DB'ye yalnızca bu şablonun kendi mapping kontratında tanımlı yalın JSON alanlarını sakla
+  // DB'ye yalnızca bu şablonun kendi mapping kontratında (+ altEslestirme) tanımlı yalın JSON alanlarını sakla
   const tplKey = resolveTemplateKey(resolvedId)
-  const mappingKeys =
-    tplKey && TEMPLATE_REGISTRY[tplKey]?.mapping
-      ? Object.keys(TEMPLATE_REGISTRY[tplKey].mapping)
-      : undefined
-  const dataToSave = projectTemplateData(rawDataToSave, mappingKeys)
+  const tplMapping = tplKey ? getTemplateMapping(tplKey) : undefined
+  const dataToSave = projectTemplateData(rawDataToSave, tplMapping)
   const jsonStr = JSON.stringify(dataToSave)
 
   // Merkezi DocumentEngine üzerinden transactional ve UNIQUE kısıtına uygun kaydet

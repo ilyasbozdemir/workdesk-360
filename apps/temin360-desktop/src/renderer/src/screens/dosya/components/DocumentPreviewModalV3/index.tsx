@@ -16,7 +16,6 @@ export function DocumentPreviewModalV3(
     isOpen,
     dosyaId: propDosyaId,
     source,
-    onClose,
     isModal = false,
     tabs,
     activeTabId,
@@ -49,7 +48,6 @@ export function DocumentPreviewModalV3(
     setFormData,
     documentLayers,
     personelListesi,
-    firmaListesi,
     birimListesi,
     localShowLogoLeft,
     setLocalShowLogoLeft,
@@ -334,7 +332,7 @@ export function DocumentPreviewModalV3(
         {/* JSON Debug Butonu */}
         <button
           type="button"
-          className="absolute bottom-4 right-4 z-[60] flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xl hover:bg-indigo-500"
+          className="absolute bottom-15 right-4 z-[60] flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xl hover:bg-indigo-500"
           onClick={() => setShowDebugPanel(true)}
         >
           <span aria-hidden="true">{`{ }`}</span>

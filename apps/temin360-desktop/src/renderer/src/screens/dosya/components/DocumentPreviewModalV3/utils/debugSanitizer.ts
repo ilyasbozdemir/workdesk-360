@@ -1,6 +1,6 @@
 import {
+  getTemplateMapping,
   resolveTemplateKey,
-  TEMPLATE_REGISTRY,
 } from "@temin360/document-templates";
 import {
   type DocumentDataLayers,
@@ -78,16 +78,14 @@ export function buildSanitizedDebugPayload(
   const normalizedDoc = normalizeDocumentForStorage(input.formData || {});
   normalizedDoc.kurumUst = normalizeKurumUst(normalizedDoc.kurumUst);
 
-  // Şablonun kendi mapping kontratına göre yalnızca o şablonun kullandığı alanları yansıt (Mustache/schema.json gibi)
+  // Şablonun kendi mapping kontratına (+ altEslestirme) göre yalnızca o şablonun kullandığı alanları yansıt
   const resolvedTplKey = input.selectedDocId
     ? resolveTemplateKey(input.selectedDocId)
     : undefined;
   const tplMapping = resolvedTplKey
-    ? TEMPLATE_REGISTRY[resolvedTplKey]?.mapping
+    ? getTemplateMapping(resolvedTplKey)
     : undefined;
-  const projectedTemplateData = tplMapping
-    ? projectTemplateData(normalizedDoc, Object.keys(tplMapping))
-    : normalizedDoc;
+  const projectedTemplateData = projectTemplateData(normalizedDoc, tplMapping);
   const safeDocumentData = redactSensitiveDebugFields(
     projectedTemplateData,
   ) as Record<string, unknown>;

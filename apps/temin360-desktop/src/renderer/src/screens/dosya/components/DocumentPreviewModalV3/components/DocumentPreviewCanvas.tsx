@@ -1,9 +1,9 @@
 import React from "react";
 import { FileText, Layers } from "lucide-react";
 import {
+  getTemplateMapping,
   IhtiyacListesiType,
   resolveTemplateKey,
-  TEMPLATE_REGISTRY,
   TemplateComponentType,
   TemplateKey,
   toTrDate,
@@ -205,12 +205,9 @@ export function DocumentPreviewCanvas({
     orientation,
   };
 
-  // Yalnızca seçili şablonun data.mapping kontratındaki + ortak antet alanlarını geçir
-  const templateEntry = TEMPLATE_REGISTRY[effectiveTemplateKey];
-  const mappingKeys = templateEntry?.mapping
-    ? Object.keys(templateEntry.mapping)
-    : undefined;
-  const mergedData = projectTemplateData(rawMergedData, mappingKeys);
+  // Yalnızca seçili şablonun data.mapping kontratındaki (+ altEslestirme) ve ortak antet alanlarını geçir
+  const tplMapping = getTemplateMapping(effectiveTemplateKey);
+  const mergedData = projectTemplateData(rawMergedData, tplMapping);
 
   return (
     <div

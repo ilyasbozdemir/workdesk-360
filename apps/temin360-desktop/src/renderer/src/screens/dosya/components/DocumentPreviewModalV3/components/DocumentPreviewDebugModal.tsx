@@ -23,16 +23,16 @@ function DebugJsonLine(
         const isNull = token === "null";
         const isNumber = /^-?\d/.test(token);
         const color = isKey
-          ? "text-sky-300"
+          ? "text-sky-700 dark:text-sky-300"
           : isString
-          ? "text-emerald-300"
+          ? "text-emerald-700 dark:text-emerald-300"
           : isBoolean
-          ? "text-violet-300"
+          ? "text-violet-700 dark:text-violet-300"
           : isNull
-          ? "text-rose-300"
+          ? "text-rose-600 dark:text-rose-300"
           : isNumber
-          ? "text-amber-300"
-          : "text-slate-400";
+          ? "text-amber-700 dark:text-amber-300"
+          : "text-slate-500 dark:text-slate-400";
         if (!searchLower) {
           return (
             <span key={i} className={color}>
@@ -98,7 +98,7 @@ export function DocumentPreviewDebugModal({
 
   return (
     <div
-      className="absolute inset-0 z-[100] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6"
+      className="absolute inset-0 z-[100] flex items-center justify-center bg-slate-950/50 dark:bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -107,17 +107,17 @@ export function DocumentPreviewDebugModal({
         role="dialog"
         aria-modal="true"
         aria-label="DocumentPreviewCanvas JSON Debug"
-        className="flex h-full max-h-[850px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[#0d1117] text-slate-200 shadow-2xl"
+        className="flex h-full max-h-[850px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-[#0d1117] dark:text-slate-200"
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose();
         }}
       >
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-[#161b22] px-5 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-[#161b22]">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               DocumentPreviewCanvas · JSON Debug
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Gelen prop değerleri · Salt okunur · React güncellemeleriyle
               yenilenir
             </p>
@@ -125,14 +125,14 @@ export function DocumentPreviewDebugModal({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               onClick={() => void copyToClipboard(visibleJson)}
             >
               JSON Kopyala
             </button>
             <button
               type="button"
-              className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               onClick={() => {
                 const url = URL.createObjectURL(
                   new Blob([visibleJson], { type: "application/json" }),
@@ -149,17 +149,17 @@ export function DocumentPreviewDebugModal({
             <button
               type="button"
               aria-label="Debug penceresini kapat"
-              className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+              className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500 cursor-pointer"
               onClick={onClose}
             >
               Kapat ✕
             </button>
           </div>
         </header>
-        <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-3">
+        <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-[#0d1117]">
           <label
             htmlFor="document-debug-search"
-            className="shrink-0 text-xs text-slate-400"
+            className="shrink-0 text-xs font-medium text-slate-600 dark:text-slate-400"
           >
             JSON'da ara
           </label>
@@ -169,17 +169,17 @@ export function DocumentPreviewDebugModal({
             value={debugSearch}
             onChange={(event) => setDebugSearch(event.target.value)}
             placeholder="Alan adı veya değer..."
-            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400"
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-indigo-400"
           />
           <span className="shrink-0 text-xs text-slate-500">
             {visibleJson.split("\n").length} satır
           </span>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto px-5 py-4 font-mono text-[12px] leading-6">
+        <div className="min-h-0 flex-1 overflow-auto bg-slate-50/40 px-5 py-4 font-mono text-[12px] leading-6 dark:bg-[#0d1117]">
           <pre className="min-w-max whitespace-pre">
             {visibleJson.split('\n').map((line, index) => (
-              <div key={index} className="flex gap-5 hover:bg-white/5">
-                <span className="w-10 shrink-0 select-none text-right text-slate-600">
+              <div key={index} className="flex gap-5 hover:bg-slate-200/50 dark:hover:bg-white/5">
+                <span className="w-10 shrink-0 select-none text-right text-slate-400 dark:text-slate-600">
                   {index + 1}
                 </span>
                 <span>
@@ -189,7 +189,7 @@ export function DocumentPreviewDebugModal({
             ))}
           </pre>
         </div>
-        <footer className="border-t border-slate-800 bg-[#161b22] px-5 py-2 text-xs text-slate-400">
+        <footer className="border-t border-slate-200 bg-slate-50 px-5 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-[#161b22] dark:text-slate-400">
           Veriler yalnızca görüntülenir; formData ve diğer prop'lar
           değiştirilmez.
         </footer>
