@@ -3,7 +3,8 @@ import {
   migrateDocumentToV2,
   normalizeDocumentForStorage,
   normalizeKurumUst,
-  resolveDocument
+  resolveDocument,
+  splitDocumentIntoLayers
 } from '../adapters/documentNormalizer'
 
 describe('Document Normalizer & Master Data Separation (#108)', () => {
@@ -84,5 +85,66 @@ describe('Document Normalizer & Master Data Separation (#108)', () => {
   it('normalizeKurumUst JSON string ve satırlı metni string[] dizisine çevirir', () => {
     expect(normalizeKurumUst('["T.C.","BELEDİYE"]')).toEqual(['T.C.', 'BELEDİYE'])
     expect(normalizeKurumUst('T.C.\nBELEDİYE')).toEqual(['T.C.', 'BELEDİYE'])
+  })
+
+  it('8 katlı komisyon kopyalarını, runtime _ bayraklarını ve base64 logoları Record katmanından temizler ve 6 katmana ayırır', () => {
+    const member = {
+      id: 101,
+      personelId: 16,
+      adSoyad: 'Anonim Görevli 1',
+      unvan: 'Tekniker',
+      gorev: 'Fiyat Araştırma Görevlisi',
+      rol: 'Üye',
+      asil: true,
+      imzaTuru: 'İmza'
+    }
+    const raw = {
+      dosyaId: 42,
+      dosyaNo: '2026/1',
+      konu: 'Örnek Mal Alımı',
+      solLogo: 'data:image/png;base64,AAAA',
+      sagLogo: 'data:image/png;base64,BBBB',
+      _hasSavedSnapshot: false,
+      _isBaseDefaultAntet: true,
+      _hasLiveDossierCommission: true,
+      _liveFiyatKomisyonu: [member],
+      _liveCommissionOfficers: [member],
+      gorevlendirilenler: [member],
+      dagitimListesi: [member],
+      fiyatArastirmaGorevlileri: [member],
+      komisyon: [member],
+      komisyonUyeleri: [member],
+      gorevliler: [member]
+    }
+
+    const layers = splitDocumentIntoLayers(
+      raw,
+      { personelListesi: [{ id: 16, ad_soyad: 'Güncel Görevli', unvan: 'Mühendis' }] },
+      { templateOptions: [{ id: 'harcama-talimati', label: 'Harcama Talimatı' }] },
+      { selectedDocId: 'harcama-talimati', orientation: 'portrait' }
+    )
+
+    // Record katmanında tekrarlı komisyon aliasları, runtime bayrakları ve base64 logolar bulunmamalı
+    expect(layers.record.schemaVersion).toBe(2)
+    expect(layers.record.fiyatKomisyonu).toEqual([
+      { personelId: 16, rol: 'Üye', asil: true, imzaTuru: 'İmza', aktifKatilim: true }
+    ])
+    expect(layers.record).not.toHaveProperty('gorevlendirilenler')
+    expect(layers.record).not.toHaveProperty('dagitimListesi')
+    expect(layers.record).not.toHaveProperty('fiyatArastirmaGorevlileri')
+    expect(layers.record).not.toHaveProperty('komisyon')
+    expect(layers.record).not.toHaveProperty('komisyonUyeleri')
+    expect(layers.record).not.toHaveProperty('gorevliler')
+    expect(layers.record).not.toHaveProperty('_liveFiyatKomisyonu')
+    expect(layers.record).not.toHaveProperty('_hasSavedSnapshot')
+    expect(layers.record).not.toHaveProperty('solLogo')
+    expect(layers.record).not.toHaveProperty('sagLogo')
+
+    // Master, Lookup ve Runtime katmanları ayrı tutulmalı
+    expect(layers.master.kurum?.solLogo).toBe('data:image/png;base64,AAAA')
+    expect(layers.lookup.templateOptions).toHaveLength(1)
+    expect(layers.runtime.hasSavedSnapshot).toBe(false)
+    expect(layers.runtime.hasLiveDossierCommission).toBe(true)
+    expect(layers.form.konu).toBe('Örnek Mal Alımı')
   })
 })

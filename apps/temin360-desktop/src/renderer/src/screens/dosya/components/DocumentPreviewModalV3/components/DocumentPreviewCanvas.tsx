@@ -3,15 +3,22 @@ import { FileText, Layers } from "lucide-react";
 import {
   IhtiyacListesiType,
   resolveTemplateKey,
+  TEMPLATE_REGISTRY,
   TemplateComponentType,
   TemplateKey,
   toTrDate,
 } from "@temin360/document-templates";
-import { DocumentRenderer } from "@worksuite-360/document-engine";
+import {
+  type DocumentDataLayers,
+  DocumentRenderer,
+  projectTemplateData,
+  resolveDocument,
+} from "@worksuite-360/document-engine";
 import { Personel } from "../types";
 import { TemplateOptionItem } from "../templateResolver";
 import { useSettingsStore } from "../../../../../store/settingsStore";
 import { formatDateString } from "../../../contextBuilder/dateHelpers";
+import { useDocumentMasterLookups } from "../hooks/useDocumentMasterLookups";
 
 interface DocumentPreviewCanvasProps {
   isLoading?: boolean;
@@ -20,13 +27,15 @@ interface DocumentPreviewCanvasProps {
   orientation: "portrait" | "landscape";
   ActiveComponent?: TemplateComponentType | null;
   selectedDocId?: string;
+  dosyaId?: number | null;
   isEditingMode: boolean;
   formData: Partial<IhtiyacListesiType>;
   setFormData: React.Dispatch<
     React.SetStateAction<Partial<IhtiyacListesiType>>
   >;
-  personelListesi: Personel[];
-  firmaListesi: any[];
+  documentLayers?: DocumentDataLayers;
+  personelListesi?: Personel[];
+  firmaListesi?: any[];
   birimListesi?: any[];
   localShowLogoLeft: boolean;
   localShowLogoRight: boolean;
@@ -41,17 +50,29 @@ export function DocumentPreviewCanvas({
   orientation,
   ActiveComponent,
   selectedDocId,
+  dosyaId,
   isEditingMode,
   formData,
   setFormData,
+  documentLayers,
   personelListesi,
   firmaListesi,
-  birimListesi = [],
+  birimListesi,
   localShowLogoLeft,
   localShowLogoRight,
   onSelectTemplate,
   templateOptions = [],
 }: DocumentPreviewCanvasProps): React.JSX.Element {
+  // Veri değiştirme/seçim listeleri belge verisinden bağımsız ayrı sorguyla yalnızca düzenleme modunda çekilir
+  const hasExplicitLookups = Boolean(
+    (personelListesi && personelListesi.length > 0) ||
+      (firmaListesi && firmaListesi.length > 0) ||
+      (birimListesi && birimListesi.length > 0),
+  );
+  const separateLookups = useDocumentMasterLookups(
+    isEditingMode && !hasExplicitLookups,
+    dosyaId,
+  );
   const resolvedKey = selectedDocId
     ? resolveTemplateKey(selectedDocId)
     : undefined;
@@ -121,45 +142,75 @@ export function DocumentPreviewCanvas({
     );
   }
 
-  const mergedData = {
-    ...formData,
-    personelListesi: (formData as any).personelListesi || personelListesi,
-    firmaListesi: (formData as any).firmaListesi || firmaListesi,
-    birimListesi: (formData as any).birimListesi || birimListesi,
-    tarih: formatDateString(formData.tarih) ||
-      formatDateString(formData.onayaSunulanTarih) ||
+  // Issue #108: Şablona giden veri (Mustache/template data) temiz record + master -> view çözümlemesinden gelir;
+  // master listeleri (personelListesi/firmaListesi/birimListesi) ve _live/_has runtime bayrakları data içine karıştırılmaz.
+  const baseTemplateData: Record<string, any> = documentLayers
+    ? {
+        ...resolveDocument(documentLayers.record, documentLayers.master),
+        ...documentLayers.view,
+      }
+    : { ...formData };
+
+  const effectivePersonelListesi = isEditingMode
+    ? personelListesi && personelListesi.length > 0
+      ? personelListesi
+      : separateLookups.personelListesi
+    : [];
+  const effectiveFirmaListesi = isEditingMode
+    ? firmaListesi && firmaListesi.length > 0
+      ? firmaListesi
+      : separateLookups.firmaListesi
+    : [];
+  const effectiveBirimListesi = isEditingMode
+    ? birimListesi && birimListesi.length > 0
+      ? birimListesi
+      : separateLookups.birimListesi
+    : [];
+
+  const rawSolLogo =
+    documentLayers?.master.kurum?.solLogo ?? formData.solLogo ?? null;
+  const rawSagLogo =
+    documentLayers?.master.kurum?.sagLogo ?? formData.sagLogo ?? null;
+
+  const rawMergedData = {
+    ...baseTemplateData,
+    tarih: formatDateString(baseTemplateData.tarih) ||
+      formatDateString(baseTemplateData.onayaSunulanTarih) ||
       toTrDate(new Date()),
-    onayaSunulanTarih: formatDateString(formData.onayaSunulanTarih) ||
-      formatDateString(formData.tarih) ||
+    onayaSunulanTarih: formatDateString(baseTemplateData.onayaSunulanTarih) ||
+      formatDateString(baseTemplateData.tarih) ||
       toTrDate(new Date()),
-    onayTarihi: formatDateString(formData.onayTarihi) ||
-      formatDateString(formData.olurTarihi) ||
-      formatDateString(formData.dosyaTarihi) ||
+    onayTarihi: formatDateString(baseTemplateData.onayTarihi) ||
+      formatDateString(baseTemplateData.olurTarihi) ||
+      formatDateString(baseTemplateData.dosyaTarihi) ||
       "",
-    dosyaTarihi: formatDateString((formData as any).dosyaTarihi) || "",
-    teslimTarihi: formatDateString((formData as any).teslimTarihi) || "",
+    dosyaTarihi: formatDateString(baseTemplateData.dosyaTarihi) || "",
+    teslimTarihi: formatDateString(baseTemplateData.teslimTarihi) || "",
     solLogo: localShowLogoLeft
-      ? (formData.solLogo && String(formData.solLogo).trim() !== ""
-        ? formData.solLogo
-        : null) ||
+      ? (rawSolLogo && String(rawSolLogo).trim() !== "" ? rawSolLogo : null) ||
         useSettingsStore.getState().logoLeft ||
         useSettingsStore.getState().institutionLogo ||
         null
       : null,
     sagLogo: localShowLogoRight
-      ? (formData.sagLogo && String(formData.sagLogo).trim() !== ""
-        ? formData.sagLogo
-        : null) ||
+      ? (rawSagLogo && String(rawSagLogo).trim() !== "" ? rawSagLogo : null) ||
         useSettingsStore.getState().logoRight ||
         null
       : null,
-    olurYazisi: formData.olurYazisi !== false,
+    olurYazisi: baseTemplateData.olurYazisi !== false,
     kurumIci:
-      (formData as any).kurumIci !== undefined
-        ? (formData as any).kurumIci !== false
+      baseTemplateData.kurumIci !== undefined
+        ? baseTemplateData.kurumIci !== false
         : useSettingsStore.getState().defaultKurumIci,
     orientation,
   };
+
+  // Yalnızca seçili şablonun data.mapping kontratındaki + ortak antet alanlarını geçir
+  const templateEntry = TEMPLATE_REGISTRY[effectiveTemplateKey];
+  const mappingKeys = templateEntry?.mapping
+    ? Object.keys(templateEntry.mapping)
+    : undefined;
+  const mergedData = projectTemplateData(rawMergedData, mappingKeys);
 
   return (
     <div
@@ -211,9 +262,9 @@ export function DocumentPreviewCanvas({
             }
             return updated;
           })}
-        personelListesi={personelListesi}
-        firmaListesi={firmaListesi}
-        birimListesi={birimListesi}
+        personelListesi={effectivePersonelListesi}
+        firmaListesi={effectiveFirmaListesi}
+        birimListesi={effectiveBirimListesi}
         firstPageLimit={formData.firstPageLimit}
       />
 
