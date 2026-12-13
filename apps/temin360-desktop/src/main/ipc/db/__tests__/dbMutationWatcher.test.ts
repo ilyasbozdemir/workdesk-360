@@ -58,4 +58,28 @@ describe('dbMutationWatcher', () => {
     expect(infoSpy).toHaveBeenCalledTimes(1)
     infoSpy.mockRestore()
   })
+
+  it('DATA_TeminKalemTeklif birim_fiyat sıfırlandığında [DB-ALARM] üretir', () => {
+    db.exec(`
+      CREATE TABLE DATA_TeminKalemTeklif (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        temin_dosya_id INTEGER,
+        birim_fiyat REAL
+      );
+      INSERT INTO DATA_TeminKalemTeklif (id, temin_dosya_id, birim_fiyat) VALUES (10, 1, 2500);
+    `)
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const sql = 'UPDATE DATA_TeminKalemTeklif SET birim_fiyat = ? WHERE id = ?'
+    const params = [0, 10]
+
+    const pre = capturePreMutationSnapshot(db, sql, params)
+    const info = db.prepare(sql).run(...params)
+    logPostMutation(db, 'db:run', sql, params, Number(info.changes), pre)
+
+    const logs = getRecentDbMutations()
+    expect(logs).toHaveLength(1)
+    expect(logs[0].alarm).toContain('DATA_TeminKalemTeklif FIYAT SIFIRLANDI/AZALDI!')
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    warnSpy.mockRestore()
+  })
 })

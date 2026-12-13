@@ -69,6 +69,10 @@ export interface PreMutationSnapshot {
   personelBefore?: { id: number; ad_soyad?: string | null; unvan?: string | null }
   komisyonCountBefore?: number
   teklifCountBefore?: number
+  teklifPositiveCountBefore?: number
+  teklifSumBefore?: number
+  firmaTotalBefore?: { id: number; unvan?: string | null; toplam_teklif_tutari?: number | null }
+  dosyaYmBefore?: { id: number; yaklasik_maliyet?: number | null }
 }
 
 /**
@@ -115,14 +119,39 @@ export function capturePreMutationSnapshot(
       }
     }
 
-    // 3) DATA_TeminKalemTeklif DELETE öncesi satır sayısı
-    if (tableName === 'DATA_TeminKalemTeklif' && action === 'delete') {
-      const dosyaId = params[0]
-      if (typeof dosyaId === 'number' || (typeof dosyaId === 'string' && /^\d+$/.test(dosyaId))) {
+    // 3) DATA_TeminKalemTeklif DELETE / UPDATE / INSERT OR REPLACE öncesi teklif toplamı ve adedi
+    if (tableName === 'DATA_TeminKalemTeklif') {
+      const row = db
+        .prepare(
+          'SELECT COUNT(*) as c, SUM(CASE WHEN COALESCE(birim_fiyat, 0) > 0 THEN 1 ELSE 0 END) as pos, COALESCE(SUM(COALESCE(birim_fiyat, 0)), 0) as total FROM DATA_TeminKalemTeklif'
+        )
+        .get() as { c?: number; pos?: number; total?: number } | undefined
+      snap.teklifCountBefore = Number(row?.c ?? 0)
+      snap.teklifPositiveCountBefore = Number(row?.pos ?? 0)
+      snap.teklifSumBefore = Number(row?.total ?? 0)
+    }
+
+    // 4) DATA_TeminFirma UPDATE öncesi teklif toplamı takibi
+    if (tableName === 'DATA_TeminFirma' && (action === 'update' || action === 'delete')) {
+      const idParam = params.length > 0 ? params[params.length - 1] : null
+      if (typeof idParam === 'number' || (typeof idParam === 'string' && /^\d+$/.test(idParam))) {
         const row = db
-          .prepare('SELECT COUNT(*) as c FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ?')
-          .get(Number(dosyaId)) as { c?: number } | undefined
-        snap.teklifCountBefore = Number(row?.c ?? 0)
+          .prepare('SELECT id, unvan, toplam_teklif_tutari FROM DATA_TeminFirma WHERE id = ?')
+          .get(Number(idParam)) as
+          | { id: number; unvan?: string | null; toplam_teklif_tutari?: number | null }
+          | undefined
+        if (row) snap.firmaTotalBefore = row
+      }
+    }
+
+    // 5) DATA_TeminDosyasi UPDATE öncesi yaklaşık maliyet takibi
+    if (tableName === 'DATA_TeminDosyasi' && action === 'update') {
+      const idParam = params.length > 0 ? params[params.length - 1] : null
+      if (typeof idParam === 'number' || (typeof idParam === 'string' && /^\d+$/.test(idParam))) {
+        const row = db
+          .prepare('SELECT id, yaklasik_maliyet FROM DATA_TeminDosyasi WHERE id = ?')
+          .get(Number(idParam)) as { id: number; yaklasik_maliyet?: number | null } | undefined
+        if (row) snap.dosyaYmBefore = row
       }
     }
   } catch {
@@ -178,12 +207,56 @@ export function logPostMutation(
       alarm = `DATA_TeminKomisyon SILINDI: changes=${changes}, oncekiSayi=${pre.komisyonCountBefore ?? '?'}`
     }
 
+    if (pre.tableName === 'DATA_TeminKalemTeklif' && changes > 0) {
+      if (pre.action === 'delete') {
+        alarm = `DATA_TeminKalemTeklif SILINDI: changes=${changes}, oncekiSayi=${pre.teklifCountBefore ?? '?'}, oncekiPozitif=${pre.teklifPositiveCountBefore ?? '?'}`
+      } else if (db && typeof db.prepare === 'function' && (pre.teklifPositiveCountBefore ?? 0) > 0) {
+        const afterRow = db
+          .prepare(
+            'SELECT SUM(CASE WHEN COALESCE(birim_fiyat, 0) > 0 THEN 1 ELSE 0 END) as pos, COALESCE(SUM(COALESCE(birim_fiyat, 0)), 0) as total FROM DATA_TeminKalemTeklif'
+          )
+          .get() as { pos?: number; total?: number } | undefined
+        const nextPos = Number(afterRow?.pos ?? 0)
+        if (nextPos < (pre.teklifPositiveCountBefore ?? 0)) {
+          alarm = `DATA_TeminKalemTeklif FIYAT SIFIRLANDI/AZALDI! pozitifTeklif: ${pre.teklifPositiveCountBefore} -> ${nextPos}, toplamBirimFiyat: ${pre.teklifSumBefore} -> ${Number(afterRow?.total ?? 0)}`
+        }
+      }
+    }
+
     if (
-      pre.tableName === 'DATA_TeminKalemTeklif' &&
-      pre.action === 'delete' &&
-      changes > 0
+      pre.tableName === 'DATA_TeminFirma' &&
+      pre.firmaTotalBefore &&
+      Number(pre.firmaTotalBefore.toplam_teklif_tutari ?? 0) > 0 &&
+      db &&
+      typeof db.prepare === 'function'
     ) {
-      alarm = `DATA_TeminKalemTeklif SILINDI: changes=${changes}, oncekiSayi=${pre.teklifCountBefore ?? '?'}`
+      if (pre.action === 'delete') {
+        alarm = `DATA_TeminFirma SILINDI: id=${pre.firmaTotalBefore.id}, unvan="${pre.firmaTotalBefore.unvan || ''}", oncekiTeklif=${pre.firmaTotalBefore.toplam_teklif_tutari}`
+      } else if (pre.action === 'update') {
+        const afterRow = db
+          .prepare('SELECT toplam_teklif_tutari FROM DATA_TeminFirma WHERE id = ?')
+          .get(pre.firmaTotalBefore.id) as { toplam_teklif_tutari?: number | null } | undefined
+        const nextTotal = Number(afterRow?.toplam_teklif_tutari ?? 0)
+        if (nextTotal === 0) {
+          alarm = `DATA_TeminFirma.toplam_teklif_tutari SIFIRLANDI! id=${pre.firmaTotalBefore.id}, unvan="${pre.firmaTotalBefore.unvan || ''}", onceki=${pre.firmaTotalBefore.toplam_teklif_tutari} -> 0`
+        }
+      }
+    }
+
+    if (
+      pre.tableName === 'DATA_TeminDosyasi' &&
+      pre.dosyaYmBefore &&
+      Number(pre.dosyaYmBefore.yaklasik_maliyet ?? 0) > 0 &&
+      db &&
+      typeof db.prepare === 'function'
+    ) {
+      const afterRow = db
+        .prepare('SELECT yaklasik_maliyet FROM DATA_TeminDosyasi WHERE id = ?')
+        .get(pre.dosyaYmBefore.id) as { yaklasik_maliyet?: number | null } | undefined
+      const nextYm = Number(afterRow?.yaklasik_maliyet ?? 0)
+      if (nextYm === 0) {
+        alarm = `DATA_TeminDosyasi.yaklasik_maliyet SIFIRLANDI! dosyaId=${pre.dosyaYmBefore.id}, onceki=${pre.dosyaYmBefore.yaklasik_maliyet} -> 0`
+      }
     }
   } catch {
     // ignore observer errors
