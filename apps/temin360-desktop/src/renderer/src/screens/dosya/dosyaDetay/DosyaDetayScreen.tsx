@@ -5,11 +5,11 @@ import { useTabStore } from "../../../store/tabStore";
 import { useWorkspaceStore } from "../../../store/workspaceStore";
 import { useGlobalDocumentPreviewStore } from "../../../store/globalDocumentPreviewStore";
 import { APP_ROUTES } from "../../../constants/routeConstants";
+import { DosyaMerkeziView } from "./DosyaMerkeziView";
 import {
   type Aksiyon,
   type Doc,
   type DocStatus,
-  DosyaMerkeziView,
   type DosyaViewModel,
   type Firm,
   INITIAL_DOCS,
@@ -17,16 +17,24 @@ import {
   type Kalem,
   type QuickTool,
   STAGES,
-} from "./DosyaMerkeziView";
+} from "./merkez/types";
 import { InlineBelgeOnizleme } from "./InlineBelgeOnizleme";
+import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
 
 const UNIFIED_AKSIYONLAR: Aksiyon[] = [
-  { id: "mali", label: "Mali Masaya Aktar", icon: "wallet", v: "success" },
+  { id: "evrak-akisi", label: "Evrak Akışı", icon: "layers" },
   { id: "duzenle", label: "Dosya Bilgileri", icon: "file" },
   { id: "yazdir", label: "Çıktı Merkezi", icon: "printer" },
 ];
 
 const QUICK_TOOLS: QuickTool[] = [
+  {
+    id: "evrak-akisi",
+    title: "Evrak Akışı & İnceleme",
+    subtitle: "Tüm belgeleri tek akışta incele",
+    to: APP_ROUTES.DOSYA_EVRAK_AKISI,
+    tone: "blue",
+  },
   {
     id: "fatura-irsaliye",
     title: "Fatura & İrsaliye",
@@ -61,6 +69,13 @@ const QUICK_TOOLS: QuickTool[] = [
     subtitle: "Toplu çıktı ve yazdırma",
     to: "/dosya/cikti-merkezi",
     tone: "blue",
+  },
+  {
+    id: "mali-islemler",
+    title: "Mali İşlemler & Ödeme",
+    subtitle: "Ödeme emri, MİF ve mali takip",
+    to: APP_ROUTES.BKMYBS_MALI_YONETIM,
+    tone: "emerald",
   },
   {
     id: "notlar",
@@ -164,22 +179,43 @@ export default function DosyaDetayScreen(
       kdv: Number((k as unknown as { kdv_orani?: number }).kdv_orani ?? 20),
     }));
 
-    const mappedFirmalar: Firm[] = (firmalar || []).map((f) => ({
-      n: f.unvan || "Firma",
-      v: (f as unknown as { vergi_no?: string }).vergi_no || "—",
-      t: Number(f.teklif_tutari || 0),
-    }));
+    const mappedFirmalar: Firm[] = (firmalar || []).map((f) => {
+      const raw = f as unknown as {
+        vergi_no?: string;
+        teklif_toplami?: number;
+        toplam_teklif_tutari?: number;
+        calculated_teklif?: number;
+        teklif_tutari?: number;
+      };
+      const teklif = Number(
+        raw.teklif_toplami ||
+          raw.toplam_teklif_tutari ||
+          raw.calculated_teklif ||
+          raw.teklif_tutari ||
+          0,
+      );
+      return {
+        n: f.unvan || "Firma",
+        v: raw.vergi_no || "—",
+        t: teklif,
+      };
+    });
 
-    // Kazanan firma indeksi: aktif dosya firma_id eşleşmesi veya en düşük pozitif teklif
+    // Kazanan firma indeksi: kazandi_mi=1, aktif dosya firma_id eşleşmesi veya en düşük pozitif teklif
     let kazananIndex = 0;
     if (mappedFirmalar.length > 0) {
+      const winnerByFlag = (firmalar || []).findIndex(
+        (f) => Number((f as unknown as { kazandi_mi?: number }).kazandi_mi) === 1,
+      );
       const winnerById = (firmalar || []).findIndex(
         (f) =>
           activeDosya.firma_id &&
           (Number(f.firma_id) === Number(activeDosya.firma_id) ||
             Number(f.id) === Number(activeDosya.firma_id)),
       );
-      if (winnerById >= 0) {
+      if (winnerByFlag >= 0) {
+        kazananIndex = winnerByFlag;
+      } else if (winnerById >= 0) {
         kazananIndex = winnerById;
       } else {
         let bestIdx = 0;
@@ -250,7 +286,18 @@ export default function DosyaDetayScreen(
           ),
         },
       ],
-      aksiyonlar: UNIFIED_AKSIYONLAR,
+      aksiyonlar:
+        Number(activeDosya.durum_asama_id || 1) >= 4 || status === "tamamlandi"
+          ? [
+            {
+              id: "mali",
+              label: "Mali İşlemler & Ödeme",
+              icon: "wallet",
+              v: "success",
+            },
+            ...UNIFIED_AKSIYONLAR,
+          ]
+          : UNIFIED_AKSIYONLAR,
     };
   }, [
     activeDosya,
@@ -357,6 +404,11 @@ export default function DosyaDetayScreen(
       handleEditDosya();
       return;
     }
+    if (id === "evrak-akisi") {
+      useWorkspaceStore.getState().setActiveDosyaId(activeDosya.id);
+      navigateToRoute(APP_ROUTES.DOSYA_EVRAK_AKISI);
+      return;
+    }
     if (id === "evrak") {
       navigateToRoute(
         `${APP_ROUTES.DOSYA_BELGE_YONETIMI}?dosyaId=${activeDosya.id}`,
@@ -366,6 +418,10 @@ export default function DosyaDetayScreen(
     if (id === "denetim") {
       useWorkspaceStore.getState().setActiveDosyaId(activeDosya.id);
       navigateToRoute(APP_ROUTES.DENETIM_MASASI);
+      return;
+    }
+    if (id === "imzali-yukle") {
+      navigateToRoute(APP_ROUTES.IMZALI_BELGELER);
       return;
     }
     if (id === "yazdir" || id === "dagit") {
@@ -389,6 +445,16 @@ export default function DosyaDetayScreen(
         onOpenStage={handleOpenStage}
         quickTools={QUICK_TOOLS}
         onQuickTool={(tool) => navigateToRoute(tool.to)}
+        notlarSlot={
+          activeDosyaId
+            ? (
+              <DosyaNotlariWidget
+                dosyaId={activeDosyaId}
+                dosyaNo={activeDosya?.temin_no}
+              />
+            )
+            : null
+        }
         renderBelgeOnizleme={(doc) => {
           const templateId = resolveDocTemplateCode(doc);
           return (

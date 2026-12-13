@@ -52,7 +52,7 @@ export function BirimFiyatTeklifMektubu({
           letterSpacing: "0.5px",
         }}
       >
-        BİRİM FİYAT TEKLİF MEKTUBU
+        BİRİM FİYAT TEKLİF CETVELİ
       </div>
 
       <div
@@ -724,7 +724,7 @@ export function BirimFiyatTeklifMektubu({
               letterSpacing: "0.5px",
             }}
           >
-            BİRİM FİYAT TEKLİF MEKTUBU (DEVAMI)
+            BİRİM FİYAT TEKLİF CETVELİ (DEVAMI)
           </div>
           {renderTable(page2Items, firstPageLimit, true)}
           <div style={{ marginTop: "24px" }}>

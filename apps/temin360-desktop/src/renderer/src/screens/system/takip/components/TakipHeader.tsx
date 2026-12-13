@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BarChart3,
   ChevronDown,
@@ -78,21 +79,52 @@ export function TakipHeader({
 }: TakipHeaderProps): React.JSX.Element {
   const { navigate } = useTeminSelector();
   const [importMenuOpen, setImportMenuOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({
+    top: 0,
+    right: 0,
+  });
   const importMenuRef = useRef<HTMLDivElement>(null);
+  const importPortalRef = useRef<HTMLDivElement>(null);
 
-  // Dışarı tıklandığında içe aktar menüsünü kapat
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent): void => {
-      if (
-        importMenuRef.current &&
-        !importMenuRef.current.contains(e.target as Node)
-      ) {
-        setImportMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+  const updateMenuPosition = useCallback(() => {
+    const rect = importMenuRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setMenuPos({
+      top: rect.bottom + 6,
+      right: Math.max(8, window.innerWidth - rect.right),
+    });
   }, []);
+
+  // Menü açıkken dışarı tıklama, Escape ve pencere yeniden boyutlandırma/kaydırma takibi
+  useEffect(() => {
+    if (!importMenuOpen) return;
+    updateMenuPosition();
+
+    const handleClickOutside = (e: MouseEvent): void => {
+      const target = e.target as Node;
+      if (
+        importMenuRef.current?.contains(target) ||
+        importPortalRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setImportMenuOpen(false);
+    };
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") setImportMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [importMenuOpen, updateMenuPosition]);
 
   const handleSelectView = (id: TakipViewMode): void => {
     if (id === "detay") {
@@ -218,51 +250,58 @@ export function TakipHeader({
               />
             </button>
 
-            {importMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setImportMenuOpen(false);
-                    navigate({ to: APP_ROUTES.HIZLI_DOSYA_EKLE as any });
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+            {importMenuOpen &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <div
+                  ref={importPortalRef}
+                  style={{ top: menuPos.top, right: menuPos.right }}
+                  className="fixed w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-1 z-[9999] animate-in fade-in zoom-in-95 duration-150"
                 >
-                  <FileSpreadsheet
-                    size={14}
-                    className="text-blue-600 dark:text-blue-400 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <span className="font-bold block">Toplu Hızlı Ekle</span>
-                    <span className="text-[10px] text-slate-400 block truncate">
-                      Excel benzeri tablo ile toplu ekleme
-                    </span>
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportMenuOpen(false);
+                      navigate({ to: APP_ROUTES.HIZLI_DOSYA_EKLE as any });
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                  >
+                    <FileSpreadsheet
+                      size={14}
+                      className="text-blue-600 dark:text-blue-400 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-bold block">Toplu Hızlı Ekle</span>
+                      <span className="text-[10px] text-slate-400 block truncate">
+                        Excel benzeri tablo ile toplu ekleme
+                      </span>
+                    </div>
+                  </button>
 
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setImportMenuOpen(false);
-                    navigate({ to: APP_ROUTES.HARICI_DOSYA_AKTAR as any });
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
-                >
-                  <FileDown
-                    size={14}
-                    className="text-emerald-600 dark:text-emerald-400 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <span className="font-bold block">JSON İçe Aktar</span>
-                    <span className="text-[10px] text-slate-400 block truncate">
-                      Doğrudan temin JSON aktarımı
-                    </span>
-                  </div>
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportMenuOpen(false);
+                      navigate({ to: APP_ROUTES.HARICI_DOSYA_AKTAR as any });
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                  >
+                    <FileDown
+                      size={14}
+                      className="text-emerald-600 dark:text-emerald-400 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-bold block">JSON İçe Aktar</span>
+                      <span className="text-[10px] text-slate-400 block truncate">
+                        Doğrudan temin JSON aktarımı
+                      </span>
+                    </div>
+                  </button>
+                </div>,
+                document.body,
+              )}
           </div>
 
           {/* DÜZENLE BUTONU (Sadece aktif dosya ve detay görünümünde) */}

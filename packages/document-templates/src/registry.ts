@@ -422,7 +422,7 @@ export const templateRegistry = {
   fiyat_arastirma_mektubu: {
     id: "fiyat-arastirma-mektubu",
     name: "FiyatArastirmaMektubu",
-    title: "Birim Fiyat Teklif Mektubu ve Fiyat İsteme Formu",
+    title: "Fiyat Araştırma Mektubu",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
@@ -440,16 +440,16 @@ export const templateRegistry = {
       supportsLogos: true,
     },
     kikKodu: "KİK027.0/M",
-    kikAdi: "Birim Fiyat Teklif Mektubu ve Fiyat İsteme Formu",
+    kikAdi: "Fiyat Araştırma ve Birim Fiyat Teklif Cetveli",
   },
   birim_fiyat_teklif_mektubu: {
     id: "birim-fiyat-teklif-mektubu",
     name: "BirimFiyatTeklifMektubu",
-    title: "Birim Fiyat Teklif Mektubu",
+    title: "Birim Fiyat Teklif Cetveli",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
-      "Firmaların birim fiyatlarını doldurarak imzaladığı teklif mektubu",
+      "Firmaların birim fiyatlarını doldurarak imzaladığı teklif cetveli",
     component: BirimFiyatTeklifMektubu,
     orientation: "portrait",
     group: "piyasa_arastirma",
@@ -469,7 +469,7 @@ export const templateRegistry = {
       },
     },
     kikKodu: "KİK015.1/M",
-    kikAdi: "Birim Fiyat Teklif Mektubu",
+    kikAdi: "Birim Fiyat Teklif Cetveli",
   },
   arastirma_mektubu: {
     id: "arastirma-mektubu",

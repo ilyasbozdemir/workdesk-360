@@ -493,7 +493,7 @@
     {
       "templateKey": "fiyat-arastirma-mektubu",
       "registryKey": "fiyat_arastirma_mektubu",
-      "ad": "Birim Fiyat Teklif Mektubu ve Fiyat İsteme Formu",
+      "ad": "Birim Fiyat Teklif Mektubu",
       "category": "Teklifler & Piyasa",
       "mappingFile": "packages/document-templates/src/templates/fiyat-arastirma-mektubu/data.mapping.ts",
       "mappingExportName": "dataMapping",

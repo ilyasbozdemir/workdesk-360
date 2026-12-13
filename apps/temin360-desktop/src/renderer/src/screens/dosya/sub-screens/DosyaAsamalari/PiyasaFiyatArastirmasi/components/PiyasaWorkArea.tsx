@@ -139,8 +139,8 @@ export function PiyasaWorkArea({
     },
     {
       key: 'birim-fiyat-teklif-mektubu',
-      title: '6. Birim Fiyat Teklif Mektubu',
-      subtitle: 'Teklif cetveli & mektup çıktısı',
+      title: '6. Birim Fiyat Teklif Cetveli',
+      subtitle: 'Birim fiyat teklif cetveli çıktısı',
       icon: FileText,
       tone: 'bg-cyan-50/70 hover:bg-cyan-100/80 border-cyan-200/80 text-cyan-800 dark:bg-cyan-950/30 dark:hover:bg-cyan-900/40 dark:border-cyan-800/60 dark:text-cyan-200',
       iconTone: 'text-cyan-600 dark:text-cyan-400'

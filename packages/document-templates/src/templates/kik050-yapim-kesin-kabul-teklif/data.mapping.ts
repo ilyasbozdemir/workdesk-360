@@ -13,9 +13,8 @@ export const dataMapping: ProcessMapping = {
     aciklama: "Sözleşme Tarihi",
   },
   sozlesmeBedeli: {
-    tablo: "DATA_TeminDosyasi",
-    sutun: "sozlesme_bedeli",
-    aciklama: "Sözleşme Bedeli",
+    varsayilan: "",
+    aciklama: "Sözleşme Bedeli (kazanan tekliften hesaplanır)",
   },
 };
 

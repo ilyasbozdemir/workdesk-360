@@ -9,13 +9,12 @@ export const dataMapping: ProcessMapping = {
   },
   sozlesmeTarihi: {
     tablo: "DATA_TeminDosyasi",
-    sutun: "sozlesme_tarihi",
-    aciklama: "Sözleşme Tarihi",
+    sutun: "temin_tarihi",
+    aciklama: "Sözleşme / Temin Tarihi",
   },
   sozlesmeBedeli: {
-    tablo: "DATA_TeminDosyasi",
-    sutun: "sozlesme_bedeli",
-    aciklama: "Sözleşme Bedeli",
+    varsayilan: "",
+    aciklama: "Sözleşme Bedeli (kazanan tekliften hesaplanır)",
   },
   sozlesmeyeGoreBitisTarihi: {
     tablo: "DATA_TeminDosyasi",

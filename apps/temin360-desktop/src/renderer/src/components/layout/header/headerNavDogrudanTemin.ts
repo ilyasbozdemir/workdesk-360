@@ -71,22 +71,12 @@ export function getDogrudanTeminMenus(
             items: [
               {
                 label: '📋 Dosya Detayları & Durum Paneli',
-                onClick: (): Promise<void> => navigate({ to: APP_ROUTES.TAKIP })
+                onClick: (): Promise<void> => navigate({ to: APP_ROUTES.DOSYA_DETAY })
               },
               {
                 label: '📂 Evrak Akışı & Belge İnceleme',
-                onClick: async (): Promise<void> => {
-                  window.dispatchEvent(
-                    new CustomEvent('takip:view-mode-changed', {
-                      detail: {
-                        mode: 'detay',
-                        dosyaId: activeDosyaId,
-                        tab: 'evraklar'
-                      }
-                    })
-                  )
-                  await navigate({ to: APP_ROUTES.TAKIP })
-                }
+                onClick: (): Promise<void> =>
+                  navigate({ to: APP_ROUTES.DOSYA_EVRAK_AKISI })
               },
               {
                 label: '📋 Bu Dosyaya Bağlı İhtiyaç Raporları',
