@@ -1,5 +1,5 @@
 import React from 'react'
-import { formatMoney } from '../types'
+import { formatMoney } from '@renderer/utils/formatters'
 
 interface InspectorFirmalarTabProps {
   firmalar: any[]

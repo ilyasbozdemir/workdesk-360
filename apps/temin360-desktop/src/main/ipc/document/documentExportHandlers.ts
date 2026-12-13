@@ -66,6 +66,40 @@ export async function exportUdfHandler(
   }
 }
 
+export interface PrinterCapabilitiesInfo {
+  supportsColor: boolean | null
+  supportsDuplex: boolean | null
+  supportedPaperSizes: string[]
+  isVirtual: boolean
+}
+
+function parsePrinterCapabilities(printer: any): PrinterCapabilitiesInfo {
+  const opts = (printer?.options || {}) as Record<string, string>
+  const nameLower = `${printer?.name || ''} ${printer?.displayName || ''}`.toLowerCase()
+  const isVirtual =
+    nameLower.includes('pdf') || nameLower.includes('xps') || nameLower.includes('onenote')
+
+  const colorRaw = String(opts['ColorModel'] || opts['print-color-mode'] || '').toLowerCase()
+  const supportsColor = colorRaw
+    ? !colorRaw.includes('mono') && !colorRaw.includes('gray')
+    : null
+
+  const duplexRaw = String(opts['Duplex'] || opts['sides'] || '').toLowerCase()
+  const supportsDuplex = duplexRaw ? duplexRaw !== 'none' && duplexRaw !== 'one-sided' : null
+
+  const mediaRaw = String(opts['PageSize'] || opts['media'] || '')
+  const supportedPaperSizes = ['A4', 'A3', 'Letter'].filter((sz) =>
+    mediaRaw.toUpperCase().includes(sz.toUpperCase())
+  )
+
+  return {
+    supportsColor,
+    supportsDuplex,
+    supportedPaperSizes,
+    isVirtual
+  }
+}
+
 export async function getPrintersHandler(
   event?: any
 ): Promise<{
@@ -77,6 +111,7 @@ export async function getPrintersHandler(
     status: number
     isDefault: boolean
     options?: Record<string, string>
+    capabilities: PrinterCapabilitiesInfo
   }>
   error?: string
 }> {
@@ -90,7 +125,13 @@ export async function getPrintersHandler(
         printers = await allWindows[0].webContents.getPrintersAsync()
       }
     }
-    return { success: true, printers }
+    return {
+      success: true,
+      printers: printers.map((p) => ({
+        ...p,
+        capabilities: parsePrinterCapabilities(p)
+      }))
+    }
   } catch (err: any) {
     return { success: false, printers: [], error: err.message }
   }
@@ -99,7 +140,11 @@ export async function getPrintersHandler(
 export async function printHtmlHandler(
   payload: any,
   legacyOptions?: any
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+  success: boolean
+  submissionStatus?: 'spooler_submitted' | 'failed'
+  error?: string
+}> {
   try {
     const htmlContent =
       typeof payload === 'string' ? payload : payload?.html || payload?.htmlContent || ''
@@ -109,12 +154,14 @@ export async function printHtmlHandler(
       (typeof payload === 'object' ? payload : {})
 
     const printOptions: Record<string, any> = {
-      printBackground: true
+      printBackground:
+        rawOptions.printBackground !== undefined ? Boolean(rawOptions.printBackground) : true
     }
 
     if (rawOptions.silent !== undefined) printOptions.silent = Boolean(rawOptions.silent)
-    if (rawOptions.deviceName) printOptions.deviceName = String(rawOptions.deviceName)
-    if (rawOptions.copies) printOptions.copies = Number(rawOptions.copies)
+    const targetDevice = rawOptions.deviceName || rawOptions.printerName
+    if (targetDevice) printOptions.deviceName = String(targetDevice)
+    if (rawOptions.copies) printOptions.copies = Math.max(1, Number(rawOptions.copies))
     if (rawOptions.color !== undefined) printOptions.color = Boolean(rawOptions.color)
     if (rawOptions.landscape !== undefined) {
       printOptions.landscape = Boolean(rawOptions.landscape)
@@ -127,6 +174,20 @@ export async function printHtmlHandler(
     if (rawOptions.pageSize) printOptions.pageSize = rawOptions.pageSize
     if (rawOptions.pageRanges) printOptions.pageRanges = rawOptions.pageRanges
     if (rawOptions.collate !== undefined) printOptions.collate = Boolean(rawOptions.collate)
+    if (
+      rawOptions.duplexMode === 'simplex' ||
+      rawOptions.duplexMode === 'longEdge' ||
+      rawOptions.duplexMode === 'shortEdge'
+    ) {
+      printOptions.duplexMode = rawOptions.duplexMode
+    }
+    if (
+      typeof rawOptions.scaleFactor === 'number' &&
+      rawOptions.scaleFactor >= 10 &&
+      rawOptions.scaleFactor <= 200
+    ) {
+      printOptions.scaleFactor = rawOptions.scaleFactor
+    }
 
     const win = new BrowserWindow({
       show: false,
@@ -137,28 +198,30 @@ export async function printHtmlHandler(
     })
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`)
 
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    // DOM ve fontların yerleşmesini bekle
+    await win.webContents
+      .executeJavaScript('document.fonts ? document.fonts.ready : Promise.resolve()')
+      .catch(() => {})
+    await new Promise((resolve) => setTimeout(resolve, 150))
 
     return await new Promise((resolve) => {
-      win.webContents.print(
-        printOptions,
-        (success, failureReason) => {
-          if (!win.isDestroyed()) {
-            win.destroy()
-          }
-          if (success) {
-            resolve({ success: true })
-          } else {
-            resolve({
-              success: false,
-              error: failureReason || 'Yazdırma işlemi iptal edildi veya başarısız oldu'
-            })
-          }
+      win.webContents.print(printOptions, (success, failureReason) => {
+        if (!win.isDestroyed()) {
+          win.destroy()
         }
-      )
+        if (success) {
+          resolve({ success: true, submissionStatus: 'spooler_submitted' })
+        } else {
+          resolve({
+            success: false,
+            submissionStatus: 'failed',
+            error: failureReason || 'Yazdırma işlemi iptal edildi veya başarısız oldu'
+          })
+        }
+      })
     })
   } catch (err: any) {
-    return { success: false, error: err.message }
+    return { success: false, submissionStatus: 'failed', error: err.message }
   }
 }
 
@@ -190,7 +253,7 @@ export async function openPdfExternalHandler(
 
 export async function exportPdfHandler(
   payload: any,
-  _legacyOptions?: any,
+  legacyOptions?: any,
   legacyFileName?: string
 ): Promise<{ success: boolean; filePath?: string; error?: string }> {
   try {
@@ -208,7 +271,16 @@ export async function exportPdfHandler(
     })
     if (canceled || !filePath) return { success: false, error: 'İptal edildi' }
 
-    const pdfBuffer = await renderPdfBuffer(html)
+    const rawOpts = (typeof payload === 'object' && (payload?.options || payload)) || legacyOptions || {}
+    const pdfBuffer = await renderPdfBuffer(html, {
+      pageSize: rawOpts.pageSize === 'A3' ? 'A3' : 'A4',
+      landscape:
+        rawOpts.landscape !== undefined
+          ? Boolean(rawOpts.landscape)
+          : rawOpts.orientation === 'landscape',
+      printBackground:
+        rawOpts.printBackground !== undefined ? Boolean(rawOpts.printBackground) : true
+    })
     fs.writeFileSync(filePath, pdfBuffer)
     return { success: true, filePath }
   } catch (err: any) {

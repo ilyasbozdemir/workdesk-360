@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
-import { dialogs } from '../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { Input } from '../../../components/ui/Input'
 import { Badge } from '../../../components/ui/Badge'
 import { formatCurrency } from '@renderer/utils/formatters'

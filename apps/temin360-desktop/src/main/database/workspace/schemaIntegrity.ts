@@ -138,6 +138,7 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
         kayit_sayisi INTEGER DEFAULT 0,
         durum TEXT NOT NULL DEFAULT 'bekliyor',
         ozet_bilgi TEXT,
+        detay_json TEXT,
         eklenen_detay TEXT,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -204,6 +205,8 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     'Temel Tablolar ve İhtiyaç Raporu Kurulumu'
   )
 
+  safeAddColumn(db, 'SYS_KurulumTakip', 'detay_json', 'TEXT DEFAULT NULL')
+  safeAddColumn(db, 'SYS_KurulumTakip', 'eklenen_detay', 'TEXT DEFAULT NULL')
   safeAddColumn(db, 'DATA_IhtiyacRaporu', 'talep_eden_unvan', 'TEXT')
   safeAddColumn(db, 'DATA_IhtiyacRaporu', 'evrak_sayisi', 'TEXT')
   safeAddColumn(db, 'DATA_IhtiyacRaporu', 'belge_snapshot_json', 'TEXT')
@@ -403,7 +406,16 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     { name: 'lock_reason', def: 'TEXT' },
     { name: 'kayit_kaynagi', def: "TEXT DEFAULT 'yeni'" },
     { name: 'aktarim_grubu_id', def: 'TEXT' },
-    { name: 'kaynak_kayit_id', def: 'TEXT' }
+    { name: 'kaynak_kayit_id', def: 'TEXT' },
+    { name: 'piyasa_fiyat_onay_durumu', def: "TEXT DEFAULT 'taslak'" },
+    { name: 'piyasa_fiyat_onay_tarihi', def: 'DATETIME' },
+    { name: 'piyasa_fiyat_onay_kullanici', def: 'TEXT' },
+    { name: 'maliyet_cetveli_tarihi', def: 'DATE' },
+    { name: 'arsiv_lokasyon', def: 'TEXT' },
+    { name: 'klasor_no', def: 'TEXT' },
+    { name: 'raf_no', def: 'TEXT' },
+    { name: 'klasor_checklist', def: 'TEXT' },
+    { name: 'dosya_kapali_mi', def: 'INTEGER DEFAULT 0' }
   ]
   for (const c of teminDosyasiColumns) {
     safeAddColumn(db, 'DATA_TeminDosyasi', c.name, c.def)
@@ -890,6 +902,51 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     `,
       `trg_${tbl}_sync_dosya_id_upd trigger`
     )
+  }
+
+  // 12b. DATA_TeminKalemTeklif tekilleştirme ve tekil indeks
+  // Aynı (temin_dosya_id, temin_kalem_id, temin_firma_id) için mükerrer satırlar
+  // birikmiş olabilir. Önce en güncel (MAX(id)) kayıt korunarak mükerrerler temizlenir,
+  // ardından atomik UPSERT'in dayandığı benzersiz indeks oluşturulur.
+  if (isPhysicalTable(db, 'DATA_TeminKalemTeklif')) {
+    try {
+      db.exec(`
+        UPDATE DATA_TeminKalemTeklif
+        SET temin_dosya_id = dosya_id
+        WHERE (temin_dosya_id IS NULL OR temin_dosya_id = 0)
+          AND dosya_id IS NOT NULL AND dosya_id != 0;
+      `)
+      const duplicateRow = db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM (
+             SELECT 1 FROM DATA_TeminKalemTeklif
+             GROUP BY temin_dosya_id, temin_kalem_id, temin_firma_id
+             HAVING COUNT(*) > 1
+           )`
+        )
+        .get() as { cnt?: number } | undefined
+      const duplicateCount = Number(duplicateRow?.cnt || 0)
+      if (duplicateCount > 0) {
+        db.exec(`
+          DELETE FROM DATA_TeminKalemTeklif
+          WHERE id NOT IN (
+            SELECT MAX(id) FROM DATA_TeminKalemTeklif
+            GROUP BY temin_dosya_id, temin_kalem_id, temin_firma_id
+          );
+        `)
+        console.warn(
+          `[schemaIntegrity] DATA_TeminKalemTeklif: ${duplicateCount} mükerrer teklif grubu en güncel kayıt korunarak temizlendi.`
+        )
+      }
+      db.exec(
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_teminteklif_dosya_kalem_firma_unique
+         ON DATA_TeminKalemTeklif(temin_dosya_id, temin_kalem_id, temin_firma_id);`
+      )
+    } catch (dedupeErr: unknown) {
+      // Eski/bozuk şemada bu adım atlanabilir; asıl yazma akışı UPSERT yedeğiyle çalışmaya devam eder.
+      const msg = dedupeErr instanceof Error ? dedupeErr.message : String(dedupeErr)
+      console.warn('[schemaIntegrity] DATA_TeminKalemTeklif tekil indeks uyarısı:', msg)
+    }
   }
 
   // 13. Kalem, OlcuBirimi, Personel, Ihtiyac, Belge Kolonları

@@ -3,10 +3,10 @@ import { Calculator, Coins, Sparkles, TrendingUp } from 'lucide-react'
 import { AY_ISIMLERI, yiUfeService } from '../../../../services/yiUfeService'
 import {
   calculatePriceDifference,
-  formatTutar,
   getAyarVergiOrani,
   PRICE_DIFF_CONFIG
 } from '../../../../utils/hesaplamalar'
+import { formatTutar } from '@renderer/utils/formatters'
 import { useAyarlarHooks } from '../../../ayarlar/ayarlar.hooks'
 
 export function FiyatFarkiTab(): React.JSX.Element {

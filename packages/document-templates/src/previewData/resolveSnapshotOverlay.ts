@@ -158,7 +158,7 @@ export async function resolveSnapshotOverlay(
     showLogoLeft: activeLogoLeft,
     showLogoRight: activeLogoRight,
     olurYazisi: finalData.olurYazisi !== false,
-    kurumIci: Boolean(finalData.kurumIci),
+    kurumIci: finalData.kurumIci !== false,
     orientation: activeOrientation,
   });
 

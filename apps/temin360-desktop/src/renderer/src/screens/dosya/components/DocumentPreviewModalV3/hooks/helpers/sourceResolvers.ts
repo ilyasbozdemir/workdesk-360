@@ -1,5 +1,11 @@
 import { DocumentEngine } from '@worksuite-360/document-engine'
 import {
+  isMuayeneOrKabulTemplate,
+  normalizePersonelLookupKey,
+  resolveDossierCommissionForTemplate,
+  sanitizeCommissionMemberUnvan
+} from '@temin360/document-templates'
+import {
   DocumentResolver,
   DocumentSource,
   DocumentResolveContext,
@@ -9,6 +15,7 @@ import { TEMPLATE_OPTIONS, TemplateOptionItem } from '../../templateResolver'
 import { ihtiyacRaporuService } from '../../../../../../services/ihtiyacRaporuService'
 import { mapRaporToLuzumMuzekkeresiData } from '../../../../../../services/ihtiyacRaporuAdapter'
 import { kurumService } from '../../../../../../services/kurumService'
+import { useSettingsStore } from '../../../../../../store/settingsStore'
 
 export const IHTIYAC_RAPORU_TEMPLATES: TemplateOptionItem[] = [
   {
@@ -42,10 +49,10 @@ async function queryRows(sql: string, params: unknown[] = []): Promise<any[]> {
   }
 }
 
-async function loadDosyaLists(dosyaId: number) {
+export async function loadDosyaLists(dosyaId: number) {
   const [personel, birim, firma, komisyonRows] = await Promise.all([
     queryRows(
-      "SELECT id, ad_soyad, unvan, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
+      "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
     ),
     queryRows(
       'SELECT id, ad, birim_adi, kisa_ad, sunum_makami, antet_ek_satir, harcama_yetkilisi_id, harcama_yetkilisi_unvan FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
@@ -119,9 +126,21 @@ export const dosyaResolver: DocumentResolver = {
     })
 
     const headerObj = (docRecord.headerData || {}) as Record<string, unknown>
-    const dataObj = {
+    const rawDocData = (docRecord.data || {}) as Record<string, unknown>
+    const hasSavedSnapshot = Boolean(docRecord.isExisting)
+    const defaultKurumIci = useSettingsStore.getState().defaultKurumIci
+
+    const dataObj: Record<string, unknown> = {
       ...headerObj,
-      ...((docRecord.data || {}) as Record<string, unknown>)
+      ...rawDocData,
+      _hasSavedSnapshot: hasSavedSnapshot,
+      _isBaseDefaultAntet: !hasSavedSnapshot,
+      // Kayıtlı snapshot yoksa (veya eski snapshot'ta kurumIci kaydedilmemişse)
+      // data.mapping.ts'deki sabit true yerine Kurum Ayarları'ndaki varsayılan tercihi uygula
+      kurumIci:
+        hasSavedSnapshot && rawDocData.kurumIci !== undefined
+          ? Boolean(rawDocData.kurumIci)
+          : defaultKurumIci
     }
     const currentMakam = String(dataObj.sunulacakMakamAdi || dataObj.sunulacakMakam || '').trim()
     const headerMakam = String(docRecord.headerData?.sunulacakMakam || '').trim()
@@ -138,64 +157,71 @@ export const dosyaResolver: DocumentResolver = {
     const lists = await loadDosyaLists(source.dosyaId)
     const pick = (a: unknown[] | undefined, b: unknown[]) => (a && a.length > 0 ? a : b)
 
-    // Canlı Komisyon Senkronizasyonu:
-    // DATA_TeminKomisyon tablosundaki güncel personelleri canlı veri olarak hazırla
+    // Canlı Komisyon Senkronizasyonu (Tek Merkezî Otorite: resolveDossierCommissionForTemplate)
+    // DATA_TeminKomisyon tablosundaki güncel personelleri Piyasa vs Muayene sızıntısı olmadan çözümler.
     if (Array.isArray(lists.komisyon) && lists.komisyon.length > 0) {
-      const isMuayene =
-        templateId.toLowerCase().includes('muayene') || templateId.toLowerCase().includes('kabul')
-      const targetOfficers = lists.komisyon
-        .filter((k: any) => {
-          const gorev = String(k.gorev || '').toLowerCase()
-          const tur = String(k.komisyon_turu || '').toLowerCase()
-          if (isMuayene) {
-            const isMuayeneTur = tur.includes('muayene') || tur.includes('kabul')
-            const isMuayeneId = Number(k.komisyon_id) === 2
-            if (!isMuayeneTur && !isMuayeneId && lists.komisyon.some((m: any) => String(m.komisyon_turu || '').toLowerCase().includes('muayene') || Number(m.komisyon_id) === 2)) {
-              return false
-            }
-          }
-          
-          const isHarcamaYetkilisiOrGerceklestirme =
-            gorev.includes('harcama yetkili') ||
-            gorev.includes('gerçekleştirme') ||
-            gorev.includes('gerceklestirme') ||
-            gorev.includes('muhasebe')
-          if (isHarcamaYetkilisiOrGerceklestirme) return false
+      const isMuayene = isMuayeneOrKabulTemplate(templateId)
+      const onaylayanAdi = String(
+        dataObj.onaylayanPersonelAdi || dataObj.harcamaYetkilisiAdi || ''
+      ).trim()
 
-          // Onaylayan veya Hazırlayan personel listeye dahil edilmez (Rol İzolasyonu)
-          const adSoyad = String(k.resolved_ad_soyad || k.ad_soyad || '').trim().toLowerCase()
-          const onaylayan = String(dataObj.onaylayanPersonelAdi || dataObj.harcamaYetkilisiAdi || '').trim().toLowerCase()
-          const hazirlayan = String(dataObj.hazirlayanPersonelAdi || '').trim().toLowerCase()
-          if (onaylayan && adSoyad === onaylayan) return false
-          if (hazirlayan && adSoyad === hazirlayan) return false
+      const liveMaliyet = resolveDossierCommissionForTemplate(lists.komisyon, {
+        templateId,
+        targetCategory: 'maliyet',
+        personelList: lists.personel,
+        onaylayanAdi
+      })
+      const liveMuayene = resolveDossierCommissionForTemplate(lists.komisyon, {
+        templateId,
+        targetCategory: 'muayene',
+        personelList: lists.personel,
+        onaylayanAdi
+      })
 
-          return true
-        })
-        .map((k: any) => ({
-          adSoyad: k.resolved_ad_soyad || k.ad_soyad || '',
-          unvan: k.resolved_unvan || k.unvan || '',
-          gorevi: k.gorev || (isMuayene ? 'Üye' : 'Fiyat Araştırma Görevlisi'),
-          imzaTuru: k.imza_turu || 'İmza',
-          asilMi: k.asli_yedek === 'Yedek' ? 0 : 1,
-          birimId: k.birim_id,
-          birim: k.resolved_birim || k.birim,
-          personel_id: k.personel_id,
-          personelId: k.personel_id,
-          id: k.personel_id || k.id
-        }))
+      const targetOfficers = isMuayene ? liveMuayene : liveMaliyet
+      ;(dataObj as any)._hasLiveDossierCommission = true
+      ;(dataObj as any)._liveFiyatKomisyonu = liveMaliyet
+      ;(dataObj as any)._liveMuayeneKomisyonu = liveMuayene
+      ;(dataObj as any)._liveCommissionOfficers = targetOfficers
 
+      if (liveMaliyet.length > 0) {
+        ;(dataObj as any).fiyatKomisyonu = liveMaliyet
+        ;(dataObj as any).fiyatArastirmaGorevlileri = liveMaliyet
+      }
+      if (liveMuayene.length > 0) {
+        ;(dataObj as any).muayeneKomisyonu = liveMuayene
+      }
       if (targetOfficers.length > 0) {
-        ;(dataObj as any)._liveCommissionOfficers = targetOfficers
-        if (isMuayene) {
-          ;(dataObj as any).muayeneKomisyonu = targetOfficers
-          ;(dataObj as any).gorevlendirilenler = targetOfficers
-          ;(dataObj as any).dagitimListesi = targetOfficers
-        } else {
-          ;(dataObj as any).fiyatKomisyonu = targetOfficers
-          ;(dataObj as any).gorevlendirilenler = targetOfficers
-          ;(dataObj as any).dagitimListesi = targetOfficers
+        ;(dataObj as any).komisyon = targetOfficers
+        ;(dataObj as any).komisyonUyeleri = targetOfficers
+        ;(dataObj as any).gorevlendirilenler = targetOfficers
+        ;(dataObj as any).gorevliler = targetOfficers
+        ;(dataObj as any).dagitimListesi = targetOfficers
+      }
+    }
+
+    // Yetkili personel unvanlarını TANIM_Personel üzerinden zenginleştir (boş/stajyer/eksik unvan varsa doldur)
+    if (Array.isArray(lists.personel) && lists.personel.length > 0) {
+      const pByName = new Map<string, any>()
+      for (const p of lists.personel) {
+        const key = normalizePersonelLookupKey(p?.ad_soyad || p?.adSoyad)
+        if (key && !pByName.has(key)) pByName.set(key, p)
+      }
+      const enrichRole = (adiKey: string, unvanKey: string, extraUnvanKey?: string) => {
+        const nameVal = String(dataObj[adiKey] || '').trim()
+        if (!nameVal) return
+        const matched = pByName.get(normalizePersonelLookupKey(nameVal))
+        const curUnvan = String(dataObj[unvanKey] || '').trim()
+        const resolved = sanitizeCommissionMemberUnvan(curUnvan, matched?.unvan)
+        if (resolved && (!curUnvan || (resolved !== curUnvan && curUnvan === 'Harcama Yetkilisi' && matched?.unvan))) {
+          dataObj[unvanKey] = resolved
+          if (extraUnvanKey) dataObj[extraUnvanKey] = resolved
         }
       }
+      enrichRole('onaylayanPersonelAdi', 'onaylayanPersonelUnvan', 'baskanUnvan')
+      enrichRole('baskanAdi', 'baskanUnvan')
+      enrichRole('harcamaYetkilisiAdi', 'harcamaYetkilisiUnvan')
+      enrichRole('hazirlayanPersonelAdi', 'hazirlayanPersonelUnvan')
     }
 
     return {
@@ -242,7 +268,7 @@ export const ihtiyacRaporuResolver: DocumentResolver = {
       ihtiyacRaporuService.getRaporKalemleri(source.raporId),
       kurumService.getKurumInfo(),
       queryRows(
-        "SELECT id, ad_soyad, unvan, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
+        "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
       ),
       queryRows(
         'SELECT id, ad, birim_adi, kisa_ad, sunum_makami, antet_ek_satir, harcama_yetkilisi_id, harcama_yetkilisi_unvan FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
@@ -299,9 +325,18 @@ export const ihtiyacRaporuResolver: DocumentResolver = {
       }
     }
 
+    const defaultKurumIci = useSettingsStore.getState().defaultKurumIci
+    const hasSavedSnapshot = Boolean(savedSnapshotOverlay)
     const docData: Record<string, any> = savedSnapshotOverlay
       ? { ...baseDocData, ...savedSnapshotOverlay }
       : { ...baseDocData }
+
+    docData._hasSavedSnapshot = hasSavedSnapshot
+    docData._isBaseDefaultAntet = !hasSavedSnapshot
+    docData.kurumIci =
+      hasSavedSnapshot && savedSnapshotOverlay?.kurumIci !== undefined
+        ? Boolean(savedSnapshotOverlay.kurumIci)
+        : defaultKurumIci
 
     const fallbackPersonel = rapor.talep_eden_personel
       ? [

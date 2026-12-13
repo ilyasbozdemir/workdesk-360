@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Clock, AlertTriangle } from 'lucide-react'
-import { hesaplaGecikmeCezasi, formatTL } from '../../../utils/ihale'
+import { hesaplaGecikmeCezasi } from '../../../utils/ihale'
+import { formatTL } from '@renderer/utils/formatters'
 
 export function GecikmeCezasiTab(): React.JSX.Element {
   const [cezaSozlesme, setCezaSozlesme] = useState<number>(1000000)
