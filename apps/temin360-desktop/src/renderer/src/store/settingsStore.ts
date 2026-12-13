@@ -326,35 +326,60 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           settings.ai_anthropic_api_key?.trim(),
       );
 
-      const cleanLogoUrl = (val: string | null | undefined): string | null => {
-        if (!val) return null;
+      const cleanSettingText = (val: string | null | undefined, depth = 0): string => {
+        if (!val || depth > 4) return "";
         const trimmed = String(val).trim();
         if (
           trimmed === "" ||
           trimmed === '""' ||
           trimmed === "''" ||
+          trimmed === "[]" ||
+          trimmed === '["[]"]' ||
           trimmed === "null" ||
           trimmed === "undefined"
         ) {
-          return null;
+          return "";
+        }
+        if (
+          (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+          (trimmed.startsWith("[") && trimmed.endsWith("]"))
+        ) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (typeof parsed === "string") return cleanSettingText(parsed, depth + 1);
+            if (Array.isArray(parsed)) {
+              const cleaned = parsed
+                .map((item) => cleanSettingText(String(item ?? ""), depth + 1))
+                .filter(Boolean);
+              return cleaned[cleaned.length - 1] || "";
+            }
+          } catch {
+            // keep trimmed
+          }
         }
         return trimmed;
       };
 
+      const cleanLogoUrl = (val: string | null | undefined): string | null => {
+        const cleaned = cleanSettingText(val);
+        return cleaned || null;
+      };
+
       set({
         activeKurumId: parseInt(settings.activeKurumId || "1", 10) || 1,
-        institutionName: settings.institutionName || "Kurum Adı Bulunamadı",
+        institutionName:
+          cleanSettingText(settings.institutionName) || "Kurum Adı Bulunamadı",
         institutionLogo: cleanLogoUrl(settings.institutionLogo),
         logoLeft: cleanLogoUrl(settings.logoLeft),
         logoRight: cleanLogoUrl(settings.logoRight),
         showLogoLeft: settings.showLogoLeft !== "false",
         showLogoRight: settings.showLogoRight !== "false",
-        adminName: settings.adminName || "Sistem Yöneticisi",
-        adminTitle: settings.adminTitle || "Destek Sorumlusu",
-        adminUsername: settings.adminUsername || "admin",
-        eButceKodu: settings.eButceKodu || "",
-        say2000iKodu: settings.say2000iKodu || "",
-        detsisKodu: settings.detsisKodu || "",
+        adminName: cleanSettingText(settings.adminName) || "Sistem Yöneticisi",
+        adminTitle: cleanSettingText(settings.adminTitle) || "Destek Sorumlusu",
+        adminUsername: cleanSettingText(settings.adminUsername) || "admin",
+        eButceKodu: cleanSettingText(settings.eButceKodu),
+        say2000iKodu: cleanSettingText(settings.say2000iKodu),
+        detsisKodu: cleanSettingText(settings.detsisKodu),
         themeLightVars: settings.themeLightVars || "",
         themeDarkVars: settings.themeDarkVars || "",
         limitType: settings.limitType || "diger",

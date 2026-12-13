@@ -104,11 +104,62 @@ const REDUNDANT_ALIAS_PAIRS: ReadonlyArray<readonly [alias: string, canonical: s
 ];
 
 /**
- * kurumUst alanını her zaman temiz string[] dizisine dönüştürür.
+ * Çift/bozuk JSON serileştirmeden kaynaklanan `""`, `[]`, `["[]"]`, `"\"\""`, `"null"` gibi
+ * çöp metinleri özyinelemeli olarak ayıklayıp gerçek düz metni döner.
+ */
+export function sanitizeCorruptSerializedString(raw: unknown, depth = 0): string {
+  if (raw === null || raw === undefined || depth > 5) return "";
+  if (Array.isArray(raw)) {
+    const parts = raw
+      .map((item) => sanitizeCorruptSerializedString(item, depth + 1))
+      .filter(Boolean);
+    return parts.join(" ").trim();
+  }
+  const trimmed = String(raw).trim();
+  if (
+    !trimmed ||
+    trimmed === '""' ||
+    trimmed === "''" ||
+    trimmed === "[]" ||
+    trimmed === "{}" ||
+    trimmed === "null" ||
+    trimmed === "undefined"
+  ) {
+    return "";
+  }
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("[") && trimmed.endsWith("]"))
+  ) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed === null || parsed === undefined) return "";
+      if (typeof parsed === "string" || Array.isArray(parsed)) {
+        return sanitizeCorruptSerializedString(parsed, depth + 1);
+      }
+    } catch {
+      // geçerli düz metin olarak bırak
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * kurumUst ve antetSatirlari alanlarını her zaman temiz string[] dizisine dönüştürür;
+ * `["[]"]`, `["\"\""]`, `""` gibi bozuk serileşmiş öğeleri ayıklar.
  */
 export function normalizeKurumUst(raw: unknown): string[] {
   if (Array.isArray(raw)) {
-    return raw.map((x) => String(x ?? "").trim()).filter(Boolean);
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item === "string" && item.trim().startsWith("[")) {
+        out.push(...normalizeKurumUst(item));
+      } else {
+        const cleaned = sanitizeCorruptSerializedString(item);
+        if (cleaned) out.push(cleaned);
+      }
+    }
+    return out;
   }
   if (typeof raw === "string") {
     const trimmed = raw.trim();
@@ -117,7 +168,7 @@ export function normalizeKurumUst(raw: unknown): string[] {
       try {
         const parsed = JSON.parse(trimmed);
         if (Array.isArray(parsed)) {
-          return parsed.map((x) => String(x ?? "").trim()).filter(Boolean);
+          return normalizeKurumUst(parsed);
         }
       } catch {
         // düz metin olarak devam et
@@ -125,7 +176,7 @@ export function normalizeKurumUst(raw: unknown): string[] {
     }
     return trimmed
       .split(/\r?\n/)
-      .map((s) => s.trim())
+      .map((s) => sanitizeCorruptSerializedString(s))
       .filter(Boolean);
   }
   return [];
@@ -232,6 +283,14 @@ export function normalizeDocumentForStorage<T extends Record<string, unknown>>(
     if (value === undefined || typeof value === "function") continue;
     if (key === "alimTurleri" && value === "[undefined]") continue;
     if (value === "[undefined]") continue;
+    if (key === "antetSatirlari") {
+      cleaned[key] = normalizeKurumUst(value);
+      continue;
+    }
+    if (typeof value === "string") {
+      cleaned[key] = sanitizeCorruptSerializedString(value);
+      continue;
+    }
     cleaned[key] = value;
   }
 
@@ -677,6 +736,15 @@ export function projectTemplateData<T extends Record<string, unknown>>(
         }
         return cleanItem;
       });
+      continue;
+    }
+
+    if (key === "antetSatirlari" || key === "kurumUst") {
+      projected[key] = normalizeKurumUst(value);
+      continue;
+    }
+    if (typeof value === "string" && key !== "solLogo" && key !== "sagLogo") {
+      projected[key] = sanitizeCorruptSerializedString(value);
       continue;
     }
 

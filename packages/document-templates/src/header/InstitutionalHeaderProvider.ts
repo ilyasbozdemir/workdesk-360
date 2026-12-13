@@ -149,7 +149,19 @@ export class InstitutionalHeaderProvider
             : kurumRow.kurum_anteti
         if (Array.isArray(parsed)) {
           lines = parsed
-            .map((s: unknown) => String(s ?? '').trim())
+            .map((s: unknown) => {
+              let t = String(s ?? '').trim()
+              if (t === '[]' || t === '""' || t === "''" || t === '["[]"]' || t === 'null') return ''
+              if (t.startsWith('"') && t.endsWith('"')) {
+                try {
+                  const unwrapped = JSON.parse(t)
+                  t = typeof unwrapped === 'string' ? unwrapped.trim() : ''
+                } catch {
+                  // keep as-is
+                }
+              }
+              return t === '[]' || t === '""' ? '' : t
+            })
             .filter(Boolean)
             .filter((line: string) => !line.includes('>'))
         }

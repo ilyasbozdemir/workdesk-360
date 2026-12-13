@@ -147,4 +147,24 @@ describe('Document Normalizer & Master Data Separation (#108)', () => {
     expect(layers.runtime.hasLiveDossierCommission).toBe(true)
     expect(layers.form.konu).toBe('Örnek Mal Alımı')
   })
+
+  it('çift serileşmiş bozuk metinleri (["[]"], "", ["\"\""]) temizler', () => {
+    const cleaned = normalizeDocumentForStorage({
+      kurumAdi: '["[]"]',
+      sunulacakKurumAdi: '""',
+      idareAdi: '""',
+      harcamaBirimi: '""',
+      birimAdi: '""',
+      sunulacakMakamAdi: '""',
+      antetSatirlari: ['[]'],
+      kurumUst: ['""'],
+      konu: 'Yazılım ve Bulut Hizmeti Alımı'
+    })
+    expect(cleaned.kurumAdi).toBe('')
+    expect(cleaned.idareAdi).toBe('')
+    expect(cleaned.sunulacakMakamAdi).toBe('')
+    expect(cleaned.antetSatirlari).toEqual([])
+    expect(cleaned.kurumUst).toEqual([])
+    expect(cleaned.konu).toBe('Yazılım ve Bulut Hizmeti Alımı')
+  })
 })

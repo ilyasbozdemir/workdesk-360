@@ -34,10 +34,48 @@ export function registerDbSettingsHandlers(): void {
         key: string
         value: string
       }[]
+      const sanitizeSettingValue = (val: unknown, depth = 0): string => {
+        if (val === null || val === undefined || depth > 4) return ''
+        if (Array.isArray(val)) {
+          const items = val
+            .map((item) => sanitizeSettingValue(item, depth + 1))
+            .filter(Boolean)
+          return items[items.length - 1] || ''
+        }
+        const trimmed = String(val).trim()
+        if (
+          !trimmed ||
+          trimmed === '""' ||
+          trimmed === "''" ||
+          trimmed === '[]' ||
+          trimmed === '["[]"]' ||
+          trimmed === 'null' ||
+          trimmed === 'undefined'
+        ) {
+          return ''
+        }
+        if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+          try {
+            const parsed = JSON.parse(trimmed)
+            if (typeof parsed === 'string') return sanitizeSettingValue(parsed, depth + 1)
+          } catch {
+            // keep trimmed
+          }
+        }
+        return trimmed
+      }
+
       const settingsObj: Record<string, string | string[] | undefined> = {}
       for (const r of rows) {
         if (r.key && !PROTECTED_KEY_RE.test(r.key) && r.value !== undefined && r.value !== null) {
-          settingsObj[r.key] = r.value
+          const rawVal = String(r.value)
+          // JSON obje/dizi saklayan ayar anahtarlarını bozmadan yalnızca boş/çift-tırnak çöp değerlerini temizle
+          const isJsonSetting =
+            r.key === 'disclaimerHistory' ||
+            r.key === 'itemChangeAlertSettings' ||
+            r.key === 'themeLightVars' ||
+            r.key === 'themeDarkVars'
+          settingsObj[r.key] = isJsonSetting ? rawVal : sanitizeSettingValue(rawVal)
         }
       }
 
@@ -98,9 +136,18 @@ export function registerDbSettingsHandlers(): void {
         }
 
         if (kurumRow) {
+          const cleanKurumAdi = sanitizeSettingValue(kurumRow.kurum_adi)
+          let cleanAntetName = ''
+          if (kurumRow.kurum_anteti) {
+            try {
+              const parsedAntet = JSON.parse(kurumRow.kurum_anteti)
+              cleanAntetName = sanitizeSettingValue(parsedAntet)
+            } catch {
+              cleanAntetName = sanitizeSettingValue(kurumRow.kurum_anteti)
+            }
+          }
           if (!settingsObj.institutionName || settingsObj.institutionName === 'Bilinmeyen Kurum') {
-            settingsObj.institutionName =
-              kurumRow.kurum_adi || kurumRow.kurum_anteti || 'Bilinmeyen Kurum'
+            settingsObj.institutionName = cleanKurumAdi || cleanAntetName || 'Bilinmeyen Kurum'
           }
           if (!settingsObj.institutionLogo && kurumRow.logo_kurum) {
             settingsObj.institutionLogo = kurumRow.logo_kurum
