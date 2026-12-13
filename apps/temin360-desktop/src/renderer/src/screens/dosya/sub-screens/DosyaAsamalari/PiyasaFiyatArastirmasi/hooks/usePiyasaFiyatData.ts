@@ -97,6 +97,8 @@ export function usePiyasaFiyatData(
   // değeri korur; arka planda çalışan bir yeniden yükleme girilen fiyatı ezemez.
   const pendingPriceKeysRef = useRef<Set<string>>(new Set())
   const priceVersionRef = useRef<Record<string, number>>({})
+  const bidsRef = useRef<Record<string, number>>(bids)
+  bidsRef.current = bids
 
   const loadData = useCallback(async (silent = false): Promise<void> => {
     if (!activeDosyaId) return
@@ -376,8 +378,9 @@ export function usePiyasaFiyatData(
     if (!Number.isFinite(price) || price <= 0) return
     loadSeqRef.current += 1
     const key = `${kalemId}_${teminFirmaId}`
-    const hadPrevious = Object.prototype.hasOwnProperty.call(bids, key)
-    const previousPrice = bids[key]
+    const currentBids = bidsRef.current
+    const hadPrevious = Object.prototype.hasOwnProperty.call(currentBids, key)
+    const previousPrice = currentBids[key]
     const version = (priceVersionRef.current[key] || 0) + 1
     priceVersionRef.current[key] = version
     pendingPriceKeysRef.current.add(key)
@@ -412,7 +415,9 @@ export function usePiyasaFiyatData(
       // Bu hücre için daha yeni bir düzenleme yapıldıysa eski sonucu yok say.
       if (!isLatest()) return
       if (!upsertRes.success) {
-        pendingPriceKeysRef.current.delete(key)
+        // Yazma tamamlandı: yazma süresince başlamış olabilecek bayat loadData çağrılarını geçersiz kıl
+      loadSeqRef.current += 1
+      pendingPriceKeysRef.current.delete(key)
         revertBid()
         console.error('Error saving bid:', upsertRes.error)
         recordDiagnosticEvent({
@@ -426,6 +431,8 @@ export function usePiyasaFiyatData(
         return
       }
 
+      // Yazma tamamlandı: yazma süresince başlamış olabilecek bayat loadData çağrılarını geçersiz kıl
+      loadSeqRef.current += 1
       pendingPriceKeysRef.current.delete(key)
 
       const procurementClient = getProcurementClient()
@@ -438,6 +445,8 @@ export function usePiyasaFiyatData(
       emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
     } catch (err: any) {
       if (!isLatest()) return
+      // Yazma tamamlandı: yazma süresince başlamış olabilecek bayat loadData çağrılarını geçersiz kıl
+      loadSeqRef.current += 1
       pendingPriceKeysRef.current.delete(key)
       revertBid()
       console.error('Error saving bid:', err)

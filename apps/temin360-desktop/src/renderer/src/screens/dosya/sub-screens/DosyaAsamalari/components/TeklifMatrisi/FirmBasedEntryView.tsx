@@ -62,6 +62,7 @@ export function FirmBasedEntryView({
       if (e.key === 'ArrowLeft') {
         e.preventDefault()
         if (totalFirms > 0 && currentFirmIndex !== -1) {
+          ;(e.currentTarget as HTMLInputElement).blur()
           const prevFirm = invitedFirms[(currentFirmIndex - 1 + totalFirms) % totalFirms]
           setSelectedFirmId(prevFirm.id)
           requestAnimationFrame(() => focusInput(kIdx))
@@ -109,9 +110,12 @@ export function FirmBasedEntryView({
       } else if (kIdx < totalItems - 1) {
         focusInput(kIdx + 1)
       } else if (currentFirmIndex !== -1 && currentFirmIndex < totalFirms - 1) {
+        ;(e.currentTarget as HTMLInputElement).blur()
         const nextFirm = invitedFirms[currentFirmIndex + 1]
         setSelectedFirmId(nextFirm.id)
         requestAnimationFrame(() => focusInput(0))
+      } else {
+        ;(e.currentTarget as HTMLInputElement).blur()
       }
       return
     }
@@ -216,6 +220,7 @@ export function FirmBasedEntryView({
                         ₺
                       </span>
                       <BidPriceInput
+                        key={`${kalem.id}_${selectedFirmId}_unit`}
                         inputRef={(el) => {
                           if (el) inputRefs.current.set(kIdx, el)
                           else inputRefs.current.delete(kIdx)
@@ -234,6 +239,7 @@ export function FirmBasedEntryView({
                         Σ
                       </span>
                       <BidPriceInput
+                        key={`${kalem.id}_${selectedFirmId}_total`}
                         title="Toplam Tutar Gir"
                         initialValue={
                           val > 0

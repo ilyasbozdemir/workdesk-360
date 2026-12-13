@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { emitAppEvent } from "../../utils/appEvents";
 
 export interface Personel {
   id: number;
@@ -254,6 +255,7 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
       queryClient.invalidateQueries({ queryKey: ["personel"] });
       queryClient.invalidateQueries({ queryKey: ["roller"] });
       queryClient.invalidateQueries({ queryKey: ["personel_unvan_gecmisi"] });
+      emitAppEvent("commissions:changed");
     },
   });
 
@@ -376,6 +378,7 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
       queryClient.invalidateQueries({ queryKey: ["personel"] });
       queryClient.invalidateQueries({ queryKey: ["roller"] });
       queryClient.invalidateQueries({ queryKey: ["personel_unvan_gecmisi"] });
+      emitAppEvent("commissions:changed");
     },
   });
 
@@ -415,6 +418,7 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
       queryClient.invalidateQueries({ queryKey: ["personel"] });
       queryClient.invalidateQueries({ queryKey: ["roller"] });
       queryClient.invalidateQueries({ queryKey: ["personel_unvan_gecmisi"] });
+      emitAppEvent("commissions:changed");
     },
   });
 

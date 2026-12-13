@@ -117,6 +117,9 @@ export function TableView({
         } else if (firmIdx < totalFirms - 1) {
           // Son kalemde Enter'a basarsa bir sonraki firmanın ilk kalemine geç
           focusCell(0, firmIdx + 1);
+        } else {
+          // Son hücrede Enter'a basıldığında odak kaldırılarak fiyat anında kaydedilir
+          (e.currentTarget as HTMLInputElement).blur();
         }
       }
       return;
