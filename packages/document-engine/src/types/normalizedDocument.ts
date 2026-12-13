@@ -37,10 +37,52 @@ export interface MasterFirmaRecord {
   ad?: string
 }
 
+export interface MasterKurumRecord {
+  kurumAdi?: string
+  mudurluk?: string
+  detsisNo?: string
+  kurumUst?: string[]
+  solLogo?: string
+  sagLogo?: string
+}
+
 export interface MasterDataBundle {
+  kurum?: MasterKurumRecord
   personelListesi?: MasterPersonelRecord[]
   birimListesi?: MasterBirimRecord[]
   firmaListesi?: MasterFirmaRecord[]
+  kalemler?: unknown[]
+}
+
+export interface DocumentLookupBundle {
+  sunulacakMakam?: string
+  templateOptions?: Array<{ id: string; label?: string; title?: string }>
+  [key: string]: unknown
+}
+
+export interface DocumentRuntimeState {
+  selectedDocId?: string | null
+  orientation?: 'portrait' | 'landscape' | string
+  previewScale?: number
+  isEditingMode?: boolean
+  isLoading?: boolean
+  isDirty?: boolean
+  localShowLogoLeft?: boolean
+  localShowLogoRight?: boolean
+  hasSavedSnapshot?: boolean
+  isBaseDefaultAntet?: boolean
+  hasLiveDossierCommission?: boolean
+  kurumIciManualOverride?: boolean
+  [key: string]: unknown
+}
+
+export interface DocumentDataLayers {
+  record: Record<string, unknown> & { schemaVersion: 2; kurumUst: string[] }
+  view: Record<string, unknown>
+  form: Record<string, unknown>
+  lookup: DocumentLookupBundle
+  master: MasterDataBundle
+  runtime: DocumentRuntimeState
 }
 
 export interface DogrudanTeminDocumentV2 {
@@ -65,6 +107,9 @@ export interface DogrudanTeminDocumentV2 {
   onaylayanId: number | null
   hazirlayanId: number | null
   talepEdenId: number | null
+  gerceklestirmeGorevlisiId?: number | null
+  muhasebeYetkilisiId?: number | null
+  teklifEdenId?: number | null
   fiyatKomisyonu: NormalizedCommissionMember[]
   muayeneKomisyonu: NormalizedCommissionMember[]
   firmaIds: number[]

@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyRefreshPolicy,
   IhtiyacListesiType,
   isMuayeneOrKabulTemplate,
   resolveDossierCommissionForTemplate,
 } from "@temin360/document-templates";
-import { DocumentEngine } from "@worksuite-360/document-engine";
+import {
+  DocumentEngine,
+  splitDocumentIntoLayers,
+} from "@worksuite-360/document-engine";
 import { useWorkspaceStore } from "../../../../../store/workspaceStore";
 import { useSettingsStore } from "../../../../../store/settingsStore";
 import { useClickOutside } from "../../../../../hooks/useClickOutside";
@@ -976,6 +979,50 @@ export function useDocumentPreviewData({
     }
   };
 
+  // Issue #108: Tüm belge şablonları için tekil 6 katmanlı (Record/View/Form/Lookup/Master/Runtime) ayrım
+  const documentLayers = useMemo(
+    () =>
+      splitDocumentIntoLayers(
+        (formData || {}) as Record<string, unknown>,
+        {
+          personelListesi: personelListesi as any[],
+          birimListesi: birimListesi as any[],
+          firmaListesi: firmaListesi as any[],
+        },
+        {
+          templateOptions: templateOptions.map((t) => ({
+            id: t.id,
+            label: t.name,
+          })),
+        },
+        {
+          selectedDocId,
+          orientation,
+          previewScale,
+          isEditingMode,
+          isLoading,
+          isDirty,
+          localShowLogoLeft,
+          localShowLogoRight,
+        },
+      ),
+    [
+      formData,
+      personelListesi,
+      birimListesi,
+      firmaListesi,
+      templateOptions,
+      selectedDocId,
+      orientation,
+      previewScale,
+      isEditingMode,
+      isLoading,
+      isDirty,
+      localShowLogoLeft,
+      localShowLogoRight,
+    ],
+  );
+
   return {
     isLoading,
     activeDosyaId,
@@ -988,6 +1035,7 @@ export function useDocumentPreviewData({
     ActiveComponent,
     formData,
     setFormData,
+    documentLayers,
     personelListesi,
     firmaListesi,
     birimListesi,

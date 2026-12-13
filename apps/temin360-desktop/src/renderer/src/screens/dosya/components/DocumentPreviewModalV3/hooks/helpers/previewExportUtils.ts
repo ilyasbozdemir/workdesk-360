@@ -1,8 +1,16 @@
 import { applyRefreshPolicy, InstitutionalHeaderProvider } from '@temin360/document-templates'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
-import { TemplateKey, resolveTemplateKey } from '@temin360/document-templates'
-import { DocumentRenderer, DocumentEngine } from '@worksuite-360/document-engine'
+import {
+  TemplateKey,
+  TEMPLATE_REGISTRY,
+  resolveTemplateKey
+} from '@temin360/document-templates'
+import {
+  DocumentRenderer,
+  DocumentEngine,
+  projectTemplateData
+} from '@worksuite-360/document-engine'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
 import { emitAppEvent } from '../../../../../../utils/appEvents'
@@ -177,7 +185,7 @@ export async function saveDocumentToDb({
 
   const explicitMakam = formData.sunulacakMakamAdi || formData.sunulacakMakam || null
 
-  const dataToSave = {
+  const rawDataToSave = {
     ...formData,
     ...(explicitMakam ? { sunulacakMakamAdi: explicitMakam, sunulacakMakam: explicitMakam } : {}),
     solLogo: localShowLogoLeft ? activeSolLogo : null,
@@ -188,6 +196,14 @@ export async function saveDocumentToDb({
     kurumIci: formData.kurumIci !== false,
     orientation
   }
+
+  // DB'ye yalnızca bu şablonun kendi mapping kontratında tanımlı yalın JSON alanlarını sakla
+  const tplKey = resolveTemplateKey(resolvedId)
+  const mappingKeys =
+    tplKey && TEMPLATE_REGISTRY[tplKey]?.mapping
+      ? Object.keys(TEMPLATE_REGISTRY[tplKey].mapping)
+      : undefined
+  const dataToSave = projectTemplateData(rawDataToSave, mappingKeys)
   const jsonStr = JSON.stringify(dataToSave)
 
   // Merkezi DocumentEngine üzerinden transactional ve UNIQUE kısıtına uygun kaydet

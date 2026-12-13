@@ -19,7 +19,11 @@ import {
   ValidationReport,
 } from "./types/contracts";
 import { smartMergeDocumentData } from "./mergers/smartMerge";
-import { normalizeDocumentForStorage } from "./adapters/documentNormalizer";
+import {
+  migrateDocumentToV2,
+  normalizeDocumentForStorage,
+  resolveDocument,
+} from "./adapters/documentNormalizer";
 
 /** Merkezi şablon snapshot şema sürümü */
 export const DEFAULT_TEMPLATE_SNAPSHOT_VERSION = 1;
@@ -409,43 +413,57 @@ export class DocumentEngine {
           (Array.isArray(migratedExistingData.items) && migratedExistingData.items.length > 0);
 
         let finalData = migratedExistingData as T;
+        const isLockedSnapshot = Boolean(
+          (migratedExistingData.snapshot as { locked?: boolean } | undefined)?.locked,
+        );
 
-        // Mevcut snapshot varsa da açılışta antet ve güncel komisyon/yetkili personel kadrosunu
-        // veritabanından otomatik tazele; kullanıcının manuel metin düzenlemelerini koru.
-        try {
-          const { data: freshSourceData } = await this.resolveDocumentData<T>({
-            dosyaId,
-            templateKey: canonicalKey,
-            invitedFirms: context?.invitedFirms as unknown[],
-          });
-          if (!hasKalemler) {
-            finalData = smartMergeDocumentData(
-              existingData,
-              freshSourceData as Record<string, unknown>,
-            ) as T;
-          } else {
-            const personnelMerged = smartMergeDocumentData(
-              existingData,
-              freshSourceData as Record<string, unknown>,
-            ) as Record<string, unknown>;
-            // Mevcut kalemleri olduğu gibi koru, yalnızca antet + personel/komisyon kadrosunu tazele
-            if (Array.isArray(existingData.kalemler)) {
-              personnelMerged.kalemler = existingData.kalemler;
+        // Kilitli (onaylı) snapshot değilse açılışta antet ve güncel komisyon/yetkili personel
+        // kadrosunu veritabanından tazele; kullanıcının manuel metin düzenlemelerini koru.
+        if (!isLockedSnapshot) {
+          try {
+            const { data: freshSourceData } = await this.resolveDocumentData<T>({
+              dosyaId,
+              templateKey: canonicalKey,
+              invitedFirms: context?.invitedFirms as unknown[],
+            });
+            const v2Existing =
+              existingData.schemaVersion === undefined ||
+                Number(existingData.schemaVersion) < 2
+                ? migrateDocumentToV2(existingData)
+                : existingData;
+            if (!hasKalemler) {
+              finalData = smartMergeDocumentData(
+                v2Existing,
+                freshSourceData as Record<string, unknown>,
+              ) as T;
+            } else {
+              const personnelMerged = smartMergeDocumentData(
+                v2Existing,
+                freshSourceData as Record<string, unknown>,
+              ) as Record<string, unknown>;
+              // Mevcut kalemleri olduğu gibi koru, yalnızca antet + personel/komisyon kadrosunu tazele
+              if (Array.isArray(existingData.kalemler)) {
+                personnelMerged.kalemler = existingData.kalemler;
+              }
+              if (Array.isArray(existingData.ihtiyacKalemleri)) {
+                personnelMerged.ihtiyacKalemleri = existingData.ihtiyacKalemleri;
+              }
+              finalData = personnelMerged as T;
             }
-            if (Array.isArray(existingData.ihtiyacKalemleri)) {
-              personnelMerged.ihtiyacKalemleri = existingData.ihtiyacKalemleri;
-            }
-            finalData = personnelMerged as T;
+          } catch {
+            // Taze veri çözülemezse mevcut snapshot verisi korunur
           }
-        } catch {
-          // Taze veri çözülemezse mevcut snapshot verisi korunur
         }
+
+        const hydratedData = resolveDocument(
+          (finalData || {}) as Record<string, unknown>,
+        ) as T;
 
         return {
           id: storageRes.record.id,
           dosyaId,
           templateKey: canonicalKey,
-          data: finalData,
+          data: hydratedData,
           sablonVersiyon: storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
           createdAt: storageRes.record.createdAt,
           updatedAt: storageRes.record.updatedAt,

@@ -1,15 +1,17 @@
-import React, { useRef, useState } from 'react'
-import { ChevronRight, Layers } from 'lucide-react'
-import { DocumentPreviewModalV3Props } from './types'
-import { useDocumentPreviewModal } from '../../hooks/useDocumentPreviewModal'
-import { DocumentPreviewHeader } from './components/DocumentPreviewHeader'
-import { DocumentPreviewTabBar } from './components/DocumentPreviewTabBar'
-import { DocumentPreviewSidebar } from './components/DocumentPreviewSidebar'
-import { DocumentPreviewCanvas } from './components/DocumentPreviewCanvas'
-import { FloatingDocumentBubble } from './components/FloatingDocumentBubble'
-import { DocumentPreviewDebugModal } from './components/DocumentPreviewDebugModal'
+import React, { useRef, useState } from "react";
+import { ChevronRight, Layers } from "lucide-react";
+import { DocumentPreviewModalV3Props } from "./types";
+import { useDocumentPreviewModal } from "../../hooks/useDocumentPreviewModal";
+import { DocumentPreviewHeader } from "./components/DocumentPreviewHeader";
+import { DocumentPreviewTabBar } from "./components/DocumentPreviewTabBar";
+import { DocumentPreviewSidebar } from "./components/DocumentPreviewSidebar";
+import { DocumentPreviewCanvas } from "./components/DocumentPreviewCanvas";
+import { FloatingDocumentBubble } from "./components/FloatingDocumentBubble";
+import { DocumentPreviewDebugModal } from "./components/DocumentPreviewDebugModal";
 
-export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): React.JSX.Element | null {
+export function DocumentPreviewModalV3(
+  props: DocumentPreviewModalV3Props,
+): React.JSX.Element | null {
   const {
     isOpen,
     dosyaId: propDosyaId,
@@ -20,8 +22,8 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
     activeTabId,
     onSwitchTab,
     onCloseTab,
-    onAddTab
-  } = props
+    onAddTab,
+  } = props;
 
   const {
     isBalloon,
@@ -45,6 +47,7 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
     ActiveComponent,
     formData,
     setFormData,
+    documentLayers,
     personelListesi,
     firmaListesi,
     birimListesi,
@@ -79,60 +82,63 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
     handlePdf,
     handleDocx,
     handleOpenPdfInNewTab,
-    handleRefreshFromDb
-  } = useDocumentPreviewModal(props)
+    handleRefreshFromDb,
+  } = useDocumentPreviewModal(props);
 
   const [sidebarPercent, setSidebarPercent] = useState<number>(() => {
     try {
-      const saved = localStorage.getItem('temin360_preview_sidebar_percent')
+      const saved = localStorage.getItem("temin360_preview_sidebar_percent");
       if (saved) {
-        const parsed = parseInt(saved, 10)
-        if (parsed >= 20 && parsed <= 60) return parsed
+        const parsed = parseInt(saved, 10);
+        if (parsed >= 20 && parsed <= 60) return parsed;
       }
     } catch {
       // ignore
     }
-    return 33
-  })
+    return 33;
+  });
 
-  const bodyContainerRef = useRef<HTMLDivElement>(null)
-  const isResizingRef = useRef(false)
+  const bodyContainerRef = useRef<HTMLDivElement>(null);
+  const isResizingRef = useRef(false);
 
   const handleMouseDownResize = (e: React.MouseEvent) => {
-    e.preventDefault()
-    isResizingRef.current = true
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
+    e.preventDefault();
+    isResizingRef.current = true;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!isResizingRef.current || !bodyContainerRef.current) return
-      const rect = bodyContainerRef.current.getBoundingClientRect()
+      if (!isResizingRef.current || !bodyContainerRef.current) return;
+      const rect = bodyContainerRef.current.getBoundingClientRect();
       const newPercent = Math.max(
         20,
-        Math.min(60, ((moveEvent.clientX - rect.left) / rect.width) * 100)
-      )
-      const rounded = Math.round(newPercent)
-      setSidebarPercent(rounded)
+        Math.min(60, ((moveEvent.clientX - rect.left) / rect.width) * 100),
+      );
+      const rounded = Math.round(newPercent);
+      setSidebarPercent(rounded);
       try {
-        localStorage.setItem('temin360_preview_sidebar_percent', String(rounded))
+        localStorage.setItem(
+          "temin360_preview_sidebar_percent",
+          String(rounded),
+        );
       } catch {
         // ignore
       }
-    }
+    };
 
     const handleMouseUp = () => {
-      isResizingRef.current = false
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', handleMouseUp)
-    }
+      isResizingRef.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
 
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', handleMouseUp)
-  }
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+  };
 
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
   // If in floating balloon mode, render only the floating bubble
   if (isBalloon) {
@@ -145,18 +151,16 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
         onPdf={handlePdf}
         isPrinting={isPrinting}
       />
-    )
+    );
   }
 
   const mainContent = (
     <div
-      className={
-        isFullScreen
-          ? 'fixed inset-0 z-[200] w-screen h-screen max-w-none max-h-none rounded-none border-none shadow-none flex flex-col bg-white dark:bg-slate-900 overflow-hidden animate-in fade-in duration-150'
-          : isModal
-            ? 'bg-white dark:bg-slate-900 w-full max-w-[95vw] h-[95vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden'
-            : 'absolute inset-0 z-40 w-full h-full max-w-none max-h-none rounded-none border-none shadow-none flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden animate-in fade-in duration-150'
-      }
+      className={isFullScreen
+        ? "fixed inset-0 z-[200] w-screen h-screen max-w-none max-h-none rounded-none border-none shadow-none flex flex-col bg-white dark:bg-slate-900 overflow-hidden animate-in fade-in duration-150"
+        : isModal
+        ? "bg-white dark:bg-slate-900 w-full max-w-[95vw] h-[95vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden"
+        : "absolute inset-0 z-40 w-full h-full max-w-none max-h-none rounded-none border-none shadow-none flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden animate-in fade-in duration-150"}
       onClick={(e) => (isModal || isFullScreen) && e.stopPropagation()}
     >
       {/* 1. Belge Sekmeleri Çubuğu (En Üstte) */}
@@ -221,13 +225,15 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
           setFormData((prev: any) => ({
             ...prev,
             kurumIci: val,
-            _kurumIciManualOverride: true
-          }))
-        }
+            _kurumIciManualOverride: true,
+          }))}
       />
 
       {/* 3. Ana Gövde: Sidebar + Boyutlandırma Ayırıcı + Belge Tuvali */}
-      <div ref={bodyContainerRef} className="flex-1 flex overflow-hidden min-h-0 relative z-0">
+      <div
+        ref={bodyContainerRef}
+        className="flex-1 flex overflow-hidden min-h-0 relative z-0"
+      >
         <DocumentPreviewSidebar
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
@@ -235,7 +241,8 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
           setSidebarPercent={setSidebarPercent}
           selectedDocId={selectedDocId}
           supportsOlur={activeTemplateConf?.capabilities?.supportsOlur}
-          supportsLogos={activeTemplateConf?.category !== '5-klasor-ve-kapaklar'}
+          supportsLogos={activeTemplateConf?.category !==
+            "5-klasor-ve-kapaklar"}
           templateCapabilities={activeTemplateConf?.capabilities}
           onSelectTemplate={setSelectedDocId}
           templateOptions={templateOptions}
@@ -313,12 +320,11 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
           orientation={orientation}
           ActiveComponent={ActiveComponent}
           selectedDocId={selectedDocId}
+          dosyaId={propDosyaId}
           isEditingMode={isEditingMode}
           formData={formData}
           setFormData={setFormData}
-          personelListesi={personelListesi}
-          firmaListesi={firmaListesi}
-          birimListesi={birimListesi}
+          documentLayers={documentLayers}
           localShowLogoLeft={localShowLogoLeft}
           localShowLogoRight={localShowLogoRight}
           onSelectTemplate={setSelectedDocId}
@@ -345,20 +351,20 @@ export function DocumentPreviewModalV3(props: DocumentPreviewModalV3Props): Reac
         />
       </div>
     </div>
-  )
+  );
 
   if (isModal) {
     return (
       <div
         className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
       >
         {mainContent}
       </div>
-    )
+    );
   }
 
-  return mainContent
+  return mainContent;
 }
 
-export default DocumentPreviewModalV3
+export default DocumentPreviewModalV3;

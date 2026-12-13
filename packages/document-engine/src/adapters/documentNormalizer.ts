@@ -1,4 +1,7 @@
 import type {
+  DocumentDataLayers,
+  DocumentLookupBundle,
+  DocumentRuntimeState,
   DogrudanTeminDocumentV2,
   MasterDataBundle,
   NormalizedAlimTuru,
@@ -15,7 +18,90 @@ const MASTER_AND_UI_KEYS = new Set([
   "setFormData",
   "onSelectTemplate",
   "ActiveComponent",
+  // Ağır binary master görseller (master.kurum üzerinden çözülür, Record'a yazılmaz)
+  "solLogo",
+  "sagLogo",
 ]);
+
+/**
+ * Komisyon tekrarlarını tek fiyatKomisyonu / muayeneKomisyonu anahtarına indirmek için
+ * depolama sırasında Record'dan temizlenecek eski / türetilmiş alias anahtarları.
+ */
+const DUPLICATE_COMMISSION_ALIAS_KEYS = new Set([
+  "gorevlendirilenler",
+  "dagitimListesi",
+  "fiyatArastirmaGorevlileri",
+  "komisyon",
+  "komisyonUyeleri",
+  "gorevliler",
+  "piyasaKomisyonu",
+  "uyeler",
+  "_liveFiyatKomisyonu",
+  "_liveMuayeneKomisyonu",
+  "_liveCommissionOfficers",
+]);
+
+/**
+ * Yalnızca çalışma zamanına (Runtime) ait iç bayraklar — Record katmanına yazılmaz.
+ */
+const RUNTIME_FLAG_KEYS = new Set([
+  "_hasSavedSnapshot",
+  "_isBaseDefaultAntet",
+  "_hasLiveDossierCommission",
+  "_kurumIciManualOverride",
+]);
+
+const FORM_LAYER_KEYS = new Set([
+  "butceYili",
+  "dosyaTarihi",
+  "konu",
+  "isAdi",
+  "tarih",
+  "onayTarihi",
+  "gerekce",
+  "ihtiyacYeri",
+  "notlar",
+  "aciklama",
+  "teslimSuresi",
+  "teslimYeri",
+  "harcamaYetkilisiAdi",
+  "harcamaYetkilisiUnvan",
+  "hazirlayanPersonelAdi",
+  "hazirlayanPersonelUnvan",
+  "talepEdenPersonelAdi",
+  "talepEdenPersonelUnvan",
+  "onaylayanPersonelAdi",
+  "onaylayanPersonelUnvan",
+  "onaylayanId",
+  "hazirlayanId",
+  "talepEdenId",
+  "gerceklestirmeGorevlisiId",
+  "muhasebeYetkilisiId",
+  "teklifEdenId",
+]);
+
+/**
+ * Kanonik anahtar zaten aynı değeri taşırken tekrar eden eşanlamlı (alias) anahtarlar.
+ * Kayıt ve debug JSON'unda tekrar eden alanları tekilleştirmek için kullanılır.
+ */
+const REDUNDANT_ALIAS_PAIRS: ReadonlyArray<readonly [alias: string, canonical: string]> = [
+  ["sunulacakMakam", "sunulacakMakamAdi"],
+  ["evrakNo", "evrakSayisi"],
+  ["sayisi", "dosyaNo"],
+  ["baskanAdi", "onaylayanPersonelAdi"],
+  ["onaylayan", "onaylayanPersonelAdi"],
+  ["harcamaYetkilisiAdi", "onaylayanPersonelAdi"],
+  ["harcamaYetkilisiUnvan", "onaylayanPersonelUnvan"],
+  ["hazirlayan", "hazirlayanPersonelAdi"],
+  ["hazirlayanPersonel", "hazirlayanPersonelAdi"],
+  ["sunulacakKurumAdi", "kurumAdi"],
+  ["onayaSunulanTarih", "tarih"],
+  ["belgeTarihi", "tarih"],
+  ["olurTarihi", "onayTarihi"],
+  ["muhasebeYetkilisi", "muhasebeYetkilisiAdi"],
+  ["harcamaBirimi", "kurumAdi"],
+  ["birimAdi", "kurumAdi"],
+];
 
 /**
  * kurumUst alanını her zaman temiz string[] dizisine dönüştürür.
@@ -57,37 +143,92 @@ export function normalizeAlimTuruCode(raw: unknown): NormalizedAlimTuru {
 
 function normalizeCommissionArray(raw: unknown): NormalizedCommissionMember[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .map((m: any) => {
-      if (!m || typeof m !== "object") return null;
-      const pid = Number(m.personelId ?? m.personel_id ?? m.id ?? 0);
-      const rawRol = String(m.rol ?? m.gorevi ?? m.gorev ?? m.role ?? "Üye").trim();
-      const rol = rawRol.toLocaleLowerCase("tr-TR").includes("başkan") ||
-          rawRol.toLocaleLowerCase("tr-TR").includes("baskan")
-        ? "Başkan"
-        : rawRol || "Üye";
-      return {
-        personelId: Number.isFinite(pid) && pid > 0 ? pid : 0,
-        rol,
-        asil: m.asil !== false,
-        imzaTuru: String(m.imzaTuru ?? m.imza_turu ?? "İmza"),
-        aktifKatilim: m.aktifKatilim !== false && m.aktif_katilim !== 0,
-      };
-    })
-    .filter((x): x is NormalizedCommissionMember => x !== null);
+  const list: NormalizedCommissionMember[] = [];
+  for (const m of raw as Array<Record<string, unknown> | null | undefined>) {
+    if (!m || typeof m !== "object") continue;
+    const pid = Number(m.personelId ?? m.personel_id ?? m.id ?? 0);
+    const safePid = Number.isFinite(pid) && pid > 0 ? pid : 0;
+    const rawRol = String(m.rol ?? m.gorevi ?? m.gorev ?? m.role ?? "Üye").trim();
+    const rol = rawRol.toLocaleLowerCase("tr-TR").includes("başkan") ||
+        rawRol.toLocaleLowerCase("tr-TR").includes("baskan")
+      ? "Başkan"
+      : rawRol || "Üye";
+    const baseMember: NormalizedCommissionMember = {
+      personelId: safePid,
+      rol,
+      asil: m.asil !== false,
+      imzaTuru: String(m.imzaTuru ?? m.imza_turu ?? "İmza"),
+      aktifKatilim: m.aktifKatilim !== false && m.aktif_katilim !== 0,
+    };
+    // Master personelId yoksa (elle girilmiş/serbest görevli), ad/unvan bilgisini kaybetme
+    if (safePid === 0) {
+      const name = String(m.adSoyad ?? m.ad_soyad ?? m.name ?? "").trim();
+      const title = String(m.unvan ?? m.unvani ?? "").trim();
+      const extra = baseMember as NormalizedCommissionMember & Record<string, unknown>;
+      if (name) {
+        extra.adSoyad = name;
+        extra.ad_soyad = name;
+      }
+      if (title) extra.unvan = title;
+    }
+    list.push(baseMember);
+  }
+  return list;
 }
 
 /**
- * Belge verisini kaydedilmeden önce master veri listelerinden, UI/runtime nesnelerinden
- * ve bozuk "[undefined]" değerlerinden arındırır.
+ * Belge verisini kaydedilmeden önce master veri listelerinden, ağır binary logolardan,
+ * tekrarlı komisyon alias'larından, UI/runtime nesnelerinden ve bozuk "[undefined]"
+ * değerlerinden arındırır.
  */
 export function normalizeDocumentForStorage<T extends Record<string, unknown>>(
   rawData: T,
 ): T & { schemaVersion: 2; kurumUst: string[] } {
+  const src = rawData || ({} as T);
   const cleaned: Record<string, unknown> = {};
 
-  for (const [key, value] of Object.entries(rawData || {})) {
+  // Önce tüm olası kaynaklardan tekil fiyatKomisyonu ve muayeneKomisyonu listelerini çıkar
+  const rawFiyat =
+    (Array.isArray(src.fiyatKomisyonu) && src.fiyatKomisyonu.length > 0
+      ? src.fiyatKomisyonu
+      : null) ??
+    (Array.isArray(src._liveFiyatKomisyonu) && src._liveFiyatKomisyonu.length > 0
+      ? src._liveFiyatKomisyonu
+      : null) ??
+    (Array.isArray(src.fiyatArastirmaGorevlileri) &&
+        src.fiyatArastirmaGorevlileri.length > 0
+      ? src.fiyatArastirmaGorevlileri
+      : null) ??
+    (Array.isArray(src.gorevlendirilenler) && src.gorevlendirilenler.length > 0
+      ? src.gorevlendirilenler
+      : null) ??
+    (Array.isArray(src.piyasaKomisyonu) && src.piyasaKomisyonu.length > 0
+      ? src.piyasaKomisyonu
+      : null) ??
+    (Array.isArray(src.komisyonUyeleri) && src.komisyonUyeleri.length > 0
+      ? src.komisyonUyeleri
+      : null) ??
+    (Array.isArray(src.komisyon) && src.komisyon.length > 0
+      ? src.komisyon
+      : null) ??
+    (Array.isArray(src.uyeler) && src.uyeler.length > 0 ? src.uyeler : null) ??
+    (Array.isArray(src.fiyatKomisyonu) ? src.fiyatKomisyonu : null);
+
+  const rawMuayene =
+    (Array.isArray(src.muayeneKomisyonu) && src.muayeneKomisyonu.length > 0
+      ? src.muayeneKomisyonu
+      : null) ??
+    (Array.isArray(src._liveMuayeneKomisyonu) &&
+        src._liveMuayeneKomisyonu.length > 0
+      ? src._liveMuayeneKomisyonu
+      : null) ??
+    (Array.isArray(src.muayeneKomisyonu) ? src.muayeneKomisyonu : null);
+
+  for (const [key, value] of Object.entries(src)) {
     if (MASTER_AND_UI_KEYS.has(key)) continue;
+    if (DUPLICATE_COMMISSION_ALIAS_KEYS.has(key)) continue;
+    if (RUNTIME_FLAG_KEYS.has(key)) continue;
+    if (key.startsWith("_")) continue;
     if (value === undefined || typeof value === "function") continue;
     if (key === "alimTurleri" && value === "[undefined]") continue;
     if (value === "[undefined]") continue;
@@ -95,20 +236,26 @@ export function normalizeDocumentForStorage<T extends Record<string, unknown>>(
   }
 
   cleaned.schemaVersion = 2;
-  cleaned.kurumUst = normalizeKurumUst(cleaned.kurumUst);
+  cleaned.kurumUst = normalizeKurumUst(src.kurumUst);
 
-  if (!Array.isArray(cleaned.fiyatKomisyonu)) {
-    const fallbackFiyat =
-      cleaned.piyasaKomisyonu ?? cleaned.komisyonUyeleri ?? cleaned.uyeler;
-    if (Array.isArray(fallbackFiyat)) {
-      cleaned.fiyatKomisyonu = normalizeCommissionArray(fallbackFiyat);
-    }
-  } else {
-    cleaned.fiyatKomisyonu = normalizeCommissionArray(cleaned.fiyatKomisyonu);
+  if (rawFiyat !== null) {
+    cleaned.fiyatKomisyonu = normalizeCommissionArray(rawFiyat);
   }
 
-  if (Array.isArray(cleaned.muayeneKomisyonu)) {
-    cleaned.muayeneKomisyonu = normalizeCommissionArray(cleaned.muayeneKomisyonu);
+  if (rawMuayene !== null) {
+    cleaned.muayeneKomisyonu = normalizeCommissionArray(rawMuayene);
+  }
+
+  // Kanonik anahtar aynı değere sahipse eşanlamlı (duplicate) alias anahtarlarını temizle
+  for (const [alias, canonical] of REDUNDANT_ALIAS_PAIRS) {
+    if (alias in cleaned) {
+      if (!(canonical in cleaned) || cleaned[canonical] === "" || cleaned[canonical] === null) {
+        cleaned[canonical] = cleaned[alias];
+      }
+      if (String(cleaned[alias] ?? "").trim() === String(cleaned[canonical] ?? "").trim()) {
+        delete cleaned[alias];
+      }
+    }
   }
 
   return cleaned as T & { schemaVersion: 2; kurumUst: string[] };
@@ -244,9 +391,16 @@ export function resolveDocument(
 
   const expandMembers = (members?: NormalizedCommissionMember[]) =>
     (members ?? []).map((m) => {
+      const mAny = m as NormalizedCommissionMember & Record<string, unknown>;
       const p = personelMap.get(Number(m.personelId));
-      const adSoyad = p?.ad_soyad || p?.adSoyad || "";
-      const unvan = p?.unvan || p?.unvani || "";
+      const adSoyad =
+        p?.ad_soyad ||
+        p?.adSoyad ||
+        String(mAny.adSoyad ?? mAny.ad_soyad ?? "");
+      const unvan =
+        p?.unvan ||
+        p?.unvani ||
+        String(mAny.unvan ?? mAny.unvani ?? "");
       return {
         ...m,
         adSoyad,
@@ -266,9 +420,14 @@ export function resolveDocument(
       ? expandMembers(doc.muayeneKomisyonu)
       : doc.muayeneKomisyonu;
 
+  const resolvedSolLogo = doc.solLogo ?? masterData.kurum?.solLogo;
+  const resolvedSagLogo = doc.sagLogo ?? masterData.kurum?.sagLogo;
+
   return {
     ...doc,
-    kurumUst: normalizeKurumUst(doc.kurumUst),
+    kurumUst: normalizeKurumUst(doc.kurumUst ?? masterData.kurum?.kurumUst),
+    ...(resolvedSolLogo !== undefined ? { solLogo: resolvedSolLogo } : {}),
+    ...(resolvedSagLogo !== undefined ? { sagLogo: resolvedSagLogo } : {}),
     onaylayanPersonelAdi: resolvedOnaylayanAdi,
     onaylayanPersonelUnvan: resolvedOnaylayanUnvan,
     hazirlayanPersonelAdi: resolvedHazirlayanAdi,
@@ -277,6 +436,175 @@ export function resolveDocument(
     makam: resolvedMakam,
     vmakamina: resolvedMakam,
     komisyonUyeleri: resolvedFiyatKomisyonu,
+    gorevlendirilenler: resolvedFiyatKomisyonu,
+    fiyatArastirmaGorevlileri: resolvedFiyatKomisyonu,
+    dagitimListesi: resolvedFiyatKomisyonu,
+    komisyon: resolvedFiyatKomisyonu,
+    gorevliler: resolvedFiyatKomisyonu,
     muayeneKomisyonu: resolvedMuayeneKomisyonu,
   };
+}
+
+/**
+ * Issue #108: Belge verisini 6 katmanlı mimariye (Record / View / Form / Lookup / Master / Runtime)
+ * fiziksel olarak ayırır. Tüm şablonlar için tek genel adaptördür.
+ */
+export function splitDocumentIntoLayers(
+  rawData: Record<string, unknown>,
+  masterInput: MasterDataBundle = {},
+  lookupInput: DocumentLookupBundle = {},
+  runtimeInput: DocumentRuntimeState = {},
+): DocumentDataLayers {
+  const src = rawData || {};
+  const record = normalizeDocumentForStorage(src);
+
+  const master: MasterDataBundle = {
+    kurum: {
+      kurumAdi: String(src.kurumAdi ?? masterInput.kurum?.kurumAdi ?? ""),
+      mudurluk: String(src.mudurluk ?? masterInput.kurum?.mudurluk ?? ""),
+      detsisNo: String(src.detsisNo ?? masterInput.kurum?.detsisNo ?? ""),
+      kurumUst: normalizeKurumUst(src.kurumUst ?? masterInput.kurum?.kurumUst),
+      solLogo:
+        typeof src.solLogo === "string"
+          ? src.solLogo
+          : masterInput.kurum?.solLogo,
+      sagLogo:
+        typeof src.sagLogo === "string"
+          ? src.sagLogo
+          : masterInput.kurum?.sagLogo,
+    },
+    personelListesi: masterInput.personelListesi ?? [],
+    birimListesi: masterInput.birimListesi ?? [],
+    firmaListesi: masterInput.firmaListesi ?? [],
+    kalemler:
+      masterInput.kalemler ??
+      (Array.isArray(src.ihtiyacKalemleri)
+        ? src.ihtiyacKalemleri
+        : Array.isArray(src.kalemler)
+          ? src.kalemler
+          : []),
+  };
+
+  const lookup: DocumentLookupBundle = {
+    ...lookupInput,
+    ...(src.sunulacakMakam !== undefined
+      ? { sunulacakMakam: String(src.sunulacakMakam) }
+      : {}),
+  };
+
+  const runtime: DocumentRuntimeState = {
+    ...runtimeInput,
+    ...(src._hasSavedSnapshot !== undefined
+      ? { hasSavedSnapshot: Boolean(src._hasSavedSnapshot) }
+      : {}),
+    ...(src._isBaseDefaultAntet !== undefined
+      ? { isBaseDefaultAntet: Boolean(src._isBaseDefaultAntet) }
+      : {}),
+    ...(src._hasLiveDossierCommission !== undefined
+      ? { hasLiveDossierCommission: Boolean(src._hasLiveDossierCommission) }
+      : {}),
+    ...(src._kurumIciManualOverride !== undefined
+      ? { kurumIciManualOverride: Boolean(src._kurumIciManualOverride) }
+      : {}),
+  };
+
+  const form: Record<string, unknown> = {};
+  for (const key of FORM_LAYER_KEYS) {
+    if (src[key] !== undefined && typeof src[key] !== "function") {
+      form[key] = src[key];
+    }
+  }
+
+  const resolved = resolveDocument(record, master);
+  const view: Record<string, unknown> = {};
+  const viewOnlyKeys = [
+    "antetSatirlari",
+    "kurumUst",
+    "sunulacakMakamAdi",
+    "dosyaKonusu",
+    "isinAciklamasi",
+    "solLogo",
+    "sagLogo",
+  ];
+  for (const key of viewOnlyKeys) {
+    if (resolved[key] !== undefined) {
+      view[key] = resolved[key];
+    } else if (src[key] !== undefined) {
+      view[key] = src[key];
+    }
+  }
+  if (resolved.antetSatirlari !== undefined) {
+    view.antetSatirlari = resolved.antetSatirlari;
+  }
+
+  return {
+    record,
+    view,
+    form,
+    lookup,
+    master,
+    runtime,
+  };
+}
+
+/**
+ * Yalnızca tüm A4 belge şablonlarının ortak antet ve sayfa düzeni çekirdek alanları.
+ * Bunun dışındaki tüm alanlar yalnızca ilgili şablonun kendi data.mapping.ts kontratında
+ * tanımlıysa tutulur; şablonun istemediği hiçbir ek/yorum verisi taşınmaz.
+ */
+const BASE_TEMPLATE_KEYS = new Set([
+  "antetSatirlari",
+  "kurumUst",
+  "kurumAdi",
+  "mudurluk",
+  "solLogo",
+  "sagLogo",
+  "showLogoLeft",
+  "showLogoRight",
+  "kurumIci",
+  "olurYazisi",
+  "orientation",
+  "firstPageLimit",
+  "dosyaNo",
+  "evrakSayisi",
+  "tarih",
+  "dosyaTarihi",
+  "onayTarihi",
+  "sunulacakMakamAdi",
+  "onaylayanPersonelAdi",
+  "onaylayanPersonelUnvan",
+  "hazirlayanPersonelAdi",
+  "hazirlayanPersonelUnvan",
+]);
+
+/**
+ * Mustache / schema.json yaklaşımı:
+ * Şablona yalnızca kendi mapping/schema'sında tanımlı alanları + ortak antet/düzen
+ * alanlarını verir; başka şablonlara ait gereksiz alanları ve _* iç bayraklarını dışlar.
+ */
+export function projectTemplateData<T extends Record<string, unknown>>(
+  data: T,
+  templateMappingKeys?: Iterable<string> | null,
+): Record<string, unknown> {
+  if (!data || typeof data !== "object") return {};
+  const allowed = new Set<string>(BASE_TEMPLATE_KEYS);
+  let hasTemplateKeys = false;
+  if (templateMappingKeys) {
+    for (const k of templateMappingKeys) {
+      if (k) {
+        allowed.add(k);
+        hasTemplateKeys = true;
+      }
+    }
+  }
+
+  const projected: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key.startsWith("_")) continue;
+    if (MASTER_AND_UI_KEYS.has(key) && key !== "solLogo" && key !== "sagLogo") continue;
+    if (value === undefined || typeof value === "function" || value === "[undefined]") continue;
+    if (hasTemplateKeys && !allowed.has(key)) continue;
+    projected[key] = value;
+  }
+  return projected;
 }
