@@ -7,10 +7,10 @@ export const temin360Manifest = {
   app: "temin360-desktop",
   target: "temin360-desktop",
   target_scope: "dogrudan-temin",
-  version: "1.0.0-rc.90",
+  version: "1.0.0-rc.91",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 51,
+  schema_max: 52,
   release_date: "2026-11-24",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -166,6 +166,12 @@ export const temin360Manifest = {
         "CREATE TRIGGER IF NOT EXISTS fts_dosya_au AFTER UPDATE ON DATA_TeminDosyasi BEGIN DELETE FROM fts_dosya WHERE rowid = old.id; INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) VALUES(new.id, new.temin_no, new.konu, new.birim, new.tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(new.temin_no,'') || ' ' || COALESCE(new.konu,'') || ' ' || COALESCE(new.birim,'') || ' ' || COALESCE(new.tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i')); END;",
         "INSERT INTO fts_dosya(rowid, temin_no, konu, birim, tur, arama_norm) SELECT id, temin_no, konu, birim, tur, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(COALESCE(temin_no,'') || ' ' || COALESCE(konu,'') || ' ' || COALESCE(birim,'') || ' ' || COALESCE(tur,''),'İ','i'),'ı','i'),'Ş','s'),'ş','s'),'Ğ','g'),'ğ','g'),'Ü','u'),'ü','u'),'Ö','o'),'ö','o'),'Ç','c'),'ç','c'),'I','i') FROM DATA_TeminDosyasi WHERE id NOT IN (SELECT rowid FROM fts_dosya);"
       ]
+    },
+    {
+      schema: 52,
+      type: "update",
+      description: "DATA_TeminBelge.temin_dosya_id üzerinde dosya bazlı belge sorgularını hızlandırmak için idx_teminbelge_dosya_id indeksi eklendi.",
+      raw_sql: ["CREATE INDEX IF NOT EXISTS idx_teminbelge_dosya_id ON DATA_TeminBelge(temin_dosya_id);"]
     }
   ]
 };

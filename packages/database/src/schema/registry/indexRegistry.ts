@@ -61,6 +61,14 @@ export const INDEX_REGISTRY: Record<string, LogicalIndex[]> = {
       origin: 'table_definition',
     },
   ],
+  DATA_TeminBelge: [
+    {
+      name: 'idx_teminbelge_dosya_id',
+      tableName: 'DATA_TeminBelge',
+      columns: ['temin_dosya_id'],
+      origin: 'foreign_key_helper',
+    },
+  ],
   DATA_TeminBelgeSnapshot: [
     {
       name: 'idx_snapshot_dosya_sablon',

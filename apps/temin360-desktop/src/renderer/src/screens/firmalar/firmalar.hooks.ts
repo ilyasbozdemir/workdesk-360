@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { emitAppEvent } from '../../utils/appEvents'
 
 export interface IletisimNotu {
   tarih: string
@@ -149,7 +150,10 @@ export function useFirmalarHooks() {
       if (!res.success) throw new Error(res.error)
       return res
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+      emitAppEvent('settings:changed', { entityType: 'firm' })
+    }
   })
 
   const updateFirmaMutation = useMutation({
@@ -199,7 +203,10 @@ export function useFirmalarHooks() {
       if (!res.success) throw new Error(res.error)
       return res
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+      emitAppEvent('settings:changed', { entityType: 'firm' })
+    }
   })
 
   const deleteFirmaMutation = useMutation({
@@ -212,7 +219,10 @@ export function useFirmalarHooks() {
       if (!res.success) throw new Error(res.error)
       return res
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+      emitAppEvent('settings:changed', { entityType: 'firm' })
+    }
   })
 
   return {

@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { emitAppEvent } from '../../utils/appEvents'
 
 export interface Birim {
   id: number
@@ -113,7 +114,10 @@ export function useBirimlerHooks() {
       if (!res.success) throw new Error(res.error)
       return res
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['birimler'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['birimler'] })
+      emitAppEvent('settings:changed', { entityType: 'institution' })
+    }
   })
 
   const updateBirimMutation = useMutation({
@@ -134,7 +138,10 @@ export function useBirimlerHooks() {
       if (!res.success) throw new Error(res.error)
       return res
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['birimler'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['birimler'] })
+      emitAppEvent('settings:changed', { entityType: 'institution' })
+    }
   })
 
   const deleteBirimMutation = useMutation({
@@ -179,6 +186,7 @@ export function useBirimlerHooks() {
       queryClient.invalidateQueries({ queryKey: ['birimler'] })
       queryClient.invalidateQueries({ queryKey: ['personeller_list'] })
       queryClient.invalidateQueries({ queryKey: ['personeller'] })
+      emitAppEvent('settings:changed', { entityType: 'institution' })
     }
   })
 

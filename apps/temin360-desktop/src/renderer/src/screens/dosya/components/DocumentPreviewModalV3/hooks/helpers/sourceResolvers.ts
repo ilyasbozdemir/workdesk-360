@@ -16,6 +16,7 @@ import { ihtiyacRaporuService } from '../../../../../../services/ihtiyacRaporuSe
 import { mapRaporToLuzumMuzekkeresiData } from '../../../../../../services/ihtiyacRaporuAdapter'
 import { kurumService } from '../../../../../../services/kurumService'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
+import { onAppEvent } from '../../../../../../utils/appEvents'
 
 export const IHTIYAC_RAPORU_TEMPLATES: TemplateOptionItem[] = [
   {
@@ -49,7 +50,64 @@ async function queryRows(sql: string, params: unknown[] = []): Promise<any[]> {
   }
 }
 
-export async function loadDosyaLists(dosyaId: number) {
+export interface DosyaListsResult {
+  personel: any[]
+  birim: any[]
+  firma: any[]
+  komisyon: any[]
+}
+
+const DOSYA_LISTS_CACHE_TTL_MS = 30_000
+const MAX_CACHED_DOSSIERS = 16
+const dosyaListsCache = new Map<
+  number,
+  { promise: Promise<DosyaListsResult>; timestamp: number }
+>()
+
+/**
+ * Dosya bazlı liste önbelleğini temizler.
+ * dosyaId verilirse yalnızca o dosyanın önbelleği silinir; verilmezse tümü temizlenir.
+ */
+export function invalidateDosyaListsCache(dosyaId?: number | null): void {
+  if (typeof dosyaId === 'number' && Number.isInteger(dosyaId) && dosyaId > 0) {
+    dosyaListsCache.delete(dosyaId)
+  } else {
+    dosyaListsCache.clear()
+  }
+}
+
+let listCacheEventsBound = false
+function ensureListCacheInvalidationListeners(): void {
+  if (listCacheEventsBound || typeof window === 'undefined') return
+  listCacheEventsBound = true
+
+  onAppEvent(
+    [
+      'items:changed',
+      'bids:changed',
+      'commissions:changed',
+      'documents:changed',
+      'dossier:updated',
+      'dossier:created',
+      'dossier:deleted',
+      'status:changed'
+    ],
+    (event) => {
+      const targetDosyaId = event.payload?.dosyaId
+      if (typeof targetDosyaId === 'number' && targetDosyaId > 0) {
+        invalidateDosyaListsCache(targetDosyaId)
+      } else {
+        invalidateDosyaListsCache()
+      }
+    }
+  )
+
+  onAppEvent(['settings:changed', 'workspace:changed', 'workspace:refreshed'], () => {
+    invalidateDosyaListsCache()
+  })
+}
+
+async function fetchDosyaListsUncached(dosyaId: number): Promise<DosyaListsResult> {
   const [personel, birim, firma, komisyonRows] = await Promise.all([
     queryRows(
       "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
@@ -100,6 +158,37 @@ export async function loadDosyaLists(dosyaId: number) {
         'SELECT id, unvan, vergi_no, adres, telefon, email FROM TANIM_Firma ORDER BY unvan ASC LIMIT 200'
       )
   return { personel, birim, firma: firmaFinal, komisyon: komisyonRows }
+}
+
+export async function loadDosyaLists(
+  dosyaId: number,
+  options?: { forceRefresh?: boolean }
+): Promise<DosyaListsResult> {
+  ensureListCacheInvalidationListeners()
+  const now = Date.now()
+  if (!options?.forceRefresh && dosyaId > 0) {
+    const existing = dosyaListsCache.get(dosyaId)
+    if (existing && now - existing.timestamp < DOSYA_LISTS_CACHE_TTL_MS) {
+      return existing.promise
+    }
+  }
+
+  const fetchPromise = fetchDosyaListsUncached(dosyaId).catch((err) => {
+    dosyaListsCache.delete(dosyaId)
+    throw err
+  })
+
+  if (dosyaId > 0) {
+    if (dosyaListsCache.size >= MAX_CACHED_DOSSIERS) {
+      const oldestKey = dosyaListsCache.keys().next().value
+      if (oldestKey !== undefined) {
+        dosyaListsCache.delete(oldestKey)
+      }
+    }
+    dosyaListsCache.set(dosyaId, { promise: fetchPromise, timestamp: now })
+  }
+
+  return fetchPromise
 }
 
 export const dosyaResolver: DocumentResolver = {

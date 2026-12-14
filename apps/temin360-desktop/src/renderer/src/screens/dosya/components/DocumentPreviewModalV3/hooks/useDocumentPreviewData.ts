@@ -36,7 +36,49 @@ import {
   UseDocumentPreviewDataParams,
   useDocumentPreviewScale,
 } from "./helpers";
-import { loadDosyaLists } from "./helpers/sourceResolvers";
+import { invalidateDosyaListsCache, loadDosyaLists } from "./helpers/sourceResolvers";
+
+const LARGE_MEDIA_FINGERPRINT_KEYS = new Set(["solLogo", "sagLogo", "ortaLogo"]);
+const MEDIA_FINGERPRINT_CACHE = new Map<string, string>();
+const MAX_MEDIA_CACHE_ENTRIES = 24;
+
+/**
+ * Büyük base64 görsel dizgeleri için 64-bit çift şeritli deterministik parmak izi
+ * (FNV-1a + bağımsız karıştırıcı şerit + tam uzunluk) üretir.
+ * Aynı görsel referansı tekrar geldiğinde O(1) önbellekten döner; 1 baytlık
+ * değişiklikte dahi parmak izi değişir. Gerçek formData / kayıt verisi asla değiştirilmez.
+ */
+function fingerprintLargeMediaValue(value: unknown): unknown {
+  if (typeof value !== "string" || value.length <= 256) {
+    return value;
+  }
+  const cached = MEDIA_FINGERPRINT_CACHE.get(value);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let h1 = 0x811c9dc5;
+  let h2 = 0x050c5d1f;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code + ((i & 0xff) << 8);
+    h2 = Math.imul(h2, 0x85ebca6b);
+    h2 = (h2 << 13) | (h2 >>> 19);
+  }
+  const hex64 =
+    (h1 >>> 0).toString(16).padStart(8, "0") +
+    (h2 >>> 0).toString(16).padStart(8, "0");
+  const fp = `__media:${value.length}:${hex64}`;
+  if (MEDIA_FINGERPRINT_CACHE.size >= MAX_MEDIA_CACHE_ENTRIES) {
+    const oldestKey = MEDIA_FINGERPRINT_CACHE.keys().next().value;
+    if (oldestKey !== undefined) {
+      MEDIA_FINGERPRINT_CACHE.delete(oldestKey);
+    }
+  }
+  MEDIA_FINGERPRINT_CACHE.set(value, fp);
+  return fp;
+}
 
 export function buildComparableSnapshot(
   data: Record<string, any> | null | undefined,
@@ -55,8 +97,14 @@ export function buildComparableSnapshot(
     _liveCommissionOfficers: _ignoreLiveCommissionOfficers,
     ...rest
   } = data || {};
+  const lightweightRest: Record<string, unknown> = { ...rest };
+  for (const mediaKey of LARGE_MEDIA_FINGERPRINT_KEYS) {
+    if (mediaKey in lightweightRest) {
+      lightweightRest[mediaKey] = fingerprintLargeMediaValue(lightweightRest[mediaKey]);
+    }
+  }
   return JSON.stringify({
-    ...rest,
+    ...lightweightRest,
     showLogoLeft: Boolean(showLeft),
     showLogoRight: Boolean(showRight),
     olurYazisi: rest.olurYazisi !== false,
@@ -85,6 +133,10 @@ export function useDocumentPreviewData({
     if (!isOpen) {
       prevStoreDosyaIdRef.current = storeDosyaId;
       if (syncedStoreDosyaId !== null) setSyncedStoreDosyaId(null);
+      if (storeDosyaId) invalidateDosyaListsCache(storeDosyaId);
+      if (propDosyaId && propDosyaId !== storeDosyaId) {
+        invalidateDosyaListsCache(propDosyaId);
+      }
       return;
     }
     if (
@@ -97,7 +149,7 @@ export function useDocumentPreviewData({
       setReloadNonce((n) => n + 1);
     }
     prevStoreDosyaIdRef.current = storeDosyaId;
-  }, [isOpen, storeDosyaId, propSource?.kind, syncedStoreDosyaId]);
+  }, [isOpen, storeDosyaId, propDosyaId, propSource?.kind, syncedStoreDosyaId]);
 
   useEffect(() => {
     const handleActiveDosyaChanged = (e: Event): void => {
@@ -407,11 +459,15 @@ export function useDocumentPreviewData({
       : "",
   );
 
-  const currentSnapshot = buildComparableSnapshot(
-    formData,
-    localShowLogoLeft,
-    localShowLogoRight,
-    orientation,
+  const currentSnapshot = useMemo(
+    () =>
+      buildComparableSnapshot(
+        formData,
+        localShowLogoLeft,
+        localShowLogoRight,
+        orientation,
+      ),
+    [formData, localShowLogoLeft, localShowLogoRight, orientation],
   );
 
   const isDirty = Boolean(
@@ -889,7 +945,7 @@ export function useDocumentPreviewData({
             currentFormData: formData,
             overwritePersonnel: true,
           }),
-          loadDosyaLists(activeDosyaId),
+          loadDosyaLists(activeDosyaId, { forceRefresh: true }),
         ]);
 
         if (freshLists) {
