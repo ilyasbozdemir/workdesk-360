@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { formatTRY as formatCurrency } from '@renderer/utils/formatters'
 import {
   Hammer,
   FileSpreadsheet,
@@ -209,14 +210,6 @@ export default function HakedisScreen(): React.JSX.Element {
     toplamKesintiler,
     netOdenecekTutar
   } = kesintiResult
-
-  const formatCurrency = (val: number): string => {
-    return new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 2
-    }).format(val)
-  }
 
   // 5018 Mali Hizmetler ÖEB'ye Aktar
   const handleAktarToOeb = () => {

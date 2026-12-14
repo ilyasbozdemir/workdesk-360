@@ -4,6 +4,7 @@ import { Calendar, Key, Laptop, Lock, User } from "lucide-react";
 export interface PasswordHistoryItem {
   id?: string;
   username?: string;
+  displayName?: string;
   hostname?: string;
   osUsername?: string;
   createdAt?: string;
@@ -58,9 +59,12 @@ export const PasswordHistoryCard: React.FC<PasswordHistoryCardProps> = (
                   className="p-3.5 rounded-xl border text-xs flex flex-col justify-between gap-2 transition-all bg-slate-50/70 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-slate-400" />{" "}
-                      {item.username || "admin"}
+                    <span
+                      className="font-mono font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 truncate"
+                      title={item.displayName ? `${item.displayName} (${item.username || "admin"})` : (item.username || "admin")}
+                    >
+                      <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />{" "}
+                      {item.displayName || item.username || "admin"}
                     </span>
                     <span className="text-[10px] font-medium text-slate-400 bg-slate-200/60 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                       Parola Değişti
@@ -70,11 +74,12 @@ export const PasswordHistoryCard: React.FC<PasswordHistoryCardProps> = (
                   <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-200/50 dark:border-slate-800/50">
                     <span
                       className="flex items-center gap-1 truncate max-w-35"
-                      title={item.hostname}
+                      title={[item.hostname, item.osUsername].filter(Boolean).join(" • ")}
                     >
                       <Laptop className="w-3 h-3 text-slate-400 shrink-0" />
                       {" "}
                       {item.hostname || "Bilinmiyor"}
+                      {item.osUsername ? ` • ${item.osUsername}` : ""}
                     </span>
                     <span className="flex items-center gap-1 font-mono">
                       <Calendar className="w-3 h-3 text-slate-400 shrink-0" />

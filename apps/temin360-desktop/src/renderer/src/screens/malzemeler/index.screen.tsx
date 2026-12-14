@@ -26,6 +26,7 @@ export default function MalzemelerScreen(): React.JSX.Element {
     handleToggleSelect,
     handleEdit,
     handleDeleteKalem,
+    getLinkedDossierCount,
     handleToggleSelectAll,
     handleDeleteSelected,
     filteredList,
@@ -37,7 +38,7 @@ export default function MalzemelerScreen(): React.JSX.Element {
   }
 
   return (
-    <div className="p-8 max-w-[1600px] mx-auto flex flex-col gap-6 w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="p-4 sm:p-6 flex flex-col gap-4 w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* HEADER */}
       <MalzemelerHeader
         totalCount={kalemList.length}
@@ -55,7 +56,7 @@ export default function MalzemelerScreen(): React.JSX.Element {
       {/* MAIN CONTAINER */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col flex-1 overflow-hidden min-h-[400px]">
         {/* TABS, VIEW MODE & SEARCH */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30">
           <div className="flex bg-slate-100 dark:bg-slate-800/50 p-1 rounded-lg overflow-x-auto max-w-full">
             {['Tümü', 'Mal', 'Hizmet', 'Yapım'].map((tab) => (
               <button
@@ -152,6 +153,7 @@ export default function MalzemelerScreen(): React.JSX.Element {
                         key={item.id}
                         item={item}
                         isSelected={selectedIds.includes(item.id)}
+                        linkedDossierCount={getLinkedDossierCount(item)}
                         onToggleSelect={handleToggleSelect}
                         onEdit={handleEdit}
                         onDelete={handleDeleteKalem}
@@ -176,6 +178,7 @@ export default function MalzemelerScreen(): React.JSX.Element {
                         key={item.id}
                         item={item}
                         isSelected={selectedIds.includes(item.id)}
+                        linkedDossierCount={getLinkedDossierCount(item)}
                         onToggleSelect={handleToggleSelect}
                         onEdit={handleEdit}
                         onDelete={handleDeleteKalem}

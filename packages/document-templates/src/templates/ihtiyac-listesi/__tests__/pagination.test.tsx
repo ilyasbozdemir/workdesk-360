@@ -51,6 +51,7 @@ describe("İhtiyaç Listesi — Sayfalama ve İmza Yerleşimi Testleri (paginati
   it("2. Çok sayfalı (3 sayfa) belgede her sayfa kapsayıcısını ayrı üretir; üst antet/Hazırlayan yalnızca 1. sayfada, OLUR imzası yalnızca son sayfada yer alır", () => {
     const data = createSyntheticDocumentData({
       ihtiyacKalemleri: buildKalemListesi(22),
+      kurumIci: false,
     });
 
     const html = renderToStaticMarkup(

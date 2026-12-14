@@ -8,7 +8,8 @@
  * 2. Ağırlık Oranları ile Bileşik Fiyat Farkı Formülü (Pn - 1)
  */
 
-import { roundKurus, formatTL } from './paraVeYuvarlamaUtils'
+import { roundKurus } from './paraVeYuvarlamaUtils'
+import { formatTL } from '../formatters'
 
 export interface FiyatFarkiInput {
   hakedisTutariB: number // B: Fiyat farkı verilecek iş kalemi tutarı

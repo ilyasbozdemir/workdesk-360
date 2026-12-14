@@ -72,7 +72,7 @@ describe('Mimari Refaktör - Modüler Belge Çözümleme ve Tip Güvenli Engine'
           ]
         }
         if (sql.includes('TANIM_Personel')) {
-          return [{ ad_soyad: 'Prof. Dr. Ahmet Yılmaz', unvan: 'Başhekim' }]
+          return [{ id: 2, ad_soyad: 'Prof. Dr. Ahmet Yılmaz', unvan: 'Başhekim' }]
         }
         if (sql.includes('TANIM_Kurum')) {
           return [

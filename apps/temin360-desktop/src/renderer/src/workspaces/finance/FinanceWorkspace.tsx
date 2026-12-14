@@ -32,8 +32,8 @@ export const FinanceWorkspace: React.FC = () => {
       {/* Ana Çalışma Masası İçerik Alanı */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
         {/* İç Çalışma Masası Üst Bilgi Barı */}
-        <div className="px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 flex items-center justify-between gap-3 select-none">
-          <div className="flex items-center gap-2 text-xs">
+        <div className="px-3 sm:px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 flex flex-wrap items-center justify-between gap-2 select-none min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0 flex-wrap">
             <span className="font-bold text-slate-500">Mali Masası</span>
             <span className="text-slate-300 dark:text-slate-700">/</span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400 capitalize">
@@ -60,7 +60,7 @@ export const FinanceWorkspace: React.FC = () => {
         </div>
 
         {/* Dinamik Sayfa İçeriği */}
-        <main className="flex-1 p-6 overflow-y-auto custom-scrollbar min-h-0">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto overflow-x-hidden custom-scrollbar min-h-0 min-w-0">
           <ActiveComponent onNavigateTab={setActiveFinanceTab} />
         </main>
       </div>

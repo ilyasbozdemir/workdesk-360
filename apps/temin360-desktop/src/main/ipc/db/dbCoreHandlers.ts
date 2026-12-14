@@ -9,6 +9,11 @@ import { validateIpcSender } from '../utils/senderGuard'
 import { withSchemaRetry } from '../utils/schemaRetry'
 
 import { handleDbTransaction, executeDbTransaction } from './dbTransaction'
+import {
+  capturePreMutationSnapshot,
+  getRecentDbMutations,
+  logPostMutation
+} from './dbMutationWatcher'
 
 export { handleDbTransaction, executeDbTransaction }
 
@@ -113,9 +118,11 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, params)
       const executeRun = async () => {
         const db = workspaceManager.getDb()
+        const preSnap = capturePreMutationSnapshot(db, sql, params)
         const stmt = db.prepare(sql)
         const info = stmt.run(...params)
         const changes = Number(info.changes ?? 0)
+        logPostMutation(db, 'db:run', sql, params, changes, preSnap)
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
@@ -151,9 +158,11 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, actualParams)
       const executeStmt = async () => {
         const db = workspaceManager.getDb()
+        const preSnap = capturePreMutationSnapshot(db, sql, actualParams)
         const stmt = db.prepare(sql)
         const info = stmt.run(...actualParams)
         const changes = Number(info.changes ?? 0)
+        logPostMutation(db, 'db:execute', sql, actualParams, changes, preSnap)
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
@@ -195,6 +204,10 @@ export function registerDbCoreHandlers(): void {
         }
       }
     })
+  })
+
+  ipcMain.handle('db:get-mutation-log', async (_event, limit?: number) => {
+    return getRecentDbMutations(limit)
   })
 
   /**

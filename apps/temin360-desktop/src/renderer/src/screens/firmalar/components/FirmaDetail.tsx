@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import {
   ArrowLeft,
+  Award,
   Building2,
   Phone,
   Landmark,
@@ -15,11 +16,15 @@ import {
   Trash2,
   Calendar,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Mail,
+  Globe,
+  CreditCard
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { dialogs } from '../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { FirmaGecmisTeminler } from './FirmaGecmisTeminler'
+import { FirmaFaturalariTab } from './FirmaFaturalariTab'
 import { useFirmaNotlariHooks } from '../firmalar.hooks'
 import { cn } from '../../../utils/cn'
 
@@ -29,7 +34,7 @@ interface FirmaDetailProps {
 }
 
 export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewingFirma }) => {
-  const [activeTab, setActiveTab] = useState<'info' | 'crm' | 'teminler'>('info')
+  const [activeTab, setActiveTab] = useState<'info' | 'crm' | 'teminler' | 'faturalar'>('info')
   const { notlar, isLoadingNotlar, addNot, deleteNot } = useFirmaNotlariHooks(viewingFirma.id)
 
   const [newNot, setNewNot] = useState({
@@ -102,29 +107,31 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
   }
 
   return (
-    <div className="p-8 max-w-5xl mx-auto flex flex-col gap-6 w-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full">
-      <Button
-        variant="ghost"
-        onClick={() => setViewingFirma(null)}
-        className="w-fit mb-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-      >
-        <ArrowLeft className="w-4 h-4 mr-2" />
-        Listeye Geri Dön
-      </Button>
+    <div className="p-4 sm:p-6 flex flex-col gap-4 w-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full">
+      <div className="sticky top-0 z-20 bg-slate-50/90 dark:bg-slate-950/90 backdrop-blur-md flex items-center justify-between gap-3 py-2 -mt-2">
+        <Button
+          variant="ghost"
+          onClick={() => setViewingFirma(null)}
+          className="h-8 px-3 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-2xs"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+          Listeye Geri Dön
+        </Button>
+      </div>
 
       {/* Kara Liste Uyarı Paneli */}
       {viewingFirma.kara_liste === 1 && (
-        <div className="bg-red-500/10 border-2 border-red-500/40 p-5 rounded-2xl flex items-start gap-4 animate-pulse">
-          <ShieldAlert className="w-8 h-8 text-red-600 shrink-0 mt-0.5" />
+        <div className="bg-rose-500/10 border border-rose-500/40 p-4 rounded-2xl flex items-start gap-3.5">
+          <ShieldAlert className="w-6 h-6 text-rose-600 shrink-0 mt-0.5" />
           <div>
-            <h3 className="font-extrabold text-red-700 dark:text-red-400 text-base flex items-center gap-2">
-              ⚠️ DİKKAT: YASAKLI / KARA LİSTEDEKİ FİRMA!
+            <h3 className="font-bold text-rose-700 dark:text-rose-400 text-sm">
+              DİKKAT: YASAKLI / KARA LİSTEDEKİ FİRMA
             </h3>
-            <p className="text-sm text-red-600 dark:text-red-300 mt-1 font-medium">
+            <p className="text-xs text-rose-600 dark:text-rose-300 mt-0.5 font-medium">
               Bu firma kurumsal güvenlik veya performans nedeniyle kara listeye alınmıştır.
             </p>
             {viewingFirma.kara_liste_neden && (
-              <div className="mt-2.5 p-3 bg-red-100/50 dark:bg-red-950/60 rounded-xl border border-red-200 dark:border-red-900/50 text-xs font-bold text-red-800 dark:text-red-200">
+              <div className="mt-2 p-2.5 bg-rose-100/60 dark:bg-rose-950/60 rounded-xl border border-rose-200 dark:border-rose-900/50 text-xs font-semibold text-rose-800 dark:text-rose-200">
                 Gerekçe: {viewingFirma.kara_liste_neden}
               </div>
             )}
@@ -132,40 +139,42 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xs w-full">
         {/* Header Section */}
-        <div className="flex items-start gap-5 bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 mb-6">
-          <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-full flex items-center justify-center font-bold shadow-sm shrink-0 border border-blue-200 dark:border-blue-800">
-            <Building2 className="w-10 h-10" />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-slate-50/80 dark:bg-slate-950/40 p-4 sm:p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 mb-5">
+          <div className="w-14 h-14 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center shrink-0 border border-blue-200/60 dark:border-blue-800/60">
+            <Building2 className="w-7 h-7" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2 flex-wrap">
+            <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
               {viewingFirma.firma_kodu && (
-                <span className="font-mono font-bold text-sm text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 border border-blue-100/20 dark:border-blue-900/10 px-2.5 py-1 rounded">
+                <span className="font-mono font-bold text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50 border border-blue-200/60 dark:border-blue-900/40 px-2 py-0.5 rounded-md">
                   {viewingFirma.firma_kodu}
                 </span>
               )}
               {viewingFirma.uyrugu && (
-                <span className="text-[11px] font-semibold text-slate-500 bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded uppercase tracking-wider">
+                <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-200/70 dark:bg-slate-800 px-2 py-0.5 rounded-md uppercase tracking-wider">
                   {viewingFirma.uyrugu}
                 </span>
               )}
               {viewingFirma.kara_liste === 1 ? (
-                <span className="text-xs font-black text-red-600 bg-red-100 dark:bg-red-950 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900">
-                  🚫 KARA LİSTE
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950 px-2 py-0.5 rounded-full">
+                  <ShieldAlert className="w-3 h-3" />
+                  <span>Kara Liste</span>
                 </span>
               ) : (
-                <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200/50 dark:border-emerald-900/40">
-                  ✅ Güvenilir / Aktif
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full border border-emerald-200/60 dark:border-emerald-900/40">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Güvenilir / Aktif</span>
                 </span>
               )}
             </div>
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 leading-tight mb-2">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
               {viewingFirma.unvan}
             </h2>
             {viewingFirma.istigal_konusu && (
-              <div className="text-base text-slate-600 dark:text-slate-400">
-                <span className="font-semibold text-slate-500">İştigal:</span>{' '}
+              <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">İştigal:</span>{' '}
                 {viewingFirma.istigal_konusu}
               </div>
             )}
@@ -173,15 +182,15 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/60 dark:border-slate-800 mb-6 w-fit">
+        <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/70 dark:border-slate-800 mb-5 w-fit">
           <button
             type="button"
             onClick={() => setActiveTab('info')}
             className={cn(
-              'flex items-center gap-1.5 py-2 px-4 text-xs font-black rounded-lg transition-all cursor-pointer border-0',
+              'flex items-center gap-1.5 py-1.5 px-3.5 text-xs font-semibold rounded-lg transition-all cursor-pointer border-0',
               activeTab === 'info'
-                ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-3xs'
-                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-400 bg-transparent'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 bg-transparent'
             )}
           >
             <Info className="w-3.5 h-3.5" />
@@ -191,174 +200,192 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
             type="button"
             onClick={() => setActiveTab('crm')}
             className={cn(
-              'flex items-center gap-1.5 py-2 px-4 text-xs font-black rounded-lg transition-all cursor-pointer border-0',
+              'flex items-center gap-1.5 py-1.5 px-3.5 text-xs font-semibold rounded-lg transition-all cursor-pointer border-0',
               activeTab === 'crm'
-                ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-3xs'
-                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-400 bg-transparent'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 bg-transparent'
             )}
           >
             <Star className="w-3.5 h-3.5 text-amber-500" />
-            CRM & İletişim Notları
+            CRM &amp; İletişim Notları
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('teminler')}
             className={cn(
-              'flex items-center gap-1.5 py-2 px-4 text-xs font-black rounded-lg transition-all cursor-pointer border-0',
+              'flex items-center gap-1.5 py-1.5 px-3.5 text-xs font-semibold rounded-lg transition-all cursor-pointer border-0',
               activeTab === 'teminler'
-                ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-3xs'
-                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-400 bg-transparent'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 bg-transparent'
             )}
           >
             <ClipboardList className="w-3.5 h-3.5" />
             Geçmiş Doğrudan Teminler
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('faturalar')}
+            className={cn(
+              'flex items-center gap-1.5 py-1.5 px-3.5 text-xs font-semibold rounded-lg transition-all cursor-pointer border-0',
+              activeTab === 'faturalar'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 bg-transparent'
+            )}
+          >
+            <FileText className="w-3.5 h-3.5 text-blue-500" />
+            Fatura Ayarları &amp; Faturalar
+          </button>
         </div>
 
         {activeTab === 'info' && (
-          /* FIRMA BİLGİLERİ TAB */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in duration-200">
-            {/* Sol Kolon: İletişim */}
-            <div className="space-y-5">
-              <h4 className="text-base font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                <Phone className="w-5 h-5 text-slate-400" /> İletişim & Adres
+          /* FIRMA BİLGİLERİ TAB (Geniş ekranlarda 3 sütunlu dengeli düzen) */
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 animate-in fade-in duration-200">
+            {/* Sütun 1: İletişim & Yetkili */}
+            <div className="space-y-3.5 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-950/30 border border-slate-200/70 dark:border-slate-800">
+              <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5 pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                <Phone className="w-3.5 h-3.5" /> İletişim &amp; Yetkili
               </h4>
 
-              <div className="space-y-4">
-                {(viewingFirma.telefon || viewingFirma.faks) && (
-                  <div className="flex flex-col gap-1.5 p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      Telefon / Faks
-                    </span>
-                    <div className="text-base text-slate-800 dark:text-slate-200 font-medium">
-                      {viewingFirma.telefon && (
-                        <span className="mr-4">📞 {viewingFirma.telefon}</span>
-                      )}
-                      {viewingFirma.faks && <span>📠 {viewingFirma.faks}</span>}
-                    </div>
-                  </div>
-                )}
-
-                {(viewingFirma.email || viewingFirma.web_adresi) && (
-                  <div className="flex flex-col gap-1.5 p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      Dijital İletişim
-                    </span>
-                    <div className="text-base text-slate-800 dark:text-slate-200 font-medium">
-                      {viewingFirma.email && <div className="mb-1">✉️ {viewingFirma.email}</div>}
-                      {viewingFirma.web_adresi && (
-                        <div>
-                          🌐{' '}
-                          <a
-                            href={
-                              viewingFirma.web_adresi.startsWith('http')
-                                ? viewingFirma.web_adresi
-                                : `https://${viewingFirma.web_adresi}`
-                            }
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-blue-600 hover:underline"
-                          >
-                            {viewingFirma.web_adresi}
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4" /> Adres Bilgileri
-                  </span>
-                  <div className="text-base text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    {viewingFirma.adres ? (
-                      <div className="mb-2.5 font-medium leading-relaxed">{viewingFirma.adres}</div>
-                    ) : (
-                      <div className="text-slate-400 italic mb-2.5">Adres girilmemiş.</div>
-                    )}
-                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
-                      {viewingFirma.ilce && <span>{viewingFirma.ilce}</span>}
-                      {viewingFirma.ilce && viewingFirma.il && <span>/</span>}
-                      {viewingFirma.il && <span>{viewingFirma.il}</span>}
-                      {viewingFirma.posta_kodu && (
-                        <span className="ml-auto text-slate-400 font-mono bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded">
-                          {viewingFirma.posta_kodu}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
+              <div className="space-y-3 text-xs">
                 {viewingFirma.ilgili_adi && (
-                  <div className="flex flex-col gap-1.5 p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <User className="w-4 h-4" /> İlgili Kişi
-                    </span>
-                    <div className="text-base text-slate-800 dark:text-slate-200 font-bold">
-                      {viewingFirma.ilgili_adi}
+                  <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                    <User className="w-4 h-4 text-blue-500 shrink-0" />
+                    <div>
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">İlgili Kişi</div>
+                      <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                        {viewingFirma.ilgili_adi}
+                      </div>
                     </div>
                   </div>
                 )}
+
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5" /> Telefon
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {viewingFirma.telefon || '-'}
+                    </span>
+                  </div>
+                  {viewingFirma.faks && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">Faks</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {viewingFirma.faks}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5" /> E-posta
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
+                      {viewingFirma.email || '-'}
+                    </span>
+                  </div>
+                  {viewingFirma.web_adresi && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400 flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5" /> Web
+                      </span>
+                      <a
+                        href={
+                          viewingFirma.web_adresi.startsWith('http')
+                            ? viewingFirma.web_adresi
+                            : `https://${viewingFirma.web_adresi}`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-blue-600 hover:underline font-semibold truncate max-w-[200px]"
+                      >
+                        {viewingFirma.web_adresi}
+                      </a>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Sağ Kolon: Banka & Vergi */}
-            <div className="space-y-5">
-              <h4 className="text-base font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                <Landmark className="w-5 h-5 text-slate-400" /> Finansal & Resmi Bilgiler
+            {/* Sütun 2: Adres & Vergi */}
+            <div className="space-y-3.5 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-950/30 border border-slate-200/70 dark:border-slate-800">
+              <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5 pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                <MapPin className="w-3.5 h-3.5" /> Adres &amp; Vergi Bilgileri
               </h4>
 
-              <div className="space-y-4">
-                <div className="flex flex-col gap-2 bg-amber-50/50 dark:bg-amber-900/10 p-5 rounded-2xl border border-amber-100 dark:border-amber-900/30">
-                  <span className="text-[11px] font-bold text-amber-600/70 dark:text-amber-500/70 uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText className="w-4 h-4" /> Vergi Bilgileri
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 text-xs">
+                <div className="text-[10px] text-slate-400 font-semibold uppercase mb-1">Adres</div>
+                {viewingFirma.adres ? (
+                  <div className="text-slate-800 dark:text-slate-200 font-medium leading-relaxed mb-2">
+                    {viewingFirma.adres}
+                  </div>
+                ) : (
+                  <div className="text-slate-400 italic mb-2">Adres girilmemiş.</div>
+                )}
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <span>
+                    {[viewingFirma.ilce, viewingFirma.il].filter(Boolean).join(' / ') || '-'}
                   </span>
-                  <div className="grid grid-cols-2 gap-4 mt-2">
-                    <div>
-                      <div className="text-xs text-slate-500 mb-1">Vergi Dairesi</div>
-                      <div className="text-base font-bold text-slate-800 dark:text-slate-200">
-                        {viewingFirma.vergi_dairesi || '-'}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 mb-1">Vergi No</div>
-                      <div className="text-base font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {viewingFirma.vergi_no || '-'}
-                      </div>
-                    </div>
-                    <div className="col-span-2 pt-3 border-t border-amber-200/50 dark:border-amber-800/50 mt-1">
-                      <div className="text-xs text-slate-500 mb-1">TC Kimlik No</div>
-                      <div className="text-base font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {viewingFirma.tc_kimlik_no || '-'}
-                      </div>
+                  {viewingFirma.posta_kodu && (
+                    <span className="ml-auto text-slate-500 font-mono bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                      {viewingFirma.posta_kodu}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/40 text-xs space-y-2">
+                <div className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5" /> Vergi Kimlik
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-[10px] text-slate-500">Vergi Dairesi</div>
+                    <div className="font-bold text-slate-800 dark:text-slate-200">
+                      {viewingFirma.vergi_dairesi || '-'}
                     </div>
                   </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500">Vergi No</div>
+                    <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                      {viewingFirma.vergi_no || '-'}
+                    </div>
+                  </div>
+                  {viewingFirma.tc_kimlik_no && (
+                    <div className="col-span-2 pt-2 border-t border-amber-200/50 dark:border-amber-900/40">
+                      <div className="text-[10px] text-slate-500">TC Kimlik No</div>
+                      <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                        {viewingFirma.tc_kimlik_no}
+                      </div>
+                    </div>
+                  )}
                 </div>
+              </div>
+            </div>
 
-                <div className="flex flex-col gap-2 bg-emerald-50/50 dark:bg-emerald-900/10 p-5 rounded-2xl border border-emerald-100 dark:border-emerald-900/30">
-                  <span className="text-[11px] font-bold text-emerald-600/70 dark:text-emerald-500/70 uppercase tracking-wider flex items-center gap-1.5">
-                    <Landmark className="w-4 h-4" /> Banka Bilgileri
-                  </span>
-                  <div className="space-y-4 mt-2">
-                    <div>
-                      <div className="text-xs text-slate-500 mb-1">Banka Adı</div>
-                      <div className="text-base font-bold text-slate-800 dark:text-slate-200">
-                        {viewingFirma.banka_adi || '-'}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 mb-1">Şube</div>
-                      <div className="text-base font-medium text-slate-800 dark:text-slate-200">
-                        {viewingFirma.sube_kodu_adi || '-'}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 mb-1">IBAN / Hesap No</div>
-                      <div className="text-base font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {viewingFirma.hesap_no || '-'}
-                      </div>
-                    </div>
+            {/* Sütun 3: Banka & Ödeme Bilgileri */}
+            <div className="space-y-3.5 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-950/30 border border-slate-200/70 dark:border-slate-800 md:col-span-2 xl:col-span-1">
+              <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5 pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                <Landmark className="w-3.5 h-3.5" /> Banka &amp; Ödeme
+              </h4>
+
+              <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 text-xs space-y-3">
+                <div>
+                  <div className="text-[10px] text-slate-500">Banka Adı</div>
+                  <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    {viewingFirma.banka_adi || '-'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500">Şube</div>
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    {viewingFirma.sube_kodu_adi || '-'}
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-emerald-200/50 dark:border-emerald-900/40">
+                  <div className="text-[10px] text-slate-500">IBAN / Hesap No</div>
+                  <div className="font-mono font-bold text-slate-800 dark:text-slate-100 break-all">
+                    {viewingFirma.hesap_no || '-'}
                   </div>
                 </div>
               </div>
@@ -368,12 +395,12 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
 
         {activeTab === 'crm' && (
           /* CRM & İLETİŞİM TAB */
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-5 animate-in fade-in duration-200">
             {/* Skor Kartları */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-slate-50 dark:bg-slate-900/60 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  ⭐ Deneyim Skoru
+              <div className="bg-slate-50/80 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <Star className="w-3.5 h-3.5 text-amber-500" /> Deneyim Skoru
                 </span>
                 <div>{renderStars(viewingFirma.deneyim_skoru || 0)}</div>
                 <p className="text-[11px] text-slate-500">
@@ -383,9 +410,9 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
                 </p>
               </div>
 
-              <div className="bg-slate-50 dark:bg-slate-900/60 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  🎯 Kalite Skoru
+              <div className="bg-slate-50/80 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-blue-500" /> Kalite Skoru
                 </span>
                 <div>{renderStars(viewingFirma.kalite_skoru || 0)}</div>
                 <p className="text-[11px] text-slate-500">
@@ -393,9 +420,9 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
                 </p>
               </div>
 
-              <div className="bg-slate-50 dark:bg-slate-900/60 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  💳 Ödeme & Sözleşme Disiplini
+              <div className="bg-slate-50/80 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-emerald-500" /> Ödeme &amp; Sözleşme Disiplini
                 </span>
                 <div>
                   {viewingFirma.odeme_disiplini === 0 ? (
@@ -525,6 +552,14 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({ viewingFirma, setViewi
         {activeTab === 'teminler' && (
           /* GEÇMİŞ DOĞRUDAN TEMİNLER TAB */
           <FirmaGecmisTeminler firmaId={viewingFirma.id} firmaUnvan={viewingFirma.unvan} />
+        )}
+
+        {activeTab === 'faturalar' && (
+          <FirmaFaturalariTab
+            firmaId={viewingFirma.id}
+            firmaUnvan={viewingFirma.unvan}
+            vergiNo={viewingFirma.vergi_no}
+          />
         )}
       </div>
     </div>

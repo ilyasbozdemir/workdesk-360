@@ -73,6 +73,9 @@ export const DocumentLayout = React.forwardRef<
 
     const isLastPage = pageNumber !== undefined && totalPages !== undefined &&
       pageNumber === totalPages;
+    // Varsayılan olarak resmî doğrudan temin belgeleri Kurum İçi (kurumIci !== false) kabul edilir;
+    // yalnızca açıkça `kurumIci === false` olduğunda Kurum Dışı iletişim alt bilgisi basılır.
+    const isKurumIci = data?.kurumIci !== false;
 
     return (
       <div
@@ -159,7 +162,7 @@ export const DocumentLayout = React.forwardRef<
         <div
           style={{
             marginTop: hideHeader ? "0px" : "10px",
-            paddingBottom: hideFooter || data?.kurumIci ? "0.2cm" : "2.5cm",
+            paddingBottom: hideFooter || isKurumIci ? "0.2cm" : "2.5cm",
             flex: "1 0 auto",
           }}
           className="document-content"
@@ -180,7 +183,7 @@ export const DocumentLayout = React.forwardRef<
         </div>
 
         {/* FOOTER */}
-        {!hideFooter && !data?.kurumIci && (
+        {!hideFooter && !isKurumIci && (
           <div style={{ marginTop: "auto", width: "100%" }}>
             <DocumentFooter data={data} />
           </div>

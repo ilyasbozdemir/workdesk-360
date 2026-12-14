@@ -1,4 +1,4 @@
-import { Money } from "@temin360/domain";
+import { Money } from "../../domain/money";
 import { FileUseCase } from "./FileUseCase";
 import type { EventPublisher, FileRepository } from "../ports";
 

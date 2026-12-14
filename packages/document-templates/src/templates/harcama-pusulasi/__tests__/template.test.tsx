@@ -28,7 +28,7 @@ describe("HarcamaPusulasi — Şablon Bileşeni Görsel & HTML Testleri", () => 
     expect(html).toContain("Kemal Güner");
     expect(html).toContain("Rasimpaşa Mah. Rıhtım Cad. No:4");
     expect(html).toContain("12.500,00");
-    expect(html).toContain("₺");
+    expect(html).toContain("TL");
     expect(html).toContain("Mustafa Kaya");
     expect(html).toContain("Harcama Yetkilisi");
   });
