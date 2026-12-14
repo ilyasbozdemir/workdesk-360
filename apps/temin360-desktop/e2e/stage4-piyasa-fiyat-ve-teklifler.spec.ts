@@ -176,46 +176,36 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     }
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
 
-    // "+ Yeni Firma" doğrudan "Yeni İstekli Firma Kaydı" modalını açar (eski akışta
-    // önce seçim modalı açılırsa içindeki "+ Yeni Firma Kaydı" butonuna tıklar).
-    const openNewFirmModal = async (): Promise<void> => {
+    // "+ Yeni Firma" doğrudan ortak FirmaModal ("Yeni Tedarikçi Firma Ekle") modalını açar.
+    const createFirmViaModal = async (
+      unvan: string,
+      vkn: string,
+      telefon: string,
+      email: string,
+      il: string
+    ): Promise<void> => {
       await newFirmButton.click({ force: true })
-      const modalTitle = page.locator('text=Yeni İstekli Firma Kaydı').first()
-      if (!(await modalTitle.isVisible({ timeout: 2500 }).catch(() => false))) {
-        const entryBtn = page.locator('button:has-text("Yeni Firma Kaydı")').first()
-        await expect(entryBtn).toBeVisible({ timeout: 10000 })
-        await entryBtn.click()
-      }
+      const modalTitle = page.locator('text=Yeni Tedarikçi Firma Ekle').first()
       await expect(modalTitle).toBeVisible({ timeout: 10000 })
+      await page.locator('input[placeholder="Firma ticari ünvanı"]').first().fill(unvan)
+      const expandBtn = page.locator('button:has-text("Adres, Banka & Vergi Bilgilerini Göster")').first()
+      if (await expandBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await expandBtn.click()
+      }
+      await page.locator('input[placeholder="Vergi No"]').first().fill(vkn)
+      await page.locator('input[placeholder="Telefon"]').first().fill(telefon)
+      await page.locator('input[placeholder="E-mail"]').first().fill(email)
+      await page.locator('input[placeholder="İl"]').first().fill(il)
+      await page.locator('button:has-text("Firmayı Kaydet")').first().click()
+      await expect(modalTitle).not.toBeVisible({ timeout: 10000 })
+      await expect(page.locator(`text=${unvan}`).first()).toBeVisible({ timeout: 10000 })
     }
-    await openNewFirmModal()
 
-    // Modal açıldı
-    await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({ timeout: 10000 })
-    await page.locator('input[placeholder*="ABC Medikal"], input[placeholder*="Örn:"]').first().fill(firma1Unvan)
-    await page.locator('input[placeholder*="VKN"]').first().fill(firma1Vkn)
-    await page.locator('input[placeholder*="0312"]').first().fill('03121112233')
-    await page.locator('input[placeholder*="info@firma.com"]').first().fill('firmaA@test.com')
-    await page.locator('input[placeholder*="Çankaya"]').first().fill('Ankara')
-
-    // Kaydet ve Dosyaya Ekle
-    await page.locator('button:has-text("Kaydet ve Dosyaya Ekle")').first().click()
-    await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).not.toBeVisible({ timeout: 10000 })
-    await expect(page.locator(`text=${firma1Unvan}`).first()).toBeVisible({ timeout: 10000 })
+    await createFirmViaModal(firma1Unvan, firma1Vkn, '03121112233', 'firmaA@test.com', 'Ankara')
     console.log('[Stage 4 Test] Firma 1 arayüz üzerinden eklendi ve listede görüntülendi.')
 
     // Firma 2 Ekle
-    await openNewFirmModal()
-    await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).toBeVisible({ timeout: 10000 })
-    await page.locator('input[placeholder*="ABC Medikal"], input[placeholder*="Örn:"]').first().fill(firma2Unvan)
-    await page.locator('input[placeholder*="VKN"]').first().fill(firma2Vkn)
-    await page.locator('input[placeholder*="0312"]').first().fill('03124445566')
-    await page.locator('input[placeholder*="info@firma.com"]').first().fill('firmaB@test.com')
-    await page.locator('input[placeholder*="Çankaya"]').first().fill('İstanbul')
-
-    await page.locator('button:has-text("Kaydet ve Dosyaya Ekle")').first().click()
-    await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).not.toBeVisible({ timeout: 10000 })
-    await expect(page.locator(`text=${firma2Unvan}`).first()).toBeVisible({ timeout: 10000 })
+    await createFirmViaModal(firma2Unvan, firma2Vkn, '03124445566', 'firmaB@test.com', 'İstanbul')
     console.log('[Stage 4 Test] Firma 2 arayüz üzerinden eklendi ve listede görüntülendi.')
 
     // SQLite Veritabanı Kontrolü (Firmalar)

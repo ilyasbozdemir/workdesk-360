@@ -286,27 +286,25 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
     }
     await expect(newFirmBtn).toBeVisible({ timeout: 10000 })
     await newFirmBtn.click({ force: true })
-    // "+ Yeni Firma" doğrudan "Yeni İstekli Firma Kaydı" modalını açar (eski akışta
-    // önce seçim modalı açılırsa içindeki "+ Yeni Firma Kaydı" butonuna tıklar).
-    const newFirmModalTitle = page.locator('text=Yeni İstekli Firma Kaydı').first()
-    if (!(await newFirmModalTitle.isVisible({ timeout: 2500 }).catch(() => false))) {
-      const newFirmEntryBtn = page.locator('button:has-text("Yeni Firma Kaydı")').first()
-      await expect(newFirmEntryBtn).toBeVisible({ timeout: 10000 })
-      await newFirmEntryBtn.click()
-    }
+    // "+ Yeni Firma" doğrudan ortak FirmaModal ("Yeni Tedarikçi Firma Ekle") modalını açar.
+    const newFirmModalTitle = page.locator('text=Yeni Tedarikçi Firma Ekle').first()
     await expect(newFirmModalTitle).toBeVisible({
       timeout: 10000
     })
     await page
-      .locator('input[placeholder*="ABC Medikal"], input[placeholder*="Örn:"]')
+      .locator('input[placeholder="Firma ticari ünvanı"]')
       .first()
       .fill('Gamma UI E2E Ltd.')
-    await page.locator('input[placeholder*="VKN"]').first().fill('9055544433')
-    await page.locator('input[placeholder*="0312"]').first().fill('03127000303')
-    await page.locator('input[placeholder*="info@firma.com"]').first().fill('gamma@ui-e2e.test')
-    await page.locator('input[placeholder*="Çankaya"]').first().fill('İzmir')
-    await page.locator('button:has-text("Kaydet ve Dosyaya Ekle")').first().click()
-    await expect(page.locator('text=Yeni İstekli Firma Kaydı').first()).not.toBeVisible({
+    const expandBtn = page.locator('button:has-text("Adres, Banka & Vergi Bilgilerini Göster")').first()
+    if (await expandBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await expandBtn.click()
+    }
+    await page.locator('input[placeholder="Vergi No"]').first().fill('9055544433')
+    await page.locator('input[placeholder="Telefon"]').first().fill('03127000303')
+    await page.locator('input[placeholder="E-mail"]').first().fill('gamma@ui-e2e.test')
+    await page.locator('input[placeholder="İl"]').first().fill('İzmir')
+    await page.locator('button:has-text("Firmayı Kaydet")').first().click()
+    await expect(newFirmModalTitle).not.toBeVisible({
       timeout: 10000
     })
     await expect(page.locator('text=Gamma UI E2E Ltd.').first()).toBeVisible({ timeout: 15000 })
