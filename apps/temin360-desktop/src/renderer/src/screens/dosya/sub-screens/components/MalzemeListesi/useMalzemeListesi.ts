@@ -4,9 +4,12 @@ import { useSettingsStore } from '../../../../../store/settingsStore'
 import { recalculateDossierTotals } from '../../../../../services/dossier/dossierPriceSyncService'
 import {
   batchInsertDossierItems,
+  deleteDossierItem,
   fetchMalzemeListesiBundle,
   insertDossierItem,
-  syncAllDossierItemsToLibrary
+  reorderDossierItems,
+  syncAllDossierItemsToLibrary,
+  updateDossierItem
 } from '../../../../../services/dossier/malzemeListesiRepository'
 import {
   buildDossierDocumentStatuses,
@@ -381,18 +384,9 @@ export function useMalzemeListesi(
     }
 
     try {
-      // İlgili kalem silinirken tekliflerini de dosya bazlı temizle
-      await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminKalemTeklif WHERE temin_kalem_id = ? AND temin_dosya_id = ?',
-        [id, activeDosyaId]
-      )
-      const res = await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminKalem WHERE id = ? AND temin_dosya_id = ?',
-        [id, activeDosyaId]
-      )
-      if (res.success) {
+      // İlgili kalem ve teklifleri Main DI + IPC üzerinden atomik olarak silinir
+      const ok = await deleteDossierItem(activeDosyaId, id)
+      if (ok) {
         notifyAfterImpactedChange('Kalem Silme', impact)
         await loadData()
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
@@ -458,12 +452,14 @@ export function useMalzemeListesi(
     }
 
     try {
-      const res = await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminKalem SET kalem_adi = ?, aciklama = ?, miktar = ?, birim = ?, kdv_orani = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND temin_dosya_id = ?',
-        [trimmedName, editAciklama.trim() || null, editMiktar, editBirim, editKdv, id, activeDosyaId]
-      )
-      if (res.success) {
+      const ok = await updateDossierItem(activeDosyaId, id, {
+        kalem_adi: trimmedName,
+        aciklama: editAciklama.trim() || null,
+        miktar: editMiktar,
+        birim: editBirim,
+        kdv_orani: editKdv
+      })
+      if (ok) {
         setEditingId(null)
         await recalculateDossierTotals({ dosyaId: activeDosyaId })
         notifyAfterImpactedChange('Kalem Düzenleme', impact)
@@ -471,10 +467,10 @@ export function useMalzemeListesi(
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        alert('Kalem kaydedilirken hata: ' + (res.error || 'Bilinmeyen hata'))
+        alert('Kalem kaydedilirken hata: Güncellenecek kayıt bulunamadı.')
       }
     } catch (err: any) {
-      alert(err.message)
+      alert('Kalem kaydedilirken hata: ' + (err?.message || 'Bilinmeyen hata'))
     }
   }
 
@@ -493,11 +489,8 @@ export function useMalzemeListesi(
     if (!isValidDosyaId(activeDosyaId)) return
     setItems(newItems)
     try {
-      const queries = newItems.map((item, idx) => ({
-        sql: 'UPDATE DATA_TeminKalem SET sira_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND temin_dosya_id = ?',
-        params: [idx + 1, item.id, activeDosyaId]
-      }))
-      await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
+      const orderedIds = newItems.map((item) => Number(item.id)).filter((id) => Number.isFinite(id) && id > 0)
+      await reorderDossierItems(activeDosyaId, orderedIds)
       emitAppEvent('items:changed', { dosyaId: activeDosyaId })
     } catch (err) {
       console.error('Sıralama güncellenirken hata:', err)
@@ -548,28 +541,14 @@ export function useMalzemeListesi(
       const confirmed = confirm(syncPrompt)
       if (!confirmed) return false
 
-      await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE DATA_TeminKalem SET 
-          kalem_adi = ?, 
-          tasinir_kodu = COALESCE(?, tasinir_kodu), 
-          okas_kodu = COALESCE(?, okas_kodu), 
-          birim = COALESCE(?, birim), 
-          tipi = COALESCE(?, tipi),
-          kdv_orani = COALESCE(?, kdv_orani),
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND temin_dosya_id = ?`,
-        [
-          targetLibItem.kalem_adi,
-          targetLibItem.tasinir_kodu || null,
-          targetLibItem.okas_kodu || null,
-          targetLibItem.birim || null,
-          targetLibItem.tipi || null,
-          targetLibItem.kdv_orani ?? null,
-          item.id,
-          activeDosyaId
-        ]
-      )
+      await updateDossierItem(activeDosyaId, item.id, {
+        kalem_adi: targetLibItem.kalem_adi,
+        tasinir_kodu: targetLibItem.tasinir_kodu || item.tasinir_kodu || null,
+        okas_kodu: targetLibItem.okas_kodu || item.okas_kodu || null,
+        birim: targetLibItem.birim || item.birim,
+        tipi: targetLibItem.tipi || item.tipi,
+        kdv_orani: targetLibItem.kdv_orani ?? item.kdv_orani
+      })
 
       notifyAfterImpactedChange('Katalog Senkronizasyonu', impact)
       await loadData()

@@ -1,13 +1,15 @@
 import React from 'react'
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest'
 import { renderToString } from 'react-dom/server'
-import { DocumentRenderer } from '@worksuite-360/document-engine'
-import { registerTeminTemplates } from '@temin360/document-templates'
+import { DocumentEngine, DocumentRenderer } from '@worksuite-360/document-engine'
+import { InstitutionalHeaderProvider, registerTeminTemplates } from '@temin360/document-templates'
 import {
   buildProjectedDocumentData,
   compileDocumentHtml,
-  refreshDocumentFromDb
+  refreshDocumentFromDb,
+  saveDocumentToDb
 } from '../hooks/helpers/previewExportUtils'
+import { onAppEvent } from '../../../../../utils/appEvents'
 
 describe('P0 Preview vs Export (PDF/DOCX/Print) Gerçek Firma Teklifi Eşitliği', () => {
   beforeAll(() => {
@@ -194,5 +196,150 @@ describe('P0 Preview vs Export (PDF/DOCX/Print) Gerçek Firma Teklifi Eşitliği
       overwritePersonnel: true
     })
     expect(result).toBe(lockedFormData)
+  })
+})
+
+describe('P2.2-B saveDocumentToDb Yazma Akışı (db:query yerine atomik db:transaction)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete (globalThis as any).window
+  })
+
+  it('sunulacak_makam ve evrak_sayisi güncellemelerini read-only db:query yerine tek atomik db:transaction ile yapar ve cache/event senkronize eder', async () => {
+    const invokeMock = vi.fn().mockResolvedValue({ success: true, totalChanges: 1 })
+    const winTarget = new EventTarget()
+    ;(globalThis as any).window = Object.assign(winTarget, {
+      electron: {
+        ipcRenderer: {
+          invoke: invokeMock
+        }
+      }
+    })
+
+    vi.spyOn(DocumentEngine, 'saveDocument').mockResolvedValue(undefined as any)
+    const clearCacheSpy = vi.spyOn(InstitutionalHeaderProvider, 'clearCache')
+    const dossierUpdatedListener = vi.fn()
+    const unsubscribe = onAppEvent('dossier:updated', dossierUpdatedListener)
+
+    try {
+      await saveDocumentToDb({
+        activeDosyaId: 42,
+        resolvedId: 'harcama-talimati',
+        selectedDocId: 'harcama-talimati',
+        activeTemplateConf: { id: 'harcama-talimati', name: 'Harcama Talimatı' },
+        formData: {
+          sunulacakMakamAdi: 'BELEDİYE BAŞKANLIĞINA',
+          evrakSayisi: 'E-96904102-934.02-0017',
+          butceYili: 2026
+        },
+        localShowLogoLeft: false,
+        localShowLogoRight: false,
+        logoLeft: null,
+        logoRight: null,
+        institutionLogo: null,
+        orientation: 'portrait'
+      })
+
+      // Asla read-only db:query üzerinden UPDATE gönderilmemeli
+      const dbQueryCalls = invokeMock.mock.calls.filter(([ch]) => ch === 'db:query')
+      expect(dbQueryCalls).toHaveLength(0)
+
+      // Tek atomik db:transaction çağrısı yapılmalı
+      const txCalls = invokeMock.mock.calls.filter(([ch]) => ch === 'db:transaction')
+      expect(txCalls).toHaveLength(1)
+      const statements = txCalls[0][1]
+      expect(statements).toHaveLength(1)
+      expect(statements[0].sql).toContain('UPDATE DATA_TeminDosyasi SET')
+      expect(statements[0].sql).toContain('sunulacak_makam = ?')
+      expect(statements[0].sql).toContain('evrak_sayisi = ?')
+      expect(statements[0].sql).toContain('temin_no = ?')
+      expect(statements[0].params).toEqual([
+        'BELEDİYE BAŞKANLIĞINA',
+        '96904102-934.02-0017',
+        '2026/17',
+        42
+      ])
+
+      expect(clearCacheSpy).toHaveBeenCalledWith(42)
+      expect(dossierUpdatedListener).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'dossier:updated',
+          payload: { dosyaId: 42 }
+        })
+      )
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  it('snapshot.locked === true olduğunda dosya üst verisi (DATA_TeminDosyasi) üzerine yazma yapmaz', async () => {
+    const invokeMock = vi.fn().mockResolvedValue({ success: true })
+    ;(globalThis as any).window = {
+      electron: {
+        ipcRenderer: {
+          invoke: invokeMock
+        }
+      }
+    }
+    vi.spyOn(DocumentEngine, 'saveDocument').mockResolvedValue(undefined as any)
+
+    await saveDocumentToDb({
+      activeDosyaId: 42,
+      resolvedId: 'harcama-talimati',
+      selectedDocId: 'harcama-talimati',
+      activeTemplateConf: { id: 'harcama-talimati', name: 'Harcama Talimatı' },
+      formData: {
+        snapshot: { locked: true },
+        sunulacakMakamAdi: 'DEĞİŞTİRİLMEMELİ',
+        evrakSayisi: '96904102-934.02-0099'
+      },
+      localShowLogoLeft: false,
+      localShowLogoRight: false,
+      logoLeft: null,
+      logoRight: null,
+      institutionLogo: null,
+      orientation: 'portrait'
+    })
+
+    expect(invokeMock).not.toHaveBeenCalled()
+  })
+
+  it('db:transaction başarısız dönerse dossier:updated eventini yayınlamaz ve uyarı loglar', async () => {
+    const invokeMock = vi.fn().mockResolvedValue({ success: false, error: 'SQLITE_BUSY' })
+    const winTarget = new EventTarget()
+    ;(globalThis as any).window = Object.assign(winTarget, {
+      electron: {
+        ipcRenderer: {
+          invoke: invokeMock
+        }
+      }
+    })
+    vi.spyOn(DocumentEngine, 'saveDocument').mockResolvedValue(undefined as any)
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const dossierUpdatedListener = vi.fn()
+    const unsubscribe = onAppEvent('dossier:updated', dossierUpdatedListener)
+
+    try {
+      await saveDocumentToDb({
+        activeDosyaId: 42,
+        resolvedId: 'harcama-talimati',
+        selectedDocId: 'harcama-talimati',
+        activeTemplateConf: { id: 'harcama-talimati', name: 'Harcama Talimatı' },
+        formData: {
+          sunulacakMakamAdi: 'BAŞKANLIK MAKAMINA'
+        },
+        localShowLogoLeft: false,
+        localShowLogoRight: false,
+        logoLeft: null,
+        logoRight: null,
+        institutionLogo: null,
+        orientation: 'portrait'
+      })
+
+      expect(warnSpy).toHaveBeenCalled()
+      expect(dossierUpdatedListener).not.toHaveBeenCalled()
+    } finally {
+      unsubscribe()
+    }
   })
 })

@@ -13,6 +13,13 @@ import type {
     RemoveDossierFirmResult,
     UpdateDossierFirmInput,
 } from "../application/contracts/IDossierFirmRepository";
+import type {
+    BatchInsertCommonData,
+    BatchInsertDossierRow,
+    DossierItemBundle,
+    InsertDossierItemInput,
+    UpdateDossierItemInput,
+} from "../application/contracts/IDossierItemRepository";
 
 /**
  * Electron Main IPC Arabirimi
@@ -74,6 +81,15 @@ export const IPC_PROCUREMENT_CHANNELS = {
     CREATE_AND_INVITE_FIRM: "procurement:firms:create-and-invite",
     UPDATE_DOSSIER_FIRM: "procurement:firms:update",
     REMOVE_DOSSIER_FIRM: "procurement:firms:remove",
+    // Dosya İhtiyaç Kalemleri CRUD ve Kütüphane Senkronizasyon Kanalları (P2.2-B)
+    FETCH_DOSSIER_ITEM_BUNDLE: "procurement:items:fetch-bundle",
+    INSERT_DOSSIER_ITEM: "procurement:items:insert",
+    UPDATE_DOSSIER_ITEM: "procurement:items:update",
+    DELETE_DOSSIER_ITEM: "procurement:items:delete",
+    REORDER_DOSSIER_ITEMS: "procurement:items:reorder",
+    BATCH_INSERT_DOSSIER_ITEMS: "procurement:items:batch-insert",
+    DUPLICATE_DOSSIER_ITEMS: "procurement:items:duplicate",
+    SYNC_DOSSIER_ITEMS_TO_LIBRARY: "procurement:items:sync-library",
 } as const;
 
 export type ProcurementIpcChannel =
@@ -304,6 +320,81 @@ export function registerProcurementFacadeIpcHandlers(
             facade.removeDossierFirm(params.dosyaId, params.teminFirmaId),
         options,
     );
+
+    // Dosya İhtiyaç Kalemleri CRUD İşleyicileri (P2.2-B)
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.FETCH_DOSSIER_ITEM_BUNDLE,
+        (dosyaId: number) => facade.fetchDossierItemBundle(dosyaId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.INSERT_DOSSIER_ITEM,
+        (input: InsertDossierItemInput) => facade.insertDossierItem(input),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_ITEM,
+        (params: {
+            dosyaId: number;
+            itemId: number;
+            patch: UpdateDossierItemInput;
+        }) => facade.updateDossierItem(params.dosyaId, params.itemId, params.patch),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DELETE_DOSSIER_ITEM,
+        (params: { dosyaId: number; itemId: number }) =>
+            facade.deleteDossierItem(params.dosyaId, params.itemId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.REORDER_DOSSIER_ITEMS,
+        (params: { dosyaId: number; orderedIds: number[] }) =>
+            facade.reorderDossierItems(params.dosyaId, params.orderedIds),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.BATCH_INSERT_DOSSIER_ITEMS,
+        (params: {
+            validRows: BatchInsertDossierRow[];
+            commonData: BatchInsertCommonData;
+            dosyaId: number | null;
+            autoAddToLibrary: boolean;
+        }) =>
+            facade.batchInsertDossierItems(
+                params.validRows,
+                params.commonData,
+                params.dosyaId,
+                params.autoAddToLibrary,
+            ),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DUPLICATE_DOSSIER_ITEMS,
+        (params: { dosyaId: number; selectedItems: any[] }) =>
+            facade.duplicateDossierItems(params.dosyaId, params.selectedItems),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.SYNC_DOSSIER_ITEMS_TO_LIBRARY,
+        () => facade.syncAllDossierItemsToLibrary(),
+        options,
+    );
 }
 
 /**
@@ -443,6 +534,77 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 dosyaId,
                 teminFirmaId,
             });
+        },
+        // Dosya İhtiyaç Kalemleri CRUD İstemci Metotları (P2.2-B)
+        async fetchDossierItemBundle(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DossierItemBundle>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.FETCH_DOSSIER_ITEM_BUNDLE,
+                dosyaId,
+            );
+        },
+        async insertDossierItem(
+            input: InsertDossierItemInput,
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.INSERT_DOSSIER_ITEM,
+                input,
+            );
+        },
+        async updateDossierItem(
+            dosyaId: number,
+            itemId: number,
+            patch: UpdateDossierItemInput,
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_ITEM, {
+                dosyaId,
+                itemId,
+                patch,
+            });
+        },
+        async deleteDossierItem(
+            dosyaId: number,
+            itemId: number,
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DELETE_DOSSIER_ITEM, {
+                dosyaId,
+                itemId,
+            });
+        },
+        async reorderDossierItems(
+            dosyaId: number,
+            orderedIds: number[],
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.REORDER_DOSSIER_ITEMS, {
+                dosyaId,
+                orderedIds,
+            });
+        },
+        async batchInsertDossierItems(params: {
+            validRows: BatchInsertDossierRow[];
+            commonData: BatchInsertCommonData;
+            dosyaId: number | null;
+            autoAddToLibrary: boolean;
+        }): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BATCH_INSERT_DOSSIER_ITEMS,
+                params,
+            );
+        },
+        async duplicateDossierItems(
+            dosyaId: number,
+            selectedItems: any[],
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DUPLICATE_DOSSIER_ITEMS, {
+                dosyaId,
+                selectedItems,
+            });
+        },
+        async syncAllDossierItemsToLibrary(): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYNC_DOSSIER_ITEMS_TO_LIBRARY,
+            );
         },
     };
 }

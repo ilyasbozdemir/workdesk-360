@@ -38,9 +38,28 @@ export interface BatchInsertCommonData {
   kdv_orani?: number;
 }
 
+export interface UpdateDossierItemInput {
+  kalem_adi?: string;
+  aciklama?: string | null;
+  miktar?: number;
+  birim?: string;
+  kdv_orani?: number;
+  tasinir_kodu?: string | null;
+  okas_kodu?: string | null;
+  tipi?: string;
+  sira_no?: number | null;
+}
+
 export interface IDossierItemRepository {
   fetchBundle(dosyaId: number): Promise<DossierItemBundle>;
   insertItem(input: InsertDossierItemInput): Promise<boolean>;
+  updateItem(
+    dosyaId: number,
+    itemId: number,
+    patch: UpdateDossierItemInput,
+  ): Promise<boolean>;
+  deleteItem(dosyaId: number, itemId: number): Promise<boolean>;
+  reorderItems(dosyaId: number, orderedIds: number[]): Promise<boolean>;
   batchInsertItems(
     validRows: BatchInsertDossierRow[],
     commonData: BatchInsertCommonData,

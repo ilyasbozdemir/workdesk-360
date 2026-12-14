@@ -5,6 +5,7 @@ import type {
   DossierItemBundle,
   IDossierItemRepository,
   InsertDossierItemInput,
+  UpdateDossierItemInput,
 } from "../../../application/contracts/IDossierItemRepository";
 
 /**
@@ -101,6 +102,91 @@ export class SqliteDossierItemRepository implements IDossierItemRepository {
       ],
     });
 
+    await this.db.transaction(statements);
+    return true;
+  }
+
+  async updateItem(
+    dosyaId: number,
+    itemId: number,
+    patch: UpdateDossierItemInput,
+  ): Promise<boolean> {
+    const sets: string[] = [];
+    const params: unknown[] = [];
+
+    if (patch.kalem_adi !== undefined) {
+      sets.push("kalem_adi = ?");
+      params.push(patch.kalem_adi.trim());
+    }
+    if (patch.aciklama !== undefined) {
+      sets.push("aciklama = ?");
+      params.push(patch.aciklama === null ? null : String(patch.aciklama).trim() || null);
+    }
+    if (patch.miktar !== undefined) {
+      sets.push("miktar = ?");
+      params.push(patch.miktar);
+    }
+    if (patch.birim !== undefined) {
+      sets.push("birim = ?");
+      params.push(patch.birim.trim());
+    }
+    if (patch.kdv_orani !== undefined) {
+      sets.push("kdv_orani = ?");
+      params.push(patch.kdv_orani);
+    }
+    if (patch.tasinir_kodu !== undefined) {
+      sets.push("tasinir_kodu = ?");
+      params.push(patch.tasinir_kodu === null ? null : String(patch.tasinir_kodu).trim() || null);
+    }
+    if (patch.okas_kodu !== undefined) {
+      sets.push("okas_kodu = ?");
+      params.push(patch.okas_kodu === null ? null : String(patch.okas_kodu).trim() || null);
+    }
+    if (patch.tipi !== undefined) {
+      sets.push("tipi = ?");
+      params.push(patch.tipi);
+    }
+    if (patch.sira_no !== undefined) {
+      sets.push("sira_no = ?");
+      params.push(patch.sira_no);
+    }
+
+    if (sets.length === 0) return true;
+
+    sets.push("updated_at = CURRENT_TIMESTAMP");
+    params.push(itemId, dosyaId);
+    const sql = `UPDATE DATA_TeminKalem SET ${sets.join(", ")} WHERE id = ? AND temin_dosya_id = ?`;
+    if (this.db.execute) {
+      const res = await this.db.execute(sql, params);
+      return (res?.changes ?? 0) > 0;
+    }
+    await this.db.transaction([{ sql, params }]);
+    return true;
+  }
+
+  async deleteItem(dosyaId: number, itemId: number): Promise<boolean> {
+    await this.db.transaction([
+      {
+        sql: `DELETE FROM DATA_TeminKalemTeklif
+              WHERE temin_kalem_id IN (
+                SELECT id FROM DATA_TeminKalem WHERE id = ? AND temin_dosya_id = ?
+              )`,
+        params: [itemId, dosyaId],
+      },
+      {
+        sql: `DELETE FROM DATA_TeminKalem WHERE id = ? AND temin_dosya_id = ?`,
+        params: [itemId, dosyaId],
+      },
+    ]);
+    return true;
+  }
+
+  async reorderItems(dosyaId: number, orderedIds: number[]): Promise<boolean> {
+    if (orderedIds.length === 0) return true;
+    const statements: SqlStatement[] = orderedIds.map((id, idx) => ({
+      sql: `UPDATE DATA_TeminKalem SET sira_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND temin_dosya_id = ?`,
+      params: [idx + 1, id, dosyaId],
+    }));
     await this.db.transaction(statements);
     return true;
   }

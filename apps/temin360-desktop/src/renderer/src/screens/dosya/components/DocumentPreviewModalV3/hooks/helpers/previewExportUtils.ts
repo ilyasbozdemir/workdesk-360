@@ -303,41 +303,65 @@ export async function saveDocumentToDb({
     documentPreloadService.updateCachedResolvedData(selectedDocId, activeDosyaId, dataToSave)
   }
 
-  // Dosya genelinde de sunulacak makamı ve evrak sayısını senkronize et
-  if (activeDosyaId && window.electron?.ipcRenderer) {
-    if (explicitMakam) {
-      try {
-        await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'UPDATE DATA_TeminDosyasi SET sunulacak_makam = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [explicitMakam, activeDosyaId]
-        )
-      } catch (e) {
-        console.warn('[saveDocumentToDb] Dosya sunulacak_makam güncelleme hatası:', e)
+  // Dosya genelinde de sunulacak makamı ve evrak sayısını atomik yazma kanalıyla (db:transaction) senkronize et.
+  // Not: Read-only `db:query` kanalı sqlGuard tarafından reddedildiği için asla UPDATE için kullanılmaz.
+  const isSnapshotLocked = formData.snapshot?.locked === true
+  if (activeDosyaId && !isSnapshotLocked && window.electron?.ipcRenderer) {
+    const dossierSets: string[] = []
+    const dossierParams: unknown[] = []
+
+    if (explicitMakam && String(explicitMakam).trim().length > 0) {
+      dossierSets.push('sunulacak_makam = ?')
+      dossierParams.push(String(explicitMakam).trim())
+    }
+
+    const explicitEvrakSayisi = formData.evrakSayisi
+      ? String(formData.evrakSayisi).replace(/^E-/i, '').trim()
+      : null
+    if (
+      explicitEvrakSayisi &&
+      !explicitEvrakSayisi.includes('/') &&
+      /^\d+-\d+\.\d+-\d+$/.test(explicitEvrakSayisi)
+    ) {
+      dossierSets.push('evrak_sayisi = ?')
+      dossierParams.push(explicitEvrakSayisi)
+
+      const match = explicitEvrakSayisi.match(/-(\d+)$/)
+      if (match) {
+        const evrakSeq = parseInt(match[1], 10)
+        if (!isNaN(evrakSeq) && evrakSeq > 0 && evrakSeq < 100000) {
+          const parsedYear = Number(formData.butceYili || formData.butce_yili)
+          const fileYear =
+            Number.isFinite(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100
+              ? parsedYear
+              : new Date().getFullYear()
+          dossierSets.push('temin_no = ?')
+          dossierParams.push(`${fileYear}/${evrakSeq}`)
+        }
       }
     }
 
-    const explicitEvrakSayisi = formData.evrakSayisi ? String(formData.evrakSayisi).replace(/^E-/i, '').trim() : null
-    if (explicitEvrakSayisi && !explicitEvrakSayisi.includes('/') && /^\d+-\d+\.\d+-\d+$/.test(explicitEvrakSayisi)) {
+    if (dossierSets.length > 0) {
+      dossierSets.push('updated_at = CURRENT_TIMESTAMP')
+      dossierParams.push(activeDosyaId)
       try {
-        let updateSql = 'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-        const params: any[] = [explicitEvrakSayisi, activeDosyaId]
-
-        const match = explicitEvrakSayisi.match(/-(\d+)$/)
-        if (match) {
-          const evrakSeq = parseInt(match[1], 10)
-          if (!isNaN(evrakSeq) && evrakSeq > 0 && evrakSeq < 100000) {
-            const fileYear = new Date().getFullYear()
-            const newTeminNo = `${fileYear}/${evrakSeq}`
-            updateSql = 'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ?, temin_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-            params.splice(1, 0, newTeminNo)
+        const txRes = await window.electron.ipcRenderer.invoke('db:transaction', [
+          {
+            sql: `UPDATE DATA_TeminDosyasi SET ${dossierSets.join(', ')} WHERE id = ?`,
+            params: dossierParams
           }
+        ])
+        if (txRes && txRes.success === false) {
+          console.warn(
+            '[saveDocumentToDb] Dosya üst verisi (sunulacak_makam/evrak_sayisi) güncellenemedi:',
+            txRes.error || 'Bilinmeyen yazma hatası'
+          )
+        } else {
+          InstitutionalHeaderProvider.clearCache(activeDosyaId)
+          emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
         }
-
-        await window.electron.ipcRenderer.invoke('db:query', updateSql, params)
-        InstitutionalHeaderProvider.clearCache(activeDosyaId)
       } catch (e) {
-        console.warn('[saveDocumentToDb] Dosya evrak_sayisi güncelleme hatası:', e)
+        console.warn('[saveDocumentToDb] Dosya üst verisi güncelleme hatası:', e)
       }
     }
   }

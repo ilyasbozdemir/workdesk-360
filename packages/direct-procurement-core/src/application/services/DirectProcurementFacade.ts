@@ -9,6 +9,14 @@ import type { RequirementService } from "./RequirementService";
 import type { CommissionService } from "./CommissionService";
 import type { PriceResearchService } from "./PriceResearchService";
 import type { DossierFirmService } from "./DossierFirmService";
+import type { DossierItemService } from "./DossierItemService";
+import type {
+    BatchInsertCommonData,
+    BatchInsertDossierRow,
+    DossierItemBundle,
+    InsertDossierItemInput,
+    UpdateDossierItemInput,
+} from "../contracts/IDossierItemRepository";
 import type {
     CreateAndInviteFirmResult,
     CreatePoolFirmInput,
@@ -45,6 +53,7 @@ export interface DirectProcurementFacadeDeps {
     commissionService: CommissionService;
     priceResearchService: PriceResearchService;
     dossierFirmService?: DossierFirmService;
+    dossierItemService?: DossierItemService;
     approvalService: ApprovalService;
     documentService: DocumentService;
     printerService: PrinterService;
@@ -268,5 +277,72 @@ export class DirectProcurementFacade {
         teminFirmaId: number,
     ): Promise<Result<RemoveDossierFirmResult, AppError>> {
         return this.requireDossierFirmService().removeDossierFirm(dosyaId, teminFirmaId);
+    }
+
+    // ─── 6. DOSYA İHTİYAÇ KALEMLERİ (P2.2-B MAIN DI / IPC) ───────────────────
+
+    private requireDossierItemService(): DossierItemService {
+        if (!this.deps.dossierItemService) {
+            throw new AppError({
+                code: "DOSSIER_ITEM_SERVICE_NOT_CONFIGURED",
+                message: "DossierItemService konteynere kayıtlı değil.",
+            });
+        }
+        return this.deps.dossierItemService;
+    }
+
+    async fetchDossierItemBundle(dosyaId: number): Promise<Result<DossierItemBundle, AppError>> {
+        return this.requireDossierItemService().fetchBundleResult(dosyaId);
+    }
+
+    async insertDossierItem(input: InsertDossierItemInput): Promise<Result<boolean, AppError>> {
+        return this.requireDossierItemService().insertItemResult(input);
+    }
+
+    async updateDossierItem(
+        dosyaId: number,
+        itemId: number,
+        patch: UpdateDossierItemInput,
+    ): Promise<Result<boolean, AppError>> {
+        return this.requireDossierItemService().updateItemResult(dosyaId, itemId, patch);
+    }
+
+    async deleteDossierItem(
+        dosyaId: number,
+        itemId: number,
+    ): Promise<Result<boolean, AppError>> {
+        return this.requireDossierItemService().deleteItemResult(dosyaId, itemId);
+    }
+
+    async reorderDossierItems(
+        dosyaId: number,
+        orderedIds: number[],
+    ): Promise<Result<boolean, AppError>> {
+        return this.requireDossierItemService().reorderItemsResult(dosyaId, orderedIds);
+    }
+
+    async batchInsertDossierItems(
+        validRows: BatchInsertDossierRow[],
+        commonData: BatchInsertCommonData,
+        dosyaId: number | null,
+        autoAddToLibrary: boolean,
+    ): Promise<Result<boolean, AppError>> {
+        return this.requireDossierItemService().batchInsertItemsResult(
+            validRows,
+            commonData,
+            dosyaId,
+            autoAddToLibrary,
+        );
+    }
+
+    async duplicateDossierItems(
+        dosyaId: number,
+        selectedItems: any[],
+    ): Promise<Result<boolean, AppError>> {
+        return this.requireDossierItemService().duplicateItemsResult(dosyaId, selectedItems);
+    }
+
+    async syncAllDossierItemsToLibrary(): Promise<Result<number, AppError>> {
+        return this.requireDossierItemService().syncAllDossierItemsToLibraryResult();
     }
 }

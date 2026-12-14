@@ -1,62 +1,91 @@
-import {
-  DossierItemService,
-  SqliteDossierItemRepository,
-  type BatchInsertCommonData,
-  type BatchInsertDossierRow,
-  type DossierItemBundle,
-  type InsertDossierItemInput,
-  type SqlExecutor,
-  type SqlStatement
+import type {
+  BatchInsertCommonData,
+  BatchInsertDossierRow,
+  DossierItemBundle,
+  InsertDossierItemInput,
+  ProcurementIpcResponse,
+  UpdateDossierItemInput
 } from '@temin360/direct-procurement-core'
-import { dbClient } from '../db/dbClient'
+import { getProcurementClient } from '../procurement/procurementClient'
 
 export type {
   DossierItemBundle as MalzemeListesiBundle,
   InsertDossierItemInput,
+  UpdateDossierItemInput,
   BatchInsertDossierRow,
   BatchInsertCommonData
 }
 
-const rendererSqlExecutor: SqlExecutor = {
-  query: async <T = any>(sql: string, params: readonly unknown[] = []): Promise<T[]> => {
-    return dbClient.query<T>(sql, [...params])
-  },
-  execute: async (sql: string, params: readonly unknown[] = []): Promise<{ changes?: number }> => {
-    const res = await dbClient.run(sql, [...params])
-    return { changes: res.changes }
-  },
-  transaction: async (statements: readonly SqlStatement[]): Promise<void> => {
-    await dbClient.transaction(
-      statements.map((s) => ({ sql: s.sql, params: s.params ? [...s.params] : [] }))
-    )
+function unwrapIpcResponse<T>(res: ProcurementIpcResponse<T>, fallbackMessage: string): T {
+  if (!res || !res.success) {
+    const message =
+      res && 'error' in res && res.error?.message ? res.error.message : fallbackMessage
+    throw new Error(message)
   }
+  return res.data
 }
 
-export const dossierItemService = new DossierItemService(
-  new SqliteDossierItemRepository(rendererSqlExecutor)
-)
+let lastAutoLibrarySyncAt = 0
 
-export function fetchMalzemeListesiBundle(dosyaId: number): Promise<DossierItemBundle> {
-  return dossierItemService.fetchBundle(dosyaId)
+export async function fetchMalzemeListesiBundle(dosyaId: number): Promise<DossierItemBundle> {
+  const res = await getProcurementClient().fetchDossierItemBundle(dosyaId)
+  return unwrapIpcResponse(res, 'İhtiyaç listesi verileri alınamadı.')
 }
 
-export function insertDossierItem(input: InsertDossierItemInput): Promise<boolean> {
-  return dossierItemService.insertItem(input)
+export async function insertDossierItem(input: InsertDossierItemInput): Promise<boolean> {
+  const res = await getProcurementClient().insertDossierItem(input)
+  return unwrapIpcResponse(res, 'Kalem eklenemedi.')
 }
 
-export function batchInsertDossierItems(
+export async function updateDossierItem(
+  dosyaId: number,
+  itemId: number,
+  patch: UpdateDossierItemInput
+): Promise<boolean> {
+  const res = await getProcurementClient().updateDossierItem(dosyaId, itemId, patch)
+  return unwrapIpcResponse(res, 'Kalem güncellenemedi.')
+}
+
+export async function deleteDossierItem(dosyaId: number, itemId: number): Promise<boolean> {
+  const res = await getProcurementClient().deleteDossierItem(dosyaId, itemId)
+  return unwrapIpcResponse(res, 'Kalem silinemedi.')
+}
+
+export async function reorderDossierItems(
+  dosyaId: number,
+  orderedIds: number[]
+): Promise<boolean> {
+  const res = await getProcurementClient().reorderDossierItems(dosyaId, orderedIds)
+  return unwrapIpcResponse(res, 'Kalem sıralaması güncellenemedi.')
+}
+
+export async function batchInsertDossierItems(
   validRows: BatchInsertDossierRow[],
   commonData: BatchInsertCommonData,
   dosyaId: number | null,
   autoAddToLibrary: boolean
 ): Promise<boolean> {
-  return dossierItemService.batchInsertItems(validRows, commonData, dosyaId, autoAddToLibrary)
+  const res = await getProcurementClient().batchInsertDossierItems({
+    validRows,
+    commonData,
+    dosyaId,
+    autoAddToLibrary
+  })
+  return unwrapIpcResponse(res, 'Toplu kalem ekleme işlemi başarısız oldu.')
 }
 
-export function duplicateDossierItems(dosyaId: number, selectedItems: any[]): Promise<boolean> {
-  return dossierItemService.duplicateItems(dosyaId, selectedItems)
+export async function duplicateDossierItems(
+  dosyaId: number,
+  selectedItems: any[]
+): Promise<boolean> {
+  const res = await getProcurementClient().duplicateDossierItems(dosyaId, selectedItems)
+  return unwrapIpcResponse(res, 'Seçili kalemler kopyalanamadı.')
 }
 
-export function syncAllDossierItemsToLibrary(force = false): Promise<number> {
-  return dossierItemService.syncAllDossierItemsToLibrary(force)
+export async function syncAllDossierItemsToLibrary(force = false): Promise<number> {
+  const now = Date.now()
+  if (!force && now - lastAutoLibrarySyncAt < 30_000) return 0
+  lastAutoLibrarySyncAt = now
+  const res = await getProcurementClient().syncAllDossierItemsToLibrary()
+  return unwrapIpcResponse(res, 'Kalemler kütüphaneye senkronize edilemedi.')
 }

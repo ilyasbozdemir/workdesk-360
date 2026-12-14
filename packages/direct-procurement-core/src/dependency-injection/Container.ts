@@ -30,12 +30,14 @@ import { SqliteApprovalRepository } from "../infrastructure/persistence/reposito
 import { SqliteRequirementRepository } from "../infrastructure/persistence/repositories/SqliteRequirementRepository";
 import { SqlitePriceResearchRepository } from "../infrastructure/persistence/repositories/SqlitePriceResearchRepository";
 import { SqliteDossierFirmRepository } from "../infrastructure/persistence/repositories/SqliteDossierFirmRepository";
+import { SqliteDossierItemRepository } from "../infrastructure/persistence/repositories/SqliteDossierItemRepository";
 import { ProcurementFileService } from "../application/services/ProcurementFileService";
 import { CommissionService } from "../application/services/CommissionService";
 import { ApprovalService } from "../application/services/ApprovalService";
 import { RequirementService } from "../application/services/RequirementService";
 import { PriceResearchService } from "../application/services/PriceResearchService";
 import { DossierFirmService } from "../application/services/DossierFirmService";
+import { DossierItemService } from "../application/services/DossierItemService";
 import { DocumentService } from "../application/services/DocumentService";
 import { PrinterService } from "../application/services/PrinterService";
 import { CompliancePolicyService } from "../application/services/CompliancePolicyService";
@@ -49,6 +51,7 @@ import type { IApprovalRepository } from "../application/contracts/IApprovalRepo
 import type { IRequirementRepository } from "../application/contracts/IRequirementRepository";
 import type { IPriceResearchRepository } from "../application/contracts/IPriceResearchRepository";
 import type { IDossierFirmRepository } from "../application/contracts/IDossierFirmRepository";
+import type { IDossierItemRepository } from "../application/contracts/IDossierItemRepository";
 
 /**
  * Dependency Injection Token Tanımları
@@ -71,6 +74,7 @@ export const TOKENS = {
     RequirementRepository: Symbol.for("RequirementRepository"),
     PriceResearchRepository: Symbol.for("PriceResearchRepository"),
     DossierFirmRepository: Symbol.for("DossierFirmRepository"),
+    DossierItemRepository: Symbol.for("DossierItemRepository"),
 
     // Use Cases
     EnterQuoteUseCase: Symbol.for("EnterQuoteUseCase"),
@@ -88,6 +92,7 @@ export const TOKENS = {
     RequirementService: Symbol.for("RequirementService"),
     PriceResearchService: Symbol.for("PriceResearchService"),
     DossierFirmService: Symbol.for("DossierFirmService"),
+    DossierItemService: Symbol.for("DossierItemService"),
     DocumentService: Symbol.for("DocumentService"),
     PrinterPort: Symbol.for("PrinterPort"),
     PrinterService: Symbol.for("PrinterService"),
@@ -277,6 +282,10 @@ export function createDirectProcurementContainer(
         TOKENS.DossierFirmRepository,
         () => new SqliteDossierFirmRepository(db),
     );
+    container.registerFactory<IDossierItemRepository>(
+        TOKENS.DossierItemRepository,
+        () => new SqliteDossierItemRepository(db),
+    );
 
     // 4. Use Cases
     container.registerFactory<EnterQuoteUseCase>(
@@ -385,6 +394,10 @@ export function createDirectProcurementContainer(
         TOKENS.DossierFirmService,
         (c) => new DossierFirmService(c.resolve<IDossierFirmRepository>(TOKENS.DossierFirmRepository)),
     );
+    container.registerFactory<DossierItemService>(
+        TOKENS.DossierItemService,
+        (c) => new DossierItemService(c.resolve<IDossierItemRepository>(TOKENS.DossierItemRepository)),
+    );
     container.registerFactory<DocumentService>(
         TOKENS.DocumentService,
         (c) => new DocumentService(c.resolve<IApprovalRepository>(TOKENS.ApprovalRepository)),
@@ -418,6 +431,7 @@ export function createDirectProcurementContainer(
                 commissionService: c.resolve<CommissionService>(TOKENS.CommissionService),
                 priceResearchService: c.resolve<PriceResearchService>(TOKENS.PriceResearchService),
                 dossierFirmService: c.resolve<DossierFirmService>(TOKENS.DossierFirmService),
+                dossierItemService: c.resolve<DossierItemService>(TOKENS.DossierItemService),
                 approvalService: c.resolve<ApprovalService>(TOKENS.ApprovalService),
                 documentService: c.resolve<DocumentService>(TOKENS.DocumentService),
                 printerService: c.resolve<PrinterService>(TOKENS.PrinterService),
