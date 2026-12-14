@@ -176,13 +176,17 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     }
     await expect(newFirmButton).toBeVisible({ timeout: 10000 })
 
-    // "Yeni Firma" önce İstekli Firma Seçimi modalını açar; yeni firma kaydı
-    // formu onun içindeki "+ Yeni Firma Kaydı" butonuyla açılır.
+    // "+ Yeni Firma" doğrudan "Yeni İstekli Firma Kaydı" modalını açar (eski akışta
+    // önce seçim modalı açılırsa içindeki "+ Yeni Firma Kaydı" butonuna tıklar).
     const openNewFirmModal = async (): Promise<void> => {
       await newFirmButton.click({ force: true })
-      const entryBtn = page.locator('button:has-text("Yeni Firma Kaydı")').first()
-      await expect(entryBtn).toBeVisible({ timeout: 10000 })
-      await entryBtn.click()
+      const modalTitle = page.locator('text=Yeni İstekli Firma Kaydı').first()
+      if (!(await modalTitle.isVisible({ timeout: 2500 }).catch(() => false))) {
+        const entryBtn = page.locator('button:has-text("Yeni Firma Kaydı")').first()
+        await expect(entryBtn).toBeVisible({ timeout: 10000 })
+        await entryBtn.click()
+      }
+      await expect(modalTitle).toBeVisible({ timeout: 10000 })
     }
     await openNewFirmModal()
 
