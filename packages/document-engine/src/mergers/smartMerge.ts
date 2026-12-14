@@ -40,16 +40,30 @@ const DEFAULT_SOURCE_PRIORITY_FIELDS = [
   'toplam_tutar'
 ]
 
+function parsePositiveId(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 ? String(raw) : null
+  }
+  const str = String(raw).trim()
+  if (!str) return null
+  const num = Number(str)
+  if (!Number.isNaN(num)) {
+    return Number.isFinite(num) && num > 0 ? String(num) : null
+  }
+  return str
+}
+
 /**
  * İki kalem nesnesinin aynı kaleme ait olup olmadığını kontrol eder.
  */
 function isSameItem(a: any, b: any, matchKeys: string[]): boolean {
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
-  // Her iki kalemde de birincil kimlik (id) varsa, farklı id'ler kesinlikle farklı kalemdir
+  // Her iki kalemde de geçerli birincil kimlik (id > 0) varsa, farklı id'ler kesinlikle farklı kalemdir
   // (silinen kalem ile aynı siraNo'yu alan yeni kalemin yanlış eşleşmesini önler).
-  const aId = a.id !== undefined && a.id !== null ? String(a.id).trim() : ''
-  const bId = b.id !== undefined && b.id !== null ? String(b.id).trim() : ''
-  if (aId !== '' && bId !== '') {
+  const aId = parsePositiveId(a.id)
+  const bId = parsePositiveId(b.id)
+  if (aId !== null && bId !== null) {
     return aId === bId
   }
   for (const key of matchKeys) {
@@ -79,6 +93,9 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
 ): T {
   if (!existingSnapshot) return { ...freshSourceData }
   if (!freshSourceData) return { ...existingSnapshot }
+  if ((existingSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+    return { ...existingSnapshot }
+  }
 
   const matchKeys = options?.itemMatchKeys || DEFAULT_ITEM_MATCH_KEYS
   const sourcePriorityFields = options?.sourcePriorityFields || DEFAULT_SOURCE_PRIORITY_FIELDS
@@ -153,10 +170,15 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       'gorevlendirilenler',
       'dagitimListesi'
     ]
+    const hasExplicitLiveCommission = Boolean(
+      (freshSourceData as Record<string, unknown>)._hasLiveDossierCommission
+    )
     for (const caf of commissionArrayFields) {
-      const freshVal = freshSourceData[caf]
-      if (Array.isArray(freshVal) && freshVal.length > 0) {
-        merged[caf] = freshVal
+      if (Object.prototype.hasOwnProperty.call(freshSourceData, caf)) {
+        const freshVal = freshSourceData[caf]
+        if (Array.isArray(freshVal) && (freshVal.length > 0 || hasExplicitLiveCommission)) {
+          merged[caf] = freshVal
+        }
       }
     }
 
@@ -178,9 +200,10 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       if (!snapName && freshName) {
         merged[nameKey] = freshSourceData[nameKey]
       }
-      // Aynı kişi (veya isim boş) ise değişen güncel unvanı yansıt
-      const isSamePerson = !snapName || !freshName || snapName === freshName
-      if (isSamePerson) {
+      // Yalnızca aynı kişi (veya snapshot ismi boş + kaynak ismi dolu) ise güncel unvanı yansıt;
+      // kaynakta isim boşsa kullanıcının manuel unvanını asla ezme.
+      const isSamePerson = snapName === freshName || (!snapName && Boolean(freshName))
+      if (isSamePerson && Boolean(freshName)) {
         for (const tk of titleKeys) {
           const freshTitle = freshSourceData[tk]
           if (typeof freshTitle === 'string' && freshTitle.trim() !== '') {
@@ -222,11 +245,23 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       }
 
       const mergedList: unknown[] = []
+      const usedIndices = new Set<number>()
 
-      // Taze kaynaktaki her kalemi incele
+      // Taze kaynaktaki her kalemi incele; bir eski kalem en fazla bir taze kalemle eşleşebilir
       for (let i = 0; i < freshArr.length; i++) {
         const freshItem = freshArr[i]
-        const existingItem = existingArr.find((e) => isSameItem(e, freshItem, matchKeys))
+        let existingIdx = -1
+        for (let j = 0; j < existingArr.length; j++) {
+          if (usedIndices.has(j)) continue
+          if (isSameItem(existingArr[j], freshItem, matchKeys)) {
+            existingIdx = j
+            break
+          }
+        }
+        const existingItem = existingIdx >= 0 ? existingArr[existingIdx] : undefined
+        if (existingIdx >= 0) {
+          usedIndices.add(existingIdx)
+        }
 
         if (existingItem) {
           // Mevcut kalem: Kullanıcının özel düzenlemelerini koru, kaynaktaki ad/kod/miktar/fiyat alanlarını güncelle

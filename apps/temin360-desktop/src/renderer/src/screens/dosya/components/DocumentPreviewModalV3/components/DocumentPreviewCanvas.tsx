@@ -1,7 +1,6 @@
 import React from "react";
 import { FileText, Layers } from "lucide-react";
 import {
-  getTemplateMapping,
   IhtiyacListesiType,
   resolveTemplateKey,
   TemplateComponentType,
@@ -11,14 +10,11 @@ import {
 import {
   type DocumentDataLayers,
   DocumentRenderer,
-  projectTemplateData,
-  resolveDocument,
 } from "@worksuite-360/document-engine";
 import { Personel } from "../types";
 import { TemplateOptionItem } from "../templateResolver";
-import { useSettingsStore } from "../../../../../store/settingsStore";
-import { formatDateString } from "../../../contextBuilder/dateHelpers";
 import { useDocumentMasterLookups } from "../hooks/useDocumentMasterLookups";
+import { buildProjectedDocumentData } from "../hooks/helpers/previewExportUtils";
 
 interface DocumentPreviewCanvasProps {
   isLoading?: boolean;
@@ -142,15 +138,6 @@ export function DocumentPreviewCanvas({
     );
   }
 
-  // Issue #108: Şablona giden veri (Mustache/template data) temiz record + master -> view çözümlemesinden gelir;
-  // master listeleri (personelListesi/firmaListesi/birimListesi) ve _live/_has runtime bayrakları data içine karıştırılmaz.
-  const baseTemplateData: Record<string, any> = documentLayers
-    ? {
-        ...resolveDocument(documentLayers.record, documentLayers.master),
-        ...documentLayers.view,
-      }
-    : { ...formData };
-
   const effectivePersonelListesi = isEditingMode
     ? personelListesi && personelListesi.length > 0
       ? personelListesi
@@ -167,47 +154,15 @@ export function DocumentPreviewCanvas({
       : separateLookups.birimListesi
     : [];
 
-  const rawSolLogo =
-    documentLayers?.master.kurum?.solLogo ?? formData.solLogo ?? null;
-  const rawSagLogo =
-    documentLayers?.master.kurum?.sagLogo ?? formData.sagLogo ?? null;
-
-  const rawMergedData = {
-    ...baseTemplateData,
-    tarih: formatDateString(baseTemplateData.tarih) ||
-      formatDateString(baseTemplateData.onayaSunulanTarih) ||
-      toTrDate(new Date()),
-    onayaSunulanTarih: formatDateString(baseTemplateData.onayaSunulanTarih) ||
-      formatDateString(baseTemplateData.tarih) ||
-      toTrDate(new Date()),
-    onayTarihi: formatDateString(baseTemplateData.onayTarihi) ||
-      formatDateString(baseTemplateData.olurTarihi) ||
-      formatDateString(baseTemplateData.dosyaTarihi) ||
-      "",
-    dosyaTarihi: formatDateString(baseTemplateData.dosyaTarihi) || "",
-    teslimTarihi: formatDateString(baseTemplateData.teslimTarihi) || "",
-    solLogo: localShowLogoLeft
-      ? (rawSolLogo && String(rawSolLogo).trim() !== "" ? rawSolLogo : null) ||
-        useSettingsStore.getState().logoLeft ||
-        useSettingsStore.getState().institutionLogo ||
-        null
-      : null,
-    sagLogo: localShowLogoRight
-      ? (rawSagLogo && String(rawSagLogo).trim() !== "" ? rawSagLogo : null) ||
-        useSettingsStore.getState().logoRight ||
-        null
-      : null,
-    olurYazisi: baseTemplateData.olurYazisi !== false,
-    kurumIci:
-      baseTemplateData.kurumIci !== undefined
-        ? baseTemplateData.kurumIci !== false
-        : useSettingsStore.getState().defaultKurumIci,
+  // Preview ve Export (PDF / DOCX / Print) aynı ortak projection hazırlayıcısını kullanır
+  const mergedData = buildProjectedDocumentData({
+    templateKey: effectiveTemplateKey,
+    formData: formData as Record<string, any>,
+    documentLayers,
+    localShowLogoLeft,
+    localShowLogoRight,
     orientation,
-  };
-
-  // Yalnızca seçili şablonun data.mapping kontratındaki (+ altEslestirme) ve ortak antet alanlarını geçir
-  const tplMapping = getTemplateMapping(effectiveTemplateKey);
-  const mergedData = projectTemplateData(rawMergedData, tplMapping);
+  });
 
   return (
     <div

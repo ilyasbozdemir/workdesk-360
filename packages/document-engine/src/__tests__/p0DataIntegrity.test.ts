@@ -5,6 +5,7 @@ import {
   DocumentEngine,
   DocumentRenderer,
   TemplateRegistry,
+  smartMergeDocumentData,
   type DocumentStorageAdapter
 } from '../index'
 
@@ -236,5 +237,188 @@ describe('P0 Veri Doğruluğu: Snapshot Kalem/Personel Senkronu ve Projeksiyon E
     expect(previewReceived).not.toHaveProperty('gereksizBaskaSablonAlani')
     expect(previewReceived).not.toHaveProperty('_internalFlag')
     expect(previewReceived).not.toHaveProperty('kurumAdres')
+  })
+
+  it('smartMerge: id=0 eşleştirme yapmaz, usedIndices ile mükerrer tasinirKodu çapraz eşleşmesini engeller, boş komisyonu temizler ve freshName yokken manuel unvanı korur', () => {
+    const existing = {
+      ihtiyacKalemleri: [
+        { id: 0, tasinirKodu: '150.01', malzemeAdi: 'Kalem A', ozelligi: 'Özel Not A', miktar: 1 },
+        { id: 0, tasinirKodu: '150.01', malzemeAdi: 'Kalem B', ozelligi: 'Özel Not B', miktar: 2 }
+      ],
+      fiyatKomisyonu: [{ adSoyad: 'Eski Üye', unvan: 'Memur' }],
+      harcamaYetkilisiAdi: 'Manuel Yetkili',
+      harcamaYetkilisiUnvan: 'Manuel Unvan'
+    }
+
+    const fresh = {
+      ihtiyacKalemleri: [
+        { id: 0, tasinirKodu: '150.01', malzemeAdi: 'Kalem A Güncel', miktar: 10 },
+        { id: 0, tasinirKodu: '150.01', malzemeAdi: 'Kalem B Güncel', miktar: 20 }
+      ],
+      fiyatKomisyonu: [],
+      _hasLiveDossierCommission: true,
+      harcamaYetkilisiAdi: '',
+      harcamaYetkilisiUnvan: 'Varsayılan DB Unvanı'
+    }
+
+    const merged = smartMergeDocumentData(existing as any, fresh as any, {
+      overwritePersonnel: 'titles-and-commissions'
+    }) as any
+
+    // usedIndices sayesinde 1. satır 'Özel Not A', 2. satır 'Özel Not B' ile ayrı ayrı eşleşmeli
+    expect(merged.ihtiyacKalemleri).toHaveLength(2)
+    expect(merged.ihtiyacKalemleri[0].ozelligi).toBe('Özel Not A')
+    expect(merged.ihtiyacKalemleri[0].miktar).toBe(10)
+    expect(merged.ihtiyacKalemleri[1].ozelligi).toBe('Özel Not B')
+    expect(merged.ihtiyacKalemleri[1].miktar).toBe(20)
+
+    // Boş komisyon dizisi açıkça geldiğinde eski komisyon temizlenmeli
+    expect(merged.fiyatKomisyonu).toEqual([])
+
+    // freshName boşken kullanıcının manuel unvanı ezilmemeli
+    expect(merged.harcamaYetkilisiAdi).toBe('Manuel Yetkili')
+    expect(merged.harcamaYetkilisiUnvan).toBe('Manuel Unvan')
+  })
+
+  it('snapshot.locked === true olduğunda saveDocument, syncWithSource, resetToDefault, deleteDocument ve smartMerge veriyi korur', async () => {
+    const lockedData = {
+      snapshot: { locked: true, lockedAt: '2026-12-10T10:00:00Z' },
+      konu: 'Onaylanmış Kilitli Belge',
+      harcamaYetkilisiUnvan: 'Kilitli Unvan'
+    }
+
+    const storage: DocumentStorageAdapter = {
+      getDocument: vi.fn(async () => ({
+        success: true,
+        exists: true,
+        record: {
+          id: 55,
+          dosyaId: 1,
+          templateKey: TEMPLATE_KEY,
+          data: lockedData,
+          sablonVersiyon: 2
+        }
+      })),
+      saveDocument: vi.fn(async () => ({ success: true, id: 55 })),
+      deleteDocument: vi.fn(async () => ({ success: true })),
+      resetDocument: vi.fn(async () => ({ success: true }))
+    }
+
+    TemplateRegistry.register(
+      {
+        templateKey: TEMPLATE_KEY,
+        name: 'P0LockedTest',
+        title: 'P0 Locked Test',
+        category: 'test',
+        categoryLabel: 'Test',
+        orientation: 'portrait',
+        dataMapping: { konu: { aciklama: 'Konu' }, harcamaYetkilisiUnvan: { aciklama: 'Unvan' } },
+        resolver: {
+          resolve: vi.fn(async () => ({
+            konu: 'Yeni DB Konusu',
+            harcamaYetkilisiUnvan: 'Yeni DB Unvanı'
+          }))
+        },
+        renderer: ({ data }) => React.createElement('div', null, String((data as any)?.konu || ''))
+      },
+      { allowOverride: true }
+    )
+
+    DocumentEngine.setStorageAdapter(storage)
+
+    // 1. smartMerge kilitli snapshot'ı değiştirmez
+    const mergedLocked = smartMergeDocumentData(lockedData as any, {
+      konu: 'Ezilmemeli',
+      harcamaYetkilisiUnvan: 'Ezilmemeli'
+    } as any, { overwritePersonnel: true })
+    expect(mergedLocked.konu).toBe('Onaylanmış Kilitli Belge')
+
+    // 2. syncWithSource kilitli snapshot'ı değiştirmez
+    const synced = await DocumentEngine.syncWithSource({
+      dosyaId: 1,
+      templateKey: TEMPLATE_KEY,
+      existingData: lockedData
+    })
+    expect((synced.data as any).konu).toBe('Onaylanmış Kilitli Belge')
+
+    // 3. saveDocument kilitli snapshot üzerine yazmayı reddeder (data.snapshot.locked: false gönderilse bile!)
+    await expect(
+      DocumentEngine.saveDocument({
+        dosyaId: 1,
+        templateKey: TEMPLATE_KEY,
+        data: { konu: 'Üzerine Yazma Denemesi', snapshot: { locked: false } },
+        validateBeforeSave: false
+      })
+    ).rejects.toThrow(/Kilitli/i)
+    expect(storage.saveDocument).not.toHaveBeenCalled()
+
+    // 4. resetToDefault kilitli snapshot'ı sıfırlamayı reddeder
+    await expect(
+      DocumentEngine.resetToDefault({ dosyaId: 1, templateKey: TEMPLATE_KEY })
+    ).rejects.toThrow(/Kilitli/i)
+    expect(storage.resetDocument).not.toHaveBeenCalled()
+
+    // 5. deleteDocument kilitli snapshot'ı silmeyi reddeder
+    await expect(
+      DocumentEngine.deleteDocument({ dosyaId: 1, templateKey: TEMPLATE_KEY })
+    ).rejects.toThrow(/Kilitli/i)
+    expect(storage.deleteDocument).not.toHaveBeenCalled()
+
+    // 6. Yalnızca açık ve kontrollü unlockDocument aksiyonu kilidi açar ve gerekçeyi kaydeder
+    const unlockRes = await DocumentEngine.unlockDocument({
+      dosyaId: 1,
+      templateKey: TEMPLATE_KEY,
+      reason: 'İdare onay revizyonu'
+    })
+    expect(unlockRes.success).toBe(true)
+    expect(storage.saveDocument).toHaveBeenCalledTimes(1)
+    const unlockedPayload = (storage.saveDocument as any).mock.calls[0][0].data
+    expect(unlockedPayload.snapshot.locked).toBe(false)
+    expect(unlockedPayload.snapshot.unlockReason).toBe('İdare onay revizyonu')
+    expect(typeof unlockedPayload.snapshot.unlockedAt).toBe('string')
+  })
+
+  it('DocumentEngine.saveDocument kayıt sırasında mapping projeksiyonunu uygular ve snapshot meta bilgisini korur', async () => {
+    const savedPayloads: Record<string, unknown>[] = []
+    const storage: DocumentStorageAdapter = {
+      getDocument: vi.fn(async () => ({ success: true, exists: false })),
+      saveDocument: vi.fn(async (p) => {
+        savedPayloads.push(p.data)
+        return { success: true, id: 77 }
+      }),
+      deleteDocument: vi.fn(async () => ({ success: true })),
+      resetDocument: vi.fn(async () => ({ success: true }))
+    }
+
+    TemplateRegistry.register(
+      {
+        templateKey: TEMPLATE_KEY,
+        name: 'P0SaveProj',
+        title: 'P0 Save Proj',
+        category: 'test',
+        categoryLabel: 'Test',
+        orientation: 'portrait',
+        dataMapping: { konu: { aciklama: 'Konu' } },
+        renderer: ({ data }) => React.createElement('div', null, String((data as any)?.konu || ''))
+      },
+      { allowOverride: true }
+    )
+    DocumentEngine.setStorageAdapter(storage)
+
+    await DocumentEngine.saveDocument({
+      dosyaId: 1,
+      templateKey: TEMPLATE_KEY,
+      data: {
+        konu: 'Temiz Kayıt',
+        alakasizAlan: 'Silinmeli',
+        snapshot: { locked: true }
+      },
+      validateBeforeSave: false
+    })
+
+    expect(savedPayloads).toHaveLength(1)
+    expect(savedPayloads[0]).toHaveProperty('konu', 'Temiz Kayıt')
+    expect(savedPayloads[0]).toHaveProperty('snapshot', { locked: true })
+    expect(savedPayloads[0]).not.toHaveProperty('alakasizAlan')
   })
 })

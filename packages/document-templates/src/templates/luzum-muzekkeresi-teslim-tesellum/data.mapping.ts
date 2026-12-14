@@ -110,6 +110,18 @@ export const dataMapping: ProcessMapping = {
   },
   teslimAlanlar: { aciklama: 'Şablon alanı (teslimAlanlar)' },
   teslimEdenler: { aciklama: 'Şablon alanı (teslimEdenler)' },
+  teslimEden_0_adSoyad: { aciklama: 'Teslim Eden Personel Adı' },
+  teslimEden_0_unvan: { aciklama: 'Teslim Eden Personel Unvanı' },
+  teslimAlan_0_adSoyad: { aciklama: 'Teslim Alan Personel Adı' },
+  teslimAlan_0_unvan: { aciklama: 'Teslim Alan Personel Unvanı' },
+  teslimAlanPersonelAdi: { aciklama: 'Teslim Alan Personel Adı' },
+  teslimAlanPersonelUnvan: { aciklama: 'Teslim Alan Personel Unvanı' },
+  teslimEdenPersonelAdi: { aciklama: 'Teslim Eden Personel Adı' },
+  teslimEdenPersonelUnvan: { aciklama: 'Teslim Eden Personel Unvanı' },
+  kazananFirma: { aciklama: 'Kazanan / Yüklenici Firma' },
+  firmaAdi: { aciklama: 'Firma Adı' },
+  onayaSunulanTarih: { aciklama: 'Onaya Sunulan Tarih' },
+  teslimTarihi: { aciklama: 'Teslim Tarihi' },
 };
 
 export const LuzumTeslimTesellumMapping = dataMapping;

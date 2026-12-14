@@ -6,6 +6,7 @@ import {
 } from '@temin360/direct-procurement-core'
 import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
 import { recordDiagnosticEvent } from './dossierDiagnosticsService'
+import { calculateInvoiceFinancials } from '../../screens/bkmybs-mali-yonetim/utils/invoiceFinancials'
 
 export const HESAPLAMA_ESASI_ORTALAMA = PRICING_BASIS_ORTALAMA
 export const HESAPLAMA_ESASI_EN_DUSUK = PRICING_BASIS_EN_DUSUK
@@ -984,33 +985,22 @@ export function calculateDogrudanTeminInvoiceFinancials(
   kararPuluUygula: boolean = false,
   damgaVergisiUygula: boolean = true
 ) {
-  const kdvMultiplier = (100 + kdvOrani) / 100
-  const matrah = brutTutar > 0 ? Number((brutTutar / kdvMultiplier).toFixed(2)) : 0
-  const kdvTutari = Number((brutTutar - matrah).toFixed(2))
-
-  let tevkifatKatsayisi = 0
-  if (tevkifatOrani === '2/10') tevkifatKatsayisi = 0.2
-  else if (tevkifatOrani === '3/10') tevkifatKatsayisi = 0.3
-  else if (tevkifatOrani === '4/10') tevkifatKatsayisi = 0.4
-  else if (tevkifatOrani === '5/10') tevkifatKatsayisi = 0.5
-  else if (tevkifatOrani === '7/10') tevkifatKatsayisi = 0.7
-  else if (tevkifatOrani === '9/10') tevkifatKatsayisi = 0.9
-  else if (tevkifatOrani === 'Tam') tevkifatKatsayisi = 1.0
-
-  const tevkifatTutari = Number((kdvTutari * tevkifatKatsayisi).toFixed(2))
-  const damgaVergisi = damgaVergisiUygula ? Number((matrah * 0.00948).toFixed(2)) : 0
-  const kararPulu = kararPuluUygula ? Number((matrah * 0.00569).toFixed(2)) : 0
-
-  const toplamKesinti = Number((damgaVergisi + kararPulu + tevkifatTutari).toFixed(2))
-  const netOdenecek = Number((brutTutar - toplamKesinti).toFixed(2))
+  const res = calculateInvoiceFinancials(
+    brutTutar,
+    kdvOrani,
+    tevkifatOrani,
+    kararPuluUygula,
+    damgaVergisiUygula,
+    false
+  )
 
   return {
-    matrah,
-    kdvTutari,
-    tevkifatTutari,
-    damgaVergisi,
-    kararPulu,
-    toplamKesinti,
-    netOdenecek
+    matrah: res.matrah,
+    kdvTutari: res.kdvTutari,
+    tevkifatTutari: res.tevkifatTutari,
+    damgaVergisi: res.damgaVergisi,
+    kararPulu: res.kararPulu,
+    toplamKesinti: res.toplamKesinti,
+    netOdenecek: res.netOdenecek
   }
 }

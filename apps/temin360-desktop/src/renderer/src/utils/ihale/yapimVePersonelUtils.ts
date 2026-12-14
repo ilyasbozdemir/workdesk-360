@@ -175,13 +175,23 @@ export interface ButceSinirKontrolSonucu {
   mesaj: string
 }
 
+function assertValidMoney(amount: number, label: string): Money {
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
+    throw new RangeError(
+      `Geçersiz bütçe/harcama tutarı (${label}): sıfır veya pozitif sonlu bir sayı olmalıdır (gelen: ${String(amount)}).`
+    )
+  }
+  if (amount === 0) return Money.ZERO
+  return Money.fromTL(amount.toFixed(2))
+}
+
 export function denetleButceYuzdeOnSiniri(input: ButceSinirKontrolInput): ButceSinirKontrolSonucu {
   const { yillikToplamOdenek, oncekiHarcananToplam22d, buAlimTutari } = input
   const coreSonuc = denetleYuzde10Siniri({
     kategori: 'mal',
-    odenek: Money.fromTL(Math.max(0, yillikToplamOdenek).toFixed(2)),
-    mevcutHarcama: Money.fromTL(Math.max(0, oncekiHarcananToplam22d).toFixed(2)),
-    yeniAlim: Money.fromTL(Math.max(0, buAlimTutari).toFixed(2))
+    odenek: assertValidMoney(yillikToplamOdenek, 'yillikToplamOdenek'),
+    mevcutHarcama: assertValidMoney(oncekiHarcananToplam22d, 'oncekiHarcananToplam22d'),
+    yeniAlim: assertValidMoney(buAlimTutari, 'buAlimTutari')
   })
 
   const yuzdeOnTavan = Number(coreSonuc.azamiTutar.kurus) / 100

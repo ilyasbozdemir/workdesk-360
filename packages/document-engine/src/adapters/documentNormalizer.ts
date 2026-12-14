@@ -643,6 +643,16 @@ const BASE_TEMPLATE_KEYS = new Set([
   "onaylayanPersonelUnvan",
   "hazirlayanPersonelAdi",
   "hazirlayanPersonelUnvan",
+  "headerDefinition",
+  "antetBirimGosterilsin",
+  "birimAntetteGosterilsin",
+  "antetteBirimGoster",
+  "antetEkSatir",
+  "ortaLogo",
+  "rota",
+  "hideHeader",
+  "hideFooter",
+  "antetGoster",
 ]);
 
 /**
@@ -682,12 +692,37 @@ const VARIANT_ITEM_PRESERVE_KEYS = [
   "kdvTutari",
   "kdvDahilToplam",
   "firmaFiyatlari",
+  "firmaTeklifleri",
+  "firmaTeklifleriDetay",
+  "bids",
+  "enUygunFirmaAdi",
+  "enUygunBirimFiyat",
+  "enDusukBirimFiyat",
+  "ortalamaBirimFiyat",
+  "secilenBirimFiyat",
+  "kodu",
   "teklifler",
   "fiyat1",
   "fiyat2",
   "fiyat3",
   "fiyat4",
   "fiyat5",
+  "temin_firma_id",
+  "firma_id",
+  "unvan",
+  "firmaAdi",
+  "firma_adi",
+  "vergiNo",
+  "vergi_no",
+  "vergiDairesi",
+  "adres",
+  "telefon",
+  "eposta",
+  "yetkili",
+  "teklifToplami",
+  "kazandi_mi",
+  "alimTarihi",
+  "kazananFirma",
   "adSoyad",
   "ad_soyad",
   "unvan",
@@ -746,13 +781,25 @@ export function projectTemplateData<T extends Record<string, unknown>>(
     }
   }
 
+  const allowDynamicCommissionKeys =
+    allowed.has("komisyon") ||
+    allowed.has("fiyatKomisyonu") ||
+    allowed.has("muayeneKomisyonu") ||
+    allowed.has("gorevliler") ||
+    allowed.has("gorevlendirilenler");
+  const allowDynamicTeslimKeys =
+    allowed.has("teslimEdenler") || allowed.has("teslimAlanlar");
+
   const projected: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
     if (key.startsWith("_")) continue;
     if (MASTER_AND_UI_KEYS.has(key) && key !== "solLogo" && key !== "sagLogo") continue;
     if (!isKurumDisi && KURUM_DISI_FOOTER_KEYS.has(key)) continue;
     if (value === undefined || typeof value === "function" || value === "[undefined]") continue;
-    if (hasTemplateKeys && !allowed.has(key)) continue;
+    const isAllowedDynamicKey =
+      (allowDynamicCommissionKeys && /^komisyon\.\d+\.(adSoyad|unvan|gorevi|gorev)$/.test(key)) ||
+      (allowDynamicTeslimKeys && /^teslim(Eden|Alan)_\d+_(adSoyad|unvan)$/.test(key));
+    if (hasTemplateKeys && !allowed.has(key) && !isAllowedDynamicKey) continue;
 
     // Alt eşleştirmesi olan dizi alanlarında (örn. ihtiyacKalemleri) ham DB sütunlarını temizle
     const itemAllowed = subKeyMaps.get(key);

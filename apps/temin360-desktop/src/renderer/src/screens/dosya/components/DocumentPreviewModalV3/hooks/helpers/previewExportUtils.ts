@@ -1,15 +1,19 @@
-import { applyRefreshPolicy, InstitutionalHeaderProvider } from '@temin360/document-templates'
+import {
+  applyRefreshPolicy,
+  getTemplateMapping,
+  InstitutionalHeaderProvider,
+  TemplateKey,
+  resolveTemplateKey,
+  toTrDate
+} from '@temin360/document-templates'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import {
-  getTemplateMapping,
-  TemplateKey,
-  resolveTemplateKey
-} from '@temin360/document-templates'
-import {
+  type DocumentDataLayers,
   DocumentRenderer,
   DocumentEngine,
-  projectTemplateData
+  projectTemplateData,
+  resolveDocument
 } from '@worksuite-360/document-engine'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
@@ -18,10 +22,100 @@ import { buildExportFileName } from '../../../../../../utils/exportFileName'
 import { formatDateString } from '../../../../contextBuilder/dateHelpers'
 import { Personel } from '../../types'
 
+export interface BuildProjectedDocumentDataParams {
+  templateKey: TemplateKey | string
+  formData: Record<string, any>
+  documentLayers?: DocumentDataLayers | null
+  localShowLogoLeft: boolean
+  localShowLogoRight: boolean
+  logoLeft?: string | null
+  logoRight?: string | null
+  institutionLogo?: string | null
+  orientation: 'portrait' | 'landscape'
+  defaultDateFallback?: string
+}
+
+/**
+ * Preview (DocumentPreviewCanvas) ve Export (PDF / DOCX / Print) yolları için
+ * tek ortak veri hazırlama ve şablon projeksiyon fonksiyonu.
+ * Tarih biçimlendirme, logo önceliği, kurumIci varsayılanı ve mapping projeksiyonu
+ * her iki akışta birebir aynı sonucu üretir.
+ */
+export function buildProjectedDocumentData({
+  templateKey,
+  formData,
+  documentLayers,
+  localShowLogoLeft,
+  localShowLogoRight,
+  logoLeft = null,
+  logoRight = null,
+  institutionLogo = null,
+  orientation,
+  defaultDateFallback = toTrDate(new Date())
+}: BuildProjectedDocumentDataParams): Record<string, any> {
+  const baseTemplateData: Record<string, any> = documentLayers
+    ? {
+        ...resolveDocument(documentLayers.record, documentLayers.master),
+        ...documentLayers.view
+      }
+    : { ...formData }
+
+  const storeSettings = useSettingsStore.getState()
+  const rawSolLogo =
+    documentLayers?.master.kurum?.solLogo ?? baseTemplateData.solLogo ?? formData.solLogo ?? null
+  const rawSagLogo =
+    documentLayers?.master.kurum?.sagLogo ?? baseTemplateData.sagLogo ?? formData.sagLogo ?? null
+
+  const activeSolLogo =
+    (rawSolLogo && String(rawSolLogo).trim() !== '' ? rawSolLogo : null) ||
+    logoLeft ||
+    institutionLogo ||
+    storeSettings.logoLeft ||
+    storeSettings.institutionLogo ||
+    null
+  const activeSagLogo =
+    (rawSagLogo && String(rawSagLogo).trim() !== '' ? rawSagLogo : null) ||
+    logoRight ||
+    storeSettings.logoRight ||
+    null
+
+  const rawMergedData = {
+    ...baseTemplateData,
+    tarih:
+      formatDateString(baseTemplateData.tarih) ||
+      formatDateString(baseTemplateData.onayaSunulanTarih) ||
+      defaultDateFallback,
+    onayaSunulanTarih:
+      formatDateString(baseTemplateData.onayaSunulanTarih) ||
+      formatDateString(baseTemplateData.tarih) ||
+      defaultDateFallback,
+    onayTarihi:
+      formatDateString(baseTemplateData.onayTarihi) ||
+      formatDateString(baseTemplateData.olurTarihi) ||
+      formatDateString(baseTemplateData.dosyaTarihi) ||
+      '',
+    dosyaTarihi: formatDateString(baseTemplateData.dosyaTarihi) || '',
+    teslimTarihi: formatDateString(baseTemplateData.teslimTarihi) || '',
+    solLogo: localShowLogoLeft ? activeSolLogo : null,
+    sagLogo: localShowLogoRight ? activeSagLogo : null,
+    olurYazisi: baseTemplateData.olurYazisi !== false,
+    kurumIci:
+      baseTemplateData.kurumIci !== undefined
+        ? baseTemplateData.kurumIci !== false
+        : storeSettings.defaultKurumIci,
+    orientation
+  }
+
+  const resolvedKey = resolveTemplateKey(templateKey)
+  const tplMapping = resolvedKey ? getTemplateMapping(resolvedKey) : undefined
+  return projectTemplateData(rawMergedData, tplMapping)
+}
+
 interface CompileHtmlParams {
   ActiveComponent?: any
   activeTemplateConf: any
   formData: Record<string, any>
+  documentLayers?: DocumentDataLayers | null
   personelListesi: Personel[]
   firmaListesi: any[]
   localShowLogoLeft: boolean
@@ -35,8 +129,7 @@ interface CompileHtmlParams {
 export function compileDocumentHtml({
   activeTemplateConf,
   formData,
-  personelListesi,
-  firmaListesi,
+  documentLayers,
   localShowLogoLeft,
   localShowLogoRight,
   logoLeft,
@@ -57,34 +150,17 @@ export function compileDocumentHtml({
   }
 
   const templateKey: TemplateKey = resolved
-  const storeSettings = useSettingsStore.getState()
-  const activeSolLogo =
-    formData.solLogo ||
-    logoLeft ||
-    institutionLogo ||
-    storeSettings.logoLeft ||
-    storeSettings.institutionLogo ||
-    null
-  const activeSagLogo = formData.sagLogo || logoRight || storeSettings.logoRight || null
-
-  const rawMergedData = {
-    ...formData,
-    tarih: formatDateString(formData.tarih) || formatDateString(formData.onayaSunulanTarih) || '',
-    onayaSunulanTarih: formatDateString(formData.onayaSunulanTarih) || formatDateString(formData.tarih) || '',
-    onayTarihi: formatDateString(formData.onayTarihi) || formatDateString(formData.olurTarihi) || formatDateString(formData.dosyaTarihi) || '',
-    dosyaTarihi: formatDateString((formData as any).dosyaTarihi) || '',
-    solLogo: localShowLogoLeft ? activeSolLogo : null,
-    sagLogo: localShowLogoRight ? activeSagLogo : null,
-    olurYazisi: formData.olurYazisi !== false,
-    kurumIci:
-      formData.kurumIci !== undefined
-        ? formData.kurumIci !== false
-        : storeSettings.defaultKurumIci,
+  const mergedData = buildProjectedDocumentData({
+    templateKey,
+    formData,
+    documentLayers,
+    localShowLogoLeft,
+    localShowLogoRight,
+    logoLeft,
+    logoRight,
+    institutionLogo,
     orientation
-  }
-
-  const tplMapping = getTemplateMapping(templateKey)
-  const mergedData = projectTemplateData(rawMergedData, tplMapping)
+  })
 
   const bodyHtml = renderToString(
     React.createElement(DocumentRenderer, {
@@ -93,8 +169,8 @@ export function compileDocumentHtml({
       orientation,
       chrome: 'bare',
       isEditing: false,
-      personelListesi,
-      firmaListesi,
+      personelListesi: [],
+      firmaListesi: [],
       birimListesi: [],
       firstPageLimit: formData.firstPageLimit
     })
@@ -194,14 +270,22 @@ export async function saveDocumentToDb({
     showLogoLeft: localShowLogoLeft,
     showLogoRight: localShowLogoRight,
     olurYazisi: formData.olurYazisi !== false,
-    kurumIci: formData.kurumIci !== false,
+    kurumIci:
+      formData.kurumIci !== undefined
+        ? formData.kurumIci !== false
+        : storeSettings.defaultKurumIci,
     orientation
   }
 
   // DB'ye yalnızca bu şablonun kendi mapping kontratında (+ altEslestirme) tanımlı yalın JSON alanlarını sakla
   const tplKey = resolveTemplateKey(resolvedId)
   const tplMapping = tplKey ? getTemplateMapping(tplKey) : undefined
-  const dataToSave = projectTemplateData(rawDataToSave, tplMapping)
+  const projectedToSave = projectTemplateData(rawDataToSave, tplMapping)
+  const dataToSave = {
+    ...projectedToSave,
+    ...(formData.snapshot ? { snapshot: formData.snapshot } : {}),
+    ...(formData.schemaVersion !== undefined ? { schemaVersion: formData.schemaVersion } : {})
+  }
   const jsonStr = JSON.stringify(dataToSave)
 
   // Merkezi DocumentEngine üzerinden transactional ve UNIQUE kısıtına uygun kaydet
@@ -366,6 +450,11 @@ export async function refreshDocumentFromDb({
   overwritePersonnel?: boolean
 }): Promise<Record<string, any> | null> {
   if (!activeDosyaId || !resolvedId) return null
+
+  // Kilitli (onaylı) snapshot kesinlikle taze veri ile ezilemez
+  if ((currentFormData?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+    return currentFormData ?? null
+  }
 
   let freshData: Record<string, any> | null = null
   try {

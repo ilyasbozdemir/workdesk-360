@@ -290,6 +290,17 @@ export interface SaveDocumentParams<T = Record<string, unknown>> {
   data: T;
   sablonVersiyon?: number;
   validateBeforeSave?: boolean;
+  /**
+   * Kilitli (onaylı) bir snapshot'ın kilidini açmak için yalnızca açık kullanıcı
+   * aksiyonu tarafından `true` verilmelidir. Sıradan kayıt çağrıları kilidi açamaz.
+   */
+  allowUnlock?: boolean;
+}
+
+export interface UnlockDocumentParams {
+  dosyaId: number;
+  templateKey: string;
+  reason?: string;
 }
 
 export interface ResetDocumentParams {

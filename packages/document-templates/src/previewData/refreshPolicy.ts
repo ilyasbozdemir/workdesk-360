@@ -146,6 +146,9 @@ export function applyRefreshPolicy(
   if (!savedSnapshot || typeof savedSnapshot !== 'object') {
     return merged
   }
+  if ((savedSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+    return { ...savedSnapshot }
+  }
 
   const shouldOverwritePersonnel = options?.overwritePersonnel === true
 

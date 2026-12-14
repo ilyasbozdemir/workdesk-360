@@ -247,6 +247,9 @@ export function useDocumentPreviewData({
     tplId?: string,
     dId?: number | string | null,
   ): Partial<IhtiyacListesiType> => {
+    if ((baseData?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+      return baseData as Partial<IhtiyacListesiType>;
+    }
     const targetTemplate = tplId || resolvedId || selectedDocId;
     const { enrichedData } = resolveTemplateRouteForDocument(
       targetTemplate,
@@ -575,6 +578,9 @@ export function useDocumentPreviewData({
       const conf = getRotaConfigForTemplate(targetTpl, activeDosyaId);
       if (!conf) return;
       setFormData((prev: any) => {
+        if ((prev?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+          return prev;
+        }
         const nextBase: Record<string, any> = {
           ...prev,
           belgeModu: conf.belgeModu || prev.belgeModu,
@@ -868,6 +874,9 @@ export function useDocumentPreviewData({
 
   // Reset and refresh data from database or resolver
   const handleRefreshFromDb = async (): Promise<void> => {
+    if (((formData as any)?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+      return;
+    }
     if (resolvedSource.kind === "dosya") {
       if (!activeDosyaId || !resolvedId) return;
 

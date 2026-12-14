@@ -12,6 +12,36 @@ import {
   EmanetTeminatKayit,
   SozlesmeTaahhutKayit
 } from '../../screens/bkmybs-mali-yonetim/types'
+import { calculateKdvExclusiveInvoiceFinancials } from '../../screens/bkmybs-mali-yonetim/utils/invoiceFinancials'
+
+function assertValidMoney(amount: number, label: string): Money {
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
+    throw new RangeError(
+      `Geçersiz mali tutar (${label}): sıfır veya pozitif sonlu bir sayı olmalıdır (gelen: ${String(amount)}).`
+    )
+  }
+  if (amount === 0) return Money.ZERO
+  return Money.fromTL(amount.toFixed(2))
+}
+
+/**
+ * Verilen tarih ve idare türü için yürürlükteki 4734 Md. 22/d KİK limitini
+ * @temin360/direct-procurement-core tek otoritesinden TL olarak döndürür.
+ */
+export function getCurrentKikMd22dLimit(
+  idareTuru: 'buyuksehir' | 'diger' = 'buyuksehir',
+  referansTarih?: string
+): number {
+  const isoTarih = (referansTarih || new Date().toISOString().slice(0, 10)).slice(0, 10)
+  let esikDegerMoney: Money
+  try {
+    esikDegerMoney = md22dLimiti(isoTarih, idareTuru)
+  } catch {
+    const latestDonem = KIK_LIMIT_DONEMLERI[KIK_LIMIT_DONEMLERI.length - 1]
+    esikDegerMoney = latestDonem.md22d[idareTuru]
+  }
+  return Number(esikDegerMoney.kurus) / 100
+}
 
 export interface RealMaliDataset {
   tertipler: ButceTertip[]
@@ -273,49 +303,20 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
       }
     })
 
-    // ── B) 22/D KİK KOTASI RE'SEN HESAPLAMA ──
-    const esikDeger = 864500 // 2026 Büyükşehir eşiği
-    let gerceklesen22dToplami = 0
-    const birimTotals = new Map<string, number>()
-
-    dosyalar.forEach((d) => {
+    // ── B) 22/D KİK KOTASI RE'SEN HESAPLAMA (Core Motor Tek Otoritesi) ──
+    const dosyalarForKota = dosyalar.map((d) => {
       const snap = snapshotsByDosya.get(Number(d.id))
       const ym = Number(d.yaklasik_maliyet) || (snap?.snapshotYm || 0)
-      const net = Number(d.net_odenen) || ym
-      const tutar = d.status === 'tamamlandi' || Number(d.durum_asama_id) === 4 ? net : ym
-      gerceklesen22dToplami += tutar
-
-      const bAdi = d.birim || 'Genel İdare'
-      birimTotals.set(bAdi, (birimTotals.get(bAdi) || 0) + tutar)
-    })
-
-    const toplamMalHizmetButcesi = tertipler.reduce((acc, t) => acc + t.baslangicOdenegi, 0)
-    const yuzde10TavanTutari = Math.round(toplamMalHizmetButcesi * 0.1)
-    const kalanKotaTutari = Math.max(0, yuzde10TavanTutari - gerceklesen22dToplami)
-    const kullanimOrani = yuzde10TavanTutari > 0 ? (gerceklesen22dToplami / yuzde10TavanTutari) * 100 : 0
-
-    const birimDagitimlari = Array.from(birimTotals.entries()).map(([birimAdi, harcanan]) => {
-      const tahsis = Math.max(harcanan, Math.round(yuzde10TavanTutari * 0.25))
-      const oran = tahsis > 0 ? (harcanan / tahsis) * 100 : 0
       return {
-        birimAdi,
-        tahsisEdilen: tahsis,
-        harcanan,
-        oran: Number(oran.toFixed(1))
+        ...d,
+        yaklasik_maliyet: ym
       }
     })
-
-    const kikKota: KikKotaModel = {
-      idareTuru: 'buyuksehir',
-      esikDeger,
-      toplamMalHizmetButcesi,
-      yuzde10TavanTutari,
-      gerceklesen22dToplami,
-      kalanKotaTutari,
-      kullanimOrani: Number(kullanimOrani.toFixed(1)),
-      kikIzinRiski: kullanimOrani > 80,
-      birimDagitimlari
-    }
+    const kikKota: KikKotaModel = calculateKikKotaFromData(
+      tertipler,
+      dosyalarForKota,
+      'buyuksehir'
+    )
 
     // ── C) MİF & ÖEB KAYITLARI RE'SEN ÜRETİMİ ──
     const enrichedDosyalar = dosyalar.map((d) => {
@@ -343,11 +344,13 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
       .map((d, idx) => {
         const ym = Number(d.yaklasik_maliyet) || Number(d.snapshot_ym) || 0
         const brut = Number(d.net_odenen) || ym || 0
-        const kdv = brut * 0.2
-        const damga = brut * 0.00948
         // 4734 m. 22 doğrudan teminde ihale kararı alınmadığından kural olarak karar pulu (%0.569) kesilmez
-        const karar = (d.kesinti_karar_pulu && Number(d.kesinti_karar_pulu) > 0) ? brut * 0.00569 : 0
-        const netOdenecek = brut + kdv - damga - karar
+        const kararPuluUygula = Boolean(d.kesinti_karar_pulu && Number(d.kesinti_karar_pulu) > 0)
+        const fin = calculateKdvExclusiveInvoiceFinancials(brut, 20, 'Yok', kararPuluUygula, true)
+        const kdv = fin.kdvTutari
+        const damga = fin.damgaVergisi
+        const karar = fin.kararPulu
+        const netOdenecek = fin.netOdenecek
         const isTamam = d.status === 'tamamlandi' || Number(d.durum_asama_id) === 4
 
         return {
@@ -426,7 +429,7 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
           sozlesmeTarihi: d.tarih || '2026-02-15',
           isBitisTarihi: '2026-12-31',
           sozlesmeBedeli: bedel,
-          damgaVergisiTutari: Number((bedel * 0.00948).toFixed(2)),
+          damgaVergisiTutari: calculateKdvExclusiveInvoiceFinancials(bedel, 0, 'Yok', false, true).damgaVergisi,
           hakedisToplami: d.status === 'tamamlandi' ? bedel : 0,
           kalanTaahhut: d.status === 'tamamlandi' ? 0 : bedel,
           durum: d.status === 'tamamlandi' ? 'tamamlandi' : 'yururlukte'
@@ -475,34 +478,33 @@ export function calculateKikKotaFromData(
   idareTuru: 'buyuksehir' | 'diger' = 'buyuksehir',
   referansTarih?: string
 ): KikKotaModel {
-  const isoTarih = (referansTarih || new Date().toISOString().slice(0, 10)).slice(0, 10)
-  let esikDegerMoney: Money
-  try {
-    esikDegerMoney = md22dLimiti(isoTarih, idareTuru)
-  } catch {
-    const latestDonem = KIK_LIMIT_DONEMLERI[KIK_LIMIT_DONEMLERI.length - 1]
-    esikDegerMoney = latestDonem.md22d[idareTuru]
-  }
-  const esikDeger = Number(esikDegerMoney.kurus) / 100
+  const esikDeger = getCurrentKikMd22dLimit(idareTuru, referansTarih)
 
   let gerceklesen22dToplami = 0
   const birimTotals = new Map<string, number>()
 
   dosyalar.forEach((d) => {
-    const ym = Number(d.yaklasik_maliyet) || 0
-    const net = Number(d.net_odenen) || ym
-    const tutar = d.status === 'tamamlandi' || Number(d.durum_asama_id) === 4 ? net : ym
+    const ymRaw = d.yaklasik_maliyet === undefined || d.yaklasik_maliyet === null ? 0 : Number(d.yaklasik_maliyet)
+    assertValidMoney(ymRaw, 'yaklasik_maliyet')
+    const netRaw = d.net_odenen === undefined || d.net_odenen === null ? ymRaw : Number(d.net_odenen)
+    assertValidMoney(netRaw, 'net_odenen')
+    const net = netRaw > 0 ? netRaw : ymRaw
+    const tutar = d.status === 'tamamlandi' || Number(d.durum_asama_id) === 4 ? net : ymRaw
     gerceklesen22dToplami += tutar
 
     const bAdi = d.birim || 'Genel İdare'
     birimTotals.set(bAdi, (birimTotals.get(bAdi) || 0) + tutar)
   })
 
-  const toplamMalHizmetButcesi = tertipler.reduce((acc, t) => acc + t.baslangicOdenegi, 0)
+  const toplamMalHizmetButcesi = tertipler.reduce((acc, t) => {
+    const val = t.baslangicOdenegi === undefined || t.baslangicOdenegi === null ? 0 : Number(t.baslangicOdenegi)
+    assertValidMoney(val, 'baslangicOdenegi')
+    return acc + val
+  }, 0)
   const yuzde10Sonuc = denetleYuzde10Siniri({
     kategori: 'mal',
-    odenek: Money.fromTL(Math.max(0, toplamMalHizmetButcesi).toFixed(2)),
-    mevcutHarcama: Money.fromTL(Math.max(0, gerceklesen22dToplami).toFixed(2)),
+    odenek: assertValidMoney(toplamMalHizmetButcesi, 'toplamMalHizmetButcesi'),
+    mevcutHarcama: assertValidMoney(gerceklesen22dToplami, 'gerceklesen22dToplami'),
     yeniAlim: Money.ZERO
   })
   const yuzde10TavanTutari = Number(yuzde10Sonuc.azamiTutar.kurus) / 100

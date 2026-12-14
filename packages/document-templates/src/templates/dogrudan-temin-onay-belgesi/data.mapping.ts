@@ -148,6 +148,9 @@ export const dataMapping: ProcessMapping = {
   projeNo: { aciklama: 'Şablon alanı (projeNo)' },
   teklifSozlesmeTuru: { aciklama: 'Şablon alanı (teklifSozlesmeTuru)' },
   yaklasikMaliyetKomisyonu: { aciklama: 'Şablon alanı (yaklasikMaliyetKomisyonu)' },
+  gorevlendirmeMetni: { aciklama: 'Şablon alanı (gorevlendirmeMetni)' },
+  muayeneKomisyonMetni: { aciklama: 'Şablon alanı (muayeneKomisyonMetni)' },
+  notlar: { aciklama: 'Şablon alanı (notlar)' },
 };
 
 export const DogrudanTeminOnayBelgesiMapping = dataMapping;

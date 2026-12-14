@@ -17,8 +17,10 @@ import {
 } from "./bkmybsMockData";
 import {
   calculateKikKotaFromData,
+  getCurrentKikMd22dLimit,
   loadRealBkmybsData,
 } from "@renderer/services/finance/bkmybsDataService";
+import { calculateKdvExclusiveInvoiceFinancials } from "./utils/invoiceFinancials";
 import { BkmybsHeader } from "./components/BkmybsHeader";
 import { ButceOdenekTab } from "./components/tabs/ButceOdenekTab";
 import { KikLimitTab } from "./components/tabs/KikLimitTab";
@@ -301,9 +303,9 @@ export default function BkmybsMaliYonetimScreen(): React.JSX.Element {
   // 4. MODALLAR STATE
   const [isAktarModalOpen, setIsAktarModalOpen] = useState(false);
 
-  // İdare Türü Güncelleme (Büyükşehir vs Diğer)
+  // İdare Türü Güncelleme (Büyükşehir vs Diğer) — Core KİK Limit tek otoritesi
   const handleUpdateIdareTuru = (turu: "buyuksehir" | "diger") => {
-    const newEsik = turu === "buyuksehir" ? 864500 : 288100;
+    const newEsik = getCurrentKikMd22dLimit(turu);
     setRawKikKota((prev) => ({
       ...prev,
       idareTuru: turu,
@@ -345,9 +347,10 @@ export default function BkmybsMaliYonetimScreen(): React.JSX.Element {
       Number(dosya.snapshot_ym) ||
       0;
     const kdvOrani = 20;
-    const kdvTutari = Number((brut * 0.2).toFixed(2));
-    const damgaVergisiTutari = Number((brut * 0.00948).toFixed(2));
-    const netOdenecekTutar = Number((brut + kdvTutari - damgaVergisiTutari).toFixed(2));
+    const fin = calculateKdvExclusiveInvoiceFinancials(brut, kdvOrani, "Yok", false, true);
+    const kdvTutari = fin.kdvTutari;
+    const damgaVergisiTutari = fin.damgaVergisi;
+    const netOdenecekTutar = fin.netOdenecek;
     const yeniMif: MifKayit = {
       id: `mif-dosya-${dosya.id}`,
       mifNo: `2026/MİF-${String(dosya.id).padStart(4, "0")}`,

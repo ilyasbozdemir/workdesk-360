@@ -43,6 +43,8 @@ export const dataMapping: ProcessMapping = {
   muayeneKomisyonu: { aciklama: 'Şablon alanı (muayeneKomisyonu)' },
   onaylayanlar: { aciklama: 'Şablon alanı (onaylayanlar)' },
   tutanakNotu: { aciklama: 'Şablon alanı (tutanakNotu)' },
+  tutanakNo: { aciklama: 'Tutanak Numarası' },
+  notlar: { aciklama: 'Tutanak Notları' },
   tutar: { aciklama: 'Şablon alanı (tutar)' },
   yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
 };

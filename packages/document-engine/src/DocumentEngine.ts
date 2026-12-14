@@ -421,10 +421,10 @@ export class DocumentEngine {
               invitedFirms: context?.invitedFirms as unknown[],
             });
             const v2Existing =
-              existingData.schemaVersion === undefined ||
-                Number(existingData.schemaVersion) < 2
-                ? migrateDocumentToV2(existingData)
-                : existingData;
+              migratedExistingData.schemaVersion === undefined ||
+                Number(migratedExistingData.schemaVersion) < 2
+                ? migrateDocumentToV2(migratedExistingData)
+                : migratedExistingData;
             finalData = smartMergeDocumentData(
               v2Existing,
               freshSourceData as Record<string, unknown>,
@@ -463,10 +463,14 @@ export class DocumentEngine {
     // 3. Yalnızca persistIfMissing === true istendiğinde ilk snapshot'ı otomatik kaydet
     if (adapter && !forceDefault && persistIfMissing) {
       try {
+        const storagePayload = this.preparePayloadForStorage(
+          canonicalKey,
+          initialData as Record<string, unknown>,
+        );
         const saveRes = await adapter.saveDocument({
           dosyaId,
           templateKey: canonicalKey,
-          data: initialData as Record<string, unknown>,
+          data: storagePayload,
           sablonVersiyon: DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
         });
 
@@ -500,6 +504,71 @@ export class DocumentEngine {
   }
 
   /**
+   * Kayıt öncesi normalizasyon + şablon mapping projeksiyonu (kilit/şema meta alanlarını koruyarak).
+   */
+  private static preparePayloadForStorage(
+    canonicalKey: string,
+    rawData: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const normalized = normalizeDocumentForStorage(rawData || {});
+    if (!TemplateRegistry.has(canonicalKey)) {
+      return normalized;
+    }
+    const definition = TemplateRegistry.get(canonicalKey);
+    if (!definition.dataMapping) {
+      return normalized;
+    }
+    const projected = projectTemplateData(normalized, definition.dataMapping);
+    const metaKeys = [
+      "schemaVersion",
+      "snapshot",
+      "dosyaId",
+      "birimId",
+      "kurumId",
+      "showLogoLeft",
+      "showLogoRight",
+    ] as const;
+    for (const mk of metaKeys) {
+      if (normalized[mk] !== undefined) {
+        projected[mk] = normalized[mk];
+      }
+    }
+    return projected;
+  }
+
+  /**
+   * Depodaki mevcut belgenin snapshot.locked === true olup olmadığını denetler.
+   */
+  private static async isStoredSnapshotLocked(
+    adapter: DocumentStorageAdapter,
+    dosyaId: number,
+    canonicalKey: string,
+  ): Promise<boolean> {
+    try {
+      const existing = await adapter.getDocument({
+        dosyaId,
+        templateKey: canonicalKey,
+      });
+      if (!existing?.success) {
+        throw new Error(
+          existing?.error || "Belge kilit durumu doğrulanamadı; yazma işlemi güvenlik nedeniyle durduruldu.",
+        );
+      }
+      if (!existing.exists || !existing.record?.data) {
+        return false;
+      }
+      const snap = (existing.record.data as Record<string, unknown>).snapshot as
+        | { locked?: boolean }
+        | undefined;
+      return snap?.locked === true;
+    } catch (err) {
+      throw err instanceof Error
+        ? err
+        : new Error("Belge kilit durumu doğrulanamadı; yazma işlemi güvenlik nedeniyle durduruldu.");
+    }
+  }
+
+  /**
    * Belgeyi depolar ve dinleyicilere haber verir.
    */
   static async saveDocument<T = Record<string, unknown>>(
@@ -511,6 +580,7 @@ export class DocumentEngine {
       data,
       sablonVersiyon = DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
       validateBeforeSave = true,
+      allowUnlock = false,
     } = params;
     const canonicalKey = this.resolveKey(templateKey);
 
@@ -533,7 +603,24 @@ export class DocumentEngine {
       throw new Error("Depolama adaptörü tanımlanmamış, belge kaydedilemedi.");
     }
 
-    const normalizedPayload = normalizeDocumentForStorage(
+    // Kilitli (onaylı) snapshot sıradan kayıtla (data.snapshot.locked: false gönderilse bile)
+    // asla açılamaz; yalnızca açık allowUnlock: true + snapshot.locked === false aksiyonu ile açılabilir.
+    const incomingSnapshot = (
+      (data || {}) as Record<string, unknown>
+    ).snapshot as { locked?: boolean } | undefined;
+    const isExplicitUnlock =
+      allowUnlock === true && incomingSnapshot?.locked === false;
+    if (
+      !isExplicitUnlock &&
+      (await this.isStoredSnapshotLocked(adapter, dosyaId, canonicalKey))
+    ) {
+      throw new Error(
+        "Kilitli (onaylı) belge snapshot'ı üzerine yazılamaz.",
+      );
+    }
+
+    const normalizedPayload = this.preparePayloadForStorage(
+      canonicalKey,
       (data || {}) as Record<string, unknown>,
     );
 
@@ -569,6 +656,52 @@ export class DocumentEngine {
   }
 
   /**
+   * Kilitli (onaylı) bir belgenin kilidini yalnızca açık ve kontrollü bir kullanıcı
+   * aksiyonu ile kaldırır; kilit açma zamanını ve gerekçesini snapshot metasına işler.
+   */
+  static async unlockDocument(params: {
+    dosyaId: number;
+    templateKey: string;
+    reason?: string;
+  }): Promise<{ success: boolean; id?: number; updatedAt?: string }> {
+    const { dosyaId, templateKey, reason } = params;
+    const canonicalKey = this.resolveKey(templateKey);
+    const adapter = this.getEffectiveStorageAdapter();
+    if (!adapter) {
+      throw new Error("Depolama adaptörü tanımlanmamış, belge kilidi açılamadı.");
+    }
+
+    const existing = await adapter.getDocument({
+      dosyaId,
+      templateKey: canonicalKey,
+    });
+    if (!existing?.success || !existing.exists || !existing.record?.data) {
+      throw new Error("Kilidi açılacak kayıtlı belge bulunamadı.");
+    }
+
+    const currentData = existing.record.data as Record<string, unknown>;
+    const prevSnap = (currentData.snapshot as Record<string, unknown> | undefined) || {};
+    const unlockedData: Record<string, unknown> = {
+      ...currentData,
+      snapshot: {
+        ...prevSnap,
+        locked: false,
+        unlockedAt: new Date().toISOString(),
+        ...(reason ? { unlockReason: reason } : {}),
+      },
+    };
+
+    return await this.saveDocument({
+      dosyaId,
+      templateKey: canonicalKey,
+      data: unlockedData,
+      sablonVersiyon: existing.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+      validateBeforeSave: false,
+      allowUnlock: true,
+    });
+  }
+
+  /**
    * Kullanıcı açıkça talep ettiğinde belgeyi varsayılan durumuna sıfırlar.
    */
   static async resetToDefault<
@@ -583,6 +716,12 @@ export class DocumentEngine {
     if (!adapter) {
       throw new Error(
         "Depolama adaptörü tanımlanmamış, belge sıfırlanamadı.",
+      );
+    }
+
+    if (await this.isStoredSnapshotLocked(adapter, dosyaId, canonicalKey)) {
+      throw new Error(
+        "Kilitli (onaylı) belge sıfırlanamaz.",
       );
     }
 
@@ -615,6 +754,24 @@ export class DocumentEngine {
   ): Promise<DocumentRecord<T, THeader>> {
     const { dosyaId, templateKey, existingData, context } = params;
     const canonicalKey = this.resolveKey(templateKey);
+
+    // Kilitli (onaylı) snapshot kaynak veri ile birleştirilemez; mevcut kayıt aynen korunur
+    const existingSnap = (
+      (existingData || {}) as Record<string, unknown>
+    ).snapshot as { locked?: boolean } | undefined;
+    if (existingSnap?.locked === true) {
+      return {
+        dosyaId,
+        templateKey: canonicalKey,
+        data: existingData,
+        sablonVersiyon: DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+        isExisting: true,
+        validationReport: this.validate(
+          canonicalKey,
+          existingData as Record<string, unknown>,
+        ),
+      };
+    }
 
     // Resolver'dan en taze kaynak veriyi çek
     const { data: freshData, headerData } = await this.resolveDocumentData<
@@ -660,6 +817,12 @@ export class DocumentEngine {
     if (!adapter) {
       throw new Error(
         "Depolama adaptörü tanımlanmamış, belge silinemedi.",
+      );
+    }
+
+    if (await this.isStoredSnapshotLocked(adapter, dosyaId, canonicalKey)) {
+      throw new Error(
+        "Kilitli (onaylı) belge silinemez.",
       );
     }
 

@@ -142,24 +142,30 @@ export const dosyaResolver: DocumentResolver = {
           ? Boolean(rawDocData.kurumIci)
           : defaultKurumIci
     }
-    const currentMakam = String(dataObj.sunulacakMakamAdi || dataObj.sunulacakMakam || '').trim()
-    const headerMakam = String(docRecord.headerData?.sunulacakMakam || '').trim()
-    const kAdi = String(headerObj.kurumAdi || '').trim()
-    const sKurum = String(headerObj.sunulacakKurumAdi || '').trim()
-    const isBare = !currentMakam ||
-      (kAdi && currentMakam.toLowerCase() === kAdi.toLowerCase()) ||
-      (sKurum && currentMakam.toLowerCase() === sKurum.toLowerCase()) ||
-      !currentMakam.toUpperCase().includes('MAKAM')
-    if (headerMakam && isBare) {
-      dataObj.sunulacakMakamAdi = headerMakam
-      dataObj.sunulacakMakam = headerMakam
+    const isLockedSnapshot = Boolean(
+      (rawDocData.snapshot as { locked?: boolean } | undefined)?.locked === true
+    )
+
+    if (!isLockedSnapshot) {
+      const currentMakam = String(dataObj.sunulacakMakamAdi || dataObj.sunulacakMakam || '').trim()
+      const headerMakam = String(docRecord.headerData?.sunulacakMakam || '').trim()
+      const kAdi = String(headerObj.kurumAdi || '').trim()
+      const sKurum = String(headerObj.sunulacakKurumAdi || '').trim()
+      const isBare = !currentMakam ||
+        (kAdi && currentMakam.toLowerCase() === kAdi.toLowerCase()) ||
+        (sKurum && currentMakam.toLowerCase() === sKurum.toLowerCase()) ||
+        !currentMakam.toUpperCase().includes('MAKAM')
+      if (headerMakam && isBare) {
+        dataObj.sunulacakMakamAdi = headerMakam
+        dataObj.sunulacakMakam = headerMakam
+      }
     }
     const lists = await loadDosyaLists(source.dosyaId)
     const pick = (a: unknown[] | undefined, b: unknown[]) => (a && a.length > 0 ? a : b)
 
     // Canlı Komisyon Senkronizasyonu (Tek Merkezî Otorite: resolveDossierCommissionForTemplate)
-    // DATA_TeminKomisyon tablosundaki güncel personelleri Piyasa vs Muayene sızıntısı olmadan çözümler.
-    if (Array.isArray(lists.komisyon) && lists.komisyon.length > 0) {
+    // Kilitli (onaylı) snapshot'ta canlı komisyon ve personel unvan zenginleştirmesi uygulanmaz.
+    if (!isLockedSnapshot && Array.isArray(lists.komisyon) && lists.komisyon.length > 0) {
       const isMuayene = isMuayeneOrKabulTemplate(templateId)
       const onaylayanAdi = String(
         dataObj.onaylayanPersonelAdi || dataObj.harcamaYetkilisiAdi || ''
@@ -201,7 +207,7 @@ export const dosyaResolver: DocumentResolver = {
     }
 
     // Yetkili personel unvanlarını TANIM_Personel üzerinden zenginleştir (boş/stajyer/eksik unvan varsa doldur)
-    if (Array.isArray(lists.personel) && lists.personel.length > 0) {
+    if (!isLockedSnapshot && Array.isArray(lists.personel) && lists.personel.length > 0) {
       const pByName = new Map<string, any>()
       for (const p of lists.personel) {
         const key = normalizePersonelLookupKey(p?.ad_soyad || p?.adSoyad)

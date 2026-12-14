@@ -31,6 +31,18 @@ export const dataMapping: ProcessMapping = {
   sureUzatimiDahilBitisTarihi: { aciklama: 'Şablon alanı (sureUzatimiDahilBitisTarihi)' },
   varsaSureUzatimlari: { aciklama: 'Şablon alanı (varsaSureUzatimlari)' },
   yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
+  muayeneKomisyonu: { aciklama: 'Muayene ve Kabul Komisyonu' },
+  genelToplam: { aciklama: 'Genel Toplam / Sözleşme Bedeli' },
+  tutar: { aciklama: 'Toplam Tutar' },
+  kazananFirmaUnvan: { aciklama: 'Kazanan / Yüklenici Firma Unvanı' },
+  teslimTarihi: { aciklama: 'Teslim Tarihi' },
+  kabulTarihi: { aciklama: 'Kabul Tarihi' },
+  tutanakTarihi: { aciklama: 'Tutanak Tarihi' },
+  harcamaYetkilisiAdi: { aciklama: 'Harcama Yetkilisi Adı' },
+  harcamaYetkilisiUnvan: { aciklama: 'Harcama Yetkilisi Unvanı' },
+  harcamaBirimi: { aciklama: 'Harcama Birimi' },
+  konu: { tablo: 'DATA_TeminDosyasi', sutun: 'konu', aciklama: 'Konu' },
+  kurumumuz: { tablo: 'TANIM_Kurum', sutun: 'kurum_adi', aciklama: 'Kurum Adı' },
 };
 
 export const Kik049YapimGeciciKabulTutanagiMapping = dataMapping;
