@@ -6,7 +6,8 @@ import {
   FileSpreadsheet,
   Receipt,
 } from "lucide-react";
-import { formatDate, formatMoney } from "../types";
+import { formatDate } from "../types";
+import { formatMoney } from "@renderer/utils/formatters";
 import { groupUniqueCommissioners } from "../../../../../utils/commissionGrouping";
 
 interface InspectorGenelBakisTabProps {

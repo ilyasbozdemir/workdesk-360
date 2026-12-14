@@ -33,6 +33,20 @@ export const dataMapping: ProcessMapping = {
       miktar: "miktar",
     },
   },
+  faturaNo: { aciklama: 'Şablon alanı (faturaNo)' },
+  faturaTarihi: { aciklama: 'Şablon alanı (faturaTarihi)' },
+  genelToplam: { aciklama: 'Şablon alanı (genelToplam)' },
+  irsaliyeNo: { aciklama: 'Şablon alanı (irsaliyeNo)' },
+  irsaliyeTarihi: { aciklama: 'Şablon alanı (irsaliyeTarihi)' },
+  kabulTarihi: { aciklama: 'Şablon alanı (kabulTarihi)' },
+  kdvDahilToplam: { aciklama: 'Şablon alanı (kdvDahilToplam)' },
+  muayeneKomisyonu: { aciklama: 'Şablon alanı (muayeneKomisyonu)' },
+  onaylayanlar: { aciklama: 'Şablon alanı (onaylayanlar)' },
+  tutanakNotu: { aciklama: 'Şablon alanı (tutanakNotu)' },
+  tutanakNo: { aciklama: 'Tutanak Numarası' },
+  notlar: { aciklama: 'Tutanak Notları' },
+  tutar: { aciklama: 'Şablon alanı (tutar)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
 };
 
 export const MuayeneKabulTutanagiMapping = dataMapping;

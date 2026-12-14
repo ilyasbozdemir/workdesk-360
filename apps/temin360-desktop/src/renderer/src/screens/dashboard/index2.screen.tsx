@@ -5,19 +5,20 @@ import { persist2886ActiveDosya } from '../../components/layout/temin-selector/t
 // Modular Subcomponents & Helpers
 import { ActiveDosyaCard } from './components/ActiveDosyaCard'
 import { DashboardHeroV3 } from './components/DashboardHeroV3'
-import { TeminPillarsMatrix } from './components/TeminPillarsMatrix'
-import { ProcurementMethodsSummary } from './components/ProcurementMethodsSummary'
 import { DashboardKpiCardsV2 } from './components/DashboardKpiCardsV2'
 import { CostDistributionSection } from './components/CostDistributionSection'
 import { LivePipelineSection } from './components/LivePipelineSection'
 import { InstitutionCardV2 } from './components/InstitutionCardV2'
-import { AiAdvisorCard } from './components/AiAdvisorCard'
 import { AnnouncementsCardV2 } from './components/AnnouncementsCardV2'
 import { AiMissingModal } from './components/AiMissingModal'
 import { KikLimitVeBirimAnalizSection } from './components/KikLimitVeBirimAnalizSection'
-import { formatCurrency, getDtFileColor, getDtFileText } from './components/dashboardV2.helpers'
+import { getDtFileColor, getDtFileText } from './components/dashboardV2.helpers'
 import { useDashboardV2Logic } from './components/useDashboardV2Logic'
 import { APP_ROUTES } from '../../constants/routeConstants'
+import { formatTRY } from '@renderer/utils/formatters'
+
+const formatCurrency = (value: number): string =>
+  formatTRY(value || 0, { maximumFractionDigits: 0 })
 
 export default function DashboardScreenV2(): React.JSX.Element {
   const {
@@ -45,8 +46,6 @@ export default function DashboardScreenV2(): React.JSX.Element {
     setShowAiMissingModal,
     selectedFileForAI,
     setSelectedFileForAI,
-    activePillar,
-    setActivePillar,
     searchTerm,
     setSearchTerm,
     greeting,
@@ -62,8 +61,6 @@ export default function DashboardScreenV2(): React.JSX.Element {
     smartAlerts,
     filteredDosyalar,
     activeDosya,
-    teminPillars,
-    currentPillar,
     resolveAsamaDetails
   } = useDashboardV2Logic()
 
@@ -131,25 +128,7 @@ export default function DashboardScreenV2(): React.JSX.Element {
         smartAlerts={smartAlerts}
       />
 
-      {/* 3. TEMİN 360 5 TEMEL SÜTUN (PILLARS) İNTERAKTİF NAVİGASYON MATRİSİ */}
-      <TeminPillarsMatrix
-        procurementMode={procurementMode}
-        activePillar={activePillar}
-        setActivePillar={setActivePillar}
-        teminPillars={teminPillars}
-        currentPillar={currentPillar}
-      />
-
-      {/* 4. USUL / TÜR BAZLI ÖZET BANT */}
-      <ProcurementMethodsSummary
-        procurementMode={procurementMode as any}
-        switchProcurementMode={switchProcurementMode}
-        stats={stats}
-        isLoading={isLoading}
-        formatCurrency={formatCurrency}
-      />
-
-      {/* 5. ANA KPI & METRİK KARTLARI */}
+      {/* 3. ANA KPI & METRİK KARTLARI */}
       <DashboardKpiCardsV2
         stats={stats}
         isLoading={isLoading}
@@ -157,27 +136,17 @@ export default function DashboardScreenV2(): React.JSX.Element {
         formatCurrency={formatCurrency}
       />
 
-      {/* 5.1 K.İ.K 22/d YILLIK LİMİT & BİRİM HARCAMA ANALİZİ */}
+      {/* 4. K.İ.K 22/d YILLIK LİMİT & BİRİM HARCAMA ANALİZİ */}
       <KikLimitVeBirimAnalizSection
         stats={stats}
         isLoading={isLoading}
         formatCurrency={formatCurrency}
       />
 
-      {/* 6. İKİ SÜTUNLU ANALİTİK & OPERASYON PANELİ */}
+      {/* 5. İKİ SÜTUNLU ANALİTİK & OPERASYON PANELİ */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* SOL TARAF: SATIN ALMA TÜR DAĞILIMI & AKTİF DOSYALAR (8 Kolon) */}
+        {/* SOL TARAF: AKTİF DOSYALAR & ALIM TÜRÜ DAĞILIMI (8 Kolon) */}
         <div className="lg:col-span-8 flex flex-col gap-6">
-          <CostDistributionSection
-            stats={stats}
-            totalCat={totalCat}
-            malPct={malPct}
-            hizmetPct={hizmetPct}
-            yapimPct={yapimPct}
-            danismanlikPct={danismanlikPct}
-            formatCurrency={formatCurrency}
-          />
-
           <LivePipelineSection
             filteredDosyalar={filteredDosyalar}
             searchTerm={searchTerm}
@@ -206,9 +175,19 @@ export default function DashboardScreenV2(): React.JSX.Element {
               setShowAIModal(true)
             }}
           />
+
+          <CostDistributionSection
+            stats={stats}
+            totalCat={totalCat}
+            malPct={malPct}
+            hizmetPct={hizmetPct}
+            yapimPct={yapimPct}
+            danismanlikPct={danismanlikPct}
+            formatCurrency={formatCurrency}
+          />
         </div>
 
-        {/* SAĞ TARAF: KURUM KİMLİK KARTI & DUYURULAR & SİSTEM KONTROLÜ (4 Kolon) */}
+        {/* SAĞ TARAF: KURUM KİMLİK KARTI & DUYURULAR (4 Kolon) */}
         <div className="lg:col-span-4 flex flex-col gap-6">
           <InstitutionCardV2
             institutionName={institutionName}
@@ -219,17 +198,6 @@ export default function DashboardScreenV2(): React.JSX.Element {
             fonksiyonelKod={fonksiyonelKod}
             muhasebeBirimAdi={muhasebeBirimAdi}
             harcamaYetkilisi={harcamaYetkilisi}
-          />
-
-          <AiAdvisorCard
-            isAiConfigured={isAiConfigured}
-            kikLimit={kikLimit}
-            toplamYaklasikMaliyet={stats.toplamYaklasikMaliyet}
-            onOpenConsultation={(config) => {
-              setSelectedFileForAI(config)
-              setShowAIModal(true)
-            }}
-            onShowAiMissing={() => setShowAiMissingModal(true)}
           />
 
           <AnnouncementsCardV2 announcements={announcements} />

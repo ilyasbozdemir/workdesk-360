@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactElement } from 'react'
+
+function renderWithQuery(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+}
 import { TakipGridView } from '../components/TakipGridView'
 import { TakipListView } from '../components/TakipListView'
 import { TakipDosyaDetayDialog } from '../components/TakipDosyaDetayDialog'
@@ -147,7 +154,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
       const onEdit = vi.fn()
       const setActiveDosyaId = vi.fn()
 
-      render(
+      renderWithQuery(
         <TakipGridView
           dosyalar={mockDosyalar}
           activeDosyaId={201}
@@ -171,7 +178,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
       const onEdit = vi.fn()
       const setActiveDosyaId = vi.fn()
 
-      render(
+      renderWithQuery(
         <TakipGridView
           dosyalar={mockDosyalar}
           activeDosyaId={null}
@@ -225,7 +232,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
     it('yoğun bilgi sunan tablo satırlarını görüntüler', () => {
       const onOpenDetail = vi.fn()
 
-      render(
+      renderWithQuery(
         <TakipListView
           dosyalar={mockDosyalar}
           activeDosyaId={201}
@@ -249,7 +256,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
       const onEdit = vi.fn()
       const setActiveDosyaId = vi.fn()
 
-      render(
+      renderWithQuery(
         <TakipListView
           dosyalar={mockDosyalar}
           activeDosyaId={null}
@@ -311,7 +318,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
       ).toBeGreaterThan(0)
       expect(screen.getByText('32.000 ₺')).toBeTruthy()
       expect(screen.getByText('Bilgi İşlem Dairesi')).toBeTruthy()
-      expect(screen.getByText('1. Hazırlık')).toBeTruthy()
+      expect(screen.getByText('1. İhtiyaç Listesi & Maliyet & Onay')).toBeTruthy()
     })
 
     it('Kapat butonu ve ESC tuşu dialogu kapatır', () => {
@@ -355,7 +362,7 @@ describe('Ortak Görünüm Sistemi & Kart Detay Dialog (Issue #9, #10, #11)', ()
 
       // Click Stage 2 stepper button (Piyasa Fiyat Araştırması)
       const stage2Btn = screen.getByRole('button', {
-        name: /2\. Piyasa & Teklif/i
+        name: /2\. Piyasa Fiyat Araştırması/i
       })
       fireEvent.click(stage2Btn)
 

@@ -7,7 +7,9 @@
  * 4. %10 Bütçe / Ödenek Sınırı Kontrolü (4734 Sayılı Kanun Md. 62/ı)
  */
 
-import { roundKurus, formatTL } from './paraVeYuvarlamaUtils'
+import { Money, denetleYuzde10Siniri } from '@temin360/direct-procurement-core'
+import { roundKurus } from './paraVeYuvarlamaUtils'
+import { formatTL } from '../formatters'
 
 /**
  * İŞ ARTIŞI / İŞ EKSİLİŞİ DENETÇİSİ (4735 Md. 24)
@@ -173,17 +175,34 @@ export interface ButceSinirKontrolSonucu {
   mesaj: string
 }
 
+function assertValidMoney(amount: number, label: string): Money {
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
+    throw new RangeError(
+      `Geçersiz bütçe/harcama tutarı (${label}): sıfır veya pozitif sonlu bir sayı olmalıdır (gelen: ${String(amount)}).`
+    )
+  }
+  if (amount === 0) return Money.ZERO
+  return Money.fromTL(amount.toFixed(2))
+}
+
 export function denetleButceYuzdeOnSiniri(input: ButceSinirKontrolInput): ButceSinirKontrolSonucu {
   const { yillikToplamOdenek, oncekiHarcananToplam22d, buAlimTutari } = input
-  const yuzdeOnTavan = roundKurus(yillikToplamOdenek * 0.1)
-  const yeniToplam = roundKurus(oncekiHarcananToplam22d + buAlimTutari)
+  const coreSonuc = denetleYuzde10Siniri({
+    kategori: 'mal',
+    odenek: assertValidMoney(yillikToplamOdenek, 'yillikToplamOdenek'),
+    mevcutHarcama: assertValidMoney(oncekiHarcananToplam22d, 'oncekiHarcananToplam22d'),
+    yeniAlim: assertValidMoney(buAlimTutari, 'buAlimTutari')
+  })
+
+  const yuzdeOnTavan = Number(coreSonuc.azamiTutar.kurus) / 100
+  const yeniToplam = Number(coreSonuc.yeniToplam.kurus) / 100
   const kalanLimit = roundKurus(yuzdeOnTavan - yeniToplam)
   const kullanilanOranYuzde = yuzdeOnTavan > 0 ? roundKurus((yeniToplam / yuzdeOnTavan) * 100) : 0
 
   let uyariSeviyesi: 'GUVENLI' | 'YAKLASIYOR' | 'ASILDI' = 'GUVENLI'
   let mesaj = ''
 
-  if (yeniToplam > yuzdeOnTavan) {
+  if (coreSonuc.kurulUygunGorusuGerekir) {
     uyariSeviyesi = 'ASILDI'
     mesaj = `4734 Madde 62/ı KİK %10 Bütçe Tavanı AŞILMIŞTIR! (Aşılan Miktar: ${formatTL(Math.abs(kalanLimit))}). Kamu İhale Kurulu'ndan uygun görüş alınması zorunludur.`
   } else if (kullanilanOranYuzde >= 80) {
@@ -199,7 +218,7 @@ export function denetleButceYuzdeOnSiniri(input: ButceSinirKontrolInput): ButceS
     yeniToplamHarcama: yeniToplam,
     kalanLimit,
     kullanilanOranYuzde,
-    limitAsildiMi: yeniToplam > yuzdeOnTavan,
+    limitAsildiMi: coreSonuc.kurulUygunGorusuGerekir,
     uyariSeviyesi,
     mesaj
   }

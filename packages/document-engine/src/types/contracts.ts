@@ -185,6 +185,8 @@ export interface DocumentDefinition<
   resolver?: DocumentDataResolver<TData, THeader>;
   renderer: React.ComponentType<DocumentRendererComponentProps<TData>>;
   validate?: (data: TData) => ValidationReport;
+  /** Şablonun veri projeksiyon sözleşmesi (data.mapping.ts) */
+  dataMapping?: Record<string, { altEslestirme?: Record<string, string> } | unknown>;
   requiredProviders?: Array<
     "institutionalHeader" | "items" | "firms" | "commissions"
   >;
@@ -288,6 +290,17 @@ export interface SaveDocumentParams<T = Record<string, unknown>> {
   data: T;
   sablonVersiyon?: number;
   validateBeforeSave?: boolean;
+  /**
+   * Kilitli (onaylı) bir snapshot'ın kilidini açmak için yalnızca açık kullanıcı
+   * aksiyonu tarafından `true` verilmelidir. Sıradan kayıt çağrıları kilidi açamaz.
+   */
+  allowUnlock?: boolean;
+}
+
+export interface UnlockDocumentParams {
+  dosyaId: number;
+  templateKey: string;
+  reason?: string;
 }
 
 export interface ResetDocumentParams {

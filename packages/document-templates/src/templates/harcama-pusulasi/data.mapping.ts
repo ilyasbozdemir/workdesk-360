@@ -36,6 +36,13 @@ export const dataMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Onaylayan Yetkili Ünvanı",
   },
+  ihtiyacKalemleri: { aciklama: 'Şablon alanı (ihtiyacKalemleri)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
+  yukleniciFirmaYetkilisi: { aciklama: 'Yüklenici firma yetkilisi' },
+  yetkiliAdSoyad: { aciklama: 'Yetkili ad soyad' },
+  yukleniciAdresi: { aciklama: 'Yüklenici firma adresi' },
+  vergiNo: { aciklama: 'Vergi kimlik numarası' },
+  firmaVergiNo: { aciklama: 'Firma vergi kimlik numarası' },
 };
 
 export const HarcamaPusulasiMapping = dataMapping;

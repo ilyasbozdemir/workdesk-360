@@ -5,6 +5,7 @@ import { HarcamaMerkeziHero } from './components/harcama-merkezi/HarcamaMerkeziH
 import { HarcamaMerkeziModules } from './components/harcama-merkezi/HarcamaMerkeziModules'
 import { HarcamaMerkeziSimulator } from './components/harcama-merkezi/HarcamaMerkeziSimulator'
 import { HarcamaMerkeziWizard } from './components/harcama-merkezi/HarcamaMerkeziWizard'
+import { formatTRY } from '@renderer/utils/formatters'
 
 export default function HarcamaMerkeziScreen(): React.JSX.Element {
   const { institutionName, limitType } = useSettingsStore()
@@ -15,13 +16,8 @@ export default function HarcamaMerkeziScreen(): React.JSX.Element {
   const [simulatedWorkType, setSimulatedWorkType] = useState<'mal' | 'hizmet' | 'yapim'>('mal')
 
   // Format Currency Helper
-  const formatCurrency = (val: number): string => {
-    return new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 0
-    }).format(val)
-  }
+  const formatCurrency = (val: number): string =>
+    formatTRY(val, { maximumFractionDigits: 0 })
 
   const activeLimit = limitType === 'buyuksehir' ? 1021827 : 340391
 

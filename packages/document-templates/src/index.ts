@@ -51,7 +51,6 @@ export * from "./theme.config";
  */
 export * from "./types";
 
-
 // ============================================================================
 // 2. BELGE YAPITAŞLARI & ATOMİK BİLEŞENLER (DOCUMENT ATOMS)
 // ============================================================================
@@ -115,7 +114,6 @@ export * from "./utils";
  * Kurumsal antet çözümleme otoritesi (`InstitutionalHeaderProvider`).
  */
 export * from "./header";
-
 
 // ============================================================================
 // 3. DOĞRUDAN TEMİN BELGE ŞABLONLARI & ŞEMALARI (TEMPLATES & SCHEMAS)
@@ -202,9 +200,10 @@ export * from "./templates/komisyon-gorevlendirme-onayi-eki/KomisyonGorevlendirm
 export * from "./templates/komisyon-gorevlendirme-onayi-eki/KomisyonGorevlendirmeOnayiEki.schema";
 export * from "./templates/komisyon-gorevlendirme-onayi-eki/KomisyonGorevlendirmeOnayiEki.template";
 
-export * from "./templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.hook";
-export * from "./templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.schema";
-export * from "./templates/muayene-kabul-komisyonu/MuayeneKabulKomisyonu.template";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonu.hook";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonu.schema";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonu.template";
+export * from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/MuayeneKabulKomisyonuGorevlendirmesi.template";
 
 export * from "./templates/muayene-kabul-tutanagi/MuayeneKabulTutanagi.schema";
 export * from "./templates/muayene-kabul-tutanagi/MuayeneKabulTutanagi.template";
@@ -229,7 +228,6 @@ export * from "./templates/kik051-yapim-kesin-kabul-tutanagi/Kik051YapimKesinKab
 export * from "./templates/dogrudan-temin-dosyasi/DogrudanTeminDosyasi.schema";
 export * from "./templates/dogrudan-temin-dosyasi/DogrudanTeminDosyasi.template";
 
-
 // ============================================================================
 // 4. VERİ ÇÖZÜMLEME HATTI & HARİTALAMA (RESOLVER ENGINE)
 // ============================================================================
@@ -249,7 +247,6 @@ export * from "./resolver/mappingResolver";
  */
 export * from "./resolver/TemplateResolver";
 
-
 // ============================================================================
 // 5. İŞ AKIŞI PROFİLLERİ, ROLLER VE MERKEZİ SABİTLER
 // ============================================================================
@@ -263,7 +260,6 @@ export * from "./constants/roles";
 export * from "./constants/roleVisibility";
 export * from "./constants/templateIds";
 export * from "./constants/tableColumns.constants";
-
 
 // ============================================================================
 // 6. KOMİSYON, PERSONEL & BELGE DOĞRULAMA SERVİSLERİ
@@ -289,7 +285,6 @@ export * from "./services/commissionResolver";
  */
 export * from "./services/documentValidationService";
 
-
 // ============================================================================
 // 7. MERKEZİ ŞABLON & ROTA KAYIT DEFTERİ (REGISTRIES)
 // ============================================================================
@@ -308,7 +303,6 @@ export * from "./route-registry";
  * Çok sayfalı A4 yazdırma ve sayfa kesim sarmalayıcısı (`DocumentPage`).
  */
 export * from "./DocumentPage";
-
 
 // ============================================================================
 // 8. DOCUMENT ENGINE ENTEGRASYONU & ÖNİZLEME VERİ DERLEYİCİSİ (ENGINE BRIDGE)

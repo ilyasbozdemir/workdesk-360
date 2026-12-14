@@ -1,7 +1,7 @@
 import React from 'react'
 import { Landmark, Gavel, Building2, ShieldCheck, TrendingUp } from 'lucide-react'
 import { Dosya2886Item } from '../../../../components/layout/temin-selector/teminSelector.types'
-import { formatMoney } from './dosyaYonetimi2886.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 
 interface DosyaYonetimi2886StatsProps {
   dosyalar: Dosya2886Item[]

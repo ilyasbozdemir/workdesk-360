@@ -1,9 +1,26 @@
 import type { ProcessMapping } from '../../resolver/types';
 
 export const dataMapping: ProcessMapping = {
+  detsisNo: {
+    tablo: 'TANIM_Kurum',
+    sutun: 'detsis_kodu',
+    aciklama: 'Kurum DETSİS Numarası'
+  },
+  sayisi: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'temin_no',
+    aciklama: 'Temin Numarası'
+  },
   evrakSayisi: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'evrak_sayisi',
     aciklama:
       'E-DETSİS-SDP-NO standart formatına uygun resmi evrak sayısı (örn: E-10234521-934.01-0001)'
+  },
+  dosyaTarihi: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'dosya_tarihi',
+    aciklama: 'Dosya Tarihi'
   },
   tarih: {
     tablo: 'DATA_TeminDosyasi',
@@ -16,9 +33,8 @@ export const dataMapping: ProcessMapping = {
     aciklama: 'İdare Adı'
   },
   gerekce: {
-    tablo: 'DATA_TeminDosyasi',
-    sutun: 'isin_aciklamasi',
-    aciklama: 'Alımın Gerekçesi'
+    deger: '',
+    aciklama: 'Alımın Gerekçesi ve Hukuki Dayanağı (Elle Girilir)'
   },
   isAdi: {
     tablo: 'DATA_TeminDosyasi',
@@ -109,7 +125,29 @@ export const dataMapping: ProcessMapping = {
     tablo: 'DATA_TeminKomisyon',
     sutun: 'ad_soyad',
     aciklama: 'Muhasebe Yetkilisi'
-  }
+  },
+  fiyatKomisyonu: {
+    tablo: 'DATA_TeminKomisyon',
+    sutun: '*',
+    aciklama: 'Piyasa Fiyat Araştırması Görevlileri ve İdari Yetkililer'
+  },
+  baskanAdi: { aciklama: 'Şablon alanı (baskanAdi)' },
+  gerceklestirmeGorevlileri: { aciklama: 'Şablon alanı (gerceklestirmeGorevlileri)' },
+  gerceklestirmeGorevlisiUnvani: { aciklama: 'Şablon alanı (gerceklestirmeGorevlisiUnvani)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvan: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvan)' },
+  harcamaYetkilisiUnvani: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvani)' },
+  ihaleSekli: { aciklama: 'Şablon alanı (ihaleSekli)' },
+  isTutari: { aciklama: 'Şablon alanı (isTutari)' },
+  isinAciklamasi: { aciklama: 'Şablon alanı (isinAciklamasi)' },
+  isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
+  kanunMaddesi: { aciklama: 'Şablon alanı (kanunMaddesi)' },
+  konu: { aciklama: 'Şablon alanı (konu)' },
+  maddeNo: { aciklama: 'Şablon alanı (maddeNo)' },
+  miktar: { aciklama: 'Şablon alanı (miktar)' },
+  muhasebeYetkilisi: { aciklama: 'Şablon alanı (muhasebeYetkilisi)' },
+  olurTarihi: { aciklama: 'Şablon alanı (olurTarihi)' },
+  sunumTarihi: { aciklama: 'Şablon alanı (sunumTarihi)' },
 };
 
 export const HarcamaTalimatiMapping = dataMapping;

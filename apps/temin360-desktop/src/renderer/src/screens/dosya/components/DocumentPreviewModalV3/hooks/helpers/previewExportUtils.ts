@@ -1,18 +1,121 @@
-import { applyRefreshPolicy } from '@temin360/document-templates'
+import {
+  applyRefreshPolicy,
+  getTemplateMapping,
+  InstitutionalHeaderProvider,
+  TemplateKey,
+  resolveTemplateKey,
+  toTrDate
+} from '@temin360/document-templates'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
-import { TemplateKey, resolveTemplateKey } from '@temin360/document-templates'
-import { DocumentRenderer, DocumentEngine } from '@worksuite-360/document-engine'
+import {
+  type DocumentDataLayers,
+  DocumentRenderer,
+  DocumentEngine,
+  projectTemplateData,
+  resolveDocument
+} from '@worksuite-360/document-engine'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
+import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { buildExportFileName } from '../../../../../../utils/exportFileName'
 import { formatDateString } from '../../../../contextBuilder/dateHelpers'
 import { Personel } from '../../types'
+
+export interface BuildProjectedDocumentDataParams {
+  templateKey: TemplateKey | string
+  formData: Record<string, any>
+  documentLayers?: DocumentDataLayers | null
+  localShowLogoLeft: boolean
+  localShowLogoRight: boolean
+  logoLeft?: string | null
+  logoRight?: string | null
+  institutionLogo?: string | null
+  orientation: 'portrait' | 'landscape'
+  defaultDateFallback?: string
+}
+
+/**
+ * Preview (DocumentPreviewCanvas) ve Export (PDF / DOCX / Print) yolları için
+ * tek ortak veri hazırlama ve şablon projeksiyon fonksiyonu.
+ * Tarih biçimlendirme, logo önceliği, kurumIci varsayılanı ve mapping projeksiyonu
+ * her iki akışta birebir aynı sonucu üretir.
+ */
+export function buildProjectedDocumentData({
+  templateKey,
+  formData,
+  documentLayers,
+  localShowLogoLeft,
+  localShowLogoRight,
+  logoLeft = null,
+  logoRight = null,
+  institutionLogo = null,
+  orientation,
+  defaultDateFallback = toTrDate(new Date())
+}: BuildProjectedDocumentDataParams): Record<string, any> {
+  const baseTemplateData: Record<string, any> = documentLayers
+    ? {
+        ...resolveDocument(documentLayers.record, documentLayers.master),
+        ...documentLayers.view
+      }
+    : { ...formData }
+
+  const storeSettings = useSettingsStore.getState()
+  const rawSolLogo =
+    documentLayers?.master.kurum?.solLogo ?? baseTemplateData.solLogo ?? formData.solLogo ?? null
+  const rawSagLogo =
+    documentLayers?.master.kurum?.sagLogo ?? baseTemplateData.sagLogo ?? formData.sagLogo ?? null
+
+  const activeSolLogo =
+    (rawSolLogo && String(rawSolLogo).trim() !== '' ? rawSolLogo : null) ||
+    logoLeft ||
+    institutionLogo ||
+    storeSettings.logoLeft ||
+    storeSettings.institutionLogo ||
+    null
+  const activeSagLogo =
+    (rawSagLogo && String(rawSagLogo).trim() !== '' ? rawSagLogo : null) ||
+    logoRight ||
+    storeSettings.logoRight ||
+    null
+
+  const rawMergedData = {
+    ...baseTemplateData,
+    tarih:
+      formatDateString(baseTemplateData.tarih) ||
+      formatDateString(baseTemplateData.onayaSunulanTarih) ||
+      defaultDateFallback,
+    onayaSunulanTarih:
+      formatDateString(baseTemplateData.onayaSunulanTarih) ||
+      formatDateString(baseTemplateData.tarih) ||
+      defaultDateFallback,
+    onayTarihi:
+      formatDateString(baseTemplateData.onayTarihi) ||
+      formatDateString(baseTemplateData.olurTarihi) ||
+      formatDateString(baseTemplateData.dosyaTarihi) ||
+      '',
+    dosyaTarihi: formatDateString(baseTemplateData.dosyaTarihi) || '',
+    teslimTarihi: formatDateString(baseTemplateData.teslimTarihi) || '',
+    solLogo: localShowLogoLeft ? activeSolLogo : null,
+    sagLogo: localShowLogoRight ? activeSagLogo : null,
+    olurYazisi: baseTemplateData.olurYazisi !== false,
+    kurumIci:
+      baseTemplateData.kurumIci !== undefined
+        ? baseTemplateData.kurumIci !== false
+        : storeSettings.defaultKurumIci,
+    orientation
+  }
+
+  const resolvedKey = resolveTemplateKey(templateKey)
+  const tplMapping = resolvedKey ? getTemplateMapping(resolvedKey) : undefined
+  return projectTemplateData(rawMergedData, tplMapping)
+}
 
 interface CompileHtmlParams {
   ActiveComponent?: any
   activeTemplateConf: any
   formData: Record<string, any>
+  documentLayers?: DocumentDataLayers | null
   personelListesi: Personel[]
   firmaListesi: any[]
   localShowLogoLeft: boolean
@@ -26,8 +129,7 @@ interface CompileHtmlParams {
 export function compileDocumentHtml({
   activeTemplateConf,
   formData,
-  personelListesi,
-  firmaListesi,
+  documentLayers,
   localShowLogoLeft,
   localShowLogoRight,
   logoLeft,
@@ -48,29 +150,17 @@ export function compileDocumentHtml({
   }
 
   const templateKey: TemplateKey = resolved
-  const storeSettings = useSettingsStore.getState()
-  const activeSolLogo =
-    formData.solLogo ||
-    logoLeft ||
-    institutionLogo ||
-    storeSettings.logoLeft ||
-    storeSettings.institutionLogo ||
-    null
-  const activeSagLogo = formData.sagLogo || logoRight || storeSettings.logoRight || null
-
-  const mergedData = {
-    ...formData,
-    personelListesi,
-    firmaListesi,
-    tarih: formatDateString(formData.tarih) || formatDateString(formData.onayaSunulanTarih) || '',
-    onayaSunulanTarih: formatDateString(formData.onayaSunulanTarih) || formatDateString(formData.tarih) || '',
-    onayTarihi: formatDateString(formData.onayTarihi) || formatDateString(formData.olurTarihi) || formatDateString(formData.dosyaTarihi) || '',
-    dosyaTarihi: formatDateString((formData as any).dosyaTarihi) || '',
-    solLogo: localShowLogoLeft ? activeSolLogo : null,
-    sagLogo: localShowLogoRight ? activeSagLogo : null,
-    olurYazisi: formData.olurYazisi !== false,
+  const mergedData = buildProjectedDocumentData({
+    templateKey,
+    formData,
+    documentLayers,
+    localShowLogoLeft,
+    localShowLogoRight,
+    logoLeft,
+    logoRight,
+    institutionLogo,
     orientation
-  }
+  })
 
   const bodyHtml = renderToString(
     React.createElement(DocumentRenderer, {
@@ -79,8 +169,8 @@ export function compileDocumentHtml({
       orientation,
       chrome: 'bare',
       isEditing: false,
-      personelListesi,
-      firmaListesi,
+      personelListesi: [],
+      firmaListesi: [],
       birimListesi: [],
       firstPageLimit: formData.firstPageLimit
     })
@@ -172,7 +262,7 @@ export async function saveDocumentToDb({
 
   const explicitMakam = formData.sunulacakMakamAdi || formData.sunulacakMakam || null
 
-  const dataToSave = {
+  const rawDataToSave = {
     ...formData,
     ...(explicitMakam ? { sunulacakMakamAdi: explicitMakam, sunulacakMakam: explicitMakam } : {}),
     solLogo: localShowLogoLeft ? activeSolLogo : null,
@@ -180,7 +270,21 @@ export async function saveDocumentToDb({
     showLogoLeft: localShowLogoLeft,
     showLogoRight: localShowLogoRight,
     olurYazisi: formData.olurYazisi !== false,
+    kurumIci:
+      formData.kurumIci !== undefined
+        ? formData.kurumIci !== false
+        : storeSettings.defaultKurumIci,
     orientation
+  }
+
+  // DB'ye yalnızca bu şablonun kendi mapping kontratında (+ altEslestirme) tanımlı yalın JSON alanlarını sakla
+  const tplKey = resolveTemplateKey(resolvedId)
+  const tplMapping = tplKey ? getTemplateMapping(tplKey) : undefined
+  const projectedToSave = projectTemplateData(rawDataToSave, tplMapping)
+  const dataToSave = {
+    ...projectedToSave,
+    ...(formData.snapshot ? { snapshot: formData.snapshot } : {}),
+    ...(formData.schemaVersion !== undefined ? { schemaVersion: formData.schemaVersion } : {})
   }
   const jsonStr = JSON.stringify(dataToSave)
 
@@ -189,8 +293,9 @@ export async function saveDocumentToDb({
     dosyaId: activeDosyaId,
     templateKey: resolvedId,
     data: dataToSave,
-    validateBeforeSave: false
+    validateBeforeSave: true
   })
+  emitAppEvent('documents:changed', { dosyaId: activeDosyaId, documentId: resolvedId })
 
   // Önbelleği güncel kaydetme verisiyle senkronize et ve eski önbelleğin yeni veriyi ezmesini önle
   documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, dataToSave)
@@ -198,16 +303,42 @@ export async function saveDocumentToDb({
     documentPreloadService.updateCachedResolvedData(selectedDocId, activeDosyaId, dataToSave)
   }
 
-  // Dosya genelinde de sunulacak makamı senkronize et
-  if (activeDosyaId && explicitMakam && window.electron?.ipcRenderer) {
-    try {
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'UPDATE DATA_TeminDosyasi SET sunulacak_makam = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-        [explicitMakam, activeDosyaId]
-      )
-    } catch (e) {
-      console.warn('[saveDocumentToDb] Dosya sunulacak_makam güncelleme hatası:', e)
+  // Dosya genelinde de sunulacak makamı ve evrak sayısını senkronize et
+  if (activeDosyaId && window.electron?.ipcRenderer) {
+    if (explicitMakam) {
+      try {
+        await window.electron.ipcRenderer.invoke(
+          'db:query',
+          'UPDATE DATA_TeminDosyasi SET sunulacak_makam = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+          [explicitMakam, activeDosyaId]
+        )
+      } catch (e) {
+        console.warn('[saveDocumentToDb] Dosya sunulacak_makam güncelleme hatası:', e)
+      }
+    }
+
+    const explicitEvrakSayisi = formData.evrakSayisi ? String(formData.evrakSayisi).replace(/^E-/i, '').trim() : null
+    if (explicitEvrakSayisi && !explicitEvrakSayisi.includes('/') && /^\d+-\d+\.\d+-\d+$/.test(explicitEvrakSayisi)) {
+      try {
+        let updateSql = 'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        const params: any[] = [explicitEvrakSayisi, activeDosyaId]
+
+        const match = explicitEvrakSayisi.match(/-(\d+)$/)
+        if (match) {
+          const evrakSeq = parseInt(match[1], 10)
+          if (!isNaN(evrakSeq) && evrakSeq > 0 && evrakSeq < 100000) {
+            const fileYear = new Date().getFullYear()
+            const newTeminNo = `${fileYear}/${evrakSeq}`
+            updateSql = 'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ?, temin_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+            params.splice(1, 0, newTeminNo)
+          }
+        }
+
+        await window.electron.ipcRenderer.invoke('db:query', updateSql, params)
+        InstitutionalHeaderProvider.clearCache(activeDosyaId)
+      } catch (e) {
+        console.warn('[saveDocumentToDb] Dosya evrak_sayisi güncelleme hatası:', e)
+      }
     }
   }
 
@@ -320,6 +451,11 @@ export async function refreshDocumentFromDb({
 }): Promise<Record<string, any> | null> {
   if (!activeDosyaId || !resolvedId) return null
 
+  // Kilitli (onaylı) snapshot kesinlikle taze veri ile ezilemez
+  if ((currentFormData?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+    return currentFormData ?? null
+  }
+
   let freshData: Record<string, any> | null = null
   try {
     const doc = await DocumentEngine.resolveDocumentData({
@@ -347,6 +483,19 @@ export async function refreshDocumentFromDb({
     currentFormData && typeof currentFormData === 'object'
       ? applyRefreshPolicy(freshData, currentFormData, { overwritePersonnel })
       : freshData
+
+  // Eski otomatik evrak sayısı formatı (örn: 56383307-934.01-0001 veya 2025/1) varsa
+  // yenileme sırasında yeni standart formata (Z-56383307-934.01-2026/1) yükselt
+  const currentEvrak = String(mergedData?.evrakSayisi || '').trim()
+  const freshEvrak = String(freshData?.evrakSayisi || '').trim()
+  const isLegacyAutoFormat =
+    !currentEvrak ||
+    /^(?:[EZ]-)?\d+-\d+\.\d+-\d+$/i.test(currentEvrak) ||
+    /^\d{4}\/\d+$/.test(currentEvrak)
+  if (isLegacyAutoFormat && /^[EZ]-\d+-\d+\.\d+-\d{4}\/\d+$/i.test(freshEvrak)) {
+    mergedData.evrakSayisi = freshEvrak
+    mergedData.evrakNo = freshEvrak
+  }
 
   documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, mergedData)
   return mergedData

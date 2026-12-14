@@ -94,8 +94,7 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
         zorunluMu: true,
       },
       {
-        ad:
-          "Standart Form-KİK027.0/M: Birim Fiyat Teklif Mektubu ve Fiyat İsteme Formu",
+        ad: "Standart Form-KİK027.0/M: Birim Fiyat Teklif Mektubu",
         kod: "DT-03 / KİK027.0/M",
         aciklama:
           "İsteklilerden kaşeli/imzalı teklif almak için gönderilen resmi mektup.",

@@ -82,7 +82,17 @@ export const dataMapping: ProcessMapping = {
       miktar: 'miktar'
     },
     aciklama: 'İhtiyaç talep formu kalemleri'
-  }
+  },
+  altNotlar: { aciklama: 'Şablon alanı (altNotlar)' },
+  birim_adi: { aciklama: 'Şablon alanı (birim_adi)' },
+  ekler: { aciklama: 'Şablon alanı (ekler)' },
+  harcamaBirimAdi: { aciklama: 'Şablon alanı (harcamaBirimAdi)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvan: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvan)' },
+  onayaSunulanTarih: { aciklama: 'Şablon alanı (onayaSunulanTarih)' },
+  talepEdenPersonelAdi: { aciklama: 'Şablon alanı (talepEdenPersonelAdi)' },
+  talepEdenPersonelUnvan: { aciklama: 'Şablon alanı (talepEdenPersonelUnvan)' },
+  tasinirTarihi: { aciklama: 'Şablon alanı (tasinirTarihi)' },
 };
 
 export const IhtiyacTalepFormuMapping = dataMapping;

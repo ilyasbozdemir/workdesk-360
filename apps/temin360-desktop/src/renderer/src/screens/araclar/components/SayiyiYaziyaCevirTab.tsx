@@ -12,7 +12,8 @@ import {
   Type
 } from 'lucide-react'
 import { amountToWordsTL } from '../../../utils/sayiyiYaziyaCevir'
-import { yaziyiSayiyaCevir, formatTL } from '../../../utils/ihale/paraVeYuvarlamaUtils'
+import { yaziyiSayiyaCevir } from '../../../utils/ihale/paraVeYuvarlamaUtils'
+import { formatTL } from '@renderer/utils/formatters'
 
 const SAYIDAN_YAZIYA_PRESETS = [
   { label: '282.112,00 ₺', value: '282.112,00' },
