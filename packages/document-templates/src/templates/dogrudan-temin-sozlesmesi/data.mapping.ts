@@ -34,6 +34,21 @@ export const dataMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "İdare Yetkilisi Ünvanı",
   },
+  dosyaKonusu: { aciklama: 'Şablon alanı (dosyaKonusu)' },
+  firmaUnvan: { aciklama: 'Şablon alanı (firmaUnvan)' },
+  gecikmeCezaOrani: { aciklama: 'Şablon alanı (gecikmeCezaOrani)' },
+  idareAdi: { aciklama: 'Şablon alanı (idareAdi)' },
+  ihtiyacKalemleri: { aciklama: 'Şablon alanı (ihtiyacKalemleri)' },
+  sozlesmeSuresi: { aciklama: 'Şablon alanı (sozlesmeSuresi)' },
+  sozlesmeTarihi: { aciklama: 'Şablon alanı (sozlesmeTarihi)' },
+  teslimGun: { aciklama: 'Şablon alanı (teslimGun)' },
+  yukleniciAdresi: { aciklama: 'Şablon alanı (yukleniciAdresi)' },
+  yukleniciEposta: { aciklama: 'Şablon alanı (yukleniciEposta)' },
+  yukleniciFaks: { aciklama: 'Şablon alanı (yukleniciFaks)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
+  yukleniciIl: { aciklama: 'Şablon alanı (yukleniciIl)' },
+  yukleniciIlce: { aciklama: 'Şablon alanı (yukleniciIlce)' },
+  yukleniciTelefon: { aciklama: 'Şablon alanı (yukleniciTelefon)' },
 };
 
 export const DogrudanTeminSozlesmesiMapping = dataMapping;

@@ -22,6 +22,7 @@ import { smartMergeDocumentData } from "./mergers/smartMerge";
 import {
   migrateDocumentToV2,
   normalizeDocumentForStorage,
+  projectTemplateData,
   resolveDocument,
 } from "./adapters/documentNormalizer";
 
@@ -404,21 +405,14 @@ export class DocumentEngine {
           sourceVersion,
           DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
         );
-        const hasKalemler = (Array.isArray(migratedExistingData.ihtiyacKalemleri) &&
-          migratedExistingData.ihtiyacKalemleri.length > 0) ||
-          (Array.isArray(migratedExistingData.kalemler) &&
-            migratedExistingData.kalemler.length > 0) ||
-          (Array.isArray(migratedExistingData.malzemeler) &&
-            migratedExistingData.malzemeler.length > 0) ||
-          (Array.isArray(migratedExistingData.items) && migratedExistingData.items.length > 0);
-
         let finalData = migratedExistingData as T;
         const isLockedSnapshot = Boolean(
           (migratedExistingData.snapshot as { locked?: boolean } | undefined)?.locked,
         );
 
-        // Kilitli (onaylı) snapshot değilse açılışta antet ve güncel komisyon/yetkili personel
-        // kadrosunu veritabanından tazele; kullanıcının manuel metin düzenlemelerini koru.
+        // Kilitli (onaylı) snapshot değilse açılışta antet, güncel kalemler/fiyatlar ve
+        // güncel komisyon/yetkili personel kadrosunu veritabanından akıllı birleştir;
+        // kullanıcının manuel metin düzenlemelerini koru.
         if (!isLockedSnapshot) {
           try {
             const { data: freshSourceData } = await this.resolveDocumentData<T>({
@@ -431,25 +425,11 @@ export class DocumentEngine {
                 Number(existingData.schemaVersion) < 2
                 ? migrateDocumentToV2(existingData)
                 : existingData;
-            if (!hasKalemler) {
-              finalData = smartMergeDocumentData(
-                v2Existing,
-                freshSourceData as Record<string, unknown>,
-              ) as T;
-            } else {
-              const personnelMerged = smartMergeDocumentData(
-                v2Existing,
-                freshSourceData as Record<string, unknown>,
-              ) as Record<string, unknown>;
-              // Mevcut kalemleri olduğu gibi koru, yalnızca antet + personel/komisyon kadrosunu tazele
-              if (Array.isArray(existingData.kalemler)) {
-                personnelMerged.kalemler = existingData.kalemler;
-              }
-              if (Array.isArray(existingData.ihtiyacKalemleri)) {
-                personnelMerged.ihtiyacKalemleri = existingData.ihtiyacKalemleri;
-              }
-              finalData = personnelMerged as T;
-            }
+            finalData = smartMergeDocumentData(
+              v2Existing,
+              freshSourceData as Record<string, unknown>,
+              { overwritePersonnel: 'titles-and-commissions' },
+            ) as T;
           } catch {
             // Taze veri çözülemezse mevcut snapshot verisi korunur
           }
@@ -710,10 +690,14 @@ export class DocumentEngine {
     const canonicalKey = this.resolveKey(templateKey);
     const definition = TemplateRegistry.get(canonicalKey);
     const SpecificRenderer = definition.renderer;
+    const projectedData =
+      definition.dataMapping && data && typeof data === "object"
+        ? projectTemplateData(data, definition.dataMapping)
+        : data;
 
     const renderedBody = renderToString(
       React.createElement(SpecificRenderer, {
-        data,
+        data: projectedData,
         orientation,
         chrome: "bare",
         scale: 1,

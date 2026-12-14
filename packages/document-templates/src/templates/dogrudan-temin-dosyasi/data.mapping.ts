@@ -74,6 +74,17 @@ export const dataMapping: ProcessMapping = {
     sutun: 'logo_sag',
     aciklama: 'Sağ Logo (Base64)',
   },
+  aciklama: { aciklama: 'Şablon alanı (aciklama)' },
+  dosyaKonusu: { aciklama: 'Şablon alanı (dosyaKonusu)' },
+  firmaAdres: { aciklama: 'Şablon alanı (firmaAdres)' },
+  gerekce: { aciklama: 'Şablon alanı (gerekce)' },
+  isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
+  kapakBasligi: { aciklama: 'Şablon alanı (kapakBasligi)' },
+  kapakDetaylari: { aciklama: 'Şablon alanı (kapakDetaylari)' },
+  tutarYazi: { aciklama: 'Şablon alanı (tutarYazi)' },
+  ustLogo: { aciklama: 'Şablon alanı (ustLogo)' },
+  usul: { aciklama: 'Şablon alanı (usul)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
 };
 
 export const DogrudanTeminDosyasiMapping = dataMapping;

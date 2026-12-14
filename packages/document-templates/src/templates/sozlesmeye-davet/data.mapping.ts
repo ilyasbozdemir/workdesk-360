@@ -33,6 +33,16 @@ export const dataMapping: ProcessMapping = {
       miktar: "miktar",
     },
   },
+  dosyaKonusu: { aciklama: 'Şablon alanı (dosyaKonusu)' },
+  firmaUnvan: { aciklama: 'Şablon alanı (firmaUnvan)' },
+  genelToplam: { aciklama: 'Şablon alanı (genelToplam)' },
+  isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
+  pulBedeli: { aciklama: 'Şablon alanı (pulBedeli)' },
+  sozlesmeBedeli: { aciklama: 'Şablon alanı (sozlesmeBedeli)' },
+  yukleniciAdresi: { aciklama: 'Şablon alanı (yukleniciAdresi)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
+  yukleniciIl: { aciklama: 'Şablon alanı (yukleniciIl)' },
+  yukleniciIlce: { aciklama: 'Şablon alanı (yukleniciIlce)' },
 };
 
 export const SozlesmeyeDavetMapping = dataMapping;

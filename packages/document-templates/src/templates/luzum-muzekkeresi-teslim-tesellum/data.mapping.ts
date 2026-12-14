@@ -107,7 +107,9 @@ export const dataMapping: ProcessMapping = {
       miktar: 'miktar'
     },
     aciklama: 'Teslim tesellüm kalemleri'
-  }
+  },
+  teslimAlanlar: { aciklama: 'Şablon alanı (teslimAlanlar)' },
+  teslimEdenler: { aciklama: 'Şablon alanı (teslimEdenler)' },
 };
 
 export const LuzumTeslimTesellumMapping = dataMapping;

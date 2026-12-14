@@ -130,7 +130,24 @@ export const dataMapping: ProcessMapping = {
     tablo: 'DATA_TeminKomisyon',
     sutun: '*',
     aciklama: 'Piyasa Fiyat Araştırması Görevlileri ve İdari Yetkililer'
-  }
+  },
+  baskanAdi: { aciklama: 'Şablon alanı (baskanAdi)' },
+  gerceklestirmeGorevlileri: { aciklama: 'Şablon alanı (gerceklestirmeGorevlileri)' },
+  gerceklestirmeGorevlisiUnvani: { aciklama: 'Şablon alanı (gerceklestirmeGorevlisiUnvani)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvan: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvan)' },
+  harcamaYetkilisiUnvani: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvani)' },
+  ihaleSekli: { aciklama: 'Şablon alanı (ihaleSekli)' },
+  isTutari: { aciklama: 'Şablon alanı (isTutari)' },
+  isinAciklamasi: { aciklama: 'Şablon alanı (isinAciklamasi)' },
+  isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
+  kanunMaddesi: { aciklama: 'Şablon alanı (kanunMaddesi)' },
+  konu: { aciklama: 'Şablon alanı (konu)' },
+  maddeNo: { aciklama: 'Şablon alanı (maddeNo)' },
+  miktar: { aciklama: 'Şablon alanı (miktar)' },
+  muhasebeYetkilisi: { aciklama: 'Şablon alanı (muhasebeYetkilisi)' },
+  olurTarihi: { aciklama: 'Şablon alanı (olurTarihi)' },
+  sunumTarihi: { aciklama: 'Şablon alanı (sunumTarihi)' },
 };
 
 export const HarcamaTalimatiMapping = dataMapping;

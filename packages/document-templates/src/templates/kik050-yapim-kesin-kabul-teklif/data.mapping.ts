@@ -16,6 +16,21 @@ export const dataMapping: ProcessMapping = {
     varsayilan: "",
     aciklama: "Sözleşme Bedeli (kazanan tekliften hesaplanır)",
   },
+  geciciKabulItibarTarihi: { aciklama: 'Şablon alanı (geciciKabulItibarTarihi)' },
+  geciciKabulTarihi: { aciklama: 'Şablon alanı (geciciKabulTarihi)' },
+  gorevliler: { aciklama: 'Şablon alanı (gorevliler)' },
+  isinBitirildigiTarih: { aciklama: 'Şablon alanı (isinBitirildigiTarih)' },
+  isinSuresiGun: { aciklama: 'Şablon alanı (isinSuresiGun)' },
+  kesinKabulUygunlukDurumu: { aciklama: 'Şablon alanı (kesinKabulUygunlukDurumu)' },
+  kesinKabulZamaniTarihi: { aciklama: 'Şablon alanı (kesinKabulZamaniTarihi)' },
+  komisyonTeskilTalebi: { aciklama: 'Şablon alanı (komisyonTeskilTalebi)' },
+  muayeneTarihi: { aciklama: 'Şablon alanı (muayeneTarihi)' },
+  sozlesmeyeGoreBitimTarihi: { aciklama: 'Şablon alanı (sozlesmeyeGoreBitimTarihi)' },
+  sureUzatimiDahilBitisTarihi: { aciklama: 'Şablon alanı (sureUzatimiDahilBitisTarihi)' },
+  teminatSuresi: { aciklama: 'Şablon alanı (teminatSuresi)' },
+  varsaGeciciKabuldenOncekiSureUzatimi: { aciklama: 'Şablon alanı (varsaGeciciKabuldenOncekiSureUzatimi)' },
+  varsaGeciciKabuldenSonrakiSureUzatimi: { aciklama: 'Şablon alanı (varsaGeciciKabuldenSonrakiSureUzatimi)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
 };
 
 export const Kik050YapimKesinKabulTeklifMapping = dataMapping;

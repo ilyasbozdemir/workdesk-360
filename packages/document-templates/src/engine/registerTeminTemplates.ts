@@ -4,7 +4,12 @@ import {
   TemplateRegistry,
 } from "@worksuite-360/document-engine";
 import { InstitutionalHeaderProvider } from "../header";
-import { resolveTemplateKey, TemplateKey, templateRegistry } from "../registry";
+import {
+  getTemplateMapping,
+  resolveTemplateKey,
+  TemplateKey,
+  templateRegistry,
+} from "../registry";
 import { DocumentValidationService } from "../services/documentValidationService";
 import { BaseTemplateSchema } from "../base.schema";
 import { resolveEvrakSayisi } from "../resolver/helpers/resolveEvrakSayisi";
@@ -108,6 +113,7 @@ export function registerTeminTemplates(
       orientation: "portrait",
       resolver: new LuzumMuzekkeresiResolver(),
       renderer: LuzumMuzekkeresiRenderer,
+      dataMapping: getTemplateMapping("luzum_muzekkeresi") || undefined,
       requiredProviders: ["institutionalHeader", "items"],
     },
     { allowOverride: true },
@@ -126,6 +132,7 @@ export function registerTeminTemplates(
       orientation: "portrait",
       resolver: new IhtiyacListesiResolver(),
       renderer: IhtiyacListesiRenderer,
+      dataMapping: getTemplateMapping("ihtiyac_listesi") || undefined,
       requiredProviders: ["institutionalHeader", "items"],
     },
     { allowOverride: true },
@@ -144,6 +151,7 @@ export function registerTeminTemplates(
       orientation: "portrait",
       resolver: new IhtiyacTalepFormuResolver(),
       renderer: IhtiyacTalepFormuRenderer,
+      dataMapping: getTemplateMapping("ihtiyac_talep_formu") || undefined,
       requiredProviders: ["institutionalHeader", "items"],
     },
     { allowOverride: true },
@@ -175,6 +183,7 @@ export function registerTeminTemplates(
               orientation: baseDef.orientation || "portrait",
               resolver: defaultResolver,
               renderer: defaultRenderer,
+              dataMapping: baseDef.dataMapping || baseDef.mapping || getTemplateMapping(key) || undefined,
             },
             { allowOverride: true },
           );

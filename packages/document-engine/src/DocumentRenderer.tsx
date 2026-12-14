@@ -1,6 +1,7 @@
 import React from "react";
 import { InvalidTemplateKeyError, TemplateRegistry } from "./TemplateRegistry";
 import { DocumentRendererComponentProps } from "./types/contracts";
+import { projectTemplateData } from "./adapters/documentNormalizer";
 
 export interface DocumentRendererProps<K extends string = string>
   extends DocumentRendererComponentProps {
@@ -26,9 +27,16 @@ export function DocumentRenderer(
 
   const definition = registry.get(templateKey);
   const SpecificRenderer = definition.renderer;
+  const projectedData =
+    definition.dataMapping && props.data && typeof props.data === "object"
+      ? projectTemplateData(
+          props.data as Record<string, unknown>,
+          definition.dataMapping,
+        )
+      : props.data;
 
   return React.createElement(SpecificRenderer, {
-    data: props.data as any,
+    data: projectedData as any,
     orientation: props.orientation,
     chrome: props.chrome,
     scale: props.scale,

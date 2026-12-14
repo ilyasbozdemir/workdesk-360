@@ -74,6 +74,8 @@ export async function syncDossierCommissionSnapshots(dosyaId: number): Promise<v
         continue
       }
       if (!parsed || typeof parsed !== 'object') continue
+      // Kilitli / onaylı snapshot kayıtlarına otomatik senkronizasyon uygulanmaz
+      if (parsed.snapshot?.locked === true) continue
 
       let changed = false
       const applyField = (key: string, val: string | undefined) => {
@@ -99,6 +101,7 @@ export async function syncDossierCommissionSnapshots(dosyaId: number): Promise<v
         applyField('harcamaYetkilisiAdi', harcama.name)
         applyField('onaylayanPersonelAdi', harcama.name)
         applyField('harcamaYetkilisiUnvan', harcama.unvan)
+        applyField('harcamaYetkilisiUnvani', harcama.unvan)
         applyField('onaylayanPersonelUnvan', harcama.unvan)
       }
 

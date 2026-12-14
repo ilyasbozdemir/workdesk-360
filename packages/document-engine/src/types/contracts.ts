@@ -185,6 +185,8 @@ export interface DocumentDefinition<
   resolver?: DocumentDataResolver<TData, THeader>;
   renderer: React.ComponentType<DocumentRendererComponentProps<TData>>;
   validate?: (data: TData) => ValidationReport;
+  /** Şablonun veri projeksiyon sözleşmesi (data.mapping.ts) */
+  dataMapping?: Record<string, { altEslestirme?: Record<string, string> } | unknown>;
   requiredProviders?: Array<
     "institutionalHeader" | "items" | "firms" | "commissions"
   >;

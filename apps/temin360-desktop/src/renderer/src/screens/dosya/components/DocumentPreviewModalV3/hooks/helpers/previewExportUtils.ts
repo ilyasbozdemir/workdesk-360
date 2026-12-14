@@ -67,10 +67,8 @@ export function compileDocumentHtml({
     null
   const activeSagLogo = formData.sagLogo || logoRight || storeSettings.logoRight || null
 
-  const mergedData = {
+  const rawMergedData = {
     ...formData,
-    personelListesi,
-    firmaListesi,
     tarih: formatDateString(formData.tarih) || formatDateString(formData.onayaSunulanTarih) || '',
     onayaSunulanTarih: formatDateString(formData.onayaSunulanTarih) || formatDateString(formData.tarih) || '',
     onayTarihi: formatDateString(formData.onayTarihi) || formatDateString(formData.olurTarihi) || formatDateString(formData.dosyaTarihi) || '',
@@ -84,6 +82,9 @@ export function compileDocumentHtml({
         : storeSettings.defaultKurumIci,
     orientation
   }
+
+  const tplMapping = getTemplateMapping(templateKey)
+  const mergedData = projectTemplateData(rawMergedData, tplMapping)
 
   const bodyHtml = renderToString(
     React.createElement(DocumentRenderer, {

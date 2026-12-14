@@ -7,6 +7,7 @@
  * 4. %10 Bütçe / Ödenek Sınırı Kontrolü (4734 Sayılı Kanun Md. 62/ı)
  */
 
+import { Money, denetleYuzde10Siniri } from '@temin360/direct-procurement-core'
 import { roundKurus } from './paraVeYuvarlamaUtils'
 import { formatTL } from '../formatters'
 
@@ -176,15 +177,22 @@ export interface ButceSinirKontrolSonucu {
 
 export function denetleButceYuzdeOnSiniri(input: ButceSinirKontrolInput): ButceSinirKontrolSonucu {
   const { yillikToplamOdenek, oncekiHarcananToplam22d, buAlimTutari } = input
-  const yuzdeOnTavan = roundKurus(yillikToplamOdenek * 0.1)
-  const yeniToplam = roundKurus(oncekiHarcananToplam22d + buAlimTutari)
+  const coreSonuc = denetleYuzde10Siniri({
+    kategori: 'mal',
+    odenek: Money.fromTL(Math.max(0, yillikToplamOdenek).toFixed(2)),
+    mevcutHarcama: Money.fromTL(Math.max(0, oncekiHarcananToplam22d).toFixed(2)),
+    yeniAlim: Money.fromTL(Math.max(0, buAlimTutari).toFixed(2))
+  })
+
+  const yuzdeOnTavan = Number(coreSonuc.azamiTutar.kurus) / 100
+  const yeniToplam = Number(coreSonuc.yeniToplam.kurus) / 100
   const kalanLimit = roundKurus(yuzdeOnTavan - yeniToplam)
   const kullanilanOranYuzde = yuzdeOnTavan > 0 ? roundKurus((yeniToplam / yuzdeOnTavan) * 100) : 0
 
   let uyariSeviyesi: 'GUVENLI' | 'YAKLASIYOR' | 'ASILDI' = 'GUVENLI'
   let mesaj = ''
 
-  if (yeniToplam > yuzdeOnTavan) {
+  if (coreSonuc.kurulUygunGorusuGerekir) {
     uyariSeviyesi = 'ASILDI'
     mesaj = `4734 Madde 62/ı KİK %10 Bütçe Tavanı AŞILMIŞTIR! (Aşılan Miktar: ${formatTL(Math.abs(kalanLimit))}). Kamu İhale Kurulu'ndan uygun görüş alınması zorunludur.`
   } else if (kullanilanOranYuzde >= 80) {
@@ -200,7 +208,7 @@ export function denetleButceYuzdeOnSiniri(input: ButceSinirKontrolInput): ButceS
     yeniToplamHarcama: yeniToplam,
     kalanLimit,
     kullanilanOranYuzde,
-    limitAsildiMi: yeniToplam > yuzdeOnTavan,
+    limitAsildiMi: coreSonuc.kurulUygunGorusuGerekir,
     uyariSeviyesi,
     mesaj
   }

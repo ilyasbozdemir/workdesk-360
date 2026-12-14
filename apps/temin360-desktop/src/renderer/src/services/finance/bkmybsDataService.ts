@@ -1,4 +1,10 @@
 import {
+  KIK_LIMIT_DONEMLERI,
+  Money,
+  denetleYuzde10Siniri,
+  md22dLimiti
+} from '@temin360/direct-procurement-core'
+import {
   ButceTertip,
   KikKotaModel,
   MifKayit,
@@ -466,9 +472,19 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
 export function calculateKikKotaFromData(
   tertipler: ButceTertip[],
   dosyalar: any[],
-  idareTuru: 'buyuksehir' | 'diger' = 'buyuksehir'
+  idareTuru: 'buyuksehir' | 'diger' = 'buyuksehir',
+  referansTarih?: string
 ): KikKotaModel {
-  const esikDeger = idareTuru === 'buyuksehir' ? 864500 : 288100
+  const isoTarih = (referansTarih || new Date().toISOString().slice(0, 10)).slice(0, 10)
+  let esikDegerMoney: Money
+  try {
+    esikDegerMoney = md22dLimiti(isoTarih, idareTuru)
+  } catch {
+    const latestDonem = KIK_LIMIT_DONEMLERI[KIK_LIMIT_DONEMLERI.length - 1]
+    esikDegerMoney = latestDonem.md22d[idareTuru]
+  }
+  const esikDeger = Number(esikDegerMoney.kurus) / 100
+
   let gerceklesen22dToplami = 0
   const birimTotals = new Map<string, number>()
 
@@ -483,8 +499,14 @@ export function calculateKikKotaFromData(
   })
 
   const toplamMalHizmetButcesi = tertipler.reduce((acc, t) => acc + t.baslangicOdenegi, 0)
-  const yuzde10TavanTutari = Math.round(toplamMalHizmetButcesi * 0.1)
-  const kalanKotaTutari = Math.max(0, yuzde10TavanTutari - gerceklesen22dToplami)
+  const yuzde10Sonuc = denetleYuzde10Siniri({
+    kategori: 'mal',
+    odenek: Money.fromTL(Math.max(0, toplamMalHizmetButcesi).toFixed(2)),
+    mevcutHarcama: Money.fromTL(Math.max(0, gerceklesen22dToplami).toFixed(2)),
+    yeniAlim: Money.ZERO
+  })
+  const yuzde10TavanTutari = Number(yuzde10Sonuc.azamiTutar.kurus) / 100
+  const kalanKotaTutari = Number(yuzde10Sonuc.kalanKapasite.kurus) / 100
   const kullanimOrani = yuzde10TavanTutari > 0 ? (gerceklesen22dToplami / yuzde10TavanTutari) * 100 : 0
 
   const birimDagitimlari = Array.from(birimTotals.entries()).map(([birimAdi, harcanan]) => {

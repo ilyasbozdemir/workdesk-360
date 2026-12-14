@@ -1,9 +1,14 @@
 import Decimal from 'decimal.js'
+import {
+  PRICING_BASIS_EN_DUSUK,
+  PRICING_BASIS_ORTALAMA,
+  normalizePricingBasis
+} from '@temin360/direct-procurement-core'
 import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
 import { recordDiagnosticEvent } from './dossierDiagnosticsService'
 
-export const HESAPLAMA_ESASI_ORTALAMA = 'Ortalama fiyat esasına göre' as const
-export const HESAPLAMA_ESASI_EN_DUSUK = 'En Düşük fiyat esasına göre' as const
+export const HESAPLAMA_ESASI_ORTALAMA = PRICING_BASIS_ORTALAMA
+export const HESAPLAMA_ESASI_EN_DUSUK = PRICING_BASIS_EN_DUSUK
 
 export type CanonicalHesaplamaEsasi =
   | typeof HESAPLAMA_ESASI_ORTALAMA
@@ -11,15 +16,10 @@ export type CanonicalHesaplamaEsasi =
 
 /**
  * Dosya hesaplama esasını kanonik formata ('Ortalama fiyat esasına göre' | 'En Düşük fiyat esasına göre') dönüştürür.
- * Veritabanındaki 'ortalama', 'en_dusuk', 'En Düşük', 'Ortalama', 'burada' vb. tüm varyasyonları güvenle çözer.
+ * Tek yetkili kaynak: @temin360/direct-procurement-core#normalizePricingBasis.
  */
 export function normalizeHesaplamaEsasi(val: unknown): CanonicalHesaplamaEsasi {
-  if (!val) return HESAPLAMA_ESASI_ORTALAMA
-  const str = String(val).trim().toLowerCase()
-  if (str.includes('düşük') || str.includes('dusuk')) {
-    return HESAPLAMA_ESASI_EN_DUSUK
-  }
-  return HESAPLAMA_ESASI_ORTALAMA
+  return normalizePricingBasis(val)
 }
 
 export interface SqlExecutor extends WinnerSyncDbExecutor {

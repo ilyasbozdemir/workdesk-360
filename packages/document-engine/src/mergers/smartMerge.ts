@@ -17,11 +17,18 @@ export interface SmartMergeOptions {
    * Dosyada komisyon veya yetkili personel güncellendiğinde, belgedeki eski komisyon kadrosunu
    * ve onay yetkililerini veritabanındaki taze kadroyla ezer (Smart Rebase).
    */
-  overwritePersonnel?: boolean
+  overwritePersonnel?: boolean | 'titles-and-commissions'
 }
 
 const DEFAULT_ITEM_MATCH_KEYS = ['id', 'tasinirKodu', 'tasinir_kodu', 'siraNo', 'sira_no']
 const DEFAULT_SOURCE_PRIORITY_FIELDS = [
+  'malzemeAdi',
+  'kalemAdi',
+  'kalem_adi',
+  'ad',
+  'pozNo',
+  'hizmetKodu',
+  'tasinirKodu',
   'miktar',
   'birim',
   'birimi',
@@ -38,6 +45,13 @@ const DEFAULT_SOURCE_PRIORITY_FIELDS = [
  */
 function isSameItem(a: any, b: any, matchKeys: string[]): boolean {
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  // Her iki kalemde de birincil kimlik (id) varsa, farklı id'ler kesinlikle farklı kalemdir
+  // (silinen kalem ile aynı siraNo'yu alan yeni kalemin yanlış eşleşmesini önler).
+  const aId = a.id !== undefined && a.id !== null ? String(a.id).trim() : ''
+  const bId = b.id !== undefined && b.id !== null ? String(b.id).trim() : ''
+  if (aId !== '' && bId !== '') {
+    return aId === bId
+  }
   for (const key of matchKeys) {
     if (a[key] !== undefined && b[key] !== undefined && a[key] !== null && b[key] !== null) {
       if (String(a[key]).trim() === String(b[key]).trim() && String(a[key]).trim() !== '') {
@@ -79,9 +93,11 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     }
   }
 
-  // 1.1 Komisyon ve Yetkili Personel Güncellemesi (overwritePersonnel = true veya opsiyonel tetikleme)
-  // Dosyada komisyon güncellendiğinde belgede "Yenile" denince taze komisyon üyeleri ve görevliler belgede ezilerek güncellenir.
-  if (options?.overwritePersonnel) {
+  // 1.1 Komisyon ve Yetkili Personel Güncellemesi
+  // - overwritePersonnel === true: Tam güncelleme (Yenile / syncWithSource)
+  // - overwritePersonnel === 'titles-and-commissions': Açılışta komisyon kadrosunu ve
+  //   aynı kişinin değişen unvanını tazeler; kullanıcının elle değiştirdiği isimleri korur.
+  if (options?.overwritePersonnel === true) {
     const commissionPersonnelFields = [
       'komisyonUyeleri',
       'komisyon',
@@ -96,12 +112,15 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       'dagitimListesi',
       'harcamaYetkilisiAdi',
       'harcamaYetkilisiUnvan',
+      'harcamaYetkilisiUnvani',
       'onaylayanPersonelAdi',
       'onaylayanPersonelUnvan',
       'baskanAdi',
       'baskanUnvan',
       'hazirlayanPersonelAdi',
       'hazirlayanPersonelUnvan',
+      'talepEdenPersonelAdi',
+      'talepEdenPersonelUnvan',
       'gerceklestirmeGorevlisiAdi',
       'gerceklestirmeGorevlisiUnvan',
       'gerceklestirmeGorevlisiUnvani',
@@ -120,6 +139,55 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       if (typeof freshVal === 'string' && freshVal.trim() === '') continue
       if (Array.isArray(freshVal) && freshVal.length === 0) continue
       merged[cpf] = freshVal
+    }
+  } else if (options?.overwritePersonnel === 'titles-and-commissions') {
+    const commissionArrayFields = [
+      'komisyonUyeleri',
+      'komisyon',
+      'fiyatArastirmaGorevlileri',
+      'fiyatKomisyonu',
+      'fiyatArastirmaKomisyonu',
+      'muayeneKomisyonu',
+      'muayeneKabulKomisyonu',
+      'gorevliler',
+      'gorevlendirilenler',
+      'dagitimListesi'
+    ]
+    for (const caf of commissionArrayFields) {
+      const freshVal = freshSourceData[caf]
+      if (Array.isArray(freshVal) && freshVal.length > 0) {
+        merged[caf] = freshVal
+      }
+    }
+
+    const nameTitlePairs: Array<[string, string[]]> = [
+      ['harcamaYetkilisiAdi', ['harcamaYetkilisiUnvan', 'harcamaYetkilisiUnvani']],
+      ['onaylayanPersonelAdi', ['onaylayanPersonelUnvan']],
+      ['baskanAdi', ['baskanUnvan']],
+      ['hazirlayanPersonelAdi', ['hazirlayanPersonelUnvan']],
+      ['talepEdenPersonelAdi', ['talepEdenPersonelUnvan']],
+      ['gerceklestirmeGorevlisiAdi', ['gerceklestirmeGorevlisiUnvan', 'gerceklestirmeGorevlisiUnvani']],
+      ['muhasebeYetkilisiAdi', ['muhasebeYetkilisiUnvan']],
+      ['mutemetAdi', ['mutemetUnvan']]
+    ]
+    const normStr = (v: unknown) => String(v ?? '').trim().toLocaleLowerCase('tr-TR')
+    for (const [nameKey, titleKeys] of nameTitlePairs) {
+      const snapName = normStr(existingSnapshot[nameKey])
+      const freshName = normStr(freshSourceData[nameKey])
+      // İsim boşsa kaynaktan doldur; doluysa ve kullanıcı değiştirdiyse koru
+      if (!snapName && freshName) {
+        merged[nameKey] = freshSourceData[nameKey]
+      }
+      // Aynı kişi (veya isim boş) ise değişen güncel unvanı yansıt
+      const isSamePerson = !snapName || !freshName || snapName === freshName
+      if (isSamePerson) {
+        for (const tk of titleKeys) {
+          const freshTitle = freshSourceData[tk]
+          if (typeof freshTitle === 'string' && freshTitle.trim() !== '') {
+            merged[tk] = freshTitle
+          }
+        }
+      }
     }
   }
 
@@ -161,12 +229,19 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
         const existingItem = existingArr.find((e) => isSameItem(e, freshItem, matchKeys))
 
         if (existingItem) {
-          // Mevcut kalem: Kullanıcının özel düzenlemelerini koru, kaynaktaki miktar/fiyat alanlarını güncelle
+          // Mevcut kalem: Kullanıcının özel düzenlemelerini koru, kaynaktaki ad/kod/miktar/fiyat alanlarını güncelle
           const combinedItem = { ...existingItem }
           for (const spf of sourcePriorityFields) {
             if (freshItem[spf] !== undefined) {
               combinedItem[spf] = freshItem[spf]
             }
+          }
+          // Özellik/açıklama boşsa kaynaktan doldur; kullanıcı özel metin yazdıysa koru
+          if ((!combinedItem.ozelligi || String(combinedItem.ozelligi).trim() === '') && freshItem.ozelligi) {
+            combinedItem.ozelligi = freshItem.ozelligi
+          }
+          if ((!combinedItem.aciklama || String(combinedItem.aciklama).trim() === '') && freshItem.aciklama) {
+            combinedItem.aciklama = freshItem.aciklama
           }
           mergedList.push(combinedItem)
         } else {

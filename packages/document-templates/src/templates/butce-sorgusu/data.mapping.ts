@@ -64,6 +64,14 @@ export const dataMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Harcama Yetkilisi Ünvanı",
   },
+  butceKodu: { aciklama: 'Şablon alanı (butceKodu)' },
+  idareAdi: { aciklama: 'Şablon alanı (idareAdi)' },
+  konu: { aciklama: 'Şablon alanı (konu)' },
+  kullanilabilirOdenek: { aciklama: 'Şablon alanı (kullanilabilirOdenek)' },
+  muhatapBirim: { aciklama: 'Şablon alanı (muhatapBirim)' },
+  odenekTertibi: { aciklama: 'Şablon alanı (odenekTertibi)' },
+  odenekTutari: { aciklama: 'Şablon alanı (odenekTutari)' },
+  sunumMakami: { aciklama: 'Şablon alanı (sunumMakami)' },
 };
 
 export const ButceSorgusuMapping = dataMapping;

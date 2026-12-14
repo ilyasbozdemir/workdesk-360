@@ -151,6 +151,20 @@ export const dataMapping: ProcessMapping = {
     sutun: "*",
     aciklama: "Muayene Kabul ve Teslim Alma Komisyon Üyeleri",
   },
+  altKurumBizim: { aciklama: 'Şablon alanı (altKurumBizim)' },
+  baskanAdi: { aciklama: 'Şablon alanı (baskanAdi)' },
+  dagitimListesi: { aciklama: 'Şablon alanı (dagitimListesi)' },
+  gerceklestirmeGorevlisiAdi: { aciklama: 'Şablon alanı (gerceklestirmeGorevlisiAdi)' },
+  gerceklestirmeGorevlisiUnvani: { aciklama: 'Şablon alanı (gerceklestirmeGorevlisiUnvani)' },
+  gorevlendirilenler: { aciklama: 'Şablon alanı (gorevlendirilenler)' },
+  gorevliler: { aciklama: 'Şablon alanı (gorevliler)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvani: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvani)' },
+  hazirlayan: { aciklama: 'Şablon alanı (hazirlayan)' },
+  hitapMetni: { aciklama: 'Şablon alanı (hitapMetni)' },
+  komisyon: { aciklama: 'Şablon alanı (komisyon)' },
+  komisyonUyeleri: { aciklama: 'Şablon alanı (komisyonUyeleri)' },
+  kurumBizim: { aciklama: 'Şablon alanı (kurumBizim)' },
 };
 
 export const PiyasaFiyatArastirmaGorevlendirmesiMapping = dataMapping;
