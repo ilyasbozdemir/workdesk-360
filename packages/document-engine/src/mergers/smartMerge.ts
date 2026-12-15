@@ -17,11 +17,22 @@ export interface SmartMergeOptions {
    * Dosyada komisyon veya yetkili personel güncellendiğinde, belgedeki eski komisyon kadrosunu
    * ve onay yetkililerini veritabanındaki taze kadroyla ezer (Smart Rebase).
    */
-  overwritePersonnel?: boolean
+  overwritePersonnel?: boolean | 'titles-and-commissions'
+  /**
+   * Kullanıcının bilerek temizlediği alan adları — bu alanlar taze DB verisiyle yeniden doldurulmaz.
+   */
+  clearedFields?: Iterable<string>
 }
 
 const DEFAULT_ITEM_MATCH_KEYS = ['id', 'tasinirKodu', 'tasinir_kodu', 'siraNo', 'sira_no']
 const DEFAULT_SOURCE_PRIORITY_FIELDS = [
+  'malzemeAdi',
+  'kalemAdi',
+  'kalem_adi',
+  'ad',
+  'pozNo',
+  'hizmetKodu',
+  'tasinirKodu',
   'miktar',
   'birim',
   'birimi',
@@ -33,11 +44,32 @@ const DEFAULT_SOURCE_PRIORITY_FIELDS = [
   'toplam_tutar'
 ]
 
+function parsePositiveId(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 ? String(raw) : null
+  }
+  const str = String(raw).trim()
+  if (!str) return null
+  const num = Number(str)
+  if (!Number.isNaN(num)) {
+    return Number.isFinite(num) && num > 0 ? String(num) : null
+  }
+  return str
+}
+
 /**
  * İki kalem nesnesinin aynı kaleme ait olup olmadığını kontrol eder.
  */
 function isSameItem(a: any, b: any, matchKeys: string[]): boolean {
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  // Her iki kalemde de geçerli birincil kimlik (id > 0) varsa, farklı id'ler kesinlikle farklı kalemdir
+  // (silinen kalem ile aynı siraNo'yu alan yeni kalemin yanlış eşleşmesini önler).
+  const aId = parsePositiveId(a.id)
+  const bId = parsePositiveId(b.id)
+  if (aId !== null && bId !== null) {
+    return aId === bId
+  }
   for (const key of matchKeys) {
     if (a[key] !== undefined && b[key] !== undefined && a[key] !== null && b[key] !== null) {
       if (String(a[key]).trim() === String(b[key]).trim() && String(a[key]).trim() !== '') {
@@ -65,47 +97,153 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
 ): T {
   if (!existingSnapshot) return { ...freshSourceData }
   if (!freshSourceData) return { ...existingSnapshot }
+  if ((existingSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+    return { ...existingSnapshot }
+  }
 
   const matchKeys = options?.itemMatchKeys || DEFAULT_ITEM_MATCH_KEYS
   const sourcePriorityFields = options?.sourcePriorityFields || DEFAULT_SOURCE_PRIORITY_FIELDS
 
   const merged: Record<string, unknown> = { ...existingSnapshot }
-
-  // 1. Antet ve genel üst verileri kaynaktan güncelle
-  const headerFields = ['antetSatirlari', 'kurumUst', 'kurumAdi', 'mudurluk', 'solLogo', 'sagLogo']
-  for (const hf of headerFields) {
-    if (freshSourceData[hf] !== undefined) {
-      merged[hf] = freshSourceData[hf]
+  const clearedFields = new Set<string>(options?.clearedFields ?? [])
+  const rawCleared = existingSnapshot._clearedFields
+  if (Array.isArray(rawCleared)) {
+    for (const f of rawCleared) {
+      if (typeof f === 'string' && f.trim()) clearedFields.add(f.trim())
     }
   }
 
-  // 1.1 Komisyon ve Yetkili Personel Güncellemesi (overwritePersonnel = true veya opsiyonel tetikleme)
-  // Dosyada komisyon güncellendiğinde belgede "Yenile" denince taze komisyon üyeleri ve görevliler belgede ezilerek güncellenir.
-  if (options?.overwritePersonnel) {
+  const isNonEmptyValue = (v: unknown): boolean => {
+    if (v === undefined || v === null) return false
+    if (typeof v === 'string') return v.trim().length > 0
+    if (Array.isArray(v)) return v.length > 0
+    return true
+  }
+
+  // 1. Antet ve genel üst verileri kaynaktan güncelle (boş taze veri dolu snapshot'ı ezmez)
+  const headerFields = [
+    'antetSatirlari',
+    'kurumUst',
+    'kurumAdi',
+    'mudurluk',
+    'harcamaBirimi',
+    'birimAdi',
+    'evrakSayisi',
+    'dosyaNo',
+    'detsisNo',
+    'solLogo',
+    'sagLogo'
+  ]
+  for (const hf of headerFields) {
+    if (clearedFields.has(hf)) continue
+    const freshVal = freshSourceData[hf]
+    if (isNonEmptyValue(freshVal)) {
+      merged[hf] = freshVal
+    } else if (merged[hf] === undefined && freshVal !== undefined) {
+      merged[hf] = freshVal
+    }
+  }
+
+  // 1.1 Komisyon ve Yetkili Personel Güncellemesi
+  // - overwritePersonnel === true: Tam güncelleme (Yenile / syncWithSource)
+  // - overwritePersonnel === 'titles-and-commissions': Açılışta komisyon kadrosunu ve
+  //   aynı kişinin değişen unvanını tazeler; kullanıcının elle değiştirdiği isimleri korur.
+  if (options?.overwritePersonnel === true) {
     const commissionPersonnelFields = [
       'komisyonUyeleri',
       'komisyon',
       'fiyatArastirmaGorevlileri',
       'fiyatKomisyonu',
+      'fiyatArastirmaKomisyonu',
       'muayeneKomisyonu',
+      'muayeneKabulKomisyonu',
+      'personelListesi',
       'gorevliler',
       'gorevlendirilenler',
       'dagitimListesi',
       'harcamaYetkilisiAdi',
       'harcamaYetkilisiUnvan',
+      'harcamaYetkilisiUnvani',
       'onaylayanPersonelAdi',
       'onaylayanPersonelUnvan',
+      'baskanAdi',
+      'baskanUnvan',
       'hazirlayanPersonelAdi',
       'hazirlayanPersonelUnvan',
+      'talepEdenPersonelAdi',
+      'talepEdenPersonelUnvan',
       'gerceklestirmeGorevlisiAdi',
+      'gerceklestirmeGorevlisiUnvan',
       'gerceklestirmeGorevlisiUnvani',
+      'muhasebeYetkilisiAdi',
+      'muhasebeYetkilisi',
+      'muhasebeYetkilisiUnvan',
+      'mutemetAdi',
+      'mutemetUnvan',
       'slots',
       'rota',
       'routeOverrides'
     ]
     for (const cpf of commissionPersonnelFields) {
-      if (freshSourceData[cpf] !== undefined && freshSourceData[cpf] !== null) {
-        merged[cpf] = freshSourceData[cpf]
+      const freshVal = freshSourceData[cpf]
+      if (freshVal === undefined || freshVal === null) continue
+      if (typeof freshVal === 'string' && freshVal.trim() === '') continue
+      if (Array.isArray(freshVal) && freshVal.length === 0) continue
+      merged[cpf] = freshVal
+    }
+  } else if (options?.overwritePersonnel === 'titles-and-commissions') {
+    const commissionArrayFields = [
+      'komisyonUyeleri',
+      'komisyon',
+      'fiyatArastirmaGorevlileri',
+      'fiyatKomisyonu',
+      'fiyatArastirmaKomisyonu',
+      'muayeneKomisyonu',
+      'muayeneKabulKomisyonu',
+      'gorevliler',
+      'gorevlendirilenler',
+      'dagitimListesi'
+    ]
+    const hasExplicitLiveCommission = Boolean(
+      (freshSourceData as Record<string, unknown>)._hasLiveDossierCommission
+    )
+    for (const caf of commissionArrayFields) {
+      if (Object.prototype.hasOwnProperty.call(freshSourceData, caf)) {
+        const freshVal = freshSourceData[caf]
+        if (Array.isArray(freshVal) && (freshVal.length > 0 || hasExplicitLiveCommission)) {
+          merged[caf] = freshVal
+        }
+      }
+    }
+
+    const nameTitlePairs: Array<[string, string[]]> = [
+      ['harcamaYetkilisiAdi', ['harcamaYetkilisiUnvan', 'harcamaYetkilisiUnvani']],
+      ['onaylayanPersonelAdi', ['onaylayanPersonelUnvan']],
+      ['baskanAdi', ['baskanUnvan']],
+      ['hazirlayanPersonelAdi', ['hazirlayanPersonelUnvan']],
+      ['talepEdenPersonelAdi', ['talepEdenPersonelUnvan']],
+      ['gerceklestirmeGorevlisiAdi', ['gerceklestirmeGorevlisiUnvan', 'gerceklestirmeGorevlisiUnvani']],
+      ['muhasebeYetkilisiAdi', ['muhasebeYetkilisiUnvan']],
+      ['mutemetAdi', ['mutemetUnvan']]
+    ]
+    const normStr = (v: unknown) => String(v ?? '').trim().toLocaleLowerCase('tr-TR')
+    for (const [nameKey, titleKeys] of nameTitlePairs) {
+      const snapName = normStr(existingSnapshot[nameKey])
+      const freshName = normStr(freshSourceData[nameKey])
+      // İsim boşsa kaynaktan doldur; doluysa ve kullanıcı değiştirdiyse koru
+      if (!snapName && freshName) {
+        merged[nameKey] = freshSourceData[nameKey]
+      }
+      // Yalnızca aynı kişi (veya snapshot ismi boş + kaynak ismi dolu) ise güncel unvanı yansıt;
+      // kaynakta isim boşsa kullanıcının manuel unvanını asla ezme.
+      const isSamePerson = snapName === freshName || (!snapName && Boolean(freshName))
+      if (isSamePerson && Boolean(freshName)) {
+        for (const tk of titleKeys) {
+          const freshTitle = freshSourceData[tk]
+          if (typeof freshTitle === 'string' && freshTitle.trim() !== '') {
+            merged[tk] = freshTitle
+          }
+        }
       }
     }
   }
@@ -141,19 +279,38 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       }
 
       const mergedList: unknown[] = []
+      const usedIndices = new Set<number>()
 
-      // Taze kaynaktaki her kalemi incele
+      // Taze kaynaktaki her kalemi incele; bir eski kalem en fazla bir taze kalemle eşleşebilir
       for (let i = 0; i < freshArr.length; i++) {
         const freshItem = freshArr[i]
-        const existingItem = existingArr.find((e) => isSameItem(e, freshItem, matchKeys))
+        let existingIdx = -1
+        for (let j = 0; j < existingArr.length; j++) {
+          if (usedIndices.has(j)) continue
+          if (isSameItem(existingArr[j], freshItem, matchKeys)) {
+            existingIdx = j
+            break
+          }
+        }
+        const existingItem = existingIdx >= 0 ? existingArr[existingIdx] : undefined
+        if (existingIdx >= 0) {
+          usedIndices.add(existingIdx)
+        }
 
         if (existingItem) {
-          // Mevcut kalem: Kullanıcının özel düzenlemelerini koru, kaynaktaki miktar/fiyat alanlarını güncelle
+          // Mevcut kalem: Kullanıcının özel düzenlemelerini koru, kaynaktaki ad/kod/miktar/fiyat alanlarını güncelle
           const combinedItem = { ...existingItem }
           for (const spf of sourcePriorityFields) {
             if (freshItem[spf] !== undefined) {
               combinedItem[spf] = freshItem[spf]
             }
+          }
+          // Özellik/açıklama boşsa kaynaktan doldur; kullanıcı özel metin yazdıysa koru
+          if ((!combinedItem.ozelligi || String(combinedItem.ozelligi).trim() === '') && freshItem.ozelligi) {
+            combinedItem.ozelligi = freshItem.ozelligi
+          }
+          if ((!combinedItem.aciklama || String(combinedItem.aciklama).trim() === '') && freshItem.aciklama) {
+            combinedItem.aciklama = freshItem.aciklama
           }
           mergedList.push(combinedItem)
         } else {
@@ -185,9 +342,20 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     }
   }
 
-  // 4. Eksik olan yeni alanları tamamla (kaynakta olup snapshot'ta hiç olmayan alanlar)
+  // 4. Eksik veya boş olan alanları taze kaynaktan tamamla
+  // - Kullanıcının bilerek sildiği alanlar (`clearedFields`) asla geri doldurulmaz.
+  // - Snapshot'ta dolu olan değerler korunur; yalnızca undefined/null veya (bilinçli silinmemiş)
+  //   boş string / boş dizi alanları taze dolu DB verisiyle beslenir.
   for (const [key, value] of Object.entries(freshSourceData)) {
-    if (merged[key] === undefined) {
+    if (clearedFields.has(key)) continue
+    const current = merged[key]
+    if (current === undefined) {
+      merged[key] = value
+    } else if (current === null && isNonEmptyValue(value)) {
+      merged[key] = value
+    } else if (typeof current === 'string' && current.trim() === '' && isNonEmptyValue(value)) {
+      merged[key] = value
+    } else if (Array.isArray(current) && current.length === 0 && Array.isArray(value) && value.length > 0) {
       merged[key] = value
     }
   }

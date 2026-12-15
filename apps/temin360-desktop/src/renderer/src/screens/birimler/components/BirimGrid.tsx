@@ -1,11 +1,23 @@
 import React from 'react'
-import { Edit2, Trash2, Building, Hash, Users, AlignLeft, Type, MapPin, User } from 'lucide-react'
+import {
+  Edit2,
+  Trash2,
+  Building,
+  Hash,
+  Users,
+  AlignLeft,
+  Type,
+  MapPin,
+  User,
+  UserPlus
+} from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 
 interface BirimGridProps {
   birimler: any[]
   personeller: any[]
   handleViewClick: (birim: any) => void
+  handleAddPersonelClick: (e: React.MouseEvent, birim: any) => void
   handleEditClick: (e: React.MouseEvent, birim: any) => void
   handleDeleteBirim: (e: React.MouseEvent, id: number) => void
 }
@@ -14,6 +26,7 @@ export const BirimGrid: React.FC<BirimGridProps> = ({
   birimler,
   personeller,
   handleViewClick,
+  handleAddPersonelClick,
   handleEditClick,
   handleDeleteBirim
 }) => {
@@ -30,6 +43,15 @@ export const BirimGrid: React.FC<BirimGridProps> = ({
             className="flex flex-col p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm hover:shadow-md hover:border-blue-400 dark:hover:border-blue-700 transition-all group relative overflow-hidden cursor-pointer"
           >
             <div className="absolute top-0 right-0 p-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all bg-gradient-to-l from-white via-white to-transparent dark:from-slate-900 dark:via-slate-900 pl-8">
+              <Button
+                title="Birime Personel Ekle / Bağla"
+                variant="ghost"
+                size="sm"
+                onClick={(e) => handleAddPersonelClick(e, birim)}
+                className="h-8 w-8 p-0 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400"
+              >
+                <UserPlus className="w-4 h-4" />
+              </Button>
               <Button
                 title="Düzenle"
                 variant="ghost"

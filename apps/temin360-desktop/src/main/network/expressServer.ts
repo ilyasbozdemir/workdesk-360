@@ -24,6 +24,22 @@ export function getLocalIP() {
 
 let activePort: number = 4000
 
+export function getExpressServerStatus(): {
+  running: boolean
+  ip: string | null
+  port: number | null
+} {
+  if (!server) {
+    return { running: false, ip: null, port: null }
+  }
+  const ip = getLocalIP()
+  return {
+    running: true,
+    ip: ip && ip !== '0.0.0.0' ? ip : null,
+    port: activePort
+  }
+}
+
 export function startExpressServer(port: number = 4000) {
   return new Promise((resolve) => {
     if (server) {

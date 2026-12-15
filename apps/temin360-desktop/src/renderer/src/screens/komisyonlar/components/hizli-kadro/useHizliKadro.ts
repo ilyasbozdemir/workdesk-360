@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { emitAppEvent } from '@renderer/utils/appEvents'
+import { syncDossierCommissionSnapshots } from '@renderer/services/commission/syncCommissionSnapshots'
 import { DOC_GROUPS } from '@temin360/document-templates'
 import {
   DEFAULT_MUAYENE_ROLES,
@@ -470,7 +471,7 @@ export function useHizliKadro({
 
       return true
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['komisyonlar'] })
       queryClient.invalidateQueries({
         queryKey: ['komisyon_detay', komisyonId]
@@ -478,6 +479,7 @@ export function useHizliKadro({
       queryClient.invalidateQueries({ queryKey: ['dosya_komisyonlar'] })
       queryClient.invalidateQueries({ queryKey: ['document_preview'] })
       if (activeDosyaId) {
+        await syncDossierCommissionSnapshots(activeDosyaId)
         emitAppEvent('commissions:changed', { dosyaId: activeDosyaId })
       } else {
         emitAppEvent('commissions:changed', {})

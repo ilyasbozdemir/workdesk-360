@@ -94,7 +94,7 @@ export function resolveTemplateConfig(documentId: string | null | undefined): {
   ) {
     heuristicKey = "dogrudan_temin_onay_belgesi";
   } else if (cleanKey.includes("sonuc")) {
-    heuristicKey = "dogrudan_temin_sonuc_onay_belgesi";
+    heuristicKey = "dogrudan_temin_onay_belgesi";
   } else if (
     cleanKey.includes("komisyon") ||
     cleanKey.includes("atama") ||

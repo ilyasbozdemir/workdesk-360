@@ -3,52 +3,52 @@
     "itemCount": 5,
     "phases": {
       "phase1_sourceData": {
-        "min": 0.37,
-        "median": 1.19,
-        "p95": 4.62,
-        "max": 4.62
+        "min": 0.29,
+        "median": 1.06,
+        "p95": 3.5,
+        "max": 3.5
       },
       "phase2_mappingResolution": {
-        "min": 1.82,
-        "median": 4.01,
-        "p95": 67.35,
-        "max": 67.35
+        "min": 1.52,
+        "median": 2.35,
+        "p95": 8.46,
+        "max": 8.46
       },
       "phase3_templatePreparation": {
-        "min": 1.69,
-        "median": 3.12,
-        "p95": 12.2,
-        "max": 12.2
+        "min": 1.61,
+        "median": 2.3,
+        "p95": 7,
+        "max": 7
       },
       "phase4_snapshotLoad": {
-        "min": 0.1,
-        "median": 0.14,
-        "p95": 0.25,
-        "max": 0.25
+        "min": 0.09,
+        "median": 0.12,
+        "p95": 0.39,
+        "max": 0.39
       },
       "phase5_smartMerge": {
-        "min": 0.07,
-        "median": 0.09,
-        "p95": 2.62,
-        "max": 2.62
+        "min": 0.08,
+        "median": 0.1,
+        "p95": 1.71,
+        "max": 1.71
       },
       "phase6_reactRender": {
-        "min": 7.14,
-        "median": 10.5,
-        "p95": 82.2,
-        "max": 82.2
+        "min": 6.12,
+        "median": 9.09,
+        "p95": 41.71,
+        "max": 41.71
       },
       "phase7_pdfHtmlCompile": {
-        "min": 5.48,
-        "median": 8.19,
-        "p95": 27.55,
-        "max": 27.55
+        "min": 4.1,
+        "median": 6.29,
+        "p95": 12.08,
+        "max": 12.08
       },
       "total_endToEnd": {
-        "min": 19.08,
-        "median": 29.57,
-        "p95": 121.59,
-        "max": 121.59
+        "min": 16.84,
+        "median": 22.23,
+        "p95": 66.27,
+        "max": 66.27
       }
     }
   },
@@ -56,52 +56,52 @@
     "itemCount": 50,
     "phases": {
       "phase1_sourceData": {
-        "min": 0.54,
-        "median": 0.67,
-        "p95": 1.84,
-        "max": 1.84
+        "min": 0.46,
+        "median": 0.53,
+        "p95": 0.96,
+        "max": 0.96
       },
       "phase2_mappingResolution": {
-        "min": 1.97,
-        "median": 2.83,
-        "p95": 5.6,
-        "max": 5.6
+        "min": 1.66,
+        "median": 1.89,
+        "p95": 3.06,
+        "max": 3.06
       },
       "phase3_templatePreparation": {
-        "min": 1.62,
-        "median": 2.42,
-        "p95": 5.87,
-        "max": 5.87
+        "min": 1.43,
+        "median": 2.16,
+        "p95": 6.07,
+        "max": 6.07
       },
       "phase4_snapshotLoad": {
         "min": 0.14,
-        "median": 0.21,
-        "p95": 0.29,
-        "max": 0.29
+        "median": 0.19,
+        "p95": 0.46,
+        "max": 0.46
       },
       "phase5_smartMerge": {
-        "min": 0.07,
+        "min": 0.08,
         "median": 0.09,
-        "p95": 0.17,
-        "max": 0.17
+        "p95": 1.5,
+        "max": 1.5
       },
       "phase6_reactRender": {
-        "min": 9.35,
-        "median": 15.94,
-        "p95": 52.01,
-        "max": 52.01
+        "min": 7.28,
+        "median": 10.91,
+        "p95": 23.71,
+        "max": 23.71
       },
       "phase7_pdfHtmlCompile": {
-        "min": 6.68,
-        "median": 8.97,
-        "p95": 37.9,
-        "max": 37.9
+        "min": 5.82,
+        "median": 7.91,
+        "p95": 20.95,
+        "max": 20.95
       },
       "total_endToEnd": {
-        "min": 25.01,
-        "median": 32.35,
-        "p95": 73.19,
-        "max": 73.19
+        "min": 18.92,
+        "median": 24.82,
+        "p95": 40,
+        "max": 40
       }
     }
   },
@@ -109,52 +109,52 @@
     "itemCount": 200,
     "phases": {
       "phase1_sourceData": {
-        "min": 1.01,
-        "median": 1.27,
-        "p95": 2.87,
-        "max": 2.87
+        "min": 0.98,
+        "median": 1.12,
+        "p95": 2.07,
+        "max": 2.07
       },
       "phase2_mappingResolution": {
-        "min": 2.19,
-        "median": 3,
-        "p95": 13.63,
-        "max": 13.63
+        "min": 1.77,
+        "median": 2.03,
+        "p95": 6.74,
+        "max": 6.74
       },
       "phase3_templatePreparation": {
-        "min": 1.78,
-        "median": 3.57,
-        "p95": 16.08,
-        "max": 16.08
+        "min": 1.46,
+        "median": 1.82,
+        "p95": 8.76,
+        "max": 8.76
       },
       "phase4_snapshotLoad": {
-        "min": 0.27,
-        "median": 0.38,
-        "p95": 0.81,
-        "max": 0.81
+        "min": 0.28,
+        "median": 0.33,
+        "p95": 0.47,
+        "max": 0.47
       },
       "phase5_smartMerge": {
-        "min": 0.08,
-        "median": 0.09,
-        "p95": 0.25,
-        "max": 0.25
+        "min": 0.09,
+        "median": 0.1,
+        "p95": 0.13,
+        "max": 0.13
       },
       "phase6_reactRender": {
-        "min": 11.48,
-        "median": 13.04,
-        "p95": 25.03,
-        "max": 25.03
+        "min": 8.31,
+        "median": 10.76,
+        "p95": 24.84,
+        "max": 24.84
       },
       "phase7_pdfHtmlCompile": {
-        "min": 6.2,
-        "median": 8.38,
-        "p95": 11.97,
-        "max": 11.97
+        "min": 6.52,
+        "median": 7.39,
+        "p95": 16.53,
+        "max": 16.53
       },
       "total_endToEnd": {
-        "min": 25.59,
-        "median": 31.47,
-        "p95": 47.29,
-        "max": 47.29
+        "min": 21.08,
+        "median": 24.73,
+        "p95": 48.36,
+        "max": 48.36
       }
     }
   }

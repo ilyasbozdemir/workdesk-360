@@ -173,7 +173,7 @@ export class WorkflowService {
 
     // Teklif sayısı ve kazanan firma
     const teklifCountRow = db
-      .prepare('SELECT COUNT(*) as count FROM DATA_TeminFirma WHERE dosya_id = ?')
+      .prepare('SELECT COUNT(*) as count FROM DATA_TeminFirma WHERE temin_dosya_id = ?')
       .get(dosyaId) as any
     const teklifSayisi = Number(teklifCountRow?.count) || 0
 

@@ -180,7 +180,12 @@ export const dataMapping: ProcessMapping = {
     iliskiliTablo: 'TANIM_Personel',
     iliskiliSutun: 'unvan',
     aciklama: 'Harcama Yetkilisi / Onaylayan Unvanı'
-  }
+  },
+  aciklamaMaddeleri: { aciklama: 'Şablon alanı (aciklamaMaddeleri)' },
+  alim_turu: { aciklama: 'Şablon alanı (alim_turu)' },
+  dosyaAcilisTarihi: { aciklama: 'Şablon alanı (dosyaAcilisTarihi)' },
+  hasAciklamaMaddeleri: { aciklama: 'Şablon alanı (hasAciklamaMaddeleri)' },
+  showIsinAciklamasi: { aciklama: 'Şablon alanı (showIsinAciklamasi)' },
 };
 
 export const LuzumMuzekkeresiMapping = dataMapping;

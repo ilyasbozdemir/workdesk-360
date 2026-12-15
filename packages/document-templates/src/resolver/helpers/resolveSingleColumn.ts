@@ -1,12 +1,21 @@
 import type { TableColumnMapping } from "../types";
 import { toLocativeSuffix, toPossessiveSuffix } from "../../utils/textHelpers";
 
+export interface PrefetchedTableContext {
+  dosyaRow: Record<string, any> | null;
+  kurumRow: Record<string, any> | null;
+  personelById: Map<number, Record<string, any>>;
+  firmaById: Map<number, Record<string, any>>;
+  birimById: Map<number, Record<string, any>>;
+}
+
 export async function resolveSingleColumn(
   rule: TableColumnMapping,
   sablonDegiskeni: string,
   activeDosyaId: number,
   queryExecutor: (sql: string, params: any[]) => Promise<any[]>,
   resolvedPayload: Record<string, any>,
+  prefetched?: PrefetchedTableContext,
 ): Promise<void> {
   try {
     const effectiveRule = { ...rule };
@@ -89,56 +98,136 @@ export async function resolveSingleColumn(
         effectiveRule.sutun === "dosya_tarihi"
       ) {
         effectiveRule.sutun = "dosya_acilis_tarihi";
-      } else if (effectiveRule.sutun === "isin_gerekcesi") {
+      } else if (
+        effectiveRule.sutun === "isin_gerekcesi" ||
+        effectiveRule.sutun === "aciklama"
+      ) {
         effectiveRule.sutun = "isin_aciklamasi";
       }
     }
 
-    let query = "";
-    let params: any[] = [];
-
-    if (effectiveRule.iliskiliTablo && effectiveRule.iliskiliSutun) {
-      query =
-        `SELECT p.${effectiveRule.iliskiliSutun} AS res_val FROM ${effectiveRule.tablo} d LEFT JOIN ${effectiveRule.iliskiliTablo} p ON d.${effectiveRule.sutun} = p.id WHERE d.id = ? LIMIT 1`;
-      params = [activeDosyaId];
-    } else if (effectiveRule.iliskili_id) {
-      query =
-        `SELECT ${effectiveRule.sutun} AS res_val FROM ${effectiveRule.tablo} WHERE ${effectiveRule.iliskili_id} = ? LIMIT 1`;
-      params = [activeDosyaId];
-    } else if (
-      effectiveRule.tablo &&
-      effectiveRule.tablo.toLowerCase().startsWith("data_")
-    ) {
-      query =
-        `SELECT ${effectiveRule.sutun} AS res_val FROM ${effectiveRule.tablo} WHERE id = ? LIMIT 1`;
-      params = [activeDosyaId];
-    } else {
-      query =
-        `SELECT ${effectiveRule.sutun} AS res_val FROM ${effectiveRule.tablo} LIMIT 1`;
-    }
-
-    const res = await queryExecutor(query, params);
-    const firstRow = res?.[0];
+    let rawValue: any = undefined;
+    let resolvedFromPrefetch = false;
     const sutunKey = effectiveRule.sutun as string | undefined;
     const iliskiliKey = effectiveRule.iliskiliSutun as string | undefined;
-    let rawValue = firstRow?.res_val !== undefined
-      ? firstRow.res_val
-      : sutunKey && firstRow?.[sutunKey] !== undefined
-      ? firstRow[sutunKey]
-      : iliskiliKey && firstRow?.[iliskiliKey] !== undefined
-      ? firstRow[iliskiliKey]
-      : undefined;
+
+    // P1 N+1 Optimizasyonu: Önceden toplu çekilmiş satırlardan (DATA_TeminDosyasi, TANIM_Kurum,
+    // toplu TANIM_Personel / TANIM_Firma / TANIM_Birim) doğrudan bellekten oku; yalnızca önbellekte
+    // yoksa queryExecutor ile veritabanına git.
+    if (prefetched && sutunKey) {
+      if (
+        effectiveRule.iliskiliTablo &&
+        iliskiliKey &&
+        effectiveRule.tablo === "DATA_TeminDosyasi" &&
+        prefetched.dosyaRow
+      ) {
+        const fkRaw = prefetched.dosyaRow[sutunKey];
+        const fkId = fkRaw !== undefined && fkRaw !== null ? Number(fkRaw) : 0;
+        if (!fkId || !Number.isFinite(fkId)) {
+          rawValue = undefined;
+          resolvedFromPrefetch = true;
+        } else if (
+          effectiveRule.iliskiliTablo === "TANIM_Personel" &&
+          prefetched.personelById.has(fkId)
+        ) {
+          const pRow = prefetched.personelById.get(fkId)!;
+          if (iliskiliKey === "unvan") {
+            rawValue =
+              (pRow.unvan && String(pRow.unvan).trim()) ||
+              (pRow.gorev && String(pRow.gorev).trim()) ||
+              "";
+          } else {
+            rawValue = pRow[iliskiliKey];
+          }
+          resolvedFromPrefetch = true;
+        } else if (
+          effectiveRule.iliskiliTablo === "TANIM_Firma" &&
+          prefetched.firmaById.has(fkId)
+        ) {
+          rawValue = prefetched.firmaById.get(fkId)![iliskiliKey];
+          resolvedFromPrefetch = true;
+        } else if (
+          effectiveRule.iliskiliTablo === "TANIM_Birim" &&
+          prefetched.birimById.has(fkId)
+        ) {
+          rawValue = prefetched.birimById.get(fkId)![iliskiliKey];
+          resolvedFromPrefetch = true;
+        }
+      } else if (
+        !effectiveRule.iliskiliTablo &&
+        effectiveRule.tablo === "DATA_TeminDosyasi" &&
+        (!effectiveRule.iliskili_id || effectiveRule.iliskili_id === "id") &&
+        prefetched.dosyaRow &&
+        Object.prototype.hasOwnProperty.call(prefetched.dosyaRow, sutunKey)
+      ) {
+        rawValue = prefetched.dosyaRow[sutunKey];
+        resolvedFromPrefetch = true;
+      } else if (
+        !effectiveRule.iliskiliTablo &&
+        effectiveRule.tablo === "TANIM_Kurum" &&
+        prefetched.kurumRow &&
+        Object.prototype.hasOwnProperty.call(prefetched.kurumRow, sutunKey)
+      ) {
+        rawValue = prefetched.kurumRow[sutunKey];
+        resolvedFromPrefetch = true;
+      }
+    }
+
+    if (!resolvedFromPrefetch) {
+      let query = "";
+      let params: any[] = [];
+
+      if (effectiveRule.iliskiliTablo && effectiveRule.iliskiliSutun) {
+        if (
+          effectiveRule.iliskiliTablo === "TANIM_Personel" &&
+          effectiveRule.iliskiliSutun === "unvan"
+        ) {
+          query =
+            `SELECT COALESCE(NULLIF(p.unvan, ''), NULLIF(p.gorev, ''), '') AS res_val FROM ${effectiveRule.tablo} d LEFT JOIN ${effectiveRule.iliskiliTablo} p ON d.${effectiveRule.sutun} = p.id WHERE d.id = ? LIMIT 1`;
+        } else {
+          query =
+            `SELECT p.${effectiveRule.iliskiliSutun} AS res_val FROM ${effectiveRule.tablo} d LEFT JOIN ${effectiveRule.iliskiliTablo} p ON d.${effectiveRule.sutun} = p.id WHERE d.id = ? LIMIT 1`;
+        }
+        params = [activeDosyaId];
+      } else if (effectiveRule.iliskili_id) {
+        query =
+          `SELECT ${effectiveRule.sutun} AS res_val FROM ${effectiveRule.tablo} WHERE ${effectiveRule.iliskili_id} = ? LIMIT 1`;
+        params = [activeDosyaId];
+      } else if (
+        effectiveRule.tablo &&
+        effectiveRule.tablo.toLowerCase().startsWith("data_")
+      ) {
+        query =
+          `SELECT ${effectiveRule.sutun} AS res_val FROM ${effectiveRule.tablo} WHERE id = ? LIMIT 1`;
+        params = [activeDosyaId];
+      } else {
+        query =
+          `SELECT ${effectiveRule.sutun} AS res_val FROM ${effectiveRule.tablo} LIMIT 1`;
+      }
+
+      const res = await queryExecutor(query, params);
+      const firstRow = res?.[0];
+      rawValue = firstRow?.res_val !== undefined
+        ? firstRow.res_val
+        : sutunKey && firstRow?.[sutunKey] !== undefined
+        ? firstRow[sutunKey]
+        : iliskiliKey && firstRow?.[iliskiliKey] !== undefined
+        ? firstRow[iliskiliKey]
+        : undefined;
+    }
 
     // Dynamic fallback for sunulacakMakamAdi: First check DATA_TeminDosyasi, then TANIM_Kurum
     if (sablonDegiskeni === "sunulacakMakamAdi") {
       try {
-        let kurumRow: any = null;
-        const kRes = await queryExecutor(
-          "SELECT kurum_adi, ust_kurum_adi, makam_adi, sunulacak_makam_secimi, sunulacak_kurum_adi, makam_adi_custom FROM TANIM_Kurum LIMIT 1",
-          [],
-        );
-        if (kRes?.[0]) {
-          kurumRow = kRes[0];
+        let kurumRow: any = prefetched?.kurumRow || null;
+        if (!kurumRow) {
+          const kRes = await queryExecutor(
+            "SELECT kurum_adi, ust_kurum_adi, makam_adi, sunulacak_makam_secimi, sunulacak_kurum_adi, makam_adi_custom FROM TANIM_Kurum LIMIT 1",
+            [],
+          );
+          if (kRes?.[0]) {
+            kurumRow = kRes[0];
+          }
         }
 
         const secim = kurumRow?.sunulacak_makam_secimi || "makam";
@@ -148,15 +237,24 @@ export async function resolveSingleColumn(
 
         let dosyaMakam = rawValue ? String(rawValue).trim() : "";
         if (!dosyaMakam && activeDosyaId) {
-          const dRes = await queryExecutor(
-            "SELECT sunulacak_makam FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
-            [activeDosyaId],
-          );
-          if (
-            dRes?.[0]?.sunulacak_makam &&
-            String(dRes[0].sunulacak_makam).trim()
-          ) {
-            dosyaMakam = String(dRes[0].sunulacak_makam).trim();
+          if (prefetched?.dosyaRow) {
+            if (
+              prefetched.dosyaRow.sunulacak_makam &&
+              String(prefetched.dosyaRow.sunulacak_makam).trim()
+            ) {
+              dosyaMakam = String(prefetched.dosyaRow.sunulacak_makam).trim();
+            }
+          } else {
+            const dRes = await queryExecutor(
+              "SELECT sunulacak_makam FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
+              [activeDosyaId],
+            );
+            if (
+              dRes?.[0]?.sunulacak_makam &&
+              String(dRes[0].sunulacak_makam).trim()
+            ) {
+              dosyaMakam = String(dRes[0].sunulacak_makam).trim();
+            }
           }
         }
 
@@ -207,12 +305,16 @@ export async function resolveSingleColumn(
       (!rawValue || String(rawValue).trim() === "")
     ) {
       try {
-        const dosyaRes = await queryExecutor(
-          "SELECT isin_aciklamasi, konu FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
-          [activeDosyaId],
-        );
-        if (dosyaRes?.[0]) {
-          rawValue = dosyaRes[0].isin_aciklamasi || dosyaRes[0].konu || "";
+        if (prefetched?.dosyaRow) {
+          rawValue = prefetched.dosyaRow.isin_aciklamasi || prefetched.dosyaRow.konu || "";
+        } else {
+          const dosyaRes = await queryExecutor(
+            "SELECT isin_aciklamasi, konu FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
+            [activeDosyaId],
+          );
+          if (dosyaRes?.[0]) {
+            rawValue = dosyaRes[0].isin_aciklamasi || dosyaRes[0].konu || "";
+          }
         }
       } catch (e) {}
     }
@@ -227,15 +329,26 @@ export async function resolveSingleColumn(
         let foundIhtiyacYeri = "";
 
         if (activeDosyaId) {
-          const bRes = await queryExecutor(
-            `SELECT d.ihtiyac_yeri, b.ihtiyac_yeri_eki, b.birim_adi 
-             FROM DATA_TeminDosyasi d 
-             LEFT JOIN TANIM_Birim b ON d.birim_id = b.id 
-             WHERE d.id = ? LIMIT 1`,
-            [activeDosyaId],
-          );
-          if (bRes?.[0]) {
-            const bRow = bRes[0];
+          let bRow: any = null;
+          if (prefetched?.dosyaRow) {
+            const bId = Number(prefetched.dosyaRow.birim_id);
+            const prefBirim = bId > 0 ? prefetched.birimById.get(bId) : undefined;
+            bRow = {
+              ihtiyac_yeri: prefetched.dosyaRow.ihtiyac_yeri,
+              ihtiyac_yeri_eki: prefBirim?.ihtiyac_yeri_eki,
+              birim_adi: prefBirim?.birim_adi,
+            };
+          } else {
+            const bRes = await queryExecutor(
+              `SELECT d.ihtiyac_yeri, b.ihtiyac_yeri_eki, b.birim_adi 
+               FROM DATA_TeminDosyasi d 
+               LEFT JOIN TANIM_Birim b ON d.birim_id = b.id 
+               WHERE d.id = ? LIMIT 1`,
+              [activeDosyaId],
+            );
+            bRow = bRes?.[0] || null;
+          }
+          if (bRow) {
             if (bRow.ihtiyac_yeri && String(bRow.ihtiyac_yeri).trim()) {
               foundIhtiyacYeri = String(bRow.ihtiyac_yeri).trim();
             } else if (
@@ -258,12 +371,15 @@ export async function resolveSingleColumn(
         }
 
         if (!foundIhtiyacYeri) {
-          const kRes = await queryExecutor(
-            "SELECT alt_kurum_bizim, alt_kurum_bulunma, alt_kurum_tipi, kurum_tipi, kurum_adi FROM TANIM_Kurum LIMIT 1",
-            [],
-          );
-          if (kRes?.[0]) {
-            const kRow = kRes[0];
+          let kRow: any = prefetched?.kurumRow || null;
+          if (!kRow) {
+            const kRes = await queryExecutor(
+              "SELECT alt_kurum_bizim, alt_kurum_bulunma, alt_kurum_tipi, kurum_tipi, kurum_adi FROM TANIM_Kurum LIMIT 1",
+              [],
+            );
+            kRow = kRes?.[0] || null;
+          }
+          if (kRow) {
             if (
               kRow.alt_kurum_bulunma && String(kRow.alt_kurum_bulunma).trim()
             ) {
@@ -307,10 +423,38 @@ export async function resolveSingleColumn(
       } catch (e) {}
     }
 
-    // Sanitize empty JSON array string
+    // Avans şartları boolean/integer (0/1) -> resmi belge metni
+    if (
+      effectiveRule.tablo === "DATA_TeminDosyasi" &&
+      effectiveRule.sutun === "avans_verilecek_mi" &&
+      rawValue !== undefined &&
+      rawValue !== null &&
+      String(rawValue).trim() !== ""
+    ) {
+      if (rawValue === 1 || rawValue === true || String(rawValue).trim() === "1") {
+        rawValue = "Avans verilecektir.";
+      } else if (rawValue === 0 || rawValue === false || String(rawValue).trim() === "0") {
+        rawValue = "Avans verilmeyecektir.";
+      }
+    }
+
+    // Teslim süresi (gün) -> resmi belge metni
+    if (
+      effectiveRule.tablo === "DATA_TeminDosyasi" &&
+      effectiveRule.sutun === "teslim_gun" &&
+      sablonDegiskeni === "sure" &&
+      rawValue !== undefined &&
+      rawValue !== null &&
+      Number.isFinite(Number(rawValue)) &&
+      Number(rawValue) > 0
+    ) {
+      rawValue = `${Number(rawValue)} Gün`;
+    }
+
+    // Sanitize empty JSON array or corrupt quoted string
     if (
       typeof rawValue === "string" &&
-      (rawValue.trim() === "[]" || rawValue.trim() === '[""]')
+      (rawValue.trim() === "[]" || rawValue.trim() === '[""]' || rawValue.trim() === '""')
     ) {
       rawValue = "";
     }

@@ -1,0 +1,717 @@
+import { AppError, type Result } from "@worksuite-360/core";
+import type { DirectProcurementService } from "./DirectProcurementService";
+import type { DirectProcurementFacade } from "../application/services/DirectProcurementFacade";
+import type { EnterQuoteCommand } from "../application/usecases/EnterQuote";
+import type { AcceptanceLine } from "../domain/file/AcceptanceRecord";
+import type { PrintJobOptions } from "../application/ports/IPrinterPort";
+import type {
+    CreateAndInviteFirmResult,
+    CreatePoolFirmInput,
+    DossierFirmRecord,
+    InviteFirmsResult,
+    PoolFirmRecord,
+    RemoveDossierFirmResult,
+    UpdateDossierFirmInput,
+} from "../application/contracts/IDossierFirmRepository";
+import type {
+    BatchInsertCommonData,
+    BatchInsertDossierRow,
+    DossierItemBundle,
+    InsertDossierItemInput,
+    UpdateDossierItemInput,
+} from "../application/contracts/IDossierItemRepository";
+import type { DossierDocumentContext } from "../application/contracts/IDocumentContext";
+import type {
+    CreateProcurementFileDto,
+    ListProcurementFilesFilter,
+    ProcurementFileDto,
+    UpdateProcurementFileDto,
+} from "../application/dto/procurement-file/ProcurementFileDto";
+
+/**
+ * Electron Main IPC Arabirimi
+ */
+export interface IpcMainLike {
+    handle(
+        channel: string,
+        listener: (event: unknown, ...args: any[]) => Promise<any> | any,
+    ): void;
+}
+
+/**
+ * Electron Renderer IPC Arabirimi
+ */
+export interface IpcRendererLike {
+    invoke(channel: string, ...args: any[]): Promise<any>;
+}
+
+/**
+ * IPC sınırından güvenle taşınabilen düzleştirilmiş hata nesnesi
+ */
+export interface SerializedIpcError {
+    code: string;
+    message: string;
+    details?: Record<string, unknown>;
+}
+
+/**
+ * Tüm `procurement:*` IPC kanallarının tek tip yanıt sözleşmesi
+ */
+export type ProcurementIpcResponse<T> =
+    | { success: true; data: T }
+    | { success: false; error: SerializedIpcError };
+
+export interface RegisterProcurementIpcOptions {
+    /** Her kanal çalıştırılmadan önce güvenlik/gönderici doğrulaması çalıştırmak için kanca */
+    onBeforeHandle?: (event: unknown, channel: string) => void;
+}
+
+export const IPC_PROCUREMENT_CHANNELS = {
+    GET_FILE: "procurement:get-file",
+    ENTER_QUOTE: "procurement:enter-quote",
+    SELECT_WINNER: "procurement:select-winner",
+    APPROVE_RESULT: "procurement:approve-result",
+    RECORD_ACCEPTANCE: "procurement:record-acceptance",
+    APPROVE_ACCEPTANCE: "procurement:approve-acceptance",
+    CALCULATE_DEDUCTIONS: "procurement:calculate-deductions",
+    // Ek Yazıcı, Görünüm ve En Üst Servis Kanalları
+    GET_PRINTERS: "procurement:get-printers",
+    PRINT_DOCUMENT: "procurement:print-document",
+    GET_FILE_LIST_ITEM: "procurement:get-file-list-item",
+    GET_FILE_DETAIL_VIEW: "procurement:get-file-detail-view",
+    CHECK_COMPLIANCE: "procurement:check-compliance",
+    GENERATE_EKAP_FORM: "procurement:generate-ekap-form",
+    // Dosya-Firma CRUD ve Firma Havuzu Kanalları (Aşama 8 / Adım 4)
+    LIST_POOL_FIRMS: "procurement:firms:list-pool",
+    LIST_DOSSIER_FIRMS: "procurement:firms:list-dossier",
+    INVITE_FIRMS: "procurement:firms:invite",
+    CREATE_AND_INVITE_FIRM: "procurement:firms:create-and-invite",
+    UPDATE_DOSSIER_FIRM: "procurement:firms:update",
+    REMOVE_DOSSIER_FIRM: "procurement:firms:remove",
+    // Dosya İhtiyaç Kalemleri CRUD ve Kütüphane Senkronizasyon Kanalları (P2.2-B)
+    FETCH_DOSSIER_ITEM_BUNDLE: "procurement:items:fetch-bundle",
+    INSERT_DOSSIER_ITEM: "procurement:items:insert",
+    UPDATE_DOSSIER_ITEM: "procurement:items:update",
+    DELETE_DOSSIER_ITEM: "procurement:items:delete",
+    REORDER_DOSSIER_ITEMS: "procurement:items:reorder",
+    BATCH_INSERT_DOSSIER_ITEMS: "procurement:items:batch-insert",
+    DUPLICATE_DOSSIER_ITEMS: "procurement:items:duplicate",
+    SYNC_DOSSIER_ITEMS_TO_LIBRARY: "procurement:items:sync-library",
+    // Kanonik Dosya CRUD & Merkezi DocumentContext / Preview / PDF Kanalları (P2.2-C)
+    LIST_FILES: "procurement:files:list",
+    CREATE_FILE: "procurement:files:create",
+    UPDATE_FILE: "procurement:files:update",
+    OPEN_FILE: "procurement:files:open",
+    GET_DOCUMENT_CONTEXT: "procurement:documents:get-context",
+    LIST_AVAILABLE_TEMPLATES: "procurement:documents:list-templates",
+    PREVIEW_DOCUMENT: "procurement:documents:preview",
+    EXPORT_DOCUMENT_PDF: "procurement:documents:export-pdf",
+} as const;
+
+export type ProcurementIpcChannel =
+    (typeof IPC_PROCUREMENT_CHANNELS)[keyof typeof IPC_PROCUREMENT_CHANNELS];
+
+/**
+ * `AppError` veya bilinmeyen hataları Electron structured-clone uyumlu düz nesneye çevirir.
+ */
+export function serializeIpcError(err: unknown): SerializedIpcError {
+    if (err instanceof AppError) {
+        return {
+            code: err.code,
+            message: err.message,
+            ...(err.details ? { details: err.details } : {}),
+        };
+    }
+    if (err && typeof err === "object") {
+        const maybe = err as { code?: unknown; message?: unknown; details?: unknown };
+        if (typeof maybe.message === "string") {
+            return {
+                code: typeof maybe.code === "string" ? maybe.code : "IPC_ERROR",
+                message: maybe.message,
+                ...(maybe.details && typeof maybe.details === "object"
+                    ? { details: maybe.details as Record<string, unknown> }
+                    : {}),
+            };
+        }
+    }
+    return {
+        code: "IPC_ERROR",
+        message: err instanceof Error ? err.message : String(err),
+    };
+}
+
+/**
+ * `Result<T, AppError>` değerini IPC üzerinden taşınabilir standart yanıta dönüştürür.
+ */
+export function serializeIpcResult<T>(
+    result: Result<T, AppError>,
+): ProcurementIpcResponse<T> {
+    if (result.success) {
+        return { success: true, data: result.data };
+    }
+    return { success: false, error: serializeIpcError(result.error) };
+}
+
+function registerSafeHandler<TArgs extends any[], TResult>(
+    ipcMain: IpcMainLike,
+    channel: string,
+    handler: (...args: TArgs) => Promise<Result<TResult, AppError>> | Result<TResult, AppError>,
+    options?: RegisterProcurementIpcOptions,
+): void {
+    ipcMain.handle(channel, async (event, ...args: TArgs) => {
+        try {
+            options?.onBeforeHandle?.(event, channel);
+            const result = await handler(...args);
+            return serializeIpcResult(result);
+        } catch (err) {
+            return {
+                success: false,
+                error: serializeIpcError(err),
+            } satisfies ProcurementIpcResponse<TResult>;
+        }
+    });
+}
+
+/**
+ * Electron Main Sürecinde çekirdek `DirectProcurementService` IPC işleyicilerini kaydeder.
+ */
+export function registerProcurementIpcHandlers(
+    ipcMain: IpcMainLike,
+    service: DirectProcurementService,
+    options?: RegisterProcurementIpcOptions,
+): void {
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GET_FILE,
+        (fileId: number) => service.getFile(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.ENTER_QUOTE,
+        (command: EnterQuoteCommand) => service.enterQuote(command),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.SELECT_WINNER,
+        (fileId: number, at?: string) => service.selectWinner(fileId, at),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.APPROVE_RESULT,
+        (fileId: number, at?: string) => service.approveResult(fileId, at),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.RECORD_ACCEPTANCE,
+        (params: { fileId: number; lines: AcceptanceLine[]; date?: string }) =>
+            service.recordAcceptance(params),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.APPROVE_ACCEPTANCE,
+        (params: { fileId: number; seqNo: number; at?: string }) =>
+            service.approveAcceptance(params),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.CALCULATE_DEDUCTIONS,
+        (fileId: number, date?: string) => service.calculateDeductions(fileId, date),
+        options,
+    );
+}
+
+/**
+ * DirectProcurementFacade için ek görünüm, yazıcı ve dışa aktarım IPC işleyicilerini kaydeder.
+ * Not: `registerAllProcurementIpcHandlers` ile birlikte çağrıldığında çakışmayı önlemek için
+ * `includeGetFile` parametresiyle `GET_FILE` kaydı kontrol edilebilir.
+ */
+export function registerProcurementFacadeIpcHandlers(
+    ipcMain: IpcMainLike,
+    facade: DirectProcurementFacade,
+    options?: RegisterProcurementIpcOptions & { includeGetFile?: boolean },
+): void {
+    if (options?.includeGetFile !== false) {
+        registerSafeHandler(
+            ipcMain,
+            IPC_PROCUREMENT_CHANNELS.GET_FILE,
+            (fileId: number) => facade.getFile(fileId),
+            options,
+        );
+    }
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GET_FILE_LIST_ITEM,
+        (fileId: number) => facade.getFileListItem(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GET_FILE_DETAIL_VIEW,
+        (fileId: number) => facade.getFileDetailView(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GET_PRINTERS,
+        () => facade.listAvailablePrinters(),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.PRINT_DOCUMENT,
+        (title: string, html: string, printOptions?: PrintJobOptions) =>
+            facade.printDocument(title, html, printOptions),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GENERATE_EKAP_FORM,
+        (fileId: number, extra?: any) => facade.generateEkapForm(fileId, extra),
+        options,
+    );
+
+    // Dosya-Firma CRUD İşleyicileri
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.LIST_POOL_FIRMS,
+        () => facade.listPoolFirms(),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.LIST_DOSSIER_FIRMS,
+        (dosyaId: number) => facade.listDossierFirms(dosyaId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.INVITE_FIRMS,
+        (params: { dosyaId: number; firmaIds: number[] }) =>
+            facade.invitePoolFirms(params.dosyaId, params.firmaIds),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.CREATE_AND_INVITE_FIRM,
+        (params: { dosyaId: number | null; input: CreatePoolFirmInput }) =>
+            facade.createAndInviteFirm(params.dosyaId, params.input),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_FIRM,
+        (params: {
+            dosyaId: number;
+            teminFirmaId: number;
+            patch: UpdateDossierFirmInput;
+        }) => facade.updateDossierFirm(params.dosyaId, params.teminFirmaId, params.patch),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.REMOVE_DOSSIER_FIRM,
+        (params: { dosyaId: number; teminFirmaId: number }) =>
+            facade.removeDossierFirm(params.dosyaId, params.teminFirmaId),
+        options,
+    );
+
+    // Dosya İhtiyaç Kalemleri CRUD İşleyicileri (P2.2-B)
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.FETCH_DOSSIER_ITEM_BUNDLE,
+        (dosyaId: number) => facade.fetchDossierItemBundle(dosyaId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.INSERT_DOSSIER_ITEM,
+        (input: InsertDossierItemInput) => facade.insertDossierItem(input),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_ITEM,
+        (params: {
+            dosyaId: number;
+            itemId: number;
+            patch: UpdateDossierItemInput;
+        }) => facade.updateDossierItem(params.dosyaId, params.itemId, params.patch),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DELETE_DOSSIER_ITEM,
+        (params: { dosyaId: number; itemId: number }) =>
+            facade.deleteDossierItem(params.dosyaId, params.itemId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.REORDER_DOSSIER_ITEMS,
+        (params: { dosyaId: number; orderedIds: number[] }) =>
+            facade.reorderDossierItems(params.dosyaId, params.orderedIds),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.BATCH_INSERT_DOSSIER_ITEMS,
+        (params: {
+            validRows: BatchInsertDossierRow[];
+            commonData: BatchInsertCommonData;
+            dosyaId: number | null;
+            autoAddToLibrary: boolean;
+        }) =>
+            facade.batchInsertDossierItems(
+                params.validRows,
+                params.commonData,
+                params.dosyaId,
+                params.autoAddToLibrary,
+            ),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DUPLICATE_DOSSIER_ITEMS,
+        (params: { dosyaId: number; selectedItems: any[] }) =>
+            facade.duplicateDossierItems(params.dosyaId, params.selectedItems),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.SYNC_DOSSIER_ITEMS_TO_LIBRARY,
+        () => facade.syncAllDossierItemsToLibrary(),
+        options,
+    );
+
+    // Kanonik Dosya CRUD ve Merkezi DocumentContext İşleyicileri (P2.2-C)
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.LIST_FILES,
+        (filter?: ListProcurementFilesFilter) => facade.listFiles(filter),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.CREATE_FILE,
+        (dto: CreateProcurementFileDto) => facade.createFile(dto),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.UPDATE_FILE,
+        (params: { fileId: number; dto: UpdateProcurementFileDto }) =>
+            facade.updateFile(params.fileId, params.dto),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.OPEN_FILE,
+        (fileId: number) => facade.openFileById(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GET_DOCUMENT_CONTEXT,
+        (params: number | { dossierId: number; forceRefresh?: boolean }) => {
+            const dossierId = typeof params === "number" ? params : params?.dossierId;
+            const forceRefresh = typeof params === "number" ? false : Boolean(params?.forceRefresh);
+            return facade.getDocumentContext(dossierId, { forceRefresh });
+        },
+        options,
+    );
+}
+
+/**
+ * Hem `DirectProcurementService` hem de `DirectProcurementFacade` kanallarını
+ * çakışmasız (tekil kanal garantisiyle) kaydeden birleşik Main IPC kayıt noktası.
+ */
+export function registerAllProcurementIpcHandlers(
+    ipcMain: IpcMainLike,
+    deps: {
+        service: DirectProcurementService;
+        facade: DirectProcurementFacade;
+    },
+    options?: RegisterProcurementIpcOptions,
+): void {
+    registerProcurementIpcHandlers(ipcMain, deps.service, options);
+    registerProcurementFacadeIpcHandlers(ipcMain, deps.facade, {
+        ...options,
+        includeGetFile: false,
+    });
+}
+
+/**
+ * Electron Renderer Süreci İçin IPC Servis İstemcisi Oluşturur.
+ */
+export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
+    return {
+        async getFile(fileId: number): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_FILE, fileId);
+        },
+        async enterQuote(command: EnterQuoteCommand): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.ENTER_QUOTE, command);
+        },
+        async selectWinner(fileId: number, at?: string): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.SELECT_WINNER, fileId, at);
+        },
+        async approveResult(fileId: number, at?: string): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.APPROVE_RESULT, fileId, at);
+        },
+        async recordAcceptance(params: {
+            fileId: number;
+            lines: AcceptanceLine[];
+            date?: string;
+        }): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.RECORD_ACCEPTANCE, params);
+        },
+        async approveAcceptance(params: {
+            fileId: number;
+            seqNo: number;
+            at?: string;
+        }): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.APPROVE_ACCEPTANCE, params);
+        },
+        async calculateDeductions(
+            fileId: number,
+            date?: string,
+        ): Promise<ProcurementIpcResponse<any[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.CALCULATE_DEDUCTIONS,
+                fileId,
+                date,
+            );
+        },
+        async getPrinters(): Promise<ProcurementIpcResponse<any[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_PRINTERS);
+        },
+        async printDocument(
+            title: string,
+            html: string,
+            options?: PrintJobOptions,
+        ): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PRINT_DOCUMENT,
+                title,
+                html,
+                options,
+            );
+        },
+        async getFileListItem(fileId: number): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_FILE_LIST_ITEM, fileId);
+        },
+        async getFileDetailView(fileId: number): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_FILE_DETAIL_VIEW, fileId);
+        },
+        async generateEkapForm(
+            fileId: number,
+            extra?: any,
+        ): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GENERATE_EKAP_FORM,
+                fileId,
+                extra,
+            );
+        },
+        // Dosya-Firma CRUD İstemci Metotları
+        async listPoolFirms(): Promise<ProcurementIpcResponse<PoolFirmRecord[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_POOL_FIRMS);
+        },
+        async listDossierFirms(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DossierFirmRecord[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_DOSSIER_FIRMS, dosyaId);
+        },
+        async inviteFirms(
+            dosyaId: number,
+            firmaIds: number[],
+        ): Promise<ProcurementIpcResponse<InviteFirmsResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.INVITE_FIRMS, {
+                dosyaId,
+                firmaIds,
+            });
+        },
+        async createAndInviteFirm(
+            dosyaId: number | null,
+            input: CreatePoolFirmInput,
+        ): Promise<ProcurementIpcResponse<CreateAndInviteFirmResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.CREATE_AND_INVITE_FIRM, {
+                dosyaId,
+                input,
+            });
+        },
+        async updateDossierFirm(
+            dosyaId: number,
+            teminFirmaId: number,
+            patch: UpdateDossierFirmInput,
+        ): Promise<ProcurementIpcResponse<DossierFirmRecord>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_FIRM, {
+                dosyaId,
+                teminFirmaId,
+                patch,
+            });
+        },
+        async removeDossierFirm(
+            dosyaId: number,
+            teminFirmaId: number,
+        ): Promise<ProcurementIpcResponse<RemoveDossierFirmResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.REMOVE_DOSSIER_FIRM, {
+                dosyaId,
+                teminFirmaId,
+            });
+        },
+        // Dosya İhtiyaç Kalemleri CRUD İstemci Metotları (P2.2-B)
+        async fetchDossierItemBundle(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DossierItemBundle>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.FETCH_DOSSIER_ITEM_BUNDLE,
+                dosyaId,
+            );
+        },
+        async insertDossierItem(
+            input: InsertDossierItemInput,
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.INSERT_DOSSIER_ITEM,
+                input,
+            );
+        },
+        async updateDossierItem(
+            dosyaId: number,
+            itemId: number,
+            patch: UpdateDossierItemInput,
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.UPDATE_DOSSIER_ITEM, {
+                dosyaId,
+                itemId,
+                patch,
+            });
+        },
+        async deleteDossierItem(
+            dosyaId: number,
+            itemId: number,
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DELETE_DOSSIER_ITEM, {
+                dosyaId,
+                itemId,
+            });
+        },
+        async reorderDossierItems(
+            dosyaId: number,
+            orderedIds: number[],
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.REORDER_DOSSIER_ITEMS, {
+                dosyaId,
+                orderedIds,
+            });
+        },
+        async batchInsertDossierItems(params: {
+            validRows: BatchInsertDossierRow[];
+            commonData: BatchInsertCommonData;
+            dosyaId: number | null;
+            autoAddToLibrary: boolean;
+        }): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BATCH_INSERT_DOSSIER_ITEMS,
+                params,
+            );
+        },
+        async duplicateDossierItems(
+            dosyaId: number,
+            selectedItems: any[],
+        ): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DUPLICATE_DOSSIER_ITEMS, {
+                dosyaId,
+                selectedItems,
+            });
+        },
+        async syncAllDossierItemsToLibrary(): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYNC_DOSSIER_ITEMS_TO_LIBRARY,
+            );
+        },
+        // Kanonik Dosya CRUD & Belge Üretim İstemci Metotları (P2.2-C)
+        async listFiles(
+            filter?: ListProcurementFilesFilter,
+        ): Promise<ProcurementIpcResponse<ProcurementFileDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_FILES, filter);
+        },
+        async createFile(
+            dto: CreateProcurementFileDto,
+        ): Promise<ProcurementIpcResponse<ProcurementFileDto>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.CREATE_FILE, dto);
+        },
+        async updateFile(
+            fileId: number,
+            dto: UpdateProcurementFileDto,
+        ): Promise<ProcurementIpcResponse<ProcurementFileDto>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.UPDATE_FILE, {
+                fileId,
+                dto,
+            });
+        },
+        async openFile(
+            fileId: number,
+        ): Promise<ProcurementIpcResponse<{ file: ProcurementFileDto; detail: any }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OPEN_FILE, fileId);
+        },
+        async getDocumentContext(params: {
+            dossierId: number;
+            forceRefresh?: boolean;
+        }): Promise<ProcurementIpcResponse<DossierDocumentContext>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_DOCUMENT_CONTEXT, params);
+        },
+        async getAvailableTemplates(params: {
+            dossierId: number;
+        }): Promise<ProcurementIpcResponse<any[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_AVAILABLE_TEMPLATES, params);
+        },
+        async previewDocument(params: {
+            dossierId: number;
+            templateId: string;
+            orientation?: "portrait" | "landscape";
+        }): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PREVIEW_DOCUMENT, params);
+        },
+        async exportDocumentPdf(params: {
+            dossierId: number;
+            templateId: string;
+            orientation?: "portrait" | "landscape";
+        }): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF, params);
+        },
+    };
+}

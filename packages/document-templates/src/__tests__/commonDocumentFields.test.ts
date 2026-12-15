@@ -18,7 +18,7 @@ import {
   applyResolvedRouteToDocumentData
 } from '@worksuite-360/document-engine';
 import { IhtiyacListesi } from '../templates/ihtiyac-listesi';
-import { COMMON_DOCUMENT_MAPPING } from '../../../contracts/document-source.mapping';
+import { COMMON_DOCUMENT_MAPPING } from '@temin360/direct-procurement-core/contracts';
 
 describe('Common Document Fields & Standardization', () => {
   describe('1. COMMON_DOCUMENT_MAPPING SQLite Kolon Doğrulaması', () => {

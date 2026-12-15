@@ -2,7 +2,8 @@ import React from 'react'
 import { ChevronDown, Eye, Landmark, TrendingUp, X } from 'lucide-react'
 import { cn } from '../../../../utils/cn'
 import { Dosya2886Item } from '../teminSelector.types'
-import { formatMoney, get2886IslemTuruBadge, get2886MevzuatBadge } from '../teminSelector.utils'
+import { get2886IslemTuruBadge, get2886MevzuatBadge } from '../teminSelector.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
 
 interface TeminSelectorActive2886Props {
@@ -61,7 +62,7 @@ export const TeminSelectorActive2886: React.FC<TeminSelectorActive2886Props> = (
         <div className="hidden sm:flex items-center gap-1 shrink-0 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/40">
           <TrendingUp className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
           <span className="text-[10px] font-extrabold text-purple-700 dark:text-purple-300 font-mono whitespace-nowrap">
-            ₺{formatMoney(bedel)}
+            {formatMoney(bedel)} TL
           </span>
         </div>
       ) : null}

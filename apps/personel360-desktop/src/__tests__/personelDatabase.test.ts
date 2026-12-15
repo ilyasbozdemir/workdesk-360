@@ -284,5 +284,36 @@ describe('Personel 360 — SQLite Database & Business Rules', () => {
     expect(res.success).toBe(false)
     expect(res.hata).toContain('yalnızca sendika üyesi veya sendika işyeri/şube temsilcisi')
   })
+
+  it('updatePersonel kısmi güncellemede gönderilmeyen unvan/kadro/birim alanlarını silmemelidir', () => {
+    const before = db.getPersonelById('p-102')!
+
+    db.updatePersonel({ id: before.id, telefon: '5550001122' })
+
+    const after = db.getPersonelById('p-102')!
+    expect(after.unvan).toBe(before.unvan)
+    expect(after.kadro).toBe(before.kadro)
+    expect(after.birimAdi).toBe(before.birimAdi)
+    expect(after.birimId).toBe(before.birimId)
+    expect(after.telefon).toBe('5550001122')
+  })
+
+  it('updatePersonel açıkça undefined gönderilen alanları mevcut değerle korur', () => {
+    const before = db.getPersonelById('p-102')!
+
+    db.updatePersonel({
+      id: before.id,
+      unvan: undefined,
+      kadro: undefined,
+      birimAdi: undefined,
+      telefon: '5551110000'
+    })
+
+    const after = db.getPersonelById('p-102')!
+    expect(after.unvan).toBe(before.unvan)
+    expect(after.kadro).toBe(before.kadro)
+    expect(after.birimAdi).toBe(before.birimAdi)
+    expect(after.telefon).toBe('5551110000')
+  })
 })
 

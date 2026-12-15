@@ -1,6 +1,7 @@
 /* eslint-disable */
 import Database from 'better-sqlite3'
 import { manifests, appManifests } from './schema-manifest/index'
+import { runV53FirmaExpansionMigration } from './migrations/v53FirmaExpansion'
 
 export interface SchemaChange {
   schema: number
@@ -112,6 +113,22 @@ export interface PendingMigrationInfo {
 export interface MigrationOptions {
   appId?: string
   targetSchemaMax?: number
+  /** Göç edilen `.temin` dosyasının yolu — log'larda hangi dosyada ne değiştiğini gösterir. */
+  filePath?: string
+}
+
+/** Migration log'larında kullanılacak kısa dosya etiketi. */
+function migrationFileLabel(options?: MigrationOptions | string): string {
+  const filePath = typeof options === 'object' ? options?.filePath : undefined
+  if (!filePath) return ''
+  try {
+    // Node tarafında path.basename kullanmadan platform bağımsız ayırma
+    const normalized = String(filePath).replace(/\\/g, '/')
+    const base = normalized.split('/').pop() || filePath
+    return ` [dosya: ${base}]`
+  } catch {
+    return ''
+  }
 }
 
 /**
@@ -207,15 +224,40 @@ export function runMigrations(
   if (fromVersion >= maxSchema || pendingChanges.length === 0) return
 
   const appLabel = appManifest?.app ? ` [${appManifest.app}]` : ''
-  console.log(`v${fromVersion} sürümünden v${maxSchema}${appLabel} sürümüne veritabanı göçü başlatılıyor...`)
+  const fileLabel = migrationFileLabel(options)
+  console.log(`v${fromVersion} sürümünden v${maxSchema}${appLabel}${fileLabel} sürümüne veritabanı göçü başlatılıyor...`)
 
   db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);')
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);')
 
+  // v53 tablo yeniden inşası (TANIM_Firma, TANIM_FirmaIletisimNotu, DATA_TeminFirma) içerdiği için
+  // PRAGMA foreign_keys = OFF transaction dışından ayarlanmalıdır (SQLite kuralı).
+  const needsFkOff = pendingChanges.some((c) => c.schema === 53)
+  let previousFkState: number | null = null
+  if (needsFkOff) {
+    try {
+      const fkRow = db.prepare('PRAGMA foreign_keys;').get() as { foreign_keys?: number } | undefined
+      previousFkState = fkRow?.foreign_keys ?? 1
+      db.exec('PRAGMA foreign_keys = OFF;')
+    } catch {}
+  }
+
   const executeMigrationsTransaction = db.transaction(() => {
     for (const change of pendingChanges) {
-      console.log(`[Migration v${change.schema}] ${change.description} çalıştırılıyor...`)
+      console.log(`[Migration v${change.schema}]${fileLabel} ${change.description} çalıştırılıyor...`)
       try {
+        if (change.schema === 53) {
+          runV53FirmaExpansionMigration(db, fileLabel)
+          db.prepare(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('dbSchemaVersion', ?);"
+          ).run(change.schema.toString())
+          try {
+            db.prepare(
+              "INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'));"
+            ).run(change.schema)
+          } catch {}
+          continue
+        }
         if (change.tables_added && change.tables_added.length > 0) {
           for (const tableName of change.tables_added) {
             const tableDef = dbSchemaDef?.tables?.find((t: any) => t.name === tableName)
@@ -322,10 +364,20 @@ export function runMigrations(
             try {
               db.exec(sql)
             } catch (err: any) {
+              const msg = String(err?.message || '')
               if (
-                err.message &&
-                (err.message.includes('duplicate column') ||
-                  err.message.includes('already exists'))
+                msg.includes('duplicate column') ||
+                msg.includes('already exists')
+              ) {
+                continue
+              }
+              // v53 şeması üzerinde (taze DB) eski v1..v52 göçleri kaldırılan legacy kolonlara dokunursa atla
+              if (
+                change.schema < 53 &&
+                msg.includes('no such column:') &&
+                /kazandi_mi|kazanan_mi|teklif_verdi_mi|davet_edildi_mi|teklif_toplami|iletisim_notlari|dosya_id/.test(
+                  msg
+                )
               ) {
                 continue
               }
@@ -367,6 +419,12 @@ export function runMigrations(
     executeMigrationsTransaction()
   } catch (error: any) {
     throw error
+  } finally {
+    if (needsFkOff && previousFkState !== null) {
+      try {
+        db.exec(`PRAGMA foreign_keys = ${previousFkState ? 'ON' : 'OFF'};`)
+      } catch {}
+    }
   }
   console.log('Tüm veritabanı göç adımları başarıyla tamamlandı.')
 }

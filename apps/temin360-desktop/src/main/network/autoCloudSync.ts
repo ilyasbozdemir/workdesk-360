@@ -8,6 +8,8 @@ import { getSmtpSetting } from '../utils/settingsHelper'
 import { getDeviceInfo } from '../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../utils/anonymousDevice'
 import type { BackupManifest } from '../../shared/types/backupManifest'
+import { evaluateUploadConflict, summarizeRemoteBackups, type RemoteBackupFile } from '../ipc/workspace/gdriveConflict'
+import { markDevicePresenceOffline } from '../ipc/workspace/devicePresenceService'
 
 export async function performAutoCloudSync(): Promise<void> {
   try {
@@ -206,6 +208,49 @@ export async function performAutoCloudSync(): Promise<void> {
             const devInfo = getDeviceInfo()
             const anonymousDeviceId = getAnonymousDeviceId()
             const sha256 = crypto.createHash('sha256').update(fileData).digest('hex')
+
+            // 0. Kapanış öncesi #114 çakışma koruması: Eski cihazın kapanması yeni verinin üzerine yazamaz!
+            const projectIdForCheck = activeMeta?.project_id || ''
+            if (projectIdForCheck) {
+              try {
+                const listQ = encodeURIComponent(
+                  `'${folderId}' in parents and trashed = false`
+                )
+                const listRes = await fetch(
+                  `https://www.googleapis.com/drive/v3/files?q=${listQ}&fields=files(id,name,createdTime,modifiedTime,appProperties)&pageSize=50`,
+                  { headers: { Authorization: `Bearer ${cleanToken}` } }
+                )
+                if (listRes.ok) {
+                  const listData = (await listRes.json()) as { files?: RemoteBackupFile[] }
+                  const remoteSummary = summarizeRemoteBackups(
+                    listData.files || [],
+                    projectIdForCheck
+                  )
+                  const conflictEval = evaluateUploadConflict({
+                    localRevision: activeMeta?.data_revision || 1,
+                    localLastBackupId: activeMeta?.last_backup_id || null,
+                    localDeviceId: anonymousDeviceId,
+                    remote: remoteSummary
+                  })
+                  if (conflictEval.conflict) {
+                    console.warn(
+                      `[AutoCloudSync] Kapanış GDrive yüklemesi çakışma korumasıyla durduruldu (reason=${conflictEval.reason}).`
+                    )
+                    await markDevicePresenceOffline()
+                    return
+                  }
+                } else {
+                  // Fail-closed: bulut durumu doğrulanamıyorsa üzerine yazma
+                  console.warn('[AutoCloudSync] Bulut durumu doğrulanamadı; kapanış yüklemesi güvenli biçimde atlandı.')
+                  await markDevicePresenceOffline()
+                  return
+                }
+              } catch {
+                console.warn('[AutoCloudSync] Bulut ön kontrolü başarısız; kapanış yüklemesi güvenli biçimde atlandı.')
+                await markDevicePresenceOffline()
+                return
+              }
+            }
 
             // 1. Anonim Manifest Oluştur (Teknik metadata, kişisel/kurumsal veri içermez)
             const manifest: BackupManifest = {
@@ -414,6 +459,9 @@ export async function performAutoCloudSync(): Promise<void> {
     } catch {
       // Non-blocking gdrive fail-safe
     }
+
+    // Kapanışta bu cihazın aktiflik kaydını zarifçe çevrimdışı işaretle
+    await markDevicePresenceOffline()
   } catch {
     // Non-blocking fail-safe
   }

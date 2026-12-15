@@ -39,10 +39,13 @@ export function resolveFirmsAndItems(
   baseData.firmaListesi = safeCombinedFirms
 
   // 1. Kazanan firma tespiti
+  const isWinnerRow = (f: any) =>
+    f.teklif_durumu === 'Kazandı' || f.kazandi_mi === 1 || f.kazanan_mi === 1 || f.isWinner
+
   const winnerFirmaId =
     payloadData?.dosya?.firma_id ||
     dosyaRecord?.firma_id ||
-    safeFileFirms.find((f: any) => f.kazandi_mi === 1 || f.kazanan_mi === 1 || f.isWinner)?.id
+    safeFileFirms.find(isWinnerRow)?.id
 
   let winnerFirm =
     safeFileFirms.find(
@@ -51,25 +54,21 @@ export function resolveFirmsAndItems(
           (f.id === winnerFirmaId ||
             f.temin_firma_id === winnerFirmaId ||
             f.firma_id === winnerFirmaId)) ||
-        f.kazandi_mi === 1 ||
-        f.kazanan_mi === 1 ||
-        f.isWinner
+        isWinnerRow(f)
     )
 
   // Re'sen (otomatik) kazanan firma tespiti: En düşük teklif veren veya tek istekli firma
+  const getFirmOfferTotal = (f: any): number => {
+    if (f.teklif_toplami_kurus != null && Number(f.teklif_toplami_kurus) > 0) {
+      return Number(f.teklif_toplami_kurus) / 100
+    }
+    return Number(f.teklif_toplami) || Number(f.total) || Number(f.calculated_teklif) || 0
+  }
+
   if (!winnerFirm && safeFileFirms.length > 0) {
-    const firmsWithBids = safeFileFirms.filter(
-      (f: any) =>
-        Number(f.teklif_toplami) > 0 || Number(f.total) > 0 || Number(f.calculated_teklif) > 0
-    )
+    const firmsWithBids = safeFileFirms.filter((f: any) => getFirmOfferTotal(f) > 0)
     if (firmsWithBids.length > 0) {
-      firmsWithBids.sort((a: any, b: any) => {
-        const totalA =
-          Number(a.teklif_toplami) || Number(a.total) || Number(a.calculated_teklif) || 0
-        const totalB =
-          Number(b.teklif_toplami) || Number(b.total) || Number(b.calculated_teklif) || 0
-        return totalA - totalB
-      })
+      firmsWithBids.sort((a: any, b: any) => getFirmOfferTotal(a) - getFirmOfferTotal(b))
       winnerFirm = firmsWithBids[0]
     } else if (safeFileFirms.length === 1) {
       winnerFirm = safeFileFirms[0]
@@ -377,7 +376,8 @@ export function resolveFirmsAndItems(
       return {
         ...kalem,
         id: kalemId,
-        siraNo: kalem.siraNo || kalem.sira_no || idx + 1,
+        siraNo: idx + 1,
+        sira_no: idx + 1,
         kodu: koduVal,
         tasinirKodu: kalem.tasinirKodu || koduVal || '',
         pozNo: kalem.pozNo || items[idx]?.poz_no || '',
@@ -500,7 +500,7 @@ export function resolveFirmsAndItems(
               : '0,00'
 
         return {
-          siraNo: k.siraNo || idx + 1,
+          siraNo: idx + 1,
           malzemeKodu: k.kodu || k.malzemeKodu || k.tasinir_kodu || '',
           malzemeAdi: k.malzemeAdi || k.kalem_adi || '',
           ozelligi: k.ozelligi || k.aciklama || '',

@@ -5,13 +5,13 @@
  * Ortak rota paneli (DocumentPreviewRotaSection & RotaYonetimiScreen) seçili
  * şablonun buradaki tanımına göre dinamik form üretir.
  */
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 import { ihtiyacListesiRoute } from "./templates/ihtiyac-listesi/route.definition";
 import { piyasaFiyatRoute } from "./templates/piyasa-fiyat-arastirma-tutanagi/route.definition";
 import { yaklasikMaliyetRoute } from "./templates/yaklasik-maliyet-cetveli/route.definition";
 import { onayBelgesiRoute } from "./templates/dogrudan-temin-onay-belgesi/route.definition";
 import { komisyonGorevlendirmeRoute } from "./templates/komisyon-gorevlendirme-onayi/route.definition";
-import { muayeneKabulRoute } from "./templates/muayene-kabul-komisyonu/route.definition";
+import { muayeneKabulRoute } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/route.definition";
 import { luzumMuzekkeresiRoute } from "./templates/luzum-muzekkeresi/route.definition";
 import { luzumMuzekkeresiOnayEkiRoute } from "./templates/luzum-muzekkeresi-onay-eki/route.definition";
 import { luzumMuzekkeresiTeslimTesellumRoute } from "./templates/luzum-muzekkeresi-teslim-tesellum/route.definition";

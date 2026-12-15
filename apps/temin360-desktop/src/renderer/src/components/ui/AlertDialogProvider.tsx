@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -10,31 +10,15 @@ import {
   AlertDialogCancel
 } from './AlertDialog'
 import { overlayManager } from '../../services/overlay/overlayManager'
-import {
-  AlertTriangle,
-  AlertCircle,
-  CheckCircle2,
-  Info,
-  HelpCircle
-} from 'lucide-react'
+import { AlertTriangle, AlertCircle, CheckCircle2, Info, HelpCircle } from 'lucide-react'
 import { cn } from '../../utils/cn'
-
-export type DialogVariant = 'default' | 'danger' | 'warning' | 'info' | 'success'
-
-export interface ConfirmDialogOptions {
-  title?: string
-  message: React.ReactNode
-  confirmText?: string
-  cancelText?: string
-  variant?: DialogVariant
-}
-
-export interface AlertDialogOptions {
-  title?: string
-  message: React.ReactNode
-  confirmText?: string
-  variant?: DialogVariant
-}
+import {
+  AlertDialogContext,
+  type AlertDialogOptions,
+  type ConfirmDialogOptions,
+  type DialogVariant,
+  setGlobalDialogHandler
+} from './alertDialogContext'
 
 interface DialogState {
   isOpen: boolean
@@ -47,45 +31,18 @@ interface DialogState {
   resolve: (value: boolean) => void
 }
 
-interface AlertDialogContextType {
-  confirm: (options: ConfirmDialogOptions | string) => Promise<boolean>
-  alert: (options: AlertDialogOptions | string) => Promise<void>
+interface VariantStyle {
+  icon: React.JSX.Element
+  actionClass: string
+  titleColor: string
+  containerBg: string
 }
 
-const AlertDialogContext = createContext<AlertDialogContextType | null>(null)
-
-// Singleton for imperative calls outside React tree
-let globalDialogHandler: {
-  confirm: (options: ConfirmDialogOptions | string) => Promise<boolean>
-  alert: (options: AlertDialogOptions | string) => Promise<void>
-} | null = null
-
-export const dialogs = {
-  confirm: (options: ConfirmDialogOptions | string): Promise<boolean> => {
-    if (globalDialogHandler) {
-      return globalDialogHandler.confirm(options)
-    }
-    // Fallback if provider not yet mounted
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      const msg = typeof options === 'string' ? options : String(options.message)
-      return Promise.resolve(window.confirm(msg))
-    }
-    return Promise.resolve(false)
-  },
-  alert: (options: AlertDialogOptions | string): Promise<void> => {
-    if (globalDialogHandler) {
-      return globalDialogHandler.alert(options)
-    }
-    // Fallback
-    if (typeof window !== 'undefined' && typeof window.alert === 'function') {
-      const msg = typeof options === 'string' ? options : String(options.message)
-      window.alert(msg)
-    }
-    return Promise.resolve()
-  }
-}
-
-export function AlertDialogProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function AlertDialogProvider({
+  children
+}: {
+  children: React.ReactNode
+}): React.JSX.Element {
   const [dialogState, setDialogState] = useState<DialogState | null>(null)
   const overlayUnregisterRef = useRef<(() => void) | null>(null)
   const closedReasonRef = useRef<'confirm' | 'cancel' | null>(null)
@@ -133,7 +90,9 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
       setDialogState({
         isOpen: true,
         isAlert: true,
-        title: opts.title || (opts.variant === 'danger' ? 'Hata' : opts.variant === 'warning' ? 'Uyarı' : 'Bilgi'),
+        title:
+          opts.title ||
+          (opts.variant === 'danger' ? 'Hata' : opts.variant === 'warning' ? 'Uyarı' : 'Bilgi'),
         message: opts.message,
         confirmText: opts.confirmText || 'Tamam',
         cancelText: '',
@@ -144,23 +103,23 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
   }, [])
 
   useEffect(() => {
-    globalDialogHandler = { confirm, alert }
+    setGlobalDialogHandler({ confirm, alert })
 
     // Safe monkey patch for native window.alert to prevent Windows Electron focus death (#20400, #41603)
     if (typeof window !== 'undefined') {
       const originalAlert = window.alert
-      window.alert = (message?: any) => {
-        alert(String(message ?? ''))
+      window.alert = (message?: unknown): void => {
+        void alert(String(message ?? ''))
       }
 
       return () => {
-        globalDialogHandler = null
+        setGlobalDialogHandler(null)
         window.alert = originalAlert
       }
     }
 
     return () => {
-      globalDialogHandler = null
+      setGlobalDialogHandler(null)
     }
   }, [confirm, alert])
 
@@ -172,40 +131,47 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
     })
   }, [])
 
-  const getVariantStyles = (variant: DialogVariant) => {
+  const getVariantStyles = (variant: DialogVariant): VariantStyle => {
     switch (variant) {
       case 'danger':
         return {
           icon: <AlertCircle className="w-6 h-6 text-red-500" />,
-          actionClass: 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500 dark:hover:bg-red-600',
+          actionClass:
+            'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500 dark:hover:bg-red-600',
           titleColor: 'text-red-700 dark:text-red-400',
           containerBg: 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/50'
         }
       case 'warning':
         return {
           icon: <AlertTriangle className="w-6 h-6 text-amber-500" />,
-          actionClass: 'bg-amber-600 hover:bg-amber-700 text-white focus:ring-amber-500 dark:hover:bg-amber-600',
+          actionClass:
+            'bg-amber-600 hover:bg-amber-700 text-white focus:ring-amber-500 dark:hover:bg-amber-600',
           titleColor: 'text-amber-800 dark:text-amber-400',
-          containerBg: 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/50'
+          containerBg:
+            'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/50'
         }
       case 'success':
         return {
           icon: <CheckCircle2 className="w-6 h-6 text-emerald-500" />,
-          actionClass: 'bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-500 dark:hover:bg-emerald-600',
+          actionClass:
+            'bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-500 dark:hover:bg-emerald-600',
           titleColor: 'text-emerald-800 dark:text-emerald-400',
-          containerBg: 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50'
+          containerBg:
+            'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50'
         }
       case 'info':
         return {
           icon: <Info className="w-6 h-6 text-blue-500" />,
-          actionClass: 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500 dark:hover:bg-blue-500',
+          actionClass:
+            'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500 dark:hover:bg-blue-500',
           titleColor: 'text-blue-800 dark:text-blue-400',
           containerBg: 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/50'
         }
       default:
         return {
           icon: <HelpCircle className="w-6 h-6 text-slate-500 dark:text-slate-400" />,
-          actionClass: 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500 dark:hover:bg-blue-500',
+          actionClass:
+            'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500 dark:hover:bg-blue-500',
           titleColor: 'text-slate-900 dark:text-slate-100',
           containerBg: 'bg-slate-50/50 dark:bg-slate-900/20 border-slate-200 dark:border-slate-800'
         }
@@ -237,7 +203,9 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
 
               <div className="flex-1 min-w-0">
                 <AlertDialogHeader className="text-left space-y-1">
-                  <AlertDialogTitle className={cn('text-base font-bold tracking-tight', currentStyles.titleColor)}>
+                  <AlertDialogTitle
+                    className={cn('text-base font-bold tracking-tight', currentStyles.titleColor)}
+                  >
                     {dialogState.title}
                   </AlertDialogTitle>
                   <AlertDialogDescription className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap">
@@ -275,20 +243,4 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
       </AlertDialog>
     </AlertDialogContext.Provider>
   )
-}
-
-export function useConfirm(): (options: ConfirmDialogOptions | string) => Promise<boolean> {
-  const context = useContext(AlertDialogContext)
-  if (!context) {
-    return (options) => dialogs.confirm(options)
-  }
-  return context.confirm
-}
-
-export function useAlert(): (options: AlertDialogOptions | string) => Promise<void> {
-  const context = useContext(AlertDialogContext)
-  if (!context) {
-    return (options) => dialogs.alert(options)
-  }
-  return context.alert
 }

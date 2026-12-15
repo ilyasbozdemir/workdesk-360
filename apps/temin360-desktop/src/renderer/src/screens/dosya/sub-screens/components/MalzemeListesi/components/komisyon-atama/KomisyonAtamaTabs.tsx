@@ -1,13 +1,23 @@
 import React from 'react'
 import { UserCheck, Users } from 'lucide-react'
-import type { KomisyonType } from './types'
+import type { AlimYontemiModu, KomisyonType } from './types'
 
 interface KomisyonAtamaTabsProps {
   activeTab: KomisyonType
   onSelectTab: (tab: KomisyonType) => void
+  alimYontemi?: AlimYontemiModu
 }
 
-export const KomisyonAtamaTabs: React.FC<KomisyonAtamaTabsProps> = ({ activeTab, onSelectTab }) => {
+export const KomisyonAtamaTabs: React.FC<KomisyonAtamaTabsProps> = ({
+  activeTab,
+  onSelectTab,
+  alimYontemi = 'dogrudan_temin'
+}) => {
+  const firstTabLabel =
+    alimYontemi === 'ihale'
+      ? 'Yaklaşık Maliyet Tespit Komisyonu'
+      : 'Piyasa Fiyat Araştırması Görevlileri'
+
   return (
     <div className="flex border-b border-slate-200 dark:border-slate-800 -mx-2 px-2 gap-1 pb-1">
       <button
@@ -20,7 +30,7 @@ export const KomisyonAtamaTabs: React.FC<KomisyonAtamaTabsProps> = ({ activeTab,
         }`}
       >
         <Users className="w-3.5 h-3.5" />
-        Yaklaşık Maliyet &amp; Piyasa Fiyat Araştırma Komisyonu
+        {firstTabLabel}
       </button>
       <button
         type="button"

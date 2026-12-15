@@ -12,7 +12,11 @@ import { resolveAntetSatirlari } from "./helpers/resolveAntetSatirlari";
 import { resolveFormula } from "./helpers/resolveFormula";
 import { resolveTableArray } from "./helpers/resolveTableArray";
 import { resolveCommissionMembers } from "./helpers/resolveCommissionMembers";
-import { resolveSingleColumn } from "./helpers/resolveSingleColumn";
+import {
+  resolveSingleColumn,
+  type PrefetchedTableContext,
+} from "./helpers/resolveSingleColumn";
+import { templateLogger } from "../utils/logger";
 
 export {
   formatDateTR,
@@ -50,12 +54,101 @@ export async function resolveTemplateData(
     return queryCache.get(key)!;
   };
 
-  // Pre-fetch main tables in parallel (only tables actually consumed downstream)
+  // P1 N+1 Optimizasyonu: Ana tabloları paralel olarak bir kez çek ve tüm tekil
+  // kolon çözümlemelerinde ortak bellek bağlamı (PrefetchedTableContext) olarak kullan.
+  const prefetched: PrefetchedTableContext = {
+    dosyaRow: null,
+    kurumRow: null,
+    personelById: new Map<number, Record<string, any>>(),
+    firmaById: new Map<number, Record<string, any>>(),
+    birimById: new Map<number, Record<string, any>>(),
+  };
+
   if (activeDosyaId) {
-    queryExecutor("SELECT * FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1", [
-      activeDosyaId,
-    ]).catch(() => {});
-    queryExecutor("SELECT * FROM TANIM_Kurum LIMIT 1", []).catch(() => {});
+    const [dosyaRes, kurumRes] = await Promise.all([
+      queryExecutor("SELECT * FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1", [
+        activeDosyaId,
+      ]).catch(() => []),
+      queryExecutor(
+        "SELECT * FROM TANIM_Kurum WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id ASC LIMIT 1",
+        [],
+      )
+        .catch(() =>
+          queryExecutor("SELECT * FROM TANIM_Kurum ORDER BY id ASC LIMIT 1", []).catch(() => []),
+        ),
+    ]);
+    prefetched.dosyaRow = dosyaRes?.[0] || null;
+    prefetched.kurumRow = kurumRes?.[0] || null;
+
+    // İlişkili personel, firma ve birim kayıtlarını tek seferde toplu çek (N+1 LEFT JOIN'leri ortadan kaldır)
+    if (prefetched.dosyaRow) {
+      const d = prefetched.dosyaRow;
+      const personelIdSet = new Set<number>();
+      for (const col of [
+        "onay_personel_id",
+        "hazirlayan_personel_id",
+        "talep_eden_personel_id",
+        "sunan_personel_id",
+        "irtibat_yetkilisi_id",
+        "gerceklestirme_gorevlisi_id",
+        "muhasebe_yetkilisi_id",
+        "mutemet_id",
+      ]) {
+        const val = Number(d[col]);
+        if (Number.isInteger(val) && val > 0) personelIdSet.add(val);
+      }
+
+      const batchPromises: Promise<void>[] = [];
+      if (personelIdSet.size > 0) {
+        const ids = Array.from(personelIdSet);
+        const placeholders = ids.map(() => "?").join(", ");
+        batchPromises.push(
+          queryExecutor(
+            `SELECT * FROM TANIM_Personel WHERE id IN (${placeholders})`,
+            ids,
+          )
+            .then((rows) => {
+              for (const row of rows || []) {
+                const rid = Number(row?.id);
+                if (Number.isInteger(rid) && rid > 0) {
+                  prefetched.personelById.set(rid, row);
+                }
+              }
+            })
+            .catch(() => {}),
+        );
+      }
+
+      const firmaId = Number(d.firma_id);
+      if (Number.isInteger(firmaId) && firmaId > 0) {
+        batchPromises.push(
+          queryExecutor("SELECT * FROM TANIM_Firma WHERE id = ? LIMIT 1", [
+            firmaId,
+          ])
+            .then((rows) => {
+              if (rows?.[0]) prefetched.firmaById.set(firmaId, rows[0]);
+            })
+            .catch(() => {}),
+        );
+      }
+
+      const birimId = Number(d.birim_id);
+      if (Number.isInteger(birimId) && birimId > 0) {
+        batchPromises.push(
+          queryExecutor("SELECT * FROM TANIM_Birim WHERE id = ? LIMIT 1", [
+            birimId,
+          ])
+            .then((rows) => {
+              if (rows?.[0]) prefetched.birimById.set(birimId, rows[0]);
+            })
+            .catch(() => {}),
+        );
+      }
+
+      if (batchPromises.length > 0) {
+        await Promise.all(batchPromises);
+      }
+    }
   }
 
   const resolvedPayload: Record<string, any> = {};
@@ -116,6 +209,7 @@ export async function resolveTemplateData(
     if (
       sablonDegiskeni === "fiyatKomisyonu" ||
       sablonDegiskeni === "muayeneKomisyonu" ||
+      sablonDegiskeni === "yaklasikMaliyetKomisyonu" ||
       sablonDegiskeni === "komisyon" ||
       sablonDegiskeni === "komisyonUyeleri" ||
       sablonDegiskeni === "gorevlendirilenler"
@@ -132,24 +226,41 @@ export async function resolveTemplateData(
 
     // 4. Single table columns or JSON array of strings
     if (rule.tablo && rule.sutun && rule.sutun !== "*") {
+      // DATA_TeminKomisyon tablosundaki rol bazlı tekil alanlar (muhasebeYetkilisiAdi, mutemetAdi vb.)
+      // körü körüne ilk satırı (LIMIT 1) almamalıdır; resolveCommissionMembers / resolveTableArray çözer.
+      if (
+        rule.tablo === "DATA_TeminKomisyon" &&
+        (sablonDegiskeni === "muhasebeYetkilisiAdi" ||
+          sablonDegiskeni === "muhasebeYetkilisi" ||
+          sablonDegiskeni === "mutemetAdi" ||
+          sablonDegiskeni === "mutemetUnvan" ||
+          sablonDegiskeni === "gerceklestirmeGorevlisiAdi" ||
+          sablonDegiskeni === "gerceklestirmeGorevlisiUnvan")
+      ) {
+        continue;
+      }
       await resolveSingleColumn(
         rule,
         sablonDegiskeni,
         activeDosyaId,
         queryExecutor,
         resolvedPayload,
+        prefetched,
       );
     }
   }
 
-  // Automatic solLogo and sagLogo fallback: Unified single roundtrip query
+  // Automatic solLogo and sagLogo fallback: Önce prefetched TANIM_Kurum satırından oku, yoksa tek sorgu at
   if (!resolvedPayload["solLogo"] || !resolvedPayload["sagLogo"]) {
     try {
-      const res = await queryExecutor(
-        "SELECT logo_sol, logo_sag FROM TANIM_Kurum LIMIT 1",
-        [],
-      );
-      const row = res?.[0];
+      const row =
+        prefetched.kurumRow ??
+        (
+          await queryExecutor(
+            "SELECT logo_sol, logo_sag FROM TANIM_Kurum LIMIT 1",
+            [],
+          )
+        )?.[0];
       if (row) {
         if (!resolvedPayload["solLogo"] && row.logo_sol) {
           const clean = String(row.logo_sol).replace(/['"]+/g, "").trim();
@@ -161,10 +272,7 @@ export async function resolveTemplateData(
         }
       }
     } catch (err) {
-      console.warn(
-        "[resolveTemplateData] Kurum logoları çekilemedi:",
-        err instanceof Error ? err.message : String(err),
-      );
+      templateLogger.warnFallback("resolveTemplateData", "Kurum logoları çekilemedi", err);
     }
 
     // Fallback: settings table for both left & right logos in a single query
@@ -193,9 +301,10 @@ export async function resolveTemplateData(
           if (clean) resolvedPayload["sagLogo"] = logoVal;
         }
       } catch (err) {
-        console.warn(
-          "[resolveTemplateData] Ayarlar tablosundan logolar çekilemedi:",
-          err instanceof Error ? err.message : String(err),
+        templateLogger.warnFallback(
+          "resolveTemplateData",
+          "Ayarlar tablosundan logolar çekilemedi",
+          err,
         );
       }
     }
@@ -204,21 +313,21 @@ export async function resolveTemplateData(
   // Format all date variables into Turkish GG.AA.YYYY format & fallback to file date
   let defaultFileDate = "";
   try {
-    const dRes = await queryExecutor(
-      "SELECT dosya_acilis_tarihi, temin_tarihi, created_at FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
-      [activeDosyaId],
-    );
-    if (dRes && dRes.length > 0) {
+    const dRow =
+      prefetched.dosyaRow ??
+      (
+        await queryExecutor(
+          "SELECT dosya_acilis_tarihi, temin_tarihi, created_at FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
+          [activeDosyaId],
+        )
+      )?.[0];
+    if (dRow) {
       defaultFileDate = formatDateTR(
-        dRes[0].dosya_acilis_tarihi || dRes[0].temin_tarihi ||
-          dRes[0].created_at,
+        dRow.dosya_acilis_tarihi || dRow.temin_tarihi || dRow.created_at,
       );
     }
   } catch (err) {
-    console.warn(
-      "[resolveTemplateData] Dosya tarihi çekilemedi:",
-      err instanceof Error ? err.message : String(err),
-    );
+    templateLogger.warnFallback("resolveTemplateData", "Dosya tarihi çekilemedi", err);
   }
 
   for (const key of Object.keys(resolvedPayload)) {

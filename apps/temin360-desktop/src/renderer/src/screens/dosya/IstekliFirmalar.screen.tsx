@@ -20,7 +20,8 @@ export function IstekliFirmalar(): React.JSX.Element {
     handleCloseQueryModal,
     handleDeleteBelge,
     handleUploadBelge,
-    handleUpdateYasaklilikDurumu
+    handleUpdateYasaklilikDurumu,
+    handleUpdateOfferDetails
   } = useIstekliFirmalarLogic()
 
   return (
@@ -44,6 +45,7 @@ export function IstekliFirmalar(): React.JSX.Element {
           associatedFirms={associatedFirms}
           onSelectFirmaForQuery={setActiveFirmaForQuery}
           onRemoveFirm={handleRemoveFirm}
+          onUpdateOfferDetails={handleUpdateOfferDetails}
         />
       </div>
 

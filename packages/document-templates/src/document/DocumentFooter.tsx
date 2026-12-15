@@ -6,7 +6,7 @@ interface DocumentFooterProps {
 }
 
 export const DocumentFooter: React.FC<DocumentFooterProps> = ({ data }) => {
-  if (!data || data.kurumIci) {
+  if (!data || data.kurumIci !== false) {
     return null;
   }
 

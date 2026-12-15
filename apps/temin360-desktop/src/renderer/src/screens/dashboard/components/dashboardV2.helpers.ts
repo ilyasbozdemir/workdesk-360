@@ -19,15 +19,6 @@ export const getInstitutionTypeLabel = (type: string): string => {
   }
 }
 
-// Para Biçimlendirme
-export const formatCurrency = (value: number): string => {
-  return new Intl.NumberFormat('tr-TR', {
-    style: 'currency',
-    currency: 'TRY',
-    maximumFractionDigits: 0
-  }).format(value || 0)
-}
-
 // Aşama Renk ve İsim Tanımlayıcı
 export const getAsamaDetails = (
   asamaSira: number,

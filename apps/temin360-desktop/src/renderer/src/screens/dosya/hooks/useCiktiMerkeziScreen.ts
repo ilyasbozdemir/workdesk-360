@@ -469,7 +469,14 @@ export function useCiktiMerkeziScreen() {
 
   const handleAction = async (
     action: 'pdf' | 'udf' | 'docx' | 'print' | 'zip' | 'excel',
-    specificIds?: number[]
+    specificIds?: number[],
+    printSettings?: {
+      pageSize?: 'A4' | 'A3' | 'Letter'
+      orientation?: 'portrait' | 'landscape'
+      copies?: number
+      printBackground?: boolean
+      deviceName?: string
+    }
   ) => {
     if (action === 'excel') {
       setProcessing(true)
@@ -605,7 +612,20 @@ export function useCiktiMerkeziScreen() {
         const docKey = (sablon.dosya_adi || '').replace(/\.html$/, '')
 
         if (action === 'pdf') {
-          await window.electron.ipcRenderer.invoke('export-pdf', html, null, fileBase)
+          await window.electron.ipcRenderer.invoke(
+            'export-pdf',
+            {
+              html,
+              defaultFilename: fileBase,
+              options: {
+                pageSize: printSettings?.pageSize || 'A4',
+                orientation: printSettings?.orientation || 'portrait',
+                printBackground: printSettings?.printBackground ?? true
+              }
+            },
+            null,
+            fileBase
+          )
           await logDocument(sablon.ad, `${fileBase}.pdf`)
         } else if (action === 'udf') {
           await window.electron.ipcRenderer.invoke('export-udf', html, fileBase)
@@ -615,7 +635,12 @@ export function useCiktiMerkeziScreen() {
           await logDocument(sablon.ad, `${fileBase}.docx`)
         } else if (action === 'print') {
           await window.electron.ipcRenderer.invoke('print-html', html, {
-            silent: true
+            silent: true,
+            deviceName: printSettings?.deviceName,
+            pageSize: printSettings?.pageSize || 'A4',
+            orientation: printSettings?.orientation || 'portrait',
+            copies: printSettings?.copies || 1,
+            printBackground: printSettings?.printBackground ?? true
           })
           await logDocument(sablon.ad, 'Yazdırıldı')
         }

@@ -4,7 +4,8 @@ import {
   runMigrations,
   getAppSchemaMax,
   initSessionContext,
-  registerDefaultAuditTriggers
+  registerDefaultAuditTriggers,
+  ensureFirmaSchemaObjects
 } from '@dt/database'
 import { seedUnitConversions } from './conversionsSeed'
 import { seedDefaultCommissions } from './commissionsSeed'
@@ -138,6 +139,7 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
         kayit_sayisi INTEGER DEFAULT 0,
         durum TEXT NOT NULL DEFAULT 'bekliyor',
         ozet_bilgi TEXT,
+        detay_json TEXT,
         eklenen_detay TEXT,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -204,6 +206,8 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     'Temel Tablolar ve İhtiyaç Raporu Kurulumu'
   )
 
+  safeAddColumn(db, 'SYS_KurulumTakip', 'detay_json', 'TEXT DEFAULT NULL')
+  safeAddColumn(db, 'SYS_KurulumTakip', 'eklenen_detay', 'TEXT DEFAULT NULL')
   safeAddColumn(db, 'DATA_IhtiyacRaporu', 'talep_eden_unvan', 'TEXT')
   safeAddColumn(db, 'DATA_IhtiyacRaporu', 'evrak_sayisi', 'TEXT')
   safeAddColumn(db, 'DATA_IhtiyacRaporu', 'belge_snapshot_json', 'TEXT')
@@ -354,8 +358,7 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     { name: 'kara_liste', def: 'INTEGER DEFAULT 0' },
     { name: 'kara_liste_neden', def: 'TEXT' },
     { name: 'son_iletisim_tarihi', def: 'TEXT' },
-    { name: 'sorumlu_personel_id', def: 'INTEGER' },
-    { name: 'iletisim_notlari', def: 'TEXT' }
+    { name: 'sorumlu_personel_id', def: 'INTEGER' }
   ]
   for (const c of firmaCrmColumns) {
     safeAddColumn(db, 'TANIM_Firma', c.name, c.def)
@@ -403,7 +406,16 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     { name: 'lock_reason', def: 'TEXT' },
     { name: 'kayit_kaynagi', def: "TEXT DEFAULT 'yeni'" },
     { name: 'aktarim_grubu_id', def: 'TEXT' },
-    { name: 'kaynak_kayit_id', def: 'TEXT' }
+    { name: 'kaynak_kayit_id', def: 'TEXT' },
+    { name: 'piyasa_fiyat_onay_durumu', def: "TEXT DEFAULT 'taslak'" },
+    { name: 'piyasa_fiyat_onay_tarihi', def: 'DATETIME' },
+    { name: 'piyasa_fiyat_onay_kullanici', def: 'TEXT' },
+    { name: 'maliyet_cetveli_tarihi', def: 'DATE' },
+    { name: 'arsiv_lokasyon', def: 'TEXT' },
+    { name: 'klasor_no', def: 'TEXT' },
+    { name: 'raf_no', def: 'TEXT' },
+    { name: 'klasor_checklist', def: 'TEXT' },
+    { name: 'dosya_kapali_mi', def: 'INTEGER DEFAULT 0' }
   ]
   for (const c of teminDosyasiColumns) {
     safeAddColumn(db, 'DATA_TeminDosyasi', c.name, c.def)
@@ -777,74 +789,39 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
       console.warn('[ensureSchemaIntegrity] DATA_TeminBelgeSnapshot migrasyon hatasi:', migErr)
     }
   }
-// 11. DATA_TeminFirma Kazanan Kolonları
-  safeAddColumn(db, 'DATA_TeminFirma', 'kazanan_mi', 'INTEGER DEFAULT 0')
-  safeAddColumn(db, 'DATA_TeminFirma', 'kazandi_mi', 'INTEGER DEFAULT 0')
+  // 11. Firma & DATA_TeminFirma v53 görünüm, trigger ve kısmi indeks doğrulaması
+  try {
+    ensureFirmaSchemaObjects(db)
+  } catch (firmaObjErr) {
+    console.warn('[schemaIntegrity] Firma/DATA_TeminFirma v53 obje doğrulama uyarısı:', firmaObjErr)
+  }
 
-  if (isPhysicalTable(db, 'DATA_TeminFirma')) {
-    // Faz 1.2: Eski verileri sessizce ezmeden çelişkili veya tek taraflı kayıtları tespit et ve raporla
+  if (isPhysicalTable(db, 'DATA_TeminFirma') && isPhysicalTable(db, 'TANIM_Firma')) {
     try {
-      const discrepancies = db
-        .prepare(
-          'SELECT temin_dosya_id, id, firma_id, kazandi_mi, kazanan_mi FROM DATA_TeminFirma WHERE COALESCE(kazandi_mi, 0) != COALESCE(kazanan_mi, 0)'
+      db.prepare(`
+        UPDATE DATA_TeminFirma
+        SET firma_id = (
+          SELECT id FROM TANIM_Firma
+          WHERE LOWER(TRIM(TANIM_Firma.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
+          LIMIT 1
         )
-        .all() as { temin_dosya_id: number; id: number; firma_id: number | null; kazandi_mi: number; kazanan_mi: number }[]
-
-      if (discrepancies.length > 0) {
-        console.warn(
-          `[schemaIntegrity] DATA_TeminFirma tablosunda ${discrepancies.length} adet kazanan bayrak uyumsuzluğu tespit edildi (sessizce ezilmedi):`,
-          discrepancies
-        )
-      }
-    } catch (checkErr) {
-      console.warn('[schemaIntegrity] DATA_TeminFirma kazanan bayrakları kontrolü hatası:', checkErr)
-    }
-
-    // 11b. DATA_TeminFirma firma_id Otomatik Eşleştirme & Onarım
-    // unvan veya vergi_no üzerinden TANIM_Firma ile eşleştiği halde firma_id = 0 veya NULL kalmış kayıtları bağla
-    if (isPhysicalTable(db, 'TANIM_Firma')) {
-      try {
-        db.prepare(`
-          UPDATE DATA_TeminFirma
-          SET firma_id = (
-            SELECT id FROM TANIM_Firma
+        WHERE (firma_id IS NULL OR firma_id = 0)
+          AND unvan IS NOT NULL
+          AND TRIM(unvan) != ''
+          AND EXISTS (
+            SELECT 1 FROM TANIM_Firma
             WHERE LOWER(TRIM(TANIM_Firma.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-            LIMIT 1
           )
-          WHERE (firma_id IS NULL OR firma_id = 0)
-            AND unvan IS NOT NULL
-            AND TRIM(unvan) != ''
-            AND EXISTS (
-              SELECT 1 FROM TANIM_Firma
-              WHERE LOWER(TRIM(TANIM_Firma.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-            )
-        `).run()
-
-        db.prepare(`
-          UPDATE DATA_TeminFirma
-          SET firma_id = (
-            SELECT id FROM TANIM_Firma
-            WHERE vergi_no IS NOT NULL AND vergi_no != '' AND vergi_no = DATA_TeminFirma.vergi_no
-            LIMIT 1
-          )
-          WHERE (firma_id IS NULL OR firma_id = 0)
-            AND vergi_no IS NOT NULL
-            AND TRIM(vergi_no) != ''
-            AND EXISTS (
-              SELECT 1 FROM TANIM_Firma
-              WHERE vergi_no IS NOT NULL AND vergi_no != '' AND vergi_no = DATA_TeminFirma.vergi_no
-            )
-        `).run()
-      } catch (firmRepairErr) {
-        console.warn('[schemaIntegrity] DATA_TeminFirma firma_id eşleştirme uyarısı:', firmRepairErr)
-      }
+      `).run()
+    } catch (firmRepairErr) {
+      console.warn('[schemaIntegrity] DATA_TeminFirma firma_id eşleştirme uyarısı:', firmRepairErr)
     }
   }
 
   // 12. Çocuk Tablolar dosya_id Senkronizasyonu ve Tetikleyicileri
+  // Not: DATA_TeminFirma v53 ile alias dosya_id kolonunu kaldırdı (VIEW_TeminFirma_Uyumluluk üzerinden verilir).
   const dosyaChildTables = [
     'DATA_TeminKalem',
-    'DATA_TeminFirma',
     'DATA_TeminKomisyon',
     'DATA_TeminBelge',
     'DATA_TeminKalemTeklif',
@@ -890,6 +867,51 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     `,
       `trg_${tbl}_sync_dosya_id_upd trigger`
     )
+  }
+
+  // 12b. DATA_TeminKalemTeklif tekilleştirme ve tekil indeks
+  // Aynı (temin_dosya_id, temin_kalem_id, temin_firma_id) için mükerrer satırlar
+  // birikmiş olabilir. Önce en güncel (MAX(id)) kayıt korunarak mükerrerler temizlenir,
+  // ardından atomik UPSERT'in dayandığı benzersiz indeks oluşturulur.
+  if (isPhysicalTable(db, 'DATA_TeminKalemTeklif')) {
+    try {
+      db.exec(`
+        UPDATE DATA_TeminKalemTeklif
+        SET temin_dosya_id = dosya_id
+        WHERE (temin_dosya_id IS NULL OR temin_dosya_id = 0)
+          AND dosya_id IS NOT NULL AND dosya_id != 0;
+      `)
+      const duplicateRow = db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM (
+             SELECT 1 FROM DATA_TeminKalemTeklif
+             GROUP BY temin_dosya_id, temin_kalem_id, temin_firma_id
+             HAVING COUNT(*) > 1
+           )`
+        )
+        .get() as { cnt?: number } | undefined
+      const duplicateCount = Number(duplicateRow?.cnt || 0)
+      if (duplicateCount > 0) {
+        db.exec(`
+          DELETE FROM DATA_TeminKalemTeklif
+          WHERE id NOT IN (
+            SELECT MAX(id) FROM DATA_TeminKalemTeklif
+            GROUP BY temin_dosya_id, temin_kalem_id, temin_firma_id
+          );
+        `)
+        console.warn(
+          `[schemaIntegrity] DATA_TeminKalemTeklif: ${duplicateCount} mükerrer teklif grubu en güncel kayıt korunarak temizlendi.`
+        )
+      }
+      db.exec(
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_teminteklif_dosya_kalem_firma_unique
+         ON DATA_TeminKalemTeklif(temin_dosya_id, temin_kalem_id, temin_firma_id);`
+      )
+    } catch (dedupeErr: unknown) {
+      // Eski/bozuk şemada bu adım atlanabilir; asıl yazma akışı UPSERT yedeğiyle çalışmaya devam eder.
+      const msg = dedupeErr instanceof Error ? dedupeErr.message : String(dedupeErr)
+      console.warn('[schemaIntegrity] DATA_TeminKalemTeklif tekil indeks uyarısı:', msg)
+    }
   }
 
   // 13. Kalem, OlcuBirimi, Personel, Ihtiyac, Belge Kolonları

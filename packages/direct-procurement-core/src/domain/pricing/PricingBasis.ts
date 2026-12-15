@@ -1,4 +1,4 @@
-import { Money } from '@temin360/domain'
+import { Money } from '../money'
 
 /**
  * Yaklaşık maliyet birim fiyat belirleme esası arayüzü (Strategy Pattern).

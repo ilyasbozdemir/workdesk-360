@@ -69,6 +69,22 @@ export const KAMU_USER_ROLES: Record<KamuUserRole, UserRoleDefinition> = {
 }
 
 /**
+ * Elle çoklu rol seçimi: seçili rolü çıkarır, seçili değilse ekler.
+ * En az bir rol her zaman korunur; sonuç KAMU_USER_ROLES tanım sırasına göre döner.
+ */
+export function toggleRoleSelection(
+  current: KamuUserRole[],
+  role: KamuUserRole
+): KamuUserRole[] {
+  if (current.includes(role)) {
+    if (current.length <= 1) return current
+    return current.filter((r) => r !== role)
+  }
+  const next = new Set<KamuUserRole>([...current, role])
+  return (Object.keys(KAMU_USER_ROLES) as KamuUserRole[]).filter((key) => next.has(key))
+}
+
+/**
  * NOT: Bu store içerisindeki `userRoles`, 5018 sayılı kanun görevler ayrılığı ilkesi
  * çerçevesinde arayüz menü ve görünüm testi için tasarlanmış bir CLIENT-SIDE UI SİMÜLASYONUDUR.
  * Güvenlik ve veri mutasyonu yetkilendirmesi Main Process IPC katmanında (senderGuard,

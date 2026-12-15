@@ -358,9 +358,15 @@ export class PersonelDatabase {
     const existing = this.getPersonelById(record.id)
     if (!existing) throw new Error(`Personel bulunamadı: ${record.id}`)
 
+    // Kısmi güncellemede açıkça gönderilmeyen (undefined) alanlar mevcut değeri
+    // silmemelidir; yalnızca tanımlı alanlar birleştirilir.
+    const provided = Object.fromEntries(
+      Object.entries(record).filter(([, value]) => value !== undefined)
+    ) as Partial<PersonelRecord>
+
     const updated: PersonelRecord = {
       ...existing,
-      ...record,
+      ...provided,
       guncellendigiTarih: new Date().toISOString()
     }
 

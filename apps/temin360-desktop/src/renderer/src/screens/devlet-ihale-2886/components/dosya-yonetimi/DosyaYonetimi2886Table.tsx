@@ -1,7 +1,8 @@
 import React from 'react'
 import { Sparkles, Edit3, Trash2 } from 'lucide-react'
 import { Dosya2886Item } from '../../../../components/layout/temin-selector/teminSelector.types'
-import { formatMoney, getTurBadge, getUsulLabel } from './dosyaYonetimi2886.utils'
+import { getTurBadge, getUsulLabel } from './dosyaYonetimi2886.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 
 interface DosyaYonetimi2886TableProps {
   filteredDosyalar: Dosya2886Item[]

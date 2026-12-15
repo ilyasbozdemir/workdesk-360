@@ -156,9 +156,10 @@ export function useDosyaEvrakAkisi() {
       try {
         const firmRes = await window.electron.ipcRenderer.invoke(
           'db:query',
-          `SELECT unvan, vergi_no FROM DATA_TeminFirma 
-           WHERE temin_dosya_id = ? AND (kazanan_mi = 1 OR kazandi_mi = 1) 
-           ORDER BY id DESC LIMIT 1`,
+          `SELECT df.unvan, f.vergi_no FROM DATA_TeminFirma df
+           LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
+           WHERE df.temin_dosya_id = ? AND df.teklif_durumu = 'Kazandı' AND COALESCE(df.aktif_mi, 1) = 1
+           ORDER BY df.id DESC LIMIT 1`,
           [actualDosyaId]
         )
         if (firmRes?.success && firmRes.data?.[0]) {
@@ -167,7 +168,10 @@ export function useDosyaEvrakAkisi() {
         } else {
           const fallbackFirm = await window.electron.ipcRenderer.invoke(
             'db:query',
-            'SELECT unvan, vergi_no FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC LIMIT 1',
+            `SELECT df.unvan, f.vergi_no FROM DATA_TeminFirma df
+             LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
+             WHERE df.temin_dosya_id = ? AND COALESCE(df.aktif_mi, 1) = 1
+             ORDER BY df.id ASC LIMIT 1`,
             [actualDosyaId]
           )
           if (fallbackFirm?.success && fallbackFirm.data?.[0]) {
@@ -180,7 +184,7 @@ export function useDosyaEvrakAkisi() {
       }
 
       const sozlesmeliMi = Number(d.sozlesme_yapilacak_mi) === 1 || d.sozlesme_yapilacak_mi === true
-      const alimTuru = (d.alim_turu || d.tur || 'mal').toLowerCase()
+      const alimTuru = (d.tur || 'mal').toLowerCase()
 
       const summary: DosyaSummaryInfo = {
         id: actualDosyaId,

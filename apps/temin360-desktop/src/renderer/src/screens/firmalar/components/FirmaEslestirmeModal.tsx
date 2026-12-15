@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
-import { dialogs } from '../../../components/ui/AlertDialogProvider'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { Input } from '../../../components/ui/Input'
 import { Badge } from '../../../components/ui/Badge'
 import { formatCurrency } from '@renderer/utils/formatters'
@@ -230,8 +230,8 @@ export function FirmaEslestirmeModal({
         `SELECT
           df.firma_id,
           COUNT(DISTINCT df.temin_dosya_id) as dosya_sayisi,
-          SUM(COALESCE(df.teklif_toplami, 0)) as toplam_teklif,
-          SUM(CASE WHEN df.kazandi_mi = 1 OR df.kazanan_mi = 1 THEN 1 ELSE 0 END) as kazandi_sayisi
+          SUM(ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2)) as toplam_teklif,
+          SUM(CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END) as kazandi_sayisi
         FROM DATA_TeminFirma df
         GROUP BY df.firma_id`
       )
@@ -328,8 +328,8 @@ export function FirmaEslestirmeModal({
             d.tur,
             d.status,
             d.temin_tarihi,
-            df.teklif_toplami,
-            df.kazandi_mi
+            ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami,
+            CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi
           FROM DATA_TeminFirma df
           JOIN DATA_TeminDosyasi d ON df.temin_dosya_id = d.id
           WHERE df.firma_id = ? AND d.is_deleted = 0

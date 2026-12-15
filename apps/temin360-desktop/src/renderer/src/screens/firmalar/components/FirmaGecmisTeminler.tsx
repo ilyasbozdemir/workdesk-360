@@ -68,8 +68,8 @@ export const FirmaGecmisTeminler: React.FC<FirmaGecmisTeminlerProps> = ({
             d.status,
             d.yaklasik_maliyet,
             d.firma_id as firma_id_kazanan,
-            df.teklif_toplami,
-            df.kazandi_mi,
+            ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami,
+            CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
             df.teklif_durumu,
             df.davet_tarihi,
             COALESCE(winner.unvan, '') as firma_unvan_kazanan

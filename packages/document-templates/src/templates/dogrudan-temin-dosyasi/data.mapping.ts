@@ -14,7 +14,7 @@ export const dataMapping: ProcessMapping = {
   },
   dosyaTarihi: {
     tablo: 'DATA_TeminDosyasi',
-    sutun: 'tarih',
+    sutun: 'dosya_acilis_tarihi',
     aciklama: 'Dosya Tarihi',
   },
   alimTuru: {
@@ -24,7 +24,7 @@ export const dataMapping: ProcessMapping = {
   },
   teminSekli: {
     tablo: 'DATA_TeminDosyasi',
-    sutun: 'usul',
+    sutun: 'ihale_usulu',
     aciklama: 'Alım Usulü',
   },
   isAdi: {
@@ -43,28 +43,24 @@ export const dataMapping: ProcessMapping = {
     aciklama: 'Yaklaşık Maliyet',
   },
   sozlesmeBedeli: {
-    tablo: 'DATA_TeminDosyasi',
-    sutun: 'sozlesme_bedeli',
-    aciklama: 'Sözleşme / Teklif Bedeli',
+    varsayilan: '',
+    aciklama: 'Sözleşme / Teklif Bedeli (kazanan tekliften hesaplanır)',
   },
   toplamTutar: {
-    tablo: 'DATA_TeminDosyasi',
-    sutun: 'sozlesme_bedeli',
-    aciklama: 'Toplam Tutar',
+    varsayilan: '',
+    aciklama: 'Toplam Tutar (kazanan tekliften hesaplanır)',
   },
   firmaAdi: {
-    tablo: 'DATA_TeminDosyasi',
-    sutun: 'kazanan_firma_adi',
-    aciklama: 'Yüklenici Firma Adı',
+    varsayilan: '',
+    aciklama: 'Yüklenici Firma Adı (kazanan firmadan çözümlenir)',
   },
   firmaVkn: {
-    tablo: 'DATA_TeminDosyasi',
-    sutun: 'kazanan_firma_vkn',
-    aciklama: 'Yüklenici Firma VKN / TCKN',
+    varsayilan: '',
+    aciklama: 'Yüklenici Firma VKN / TCKN (kazanan firmadan çözümlenir)',
   },
   kdvOrani: {
     tablo: 'DATA_TeminDosyasi',
-    sutun: 'kdv_orani',
+    sutun: 'kdv',
     varsayilan: '20',
     aciklama: 'KDV Oranı (%)',
   },
@@ -78,6 +74,17 @@ export const dataMapping: ProcessMapping = {
     sutun: 'logo_sag',
     aciklama: 'Sağ Logo (Base64)',
   },
+  aciklama: { aciklama: 'Şablon alanı (aciklama)' },
+  dosyaKonusu: { aciklama: 'Şablon alanı (dosyaKonusu)' },
+  firmaAdres: { aciklama: 'Şablon alanı (firmaAdres)' },
+  gerekce: { aciklama: 'Şablon alanı (gerekce)' },
+  isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
+  kapakBasligi: { aciklama: 'Şablon alanı (kapakBasligi)' },
+  kapakDetaylari: { aciklama: 'Şablon alanı (kapakDetaylari)' },
+  tutarYazi: { aciklama: 'Şablon alanı (tutarYazi)' },
+  ustLogo: { aciklama: 'Şablon alanı (ustLogo)' },
+  usul: { aciklama: 'Şablon alanı (usul)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
 };
 
 export const DogrudanTeminDosyasiMapping = dataMapping;

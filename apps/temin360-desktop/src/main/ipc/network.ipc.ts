@@ -1,8 +1,10 @@
 import { ipcMain, BrowserWindow, dialog } from 'electron'
 import fs from 'fs'
 import { startServer, stopServer, getSocketServer } from '../server'
-import { connectToServer, disconnectFromServer, emitEvent } from '../client'
-import { startExpressServer, stopExpressServer } from '../network/expressServer'
+import { connectToServer, disconnectFromServer, emitEvent, getSocketClientStatus } from '../client'
+import { startExpressServer, stopExpressServer, getExpressServerStatus } from '../network/expressServer'
+import { isNetworkOnline } from '../utils/networkStatus'
+import type { NetworkSyncRuntimeStatus } from '../../shared/types/devicePresence'
 import { workspaceManager } from '../database/workspace'
 import { allFormatsFilter } from '../config/fileFormats'
 import { registerDetsisIpcHandlers } from './detsis.ipc'
@@ -43,6 +45,22 @@ export function registerNetworkIpcHandlers(): void {
   ipcMain.handle('network:stop-express', () => {
     stopExpressServer()
     return { success: true }
+  })
+
+  ipcMain.handle('network:get-status', (): NetworkSyncRuntimeStatus => {
+    const expressStatus = getExpressServerStatus()
+    const socketStatus = getSocketClientStatus()
+    const socketServerActive = Boolean(getSocketServer())
+    const isActive = expressStatus.running || socketStatus.connected || socketServerActive
+    return {
+      isActive,
+      localServerRunning: expressStatus.running || socketServerActive,
+      localIp: expressStatus.ip,
+      port: expressStatus.port,
+      socketConnected: socketStatus.connected,
+      available: isNetworkOnline() || expressStatus.running,
+      lastError: socketStatus.lastError
+    }
   })
 
   ipcMain.handle('network:pull-db', async (_, url: string) => {
