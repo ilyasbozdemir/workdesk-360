@@ -55,6 +55,11 @@ export function Footer(): React.JSX.Element {
         })
         .catch(console.error)
     }
+    const handleOpenNetworkSync = (): void => setShowNetwork(true)
+    window.addEventListener('open-network-sync-modal', handleOpenNetworkSync)
+    return () => {
+      window.removeEventListener('open-network-sync-modal', handleOpenNetworkSync)
+    }
   }, [])
 
   return (

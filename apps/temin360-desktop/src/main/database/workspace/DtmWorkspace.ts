@@ -760,6 +760,9 @@ export class DtmWorkspace {
       if (meta.data_revision === undefined) {
         meta.data_revision = 1
       }
+      if (this.meta?.last_backup_id && meta.last_backup_id !== this.meta.last_backup_id) {
+        meta.last_backup_id = this.meta.last_backup_id
+      }
       meta.app_version = app.getVersion()
       meta.platform = process.platform
       meta.integrity_hash = calculateIntegrityHash(meta)

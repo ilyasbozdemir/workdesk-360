@@ -69,6 +69,8 @@ const allowedChannels = new Set([
   'workspace:download-gdrive-file',
   'workspace:delete-gdrive-file',
   'workspace:get-device-info',
+  'workspace:get-device-presence',
+  'workspace:refresh-device-presence',
   'workspace:get-session-status',
   'get-active-session-status',
   'workspace:upload-file',
@@ -130,6 +132,7 @@ const allowedChannels = new Set([
   'open-excel',
   // Network / Sync
   'network:is-online',
+  'network:get-status',
   'network:start-server',
   'network:stop-server',
   'network:connect-client',

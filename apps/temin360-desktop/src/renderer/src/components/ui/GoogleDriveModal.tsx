@@ -4,6 +4,7 @@ import { useGoogleDrive } from './google-drive/useGoogleDrive'
 import { AuthSection } from './google-drive/AuthSection'
 import { DriveActionCards, StatusAlert } from './google-drive/DriveActionCards'
 import { DriveFileList } from './google-drive/DriveFileList'
+import { MultiDeviceAwarenessBanner } from './google-drive/MultiDeviceAwarenessBanner'
 
 interface GoogleDriveModalProps {
   isOpen: boolean
@@ -23,6 +24,19 @@ export function GoogleDriveModal({ isOpen, onClose }: GoogleDriveModalProps): Re
     >
       <div className="space-y-5">
         <AuthSection gd={gd} />
+        <MultiDeviceAwarenessBanner
+          guidance={gd.presenceGuidance}
+          pendingConflict={gd.pendingConflict}
+          loading={gd.isLoadingPresence}
+          onRefresh={() => void gd.refreshPresence(true)}
+          onOpenNetworkSync={() => {
+            onClose()
+            window.dispatchEvent(new CustomEvent('open-network-sync-modal'))
+          }}
+          onStayLocal={gd.handleStayLocalOnConflict}
+          onAdoptCloudLatest={() => void gd.handleAdoptLatestCloudFile()}
+          onForceUpload={() => void gd.handleForceUploadCurrentFile()}
+        />
         <StatusAlert msg={gd.statusMsg} />
         <DriveActionCards gd={gd} />
         <DriveFileList gd={gd} />

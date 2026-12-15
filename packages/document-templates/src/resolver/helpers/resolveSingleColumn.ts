@@ -98,7 +98,10 @@ export async function resolveSingleColumn(
         effectiveRule.sutun === "dosya_tarihi"
       ) {
         effectiveRule.sutun = "dosya_acilis_tarihi";
-      } else if (effectiveRule.sutun === "isin_gerekcesi") {
+      } else if (
+        effectiveRule.sutun === "isin_gerekcesi" ||
+        effectiveRule.sutun === "aciklama"
+      ) {
         effectiveRule.sutun = "isin_aciklamasi";
       }
     }

@@ -19,6 +19,7 @@ import {
   type RemoteBackupFile,
   type RemoteBackupSummary
 } from './gdriveConflict'
+import { registerDevicePresenceIpcHandlers } from './devicePresenceService'
 
 export {
   summarizeRemoteBackups,
@@ -469,6 +470,7 @@ export function verifyAndRestoreBackupBuffer(
 }
 
 export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void): void {
+  registerDevicePresenceIpcHandlers()
   // Tek tıkla yerel OAuth loopback akışı (Tarayıcı açıp yetkiyi otomatik alır)
   ipcMain.handle(
     'workspace:start-gdrive-oauth',

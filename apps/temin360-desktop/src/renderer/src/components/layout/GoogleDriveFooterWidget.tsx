@@ -147,7 +147,7 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
 
     const removeStatusListener = window.electron?.ipcRenderer?.on?.(
       'workspace:gdrive-status',
-      (_, payload: { status: 'uploading' | 'synced' | 'skipped' | 'error'; message?: string; error?: string }) => {
+      (_, payload: { status: 'uploading' | 'synced' | 'skipped' | 'error' | 'conflict'; message?: string; error?: string }) => {
         if (!active) return
         if (payload?.status === 'uploading') {
           setSyncActivity({ status: 'uploading', message: payload.message || "Drive'a yedekleniyor..." })
@@ -157,6 +157,12 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
           setTimeout(() => {
             if (active) setSyncActivity({ status: 'idle' })
           }, 3500)
+          void checkGoogleDriveUpdates(true)
+        } else if (payload?.status === 'conflict') {
+          setSyncActivity({
+            status: 'error',
+            message: payload.message || 'Bulutta farklı sürüm algılandı — Drive panelinden seçin'
+          })
           void checkGoogleDriveUpdates(true)
         } else if (payload?.status === 'error') {
           setSyncActivity({ status: 'error', message: payload.error || 'Yedekleme hatası' })

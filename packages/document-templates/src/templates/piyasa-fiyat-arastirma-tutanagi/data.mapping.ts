@@ -82,7 +82,7 @@ export const dataMapping: ProcessMapping = {
   },
   hesaplamaEsasiText: { aciklama: "Hesaplama esası açıklama metni" },
   idareAdi: { tablo: "TANIM_Kurum", sutun: "kurum_adi", aciklama: "İdare Adı" },
-  aciklama: { tablo: "DATA_TeminDosyasi", sutun: "aciklama", aciklama: "Açıklama" },
+  aciklama: { tablo: "DATA_TeminDosyasi", sutun: "isin_aciklamasi", aciklama: "Açıklama" },
   harcamaYetkilisiAdi: { aciklama: "Harcama Yetkilisi Adı" },
   harcamaYetkilisiUnvan: { aciklama: "Harcama Yetkilisi Unvanı" },
   fiyatArastirmaGorevlileri: { aciklama: "Piyasa Fiyat Araştırma Görevlileri" },
