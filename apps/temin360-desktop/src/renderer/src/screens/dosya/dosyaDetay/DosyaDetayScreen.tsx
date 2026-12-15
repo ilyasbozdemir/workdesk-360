@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { STAGE_ROUTES, useTakip } from "../../system/takip/components/useTakip";
 import { useTabStore } from "../../../store/tabStore";
@@ -205,7 +205,8 @@ export default function DosyaDetayScreen(
     let kazananIndex = 0;
     if (mappedFirmalar.length > 0) {
       const winnerByFlag = (firmalar || []).findIndex(
-        (f) => Number((f as unknown as { kazandi_mi?: number }).kazandi_mi) === 1,
+        (f) =>
+          Number((f as unknown as { kazandi_mi?: number }).kazandi_mi) === 1,
       );
       const winnerById = (firmalar || []).findIndex(
         (f) =>
@@ -310,14 +311,15 @@ export default function DosyaDetayScreen(
     teslimTarihi,
   ]);
 
-  const [localVm, setLocalVm] = useState<DosyaViewModel | null>(derivedVm);
+  // Optimistik yerel düzenlemeleri yalnızca aynı derivedVm referansı için tut;
+  // aktif dosya veya DB verisi değiştiğinde effect'e gerek kalmadan anında derivedVm'e dön.
+  const [vmOverride, setVmOverride] = useState<{
+    base: DosyaViewModel | null;
+    value: DosyaViewModel;
+  } | null>(null);
 
-  // Aktif dosya veya DB verisi güncellendiğinde yerel vm'i senkronize et
-  useEffect(() => {
-    setLocalVm(derivedVm);
-  }, [activeDosyaId, derivedVm]);
-
-  const vm = localVm ?? derivedVm;
+  const vm =
+    vmOverride && vmOverride.base === derivedVm ? vmOverride.value : derivedVm;
 
   if (!activeDosya || !vm) {
     return (
@@ -343,7 +345,7 @@ export default function DosyaDetayScreen(
 
   const handleVmChange = (next: DosyaViewModel): void => {
     const prev = vm;
-    setLocalVm(next);
+    setVmOverride({ base: derivedVm, value: next });
 
     // Durum ve tarih değişikliklerini useTakip state'ine aktar
     if (next.durum !== prev.durum) {
@@ -445,16 +447,14 @@ export default function DosyaDetayScreen(
         onOpenStage={handleOpenStage}
         quickTools={QUICK_TOOLS}
         onQuickTool={(tool) => navigateToRoute(tool.to)}
-        notlarSlot={
-          activeDosyaId
-            ? (
-              <DosyaNotlariWidget
-                dosyaId={activeDosyaId}
-                dosyaNo={activeDosya?.temin_no}
-              />
-            )
-            : null
-        }
+        notlarSlot={activeDosyaId
+          ? (
+            <DosyaNotlariWidget
+              dosyaId={activeDosyaId}
+              dosyaNo={activeDosya?.temin_no}
+            />
+          )
+          : null}
         renderBelgeOnizleme={(doc) => {
           const templateId = resolveDocTemplateCode(doc);
           return (

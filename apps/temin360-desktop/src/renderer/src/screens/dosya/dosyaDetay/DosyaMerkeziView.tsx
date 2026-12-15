@@ -18,6 +18,7 @@ import { WorkArea } from "./merkez/WorkArea";
 import { DocumentList } from "./merkez/DocumentList";
 import { AnalyticsPanel, ManagementPanel } from "./merkez/AnalyticsAndManagement";
 import { BelgelerSayfasi } from "./merkez/BelgelerSayfasi";
+import { DossierHeroCard } from "../../../components/dossier/DossierHeroCard";
 
 export function DosyaMerkeziView(
   {
@@ -193,82 +194,65 @@ export function DosyaMerkeziView(
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-slate-200/70 via-slate-50 to-slate-50 px-3 pb-6 text-sm text-slate-800 antialiased dark:from-slate-950 dark:via-slate-900 dark:to-slate-900 dark:text-slate-100 md:px-5">
       <div className="mx-auto w-full max-w-[1680px]">
-        {/* Üst başlık */}
-        <header className="relative mb-3 mt-3 overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 p-5 text-white shadow-xl shadow-slate-900/25 md:p-6">
-          <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-blue-500/25 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-indigo-500/20 blur-3xl" />
-          <div className="relative flex flex-wrap items-start justify-between gap-5">
-            <div className="min-w-0 max-w-2xl">
-              <nav
-                aria-label="Konum"
-                className="flex flex-wrap items-center gap-1 text-xs text-slate-300"
+        {/* Üst başlık — Ortak tema-duyarlı DossierHeroCard */}
+        <DossierHeroCard
+          accentTone="blue"
+          className="mb-3 mt-3"
+          breadcrumb={
+            <nav aria-label="Konum" className="flex flex-wrap items-center gap-1">
+              <span>Satın Alma Masası</span>
+              <Icon name="chevron" className="size-3" />
+              <span>Doğrudan Temin (4734)</span>
+              <Icon name="chevron" className="size-3" />
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                Dosya {vm.dosyaNo}
+              </span>
+            </nav>
+          }
+          title={vm.baslik}
+          meta={
+            <>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset ${
+                  vm.durum === "devam"
+                    ? "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30"
+                    : "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30"
+                }`}
               >
-                Satın Alma Masası <Icon name="chevron" className="size-3" />{" "}
-                Doğrudan Temin (4734) <Icon name="chevron" className="size-3" />
-                <span className="font-semibold text-white">
-                  Dosya {vm.dosyaNo}
-                </span>
-              </nav>
-              <h1 className="mt-2 text-xl font-bold leading-snug tracking-tight md:text-2xl">
-                {vm.baslik}
-              </h1>
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ring-1 ring-inset ${
-                    vm.durum === "devam"
-                      ? "bg-amber-400/15 text-amber-200 ring-amber-300/30"
-                      : "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30"
+                <i
+                  className={`size-1.5 rounded-full ${
+                    vm.durum === "devam" ? "bg-amber-500" : "bg-emerald-500"
                   }`}
+                />
+                {vm.durum === "devam" ? "Devam ediyor" : "Tamamlandı"}
+              </span>
+              <span>
+                {vm.tur} işi · {vm.birim} · {vm.kalemler.length} kalem
+              </span>
+            </>
+          }
+          costLabel="Yaklaşık Maliyet"
+          costFormatted={fmt(vm.yaklasikMaliyet)}
+          progressPercent={pct}
+          progressLabel={`%${pct} imzalı`}
+          actions={
+            <div className="flex flex-wrap gap-1.5 [&>button]:flex-1 md:[&>button]:flex-none">
+              {(vm.aksiyonlar ?? DEFAULT_AKSIYONLAR).map((a) => (
+                <Btn
+                  key={a.id}
+                  v={a.v}
+                  icon={a.icon}
+                  onClick={() => {
+                    if (onAksiyon) onAksiyon(a.id);
+                    else toast(`${a.label} tetiklendi`);
+                  }}
                 >
-                  <i
-                    className={`size-1.5 rounded-full ${
-                      vm.durum === "devam" ? "bg-amber-300" : "bg-emerald-300"
-                    }`}
-                  />
-                  {vm.durum === "devam" ? "Devam ediyor" : "Tamamlandı"}
-                </span>
-                <span>
-                  {vm.tur} işi · {vm.birim} · {vm.kalemler.length} kalem
-                </span>
-              </div>
+                  {a.label}
+                </Btn>
+              ))}
             </div>
-
-            <div className="flex w-full flex-col gap-3 md:w-auto md:items-end">
-              <div className="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/15 backdrop-blur md:min-w-[280px] md:text-right">
-                <div className="text-[11px] text-slate-300">
-                  Yaklaşık maliyet
-                </div>
-                <div className="text-2xl font-bold tabular-nums">
-                  {fmt(vm.yaklasikMaliyet)}
-                </div>
-                <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-300">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
-                    <i
-                      className="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-300 transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="tabular-nums">%{pct} imzalı</span>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5 [&>button]:flex-1 md:[&>button]:flex-none">
-                {(vm.aksiyonlar ?? DEFAULT_AKSIYONLAR).map((a) => (
-                  <Btn
-                    key={a.id}
-                    v={a.v}
-                    icon={a.icon}
-                    onClick={() => {
-                      if (onAksiyon) onAksiyon(a.id);
-                      else toast(`${a.label} tetiklendi`);
-                    }}
-                  >
-                    {a.label}
-                  </Btn>
-                ))}
-              </div>
-            </div>
-          </div>
-        </header>
+          }
+        />
 
         {/* Sayfa sekmeleri */}
         <div

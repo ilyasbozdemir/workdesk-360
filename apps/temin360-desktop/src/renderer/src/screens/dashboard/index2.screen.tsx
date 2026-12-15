@@ -17,8 +17,7 @@ import { useDashboardV2Logic } from './components/useDashboardV2Logic'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { formatTRY } from '@renderer/utils/formatters'
 
-const formatCurrency = (value: number): string =>
-  formatTRY(value || 0, { maximumFractionDigits: 0 })
+const formatCurrency = (value: number): string => formatTRY(value || 0)
 
 export default function DashboardScreenV2(): React.JSX.Element {
   const {

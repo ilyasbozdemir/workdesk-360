@@ -904,7 +904,10 @@ export function initializeDatabase(
     try {
       ensureFirmaSchemaObjects(db);
     } catch (firmaObjErr) {
-      console.warn("[FirmaSchema] Görünüm/trigger kurulum uyarısı:", firmaObjErr);
+      console.warn(
+        "[FirmaSchema] Görünüm/trigger kurulum uyarısı:",
+        firmaObjErr,
+      );
     }
   }
 
@@ -1160,15 +1163,15 @@ export { TANIM_FirmaBankaHesabi } from "./tables/TANIM_FirmaBankaHesabi";
 export { TANIM_FirmaIletisimNotu } from "./tables/TANIM_FirmaIletisimNotu";
 export {
   ensureFirmaSchemaObjects,
-  runV53FirmaExpansionMigration,
   isValidTurkishIban,
   normalizeIban,
+  runV53FirmaExpansionMigration,
 } from "./migrations/v53FirmaExpansion";
 export { faturalar } from "./tables/faturalar";
 export {
   createKyselyClient,
-  withKyselyTransaction,
   type CreateKyselyOptions,
+  withKyselyTransaction,
 } from "./kysely/client";
 export type * from "./kysely/schema";
 export {

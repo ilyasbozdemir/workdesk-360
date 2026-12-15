@@ -16,8 +16,7 @@ export default function HarcamaMerkeziScreen(): React.JSX.Element {
   const [simulatedWorkType, setSimulatedWorkType] = useState<'mal' | 'hizmet' | 'yapim'>('mal')
 
   // Format Currency Helper
-  const formatCurrency = (val: number): string =>
-    formatTRY(val, { maximumFractionDigits: 0 })
+  const formatCurrency = (val: number): string => formatTRY(val || 0)
 
   const activeLimit = limitType === 'buyuksehir' ? 1021827 : 340391
 
