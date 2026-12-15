@@ -1,3 +1,5 @@
+import { evaluateDossierPricing } from "./DossierPricingEvaluator";
+
 export interface MarketComparisonFirm {
   id: number;
   firma_id?: number | null;
@@ -23,6 +25,10 @@ export function findActiveWinnerFirm<TFirm extends MarketComparisonFirm>(
   );
 }
 
+/**
+ * Merkezi `evaluateDossierPricing` motorunu kullanarak en düşük geçerli toplam teklife sahip
+ * firmayı döner (Decimal hassasiyeti, eşitlikte ilk firma önceliği).
+ */
 export function findLowestBidFirm<
   TFirm extends MarketComparisonFirm,
   TItem extends MarketComparisonItem,
@@ -32,28 +38,13 @@ export function findLowestBidFirm<
   bids?: Record<string, number> | null,
 ): TFirm | null {
   if (!invitedFirms || invitedFirms.length === 0) return null;
-  let minTotal = Infinity;
-  let minFirm: TFirm | null = null;
-
-  for (const f of invitedFirms) {
-    let calculatedTotal = 0;
-    if (items && bids) {
-      for (const item of items) {
-        const p =
-          bids[`${item.id}_${f.id}`] ??
-          (f.firma_id ? bids[`${item.id}_${f.firma_id}`] : undefined) ??
-          0;
-        if (p > 0) {
-          calculatedTotal += p * (Number(item.miktar) > 0 ? Number(item.miktar) : 1);
-        }
-      }
-    }
-    const effectiveTotal = calculatedTotal > 0 ? calculatedTotal : Number(f.teklif_toplami) || 0;
-    if (effectiveTotal > 0 && effectiveTotal < minTotal) {
-      minTotal = effectiveTotal;
-      minFirm = f;
-    }
-  }
-
-  return minFirm;
+  const evaluation = evaluateDossierPricing({
+    items: items ?? [],
+    firms: invitedFirms,
+    bids: bids ?? {},
+  });
+  if (!evaluation.lowestFirm) return null;
+  return (
+    invitedFirms.find((f) => f.id === evaluation.lowestFirm!.firmaId) ?? null
+  );
 }

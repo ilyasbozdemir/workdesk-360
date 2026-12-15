@@ -19,7 +19,12 @@ import type {
     DossierDocumentContext,
 } from "../contracts/IDocumentContext";
 import { ProcurementFileMapper } from "../../presentation/mappers/ProcurementFileMapper";
-import { kurusToTl, tlToKurus } from "../../domain/supplier/firmValidation";
+import {
+    evaluateDossierPricing,
+    kurusToTlExact,
+    type PricingMatrixFirmLike,
+    type PricingMatrixItemLike,
+} from "../../domain/pricing/DossierPricingEvaluator";
 
 export type DocumentHeaderResolverPort = (
     dossierId: number,
@@ -268,7 +273,7 @@ export class DocumentContextService {
             const firmByTeminFirmaId = new Map<number, DossierContextFirm>();
             const firms: DossierContextFirm[] = dossierFirms.map((df) => {
                 const teklifToplamiKurus = Number(df.teklif_toplami_kurus ?? 0);
-                const teklifToplami = kurusToTl(teklifToplamiKurus) ?? 0;
+                const teklifToplami = kurusToTlExact(teklifToplamiKurus);
                 const mapped: DossierContextFirm = {
                     id: df.id,
                     teminFirmaId: df.id,
@@ -289,6 +294,7 @@ export class DocumentContextService {
             });
 
             const bidsByItemId = new Map<number, DossierContextBid[]>();
+            const latestBidMatrix: Record<string, number> = {};
             const bids: DossierContextBid[] = bidRows.map((b) => {
                 const firm = firmByTeminFirmaId.get(Number(b.temin_firma_id));
                 const bid: DossierContextBid = {
@@ -301,14 +307,55 @@ export class DocumentContextService {
                 const list = bidsByItemId.get(bid.teminKalemId) ?? [];
                 list.push(bid);
                 bidsByItemId.set(bid.teminKalemId, list);
+                if (Number.isFinite(bid.birimFiyat) && bid.birimFiyat > 0) {
+                    latestBidMatrix[`${bid.teminKalemId}_${bid.teminFirmaId}`] = bid.birimFiyat;
+                }
                 return bid;
             });
 
-            // 4. Kalemler + kalem bazlı fiyat istatistikleri (en düşük, ortalama, en uygun firma)
-            let computedApproxCostKurus = 0;
+            // 4. Merkezi Kanonik Domain Fiyatlandırma Motoru (P2.3)
+            const pricingItemsInput: PricingMatrixItemLike[] = itemBundle.items.map((row) => ({
+                id: Number(row.id),
+                miktar: row.miktar ?? 1,
+            }));
+            const pricingFirmsInput: PricingMatrixFirmLike[] = firms.map((f) => ({
+                id: f.teminFirmaId,
+                temin_firma_id: f.teminFirmaId,
+                firma_id: f.firmaId,
+                unvan: f.unvan,
+                vergi_no: f.vergiNo,
+                teklif_toplami: f.teklifToplami,
+                teklif_toplami_kurus: f.teklifToplamiKurus,
+                teklif_durumu: f.teklifDurumu,
+                kazandi_mi: f.kazandiMi,
+            }));
+
+            const storedApproxCost = Number(rawDossier.yaklasik_maliyet ?? fileDto.estimatedCost ?? 0);
+            const pricingEval = evaluateDossierPricing({
+                items: pricingItemsInput,
+                firms: pricingFirmsInput,
+                bids: latestBidMatrix,
+                hesaplamaEsasi: rawDossier.hesaplama_esasi ?? rawDossier.yaklasik_maliyet_hesaplamasi,
+                storedApproximateCost: storedApproxCost,
+                preferStoredApproximateCost: true,
+            });
+
+            const evalItemById = new Map(pricingEval.items.map((it) => [it.kalemId, it]));
+            const evalFirmById = new Map(pricingEval.firms.map((f) => [f.firmaId, f]));
+
+            // Firma toplamlarını merkezi değerlendirme sonucuyla senkronize et
+            for (const f of firms) {
+                const ev = evalFirmById.get(f.teminFirmaId);
+                if (ev && f.teklifToplamiKurus <= 0 && ev.effectiveTotalKurus > 0) {
+                    f.teklifToplamiKurus = ev.effectiveTotalKurus;
+                    f.teklifToplami = ev.effectiveTotal;
+                }
+            }
+
             const items: DossierContextItem[] = itemBundle.items.map((row, idx) => {
                 const itemId = Number(row.id);
-                const miktar = Number(row.miktar ?? 1);
+                const ev = evalItemById.get(itemId);
+                const miktar = ev ? ev.miktar : Number(row.miktar ?? 1);
                 const itemBids = (bidsByItemId.get(itemId) ?? []).filter((b) => b.birimFiyat > 0);
                 const firmaTeklifleri = itemBids.map((b) => ({
                     firmaId: b.teminFirmaId,
@@ -316,25 +363,6 @@ export class DocumentContextService {
                     firmaAdi: b.firmaAdi,
                     birimFiyat: b.birimFiyat,
                 }));
-
-                let enDusukFiyat: number | null = null;
-                let ortalamaFiyat: number | null = null;
-                let enUygunFirmaAdi = "";
-
-                if (itemBids.length > 0) {
-                    let minBid = itemBids[0];
-                    let sum = 0;
-                    for (const b of itemBids) {
-                        sum += b.birimFiyat;
-                        if (b.birimFiyat < minBid.birimFiyat) {
-                            minBid = b;
-                        }
-                    }
-                    enDusukFiyat = minBid.birimFiyat;
-                    ortalamaFiyat = Math.round((sum / itemBids.length) * 100) / 100;
-                    enUygunFirmaAdi = minBid.firmaAdi;
-                    computedApproxCostKurus += tlToKurus(ortalamaFiyat * miktar) ?? 0;
-                }
 
                 return {
                     id: itemId,
@@ -348,59 +376,26 @@ export class DocumentContextService {
                     tasinirKodu: safeStr(row.tasinir_kodu),
                     okasKodu: safeStr(row.okas_kodu),
                     firmaTeklifleri,
-                    enDusukFiyat,
-                    ortalamaFiyat,
-                    enUygunFirmaAdi,
+                    enDusukFiyat: ev ? ev.lowestUnitPrice : null,
+                    ortalamaFiyat: ev ? ev.averageUnitPrice : null,
+                    enUygunFirmaAdi: ev ? ev.lowestFirmaAdi : "",
                 };
             });
 
-            // 5. Firma toplam teklifleri & kazanan / en uygun firma özeti
-            const firmTotalsKurus = new Map<number, number>();
-            for (const item of items) {
-                for (const t of item.firmaTeklifleri) {
-                    const lineKurus = tlToKurus(t.birimFiyat * item.miktar) ?? 0;
-                    firmTotalsKurus.set(
-                        t.temin_firma_id,
-                        (firmTotalsKurus.get(t.temin_firma_id) ?? 0) + lineKurus,
-                    );
-                }
-            }
-            for (const f of firms) {
-                if (f.teklifToplamiKurus <= 0) {
-                    const derived = firmTotalsKurus.get(f.teminFirmaId) ?? 0;
-                    if (derived > 0) {
-                        f.teklifToplamiKurus = derived;
-                        f.teklifToplami = kurusToTl(derived) ?? 0;
-                    }
-                }
-            }
-
-            const quotingFirms = firms.filter((f) => f.teklifToplamiKurus > 0);
-            const explicitWinner = firms.find((f) => f.kazandiMi) ?? null;
-            const lowestFirm =
-                quotingFirms.length > 0
-                    ? quotingFirms.reduce((best, cur) =>
-                          cur.teklifToplamiKurus < best.teklifToplamiKurus ? cur : best,
-                      )
+            const winner =
+                pricingEval.winner.firmaId !== null
+                    ? (firmByTeminFirmaId.get(pricingEval.winner.firmaId) ?? null)
                     : null;
-            const winner = explicitWinner ?? lowestFirm;
-
-            const storedApproxCost = Number(rawDossier.yaklasik_maliyet ?? fileDto.estimatedCost ?? 0);
-            const yaklasikMaliyet =
-                storedApproxCost > 0
-                    ? storedApproxCost
-                    : (kurusToTl(computedApproxCostKurus) ?? 0);
-            const yaklasikMaliyetKurus = tlToKurus(yaklasikMaliyet) ?? 0;
 
             const pricing = {
-                yaklasikMaliyet,
-                yaklasikMaliyetKurus,
-                enUygunTeklifToplami: lowestFirm ? lowestFirm.teklifToplami : null,
-                enUygunTeklifKurus: lowestFirm ? lowestFirm.teklifToplamiKurus : null,
-                kazananFirmaId: winner ? winner.teminFirmaId : null,
-                kazananFirmaAdi: winner ? winner.unvan : null,
-                kazananFirmaVergiNo: winner ? winner.vergiNo : null,
-                teklifVerenFirmaSayisi: quotingFirms.length,
+                yaklasikMaliyet: pricingEval.approximateCost.effectiveTotal,
+                yaklasikMaliyetKurus: pricingEval.approximateCost.effectiveTotalKurus,
+                enUygunTeklifToplami: pricingEval.lowestFirm ? pricingEval.lowestFirm.total : null,
+                enUygunTeklifKurus: pricingEval.lowestFirm ? pricingEval.lowestFirm.totalKurus : null,
+                kazananFirmaId: pricingEval.winner.firmaId,
+                kazananFirmaAdi: pricingEval.winner.firmaId !== null ? pricingEval.winner.unvan : null,
+                kazananFirmaVergiNo: pricingEval.winner.firmaId !== null ? pricingEval.winner.vergiNo : null,
+                teklifVerenFirmaSayisi: pricingEval.quotingFirmCount,
             };
 
             // 6. Komisyonlar ve Personel
@@ -442,7 +437,7 @@ export class DocumentContextService {
             const financial = {
                 butceYili: Number(rawDossier.butce_yili ?? fileDto.budgetYear ?? new Date().getFullYear()),
                 butceTipi: safeStr(rawDossier.butce_tipi ?? fileDto.budgetType, "Öz Bütçe"),
-                odenekTutari: Number(rawDossier.odenek_tutari ?? yaklasikMaliyet),
+                odenekTutari: Number(rawDossier.odenek_tutari ?? pricing.yaklasikMaliyet),
                 butceTertibi: safeStr(rawDossier.butce_tertibi ?? rawDossier.ekonomik_kod),
                 maddeNo: safeStr(rawDossier.ihale_maddesi ?? rawDossier.madde_no, "22/d"),
             };
@@ -513,6 +508,7 @@ export class DocumentContextService {
                 butceYili: financial.butceYili,
                 butceTipi: financial.butceTipi,
                 butceTertibi: financial.butceTertibi,
+                hesaplamaEsasi: pricingEval.canonicalBasisLabel,
                 yaklasikMaliyet: pricing.yaklasikMaliyet,
                 odenekTutari: financial.odenekTutari,
                 enUygunFirmaAdi: pricing.kazananFirmaAdi ?? "",

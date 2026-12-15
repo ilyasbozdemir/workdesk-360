@@ -6,7 +6,9 @@ import {
   getAverageMatrixBid,
   getLowestMatrixBidInfo,
   isLowestPriceBasis,
-  normalizePricingBasis
+  normalizePricingBasis,
+  resolvePricingQuantity,
+  roundCurrency
 } from '@temin360/direct-procurement-core'
 import { BiddingFirm, BiddingKalem } from './types'
 import { emitAppEvent } from '../../../../../../utils/appEvents'
@@ -21,16 +23,16 @@ export function calculateEstimatedCost(
   lowestBidTotal?: number | null
 ): number {
   if (isLowestBasis && lowestBidTotal && lowestBidTotal > 0) {
-    return Math.round((lowestBidTotal + Number.EPSILON) * 100) / 100
+    return roundCurrency(lowestBidTotal)
   }
 
   let total = 0
   items.forEach((item) => {
     const price = isLowestBasis ? getLowestBidInfo(item.id).price : getAverageBid(item.id)
-    const m = Number(item.miktar) > 0 ? Number(item.miktar) : 1
-    total += m * price
+    const m = resolvePricingQuantity(item.miktar, 1)
+    total = roundCurrency(total + roundCurrency(m * price))
   })
-  return Math.round((total + Number.EPSILON) * 100) / 100
+  return roundCurrency(total)
 }
 
 export function usePiyasaFiyatCalculation(

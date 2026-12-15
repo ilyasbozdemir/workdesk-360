@@ -2,6 +2,7 @@ import Decimal from 'decimal.js'
 import {
   PRICING_BASIS_EN_DUSUK,
   PRICING_BASIS_ORTALAMA,
+  evaluateDossierPricing,
   normalizePricingBasis
 } from '@temin360/direct-procurement-core'
 import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
@@ -228,33 +229,36 @@ async function syncDossierBidTotals(params: {
       : null
   )
 
-  const latestBids = new Map<string, number>()
+  const latestBidsRecord: Record<string, number> = {}
   for (const b of rawBids) {
-    latestBids.set(`${b.temin_kalem_id}_${b.temin_firma_id}`, Number(b.birim_fiyat) || 0)
+    latestBidsRecord[`${b.temin_kalem_id}_${b.temin_firma_id}`] = Number(b.birim_fiyat) || 0
   }
   if (overrideBid) {
-    latestBids.set(`${overrideBid.kalemId}_${overrideBid.teminFirmaId}`, overrideBid.birimFiyat)
+    latestBidsRecord[`${overrideBid.kalemId}_${overrideBid.teminFirmaId}`] = overrideBid.birimFiyat
   }
 
-  let targetFirmaToplam = 0
-  let lowestFirmaTotal: number | null = null
+  // Merkezi Kanonik Domain Fiyatlandırma Motoru (P2.3)
+  const pricingEval = evaluateDossierPricing({
+    items,
+    firms,
+    bids: latestBidsRecord,
+    hesaplamaEsasi,
+    invalidQuantityFallback: 0
+  })
 
-  for (const f of firms) {
-    let fTotalDec = new Decimal(0)
-    let hasPositiveBid = false
-    for (const item of items) {
-      const p = latestBids.get(`${item.id}_${f.id}`) || 0
-      if (p > 0) hasPositiveBid = true
-      const m = new Decimal(Number(item.miktar) || 0)
-      fTotalDec = fTotalDec.plus(m.times(p))
-    }
-    const fTot = fTotalDec.toDecimalPlaces(2).toNumber()
+  let targetFirmaToplam = 0
+
+  for (let i = 0; i < firms.length; i++) {
+    const f = firms[i]
+    const evFirm = pricingEval.firms[i]
+    const fTot = evFirm ? evFirm.calculatedTotal : 0
+    const fTotKurusVal = evFirm ? evFirm.calculatedTotalKurus : 0
 
     if (onlyFirmaId === undefined || f.id === onlyFirmaId) {
       if (f.id === onlyFirmaId) {
         targetFirmaToplam = fTot
       }
-      const fTotKurus = fTot > 0 ? Math.round(fTot * 100) : null
+      const fTotKurus = fTot > 0 ? fTotKurusVal : null
       await executor.run(
         `UPDATE DATA_TeminFirma
          SET teklif_toplami_kurus = ?,
@@ -272,49 +276,9 @@ async function syncDossierBidTotals(params: {
         [fTotKurus, fTotKurus, fTotKurus, fTotKurus, fTot, f.id]
       )
     }
-
-    if (hasPositiveBid && fTot > 0) {
-      if (lowestFirmaTotal === null || fTot < lowestFirmaTotal) {
-        lowestFirmaTotal = fTot
-      }
-    }
   }
 
-  const isLowestBasis =
-    hesaplamaEsasi.toLowerCase().includes('en düşük') ||
-    hesaplamaEsasi.toLowerCase().includes('en dusuk')
-
-  let yaklasikMaliyet = 0
-  if (isLowestBasis && lowestFirmaTotal !== null && lowestFirmaTotal > 0) {
-    yaklasikMaliyet = lowestFirmaTotal
-  } else {
-    let ymTotalDec = new Decimal(0)
-    for (const item of items) {
-      let unitCost = 0
-      if (isLowestBasis) {
-        let minP = Infinity
-        for (const f of firms) {
-          const val = latestBids.get(`${item.id}_${f.id}`) || 0
-          if (val > 0 && val < minP) minP = val
-        }
-        unitCost = minP === Infinity ? 0 : minP
-      } else {
-        let sumDec = new Decimal(0)
-        let cnt = 0
-        for (const f of firms) {
-          const val = latestBids.get(`${item.id}_${f.id}`) || 0
-          if (val > 0) {
-            sumDec = sumDec.plus(val)
-            cnt++
-          }
-        }
-        unitCost = cnt > 0 ? sumDec.div(cnt).toDecimalPlaces(2).toNumber() : 0
-      }
-      const m = new Decimal(Number(item.miktar) || 0)
-      ymTotalDec = ymTotalDec.plus(m.times(unitCost))
-    }
-    yaklasikMaliyet = ymTotalDec.toDecimalPlaces(2).toNumber()
-  }
+  const yaklasikMaliyet = pricingEval.approximateCost.computedTotal
 
   if (yaklasikMaliyet > 0 || onlyFirmaId === undefined) {
     await executor.run(

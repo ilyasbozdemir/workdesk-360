@@ -1,3 +1,9 @@
+import {
+  evaluateDossierPricing,
+  roundCurrency,
+  type PricingMatrixFirmLike,
+  type PricingMatrixItemLike,
+} from "@temin360/direct-procurement-core";
 import type { TableColumnMapping } from "../types";
 import {
   KOMISYON_GOREVLERI,
@@ -465,7 +471,30 @@ export async function resolveTableArray(
     }
   }
 
-  const firmTotals: number[] = (firms || []).map(() => 0);
+  // Merkezi Domain Fiyatlandırma Motoru (P2.3) — kalem ve firma teklif değerlendirmesi
+  const pricingEval =
+    safeTable === "DATA_TeminKalem" && needsFirms && firms && firms.length > 0
+      ? evaluateDossierPricing({
+          items: rows.map(
+            (r: any): PricingMatrixItemLike => ({
+              id: Number(r.id),
+              miktar: parseValidQuantity(r.miktar),
+            }),
+          ),
+          firms: firms.map(
+            (f: any): PricingMatrixFirmLike => ({
+              id: Number(f.temin_firma_id),
+              temin_firma_id: Number(f.temin_firma_id),
+              unvan: f.unvan,
+            }),
+          ),
+          bids: bidsMap,
+          hesaplamaEsasi:
+            resolvedPayload["hesaplamaEsasi"] ??
+            resolvedPayload["hesaplama_esasi"] ??
+            "en_dusuk",
+        })
+      : null;
 
   // 4. Payload Alanlarının Dönüştürülmesi
   resolvedPayload[sablonDegiskeni] = rows.map((row: any, idx: number) => {
@@ -522,33 +551,19 @@ export async function resolveTableArray(
       item.miktar = defaultMiktar;
     }
 
-    // 5. Firma Teklifleri ve En Düşük Fiyat Analizi
+    // 5. Firma Teklifleri ve Merkezi Fiyat Analizi
     if (safeTable === "DATA_TeminKalem" && needsFirms) {
-      if (firms && firms.length > 0) {
-        let minPrice = Infinity;
-        let minIdx = -1;
+      if (firms && firms.length > 0 && pricingEval) {
+        const evalItem = pricingEval.items[idx];
+        const rowMiktar = evalItem ? evalItem.miktar : parseValidQuantity(row.miktar ?? item.miktar);
 
-        const firmaTeklifleriDetay = firms.map((f: any, fIdx: number) => {
+        const firmaTeklifleriDetay = firms.map((f: any) => {
           const rawPrice = bidsMap[`${row.id}_${f.temin_firma_id}`];
           const price =
             typeof rawPrice === "number" && isFinite(rawPrice) && rawPrice > 0
               ? rawPrice
               : 0;
-
-          const rowMiktar = parseValidQuantity(row.miktar ?? item.miktar);
-          const total = Math.round(price * rowMiktar * 100) / 100;
-
-          if (price > 0) {
-            firmTotals[fIdx] = Math.round((firmTotals[fIdx] + total) * 100) / 100;
-
-            // Deterministik en düşük seçim:
-            // price < minPrice ise güncellenir.
-            // Eşitlik durumunda ilk firma (düşük index/ID) deterministik olarak korunur.
-            if (price < minPrice) {
-              minPrice = price;
-              minIdx = fIdx;
-            }
-          }
+          const total = price > 0 ? roundCurrency(price * rowMiktar) : 0;
 
           return {
             birimFiyat: price > 0 ? formatTR(price) : "-",
@@ -558,13 +573,15 @@ export async function resolveTableArray(
 
         item["firmaTeklifleriDetay"] = firmaTeklifleriDetay;
 
-        if (minIdx !== -1 && firms[minIdx]) {
-          const rowMiktar = parseValidQuantity(row.miktar ?? item.miktar);
-          const itemTotal = Math.round(minPrice * rowMiktar * 100) / 100;
+        if (evalItem && evalItem.lowestUnitPrice !== null && evalItem.lowestUnitPrice > 0) {
+          const unitPrice = evalItem.selectedUnitPrice ?? evalItem.lowestUnitPrice;
+          const lineTotal = evalItem.selectedLineTotal > 0 ? evalItem.selectedLineTotal : evalItem.lowestLineTotal;
 
-          item["enUygunFirmaAdi"] = firms[minIdx].unvan;
-          item["enDusukFiyat"] = formatTR(minPrice);
-          item["toplamBedel"] = formatTR(itemTotal);
+          item["enUygunFirmaAdi"] = evalItem.lowestFirmaAdi || "-";
+          item["enDusukFiyat"] = formatTR(unitPrice);
+          item["ortalamaFiyat"] =
+            evalItem.averageUnitPrice !== null ? formatTR(evalItem.averageUnitPrice) : "-";
+          item["toplamBedel"] = formatTR(lineTotal);
         } else {
           item["enUygunFirmaAdi"] = item["enUygunFirmaAdi"] || "-";
           item["enDusukFiyat"] = item["enDusukFiyat"] || "-";
@@ -581,10 +598,10 @@ export async function resolveTableArray(
     return item;
   });
 
-  // 6. Firma Toplamları
-  if (safeTable === "DATA_TeminKalem" && firms && firms.length > 0) {
-    resolvedPayload["firmaToplamlariDetay"] = firmTotals.map((tot: number) => ({
-      toplam: tot > 0 ? formatTR(tot) : "-",
+  // 6. Firma Toplamları (merkezi Domain motorundan)
+  if (safeTable === "DATA_TeminKalem" && firms && firms.length > 0 && pricingEval) {
+    resolvedPayload["firmaToplamlariDetay"] = pricingEval.firms.map((f) => ({
+      toplam: f.effectiveTotal > 0 ? formatTR(f.effectiveTotal) : "-",
     }));
   }
 

@@ -13,6 +13,10 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
+import {
+  evaluateDossierPricing,
+  isLowestPriceBasis,
+} from "@temin360/direct-procurement-core";
 import { cn } from "../../../../../utils/cn";
 
 interface PricesSummaryDashboardProps {
@@ -34,9 +38,7 @@ export function PricesSummaryDashboard({
   handleSetWinnerFirma,
   hesaplamaEsasi,
 }: PricesSummaryDashboardProps): React.JSX.Element {
-  const isLowestBasis = !hesaplamaEsasi ||
-    hesaplamaEsasi.toLowerCase().includes("en düşük") ||
-    hesaplamaEsasi.toLowerCase().includes("en dusuk");
+  const isLowestBasis = isLowestPriceBasis(hesaplamaEsasi);
 
   if (invitedFirms.length === 0) {
     return (
@@ -64,25 +66,22 @@ export function PricesSummaryDashboard({
     );
   }
 
-  // Calculate totals
-  const firmTotals = invitedFirms.map((firm: any) => {
-    let total = 0;
-    items.forEach((item: any) => {
-      const bidVal = bids[`${item.id}_${firm.id}`] ??
-        (firm.firma_id ? bids[`${item.id}_${firm.firma_id}`] : undefined) ??
-        0;
-      if (bidVal && bidVal > 0) {
-        total += bidVal * (Number(item.miktar) > 0 ? Number(item.miktar) : 1);
-      }
-    });
-    const effectiveTotal = total > 0 ? total : Number(firm.teklif_toplami) || 0;
-    return { firm, total: effectiveTotal };
+  // Merkezi Domain Fiyatlandırma Motoru (P2.3) üzerinden firma toplamları ve en düşük teklif
+  const pricingEval = evaluateDossierPricing({
+    items,
+    firms: invitedFirms,
+    bids,
+    hesaplamaEsasi,
+    manualWinnerFirmaId,
   });
 
+  const firmTotals = invitedFirms.map((firm: any, idx: number) => ({
+    firm,
+    total: pricingEval.firms[idx]?.effectiveTotal ?? 0,
+  }));
+
   const nonZeroTotals = firmTotals.filter((t) => t.total > 0);
-  const lowestTotal = nonZeroTotals.length > 0
-    ? Math.min(...nonZeroTotals.map((t) => t.total))
-    : 0;
+  const lowestTotal = pricingEval.lowestFirm?.total ?? 0;
 
   const MIN_REQUIRED_FIRMS = 3;
   const totalInvitedCount = invitedFirms.length; // Dosyaya Eklenen / Davet Edilen İstekli Firma

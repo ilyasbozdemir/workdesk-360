@@ -1,3 +1,11 @@
+import {
+  evaluateDossierPricing,
+  isLowestPriceBasis,
+  normalizePricingBasis,
+  roundCurrency,
+  type PricingMatrixFirmLike,
+  type PricingMatrixItemLike,
+} from "@temin360/direct-procurement-core";
 import { formatMoney } from "../utils/textHelpers";
 
 export interface QuoteMatrixFirm {
@@ -153,24 +161,23 @@ export function extractQuoteFirms(
 
 export function resolveHesaplamaEsasiText(raw: Record<string, any> = {}): string {
   if (raw.hesaplamaEsasiText) return String(raw.hesaplamaEsasiText);
-  const rawEsas = String(
+  const rawEsas =
     raw.hesaplamaEsasi ||
-      raw.hesaplama_esasi ||
-      raw.yaklasikMaliyetEsasi ||
-      raw.yaklasik_maliyet_hesaplamasi ||
-      "en_dusuk",
-  )
-    .toLowerCase()
-    .trim();
-  if (rawEsas.includes("ortalama")) {
-    return "birim fiyatların ortalaması";
+    raw.hesaplama_esasi ||
+    raw.yaklasikMaliyetEsasi ||
+    raw.yaklasik_maliyet_hesaplamasi;
+  if (!rawEsas) {
+    return "en düşük fiyatlar";
   }
-  return "en düşük fiyatlar";
+  return isLowestPriceBasis(rawEsas)
+    ? "en düşük fiyatlar"
+    : "birim fiyatların ortalaması";
 }
 
 /**
  * Piyasa Fiyat Araştırması Tutanağı ve Yaklaşık Maliyet Cetveli için
- * ortak firma eşleştirme, en düşük teklif, satır bedeli, firma toplamları ve genel toplam motoru.
+ * ortak firma eşleştirme, en düşük/ortalama teklif, satır bedeli, firma toplamları
+ * ve genel toplam motoru (P2.3: @temin360/direct-procurement-core `evaluateDossierPricing` tabanlı).
  */
 export function calculateQuoteMatrix(
   raw: Record<string, any> = {},
@@ -192,39 +199,39 @@ export function calculateQuoteMatrix(
 
   const displayFirmalar = extractQuoteFirms(raw, rawKalemler);
   const preserveItemSiraNo = options?.preserveItemSiraNo ?? false;
+  const rawEsas =
+    raw.hesaplamaEsasi ||
+    raw.hesaplama_esasi ||
+    raw.yaklasikMaliyetEsasi ||
+    raw.yaklasik_maliyet_hesaplamasi;
+  const canonicalBasis = rawEsas ? normalizePricingBasis(rawEsas) : "en_dusuk";
 
-  const processedKalemler: QuoteMatrixItem[] = rawKalemler.map(
-    (kalem: any, idx: number) => {
-      const rowNum = preserveItemSiraNo ? (kalem.siraNo ?? idx + 1) : idx + 1;
-      const malzemeAdi =
-        kalem.malzemeAdi ||
-        kalem.kalem_adi ||
-        kalem.kalemAdi ||
-        kalem.malzeme_adi ||
-        kalem.ad ||
-        kalem.urun_adi ||
-        "";
-      const ozelligi =
-        kalem.ozelligi ||
-        kalem.aciklama ||
-        kalem.kalem_aciklama ||
-        kalem.ozellik ||
-        "";
-      const birimi = kalem.birimi || kalem.birim || kalem.birim_adi || "";
-      const miktar = kalem.miktar ?? kalem.adet ?? "";
-      const miktarNum = parseQuoteNumeric(miktar) || 1;
+  // Merkezi Domain motoru için girdi matrisini kur (sentetik indeks ID'leri ile çakışmasız)
+  const syntheticFirms: PricingMatrixFirmLike[] = displayFirmalar.map((firm, fIdx) => ({
+    id: fIdx + 1,
+    unvan: getQuoteFirmTitle(firm, fIdx),
+    teklif_toplami: parseQuoteNumeric(firm?.teklifToplami ?? firm?.teklif_toplami) ?? 0,
+  }));
 
-      const offersList: any[] =
-        kalem.firmaTeklifleriDetay ||
-        kalem.firmaTeklifleri ||
-        kalem.teklifler ||
-        kalem.bids ||
-        [];
+  const syntheticItems: PricingMatrixItemLike[] = [];
+  const bidMatrix: Record<string, number> = {};
+  const itemFirmOffersFormatted: string[][] = [];
 
-      let minPrice = Infinity;
-      let minIdx = -1;
+  rawKalemler.forEach((kalem: any, idx: number) => {
+    const syntheticItemId = idx + 1;
+    const miktar = kalem.miktar ?? kalem.adet ?? "";
+    const miktarNum = parseQuoteNumeric(miktar) || 1;
+    syntheticItems.push({ id: syntheticItemId, miktar: miktarNum });
 
-      const firmOffers = displayFirmalar.map((firm: any, fIdx: number) => {
+    const offersList: any[] =
+      kalem.firmaTeklifleriDetay ||
+      kalem.firmaTeklifleri ||
+      kalem.teklifler ||
+      kalem.bids ||
+      [];
+
+    if (displayFirmalar.length > 0) {
+      const formattedOffers = displayFirmalar.map((firm: any, fIdx: number) => {
         const normFirmId = normalizeComparableFirmId(
           firm?.id ?? firm?.temin_firma_id ?? firm?.firma_id,
         );
@@ -268,33 +275,69 @@ export function calculateQuoteMatrix(
 
         const numPrice = parseQuoteNumeric(priceVal);
         if (numPrice !== null && numPrice > 0) {
-          if (numPrice < minPrice) {
-            minPrice = numPrice;
-            minIdx = fIdx;
-          }
+          bidMatrix[`${syntheticItemId}_${fIdx + 1}`] = numPrice;
           return formatMoney(numPrice);
         }
         return "-";
       });
-
-      // Eğer displayFirmalar boşsa ham offersList içinden yine en düşük fiyatı bul
-      if (displayFirmalar.length === 0 && Array.isArray(offersList)) {
+      itemFirmOffersFormatted.push(formattedOffers);
+    } else {
+      // displayFirmalar boşsa ham offersList içinden sentetik firmalarla teklifleri değerlendir
+      if (Array.isArray(offersList)) {
         offersList.forEach((tf: any, fIdx: number) => {
           const numPrice = parseQuoteNumeric(extractOfferPrice(tf));
-          if (numPrice !== null && numPrice > 0 && numPrice < minPrice) {
-            minPrice = numPrice;
-            minIdx = fIdx;
+          if (numPrice !== null && numPrice > 0) {
+            const sFirmId = fIdx + 1;
+            if (!syntheticFirms.some((sf) => sf.id === sFirmId)) {
+              syntheticFirms.push({ id: sFirmId, unvan: `Firma ${sFirmId}` });
+            }
+            bidMatrix[`${syntheticItemId}_${sFirmId}`] = numPrice;
           }
         });
       }
+      itemFirmOffersFormatted.push([]);
+    }
+  });
+
+  const pricingEval = evaluateDossierPricing({
+    items: syntheticItems,
+    firms: syntheticFirms,
+    bids: bidMatrix,
+    hesaplamaEsasi: canonicalBasis,
+  });
+
+  const processedKalemler: QuoteMatrixItem[] = rawKalemler.map(
+    (kalem: any, idx: number) => {
+      const ev = pricingEval.items[idx];
+      const rowNum = preserveItemSiraNo ? (kalem.siraNo ?? idx + 1) : idx + 1;
+      const malzemeAdi =
+        kalem.malzemeAdi ||
+        kalem.kalem_adi ||
+        kalem.kalemAdi ||
+        kalem.malzeme_adi ||
+        kalem.ad ||
+        kalem.urun_adi ||
+        "";
+      const ozelligi =
+        kalem.ozelligi ||
+        kalem.aciklama ||
+        kalem.kalem_aciklama ||
+        kalem.ozellik ||
+        "";
+      const birimi = kalem.birimi || kalem.birim || kalem.birim_adi || "";
+      const miktar = kalem.miktar ?? kalem.adet ?? "";
+      const miktarNum = ev ? ev.miktar : parseQuoteNumeric(miktar) || 1;
+      const firmOffers = itemFirmOffersFormatted[idx] ?? [];
 
       let enUygunFirmaAdi = kalem.enUygunFirmaAdi || "";
-      if (!enUygunFirmaAdi && minIdx !== -1 && displayFirmalar[minIdx]) {
-        enUygunFirmaAdi = getQuoteFirmTitle(displayFirmalar[minIdx], minIdx);
+      if (!enUygunFirmaAdi && ev?.lowestFirmaAdi) {
+        enUygunFirmaAdi = ev.lowestFirmaAdi;
       }
 
       let enDusukFiyatStr = kalem.enDusukFiyat;
       let toplamBedelStr = kalem.toplamBedel;
+      const lowestUnitPrice = ev?.lowestUnitPrice ?? null;
+      const lowestLineTotal = ev?.lowestLineTotal ?? 0;
 
       if (
         !enDusukFiyatStr ||
@@ -302,14 +345,14 @@ export function calculateQuoteMatrix(
         enDusukFiyatStr === "0" ||
         enDusukFiyatStr === "0,00"
       ) {
-        if (minPrice !== Infinity && minPrice > 0) {
-          enDusukFiyatStr = formatMoney(minPrice);
+        if (lowestUnitPrice !== null && lowestUnitPrice > 0) {
+          enDusukFiyatStr = formatMoney(lowestUnitPrice);
           if (
             !toplamBedelStr ||
             toplamBedelStr === "-" ||
             toplamBedelStr === "0,00"
           ) {
-            toplamBedelStr = formatMoney(minPrice * miktarNum);
+            toplamBedelStr = formatMoney(lowestLineTotal);
           } else {
             toplamBedelStr = formatMoney(toplamBedelStr);
           }
@@ -321,7 +364,8 @@ export function calculateQuoteMatrix(
         enDusukFiyatStr = formatMoney(enDusukFiyatStr);
         if (!toplamBedelStr || toplamBedelStr === "-") {
           const pNum = parseQuoteNumeric(enDusukFiyatStr);
-          toplamBedelStr = pNum !== null ? formatMoney(pNum * miktarNum) : "-";
+          toplamBedelStr =
+            pNum !== null ? formatMoney(roundCurrency(pNum * miktarNum)) : "-";
         } else {
           toplamBedelStr = formatMoney(toplamBedelStr);
         }
@@ -337,6 +381,10 @@ export function calculateQuoteMatrix(
         firmOffers,
         enUygunFirmaAdi: enUygunFirmaAdi || "-",
         enDusukFiyat: enDusukFiyatStr,
+        ortalamaFiyat:
+          ev?.averageUnitPrice !== null && ev?.averageUnitPrice !== undefined
+            ? formatMoney(ev.averageUnitPrice)
+            : "-",
         toplamBedel: toplamBedelStr,
       };
     },
@@ -354,22 +402,12 @@ export function calculateQuoteMatrix(
     ) {
       return { toplam: formatMoney(existing.toplam) };
     }
-    let sum = 0;
-    let hasVal = false;
-    processedKalemler.forEach((k) => {
-      const offerNum = parseQuoteNumeric(k.firmOffers[fIdx]);
-      if (offerNum !== null && offerNum > 0) {
-        const miktarNum = parseQuoteNumeric(k.miktar) || 1;
-        sum += offerNum * miktarNum;
-        hasVal = true;
-      }
-    });
+    const evalFirm = pricingEval.firms[fIdx];
+    if (evalFirm && evalFirm.effectiveTotal > 0) {
+      return { toplam: formatMoney(evalFirm.effectiveTotal) };
+    }
     return {
-      toplam: hasVal
-        ? formatMoney(sum)
-        : existing?.toplam
-          ? formatMoney(existing.toplam)
-          : "0,00",
+      toplam: existing?.toplam ? formatMoney(existing.toplam) : "0,00",
     };
   });
 
@@ -380,12 +418,16 @@ export function calculateQuoteMatrix(
       : "";
 
   if (!formattedGenelToplam || formattedGenelToplam === "0,00") {
-    let sum = 0;
+    let parsedRowSum = 0;
     processedKalemler.forEach((k) => {
       const num = parseQuoteNumeric(k.toplamBedel);
-      if (num !== null) sum += num;
+      if (num !== null) parsedRowSum = roundCurrency(parsedRowSum + num);
     });
-    formattedGenelToplam = sum > 0 ? formatMoney(sum) : "0,00";
+    const fallbackTotal =
+      parsedRowSum > 0
+        ? parsedRowSum
+        : pricingEval.approximateCost.computedTotal;
+    formattedGenelToplam = fallbackTotal > 0 ? formatMoney(fallbackTotal) : "0,00";
   }
 
   return {

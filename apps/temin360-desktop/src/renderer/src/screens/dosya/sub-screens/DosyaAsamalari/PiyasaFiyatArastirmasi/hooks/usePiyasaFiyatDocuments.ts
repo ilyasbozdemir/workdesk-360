@@ -3,6 +3,11 @@ import { BiddingFirm, BiddingKalem } from './types'
 import { formatDateString } from '../../../../CiktiMerkezi.contextBuilder'
 import { paraYaziyaCevir } from '../../../../../../constants/sayiEslesmeleri'
 import { emitAppEvent } from '../../../../../../utils/appEvents'
+import {
+  evaluateDossierPricing,
+  resolveMatrixBidPrice,
+  roundCurrency
+} from '@temin360/direct-procurement-core'
 import { resolveCommissionCategory } from '@temin360/document-templates'
 import { executeSetWinnerTransaction } from '../../../../../../services/dossier/winnerSyncService'
 
@@ -71,24 +76,19 @@ export function usePiyasaFiyatDocuments(
           [tutanakTarihi || null, activeDosyaId]
         )
 
-        let lowestBidFirmMasterId: number | null = null
-        let minTotalBid = Infinity
-        invitedFirms.forEach((f) => {
-          let sum = 0
-          items.forEach((k) => {
-            const price =
-              bids[`${k.id}_${f.id}`] ||
-              bids[`${k.id}_${f.firma_id}`] ||
-              (f.temin_firma_id ? bids[`${k.id}_${f.temin_firma_id}`] : 0) ||
-              0
-            sum += price * (k.miktar || 0)
-          })
-          const effectiveTotal = sum > 0 ? sum : f.teklif_toplami || 0
-          if (effectiveTotal > 0 && effectiveTotal < minTotalBid) {
-            minTotalBid = effectiveTotal
-            lowestBidFirmMasterId = f.firma_id || f.id
-          }
+        const pricingForWinner = evaluateDossierPricing({
+          items,
+          firms: invitedFirms,
+          bids,
+          hesaplamaEsasi,
+          manualWinnerFirmaId: !setLowestFirmAsWinner ? manualWinnerFirmaId : null,
+          invalidQuantityFallback: 0
         })
+
+        const lowestBidFirmMasterId =
+          pricingForWinner.lowestFirm?.masterFirmaId ??
+          pricingForWinner.lowestFirm?.firmaId ??
+          null
 
         const winnerToSet =
           !setLowestFirmAsWinner && manualWinnerFirmaId
@@ -127,17 +127,19 @@ export function usePiyasaFiyatDocuments(
             maximumFractionDigits: 2
           }).format(val)
 
+        // Merkezi Kanonik Domain Fiyatlandırma Motoru (P2.3)
+        const pricingEval = evaluateDossierPricing({
+          items,
+          firms: invitedFirms,
+          bids,
+          hesaplamaEsasi,
+          manualWinnerFirmaId: !setLowestFirmAsWinner ? manualWinnerFirmaId : null,
+          invalidQuantityFallback: 0
+        })
+
         const calculatedTeklifler = invitedFirms
           .map((f, index: number) => {
-            let sum = 0
-            items.forEach((k) => {
-              const price =
-                bids[`${k.id}_${f.id}`] ||
-                bids[`${k.id}_${f.firma_id}`] ||
-                (f.temin_firma_id ? bids[`${k.id}_${f.temin_firma_id}`] : 0) ||
-                0
-              sum += price * (k.miktar || 0)
-            })
+            const sum = pricingEval.firms[index]?.calculatedTotal ?? 0
             return {
               siraNo: index + 1,
               istekliUnvani: f.unvan,
@@ -148,87 +150,40 @@ export function usePiyasaFiyatDocuments(
           })
           .sort((a, b) => a.teklifBedeliRaw - b.teklifBedeliRaw)
 
-        const firmaToplamlari = invitedFirms.map((f) => {
-          let sum = 0
-          items.forEach((k) => {
-            const price =
-              bids[`${k.id}_${f.id}`] ||
-              bids[`${k.id}_${f.firma_id}`] ||
-              (f.temin_firma_id ? bids[`${k.id}_${f.temin_firma_id}`] : 0) ||
-              0
-            sum += price * (k.miktar || 0)
-          })
-          return {
-            toplam: formatTR(sum)
-          }
-        })
+        const firmaToplamlari = invitedFirms.map((_f, index: number) => ({
+          toplam: formatTR(pricingEval.firms[index]?.calculatedTotal ?? 0)
+        }))
 
-        let enAvantajliTeklifSahibi = calculatedTeklifler[0]?.istekliUnvani || ''
-        let enAvantajliTeklifBedeli = calculatedTeklifler[0]?.teklifBedeli || ''
-
-        if (!setLowestFirmAsWinner && manualWinnerFirmaId) {
-          const manualWinner = invitedFirms.find(
-            (f) => f.firma_id === manualWinnerFirmaId || f.id === manualWinnerFirmaId
-          )
-          if (manualWinner) {
-            enAvantajliTeklifSahibi = manualWinner.unvan
-            const manualTeklif = calculatedTeklifler.find(
-              (t) => t.istekliUnvani === manualWinner.unvan
-            )
-            if (manualTeklif) enAvantajliTeklifBedeli = manualTeklif.teklifBedeli
-          }
-        }
-
-        const isLowestBasis = !hesaplamaEsasi?.toLowerCase().includes('ortalama')
+        const enAvantajliTeklifSahibi =
+          pricingEval.winner.unvan || calculatedTeklifler[0]?.istekliUnvani || ''
+        const enAvantajliTeklifBedeli =
+          pricingEval.winner.total > 0
+            ? formatTR(pricingEval.winner.total)
+            : calculatedTeklifler[0]?.teklifBedeli || ''
 
         const needItems = items.map((k, index: number) => {
-          const itemPrices = invitedFirms.map((f) => ({
-            unvan: f.unvan,
-            price:
-              bids[`${k.id}_${f.id}`] ||
-              bids[`${k.id}_${f.firma_id}`] ||
-              (f.temin_firma_id ? bids[`${k.id}_${f.temin_firma_id}`] : 0) ||
-              0
-          }))
-          const validPrices = itemPrices.filter((p) => p.price > 0)
-          const minPrice = validPrices.length > 0 ? Math.min(...validPrices.map((p) => p.price)) : 0
-          const avgPrice =
-            validPrices.length > 0
-              ? validPrices.reduce((sum, p) => sum + p.price, 0) / validPrices.length
-              : 0
-
-          const chosenPrice = isLowestBasis ? minPrice : avgPrice
-          const lineTotal = chosenPrice * (k.miktar || 0)
-
-          const enUygunFirma =
-            validPrices.length > 0
-              ? validPrices.reduce((prev, curr) => (prev.price < curr.price ? prev : curr))
-              : null
+          const ev = pricingEval.items[index]
+          const miktarVal = ev ? ev.miktar : Number(k.miktar) || 0
 
           const firmaTeklifleri = invitedFirms.map((f) => {
-            const price =
-              bids[`${k.id}_${f.id}`] ||
-              bids[`${k.id}_${f.firma_id}`] ||
-              (f.temin_firma_id ? bids[`${k.id}_${f.temin_firma_id}`] : 0) ||
-              0
+            const price = resolveMatrixBidPrice(bids, k.id, f)
             return {
               fiyat: price > 0 ? formatTR(price) : '-'
             }
           })
 
           const firmaTeklifleriDetay = invitedFirms.map((f) => {
-            const price =
-              bids[`${k.id}_${f.id}`] ||
-              bids[`${k.id}_${f.firma_id}`] ||
-              (f.temin_firma_id ? bids[`${k.id}_${f.temin_firma_id}`] : 0) ||
-              0
-            const itemTotal = price * (k.miktar || 0)
+            const price = resolveMatrixBidPrice(bids, k.id, f)
+            const itemTotal = price > 0 ? roundCurrency(price * miktarVal) : 0
             return {
               birimFiyat: price > 0 ? formatTR(price) : '-',
               tutar: itemTotal > 0 ? formatTR(itemTotal) : '-',
               hasPrice: price > 0
             }
           })
+
+          const minPrice = ev?.lowestUnitPrice ?? 0
+          const lineTotal = ev?.selectedLineTotal ?? 0
 
           return {
             siraNo: index + 1,
@@ -240,8 +195,12 @@ export function usePiyasaFiyatDocuments(
             miktar: formatTR(k.miktar || 0),
             firmaTeklifleri,
             firmaTeklifleriDetay,
-            enUygunFirmaAdi: enUygunFirma ? enUygunFirma.unvan : 'Teklif Yok',
+            enUygunFirmaAdi: ev?.lowestFirmaAdi || 'Teklif Yok',
             enDusukFiyat: minPrice > 0 ? formatTR(minPrice) : '-',
+            ortalamaFiyat:
+              ev?.averageUnitPrice && ev.averageUnitPrice > 0
+                ? formatTR(ev.averageUnitPrice)
+                : '-',
             toplamBedel: lineTotal > 0 ? formatTR(lineTotal) : '-'
           }
         })
