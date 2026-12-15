@@ -25,8 +25,13 @@ Bir tabloya (`packages/database/src/tables/*.ts`) yeni sütun, indeks veya yeni 
 3. **Aktif Şema Manifestini Güncelle (`packages/database/src/schema-manifest/1.0.0-beta.current.yaml`)**:
    - `schema_max` değerini yeni şema sürümüne çıkar ve `changes` altına `columns_added` / `tables_added` / `raw_sql` girdisini işle.
    - **Manuel olarak numaralı manifest (`rc.92.ts`, `beta.235.ts`) oluşturma** — hepsi `1.0.0-beta.current.yaml` içinde birikir ve RC sırasında otomatik dondurulur.
-4. **Sorgulardaki Hayalet Sütunları Önle**:
-   - `data.mapping.ts`, Repository veya `resolveSingleColumn.ts` içinde veritabanında olmayan bir sütun adı (`SELECT <olmayan_sutun>`) kullanma; `schema auto-repair` uyarısı üretmemesi için fiziksel sütun adını veya gerçek migration'ı kullan.
+4. **Sorgulardaki Hayalet Sütunları Önle (KRİTİK — aciklama hatası)**:
+   - `data.mapping.ts`, Repository veya `resolveSingleColumn.ts` içinde veritabanında **olmayan** bir sütun adı (`SELECT <olmayan_sutun> AS res_val FROM ...`) kullanma. Bu, çalışma zamanında `no such column: <sutun>` hatası ve `schema auto-repair` uyarısı üretir.
+   - **Gerçek olay (2026-12):** `DATA_TeminDosyasi` için `aciklama` sütunu istendi; fiziksel şemada bu kolon yok (gerçek kolon `isin_aciklamasi`). Migration eklenmeden bırakılan mapping, uygulama açılırken `no such column: aciklama` hatası verdi.
+   - **Kural:** Bir şablona/repository'a yeni alan eklerken önce `packages/database/schema-snapshot.json` veya `packages/database/src/tables/*.ts` içinden **kolonun gerçekten var olduğunu doğrula**. Yoksa:
+     - ya doğru fiziksel kolon adını kullan (`aciklama` yerine `isin_aciklamasi`),
+     - ya da yukarıdaki adım 2/3 ile **migration + manifest** ekleyip kolonu gerçekten oluştur.
+   - Hayalet sütun bırakmak **ASLA** kabul edilemez; "sonra eklerim" diye bırakma.
 5. **Derle ve Şemayı Doğrula**:
    ```bash
    pnpm --filter @dt/database build
