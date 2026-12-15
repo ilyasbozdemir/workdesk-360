@@ -28,13 +28,20 @@ import type {
 } from "../contracts/IDossierFirmRepository";
 import type { ApprovalService } from "./ApprovalService";
 import type { DocumentService } from "./DocumentService";
+import type {
+    DocumentContextService,
+    GetDocumentContextOptions,
+} from "./DocumentContextService";
+import type { DossierDocumentContext } from "../contracts/IDocumentContext";
 import type { PrinterService } from "./PrinterService";
 import type { CompliancePolicyService, LimitCheckResult } from "./CompliancePolicyService";
 import type { DocumentExportService, EkapRecordFormPayload } from "./DocumentExportService";
 import type { DirectProcurementService } from "../../dependency-injection/DirectProcurementService";
 import type {
     CreateProcurementFileDto,
+    ListProcurementFilesFilter,
     ProcurementFileDto,
+    UpdateProcurementFileDto,
 } from "../dto/procurement-file/ProcurementFileDto";
 import type { ProcurementFileListMapper } from "../../presentation/mappers/ProcurementFileListMapper";
 import type { ProcurementFileDetailMapper } from "../../presentation/mappers/ProcurementFileDetailMapper";
@@ -56,6 +63,7 @@ export interface DirectProcurementFacadeDeps {
     dossierItemService?: DossierItemService;
     approvalService: ApprovalService;
     documentService: DocumentService;
+    documentContextService?: DocumentContextService;
     printerService: PrinterService;
     complianceService: CompliancePolicyService;
     exportService: DocumentExportService;
@@ -344,5 +352,64 @@ export class DirectProcurementFacade {
 
     async syncAllDossierItemsToLibrary(): Promise<Result<number, AppError>> {
         return this.requireDossierItemService().syncAllDossierItemsToLibraryResult();
+    }
+
+    // ─── 7. KANONİK DOSYA CRUD & MERKEZİ DOCUMENT CONTEXT (P2.2-C) ───────────
+
+    async listFiles(
+        filter?: ListProcurementFilesFilter,
+    ): Promise<Result<ProcurementFileDto[], AppError>> {
+        const res = await this.deps.fileService.listFiles(filter);
+        if (!res.success) return failure(res.error);
+        return success(res.data.map((f) => ProcurementFileMapper.toDto(f)));
+    }
+
+    async createFile(
+        dto: CreateProcurementFileDto,
+    ): Promise<Result<ProcurementFileDto, AppError>> {
+        const res = await this.deps.fileService.createFile(dto);
+        if (!res.success) return failure(res.error);
+        return success(ProcurementFileMapper.toDto(res.data));
+    }
+
+    async updateFile(
+        fileId: number,
+        dto: UpdateProcurementFileDto,
+    ): Promise<Result<ProcurementFileDto, AppError>> {
+        const res = await this.deps.fileService.updateFile(fileId, dto);
+        if (!res.success) return failure(res.error);
+        this.deps.documentContextService?.invalidate(fileId);
+        return success(ProcurementFileMapper.toDto(res.data));
+    }
+
+    async openFileById(
+        fileId: number,
+    ): Promise<Result<{ file: ProcurementFileDto; detail: ProcurementFileDetailView }, AppError>> {
+        const res = await this.deps.fileService.openFile(fileId);
+        if (!res.success) return failure(res.error);
+        const fileDto = ProcurementFileMapper.toDto(res.data);
+        return success({
+            file: fileDto,
+            detail: ProcurementFileMapper.toDetailView(fileDto),
+        });
+    }
+
+    async getDocumentContext(
+        dossierId: number,
+        options?: GetDocumentContextOptions,
+    ): Promise<Result<DossierDocumentContext, AppError>> {
+        if (!this.deps.documentContextService) {
+            return failure(
+                new AppError({
+                    code: "DOCUMENT_CONTEXT_SERVICE_NOT_CONFIGURED",
+                    message: "DocumentContextService konteynere kayıtlı değil.",
+                }),
+            );
+        }
+        return this.deps.documentContextService.getDocumentContext(dossierId, options);
+    }
+
+    invalidateDocumentContext(dossierId?: number): void {
+        this.deps.documentContextService?.invalidate(dossierId);
     }
 }

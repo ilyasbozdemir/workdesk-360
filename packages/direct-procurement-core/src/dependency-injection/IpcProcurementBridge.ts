@@ -20,6 +20,13 @@ import type {
     InsertDossierItemInput,
     UpdateDossierItemInput,
 } from "../application/contracts/IDossierItemRepository";
+import type { DossierDocumentContext } from "../application/contracts/IDocumentContext";
+import type {
+    CreateProcurementFileDto,
+    ListProcurementFilesFilter,
+    ProcurementFileDto,
+    UpdateProcurementFileDto,
+} from "../application/dto/procurement-file/ProcurementFileDto";
 
 /**
  * Electron Main IPC Arabirimi
@@ -90,6 +97,15 @@ export const IPC_PROCUREMENT_CHANNELS = {
     BATCH_INSERT_DOSSIER_ITEMS: "procurement:items:batch-insert",
     DUPLICATE_DOSSIER_ITEMS: "procurement:items:duplicate",
     SYNC_DOSSIER_ITEMS_TO_LIBRARY: "procurement:items:sync-library",
+    // Kanonik Dosya CRUD & Merkezi DocumentContext / Preview / PDF Kanalları (P2.2-C)
+    LIST_FILES: "procurement:files:list",
+    CREATE_FILE: "procurement:files:create",
+    UPDATE_FILE: "procurement:files:update",
+    OPEN_FILE: "procurement:files:open",
+    GET_DOCUMENT_CONTEXT: "procurement:documents:get-context",
+    LIST_AVAILABLE_TEMPLATES: "procurement:documents:list-templates",
+    PREVIEW_DOCUMENT: "procurement:documents:preview",
+    EXPORT_DOCUMENT_PDF: "procurement:documents:export-pdf",
 } as const;
 
 export type ProcurementIpcChannel =
@@ -395,6 +411,47 @@ export function registerProcurementFacadeIpcHandlers(
         () => facade.syncAllDossierItemsToLibrary(),
         options,
     );
+
+    // Kanonik Dosya CRUD ve Merkezi DocumentContext İşleyicileri (P2.2-C)
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.LIST_FILES,
+        (filter?: ListProcurementFilesFilter) => facade.listFiles(filter),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.CREATE_FILE,
+        (dto: CreateProcurementFileDto) => facade.createFile(dto),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.UPDATE_FILE,
+        (params: { fileId: number; dto: UpdateProcurementFileDto }) =>
+            facade.updateFile(params.fileId, params.dto),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.OPEN_FILE,
+        (fileId: number) => facade.openFileById(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GET_DOCUMENT_CONTEXT,
+        (params: number | { dossierId: number; forceRefresh?: boolean }) => {
+            const dossierId = typeof params === "number" ? params : params?.dossierId;
+            const forceRefresh = typeof params === "number" ? false : Boolean(params?.forceRefresh);
+            return facade.getDocumentContext(dossierId, { forceRefresh });
+        },
+        options,
+    );
 }
 
 /**
@@ -605,6 +662,56 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.SYNC_DOSSIER_ITEMS_TO_LIBRARY,
             );
+        },
+        // Kanonik Dosya CRUD & Belge Üretim İstemci Metotları (P2.2-C)
+        async listFiles(
+            filter?: ListProcurementFilesFilter,
+        ): Promise<ProcurementIpcResponse<ProcurementFileDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_FILES, filter);
+        },
+        async createFile(
+            dto: CreateProcurementFileDto,
+        ): Promise<ProcurementIpcResponse<ProcurementFileDto>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.CREATE_FILE, dto);
+        },
+        async updateFile(
+            fileId: number,
+            dto: UpdateProcurementFileDto,
+        ): Promise<ProcurementIpcResponse<ProcurementFileDto>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.UPDATE_FILE, {
+                fileId,
+                dto,
+            });
+        },
+        async openFile(
+            fileId: number,
+        ): Promise<ProcurementIpcResponse<{ file: ProcurementFileDto; detail: any }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OPEN_FILE, fileId);
+        },
+        async getDocumentContext(params: {
+            dossierId: number;
+            forceRefresh?: boolean;
+        }): Promise<ProcurementIpcResponse<DossierDocumentContext>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_DOCUMENT_CONTEXT, params);
+        },
+        async getAvailableTemplates(params: {
+            dossierId: number;
+        }): Promise<ProcurementIpcResponse<any[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.LIST_AVAILABLE_TEMPLATES, params);
+        },
+        async previewDocument(params: {
+            dossierId: number;
+            templateId: string;
+            orientation?: "portrait" | "landscape";
+        }): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PREVIEW_DOCUMENT, params);
+        },
+        async exportDocumentPdf(params: {
+            dossierId: number;
+            templateId: string;
+            orientation?: "portrait" | "landscape";
+        }): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF, params);
         },
     };
 }

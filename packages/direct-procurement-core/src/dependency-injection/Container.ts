@@ -39,6 +39,7 @@ import { PriceResearchService } from "../application/services/PriceResearchServi
 import { DossierFirmService } from "../application/services/DossierFirmService";
 import { DossierItemService } from "../application/services/DossierItemService";
 import { DocumentService } from "../application/services/DocumentService";
+import { DocumentContextService } from "../application/services/DocumentContextService";
 import { PrinterService } from "../application/services/PrinterService";
 import { CompliancePolicyService } from "../application/services/CompliancePolicyService";
 import { DocumentExportService } from "../application/services/DocumentExportService";
@@ -94,6 +95,7 @@ export const TOKENS = {
     DossierFirmService: Symbol.for("DossierFirmService"),
     DossierItemService: Symbol.for("DossierItemService"),
     DocumentService: Symbol.for("DocumentService"),
+    DocumentContextService: Symbol.for("DocumentContextService"),
     PrinterPort: Symbol.for("PrinterPort"),
     PrinterService: Symbol.for("PrinterService"),
     CompliancePolicyService: Symbol.for("CompliancePolicyService"),
@@ -402,6 +404,16 @@ export function createDirectProcurementContainer(
         TOKENS.DocumentService,
         (c) => new DocumentService(c.resolve<IApprovalRepository>(TOKENS.ApprovalRepository)),
     );
+    container.registerFactory<DocumentContextService>(
+        TOKENS.DocumentContextService,
+        (c) =>
+            new DocumentContextService({
+                fileRepository: c.resolve<IProcurementFileRepository>(TOKENS.ProcurementFileRepository),
+                dossierItemRepository: c.resolve<IDossierItemRepository>(TOKENS.DossierItemRepository),
+                dossierFirmRepository: c.resolve<IDossierFirmRepository>(TOKENS.DossierFirmRepository),
+                db: c.resolve<SqlExecutor>(TOKENS.SqlExecutor),
+            }),
+    );
 
     // 7. Non-DB External Services (Yazıcı, Mevzuat Uyumluluk, Dışa Aktarım, En Üst Cephe)
     container.registerFactory<IPrinterPort>(
@@ -434,6 +446,7 @@ export function createDirectProcurementContainer(
                 dossierItemService: c.resolve<DossierItemService>(TOKENS.DossierItemService),
                 approvalService: c.resolve<ApprovalService>(TOKENS.ApprovalService),
                 documentService: c.resolve<DocumentService>(TOKENS.DocumentService),
+                documentContextService: c.resolve<DocumentContextService>(TOKENS.DocumentContextService),
                 printerService: c.resolve<PrinterService>(TOKENS.PrinterService),
                 complianceService: c.resolve<CompliancePolicyService>(TOKENS.CompliancePolicyService),
                 exportService: c.resolve<DocumentExportService>(TOKENS.DocumentExportService),

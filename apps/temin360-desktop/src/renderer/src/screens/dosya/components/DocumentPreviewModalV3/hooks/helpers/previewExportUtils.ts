@@ -17,6 +17,7 @@ import {
 } from '@worksuite-360/document-engine'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
+import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
 import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { buildExportFileName } from '../../../../../../utils/exportFileName'
 import { formatDateString } from '../../../../contextBuilder/dateHelpers'
@@ -523,4 +524,76 @@ export async function refreshDocumentFromDb({
 
   documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, mergedData)
   return mergedData
+}
+
+/**
+ * P2.2-C Kanonik Belge Bağlamı: Main DI + DocumentContextService üzerinden tek dosya bağlamını çeker.
+ */
+export async function getCanonicalDocumentContext(
+  dossierId: number,
+  forceRefresh = false
+): Promise<any> {
+  const res = await getProcurementClient().getDocumentContext({ dossierId, forceRefresh })
+  if (!res || !res.success) {
+    throw new Error(
+      res && 'error' in res && res.error?.message
+        ? res.error.message
+        : 'Dosya belge bağlamı yüklenemedi.'
+    )
+  }
+  return res.data
+}
+
+/**
+ * P2.2-C Kanonik Belge Önizleme: `dossierId + templateId` üzerinden Main DocumentEngine çıktısını üretir.
+ */
+export async function loadCanonicalDocumentPreview(params: {
+  dossierId: number
+  templateId: string
+  orientation?: 'portrait' | 'landscape'
+}): Promise<{
+  dossierId: number
+  templateId: string
+  title: string
+  orientation: 'portrait' | 'landscape'
+  isLocked: boolean
+  viewModel: Record<string, any>
+  html: string
+}> {
+  const res = await getProcurementClient().previewDocument(params)
+  if (!res || !res.success) {
+    throw new Error(
+      res && 'error' in res && res.error?.message
+        ? res.error.message
+        : 'Belge önizlemesi üretilemedi.'
+    )
+  }
+  return res.data
+}
+
+/**
+ * P2.2-C Kanonik PDF Üretimi: Önizleme ile birebir aynı DocumentContext ve ViewModel üzerinden PDF üretir.
+ */
+export async function exportCanonicalDocumentPdf(params: {
+  dossierId: number
+  templateId: string
+  orientation?: 'portrait' | 'landscape'
+}): Promise<{
+  dossierId: number
+  templateId: string
+  title: string
+  orientation: 'portrait' | 'landscape'
+  html: string
+  pdfBase64: string
+  byteLength: number
+}> {
+  const res = await getProcurementClient().exportDocumentPdf(params)
+  if (!res || !res.success) {
+    throw new Error(
+      res && 'error' in res && res.error?.message
+        ? res.error.message
+        : 'PDF çıktısı üretilemedi.'
+    )
+  }
+  return res.data
 }

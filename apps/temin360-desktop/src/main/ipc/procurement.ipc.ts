@@ -15,6 +15,10 @@ import {
 } from '@temin360/direct-procurement-core'
 import { workspaceManager } from '../database/workspace'
 import { MainSqlExecutor, type MainDb, type WorkspaceLike } from '../infrastructure/MainSqlExecutor'
+import {
+  TeminDocumentPipelineService,
+  type PdfRenderFn
+} from '../services/TeminDocumentPipelineService'
 import { validateIpcSender } from './utils/senderGuard'
 
 export interface MainProcurementRuntime {
@@ -22,6 +26,7 @@ export interface MainProcurementRuntime {
   container: DirectProcurementContainer
   service: DirectProcurementService
   facade: DirectProcurementFacade
+  documentPipeline: TeminDocumentPipelineService
 }
 
 /**
@@ -44,18 +49,25 @@ function createWorkspaceAdapter(): WorkspaceLike {
  * `DirectProcurementService` ve `DirectProcurementFacade` örneklerini oluşturur.
  */
 export function createMainProcurementRuntime(
-  workspace: WorkspaceLike = createWorkspaceAdapter()
+  workspace: WorkspaceLike = createWorkspaceAdapter(),
+  options?: { pdfRenderer?: PdfRenderFn }
 ): MainProcurementRuntime {
   const sqlExecutor = new MainSqlExecutor(workspace)
   const container = createDirectProcurementContainer(sqlExecutor)
   const service = container.resolve<DirectProcurementService>(TOKENS.DirectProcurementService)
   const facade = container.resolve<DirectProcurementFacade>(TOKENS.DirectProcurementFacade)
+  const documentPipeline = new TeminDocumentPipelineService({
+    facade,
+    db: sqlExecutor,
+    pdfRenderer: options?.pdfRenderer
+  })
 
   return {
     sqlExecutor,
     container,
     service,
-    facade
+    facade,
+    documentPipeline
   }
 }
 
@@ -76,9 +88,10 @@ export function registerProcurementIpc(options?: {
   ipc?: IpcMainLike
   workspace?: WorkspaceLike
   skipSenderGuard?: boolean
+  pdfRenderer?: PdfRenderFn
 }): MainProcurementRuntime {
   const runtime = options?.workspace
-    ? createMainProcurementRuntime(options.workspace)
+    ? createMainProcurementRuntime(options.workspace, { pdfRenderer: options.pdfRenderer })
     : getMainProcurementRuntime()
 
   const targetIpc: IpcMainLike = options?.ipc ?? ipcMain
@@ -116,6 +129,62 @@ export function registerProcurementIpc(options?: {
         auditLog,
         actor || 'SYSTEM'
       )
+      return serializeIpcResult(result)
+    }
+  )
+
+  // Merkezi Belge Önizleme, Şablon Listeleme ve PDF Üretim Kanalları (P2.2-C)
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.LIST_AVAILABLE_TEMPLATES,
+    async (event, params: { dossierId: number }) => {
+      if (!options?.skipSenderGuard) {
+        validateIpcSender(
+          event as IpcMainInvokeEvent,
+          IPC_PROCUREMENT_CHANNELS.LIST_AVAILABLE_TEMPLATES
+        )
+      }
+      const result = await runtime.documentPipeline.getAvailableTemplates(params)
+      return serializeIpcResult(result)
+    }
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.PREVIEW_DOCUMENT,
+    async (
+      event,
+      params: {
+        dossierId: number
+        templateId: string
+        orientation?: 'portrait' | 'landscape'
+        forceRefresh?: boolean
+      }
+    ) => {
+      if (!options?.skipSenderGuard) {
+        validateIpcSender(event as IpcMainInvokeEvent, IPC_PROCUREMENT_CHANNELS.PREVIEW_DOCUMENT)
+      }
+      const result = await runtime.documentPipeline.preview(params)
+      return serializeIpcResult(result)
+    }
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF,
+    async (
+      event,
+      params: {
+        dossierId: number
+        templateId: string
+        orientation?: 'portrait' | 'landscape'
+        forceRefresh?: boolean
+      }
+    ) => {
+      if (!options?.skipSenderGuard) {
+        validateIpcSender(
+          event as IpcMainInvokeEvent,
+          IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF
+        )
+      }
+      const result = await runtime.documentPipeline.exportPdf(params)
       return serializeIpcResult(result)
     }
   )

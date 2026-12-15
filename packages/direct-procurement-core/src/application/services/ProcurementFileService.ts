@@ -9,6 +9,7 @@ import { ProcurementFile } from "../../domain/procurement-file/ProcurementFile";
 import type { IProcurementFileRepository } from "../contracts/IProcurementFileRepository";
 import type {
     CreateProcurementFileDto,
+    ListProcurementFilesFilter,
     UpdateProcurementFileDto,
 } from "../dto/procurement-file/ProcurementFileDto";
 
@@ -18,12 +19,28 @@ export class ProcurementFileService {
     async createFile(
         dto: CreateProcurementFileDto,
     ): Promise<Result<ProcurementFile, AppError>> {
+        if (!dto?.subject || !dto.subject.trim()) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Dosya konusu (subject) boş bırakılamaz.",
+                }),
+            );
+        }
+        if (dto.estimatedCost !== undefined && (!Number.isFinite(dto.estimatedCost) || dto.estimatedCost < 0)) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Yaklaşık maliyet negatif veya geçersiz olamaz.",
+                }),
+            );
+        }
         try {
-            const nextId = Date.now(); // or auto-increment handled by persistence
+            const nextId = Date.now(); // auto-increment handled by persistence
             const file = new ProcurementFile({
                 id: nextId,
-                subject: dto.subject,
-                procurementType: dto.procurementType,
+                subject: dto.subject.trim(),
+                procurementType: dto.procurementType || "mal",
                 procurementNumber: dto.procurementNumber,
                 documentNumber: dto.documentNumber,
                 budgetYear: dto.budgetYear,
@@ -47,23 +64,94 @@ export class ProcurementFileService {
     }
 
     async getFileById(id: number): Promise<Result<ProcurementFile, AppError>> {
+        if (!Number.isInteger(id) || id <= 0) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Geçerli bir dosya kimliği (id > 0) gereklidir.",
+                }),
+            );
+        }
         return this.repo.getById(id);
+    }
+
+    async listFiles(
+        filter?: ListProcurementFilesFilter,
+    ): Promise<Result<ProcurementFile[], AppError>> {
+        try {
+            if (filter?.procurementNumber?.trim()) {
+                const found = await this.repo.findByNumber(filter.procurementNumber.trim());
+                return success(found ? [found] : []);
+            }
+            if (filter?.year && Number.isInteger(filter.year)) {
+                const byYear = await this.repo.findByYear(filter.year);
+                return success(byYear);
+            }
+            if (filter?.activeOnly) {
+                const active = await this.repo.findActiveFiles();
+                return success(active);
+            }
+            return this.repo.getAll();
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "PROCUREMENT_FILE_LIST_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async openFile(id: number): Promise<Result<ProcurementFile, AppError>> {
+        return this.getFileById(id);
     }
 
     async updateFile(
         id: number,
         dto: UpdateProcurementFileDto,
     ): Promise<Result<ProcurementFile, AppError>> {
+        if (!Number.isInteger(id) || id <= 0) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Geçerli bir dosya kimliği (id > 0) gereklidir.",
+                }),
+            );
+        }
+        if (dto.subject !== undefined && !dto.subject.trim()) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Dosya konusu boş bırakılamaz.",
+                }),
+            );
+        }
+        if (dto.estimatedCost !== undefined && (!Number.isFinite(dto.estimatedCost) || dto.estimatedCost < 0)) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Yaklaşık maliyet negatif veya geçersiz olamaz.",
+                }),
+            );
+        }
+
         const existing = await this.repo.getById(id);
         if (!existing.success) return existing;
 
         try {
             const file = existing.data;
-            if (dto.subject) file.changeSubject(dto.subject);
-            if (dto.unitId || dto.unitName) {
+            if (dto.subject) file.changeSubject(dto.subject.trim());
+            if (
+                dto.unitId !== undefined ||
+                dto.unitName !== undefined ||
+                dto.presentedAuthority !== undefined
+            ) {
                 file.updateAdministrativeInfo({
                     unitId: dto.unitId,
                     unitName: dto.unitName,
+                    presentedAuthority: dto.presentedAuthority,
                 });
             }
             if (dto.budgetCode) {
@@ -76,7 +164,25 @@ export class ProcurementFileService {
                 file.updateDates({ deliveryDays: dto.deliveryDays });
             }
 
-            return this.repo.update(id, file);
+            const patchPayload: Record<string, unknown> = {
+                subject: file.subject,
+                procurementNumber: dto.procurementNumber ?? file.procurementNumber,
+                documentNumber: dto.documentNumber ?? file.documentNumber,
+                procurementType: dto.procurementType ?? file.procurementType,
+                budgetYear: dto.budgetYear ?? file.budgetYear,
+                budgetType: dto.budgetType ?? file.budgetType,
+                contractType: dto.contractType ?? file.contractType,
+                unitId: file.unitId,
+                unitName: file.unitName,
+                estimatedCost: file.estimatedCost,
+                deliveryDays: file.deliveryDays,
+                presentedAuthority: dto.presentedAuthority ?? file.presentedAuthority,
+                status: file.status,
+                isLocked: file.isLocked,
+                lockReason: file.lockReason,
+            };
+
+            return this.repo.update(id, patchPayload as any);
         } catch (error) {
             return failure(
                 error instanceof AppError ? error : new AppError({

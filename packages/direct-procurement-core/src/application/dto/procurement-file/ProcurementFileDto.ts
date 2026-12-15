@@ -20,11 +20,24 @@ export interface CreateProcurementFileDto {
 export interface UpdateProcurementFileDto {
     subject?: string;
     description?: string;
+    procurementNumber?: string;
+    documentNumber?: string;
+    procurementType?: ProcurementFileType;
+    budgetYear?: number;
+    budgetType?: BudgetType;
+    contractType?: ContractType;
+    presentedAuthority?: string;
     unitId?: number;
     unitName?: string;
     budgetCode?: string;
     estimatedCost?: number;
     deliveryDays?: number;
+}
+
+export interface ListProcurementFilesFilter {
+    year?: number;
+    activeOnly?: boolean;
+    procurementNumber?: string;
 }
 
 export interface ProcurementFilePermissionsDto {

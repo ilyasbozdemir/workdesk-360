@@ -17,6 +17,20 @@ export type {
     IDossierItemRepository,
     DossierItemBundle,
     InsertDossierItemInput,
+    UpdateDossierItemInput,
     BatchInsertDossierRow,
     BatchInsertCommonData,
 } from "./IDossierItemRepository";
+export type {
+    DossierDocumentContext,
+    DossierContextInstitution,
+    DossierContextUnit,
+    DossierContextBid,
+    DossierContextItem,
+    DossierContextFirm,
+    DossierContextCommissionMember,
+    DossierContextPersonnel,
+    DossierContextPricingSummary,
+    DossierContextFinancial,
+    DossierContextDocumentMeta,
+} from "./IDocumentContext";

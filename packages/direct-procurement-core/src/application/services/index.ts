@@ -6,6 +6,11 @@ export { PriceResearchService } from "./PriceResearchService";
 export { DossierFirmService } from "./DossierFirmService";
 export { DossierItemService } from "./DossierItemService";
 export { DocumentService } from "./DocumentService";
+export {
+    DocumentContextService,
+    type DocumentContextServiceDeps,
+    type GetDocumentContextOptions,
+} from "./DocumentContextService";
 export { PrinterService } from "./PrinterService";
 export { CompliancePolicyService } from "./CompliancePolicyService";
 export { DocumentExportService } from "./DocumentExportService";
