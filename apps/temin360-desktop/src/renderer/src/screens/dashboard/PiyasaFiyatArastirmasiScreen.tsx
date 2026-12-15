@@ -129,6 +129,8 @@ export default function PiyasaFiyatArastirmasiScreen(): React.JSX.Element {
       const hasFirmaTeminDosyaId = hasCol('DATA_TeminFirma', 'temin_dosya_id')
       const hasFirmaTeklifVerdiMi = hasCol('DATA_TeminFirma', 'teklif_verdi_mi')
       const hasFirmaTeklifToplami = hasCol('DATA_TeminFirma', 'teklif_toplami')
+      const hasFirmaTeklifToplamiKurus = hasCol('DATA_TeminFirma', 'teklif_toplami_kurus')
+      const hasFirmaTeklifDurumu = hasCol('DATA_TeminFirma', 'teklif_durumu')
       const hasFirmaKazananMi = hasCol('DATA_TeminFirma', 'kazanan_mi')
       const hasFirmaKazandiMi = hasCol('DATA_TeminFirma', 'kazandi_mi')
       const hasFirmaFirmaId = hasCol('DATA_TeminFirma', 'firma_id')
@@ -176,7 +178,9 @@ export default function PiyasaFiyatArastirmasiScreen(): React.JSX.Element {
         toplamTeklifExpr = 'COUNT(DISTINCT tf.id) as toplam_teklif_sayisi'
 
         const validPriceConditions: string[] = []
+        if (hasFirmaTeklifDurumu) validPriceConditions.push("tf.teklif_durumu IN ('Teklif Verdi', 'Kazandı', 'Elendi')")
         if (hasFirmaTeklifVerdiMi) validPriceConditions.push('tf.teklif_verdi_mi = 1')
+        if (hasFirmaTeklifToplamiKurus) validPriceConditions.push('COALESCE(tf.teklif_toplami_kurus, 0) > 0')
         if (hasFirmaTeklifToplami) validPriceConditions.push('COALESCE(tf.teklif_toplami, 0) > 0')
         if (hasKalemTeklifSupport) validPriceConditions.push(kalemTeklifExistsCond)
 
@@ -185,7 +189,9 @@ export default function PiyasaFiyatArastirmasiScreen(): React.JSX.Element {
         gecerliTeklifExpr = `SUM(CASE WHEN tf.id IS NOT NULL AND ${validPriceCond} THEN 1 ELSE 0 END) as gecerli_teklif_sayisi`
 
         const enDusukCases: string[] = []
-        if (hasFirmaTeklifToplami) {
+        if (hasFirmaTeklifToplamiKurus) {
+          enDusukCases.push('WHEN COALESCE(tf.teklif_toplami_kurus, 0) > 0 THEN ROUND(tf.teklif_toplami_kurus / 100.0, 2)')
+        } else if (hasFirmaTeklifToplami) {
           enDusukCases.push('WHEN COALESCE(tf.teklif_toplami, 0) > 0 THEN tf.teklif_toplami')
         }
         if (hasKalemTeklifSupport) {
@@ -204,6 +210,7 @@ export default function PiyasaFiyatArastirmasiScreen(): React.JSX.Element {
               : 'tf2.temin_dosya_id = d.id'
 
         const winnerConds: string[] = []
+        if (hasFirmaTeklifDurumu) winnerConds.push("tf2.teklif_durumu = 'Kazandı'")
         if (hasFirmaKazandiMi) winnerConds.push('tf2.kazandi_mi = 1')
         if (hasFirmaKazananMi) winnerConds.push('tf2.kazanan_mi = 1')
         const winnerCond = winnerConds.length > 0 ? `(${winnerConds.join(' OR ')})` : '1=0'
@@ -234,9 +241,11 @@ export default function PiyasaFiyatArastirmasiScreen(): React.JSX.Element {
         kazananFirmaExpr = `COALESCE(${winnerFirmSubquery}, ${fallbackWinnerFirm}) as kazanan_firma`
 
         const winnerTutarSubquery =
-          winnerConds.length > 0 && hasFirmaTeklifToplami
-            ? `(SELECT tf2.teklif_toplami FROM DATA_TeminFirma tf2 WHERE ${subFirmaJoinCond} AND ${winnerCond} LIMIT 1)`
-            : 'NULL'
+          winnerConds.length > 0 && hasFirmaTeklifToplamiKurus
+            ? `(SELECT ROUND(tf2.teklif_toplami_kurus / 100.0, 2) FROM DATA_TeminFirma tf2 WHERE ${subFirmaJoinCond} AND ${winnerCond} LIMIT 1)`
+            : winnerConds.length > 0 && hasFirmaTeklifToplami
+              ? `(SELECT tf2.teklif_toplami FROM DATA_TeminFirma tf2 WHERE ${subFirmaJoinCond} AND ${winnerCond} LIMIT 1)`
+              : 'NULL'
 
         kazananTutarExpr = hasDosyaNetOdenen
           ? `COALESCE(${winnerTutarSubquery}, d.net_odenen) as kazanan_tutar`

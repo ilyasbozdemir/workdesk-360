@@ -206,11 +206,12 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
     // 3. Kazanan Firmaları Çek
     const firmaQuery = `
       SELECT 
-        COALESCE(temin_dosya_id, dosya_id) as dosya_id,
-        unvan,
-        vergi_no
-      FROM DATA_TeminFirma
-      WHERE (kazandi_mi = 1 OR kazanan_mi = 1)
+        tf.temin_dosya_id as dosya_id,
+        tf.unvan,
+        f.vergi_no
+      FROM DATA_TeminFirma tf
+      LEFT JOIN TANIM_Firma f ON f.id = tf.firma_id
+      WHERE tf.teklif_durumu = 'Kazandı' AND COALESCE(tf.aktif_mi, 1) = 1
     `
     const firmaRes = await window.electron.ipcRenderer.invoke('db:query', firmaQuery)
     const kazananFirmalar: any[] = firmaRes?.success && Array.isArray(firmaRes.data) ? firmaRes.data : []

@@ -31,31 +31,41 @@ export class SearchRepository {
 
     switch (request.entity) {
       case 'firma': {
-        const where = activeOnly ? 'WHERE COALESCE(aktif_mi, 1) = 1' : ''
+        const where = activeOnly ? 'WHERE COALESCE(f.aktif_mi, 1) = 1' : ''
+        const hasKisiTable = !!this.db
+          .prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='TANIM_FirmaKisi'")
+          .get()
         const rows = this.db
           .prepare(
-            `SELECT id, unvan, firma_kodu, vergi_no, ilgili_adi, telefon
-             FROM TANIM_Firma ${where}`
+            hasKisiTable
+              ? `SELECT f.id, f.unvan, f.firma_kodu, f.vergi_no,
+                        COALESCE(NULLIF(k.ad_soyad, ''), f.ilgili_adi) AS ilgili_kisi,
+                        COALESCE(NULLIF(k.cep_telefonu, ''), NULLIF(k.telefon, ''), f.telefon) AS telefon
+                 FROM TANIM_Firma f
+                 LEFT JOIN TANIM_FirmaKisi k ON k.firma_id = f.id AND k.birincil_mi = 1 AND k.aktif_mi = 1
+                 ${where}`
+              : `SELECT f.id, f.unvan, f.firma_kodu, f.vergi_no, f.ilgili_adi AS ilgili_kisi, f.telefon
+                 FROM TANIM_Firma f ${where}`
           )
           .all() as Array<{
           id: number
           unvan: string
           firma_kodu: string | null
           vergi_no: string | null
-          ilgili_adi: string | null
+          ilgili_kisi: string | null
           telefon: string | null
         }>
 
         matched = rows
           .filter((r) =>
-            matchesTurkishSearch([r.unvan, r.firma_kodu, r.vergi_no, r.ilgili_adi], query)
+            matchesTurkishSearch([r.unvan, r.firma_kodu, r.vergi_no, r.ilgili_kisi], query)
           )
           .sort((a, b) => a.unvan.localeCompare(b.unvan, 'tr-TR'))
           .map((r) => ({
             id: r.id,
             entity: 'firma',
             title: r.unvan,
-            subtitle: r.ilgili_adi || r.telefon || null,
+            subtitle: r.ilgili_kisi || r.telefon || null,
             code: r.vergi_no || r.firma_kodu || null
           }))
         break

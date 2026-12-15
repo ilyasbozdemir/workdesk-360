@@ -13,27 +13,53 @@ SELECT
   df.id as temin_firma_id,
   df.temin_dosya_id as temin_dosya_id,
   COALESCE(df.firma_id, f.id, 0) as firma_id,
+  df.ilgili_kisi_id as ilgili_kisi_id,
+  COALESCE(f.firma_tipi, 'TUZEL') as firma_tipi,
   COALESCE(NULLIF(df.unvan, ''), NULLIF(f.unvan, ''), 'İstekli Firma') as unvan,
-  COALESCE(NULLIF(df.vergi_no, ''), NULLIF(f.vergi_no, '')) as vergi_no,
+  f.vergi_no as vergi_no,
+  f.tc_kimlik_no as tc_kimlik_no,
   f.vergi_dairesi as vergi_dairesi,
-  COALESCE(NULLIF(df.ilgili_kisi, ''), NULLIF(f.ilgili_adi, '')) as ilgili_kisi,
-  COALESCE(NULLIF(df.ilgili_kisi, ''), NULLIF(f.ilgili_adi, '')) as yetkili_ad_soyad,
-  COALESCE(NULLIF(df.telefon, ''), NULLIF(f.telefon, '')) as telefon,
-  COALESCE(NULLIF(df.email, ''), NULLIF(f.email, '')) as email,
-  COALESCE(NULLIF(df.email, ''), NULLIF(f.email, '')) as eposta,
+  COALESCE(NULLIF(fk.ad_soyad, ''), NULLIF(df.ilgili_kisi, ''), NULLIF(f.ilgili_adi, '')) as ilgili_kisi,
+  COALESCE(NULLIF(fk.ad_soyad, ''), NULLIF(df.ilgili_kisi, ''), NULLIF(f.ilgili_adi, '')) as yetkili_ad_soyad,
+  COALESCE(NULLIF(df.telefon, ''), NULLIF(fk.telefon, ''), NULLIF(fk.cep_telefonu, ''), NULLIF(f.telefon, '')) as telefon,
+  COALESCE(NULLIF(df.email, ''), NULLIF(fk.email, ''), NULLIF(f.email, '')) as email,
+  COALESCE(NULLIF(df.email, ''), NULLIF(fk.email, ''), NULLIF(f.email, '')) as eposta,
   f.adres as adres,
   f.il as il,
   f.kara_liste as kara_liste,
   f.kara_liste_neden as kara_liste_neden,
   f.deneyim_skoru as deneyim_skoru,
-  df.davet_edildi_mi as davet_edildi_mi,
+  1 as davet_edildi_mi,
   COALESCE(NULLIF(df.teklif_durumu, ''), 'Davet Edildi') as teklif_durumu,
-  df.teklif_toplami as teklif_toplami,
+  df.teklif_toplami_kurus as teklif_toplami_kurus,
+  CASE WHEN df.teklif_toplami_kurus IS NOT NULL THEN ROUND(df.teklif_toplami_kurus / 100.0, 2) ELSE NULL END as teklif_toplami,
   df.para_birimi as para_birimi,
+  df.kur as kur,
+  df.teklif_toplami_try_kurus as teklif_toplami_try_kurus,
+  df.kdv_dahil_mi as kdv_dahil_mi,
+  df.iskonto_orani as iskonto_orani,
+  df.davet_tarihi as davet_tarihi,
+  df.davet_yontemi as davet_yontemi,
+  df.cevap_tarihi as cevap_tarihi,
+  df.teklif_tarihi as teklif_tarihi,
+  df.teklif_gecerlilik_tarihi as teklif_gecerlilik_tarihi,
+  df.teklif_belgesi_yolu as teklif_belgesi_yolu,
+  df.teslim_suresi as teslim_suresi,
+  df.teknik_uygunluk as teknik_uygunluk,
+  df.teknik_uygunluk_notu as teknik_uygunluk_notu,
+  df.siralama as siralama,
+  df.kazanma_nedeni as kazanma_nedeni,
+  df.red_nedeni as red_nedeni,
+  df.notlar as notlar,
   df.yasaklilik_durumu as yasaklilik_durumu,
+  df.yasaklilik_sorgu_tarihi as yasaklilik_sorgu_tarihi,
+  df.yasaklilik_sorgulayan_id as yasaklilik_sorgulayan_id,
+  df.yasaklilik_kaynagi as yasaklilik_kaynagi,
   df.yasaklilik_belgesi as yasaklilik_belgesi,
-  df.kazandi_mi as kazandi_mi,
-  df.kazanan_mi as kazanan_mi,
+  df.yasaklilik_belge_gecerlilik as yasaklilik_belge_gecerlilik,
+  CASE WHEN df.teklif_durumu IN ('Teklif Verdi', 'Kazandı', 'Elendi') THEN 1 ELSE 0 END as teklif_verdi_mi,
+  CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
+  CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazanan_mi,
   df.aktif_mi as aktif_mi,
   (
     SELECT COUNT(*)
@@ -44,6 +70,7 @@ SELECT
   ) as offer_count
 FROM DATA_TeminFirma df
 LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
+LEFT JOIN TANIM_FirmaKisi fk ON df.ilgili_kisi_id = fk.id
 `;
 
 /**
@@ -59,7 +86,17 @@ export class SqliteDossierFirmRepository implements IDossierFirmRepository {
 
     async listPoolFirms(): Promise<PoolFirmRecord[]> {
         const rows = await this.db.query<PoolFirmRecord>(
-            `SELECT * FROM TANIM_Firma WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY unvan ASC`,
+            `SELECT
+               f.*,
+               k.id AS birincil_kisi_id,
+               k.ad_soyad AS birincil_kisi_adi,
+               COALESCE(NULLIF(k.cep_telefonu, ''), k.telefon) AS birincil_kisi_telefon,
+               k.email AS birincil_kisi_email
+             FROM TANIM_Firma f
+             LEFT JOIN TANIM_FirmaKisi k
+               ON k.firma_id = f.id AND k.birincil_mi = 1 AND k.aktif_mi = 1
+             WHERE COALESCE(f.aktif_mi, 1) = 1
+             ORDER BY f.unvan ASC`,
         );
         const seen = new Set<number>();
         return rows.filter((row) => {
@@ -138,23 +175,32 @@ export class SqliteDossierFirmRepository implements IDossierFirmRepository {
         const firmaKodu = String(nextNum).padStart(4, "0");
 
         const cleanUnvan = input.unvan.trim();
-        const cleanVergiNo = input.vergi_no?.trim() ?? "";
-        const cleanVergiDairesi = input.vergi_dairesi?.trim() ?? "";
-        const cleanIlgili = input.ilgili_adi?.trim() ?? "";
-        const cleanTelefon = input.telefon?.trim() ?? "";
-        const cleanEmail = input.email?.trim() ?? "";
-        const cleanAdres = input.adres?.trim() ?? "";
-        const cleanSehir = input.sehir?.trim() ?? "";
+        const cleanVergiNo = input.vergi_no?.trim() || null;
+        const cleanTckn = input.tc_kimlik_no?.trim() || null;
+        const firmaTipi =
+            input.firma_tipi === "GERCEK" || input.firma_tipi === "TUZEL"
+                ? input.firma_tipi
+                : cleanTckn && !cleanVergiNo
+                  ? "GERCEK"
+                  : "TUZEL";
+        const cleanVergiDairesi = input.vergi_dairesi?.trim() || null;
+        const cleanIlgili = input.ilgili_adi?.trim() || null;
+        const cleanTelefon = input.telefon?.trim() || null;
+        const cleanEmail = input.email?.trim() || null;
+        const cleanAdres = input.adres?.trim() || null;
+        const cleanSehir = input.sehir?.trim() || null;
 
         await this.db.transaction([
             {
                 sql: `INSERT INTO TANIM_Firma (
-                        firma_kodu, unvan, vergi_no, vergi_dairesi, ilgili_adi, telefon, email, adres, il, aktif_mi
-                      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+                        firma_kodu, firma_tipi, unvan, vergi_no, tc_kimlik_no, vergi_dairesi, ilgili_adi, telefon, email, adres, il, aktif_mi
+                      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
                 params: [
                     firmaKodu,
+                    firmaTipi,
                     cleanUnvan,
                     cleanVergiNo,
+                    cleanTckn,
                     cleanVergiDairesi,
                     cleanIlgili,
                     cleanTelefon,
@@ -173,6 +219,18 @@ export class SqliteDossierFirmRepository implements IDossierFirmRepository {
         if (!rows[0]) {
             throw new Error(`Yeni firma havuza kaydedildikten sonra okunamadı: ${cleanUnvan}`);
         }
+
+        if (cleanIlgili) {
+            await this.db.transaction([
+                {
+                    sql: `INSERT OR IGNORE INTO TANIM_FirmaKisi (
+                            firma_id, ad_soyad, kisi_rolu, birincil_mi, telefon, email, aktif_mi
+                          ) VALUES (?, ?, 'Yetkili', 1, ?, ?, 1)`,
+                    params: [rows[0].id, cleanIlgili, cleanTelefon, cleanEmail],
+                },
+            ]);
+        }
+
         return rows[0];
     }
 
@@ -185,21 +243,38 @@ export class SqliteDossierFirmRepository implements IDossierFirmRepository {
         const existingBefore = await this.listDossierFirms(dosyaId);
         const existingIds = new Set(existingBefore.map((f) => f.id));
 
-        const statements: SqlStatement[] = poolFirms.map((pf) => ({
-            sql: `INSERT INTO DATA_TeminFirma (
-                    temin_dosya_id, firma_id, unvan, vergi_no, ilgili_kisi, telefon, email,
-                    davet_edildi_mi, teklif_durumu, aktif_mi
-                  ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'Davet Edildi', 1)`,
-            params: [
-                dosyaId,
-                pf.id,
-                pf.unvan?.trim() || "İstekli Firma",
-                pf.vergi_no?.trim() || "",
-                pf.ilgili_adi?.trim() || "",
-                pf.telefon?.trim() || "",
-                pf.email?.trim() || "",
-            ],
-        }));
+        const statements: SqlStatement[] = [];
+        for (const pf of poolFirms) {
+            const [primaryContact] = await this.db.query<{
+                id: number;
+                ad_soyad: string;
+                telefon: string | null;
+                cep_telefonu: string | null;
+                email: string | null;
+            }>(
+                `SELECT id, ad_soyad, telefon, cep_telefonu, email
+                 FROM TANIM_FirmaKisi
+                 WHERE firma_id = ? AND birincil_mi = 1 AND aktif_mi = 1
+                 LIMIT 1`,
+                [pf.id],
+            );
+
+            statements.push({
+                sql: `INSERT INTO DATA_TeminFirma (
+                        temin_dosya_id, firma_id, ilgili_kisi_id, unvan, ilgili_kisi, telefon, email,
+                        teklif_durumu, aktif_mi
+                      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Davet Edildi', 1)`,
+                params: [
+                    dosyaId,
+                    pf.id,
+                    primaryContact?.id ?? null,
+                    pf.unvan?.trim() || "İstekli Firma",
+                    primaryContact?.ad_soyad || pf.ilgili_adi?.trim() || null,
+                    primaryContact?.cep_telefonu || primaryContact?.telefon || pf.telefon?.trim() || null,
+                    primaryContact?.email || pf.email?.trim() || null,
+                ],
+            });
+        }
 
         await this.db.transaction(statements);
 
@@ -215,47 +290,88 @@ export class SqliteDossierFirmRepository implements IDossierFirmRepository {
         const setClauses: string[] = [];
         const params: unknown[] = [];
 
-        if (patch.unvan !== undefined) {
-            setClauses.push("unvan = ?");
-            params.push(patch.unvan.trim());
+        const pushField = (col: string, val: unknown) => {
+            setClauses.push(`${col} = ?`);
+            params.push(val);
+        };
+
+        if (patch.unvan !== undefined) pushField("unvan", patch.unvan.trim());
+        if (patch.ilgili_kisi_id !== undefined) pushField("ilgili_kisi_id", patch.ilgili_kisi_id);
+        if (patch.ilgili_kisi !== undefined) pushField("ilgili_kisi", patch.ilgili_kisi);
+        if (patch.telefon !== undefined) pushField("telefon", patch.telefon);
+        if (patch.email !== undefined) pushField("email", patch.email);
+        if (patch.teklif_durumu !== undefined) pushField("teklif_durumu", patch.teklif_durumu);
+        if (patch.teklif_toplami_kurus !== undefined) {
+            pushField("teklif_toplami_kurus", patch.teklif_toplami_kurus);
+        } else if (patch.teklif_toplami !== undefined) {
+            const kurus =
+                patch.teklif_toplami === null
+                    ? null
+                    : Math.round(Number(patch.teklif_toplami) * 100);
+            pushField("teklif_toplami_kurus", kurus);
         }
-        if (patch.vergi_no !== undefined) {
-            setClauses.push("vergi_no = ?");
-            params.push(patch.vergi_no);
+        if (patch.para_birimi !== undefined) pushField("para_birimi", patch.para_birimi);
+        if (patch.kur !== undefined) pushField("kur", patch.kur);
+        if (patch.teklif_toplami_try_kurus !== undefined) {
+            pushField("teklif_toplami_try_kurus", patch.teklif_toplami_try_kurus);
         }
-        if (patch.ilgili_kisi !== undefined) {
-            setClauses.push("ilgili_kisi = ?");
-            params.push(patch.ilgili_kisi);
+        if (patch.kdv_dahil_mi !== undefined) pushField("kdv_dahil_mi", patch.kdv_dahil_mi);
+        if (patch.iskonto_orani !== undefined) pushField("iskonto_orani", patch.iskonto_orani);
+        if (patch.davet_tarihi !== undefined) pushField("davet_tarihi", patch.davet_tarihi);
+        if (patch.davet_yontemi !== undefined) pushField("davet_yontemi", patch.davet_yontemi);
+        if (patch.cevap_tarihi !== undefined) pushField("cevap_tarihi", patch.cevap_tarihi);
+        if (patch.teklif_tarihi !== undefined) pushField("teklif_tarihi", patch.teklif_tarihi);
+        if (patch.teklif_gecerlilik_tarihi !== undefined) {
+            pushField("teklif_gecerlilik_tarihi", patch.teklif_gecerlilik_tarihi);
         }
-        if (patch.telefon !== undefined) {
-            setClauses.push("telefon = ?");
-            params.push(patch.telefon);
+        if (patch.teklif_belgesi_yolu !== undefined) {
+            pushField("teklif_belgesi_yolu", patch.teklif_belgesi_yolu);
         }
-        if (patch.email !== undefined) {
-            setClauses.push("email = ?");
-            params.push(patch.email);
+        if (patch.teslim_suresi !== undefined) pushField("teslim_suresi", patch.teslim_suresi);
+        if (patch.teknik_uygunluk !== undefined) pushField("teknik_uygunluk", patch.teknik_uygunluk);
+        if (patch.teknik_uygunluk_notu !== undefined) {
+            pushField("teknik_uygunluk_notu", patch.teknik_uygunluk_notu);
         }
-        if (patch.teklif_durumu !== undefined) {
-            setClauses.push("teklif_durumu = ?");
-            params.push(patch.teklif_durumu);
-        }
+        if (patch.siralama !== undefined) pushField("siralama", patch.siralama);
+        if (patch.kazanma_nedeni !== undefined) pushField("kazanma_nedeni", patch.kazanma_nedeni);
+        if (patch.red_nedeni !== undefined) pushField("red_nedeni", patch.red_nedeni);
+        if (patch.notlar !== undefined) pushField("notlar", patch.notlar);
         if (patch.yasaklilik_durumu !== undefined) {
-            setClauses.push("yasaklilik_durumu = ?");
-            params.push(patch.yasaklilik_durumu);
+            pushField("yasaklilik_durumu", patch.yasaklilik_durumu);
+        }
+        if (patch.yasaklilik_sorgu_tarihi !== undefined) {
+            pushField("yasaklilik_sorgu_tarihi", patch.yasaklilik_sorgu_tarihi);
+        }
+        if (patch.yasaklilik_sorgulayan_id !== undefined) {
+            pushField("yasaklilik_sorgulayan_id", patch.yasaklilik_sorgulayan_id);
+        }
+        if (patch.yasaklilik_kaynagi !== undefined) {
+            pushField("yasaklilik_kaynagi", patch.yasaklilik_kaynagi);
         }
         if (patch.yasaklilik_belgesi !== undefined) {
-            setClauses.push("yasaklilik_belgesi = ?");
-            params.push(patch.yasaklilik_belgesi);
+            pushField("yasaklilik_belgesi", patch.yasaklilik_belgesi);
+        }
+        if (patch.yasaklilik_belge_gecerlilik !== undefined) {
+            pushField("yasaklilik_belge_gecerlilik", patch.yasaklilik_belge_gecerlilik);
         }
 
         if (setClauses.length > 0) {
+            const statements: SqlStatement[] = [];
+            // Tek kazanan kuralı: Kazandı yapılırken aynı dosyadaki önceki kazananı atomik olarak Elendi yap
+            if (patch.teklif_durumu === "Kazandı") {
+                statements.push({
+                    sql: `UPDATE DATA_TeminFirma
+                          SET teklif_durumu = 'Elendi'
+                          WHERE temin_dosya_id = ? AND id != ? AND teklif_durumu = 'Kazandı' AND aktif_mi = 1`,
+                    params: [dosyaId, teminFirmaId],
+                });
+            }
             params.push(teminFirmaId, dosyaId);
-            await this.db.transaction([
-                {
-                    sql: `UPDATE DATA_TeminFirma SET ${setClauses.join(", ")} WHERE id = ? AND temin_dosya_id = ?`,
-                    params,
-                },
-            ]);
+            statements.push({
+                sql: `UPDATE DATA_TeminFirma SET ${setClauses.join(", ")} WHERE id = ? AND temin_dosya_id = ?`,
+                params,
+            });
+            await this.db.transaction(statements);
         }
 
         return this.findDossierFirmById(dosyaId, teminFirmaId);

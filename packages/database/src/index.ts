@@ -39,7 +39,10 @@ import { TANIM_SurecTaslak } from "./tables/TANIM_SurecTaslak";
 // 3. FİRMA VE TEDARİKÇİ YÖNETİMİ
 // ============================================================================
 import { TANIM_Firma } from "./tables/TANIM_Firma";
+import { TANIM_FirmaKisi } from "./tables/TANIM_FirmaKisi";
+import { TANIM_FirmaBankaHesabi } from "./tables/TANIM_FirmaBankaHesabi";
 import { TANIM_FirmaIletisimNotu } from "./tables/TANIM_FirmaIletisimNotu";
+import { ensureFirmaSchemaObjects } from "./migrations/v53FirmaExpansion";
 
 // ============================================================================
 // 4. MALZEME, POZ, TAŞINIR VE BÜTÇE KODLARI
@@ -199,6 +202,18 @@ export const rawTables = [
    * - **İlişkiler:** `DATA_TeminFirma.firma_id` üzerinden dosyalara bağlanır.
    */
   TANIM_Firma,
+
+  /**
+   * **TANIM_FirmaKisi**: Firma İlgili Kişileri ve Yetkililer (N adet)
+   * - **İlişkiler:** `firma_id` -> `TANIM_Firma(id)` ON DELETE CASCADE.
+   */
+  TANIM_FirmaKisi,
+
+  /**
+   * **TANIM_FirmaBankaHesabi**: Firma Banka Hesapları ve IBAN Bilgileri (N adet)
+   * - **İlişkiler:** `firma_id` -> `TANIM_Firma(id)` ON DELETE CASCADE.
+   */
+  TANIM_FirmaBankaHesabi,
 
   /**
    * **TANIM_FirmaIletisimNotu**: Firma Görüşme ve Teklif İletişim Notları
@@ -884,6 +899,15 @@ export function initializeDatabase(
     targetSchema,
   });
 
+  // Firma & DATA_TeminFirma görünüm, trigger ve kısmi indeksleri (v53)
+  if (!appName || !appName.includes("ihale360")) {
+    try {
+      ensureFirmaSchemaObjects(db);
+    } catch (firmaObjErr) {
+      console.warn("[FirmaSchema] Görünüm/trigger kurulum uyarısı:", firmaObjErr);
+    }
+  }
+
   // Geliştirme/test ortamı için başlangıç test personelleri (Seed)
   // Yalnızca açıkça `seedTestData: true` istendiğinde eklenir. Varsayılan: false (üretim güvenliği).
   const shouldSeed = Boolean(resolvedOptions?.seedTestData);
@@ -1130,6 +1154,16 @@ export { DATA_KutuphaneYerTutucu } from "./tables/DATA_KutuphaneYerTutucu";
 export { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
 export { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 export { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
+export { TANIM_Firma } from "./tables/TANIM_Firma";
+export { TANIM_FirmaKisi } from "./tables/TANIM_FirmaKisi";
+export { TANIM_FirmaBankaHesabi } from "./tables/TANIM_FirmaBankaHesabi";
+export { TANIM_FirmaIletisimNotu } from "./tables/TANIM_FirmaIletisimNotu";
+export {
+  ensureFirmaSchemaObjects,
+  runV53FirmaExpansionMigration,
+  isValidTurkishIban,
+  normalizeIban,
+} from "./migrations/v53FirmaExpansion";
 export { faturalar } from "./tables/faturalar";
 export {
   createKyselyClient,

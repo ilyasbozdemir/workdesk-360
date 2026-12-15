@@ -582,7 +582,9 @@ export function useMalzemeTablosuActions({
       setIsExportingMasterExcel(true);
       const firmalarRes = await (window as any).electron.ipcRenderer.invoke(
         "db:query",
-        `SELECT f.*, tf.id as temin_firma_id, tf.kazandi_mi, tf.teklif_toplami 
+        `SELECT f.*, tf.id as temin_firma_id,
+                CASE WHEN tf.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
+                ROUND(COALESCE(tf.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami
          FROM DATA_TeminFirma tf 
          JOIN TANIM_Firma f ON tf.firma_id = f.id 
          WHERE tf.temin_dosya_id = ?`,

@@ -79,7 +79,11 @@ export class SqliteFileRepository implements FileRepository {
     const bidders = await this.db.query<
       { id: number; unvan: string; vergi_no: string | null }
     >(
-      "SELECT id, unvan, vergi_no FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND COALESCE(aktif_mi, 1) = 1 ORDER BY id",
+      `SELECT df.id, df.unvan, f.vergi_no
+       FROM DATA_TeminFirma df
+       LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
+       WHERE df.temin_dosya_id = ? AND COALESCE(df.aktif_mi, 1) = 1
+       ORDER BY df.id`,
       [id],
     );
     const quotes = await this.db.query<
@@ -89,7 +93,7 @@ export class SqliteFileRepository implements FileRepository {
       [id],
     );
     const [winner] = await this.db.query<{ id: number }>(
-      "SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND COALESCE(kazandi_mi, 0) = 1 ORDER BY id LIMIT 1",
+      "SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND teklif_durumu = 'Kazandı' AND COALESCE(aktif_mi, 1) = 1 ORDER BY id LIMIT 1",
       [id],
     );
     const prefs = await this.prefs.read(id);
@@ -171,14 +175,15 @@ export class SqliteFileRepository implements FileRepository {
       }
     }
     for (const [bidderId, total] of perBidder) {
+      const kurus = Math.round(toTL(total) * 100);
       tx.push({
         sql:
-          "UPDATE DATA_TeminFirma SET teklif_toplami = ?, teklif_verdi_mi = 1, teklif_durumu = 'Teklif Verildi' WHERE id = ? AND temin_dosya_id = ?",
-        params: [toTL(total), bidderId, s.id],
+          "UPDATE DATA_TeminFirma SET teklif_toplami_kurus = ?, teklif_toplami_try_kurus = CASE WHEN COALESCE(para_birimi, 'TRY') = 'TRY' THEN ? ELSE ROUND(? * COALESCE(kur, 1)) END, teklif_durumu = CASE WHEN teklif_durumu = 'Kazandı' THEN 'Kazandı' ELSE 'Teklif Verdi' END WHERE id = ? AND temin_dosya_id = ?",
+        params: [kurus, kurus, kurus, bidderId, s.id],
       });
     }
 
-    // 2) Kazanan (winnerSyncService ile aynı sözleşme)
+    // 2) Kazanan (tek kaynak teklif_durumu + ux_teminfirma_tek_kazanan)
     if (s.winnerId !== undefined) {
       tx.push({
         sql:
@@ -187,8 +192,13 @@ export class SqliteFileRepository implements FileRepository {
       });
       tx.push({
         sql:
-          "UPDATE DATA_TeminFirma SET kazandi_mi = CASE WHEN id = ? THEN 1 ELSE 0 END, kazanan_mi = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE temin_dosya_id = ?",
-        params: [s.winnerId, s.winnerId, s.id],
+          "UPDATE DATA_TeminFirma SET teklif_durumu = 'Elendi' WHERE temin_dosya_id = ? AND id != ? AND teklif_durumu = 'Kazandı'",
+        params: [s.id, s.winnerId],
+      });
+      tx.push({
+        sql:
+          "UPDATE DATA_TeminFirma SET teklif_durumu = 'Kazandı' WHERE id = ? AND temin_dosya_id = ?",
+        params: [s.winnerId, s.id],
       });
     }
 

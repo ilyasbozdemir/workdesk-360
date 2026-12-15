@@ -68,9 +68,12 @@ export const COLUMN_OVERRIDE_REGISTRY: Record<string, Record<string, ColumnOverr
     tags: { logicalType: 'json' },
   },
   DATA_TeminFirma: {
-    teklif_toplami: { logicalType: 'decimal', scale: 4, precision: 18, isFinancial: true },
-    teklif_verdi_mi: { logicalType: 'boolean' },
-    kazandi_mi: { logicalType: 'boolean' },
+    teklif_toplami_kurus: { logicalType: 'integer', isFinancial: true, description: 'Teklif toplamı (kuruş)' },
+    teklif_toplami_try_kurus: { logicalType: 'integer', isFinancial: true, description: 'TRY karşılığı teklif toplamı (kuruş)' },
+    kur: { logicalType: 'decimal', scale: 4, precision: 18, isFinancial: false },
+    iskonto_orani: { logicalType: 'decimal', scale: 2, precision: 6, isFinancial: false },
+    kdv_dahil_mi: { logicalType: 'boolean' },
+    aktif_mi: { logicalType: 'boolean' },
   },
   DATA_TeminKalem: {
     miktar: { logicalType: 'decimal', scale: 4, precision: 18, isFinancial: false },

@@ -37,7 +37,8 @@ export * from "./database/schema";
 export * from "./database/sqlite/BetterSqliteExecutor";
 export * from "./database/sqlite/IpcSqlExecutor";
 export * from "./database/sqlite/SqliteTransaction";
-export * from "./database/temin/TeminPackage";
+// Not: Node-only TeminPackage (.temin arşiv I/O) browser/renderer sızıntısını önlemek için
+// `@worksuite-360/core/node` alt yolundan dışa aktarılır (bkz. src/node.ts).
 
 // 5. Persistence ve Repository Mimarisi
 export * from "./persistence/contracts/IReadRepository";

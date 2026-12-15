@@ -780,37 +780,38 @@ export async function executeDossierEzmeSync(
               ? 1
               : 0
 
-          // DATA_TeminFirma kaydını oluştur
+          // DATA_TeminFirma kaydını oluştur (v53: tek kaynak teklif_durumu + kuruş)
+          const teklifKurus =
+            Number(t.tutarKdvHaric) > 0 ? Math.round(Number(t.tutarKdvHaric) * 100) : null
+          const normalizedDurum = isKazanan
+            ? 'Kazandı'
+            : teklifKurus && teklifKurus > 0
+              ? 'Teklif Verdi'
+              : 'Davet Edildi'
           txQueries.push({
-            sql: `INSERT INTO DATA_TeminFirma (
-              temin_dosya_id, dosya_id, firma_id, unvan, vergi_no, telefon,
-              teklif_verdi_mi, teklif_toplami, kazandi_mi, kazanan_mi, teklif_durumu,
-              davet_tarihi, teklif_tarihi
+            sql: `INSERT OR IGNORE INTO DATA_TeminFirma (
+              temin_dosya_id, firma_id, unvan, telefon,
+              teklif_toplami_kurus, teklif_toplami_try_kurus, teklif_durumu,
+              davet_tarihi, teklif_tarihi, aktif_mi
             ) VALUES (
-              ?, ?,
-              COALESCE(
-                (SELECT id FROM TANIM_Firma
-                 WHERE (? IS NOT NULL AND TRIM(?) != '' AND vergi_no = TRIM(?))
-                    OR LOWER(TRIM(unvan)) = LOWER(TRIM(?))
-                 ORDER BY id ASC LIMIT 1),
-                0
-              ),
-              ?, ?, ?, 1, ?, ?, ?, ?, ?, ?
+              ?,
+              (SELECT id FROM TANIM_Firma
+               WHERE (? IS NOT NULL AND TRIM(?) != '' AND vergi_no = TRIM(?))
+                  OR LOWER(TRIM(unvan)) = LOWER(TRIM(?))
+               ORDER BY id ASC LIMIT 1),
+              ?, ?, ?, ?, ?, ?, ?, 1
             )`,
             params: [
               targetDosyaParam,
-              targetDosyaParam,
               cleanVergiNo,
               cleanVergiNo,
               cleanVergiNo,
               firmaAdi,
               firmaAdi,
-              cleanVergiNo,
               t.iletisim || null,
-              t.tutarKdvHaric || 0,
-              isKazanan,
-              isKazanan,
-              t.durum || 'Teklif Geldi',
+              teklifKurus,
+              teklifKurus,
+              normalizedDurum,
               t.istekTarihi || null,
               t.teklifTarihi || null
             ]

@@ -26,9 +26,8 @@ const EMPTY_FIRMA_FORM: FirmaInput = {
   faks: '',
   email: '',
   web_adresi: '',
-  banka_adi: '',
-  sube_kodu_adi: '',
-  hesap_no: '',
+  firma_tipi: 'TUZEL',
+  e_fatura_mukellefi_mi: 0,
   tc_kimlik_no: '',
   dogum_tarihi: '',
   vergi_dairesi: '',
@@ -39,8 +38,7 @@ const EMPTY_FIRMA_FORM: FirmaInput = {
   kara_liste: 0,
   kara_liste_neden: '',
   son_iletisim_tarihi: '',
-  sorumlu_personel_id: null,
-  iletisim_notlari: '[]'
+  sorumlu_personel_id: null
 }
 
 export type { Firma, FirmaColumn, FiyatIstenenFirmalarınSecilmesiProps }

@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { DossierFirmRecord, PoolFirmRecord } from '@temin360/direct-procurement-core'
+import type {
+  DossierFirmRecord,
+  PoolFirmRecord,
+  TeklifDurumu,
+  UpdateDossierFirmInput
+} from '@temin360/direct-procurement-core'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { dialogs } from '../../../../components/ui/alertDialogContext'
 import { getProcurementClient } from '../../../../services/procurement/procurementClient'
+import {
+  changeTeminFirmaDurum,
+  computeTryKurus,
+  recalculateDossierOfferRankings
+} from '../../../../services/firma/firmaService'
 import { emitAppEvent, useAppEventListener } from '../../../../utils/appEvents'
 
 export interface TeminFirmaItem {
@@ -256,19 +266,34 @@ export function useIstekliFirmalarLogic() {
     }
   }
 
-  const handleUpdateYasaklilikDurumu = async (status: string): Promise<void> => {
+  const handleUpdateYasaklilikDurumu = async (
+    status: string,
+    meta?: {
+      yasaklilik_sorgu_tarihi?: string | null
+      yasaklilik_kaynagi?: string | null
+      yasaklilik_belge_gecerlilik?: string | null
+    }
+  ): Promise<void> => {
     if (!activeFirmaForQuery || !activeDosyaId) return
     try {
       const client = getProcurementClient()
+      const patch: UpdateDossierFirmInput = {
+        yasaklilik_durumu: status,
+        yasaklilik_sorgu_tarihi:
+          meta?.yasaklilik_sorgu_tarihi ?? new Date().toISOString().slice(0, 10),
+        yasaklilik_kaynagi: meta?.yasaklilik_kaynagi ?? activeFirmaForQuery.yasaklilik_kaynagi ?? 'EKAP',
+        yasaklilik_belge_gecerlilik:
+          meta?.yasaklilik_belge_gecerlilik ?? activeFirmaForQuery.yasaklilik_belge_gecerlilik ?? null
+      }
       const res = await client.updateDossierFirm(
         activeDosyaId,
         activeFirmaForQuery.temin_firma_id,
-        { yasaklilik_durumu: status }
+        patch
       )
       if (res.success) {
         setActiveFirmaForQuery({
           ...activeFirmaForQuery,
-          yasaklilik_durumu: status
+          ...patch
         })
         void loadFirms()
       } else {
@@ -282,6 +307,79 @@ export function useIstekliFirmalarLogic() {
       await dialogs.alert({
         title: 'Hata',
         message: 'Durum güncellenirken hata: ' + err.message,
+        variant: 'danger'
+      })
+    }
+  }
+
+  const handleUpdateOfferDetails = async (
+    teminFirmaId: number,
+    patch: UpdateDossierFirmInput & { teklif_toplami_tl?: number | null }
+  ): Promise<void> => {
+    if (!activeDosyaId) return
+    const target = associatedFirms.find((f) => f.temin_firma_id === teminFirmaId)
+
+    // Yasaklı veya kara listedeki firma Kazandı yapılmak istenirse belirgin uyarı + onay
+    if (
+      patch.teklif_durumu === 'Kazandı' &&
+      target &&
+      (target.yasaklilik_durumu === 'Yasaklı' || target.kara_liste === 1)
+    ) {
+      const ok = await dialogs.confirm({
+        title: 'Yasaklı / Kara Liste Uyarısı',
+        message: `"${target.unvan}" firması ${target.yasaklilik_durumu === 'Yasaklı' ? 'YASAKLI' : 'KARA LİSTE'} durumundadır! Yine de kazanan yüklenici olarak işaretlemek istiyor musunuz?`,
+        variant: 'danger',
+        confirmText: 'Yine de Kazandı Yap'
+      })
+      if (!ok) return
+    }
+
+    try {
+      const { teklif_toplami_tl, ...rest } = patch
+      const updatePatch: UpdateDossierFirmInput = { ...rest }
+
+      if (teklif_toplami_tl !== undefined) {
+        const currency = patch.para_birimi ?? target?.para_birimi ?? 'TRY'
+        const rate = patch.kur ?? target?.kur ?? 1
+        const { kurus, tryKurus } = computeTryKurus(teklif_toplami_tl, currency, rate)
+        updatePatch.teklif_toplami_kurus = kurus
+        updatePatch.teklif_toplami_try_kurus = tryKurus
+        updatePatch.para_birimi = currency
+        updatePatch.kur = currency === 'TRY' ? 1 : Number(rate) > 0 ? Number(rate) : 1
+      }
+
+      if (patch.teklif_durumu) {
+        await changeTeminFirmaDurum(
+          activeDosyaId,
+          teminFirmaId,
+          patch.teklif_durumu as TeklifDurumu,
+          {
+            kazanmaNedeni: patch.kazanma_nedeni,
+            redNedeni: patch.red_nedeni
+          }
+        )
+        delete updatePatch.teklif_durumu
+      }
+
+      if (Object.keys(updatePatch).length > 0) {
+        const client = getProcurementClient()
+        const res = await client.updateDossierFirm(activeDosyaId, teminFirmaId, updatePatch)
+        if (!res.success) {
+          throw new Error(res.error.message)
+        }
+      }
+
+      if (teklif_toplami_tl !== undefined || patch.kur !== undefined || patch.para_birimi !== undefined) {
+        await recalculateDossierOfferRankings(activeDosyaId)
+      }
+
+      emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
+      emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
+      await loadFirms()
+    } catch (err: any) {
+      await dialogs.alert({
+        title: 'Güncelleme Hatası',
+        message: err?.message || String(err),
         variant: 'danger'
       })
     }
@@ -306,6 +404,7 @@ export function useIstekliFirmalarLogic() {
     handleCloseQueryModal,
     handleDeleteBelge,
     handleUploadBelge,
-    handleUpdateYasaklilikDurumu
+    handleUpdateYasaklilikDurumu,
+    handleUpdateOfferDetails
   }
 }

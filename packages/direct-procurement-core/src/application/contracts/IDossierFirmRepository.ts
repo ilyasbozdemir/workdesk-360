@@ -4,10 +4,16 @@
 export interface PoolFirmRecord {
     id: number;
     firma_kodu?: string | null;
+    firma_tipi?: "GERCEK" | "TUZEL" | null;
     unvan: string;
     vergi_no?: string | null;
+    tc_kimlik_no?: string | null;
     vergi_dairesi?: string | null;
     ilgili_adi?: string | null;
+    birincil_kisi_id?: number | null;
+    birincil_kisi_adi?: string | null;
+    birincil_kisi_telefon?: string | null;
+    birincil_kisi_email?: string | null;
     telefon?: string | null;
     email?: string | null;
     adres?: string | null;
@@ -32,8 +38,12 @@ export interface DossierFirmRecord {
     temin_dosya_id: number;
     /** `TANIM_Firma.id` (havuz firma kimliği) */
     firma_id: number;
+    /** `TANIM_FirmaKisi.id` (seçili ilgili kişi) */
+    ilgili_kisi_id?: number | null;
+    firma_tipi?: "GERCEK" | "TUZEL" | null;
     unvan: string;
     vergi_no?: string | null;
+    tc_kimlik_no?: string | null;
     vergi_dairesi?: string | null;
     ilgili_kisi?: string | null;
     yetkili_ad_soyad?: string | null;
@@ -45,12 +55,39 @@ export interface DossierFirmRecord {
     kara_liste?: number | null;
     kara_liste_neden?: string | null;
     deneyim_skoru?: number | null;
-    davet_edildi_mi?: number | null;
+    /** Tek kaynak durum */
     teklif_durumu?: string | null;
+    /** Kuruş cinsinden teklif toplamı (INTEGER) */
+    teklif_toplami_kurus?: number | null;
+    /** TL karşılığı (hesaplanan) */
     teklif_toplami?: number | null;
     para_birimi?: string | null;
+    kur?: number | null;
+    teklif_toplami_try_kurus?: number | null;
+    kdv_dahil_mi?: number | null;
+    iskonto_orani?: number | null;
+    davet_tarihi?: string | null;
+    davet_yontemi?: string | null;
+    cevap_tarihi?: string | null;
+    teklif_tarihi?: string | null;
+    teklif_gecerlilik_tarihi?: string | null;
+    teklif_belgesi_yolu?: string | null;
+    teslim_suresi?: string | null;
+    teknik_uygunluk?: string | null;
+    teknik_uygunluk_notu?: string | null;
+    siralama?: number | null;
+    kazanma_nedeni?: string | null;
+    red_nedeni?: string | null;
+    notlar?: string | null;
     yasaklilik_durumu?: string | null;
+    yasaklilik_sorgu_tarihi?: string | null;
+    yasaklilik_sorgulayan_id?: number | null;
+    yasaklilik_kaynagi?: string | null;
     yasaklilik_belgesi?: string | null;
+    yasaklilik_belge_gecerlilik?: string | null;
+    /** `teklif_durumu` üzerinden türetilen geriye dönük uyumluluk bayrakları */
+    davet_edildi_mi?: number | null;
+    teklif_verdi_mi?: number | null;
     kazandi_mi?: number | null;
     kazanan_mi?: number | null;
     aktif_mi?: number | null;
@@ -59,8 +96,10 @@ export interface DossierFirmRecord {
 }
 
 export interface CreatePoolFirmInput {
+    firma_tipi?: "GERCEK" | "TUZEL";
     unvan: string;
     vergi_no?: string;
+    tc_kimlik_no?: string;
     vergi_dairesi?: string;
     ilgili_adi?: string;
     telefon?: string;
@@ -71,14 +110,38 @@ export interface CreatePoolFirmInput {
 
 export interface UpdateDossierFirmInput {
     unvan?: string;
-    vergi_no?: string | null;
+    ilgili_kisi_id?: number | null;
     ilgili_kisi?: string | null;
     telefon?: string | null;
     email?: string | null;
     teklif_durumu?: string | null;
+    teklif_toplami_kurus?: number | null;
+    teklif_toplami?: number | null;
+    para_birimi?: string | null;
+    kur?: number | null;
+    teklif_toplami_try_kurus?: number | null;
+    kdv_dahil_mi?: number | null;
+    iskonto_orani?: number | null;
+    davet_tarihi?: string | null;
+    davet_yontemi?: string | null;
+    cevap_tarihi?: string | null;
+    teklif_tarihi?: string | null;
+    teklif_gecerlilik_tarihi?: string | null;
+    teklif_belgesi_yolu?: string | null;
+    teslim_suresi?: string | null;
+    teknik_uygunluk?: string | null;
+    teknik_uygunluk_notu?: string | null;
+    siralama?: number | null;
+    kazanma_nedeni?: string | null;
+    red_nedeni?: string | null;
+    notlar?: string | null;
     yasaklilik_durumu?: string | null;
+    yasaklilik_sorgu_tarihi?: string | null;
+    yasaklilik_sorgulayan_id?: number | null;
+    yasaklilik_kaynagi?: string | null;
     /** `null` gönderilirse yasaklılık belgesi temizlenir */
     yasaklilik_belgesi?: string | null;
+    yasaklilik_belge_gecerlilik?: string | null;
 }
 
 export interface InviteFirmsResult {

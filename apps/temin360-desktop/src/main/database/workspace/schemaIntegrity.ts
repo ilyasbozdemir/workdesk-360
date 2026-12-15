@@ -4,7 +4,8 @@ import {
   runMigrations,
   getAppSchemaMax,
   initSessionContext,
-  registerDefaultAuditTriggers
+  registerDefaultAuditTriggers,
+  ensureFirmaSchemaObjects
 } from '@dt/database'
 import { seedUnitConversions } from './conversionsSeed'
 import { seedDefaultCommissions } from './commissionsSeed'
@@ -357,8 +358,7 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     { name: 'kara_liste', def: 'INTEGER DEFAULT 0' },
     { name: 'kara_liste_neden', def: 'TEXT' },
     { name: 'son_iletisim_tarihi', def: 'TEXT' },
-    { name: 'sorumlu_personel_id', def: 'INTEGER' },
-    { name: 'iletisim_notlari', def: 'TEXT' }
+    { name: 'sorumlu_personel_id', def: 'INTEGER' }
   ]
   for (const c of firmaCrmColumns) {
     safeAddColumn(db, 'TANIM_Firma', c.name, c.def)
@@ -789,74 +789,39 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
       console.warn('[ensureSchemaIntegrity] DATA_TeminBelgeSnapshot migrasyon hatasi:', migErr)
     }
   }
-// 11. DATA_TeminFirma Kazanan Kolonları
-  safeAddColumn(db, 'DATA_TeminFirma', 'kazanan_mi', 'INTEGER DEFAULT 0')
-  safeAddColumn(db, 'DATA_TeminFirma', 'kazandi_mi', 'INTEGER DEFAULT 0')
+  // 11. Firma & DATA_TeminFirma v53 görünüm, trigger ve kısmi indeks doğrulaması
+  try {
+    ensureFirmaSchemaObjects(db)
+  } catch (firmaObjErr) {
+    console.warn('[schemaIntegrity] Firma/DATA_TeminFirma v53 obje doğrulama uyarısı:', firmaObjErr)
+  }
 
-  if (isPhysicalTable(db, 'DATA_TeminFirma')) {
-    // Faz 1.2: Eski verileri sessizce ezmeden çelişkili veya tek taraflı kayıtları tespit et ve raporla
+  if (isPhysicalTable(db, 'DATA_TeminFirma') && isPhysicalTable(db, 'TANIM_Firma')) {
     try {
-      const discrepancies = db
-        .prepare(
-          'SELECT temin_dosya_id, id, firma_id, kazandi_mi, kazanan_mi FROM DATA_TeminFirma WHERE COALESCE(kazandi_mi, 0) != COALESCE(kazanan_mi, 0)'
+      db.prepare(`
+        UPDATE DATA_TeminFirma
+        SET firma_id = (
+          SELECT id FROM TANIM_Firma
+          WHERE LOWER(TRIM(TANIM_Firma.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
+          LIMIT 1
         )
-        .all() as { temin_dosya_id: number; id: number; firma_id: number | null; kazandi_mi: number; kazanan_mi: number }[]
-
-      if (discrepancies.length > 0) {
-        console.warn(
-          `[schemaIntegrity] DATA_TeminFirma tablosunda ${discrepancies.length} adet kazanan bayrak uyumsuzluğu tespit edildi (sessizce ezilmedi):`,
-          discrepancies
-        )
-      }
-    } catch (checkErr) {
-      console.warn('[schemaIntegrity] DATA_TeminFirma kazanan bayrakları kontrolü hatası:', checkErr)
-    }
-
-    // 11b. DATA_TeminFirma firma_id Otomatik Eşleştirme & Onarım
-    // unvan veya vergi_no üzerinden TANIM_Firma ile eşleştiği halde firma_id = 0 veya NULL kalmış kayıtları bağla
-    if (isPhysicalTable(db, 'TANIM_Firma')) {
-      try {
-        db.prepare(`
-          UPDATE DATA_TeminFirma
-          SET firma_id = (
-            SELECT id FROM TANIM_Firma
+        WHERE (firma_id IS NULL OR firma_id = 0)
+          AND unvan IS NOT NULL
+          AND TRIM(unvan) != ''
+          AND EXISTS (
+            SELECT 1 FROM TANIM_Firma
             WHERE LOWER(TRIM(TANIM_Firma.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-            LIMIT 1
           )
-          WHERE (firma_id IS NULL OR firma_id = 0)
-            AND unvan IS NOT NULL
-            AND TRIM(unvan) != ''
-            AND EXISTS (
-              SELECT 1 FROM TANIM_Firma
-              WHERE LOWER(TRIM(TANIM_Firma.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-            )
-        `).run()
-
-        db.prepare(`
-          UPDATE DATA_TeminFirma
-          SET firma_id = (
-            SELECT id FROM TANIM_Firma
-            WHERE vergi_no IS NOT NULL AND vergi_no != '' AND vergi_no = DATA_TeminFirma.vergi_no
-            LIMIT 1
-          )
-          WHERE (firma_id IS NULL OR firma_id = 0)
-            AND vergi_no IS NOT NULL
-            AND TRIM(vergi_no) != ''
-            AND EXISTS (
-              SELECT 1 FROM TANIM_Firma
-              WHERE vergi_no IS NOT NULL AND vergi_no != '' AND vergi_no = DATA_TeminFirma.vergi_no
-            )
-        `).run()
-      } catch (firmRepairErr) {
-        console.warn('[schemaIntegrity] DATA_TeminFirma firma_id eşleştirme uyarısı:', firmRepairErr)
-      }
+      `).run()
+    } catch (firmRepairErr) {
+      console.warn('[schemaIntegrity] DATA_TeminFirma firma_id eşleştirme uyarısı:', firmRepairErr)
     }
   }
 
   // 12. Çocuk Tablolar dosya_id Senkronizasyonu ve Tetikleyicileri
+  // Not: DATA_TeminFirma v53 ile alias dosya_id kolonunu kaldırdı (VIEW_TeminFirma_Uyumluluk üzerinden verilir).
   const dosyaChildTables = [
     'DATA_TeminKalem',
-    'DATA_TeminFirma',
     'DATA_TeminKomisyon',
     'DATA_TeminBelge',
     'DATA_TeminKalemTeklif',

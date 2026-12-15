@@ -293,18 +293,16 @@ export async function cloneDosyaWithDb(
         for (const f of oldFirms) {
           await db.run(
             `INSERT INTO DATA_TeminFirma 
-             (temin_dosya_id, firma_id, unvan, yetkili_ad_soyad, telefon, email, adres, vergi_no, vergi_dairesi, teklif_toplami, teklif_verdi_mi, teklif_durumu, kazandi_mi)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'Davet Edildi', 0)`,
+             (temin_dosya_id, firma_id, ilgili_kisi_id, unvan, ilgili_kisi, telefon, email, teklif_toplami_kurus, teklif_durumu, aktif_mi)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 'Davet Edildi', 1)`,
             [
               newId,
               f.firma_id,
+              f.ilgili_kisi_id || null,
               f.unvan,
-              f.yetkili_ad_soyad || '',
-              f.telefon || '',
-              f.email || '',
-              f.adres || '',
-              f.vergi_no || '',
-              f.vergi_dairesi || ''
+              f.ilgili_kisi || f.yetkili_ad_soyad || null,
+              f.telefon || null,
+              f.email || null
             ]
           )
         }

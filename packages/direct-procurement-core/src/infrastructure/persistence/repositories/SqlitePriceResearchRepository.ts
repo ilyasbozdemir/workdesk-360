@@ -10,14 +10,19 @@ import { PriceOffer } from "../../../domain/price-research/PriceOffer";
 import type { IPriceResearchRepository } from "../../../application/contracts/IPriceResearchRepository";
 import type { CreateEntity, UpdateEntity } from "@worksuite-360/core";
 
+/**
+ * Fiziksel `DATA_TeminKalemTeklif` tablosunun (`packages/database/src/tables/DATA_TeminKalemTeklif.ts`)
+ * gerçek kolon sözleşmesi.
+ */
 interface RowTeminKalemTeklif {
     id: number;
+    temin_dosya_id: number;
     dosya_id?: number | null;
-    kalem_id: number;
-    firma_id: number;
+    temin_kalem_id: number;
+    temin_firma_id: number;
     birim_fiyat: number;
     kdv_tutari?: number | null;
-    teklif_var_mi?: number | null;
+    teklif_verildi_mi?: number | null;
 }
 
 export class SqlitePriceResearchRepository implements IPriceResearchRepository {
@@ -34,31 +39,38 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
     private mapRowToEntity(row: RowTeminKalemTeklif): PriceOffer {
         return new PriceOffer({
             id: row.id,
-            procurementFileId: row.dosya_id ?? 1,
-            itemId: row.kalem_id,
-            supplierId: row.firma_id,
+            procurementFileId: row.temin_dosya_id ?? row.dosya_id ?? 1,
+            itemId: row.temin_kalem_id,
+            supplierId: row.temin_firma_id,
             unitPrice: row.birim_fiyat,
             vatAmount: row.kdv_tutari ?? 0,
-            hasOffer: row.teklif_var_mi !== 0,
+            hasOffer: row.teklif_verildi_mi !== 0,
         });
     }
 
     async getById(id: number): Promise<Result<PriceOffer, AppError>> {
         try {
             const rows = await this.db.query<RowTeminKalemTeklif>(
-                `SELECT * FROM DATA_TeminKalemTeklif WHERE id = ?`,
+                `SELECT id, temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id,
+                        birim_fiyat, kdv_tutari, teklif_verildi_mi
+                 FROM DATA_TeminKalemTeklif
+                 WHERE id = ?`,
                 [id],
             );
             if (!rows.length) {
-                return failure(new NotFoundError({ resource: "PriceOffer", resourceId: String(id) }));
+                return failure(
+                    new NotFoundError({ resource: "PriceOffer", resourceId: String(id) }),
+                );
             }
             return success(this.mapRowToEntity(rows[0]));
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -66,15 +78,20 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
     async getAll(): Promise<Result<PriceOffer[], AppError>> {
         try {
             const rows = await this.db.query<RowTeminKalemTeklif>(
-                `SELECT * FROM DATA_TeminKalemTeklif ORDER BY id DESC`,
+                `SELECT id, temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id,
+                        birim_fiyat, kdv_tutari, teklif_verildi_mi
+                 FROM DATA_TeminKalemTeklif
+                 ORDER BY id DESC`,
             );
             return success(rows.map((r) => this.mapRowToEntity(r)));
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -88,10 +105,12 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
             return success((rows[0]?.count ?? 0) > 0);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -102,9 +121,11 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
         try {
             await this.runSql(
                 `INSERT INTO DATA_TeminKalemTeklif (
-                    dosya_id, kalem_id, firma_id, birim_fiyat, kdv_tutari, teklif_var_mi
-                ) VALUES (?, ?, ?, ?, ?, ?)`,
+                    temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id,
+                    birim_fiyat, kdv_tutari, teklif_verildi_mi
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [
+                    data.procurementFileId,
                     data.procurementFileId,
                     data.itemId,
                     data.supplierId,
@@ -113,15 +134,19 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
                     data.hasOffer !== false ? 1 : 0,
                 ],
             );
-            const [lastRow] = await this.db.query<{ id: number }>("SELECT last_insert_rowid() as id");
+            const [lastRow] = await this.db.query<{ id: number }>(
+                "SELECT last_insert_rowid() as id",
+            );
             const insertedId = lastRow?.id ?? Date.now();
             return this.getById(insertedId);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_INSERT_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_INSERT_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -135,7 +160,7 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
                 `UPDATE DATA_TeminKalemTeklif SET
                     birim_fiyat = COALESCE(?, birim_fiyat),
                     kdv_tutari = COALESCE(?, kdv_tutari),
-                    teklif_var_mi = COALESCE(?, teklif_var_mi)
+                    teklif_verildi_mi = COALESCE(?, teklif_verildi_mi)
                  WHERE id = ?`,
                 [
                     data.unitPrice ?? null,
@@ -147,10 +172,12 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
             return this.getById(id);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_UPDATE_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_UPDATE_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -161,19 +188,23 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
             return success(undefined);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_DELETE_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_DELETE_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
 
     async findByProcurementFileId(fileId: number): Promise<PriceOffer[]> {
         const rows = await this.db.query<RowTeminKalemTeklif>(
-            `SELECT t.* FROM DATA_TeminKalemTeklif t
-             JOIN DATA_TeminKalem k ON k.id = t.kalem_id
-             WHERE k.dosya_id = ?`,
+            `SELECT id, temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id,
+                    birim_fiyat, kdv_tutari, teklif_verildi_mi
+             FROM DATA_TeminKalemTeklif
+             WHERE COALESCE(temin_dosya_id, dosya_id) = ?
+             ORDER BY id ASC`,
             [fileId],
         );
         return rows.map((r) => this.mapRowToEntity(r));
@@ -181,7 +212,11 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
 
     async findByItemId(itemId: number): Promise<PriceOffer[]> {
         const rows = await this.db.query<RowTeminKalemTeklif>(
-            `SELECT * FROM DATA_TeminKalemTeklif WHERE kalem_id = ?`,
+            `SELECT id, temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id,
+                    birim_fiyat, kdv_tutari, teklif_verildi_mi
+             FROM DATA_TeminKalemTeklif
+             WHERE temin_kalem_id = ?
+             ORDER BY id ASC`,
             [itemId],
         );
         return rows.map((r) => this.mapRowToEntity(r));
@@ -189,7 +224,11 @@ export class SqlitePriceResearchRepository implements IPriceResearchRepository {
 
     async findBySupplierId(supplierId: number): Promise<PriceOffer[]> {
         const rows = await this.db.query<RowTeminKalemTeklif>(
-            `SELECT * FROM DATA_TeminKalemTeklif WHERE firma_id = ?`,
+            `SELECT id, temin_dosya_id, dosya_id, temin_kalem_id, temin_firma_id,
+                    birim_fiyat, kdv_tutari, teklif_verildi_mi
+             FROM DATA_TeminKalemTeklif
+             WHERE temin_firma_id = ?
+             ORDER BY id ASC`,
             [supplierId],
         );
         return rows.map((r) => this.mapRowToEntity(r));

@@ -1,5 +1,6 @@
 import React from 'react'
-import { Building2, Edit2, MapPin, Phone, Star, Trash2, User } from 'lucide-react'
+import { Building2, CreditCard, Edit2, MapPin, Phone, Star, Trash2, User } from 'lucide-react'
+import { maskIban } from '@temin360/direct-procurement-core'
 import { Button } from '../../../components/ui/Button'
 
 interface FirmaListProps {
@@ -45,6 +46,20 @@ export const FirmaList: React.FC<FirmaListProps> = ({
                 <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100 line-clamp-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                   {firma.unvan}
                 </h3>
+                <span
+                  className={`font-bold text-[10px] px-2 py-0.5 rounded-md ${
+                    firma.firma_tipi === 'GERCEK'
+                      ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
+                  }`}
+                >
+                  {firma.firma_tipi === 'GERCEK' ? 'Gerçek' : 'Tüzel'}
+                </span>
+                {firma.aktif_mi === 0 && (
+                  <span className="font-bold text-[10px] text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                    Pasif
+                  </span>
+                )}
                 {firma.kara_liste === 1 && (
                   <span className="font-bold text-[10px] text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/80 px-2 py-0.5 rounded-full">
                     Kara Liste
@@ -72,22 +87,30 @@ export const FirmaList: React.FC<FirmaListProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 shrink-0">
-              {firma.vergi_no && (
+            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 shrink-0 flex-wrap">
+              {(firma.vergi_no || firma.tc_kimlik_no) && (
                 <span className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-slate-700 dark:text-slate-300">
-                  VKN: {firma.vergi_no}
+                  {firma.firma_tipi === 'GERCEK'
+                    ? `TCKN: ${firma.tc_kimlik_no || '—'}`
+                    : `VKN: ${firma.vergi_no || '—'}`}
                 </span>
               )}
-              {firma.telefon && (
+              {(firma.birincil_kisi_adi || firma.ilgili_adi) && (
+                <span className="hidden lg:inline-flex items-center gap-1 text-[11px] max-w-[160px] truncate">
+                  <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="truncate">{firma.birincil_kisi_adi || firma.ilgili_adi}</span>
+                </span>
+              )}
+              {(firma.birincil_kisi_telefon || firma.telefon) && (
                 <span className="hidden md:inline-flex items-center gap-1 text-[11px]">
                   <Phone className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{firma.telefon}</span>
+                  <span>{firma.birincil_kisi_telefon || firma.telefon}</span>
                 </span>
               )}
-              {firma.ilgili_adi && (
-                <span className="hidden xl:inline-flex items-center gap-1 text-[11px] max-w-[160px] truncate">
-                  <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">{firma.ilgili_adi}</span>
+              {firma.varsayilan_iban && (
+                <span className="hidden xl:inline-flex items-center gap-1 font-mono text-[10px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md">
+                  <CreditCard className="w-3 h-3 shrink-0" />
+                  <span>{maskIban(firma.varsayilan_iban)}</span>
                 </span>
               )}
             </div>

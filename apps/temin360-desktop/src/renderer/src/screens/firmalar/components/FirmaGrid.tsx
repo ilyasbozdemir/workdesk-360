@@ -1,5 +1,6 @@
 import React from 'react'
-import { Building2, Edit2, Mail, MapPin, Phone, Star, Trash2, User } from 'lucide-react'
+import { Building2, CreditCard, Edit2, Mail, MapPin, Phone, Star, Trash2, User } from 'lucide-react'
+import { maskIban } from '@temin360/direct-procurement-core'
 import { Button } from '../../../components/ui/Button'
 
 interface FirmaGridProps {
@@ -42,6 +43,20 @@ export const FirmaGrid: React.FC<FirmaGridProps> = ({
                   <Building2 className="w-4 h-4" />
                 </div>
                 <div className="flex items-center gap-1 flex-wrap min-w-0">
+                  <span
+                    className={`font-bold text-[10px] px-2 py-0.5 rounded-md ${
+                      firma.firma_tipi === 'GERCEK'
+                        ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300'
+                    }`}
+                  >
+                    {firma.firma_tipi === 'GERCEK' ? 'Gerçek' : 'Tüzel'}
+                  </span>
+                  {firma.aktif_mi === 0 && (
+                    <span className="font-bold text-[10px] text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                      Pasif
+                    </span>
+                  )}
                   {isBlacklisted && (
                     <span className="font-bold text-[10px] text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/80 px-2 py-0.5 rounded-full">
                       Kara Liste
@@ -110,10 +125,16 @@ export const FirmaGrid: React.FC<FirmaGridProps> = ({
                   </span>
                 </div>
               )}
-              {firma.ilgili_adi && (
+              {(firma.birincil_kisi_adi || firma.ilgili_adi) && (
                 <div className="flex items-center gap-1.5 truncate">
                   <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">{firma.ilgili_adi}</span>
+                  <span className="truncate">{firma.birincil_kisi_adi || firma.ilgili_adi}</span>
+                </div>
+              )}
+              {firma.varsayilan_iban && (
+                <div className="flex items-center gap-1.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate">
+                  <CreditCard className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{maskIban(firma.varsayilan_iban)}</span>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2 pt-0.5">

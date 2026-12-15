@@ -216,17 +216,22 @@ async function loadDosyalarVeFaturalar(): Promise<DosyaOzet[]> {
          d.sablon_tercihleri,
          f.unvan   AS tanim_unvan,
          f.vergi_no AS tanim_vkn,
-         f.hesap_no AS tanim_iban,
+         COALESCE(
+           (SELECT bh.iban FROM TANIM_FirmaBankaHesabi bh WHERE bh.firma_id = f.id AND bh.varsayilan_mi = 1 AND bh.aktif_mi = 1 LIMIT 1),
+           f.iban,
+           f.hesap_no
+         ) AS tanim_iban,
          tf.unvan  AS dosya_firma_unvan,
-         tf.vergi_no AS dosya_firma_vkn,
-         tf.teklif_toplami AS kazanan_teklif_toplami,
-         (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1) AS en_dusuk_firma_unvan,
-         (SELECT tf2.vergi_no FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1) AS en_dusuk_firma_vkn,
-         (SELECT MIN(tf2.teklif_toplami) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0) AS en_dusuk_teklif_toplami,
+         tf_f.vergi_no AS dosya_firma_vkn,
+         CASE WHEN tf.teklif_toplami_kurus IS NOT NULL THEN ROUND(tf.teklif_toplami_kurus / 100.0, 2) ELSE NULL END AS kazanan_teklif_toplami,
+         (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1) AS en_dusuk_firma_unvan,
+         (SELECT f3.vergi_no FROM DATA_TeminFirma tf2 LEFT JOIN TANIM_Firma f3 ON f3.id = tf2.firma_id WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1) AS en_dusuk_firma_vkn,
+         (SELECT ROUND(MIN(tf2.teklif_toplami_kurus) / 100.0, 2) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0) AS en_dusuk_teklif_toplami,
          b.ad      AS birim_adi
        FROM DATA_TeminDosyasi d
        LEFT JOIN TANIM_Firma f ON d.firma_id = f.id
-       LEFT JOIN DATA_TeminFirma tf ON tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1)
+       LEFT JOIN DATA_TeminFirma tf ON tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' AND COALESCE(tf.aktif_mi, 1) = 1
+       LEFT JOIN TANIM_Firma tf_f ON tf_f.id = tf.firma_id
        LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
        WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
        ORDER BY d.id DESC

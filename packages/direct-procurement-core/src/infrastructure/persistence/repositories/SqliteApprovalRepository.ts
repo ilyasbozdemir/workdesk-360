@@ -6,21 +6,29 @@ import {
     type SqlExecutor,
     success,
 } from "@worksuite-360/core";
-import { ProcurementDocument, type DocumentKanbanStatus } from "../../../domain/approval/Approval";
+import {
+    ProcurementDocument,
+    type DocumentKanbanStatus,
+} from "../../../domain/approval/Approval";
 import type { IApprovalRepository } from "../../../application/contracts/IApprovalRepository";
 import type { CreateEntity, UpdateEntity } from "@worksuite-360/core";
 
+/**
+ * Fiziksel `DATA_TeminBelge` tablosunun (`packages/database/src/tables/DATA_TeminBelge.ts`)
+ * gerçek kolon sözleşmesi.
+ */
 interface RowTeminBelge {
     id: number;
-    dosya_id: number;
+    temin_dosya_id: number;
+    dosya_id?: number | null;
     sablon_id?: number | null;
     belge_adi: string;
     dosya_yolu?: string | null;
-    imzalandi_mi?: number | null;
-    imza_tarihi?: string | null;
+    is_signed?: number | null;
+    belge_tarihi?: string | null;
     olusturan_personel_id?: number | null;
-    snapshot_data_json?: string | null;
-    kanban_durumu?: string | null;
+    veri_json?: string | null;
+    durum?: string | null;
 }
 
 export class SqliteApprovalRepository implements IApprovalRepository {
@@ -35,36 +43,49 @@ export class SqliteApprovalRepository implements IApprovalRepository {
     }
 
     private mapRowToEntity(row: RowTeminBelge): ProcurementDocument {
+        const isSigned = row.is_signed === 1;
         return new ProcurementDocument({
             id: row.id,
-            procurementFileId: row.dosya_id,
+            procurementFileId: row.temin_dosya_id ?? row.dosya_id ?? 1,
             templateId: row.sablon_id ?? null,
             documentName: row.belge_adi,
             filePath: row.dosya_yolu ?? null,
-            isSigned: row.imzalandi_mi === 1,
-            documentDate: row.imza_tarihi ?? null,
+            isSigned,
+            documentDate: row.belge_tarihi ?? null,
             creatingPersonnelId: row.olusturan_personel_id ?? null,
-            snapshotDataJson: row.snapshot_data_json ?? null,
-            status: (row.kanban_durumu as DocumentKanbanStatus) ?? (row.imzalandi_mi === 1 ? "tamamlandi" : "hazirlaniyor"),
+            snapshotDataJson: row.veri_json ?? null,
+            status:
+                (row.durum as DocumentKanbanStatus) ??
+                (isSigned ? "tamamlandi" : "hazirlaniyor"),
         });
     }
 
     async getById(id: number): Promise<Result<ProcurementDocument, AppError>> {
         try {
             const rows = await this.db.query<RowTeminBelge>(
-                `SELECT * FROM DATA_TeminBelge WHERE id = ?`,
+                `SELECT id, temin_dosya_id, dosya_id, sablon_id, belge_adi, dosya_yolu,
+                        is_signed, belge_tarihi, olusturan_personel_id, veri_json, durum
+                 FROM DATA_TeminBelge
+                 WHERE id = ?`,
                 [id],
             );
             if (!rows.length) {
-                return failure(new NotFoundError({ resource: "ProcurementDocument", resourceId: String(id) }));
+                return failure(
+                    new NotFoundError({
+                        resource: "ProcurementDocument",
+                        resourceId: String(id),
+                    }),
+                );
             }
             return success(this.mapRowToEntity(rows[0]));
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -72,15 +93,20 @@ export class SqliteApprovalRepository implements IApprovalRepository {
     async getAll(): Promise<Result<ProcurementDocument[], AppError>> {
         try {
             const rows = await this.db.query<RowTeminBelge>(
-                `SELECT * FROM DATA_TeminBelge ORDER BY id DESC`,
+                `SELECT id, temin_dosya_id, dosya_id, sablon_id, belge_adi, dosya_yolu,
+                        is_signed, belge_tarihi, olusturan_personel_id, veri_json, durum
+                 FROM DATA_TeminBelge
+                 ORDER BY id DESC`,
             );
             return success(rows.map((r) => this.mapRowToEntity(r)));
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -94,10 +120,12 @@ export class SqliteApprovalRepository implements IApprovalRepository {
             return success((rows[0]?.count ?? 0) > 0);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -106,28 +134,39 @@ export class SqliteApprovalRepository implements IApprovalRepository {
         data: CreateEntity<ProcurementDocument, number>,
     ): Promise<Result<ProcurementDocument, AppError>> {
         try {
+            const isSigned = data.isSigned ? 1 : 0;
+            const status = data.status ?? (isSigned ? "tamamlandi" : "hazirlaniyor");
             await this.runSql(
                 `INSERT INTO DATA_TeminBelge (
-                    dosya_id, sablon_id, belge_adi, dosya_yolu, imzalandi_mi, imza_tarihi
-                ) VALUES (?, ?, ?, ?, ?, ?)`,
+                    temin_dosya_id, dosya_id, sablon_id, belge_adi, dosya_yolu,
+                    is_signed, belge_tarihi, olusturan_personel_id, veri_json, durum
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
+                    data.procurementFileId,
                     data.procurementFileId,
                     data.templateId ?? null,
                     data.documentName,
                     data.filePath ?? null,
-                    data.isSigned ? 1 : 0,
+                    isSigned,
                     data.documentDate ?? null,
+                    (data as { creatingPersonnelId?: number | null }).creatingPersonnelId ?? null,
+                    data.snapshotDataJson ?? null,
+                    status,
                 ],
             );
-            const [lastRow] = await this.db.query<{ id: number }>("SELECT last_insert_rowid() as id");
+            const [lastRow] = await this.db.query<{ id: number }>(
+                "SELECT last_insert_rowid() as id",
+            );
             const insertedId = lastRow?.id ?? Date.now();
             return this.getById(insertedId);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_INSERT_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_INSERT_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -141,22 +180,30 @@ export class SqliteApprovalRepository implements IApprovalRepository {
                 `UPDATE DATA_TeminBelge SET
                     belge_adi = COALESCE(?, belge_adi),
                     dosya_yolu = COALESCE(?, dosya_yolu),
-                    imzalandi_mi = COALESCE(?, imzalandi_mi)
+                    is_signed = COALESCE(?, is_signed),
+                    belge_tarihi = COALESCE(?, belge_tarihi),
+                    veri_json = COALESCE(?, veri_json),
+                    durum = COALESCE(?, durum)
                  WHERE id = ?`,
                 [
                     data.documentName ?? null,
                     data.filePath ?? null,
                     data.isSigned !== undefined ? (data.isSigned ? 1 : 0) : null,
+                    data.documentDate ?? null,
+                    data.snapshotDataJson ?? null,
+                    data.status ?? null,
                     id,
                 ],
             );
             return this.getById(id);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_UPDATE_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_UPDATE_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
@@ -167,17 +214,23 @@ export class SqliteApprovalRepository implements IApprovalRepository {
             return success(undefined);
         } catch (error) {
             return failure(
-                error instanceof AppError ? error : new AppError({
-                    code: "DB_DELETE_ERROR",
-                    message: error instanceof Error ? error.message : String(error),
-                }),
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_DELETE_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
             );
         }
     }
 
     async findByProcurementFileId(fileId: number): Promise<ProcurementDocument[]> {
         const rows = await this.db.query<RowTeminBelge>(
-            `SELECT * FROM DATA_TeminBelge WHERE dosya_id = ? ORDER BY id ASC`,
+            `SELECT id, temin_dosya_id, dosya_id, sablon_id, belge_adi, dosya_yolu,
+                    is_signed, belge_tarihi, olusturan_personel_id, veri_json, durum
+             FROM DATA_TeminBelge
+             WHERE COALESCE(temin_dosya_id, dosya_id) = ?
+             ORDER BY id ASC`,
             [fileId],
         );
         return rows.map((r) => this.mapRowToEntity(r));
@@ -185,7 +238,11 @@ export class SqliteApprovalRepository implements IApprovalRepository {
 
     async findByStatus(status: string): Promise<ProcurementDocument[]> {
         const rows = await this.db.query<RowTeminBelge>(
-            `SELECT * FROM DATA_TeminBelge WHERE kanban_durumu = ?`,
+            `SELECT id, temin_dosya_id, dosya_id, sablon_id, belge_adi, dosya_yolu,
+                    is_signed, belge_tarihi, olusturan_personel_id, veri_json, durum
+             FROM DATA_TeminBelge
+             WHERE durum = ?
+             ORDER BY id DESC`,
             [status],
         );
         return rows.map((r) => this.mapRowToEntity(r));

@@ -355,13 +355,14 @@ describe('Doğrudan Temin Fiyat Senkronizasyonu, Sözleşme Ayrımı ve Muhasebe
     expect(res.yaklasikMaliyet).toBe(1000)
 
     const firm100Update = executedSql.find(
-      (q) => q.sql.includes('UPDATE DATA_TeminFirma') && q.params[3] === 100
+      (q) => q.sql.includes('UPDATE DATA_TeminFirma') && q.params[q.params.length - 1] === 100
     )
     const firm101Update = executedSql.find(
-      (q) => q.sql.includes('UPDATE DATA_TeminFirma') && q.params[3] === 101
+      (q) => q.sql.includes('UPDATE DATA_TeminFirma') && q.params[q.params.length - 1] === 101
     )
-    expect(firm100Update?.params[0]).toBe(1000)
-    expect(firm101Update?.params[0]).toBe(1500)
+    // v53: teklif_toplami_kurus (INTEGER) olarak yazılır (1000 TL = 100000 kuruş, 1500 TL = 150000 kuruş)
+    expect(firm100Update?.params[0]).toBe(100000)
+    expect(firm101Update?.params[0]).toBe(150000)
   })
 
   it('7. clearDossierBidPrices tek firma veya tüm tablo temizliğinde teklifleri ve toplamları sıfırlar', async () => {

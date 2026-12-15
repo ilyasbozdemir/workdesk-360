@@ -112,6 +112,7 @@ export function DosyaHizliIcerikPopover({
            df.id,
            df.firma_id,
            df.teklif_durumu,
+           CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazanan_mi,
            df.yasaklilik_durumu,
            COALESCE(NULLIF(df.unvan, ''), NULLIF(f.unvan, ''), 'İstekli Firma') as unvan,
            f.vergi_no,
@@ -126,9 +127,9 @@ export function DosyaHizliIcerikPopover({
            ) as toplam_teklif
          FROM DATA_TeminFirma df 
          LEFT JOIN TANIM_Firma f ON df.firma_id = f.id 
-         WHERE (df.temin_dosya_id = ? OR df.dosya_id = ?) AND (df.aktif_mi IS NULL OR df.aktif_mi = 1)
+         WHERE df.temin_dosya_id = ? AND (df.aktif_mi IS NULL OR df.aktif_mi = 1)
          ORDER BY df.id ASC`,
-        [dosya.id, dosya.id]
+        [dosya.id]
       )
       return res?.success && Array.isArray(res.data) ? res.data : []
     },

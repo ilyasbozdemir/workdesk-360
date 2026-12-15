@@ -254,18 +254,22 @@ async function syncDossierBidTotals(params: {
       if (f.id === onlyFirmaId) {
         targetFirmaToplam = fTot
       }
+      const fTotKurus = fTot > 0 ? Math.round(fTot * 100) : null
       await executor.run(
         `UPDATE DATA_TeminFirma
-         SET teklif_toplami = ?,
-             teklif_verdi_mi = ?,
-             teklif_durumu = ?
+         SET teklif_toplami_kurus = ?,
+             teklif_toplami_try_kurus = CASE
+               WHEN ? IS NULL THEN NULL
+               WHEN COALESCE(para_birimi, 'TRY') = 'TRY' THEN ?
+               ELSE ROUND(? * COALESCE(kur, 1))
+             END,
+             teklif_durumu = CASE
+               WHEN teklif_durumu = 'Kazandı' THEN 'Kazandı'
+               WHEN ? > 0 THEN 'Teklif Verdi'
+               ELSE 'Davet Edildi'
+             END
          WHERE id = ?`,
-        [
-          fTot,
-          fTot > 0 ? 1 : 0,
-          fTot > 0 ? 'Teklif Verildi' : 'Davet Edildi',
-          f.id
-        ]
+        [fTotKurus, fTotKurus, fTotKurus, fTotKurus, fTot, f.id]
       )
     }
 
@@ -358,8 +362,8 @@ export async function clearDossierBidPrices(params: {
       )
       await executor.run(
         `UPDATE DATA_TeminFirma
-         SET teklif_toplami = 0,
-             teklif_verdi_mi = 0,
+         SET teklif_toplami_kurus = NULL,
+             teklif_toplami_try_kurus = NULL,
              teklif_durumu = 'Davet Edildi'
          WHERE id = ? AND temin_dosya_id = ?`,
         [teminFirmaId, dosyaId]
@@ -374,8 +378,8 @@ export async function clearDossierBidPrices(params: {
     )
     await executor.run(
       `UPDATE DATA_TeminFirma
-       SET teklif_toplami = 0,
-           teklif_verdi_mi = 0,
+       SET teklif_toplami_kurus = NULL,
+           teklif_toplami_try_kurus = NULL,
            teklif_durumu = 'Davet Edildi'
        WHERE temin_dosya_id = ?`,
       [dosyaId]
@@ -590,13 +594,18 @@ export async function fetchCanonicalDossierPricing(
          df.*,
          df.id as temin_firma_id,
          df.firma_id as master_firma_id,
+         CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
+         CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazanan_mi,
+         CASE WHEN df.teklif_durumu IN ('Teklif Verdi', 'Kazandı', 'Elendi') THEN 1 ELSE 0 END as teklif_verdi_mi,
+         CASE WHEN df.teklif_toplami_kurus IS NOT NULL THEN ROUND(df.teklif_toplami_kurus / 100.0, 2) ELSE 0 END as teklif_toplami,
          COALESCE(NULLIF(TRIM(df.unvan), ''), NULLIF(TRIM(f.unvan), ''), 'İstekli Firma') as resolved_unvan,
-         COALESCE(NULLIF(TRIM(df.vergi_no), ''), NULLIF(TRIM(f.vergi_no), ''), '') as resolved_vergi_no,
-         COALESCE(NULLIF(TRIM(df.telefon), ''), NULLIF(TRIM(f.telefon), ''), '') as resolved_telefon,
-         COALESCE(NULLIF(TRIM(df.email), ''), NULLIF(TRIM(f.email), ''), '') as resolved_email,
-         COALESCE(NULLIF(TRIM(df.ilgili_kisi), ''), NULLIF(TRIM(f.ilgili_adi), ''), '') as resolved_yetkili
+         COALESCE(NULLIF(TRIM(f.vergi_no), ''), '') as resolved_vergi_no,
+         COALESCE(NULLIF(TRIM(df.telefon), ''), NULLIF(TRIM(fk.cep_telefonu), ''), NULLIF(TRIM(fk.telefon), ''), NULLIF(TRIM(f.telefon), ''), '') as resolved_telefon,
+         COALESCE(NULLIF(TRIM(df.email), ''), NULLIF(TRIM(fk.email), ''), NULLIF(TRIM(f.email), ''), '') as resolved_email,
+         COALESCE(NULLIF(TRIM(fk.ad_soyad), ''), NULLIF(TRIM(df.ilgili_kisi), ''), NULLIF(TRIM(f.ilgili_adi), ''), '') as resolved_yetkili
        FROM DATA_TeminFirma df
        LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
+       LEFT JOIN TANIM_FirmaKisi fk ON df.ilgili_kisi_id = fk.id
        WHERE df.temin_dosya_id = ?
          AND (COALESCE(df.aktif_mi, 1) = 1 OR df.aktif_mi = '1' OR df.aktif_mi = 'true')
        ORDER BY df.id ASC`,

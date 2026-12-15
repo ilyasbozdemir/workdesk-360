@@ -43,10 +43,17 @@ import { useConfirm, useAlert } from "../../components/ui/alertDialogContext";
 
 const emptyFirma: FirmaInput = {
   firma_kodu: "",
+  firma_tipi: "TUZEL",
   unvan: "",
-  ilgili_adi: "",
   uyrugu: "T.C.",
   istigal_konusu: "",
+  sirket_turu: "",
+  mersis_no: "",
+  ticaret_sicil_no: "",
+  oda_sicil_no: "",
+  kep_adresi: "",
+  imza_yetkilisi: "",
+  imza_sirkuleri_bitis_tarihi: "",
   adres: "",
   ilce: "",
   posta_kodu: "",
@@ -55,9 +62,7 @@ const emptyFirma: FirmaInput = {
   faks: "",
   email: "",
   web_adresi: "",
-  banka_adi: "",
-  sube_kodu_adi: "",
-  hesap_no: "",
+  e_fatura_mukellefi_mi: 0,
   tc_kimlik_no: "",
   dogum_tarihi: "",
   vergi_dairesi: "",
@@ -69,7 +74,6 @@ const emptyFirma: FirmaInput = {
   kara_liste_neden: "",
   son_iletisim_tarihi: "",
   sorumlu_personel_id: null,
-  iletisim_notlari: "[]",
 };
 
 export default function FirmalarScreen(): React.JSX.Element {
@@ -80,6 +84,7 @@ export default function FirmalarScreen(): React.JSX.Element {
     useFirmalarHooks();
   const [form, setForm] = useState<FirmaInput>({ ...emptyFirma });
   const [searchQuery, setSearchQuery] = useState("");
+  const [firmaTipiFilter, setFirmaTipiFilter] = useState<"ALL" | "TUZEL" | "GERCEK">("ALL");
   const [showExtraFields, setShowExtraFields] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEslestirmeModalOpen, setIsEslestirmeModalOpen] = useState(false);
@@ -218,20 +223,18 @@ export default function FirmalarScreen(): React.JSX.Element {
 
   const handleSyncOrphanBids = async () => {
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
+      await window.electron.ipcRenderer.invoke(
+        "db:run",
         `UPDATE DATA_TeminFirma
          SET firma_id = (
            SELECT f.id FROM TANIM_Firma f
-           WHERE (f.vergi_no IS NOT NULL AND f.vergi_no != '' AND f.vergi_no = DATA_TeminFirma.vergi_no)
-              OR (LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan)))
+           WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
            LIMIT 1
          )
          WHERE (firma_id IS NULL OR firma_id = 0)
          AND EXISTS (
            SELECT 1 FROM TANIM_Firma f
-           WHERE (f.vergi_no IS NOT NULL AND f.vergi_no != '' AND f.vergi_no = DATA_TeminFirma.vergi_no)
-              OR (LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan)))
+           WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
          )`,
       );
       queryClient.invalidateQueries({ queryKey: ["firmalar"] });
@@ -296,7 +299,9 @@ export default function FirmalarScreen(): React.JSX.Element {
         !text.includes("inşaat")
       );
     }
-    return true;
+    return firmaTipiFilter === "ALL"
+      ? true
+      : (f.firma_tipi || "TUZEL") === firmaTipiFilter;
   });
 
   if (viewingFirma) {
@@ -328,6 +333,22 @@ export default function FirmalarScreen(): React.JSX.Element {
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
                   {filtered.length} / {firmalar.length} Kayıt
                 </span>
+                <div className="inline-flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+                  {(["ALL", "TUZEL", "GERCEK"] as const).map((tip) => (
+                    <button
+                      key={tip}
+                      type="button"
+                      onClick={() => setFirmaTipiFilter(tip)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                        firmaTipiFilter === tip
+                          ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs"
+                          : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                      }`}
+                    >
+                      {tip === "ALL" ? "Tümü" : tip === "TUZEL" ? "Tüzel" : "Gerçek"}
+                    </button>
+                  ))}
+                </div>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Kurum genelinde kayıtlı firmaların iletişim, vergi, fatura serisi, performans skoru ve temin geçmişini yönetin

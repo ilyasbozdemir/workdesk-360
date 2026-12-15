@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.91",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 52,
+  schema_max: 53,
   release_date: "2026-11-24",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -172,6 +172,12 @@ export const temin360Manifest = {
       type: "update",
       description: "DATA_TeminBelge.temin_dosya_id üzerinde dosya bazlı belge sorgularını hızlandırmak için idx_teminbelge_dosya_id indeksi eklendi.",
       raw_sql: ["CREATE INDEX IF NOT EXISTS idx_teminbelge_dosya_id ON DATA_TeminBelge(temin_dosya_id);"]
+    },
+    {
+      schema: 53,
+      type: "update",
+      description: "Firma modülü genişletildi (gerçek/tüzel ayrımı, TANIM_FirmaKisi, TANIM_FirmaBankaHesabi, TANIM_FirmaIletisimNotu genişletme) ve DATA_TeminFirma sadeleştirilip kuruş/tek-kaynak-durum/VIEW_TeminFirma_Uyumluluk yapısına geçirildi.",
+      tables_added: ["TANIM_FirmaKisi", "TANIM_FirmaBankaHesabi"]
     }
   ]
 };

@@ -29,7 +29,7 @@ export function KabulGuardWarning() {
           'db:query',
           `SELECT df.id, df.firma_id,
                   COALESCE(NULLIF(df.unvan, ''), NULLIF(f.unvan, ''), 'İstekli Firma') as unvan,
-                  df.teklif_toplami
+                  CASE WHEN df.teklif_toplami_kurus IS NOT NULL THEN ROUND(df.teklif_toplami_kurus / 100.0, 2) ELSE NULL END as teklif_toplami
            FROM DATA_TeminFirma df
            LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
            WHERE df.temin_dosya_id = ?

@@ -110,10 +110,13 @@ export function YeniFirmaModali(
               </label>
               <input
                 type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={11}
                 value={vergiNo}
-                onChange={(e) => setVergiNo(e.target.value)}
+                onChange={(e) => setVergiNo(e.target.value.replace(/\D+/g, '').slice(0, 11))}
                 placeholder="10 veya 11 Haneli VKN"
-                className="w-full text-xs font-medium px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                className="w-full text-xs font-mono font-medium px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
               />
             </div>
             <div>

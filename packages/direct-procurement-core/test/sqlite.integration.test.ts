@@ -9,6 +9,8 @@ import { DATA_TeminFirma } from '../../database/src/tables/DATA_TeminFirma'
 import { DATA_TeminKalemTeklif } from '../../database/src/tables/DATA_TeminKalemTeklif'
 import { DATA_TeminBelge } from '../../database/src/tables/DATA_TeminBelge'
 import { TANIM_Firma } from '../../database/src/tables/TANIM_Firma'
+import { TANIM_FirmaKisi } from '../../database/src/tables/TANIM_FirmaKisi'
+import { TANIM_Personel } from '../../database/src/tables/TANIM_Personel'
 import { TANIM_Asama } from '../../database/src/tables/TANIM_Asama'
 import { TANIM_Mevzuat } from '../../database/src/tables/TANIM_Mevzuat'
 import { LOG_SystemLog } from '../../database/src/tables/LOG_SystemLog'
@@ -48,7 +50,7 @@ let app: ReturnType<typeof composeDirectProcurement>
 
 beforeEach(() => {
   db = new Database(':memory:')
-  ;[TANIM_Firma, DATA_TeminDosyasi, DATA_TeminKalem, DATA_TeminFirma, DATA_TeminKalemTeklif, DATA_TeminBelge, TANIM_Asama, TANIM_Mevzuat, LOG_SystemLog]
+  ;[TANIM_Personel, TANIM_Firma, TANIM_FirmaKisi, DATA_TeminDosyasi, DATA_TeminKalem, DATA_TeminFirma, DATA_TeminKalemTeklif, DATA_TeminBelge, TANIM_Asama, TANIM_Mevzuat, LOG_SystemLog]
     .forEach((t) => createTable(db, t))
 
   ;[100, 101, 102].forEach((id) => db.prepare('INSERT INTO TANIM_Firma (id, unvan) VALUES (?, ?)').run(id, `Master ${id}`))
@@ -97,8 +99,8 @@ describe('SqliteFileRepository (gerçek tablo şemasıyla)', () => {
     await quote(1, 10, '22970.00'); await quote(2, 10, '400.00')
     const rows = db.prepare('SELECT temin_kalem_id k, birim_fiyat p FROM DATA_TeminKalemTeklif ORDER BY k').all()
     expect(rows).toEqual([{ k: 1, p: 22970 }, { k: 2, p: 400 }])
-    const firma = db.prepare('SELECT teklif_toplami t, teklif_verdi_mi v, teklif_durumu d FROM DATA_TeminFirma WHERE id = 10').get()
-    expect(firma).toEqual({ t: 23770, v: 1, d: 'Teklif Verildi' })
+    const firma = db.prepare('SELECT teklif_toplami_kurus k, teklif_durumu d FROM DATA_TeminFirma WHERE id = 10').get()
+    expect(firma).toEqual({ k: 2377000, d: 'Teklif Verdi' })
     // aynı fiyatı güncelleyince çift satır oluşmaz (INSERT OR REPLACE sözleşmesi)
     await quote(1, 10, '23000.00')
     expect(db.prepare('SELECT COUNT(*) n FROM DATA_TeminKalemTeklif WHERE temin_firma_id = 10').get()).toEqual({ n: 2 })
@@ -108,8 +110,8 @@ describe('SqliteFileRepository (gerçek tablo şemasıyla)', () => {
     const w = await allQuotesAndWinner()
     expect(w.bidderId).toBe(10)
     expect(db.prepare('SELECT firma_id f FROM DATA_TeminDosyasi WHERE id = 348').get()).toEqual({ f: 100 }) // master firma
-    expect(db.prepare('SELECT id, kazandi_mi a, kazanan_mi b FROM DATA_TeminFirma ORDER BY id').all()).toEqual([
-      { id: 10, a: 1, b: 1 }, { id: 11, a: 0, b: 0 }, { id: 12, a: 0, b: 0 },
+    expect(db.prepare('SELECT id, teklif_durumu d FROM DATA_TeminFirma ORDER BY id').all()).toEqual([
+      { id: 10, d: 'Kazandı' }, { id: 11, d: 'Teklif Verdi' }, { id: 12, d: 'Davet Edildi' },
     ])
     expect((await app.repo.findById(348))!.winnerId).toBe(10)
   })
