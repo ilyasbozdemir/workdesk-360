@@ -253,6 +253,8 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["personel"] });
+      queryClient.invalidateQueries({ queryKey: ["personeller_list"] });
+      queryClient.invalidateQueries({ queryKey: ["birimler"] });
       queryClient.invalidateQueries({ queryKey: ["roller"] });
       queryClient.invalidateQueries({ queryKey: ["personel_unvan_gecmisi"] });
       emitAppEvent("commissions:changed");
@@ -376,6 +378,8 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["personel"] });
+      queryClient.invalidateQueries({ queryKey: ["personeller_list"] });
+      queryClient.invalidateQueries({ queryKey: ["birimler"] });
       queryClient.invalidateQueries({ queryKey: ["roller"] });
       queryClient.invalidateQueries({ queryKey: ["personel_unvan_gecmisi"] });
       emitAppEvent("commissions:changed");
@@ -416,6 +420,8 @@ export function usePersonelHooks(): UsePersonelHooksReturn {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["personel"] });
+      queryClient.invalidateQueries({ queryKey: ["personeller_list"] });
+      queryClient.invalidateQueries({ queryKey: ["birimler"] });
       queryClient.invalidateQueries({ queryKey: ["roller"] });
       queryClient.invalidateQueries({ queryKey: ["personel_unvan_gecmisi"] });
       emitAppEvent("commissions:changed");

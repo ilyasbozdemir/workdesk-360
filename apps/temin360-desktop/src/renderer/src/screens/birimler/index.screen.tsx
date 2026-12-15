@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { BirimInput, useBirimlerHooks, usePersonelList } from './birimler.hooks'
+import {
+  Birim,
+  BirimInput,
+  BirimPersonelItem,
+  useBirimlerHooks,
+  useBirimPersonelMutations,
+  usePersonelList
+} from './birimler.hooks'
 import { useAyarlarHooks } from '../ayarlar/ayarlar.hooks'
 import { useKurumHooks } from '../kurum/kurum.hooks'
 import { Button } from '../../components/ui/Button'
@@ -11,6 +18,7 @@ import { BirimDetail } from './components/BirimDetail'
 import { BirimGrid } from './components/BirimGrid'
 import { BirimList } from './components/BirimList'
 import { BirimModal } from './components/BirimModal'
+import { BirimPersonelModal } from './components/BirimPersonelModal'
 import { ExcelActions } from '../../components/ui/ExcelActions'
 import { DetsisSubUnitItem, DetsisSubUnitsModal } from '../../components/ui/DetsisSubUnitsModal'
 import { DetsisSearchModal } from '../../components/ui/DetsisSearchModal'
@@ -40,6 +48,12 @@ export default function BirimlerScreen({
 }): React.ReactNode {
   const { birimler, isLoadingBirimler, addBirim, updateBirim, deleteBirim } = useBirimlerHooks()
   const { personeller, isLoading: isLoadingPersonel } = usePersonelList()
+  const {
+    addPersonelToBirim,
+    assignPersonelToBirim,
+    removePersonelFromBirim,
+    isSavingPersonel
+  } = useBirimPersonelMutations()
   const { kurumData, fetchKurum } = useKurumHooks()
   const { settings } = useAyarlarHooks() as {
     settings: Record<string, string>
@@ -56,7 +70,8 @@ export default function BirimlerScreen({
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingBirimId, setEditingBirimId] = useState<number | null>(null)
   const [dataViewMode, setDataViewMode] = useState<DataViewMode>('grid')
-  const [viewingBirim, setViewingBirim] = useState<any | null>(null)
+  const [viewingBirim, setViewingBirim] = useState<Birim | null>(null)
+  const [personelModalBirim, setPersonelModalBirim] = useState<Birim | null>(null)
   const [ihtiyacYeriList, setIhtiyacYeriList] = useState<string[]>([''])
 
   // DETSİS State
@@ -235,8 +250,35 @@ export default function BirimlerScreen({
     setIsModalOpen(true)
   }
 
-  const handleViewClick = (birim: any): void => {
+  const handleViewClick = (birim: Birim): void => {
     setViewingBirim(birim)
+  }
+
+  const handleOpenAddPersonel = (birim: Birim): void => {
+    setPersonelModalBirim(birim)
+  }
+
+  const handleAddPersonelClick = (e: React.MouseEvent, birim: Birim): void => {
+    e.stopPropagation()
+    setPersonelModalBirim(birim)
+  }
+
+  const handleRemovePersonelFromBirim = async (
+    personel: BirimPersonelItem,
+    birim: Birim
+  ): Promise<void> => {
+    if (
+      !confirm(
+        `"${personel.ad_soyad}" personelini "${birim.birim_adi}" biriminden çıkarmak istiyor musunuz?\n(Personel kaydı silinmez, yalnızca birim bağlantısı kaldırılır.)`
+      )
+    ) {
+      return
+    }
+    try {
+      await removePersonelFromBirim({ personelId: personel.id, birimId: birim.id })
+    } catch (err: any) {
+      alert(err?.message || 'Personel birimden çıkarılamadı.')
+    }
   }
 
   const handleDeleteBirim = async (e: React.MouseEvent, id: number): Promise<void> => {
@@ -255,12 +297,26 @@ export default function BirimlerScreen({
   }
 
   if (viewingBirim) {
+    const liveViewingBirim = birimler.find((b) => b.id === viewingBirim.id) || viewingBirim
     return (
-      <BirimDetail
-        viewingBirim={viewingBirim}
-        setViewingBirim={setViewingBirim}
-        personeller={personeller}
-      />
+      <>
+        <BirimDetail
+          viewingBirim={liveViewingBirim}
+          setViewingBirim={setViewingBirim}
+          personeller={personeller}
+          onOpenAddPersonel={handleOpenAddPersonel}
+          onRemovePersonelFromBirim={handleRemovePersonelFromBirim}
+        />
+        <BirimPersonelModal
+          isOpen={Boolean(personelModalBirim)}
+          onClose={() => setPersonelModalBirim(null)}
+          targetBirim={personelModalBirim}
+          personeller={personeller}
+          isSaving={isSavingPersonel}
+          onCreatePersonel={addPersonelToBirim}
+          onAssignExisting={assignPersonelToBirim}
+        />
+      </>
     )
   }
 
@@ -370,6 +426,7 @@ export default function BirimlerScreen({
               birimler={birimler}
               personeller={personeller}
               handleViewClick={handleViewClick}
+              handleAddPersonelClick={handleAddPersonelClick}
               handleEditClick={handleEditClick}
               handleDeleteBirim={handleDeleteBirim}
             />
@@ -379,6 +436,7 @@ export default function BirimlerScreen({
               personeller={personeller}
               dataViewMode={dataViewMode}
               handleViewClick={handleViewClick}
+              handleAddPersonelClick={handleAddPersonelClick}
               handleEditClick={handleEditClick}
               handleDeleteBirim={handleDeleteBirim}
             />
@@ -401,6 +459,16 @@ export default function BirimlerScreen({
         setIhtiyacYeriList={setIhtiyacYeriList}
         personeller={personeller}
         isLoadingPersonel={isLoadingPersonel}
+      />
+
+      <BirimPersonelModal
+        isOpen={Boolean(personelModalBirim)}
+        onClose={() => setPersonelModalBirim(null)}
+        targetBirim={personelModalBirim}
+        personeller={personeller}
+        isSaving={isSavingPersonel}
+        onCreatePersonel={addPersonelToBirim}
+        onAssignExisting={assignPersonelToBirim}
       />
 
       {/* DETSİS Kurum Arama Modalı */}
