@@ -413,6 +413,7 @@ export class DocumentEngine {
         // Kilitli (onaylı) snapshot değilse açılışta antet, güncel kalemler/fiyatlar ve
         // güncel komisyon/yetkili personel kadrosunu veritabanından akıllı birleştir;
         // kullanıcının manuel metin düzenlemelerini koru.
+        let resolvedMasterData: Record<string, unknown> | undefined;
         if (!isLockedSnapshot) {
           try {
             const { data: freshSourceData } = await this.resolveDocumentData<T>({
@@ -420,6 +421,7 @@ export class DocumentEngine {
               templateKey: canonicalKey,
               invitedFirms: context?.invitedFirms as unknown[],
             });
+            resolvedMasterData = freshSourceData as Record<string, unknown>;
             const v2Existing =
               migratedExistingData.schemaVersion === undefined ||
                 Number(migratedExistingData.schemaVersion) < 2
@@ -435,8 +437,21 @@ export class DocumentEngine {
           }
         }
 
+        const masterBundle = {
+          personelListesi: (context?.personelListesi ??
+            resolvedMasterData?.personelListesi ??
+            []) as Array<{ id: number; ad_soyad?: string; adSoyad?: string; unvan?: string; unvani?: string }>,
+          birimListesi: (context?.birimListesi ??
+            resolvedMasterData?.birimListesi ??
+            []) as Array<{ id: number; ad?: string; birim_adi?: string; makam_adi?: string }>,
+          firmaListesi: (context?.firmaListesi ??
+            resolvedMasterData?.firmaListesi ??
+            []) as Array<{ id: number; unvan?: string; firma_adi?: string; vergi_no?: string; adres?: string }>,
+        };
+
         const hydratedData = resolveDocument(
           (finalData || {}) as Record<string, unknown>,
+          masterBundle,
         ) as T;
 
         return {

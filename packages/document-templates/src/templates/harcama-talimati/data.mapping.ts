@@ -33,8 +33,9 @@ export const dataMapping: ProcessMapping = {
     aciklama: 'İdare Adı'
   },
   gerekce: {
-    deger: '',
-    aciklama: 'Alımın Gerekçesi ve Hukuki Dayanağı (Elle Girilir)'
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'isin_aciklamasi',
+    aciklama: 'Alımın Gerekçesi ve Hukuki Dayanağı'
   },
   isAdi: {
     tablo: 'DATA_TeminDosyasi',
@@ -43,7 +44,7 @@ export const dataMapping: ProcessMapping = {
   },
   sure: {
     tablo: 'DATA_TeminDosyasi',
-    sutun: 'isin_suresi',
+    sutun: 'teslim_gun',
     aciklama: 'İşin Süresi'
   },
   teminSekli: {

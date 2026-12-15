@@ -1038,18 +1038,34 @@ export class InstitutionalHeaderProvider
       ? effectiveKurumMakam
       : (dosyaMakam || effectiveKurumMakam || '')
 
-    const result: InstitutionalHeaderData = {
+    const cleanText = (val: unknown): string => {
+      if (val === null || val === undefined) return ''
+      const s = String(val).trim()
+      if (!s || s === '""' || s === '[]' || s === '[""]' || s === '["[]"]') return ''
+      return s
+    }
+
+    const cleanKurumAdi =
+      cleanText(kurumRow?.kurum_adi) ||
+      cleanText(kurumRow?.ad) ||
+      cleanText(settings.institutionName)
+    const cleanMudurluk = cleanText(effectiveMudurluk)
+    const cleanSunulacakMakam = cleanText(effectiveSunulacakMakam)
+
+    const result: InstitutionalHeaderData & Record<string, any> = {
       antetSatirlari,
-      kurumUst: kurumRow?.ust_kurum_adi || '',
-      kurumAdi: kurumRow?.kurum_adi || kurumRow?.ad || settings.institutionName || '',
-      mudurluk: effectiveMudurluk,
+      kurumUst: cleanText(kurumRow?.ust_kurum_adi),
+      kurumAdi: cleanKurumAdi,
+      mudurluk: cleanMudurluk,
+      harcamaBirimi: cleanMudurluk,
+      birimAdi: cleanMudurluk,
       solLogo,
       sagLogo,
-      dosyaNo: dosyaRow?.temin_no || '',
-      evrakSayisi: detsisEvrakSayisi || dosyaRow?.temin_no || '',
+      dosyaNo: cleanText(dosyaRow?.temin_no),
+      evrakSayisi: cleanText(detsisEvrakSayisi) || cleanText(dosyaRow?.temin_no),
       butceYili: dosyaRow?.butce_yili ? Number(dosyaRow.butce_yili) : new Date().getFullYear(),
-      dosyaTarihi: dosyaRow?.tarih || '',
-      konu: dosyaRow?.konu || '',
+      dosyaTarihi: cleanText(dosyaRow?.dosya_acilis_tarihi) || cleanText(dosyaRow?.tarih),
+      konu: cleanText(dosyaRow?.konu),
       harcamaYetkilisiAdi,
       harcamaYetkilisiUnvan,
       hazirlayanPersonelAdi,
@@ -1063,9 +1079,12 @@ export class InstitutionalHeaderProvider
       onaylayanPersonelAdi,
       onaylayanPersonelUnvan,
       birimId: dosyaRow?.birim_id,
-      sunulacakMakam: effectiveSunulacakMakam,
-      sunulacakMakamAdi: effectiveSunulacakMakam,
-      sunulacakKurumAdi: kurumRow?.sunulacak_kurum_adi || kurumRow?.kurum_adi || settings.sunulacakKurumAdi || ''
+      sunulacakMakam: cleanSunulacakMakam,
+      sunulacakMakamAdi: cleanSunulacakMakam,
+      sunulacakKurumAdi:
+        cleanText(kurumRow?.sunulacak_kurum_adi) ||
+        cleanText(kurumRow?.kurum_adi) ||
+        cleanText(settings.sunulacakKurumAdi)
     }
 
     if (dosyaId) {

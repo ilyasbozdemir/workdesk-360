@@ -254,6 +254,10 @@ export class DefaultDocumentResolver
       onayaSunulanTarih: (baseData.onayaSunulanTarih as string) ||
         effectiveTarih,
       maddeNo: (baseData.maddeNo as string) ||
+        (baseData.teminSekli as string) ||
+        (baseData.ihaleSekli as string) || "22/d",
+      teminSekli: (baseData.teminSekli as string) ||
+        (baseData.maddeNo as string) ||
         (baseData.ihaleSekli as string) || "22/d",
       aciklama: (baseData.aciklama as string) ||
         (baseData.isinAciklamasi as string) ||

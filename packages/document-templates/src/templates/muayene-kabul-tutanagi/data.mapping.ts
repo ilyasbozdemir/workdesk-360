@@ -47,6 +47,8 @@ export const dataMapping: ProcessMapping = {
   notlar: { aciklama: 'Tutanak Notları' },
   tutar: { aciklama: 'Şablon alanı (tutar)' },
   yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
+  kazananFirma: { aciklama: 'Şablon alanı (kazananFirma)' },
+  enUygunFirmaAdi: { aciklama: 'Şablon alanı (enUygunFirmaAdi)' },
 };
 
 export const MuayeneKabulTutanagiMapping = dataMapping;

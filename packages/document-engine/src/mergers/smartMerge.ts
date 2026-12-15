@@ -18,6 +18,10 @@ export interface SmartMergeOptions {
    * ve onay yetkililerini veritabanındaki taze kadroyla ezer (Smart Rebase).
    */
   overwritePersonnel?: boolean | 'titles-and-commissions'
+  /**
+   * Kullanıcının bilerek temizlediği alan adları — bu alanlar taze DB verisiyle yeniden doldurulmaz.
+   */
+  clearedFields?: Iterable<string>
 }
 
 const DEFAULT_ITEM_MATCH_KEYS = ['id', 'tasinirKodu', 'tasinir_kodu', 'siraNo', 'sira_no']
@@ -101,12 +105,42 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
   const sourcePriorityFields = options?.sourcePriorityFields || DEFAULT_SOURCE_PRIORITY_FIELDS
 
   const merged: Record<string, unknown> = { ...existingSnapshot }
+  const clearedFields = new Set<string>(options?.clearedFields ?? [])
+  const rawCleared = existingSnapshot._clearedFields
+  if (Array.isArray(rawCleared)) {
+    for (const f of rawCleared) {
+      if (typeof f === 'string' && f.trim()) clearedFields.add(f.trim())
+    }
+  }
 
-  // 1. Antet ve genel üst verileri kaynaktan güncelle
-  const headerFields = ['antetSatirlari', 'kurumUst', 'kurumAdi', 'mudurluk', 'solLogo', 'sagLogo']
+  const isNonEmptyValue = (v: unknown): boolean => {
+    if (v === undefined || v === null) return false
+    if (typeof v === 'string') return v.trim().length > 0
+    if (Array.isArray(v)) return v.length > 0
+    return true
+  }
+
+  // 1. Antet ve genel üst verileri kaynaktan güncelle (boş taze veri dolu snapshot'ı ezmez)
+  const headerFields = [
+    'antetSatirlari',
+    'kurumUst',
+    'kurumAdi',
+    'mudurluk',
+    'harcamaBirimi',
+    'birimAdi',
+    'evrakSayisi',
+    'dosyaNo',
+    'detsisNo',
+    'solLogo',
+    'sagLogo'
+  ]
   for (const hf of headerFields) {
-    if (freshSourceData[hf] !== undefined) {
-      merged[hf] = freshSourceData[hf]
+    if (clearedFields.has(hf)) continue
+    const freshVal = freshSourceData[hf]
+    if (isNonEmptyValue(freshVal)) {
+      merged[hf] = freshVal
+    } else if (merged[hf] === undefined && freshVal !== undefined) {
+      merged[hf] = freshVal
     }
   }
 
@@ -308,9 +342,20 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     }
   }
 
-  // 4. Eksik olan yeni alanları tamamla (kaynakta olup snapshot'ta hiç olmayan alanlar)
+  // 4. Eksik veya boş olan alanları taze kaynaktan tamamla
+  // - Kullanıcının bilerek sildiği alanlar (`clearedFields`) asla geri doldurulmaz.
+  // - Snapshot'ta dolu olan değerler korunur; yalnızca undefined/null veya (bilinçli silinmemiş)
+  //   boş string / boş dizi alanları taze dolu DB verisiyle beslenir.
   for (const [key, value] of Object.entries(freshSourceData)) {
-    if (merged[key] === undefined) {
+    if (clearedFields.has(key)) continue
+    const current = merged[key]
+    if (current === undefined) {
+      merged[key] = value
+    } else if (current === null && isNonEmptyValue(value)) {
+      merged[key] = value
+    } else if (typeof current === 'string' && current.trim() === '' && isNonEmptyValue(value)) {
+      merged[key] = value
+    } else if (Array.isArray(current) && current.length === 0 && Array.isArray(value) && value.length > 0) {
       merged[key] = value
     }
   }

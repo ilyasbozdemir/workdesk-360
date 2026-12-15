@@ -279,7 +279,7 @@ export function normalizeDocumentForStorage<T extends Record<string, unknown>>(
     if (MASTER_AND_UI_KEYS.has(key)) continue;
     if (DUPLICATE_COMMISSION_ALIAS_KEYS.has(key)) continue;
     if (RUNTIME_FLAG_KEYS.has(key)) continue;
-    if (key.startsWith("_")) continue;
+    if (key.startsWith("_") && key !== "_clearedFields") continue;
     if (value === undefined || typeof value === "function") continue;
     if (key === "alimTurleri" && value === "[undefined]") continue;
     if (value === "[undefined]") continue;
@@ -353,49 +353,118 @@ export function migrateDocumentToV2(
     }
   }
 
-  return {
+  const pickDefinedString = (...vals: unknown[]): string | undefined => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null && String(v).trim() !== "") {
+        return String(v);
+      }
+    }
+    return undefined;
+  };
+
+  const migrated: Record<string, unknown> = {
     ...(base as Record<string, unknown>),
     schemaVersion: 2,
-    templateId: String(base.templateId ?? base.sablonKodu ?? ""),
-    dosyaId: Number(base.dosyaId ?? base.temin_dosya_id ?? 0),
     birimId: base.birimId !== undefined && base.birimId !== null
       ? Number(base.birimId)
       : null,
-    dosyaNo: String(base.dosyaNo ?? base.teminNo ?? ""),
-    evrakSayisi: String(base.evrakSayisi ?? ""),
     butceYili: base.butceYili ? Number(base.butceYili) : null,
-    dosyaTarihi: String(base.dosyaTarihi ?? base.tarih ?? ""),
-    onayTarihi: String(base.onayTarihi ?? base.dosyaTarihi ?? ""),
-    konu: String(base.konu ?? base.isAdi ?? ""),
-    isAdi: String(base.isAdi ?? base.konu ?? ""),
     alimTuru: normalizeAlimTuruCode(base.alimTuru),
-    teminSekli: String(base.teminSekli ?? ""),
-    yaklasikMaliyet: Number(base.yaklasikMaliyet ?? 0),
-    odenekTutari: Number(base.odenekTutari ?? 0),
-    butceTertibi: String(base.butceTertibi ?? ""),
-    fiyatFarki:
-      base.fiyatFarki && typeof base.fiyatFarki === "object"
-        ? (base.fiyatFarki as { sartlari: string; dayanagi: string })
-        : {
-            sartlari: String(base.fiyatFarkiSartlari ?? ""),
-            dayanagi: String(base.fiyatFarkiDayanagi ?? ""),
-          },
     kurumUst: normalizeKurumUst(base.kurumUst),
     onaylayanId: base.onaylayanId ? Number(base.onaylayanId) : null,
     hazirlayanId: base.hazirlayanId ? Number(base.hazirlayanId) : null,
     talepEdenId: base.talepEdenId ? Number(base.talepEdenId) : null,
-    fiyatKomisyonu: normalizeCommissionArray(base.fiyatKomisyonu),
-    muayeneKomisyonu: normalizeCommissionArray(base.muayeneKomisyonu),
-    firmaIds: Array.isArray(base.firmaIds)
-      ? base.firmaIds.map(Number).filter(Number.isFinite)
-      : [],
-    kalemler: Array.isArray(base.kalemler) ? base.kalemler : [],
     snapshot: existingSnapshot
       ? existingSnapshot
       : Object.keys(historicalData).length > 0
         ? { locked: false, schemaVersion: 2, historicalData }
         : null,
   };
+
+  // V1 snapshot'ta bulunmayan alanlara boş string / 0 / [] damgalama:
+  // Yalnızca v1'de tanımlı olan değerleri taşı; böylece smartMergeDocumentData
+  // eksik alanları taze SQLite verisinden tamamlayabilir ve tekrarlanan migration idempotent olur.
+  const templateId = pickDefinedString(base.templateId, base.sablonKodu);
+  if (templateId !== undefined) migrated.templateId = templateId;
+  else delete migrated.templateId;
+
+  const dosyaIdNum = Number(base.dosyaId ?? base.temin_dosya_id);
+  if (Number.isFinite(dosyaIdNum) && dosyaIdNum > 0) migrated.dosyaId = dosyaIdNum;
+
+  const dosyaNo = pickDefinedString(base.dosyaNo, base.teminNo);
+  if (dosyaNo !== undefined) migrated.dosyaNo = dosyaNo;
+  else delete migrated.dosyaNo;
+
+  const evrakSayisi = pickDefinedString(base.evrakSayisi);
+  if (evrakSayisi !== undefined) migrated.evrakSayisi = evrakSayisi;
+  else delete migrated.evrakSayisi;
+
+  const dosyaTarihi = pickDefinedString(base.dosyaTarihi, base.tarih);
+  if (dosyaTarihi !== undefined) migrated.dosyaTarihi = dosyaTarihi;
+  else delete migrated.dosyaTarihi;
+
+  const onayTarihi = pickDefinedString(base.onayTarihi, base.dosyaTarihi);
+  if (onayTarihi !== undefined) migrated.onayTarihi = onayTarihi;
+  else delete migrated.onayTarihi;
+
+  const konu = pickDefinedString(base.konu, base.isAdi);
+  if (konu !== undefined) migrated.konu = konu;
+  else delete migrated.konu;
+
+  const isAdi = pickDefinedString(base.isAdi, base.konu);
+  if (isAdi !== undefined) migrated.isAdi = isAdi;
+  else delete migrated.isAdi;
+
+  const teminSekli = pickDefinedString(base.teminSekli);
+  if (teminSekli !== undefined) migrated.teminSekli = teminSekli;
+  else delete migrated.teminSekli;
+
+  const butceTertibi = pickDefinedString(base.butceTertibi);
+  if (butceTertibi !== undefined) migrated.butceTertibi = butceTertibi;
+  else delete migrated.butceTertibi;
+
+  if (base.yaklasikMaliyet !== undefined && base.yaklasikMaliyet !== null && Number(base.yaklasikMaliyet) > 0) {
+    migrated.yaklasikMaliyet = Number(base.yaklasikMaliyet);
+  } else {
+    delete migrated.yaklasikMaliyet;
+  }
+
+  if (base.odenekTutari !== undefined && base.odenekTutari !== null && Number(base.odenekTutari) > 0) {
+    migrated.odenekTutari = Number(base.odenekTutari);
+  } else {
+    delete migrated.odenekTutari;
+  }
+
+  if (base.fiyatFarki && typeof base.fiyatFarki === "object") {
+    migrated.fiyatFarki = base.fiyatFarki as { sartlari: string; dayanagi: string };
+  } else if (base.fiyatFarkiSartlari || base.fiyatFarkiDayanagi) {
+    migrated.fiyatFarki = {
+      sartlari: String(base.fiyatFarkiSartlari ?? ""),
+      dayanagi: String(base.fiyatFarkiDayanagi ?? ""),
+    };
+  }
+
+  const normFiyatKom = normalizeCommissionArray(base.fiyatKomisyonu);
+  if (normFiyatKom.length > 0) migrated.fiyatKomisyonu = normFiyatKom;
+  else delete migrated.fiyatKomisyonu;
+
+  const normMuayeneKom = normalizeCommissionArray(base.muayeneKomisyonu);
+  if (normMuayeneKom.length > 0) migrated.muayeneKomisyonu = normMuayeneKom;
+  else delete migrated.muayeneKomisyonu;
+
+  if (Array.isArray(base.firmaIds) && base.firmaIds.length > 0) {
+    migrated.firmaIds = base.firmaIds.map(Number).filter(Number.isFinite);
+  } else {
+    delete migrated.firmaIds;
+  }
+
+  if (Array.isArray(base.kalemler) && base.kalemler.length > 0) {
+    migrated.kalemler = base.kalemler;
+  } else {
+    delete migrated.kalemler;
+  }
+
+  return migrated as DogrudanTeminDocumentV2 & Record<string, unknown>;
 }
 
 /**
@@ -720,6 +789,8 @@ const VARIANT_ITEM_PRESERVE_KEYS = [
   "eposta",
   "yetkili",
   "teklifToplami",
+  "teklif_toplami_kurus",
+  "teklif_durumu",
   "kazandi_mi",
   "alimTarihi",
   "kazananFirma",
@@ -731,6 +802,12 @@ const VARIANT_ITEM_PRESERVE_KEYS = [
   "rol",
   "asli_yedek",
   "imzaTuru",
+  "komisyonTuru",
+  "komisyon_turu",
+  "belgeKapsami",
+  "belge_kapsami",
+  "komisyon_tur_kodu",
+  "tur",
 ];
 
 type MappingLike = Record<string, { altEslestirme?: Record<string, string> } | unknown>;
@@ -789,16 +866,19 @@ export function projectTemplateData<T extends Record<string, unknown>>(
     allowed.has("gorevlendirilenler");
   const allowDynamicTeslimKeys =
     allowed.has("teslimEdenler") || allowed.has("teslimAlanlar");
+  const allowDynamicButceKeys =
+    allowed.has("butceTertibi") || allowed.has("butceKodu") || allowed.has("odenekTertibi");
 
   const projected: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
-    if (key.startsWith("_")) continue;
+    if (key.startsWith("_") && key !== "_clearedFields") continue;
     if (MASTER_AND_UI_KEYS.has(key) && key !== "solLogo" && key !== "sagLogo") continue;
     if (!isKurumDisi && KURUM_DISI_FOOTER_KEYS.has(key)) continue;
     if (value === undefined || typeof value === "function" || value === "[undefined]") continue;
     const isAllowedDynamicKey =
       (allowDynamicCommissionKeys && /^komisyon\.\d+\.(adSoyad|unvan|gorevi|gorev)$/.test(key)) ||
-      (allowDynamicTeslimKeys && /^teslim(Eden|Alan)_\d+_(adSoyad|unvan)$/.test(key));
+      (allowDynamicTeslimKeys && /^teslim(Eden|Alan)_\d+_(adSoyad|unvan)$/.test(key)) ||
+      (allowDynamicButceKeys && /^butceTertibi_\d+$/.test(key));
     if (hasTemplateKeys && !allowed.has(key) && !isAllowedDynamicKey) continue;
 
     // Alt eşleştirmesi olan dizi alanlarında (örn. ihtiyacKalemleri) ham DB sütunlarını temizle

@@ -69,7 +69,13 @@ export async function resolveTemplateData(
       queryExecutor("SELECT * FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1", [
         activeDosyaId,
       ]).catch(() => []),
-      queryExecutor("SELECT * FROM TANIM_Kurum LIMIT 1", []).catch(() => []),
+      queryExecutor(
+        "SELECT * FROM TANIM_Kurum WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id ASC LIMIT 1",
+        [],
+      )
+        .catch(() =>
+          queryExecutor("SELECT * FROM TANIM_Kurum ORDER BY id ASC LIMIT 1", []).catch(() => []),
+        ),
     ]);
     prefetched.dosyaRow = dosyaRes?.[0] || null;
     prefetched.kurumRow = kurumRes?.[0] || null;
@@ -203,6 +209,7 @@ export async function resolveTemplateData(
     if (
       sablonDegiskeni === "fiyatKomisyonu" ||
       sablonDegiskeni === "muayeneKomisyonu" ||
+      sablonDegiskeni === "yaklasikMaliyetKomisyonu" ||
       sablonDegiskeni === "komisyon" ||
       sablonDegiskeni === "komisyonUyeleri" ||
       sablonDegiskeni === "gorevlendirilenler"

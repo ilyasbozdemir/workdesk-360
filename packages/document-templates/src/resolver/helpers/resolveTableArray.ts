@@ -60,6 +60,7 @@ export const ALLOWED_COLUMNS = new Set([
   "gorevi",
   "komisyon_gorevi",
   "komisyon_turu",
+  "belge_kapsami",
   "karar_no",
   "karar_tarihi",
   "asil_yedek",

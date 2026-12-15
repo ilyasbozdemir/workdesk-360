@@ -420,10 +420,38 @@ export async function resolveSingleColumn(
       } catch (e) {}
     }
 
-    // Sanitize empty JSON array string
+    // Avans şartları boolean/integer (0/1) -> resmi belge metni
+    if (
+      effectiveRule.tablo === "DATA_TeminDosyasi" &&
+      effectiveRule.sutun === "avans_verilecek_mi" &&
+      rawValue !== undefined &&
+      rawValue !== null &&
+      String(rawValue).trim() !== ""
+    ) {
+      if (rawValue === 1 || rawValue === true || String(rawValue).trim() === "1") {
+        rawValue = "Avans verilecektir.";
+      } else if (rawValue === 0 || rawValue === false || String(rawValue).trim() === "0") {
+        rawValue = "Avans verilmeyecektir.";
+      }
+    }
+
+    // Teslim süresi (gün) -> resmi belge metni
+    if (
+      effectiveRule.tablo === "DATA_TeminDosyasi" &&
+      effectiveRule.sutun === "teslim_gun" &&
+      sablonDegiskeni === "sure" &&
+      rawValue !== undefined &&
+      rawValue !== null &&
+      Number.isFinite(Number(rawValue)) &&
+      Number(rawValue) > 0
+    ) {
+      rawValue = `${Number(rawValue)} Gün`;
+    }
+
+    // Sanitize empty JSON array or corrupt quoted string
     if (
       typeof rawValue === "string" &&
-      (rawValue.trim() === "[]" || rawValue.trim() === '[""]')
+      (rawValue.trim() === "[]" || rawValue.trim() === '[""]' || rawValue.trim() === '""')
     ) {
       rawValue = "";
     }

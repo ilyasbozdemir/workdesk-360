@@ -125,7 +125,9 @@ export function useDogrudanTeminOnayBelgesi(
       (data.antetSatirlari && data.antetSatirlari[1]) ||
       "İDARE ADI";
 
-    const vmakamina = data.vmakamina ||
+    const vmakamina = data.sunulacakMakamAdi ||
+      data.sunulacakMakam ||
+      data.vmakamina ||
       data.makam ||
       data.makamAdi ||
       data.mudurluk ||
@@ -186,8 +188,16 @@ export function useDogrudanTeminOnayBelgesi(
             id: "teminSekli",
             label: "Temin Şekli",
             name: "teminSekli",
-            value:
-              `4734 sayılı Kanun\`un ${data.teminSekli} maddesi gereğince Doğrudan Temin`,
+            value: (() => {
+              const rawSekil = String(data.teminSekli || data.maddeNo || "").trim();
+              if (!rawSekil || rawSekil === "undefined") {
+                return "4734 sayılı Kanun'un 22/d maddesi gereğince Doğrudan Temin";
+              }
+              if (rawSekil.includes("4734") || rawSekil.toLocaleLowerCase("tr-TR").includes("doğrudan temin")) {
+                return rawSekil;
+              }
+              return `4734 sayılı Kanun'un ${rawSekil} maddesi gereğince Doğrudan Temin`;
+            })(),
             placeholder: "Temin Usulü",
           },
           {
@@ -277,7 +287,9 @@ export function useDogrudanTeminOnayBelgesi(
       data.hazirlayanPersonelAdi || data.gerceklestirmeGorevlisiAdi || "",
     ).trim();
     const hazirlayanUnvan = String(
-      data.hazirlayanPersonelUnvan || data.gerceklestirmeGorevlisiUnvani ||
+      data.hazirlayanPersonelUnvan ||
+        data.gerceklestirmeGorevlisiUnvani ||
+        data.gerceklestirmeGorevlisiUnvan ||
         "Gerçekleştirme Görevlisi",
     ).trim();
 
@@ -286,7 +298,9 @@ export function useDogrudanTeminOnayBelgesi(
         "",
     ).trim();
     const onaylayanUnvan = String(
-      data.onaylayanPersonelUnvan || data.harcamaYetkilisiUnvani ||
+      data.onaylayanPersonelUnvan ||
+        data.harcamaYetkilisiUnvani ||
+        data.harcamaYetkilisiUnvan ||
         "Harcama Yetkilisi",
     ).trim();
 

@@ -438,9 +438,56 @@ export class DocumentContextService {
                 butceYili: Number(rawDossier.butce_yili ?? fileDto.budgetYear ?? new Date().getFullYear()),
                 butceTipi: safeStr(rawDossier.butce_tipi ?? fileDto.budgetType, "Öz Bütçe"),
                 odenekTutari: Number(rawDossier.odenek_tutari ?? pricing.yaklasikMaliyet),
-                butceTertibi: safeStr(rawDossier.butce_tertibi ?? rawDossier.ekonomik_kod),
-                maddeNo: safeStr(rawDossier.ihale_maddesi ?? rawDossier.madde_no, "22/d"),
+                butceTertibi: safeStr(
+                    rawDossier.butce_tertibi ?? rawDossier.ekonomik_kod ?? rawDossier.butce_kodu,
+                ),
+                maddeNo: safeStr(
+                    rawDossier.ihale_sekli ?? rawDossier.ihale_maddesi ?? rawDossier.madde_no,
+                    "22/d",
+                ),
             };
+
+            const personnelById = new Map(personnel.map((p) => [p.id, p]));
+            const resolvePersonById = (rawId: unknown) => {
+                const idNum = Number(rawId);
+                return Number.isInteger(idNum) && idNum > 0 ? personnelById.get(idNum) : undefined;
+            };
+
+            const hazirlayanPerson = resolvePersonById(rawDossier.hazirlayan_personel_id);
+            const onaylayanPerson = resolvePersonById(rawDossier.onay_personel_id);
+            const talepEdenPerson = resolvePersonById(rawDossier.talep_eden_personel_id);
+            const gerceklestirmeMember = allCommissions.find((m) =>
+                m.gorevi.toLocaleLowerCase("tr-TR").includes("gerçekleştirme"),
+            );
+
+            const resolvedHazirlayanAdi = safeStr(
+                hazirlayanPerson?.adSoyad ?? gerceklestirmeMember?.adSoyad,
+            );
+            const resolvedHazirlayanUnvan = safeStr(
+                hazirlayanPerson?.unvan ?? gerceklestirmeMember?.unvan,
+            );
+            const resolvedOnaylayanAdi = safeStr(
+                onaylayanPerson?.adSoyad ?? resolvedHeader?.harcamaYetkilisiAdi,
+            );
+            const resolvedOnaylayanUnvan = safeStr(
+                onaylayanPerson?.unvan ?? resolvedHeader?.harcamaYetkilisiUnvan,
+            );
+
+            const rawAvans = rawDossier.avans_verilecek_mi;
+            const resolvedAvansSartlari =
+                rawAvans === 1 || rawAvans === true || String(rawAvans).trim() === "1"
+                    ? "Avans verilecektir."
+                    : rawAvans === 0 || rawAvans === false || String(rawAvans).trim() === "0"
+                      ? "Avans verilmeyecektir."
+                      : "";
+
+            const resolvedIsinAciklamasi = safeStr(rawDossier.isin_aciklamasi, fileDto.subject);
+            const resolvedSure =
+                rawDossier.teslim_gun !== undefined &&
+                rawDossier.teslim_gun !== null &&
+                Number(rawDossier.teslim_gun) > 0
+                    ? `${Number(rawDossier.teslim_gun)} Gün`
+                    : "";
 
             const documentMeta = {
                 dosyaNo: safeStr(rawDossier.temin_no ?? fileDto.procurementNumber, `${financial.butceYili}/${dossierId}`),
@@ -461,8 +508,11 @@ export class DocumentContextService {
             const effectiveMudurluk = safeStr(resolvedHeader?.mudurluk ?? resolvedHeader?.harcamaBirimi, institution.mudurluk);
             const effectiveEvrakSayisi = safeStr(resolvedHeader?.evrakSayisi, documentMeta.evrakSayisi);
             const effectiveSunulacakMakam = safeStr(
-                resolvedHeader?.sunulacakMakamAdi ?? resolvedHeader?.sunulacakMakam,
-                documentMeta.sunulacakMakam,
+                rawDossier.sunulacak_makam,
+                safeStr(
+                    resolvedHeader?.sunulacakMakamAdi ?? resolvedHeader?.sunulacakMakam,
+                    documentMeta.sunulacakMakam,
+                ),
             );
             const effectiveSolLogo = (resolvedHeader?.solLogo ?? institution.solLogo) as string | null;
             const effectiveSagLogo = (resolvedHeader?.sagLogo ?? institution.sagLogo) as string | null;
@@ -490,6 +540,7 @@ export class DocumentContextService {
                 sagLogo: effectiveSagLogo,
                 detsisNo: safeStr(resolvedHeader?.detsisNo, institution.detsisNo),
                 dosyaNo: documentMeta.dosyaNo,
+                teminNo: documentMeta.dosyaNo,
                 sayisi: documentMeta.dosyaNo,
                 evrakSayisi: effectiveEvrakSayisi,
                 evrakNo: effectiveEvrakSayisi,
@@ -498,20 +549,45 @@ export class DocumentContextService {
                 onayTarihi: documentMeta.onayTarihi,
                 sunulacakMakam: effectiveSunulacakMakam,
                 sunulacakMakamAdi: effectiveSunulacakMakam,
+                vmakamina: effectiveSunulacakMakam,
+                makam: effectiveSunulacakMakam,
+                makamAdi: effectiveSunulacakMakam,
                 isAdi: fileDto.subject,
                 isinAdi: fileDto.subject,
                 dosyaKonusu: fileDto.subject,
                 konu: fileDto.subject,
-                aciklama: fileDto.subject,
+                isinAciklamasi: resolvedIsinAciklamasi,
+                aciklama: resolvedIsinAciklamasi,
+                gerekce: safeStr(rawDossier.isin_aciklamasi),
+                sure: resolvedSure,
                 alimTuru: documentMeta.alimTuru,
                 maddeNo: financial.maddeNo,
+                teminSekli: financial.maddeNo,
                 butceYili: financial.butceYili,
                 butceTipi: financial.butceTipi,
                 butceTertibi: financial.butceTertibi,
+                butceKodu: safeStr(rawDossier.butce_kodu),
+                projeNo: safeStr(rawDossier.yatirim_proje_no),
+                ...(resolvedAvansSartlari ? { avansSartlari: resolvedAvansSartlari } : {}),
                 hesaplamaEsasi: pricingEval.canonicalBasisLabel,
                 yaklasikMaliyet: pricing.yaklasikMaliyet,
                 odenekTutari: financial.odenekTutari,
+                hazirlayanPersonelAdi: resolvedHazirlayanAdi,
+                hazirlayanPersonelUnvan: resolvedHazirlayanUnvan,
+                gerceklestirmeGorevlisiAdi: resolvedHazirlayanAdi,
+                gerceklestirmeGorevlisiUnvan: resolvedHazirlayanUnvan,
+                gerceklestirmeGorevlisiUnvani: resolvedHazirlayanUnvan,
+                onaylayanPersonelAdi: resolvedOnaylayanAdi,
+                onaylayanPersonelUnvan: resolvedOnaylayanUnvan,
+                harcamaYetkilisiAdi: resolvedOnaylayanAdi,
+                harcamaYetkilisiUnvan: resolvedOnaylayanUnvan,
+                harcamaYetkilisiUnvani: resolvedOnaylayanUnvan,
+                baskanAdi: resolvedOnaylayanAdi,
+                baskanUnvan: resolvedOnaylayanUnvan,
+                talepEdenPersonelAdi: safeStr(talepEdenPerson?.adSoyad),
+                talepEdenPersonelUnvan: safeStr(talepEdenPerson?.unvan),
                 enUygunFirmaAdi: pricing.kazananFirmaAdi ?? "",
+                yukleniciFirma: winner ? winner.unvan : "",
                 kazananFirma: winner
                     ? {
                           id: winner.id,
@@ -561,6 +637,7 @@ export class DocumentContextService {
                 komisyon: commissions.fiyatArastirma.length > 0 ? commissions.fiyatArastirma : commissions.all,
                 fiyatKomisyonu: commissions.fiyatArastirma,
                 muayeneKomisyonu: commissions.muayeneKabul,
+                yaklasikMaliyetKomisyonu: commissions.yaklasikMaliyet,
             };
 
             const context: DossierDocumentContext = {

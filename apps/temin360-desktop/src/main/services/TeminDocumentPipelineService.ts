@@ -9,7 +9,9 @@ import {
 } from '@temin360/direct-procurement-core'
 import {
   DocumentEngine,
+  migrateDocumentToV2,
   projectTemplateData,
+  resolveDocument,
   smartMergeDocumentData,
   TemplateRegistry
 } from '@worksuite-360/document-engine'
@@ -158,12 +160,33 @@ export class TeminDocumentPipelineService {
 
     let mergedData: Record<string, unknown>
     if (snapshotData && isLocked) {
-      // Kilitli snapshot kesinlikle taze veriyle ezilmez
-      mergedData = { ...snapshotData, dosyaId: dossierId }
+      // Kilitli snapshot taze veriyle ezilmez; ancak personelId/birimId hidrasyonu master veriden çözülür
+      mergedData = resolveDocument(
+        { ...snapshotData, dosyaId: dossierId },
+        {
+          personelListesi: context.personnel.map((p) => ({
+            id: p.id,
+            ad_soyad: p.adSoyad,
+            adSoyad: p.adSoyad,
+            unvan: p.unvan
+          })),
+          firmaListesi: context.firms.map((f) => ({
+            id: f.firmaId,
+            unvan: f.unvan,
+            vergi_no: f.vergiNo,
+            adres: f.adres
+          }))
+        }
+      )
     } else if (snapshotData) {
+      const v2Snapshot =
+        snapshotData.schemaVersion === undefined || Number(snapshotData.schemaVersion) < 2
+          ? migrateDocumentToV2(snapshotData)
+          : snapshotData
       mergedData = smartMergeDocumentData(
-        snapshotData as Record<string, any>,
-        context.templateBaseData as Record<string, any>
+        v2Snapshot as Record<string, any>,
+        context.templateBaseData as Record<string, any>,
+        { overwritePersonnel: 'titles-and-commissions' }
       )
     } else {
       mergedData = { ...context.templateBaseData }
