@@ -767,7 +767,8 @@ export class InstitutionalHeaderProvider
     let dosyaRow: any = null
     if (dosyaId) {
       const rows = await execQuery(
-        `SELECT d.id, d.temin_no, d.evrak_sayisi, d.konu, d.butce_yili, d.tarih, d.sunulacak_makam, d.birim_id,
+        `SELECT d.id, d.temin_no, d.evrak_sayisi, d.konu, d.butce_yili,
+                COALESCE(d.dosya_acilis_tarihi, d.temin_tarihi) AS tarih, d.sunulacak_makam, d.birim_id,
                 d.birim, d.harcama_birimi, d.antet_ek_satir as dosya_antet_ek_satir,
                 d.hazirlayan_personel_id, d.talep_eden_personel_id, d.onay_personel_id, d.sunan_personel_id,
                 b.birim_adi, b.antet_ek_satir, b.harcama_yetkilisi_id, b.harcama_yetkilisi_unvan

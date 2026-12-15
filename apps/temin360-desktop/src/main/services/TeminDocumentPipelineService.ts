@@ -270,9 +270,10 @@ export class TeminDocumentPipelineService {
     templateKey: string,
     rawTemplateId?: string
   ): Promise<Record<string, unknown> | null> {
+    const normalizedRaw = (rawTemplateId || templateKey).replace(/\.html$/i, '').trim()
+    let rows: Array<{ veri_json?: string | null }>
     try {
-      const normalizedRaw = (rawTemplateId || templateKey).replace(/\.html$/i, '').trim()
-      const rows = await this.deps.db.query<{ veri_json?: string | null }>(
+      rows = await this.deps.db.query<{ veri_json?: string | null }>(
         `SELECT veri_json
          FROM DATA_TeminBelgeSnapshot
          WHERE dosya_id = ?
@@ -282,11 +283,24 @@ export class TeminDocumentPipelineService {
          LIMIT 1`,
         [dossierId, templateKey, normalizedRaw, templateKey]
       )
-      const raw = rows[0]?.veri_json
-      if (!raw) return null
+    } catch (sqlErr) {
+      console.warn(
+        `[TeminDocumentPipelineService] Snapshot SQL okuma hatası (dosyaId=${dossierId}, template=${templateKey}):`,
+        sqlErr instanceof Error ? sqlErr.message : String(sqlErr)
+      )
+      return null
+    }
+
+    const raw = rows[0]?.veri_json
+    if (!raw) return null
+    try {
       const parsed = JSON.parse(raw)
       return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
-    } catch {
+    } catch (parseErr) {
+      console.warn(
+        `[TeminDocumentPipelineService] Bozuk snapshot JSON (dosyaId=${dossierId}, template=${templateKey}):`,
+        parseErr instanceof Error ? parseErr.message : String(parseErr)
+      )
       return null
     }
   }

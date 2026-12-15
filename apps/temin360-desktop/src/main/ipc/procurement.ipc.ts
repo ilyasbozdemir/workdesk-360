@@ -13,6 +13,7 @@ import {
   type IpcMainLike,
   type RuleEvaluationContext
 } from '@temin360/direct-procurement-core'
+import { InstitutionalHeaderProvider } from '@temin360/document-templates'
 import { workspaceManager } from '../database/workspace'
 import { MainSqlExecutor, type MainDb, type WorkspaceLike } from '../infrastructure/MainSqlExecutor'
 import {
@@ -53,7 +54,18 @@ export function createMainProcurementRuntime(
   options?: { pdfRenderer?: PdfRenderFn }
 ): MainProcurementRuntime {
   const sqlExecutor = new MainSqlExecutor(workspace)
-  const container = createDirectProcurementContainer(sqlExecutor)
+  const container = createDirectProcurementContainer(sqlExecutor, {
+    getWorkspaceIdentity: () => sqlExecutor.getWorkspaceIdentity(),
+    headerResolver: async (dossierId) => {
+      const header = await InstitutionalHeaderProvider.resolve(dossierId, (sql, params) =>
+        sqlExecutor.query(sql, params)
+      )
+      return header as unknown as Record<string, unknown>
+    },
+    clearHeaderCache: (dossierId) => {
+      InstitutionalHeaderProvider.clearCache(dossierId)
+    }
+  })
   const service = container.resolve<DirectProcurementService>(TOKENS.DirectProcurementService)
   const facade = container.resolve<DirectProcurementFacade>(TOKENS.DirectProcurementFacade)
   const documentPipeline = new TeminDocumentPipelineService({
@@ -78,6 +90,15 @@ export function getMainProcurementRuntime(): MainProcurementRuntime {
     activeRuntime = createMainProcurementRuntime()
   }
   return activeRuntime
+}
+
+/**
+ * Legacy `db:run` / `db:transaction` veya workspace değişimi sonrası Main'deki
+ * aktif DocumentContext ve InstitutionalHeaderProvider önbelleğini temizler.
+ */
+export function invalidateActiveDocumentContext(dossierId?: number): void {
+  activeRuntime?.facade.invalidateDocumentContext(dossierId)
+  InstitutionalHeaderProvider.clearCache(dossierId)
 }
 
 /**

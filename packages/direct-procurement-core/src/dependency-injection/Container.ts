@@ -8,6 +8,12 @@ import type {
     StageProgressPort,
 } from "../application/ports";
 import { FileReactionManager } from "../application/reactions/FileReactionManager";
+import {
+    AcceptanceApproved,
+    QuoteChanged,
+    ResultApproved,
+    WinnerSelected,
+} from "../domain/file/events";
 import { EnterQuoteUseCase } from "../application/usecases/EnterQuote";
 import { SelectWinnerUseCase } from "../application/usecases/SelectWinner";
 import { ApproveResultUseCase } from "../application/usecases/ApproveResult";
@@ -39,7 +45,10 @@ import { PriceResearchService } from "../application/services/PriceResearchServi
 import { DossierFirmService } from "../application/services/DossierFirmService";
 import { DossierItemService } from "../application/services/DossierItemService";
 import { DocumentService } from "../application/services/DocumentService";
-import { DocumentContextService } from "../application/services/DocumentContextService";
+import {
+    DocumentContextService,
+    type DocumentHeaderResolverPort,
+} from "../application/services/DocumentContextService";
 import { PrinterService } from "../application/services/PrinterService";
 import { CompliancePolicyService } from "../application/services/CompliancePolicyService";
 import { DocumentExportService } from "../application/services/DocumentExportService";
@@ -201,6 +210,9 @@ export class DirectProcurementContainer {
 
 export interface ContainerOptions {
     customEventBus?: InProcessEventBus;
+    getWorkspaceIdentity?: () => string;
+    headerResolver?: DocumentHeaderResolverPort;
+    clearHeaderCache?: (dossierId?: number) => void;
 }
 
 /**
@@ -406,13 +418,29 @@ export function createDirectProcurementContainer(
     );
     container.registerFactory<DocumentContextService>(
         TOKENS.DocumentContextService,
-        (c) =>
-            new DocumentContextService({
+        (c) => {
+            const svc = new DocumentContextService({
                 fileRepository: c.resolve<IProcurementFileRepository>(TOKENS.ProcurementFileRepository),
                 dossierItemRepository: c.resolve<IDossierItemRepository>(TOKENS.DossierItemRepository),
                 dossierFirmRepository: c.resolve<IDossierFirmRepository>(TOKENS.DossierFirmRepository),
                 db: c.resolve<SqlExecutor>(TOKENS.SqlExecutor),
-            }),
+                getWorkspaceIdentity: options?.getWorkspaceIdentity,
+                headerResolver: options?.headerResolver,
+                clearHeaderCache: options?.clearHeaderCache,
+            });
+            // Domain event'leri (QuoteChanged, WinnerSelected, ResultApproved, AcceptanceApproved) sonrası
+            // ilgili dosyanın DocumentContext önbelleğini otomatik geçersiz kıl
+            const eventBus = c.resolve<InProcessEventBus>(TOKENS.EventBus);
+            const invalidateOnDomainEvent = (ev: { dosyaId?: number }) => {
+                svc.invalidate(ev?.dosyaId && ev.dosyaId > 0 ? ev.dosyaId : undefined);
+            };
+            eventBus
+                .on(QuoteChanged, "document-context-invalidate-quote", invalidateOnDomainEvent)
+                .on(WinnerSelected, "document-context-invalidate-winner", invalidateOnDomainEvent)
+                .on(ResultApproved, "document-context-invalidate-result", invalidateOnDomainEvent)
+                .on(AcceptanceApproved, "document-context-invalidate-acceptance", invalidateOnDomainEvent);
+            return svc;
+        },
     );
 
     // 7. Non-DB External Services (Yazıcı, Mevzuat Uyumluluk, Dışa Aktarım, En Üst Cephe)

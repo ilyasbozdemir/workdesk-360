@@ -166,6 +166,7 @@ export class ProcurementFileService {
 
             const patchPayload: Record<string, unknown> = {
                 subject: file.subject,
+                description: dto.description !== undefined ? dto.description : file.description,
                 procurementNumber: dto.procurementNumber ?? file.procurementNumber,
                 documentNumber: dto.documentNumber ?? file.documentNumber,
                 procurementType: dto.procurementType ?? file.procurementType,

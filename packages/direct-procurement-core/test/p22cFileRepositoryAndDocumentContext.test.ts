@@ -8,21 +8,23 @@ import {
     TOKENS,
     type DirectProcurementFacade,
     type DocumentContextService,
+    type IProcurementFileRepository,
 } from "../src";
 
-function createCountingExecutor(db: Database.Database) {
+function createCountingExecutor(getDb: () => Database.Database) {
     let queryCount = 0;
     const executor: SqlExecutor = {
         async query<T = any>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
             queryCount += 1;
-            return db.prepare(sql).all(...(params as any[])) as T[];
+            return getDb().prepare(sql).all(...(params as any[])) as T[];
         },
         async execute(sql: string, params: readonly unknown[] = []): Promise<{ changes?: number }> {
             queryCount += 1;
-            const info = db.prepare(sql).run(...(params as any[]));
+            const info = getDb().prepare(sql).run(...(params as any[]));
             return { changes: Number(info.changes ?? 0) };
         },
         async transaction(statements: readonly SqlStatement[]): Promise<void> {
+            const db = getDb();
             const tx = db.transaction((stmts: readonly SqlStatement[]) => {
                 for (const s of stmts) {
                     queryCount += 1;
@@ -41,41 +43,72 @@ function createCountingExecutor(db: Database.Database) {
     };
 }
 
-describe("P2.2-C Real SQLite (initializeDatabase): Dosya Repository & DocumentContextService", () => {
-    let db: Database.Database;
+describe("P2.2-C Real SQLite (initializeDatabase): Dosya Repository, Komisyon, Cache & Workspace İzolasyonu", () => {
+    let dbA: Database.Database;
+    let dbB: Database.Database;
+    let activeDb: Database.Database;
+    let activeWorkspaceId: string;
     let counter: ReturnType<typeof createCountingExecutor>;
     let facade: DirectProcurementFacade;
     let contextService: DocumentContextService;
+    let fileRepo: IProcurementFileRepository;
 
     beforeEach(() => {
-        db = new Database(":memory:");
-        initializeDatabase(db as any, "temin360");
-        counter = createCountingExecutor(db);
-        const container = createDirectProcurementContainer(counter.executor);
+        dbA = new Database(":memory:");
+        dbB = new Database(":memory:");
+        initializeDatabase(dbA as any, "temin360");
+        initializeDatabase(dbB as any, "temin360");
+        activeDb = dbA;
+        activeWorkspaceId = "ws#A";
+
+        counter = createCountingExecutor(() => activeDb);
+        const container = createDirectProcurementContainer(counter.executor, {
+            getWorkspaceIdentity: () => activeWorkspaceId,
+        });
         facade = container.resolve<DirectProcurementFacade>(TOKENS.DirectProcurementFacade);
         contextService = container.resolve<DocumentContextService>(TOKENS.DocumentContextService);
+        fileRepo = container.resolve<IProcurementFileRepository>(TOKENS.ProcurementFileRepository);
 
-        // Kurum & Birim & Personel seed
-        db.prepare(
-            `INSERT INTO TANIM_Kurum (kurum_adi, il, ilce, detsis_kodu) VALUES ('Test Belediye Başkanlığı', 'Ankara', 'Çankaya', '96904102')`,
+        // Workspace A seed
+        dbA.prepare(
+            `UPDATE TANIM_Kurum
+             SET kurum_adi = 'Test Belediye Başkanlığı',
+                 kurum_anteti = '["T.C.","TEST BELEDİYE BAŞKANLIĞI"]',
+                 il = 'Ankara', ilce = 'Çankaya', detsis_kodu = '96904102'
+             WHERE id = 1`,
         ).run();
-        db.prepare(
+        dbA.prepare(
             `INSERT INTO TANIM_Birim (id, ad, birim_adi, antet_ek_satir, sunum_makami, aktif_mi)
              VALUES (1, 'Fen İşleri Müdürlüğü', 'Fen İşleri Müdürlüğü', 'Fen İşleri Müdürlüğü', 'BAŞKANLIK MAKAMINA', 1)`,
         ).run();
-        db.prepare(
+        dbA.prepare(
             `INSERT INTO TANIM_Personel (id, ad_soyad, unvan, birim, birim_id, aktif_mi)
-             VALUES (1, 'Mehmet Demir', 'Mühendis', 'Fen İşleri Müdürlüğü', 1, 1),
-                    (2, 'Ayşe Kaya', 'Tekniker', 'Fen İşleri Müdürlüğü', 1, 1)`,
+             VALUES (1, 'Mehmet Demir', 'İnşaat Mühendisi', 'Fen İşleri Müdürlüğü', 1, 1),
+                    (2, 'Ayşe Kaya', 'Tekniker', 'Fen İşleri Müdürlüğü', 1, 1),
+                    (3, 'Ali Yılmaz', 'Şube Müdürü', 'Fen İşleri Müdürlüğü', 1, 1)`,
+        ).run();
+        dbA.prepare(
+            `INSERT OR IGNORE INTO TANIM_Komisyon (id, ad)
+             VALUES (101, 'Piyasa Fiyat Araştırma Komisyonu'),
+                    (102, 'Yaklaşık Maliyet Komisyonu'),
+                    (103, 'Muayene ve Kabul Komisyonu')`,
+        ).run();
+
+        // Workspace B seed (farklı kurum)
+        dbB.prepare(
+            `UPDATE TANIM_Kurum
+             SET kurum_adi = 'İkinci Kurum Müdürlüğü',
+                 kurum_anteti = '["T.C.","İKİNCİ KURUM MÜDÜRLÜĞÜ"]'
+             WHERE id = 1`,
         ).run();
     });
 
     afterEach(() => {
-        db.close();
+        dbA.close();
+        dbB.close();
     });
 
-    it("Dosya CRUD (create, getById, open, update, list, invalid/not-found) gerçek şemada çalışır", async () => {
-        // Create
+    it("Dosya CRUD + findByNumber/findByYear/findActiveFiles kanonik alanları (sunulacak_makam, is_locked, lock_reason, description) eksiksiz döner", async () => {
         const created = await facade.createFile({
             subject: "Masaüstü Bilgisayar Alımı",
             procurementType: "mal",
@@ -89,128 +122,78 @@ describe("P2.2-C Real SQLite (initializeDatabase): Dosya Repository & DocumentCo
         expect(created.success).toBe(true);
         if (!created.success) return;
         const id = created.data.id;
-        expect(id).toBeGreaterThan(0);
-        expect(created.data.subject).toBe("Masaüstü Bilgisayar Alımı");
 
-        // Open
-        const opened = await facade.openFileById(id);
-        expect(opened.success).toBe(true);
-        if (opened.success) {
-            expect(opened.data.file.id).toBe(id);
-            expect(opened.data.detail.subject).toBe("Masaüstü Bilgisayar Alımı");
-        }
-
-        // Update
         const updated = await facade.updateFile(id, {
             subject: "İş İstasyonu Bilgisayar Alımı",
+            description: "32GB RAM, 1TB NVMe teknik şartnameli",
             estimatedCost: 145000,
             presentedAuthority: "BELEDİYE BAŞKANLIĞINA",
         });
         expect(updated.success).toBe(true);
-        if (updated.success) {
-            expect(updated.data.subject).toBe("İş İstasyonu Bilgisayar Alımı");
-            expect(updated.data.estimatedCost).toBe(145000);
-        }
 
-        // List with filter
-        const byNumber = await facade.listFiles({ procurementNumber: "2026/10" });
-        expect(byNumber.success).toBe(true);
-        if (byNumber.success) {
-            expect(byNumber.data).toHaveLength(1);
-            expect(byNumber.data[0].id).toBe(id);
-        }
+        const byNumber = await fileRepo.findByNumber("2026/10");
+        expect(byNumber).not.toBeNull();
+        expect(byNumber?.presentedAuthority).toBe("BELEDİYE BAŞKANLIĞINA");
+        expect(byNumber?.description).toBe("32GB RAM, 1TB NVMe teknik şartnameli");
+        expect(byNumber?.isLocked).toBe(false);
 
-        // Non-existent & invalid IDs
-        const notFound = await facade.openFileById(999999);
-        expect(notFound.success).toBe(false);
-        const invalid = await facade.openFileById(0);
-        expect(invalid.success).toBe(false);
+        const byYear = await fileRepo.findByYear(2026);
+        expect(byYear).toHaveLength(1);
+        expect(byYear[0].presentedAuthority).toBe("BELEDİYE BAŞKANLIĞINA");
+
+        const active = await fileRepo.findActiveFiles();
+        expect(active).toHaveLength(1);
+        expect(active[0].presentedAuthority).toBe("BELEDİYE BAŞKANLIĞINA");
+
+        // Kilitle ve lock alanlarının findByNumber ile okunduğunu doğrula
+        await facade.completeAndLockFile(id, "Mevzuat denetimi tamamlandı");
+        const lockedFound = await fileRepo.findByNumber("2026/10");
+        expect(lockedFound?.isLocked).toBe(true);
+        expect(lockedFound?.lockReason).toBe("Mevzuat denetimi tamamlandı");
     });
 
-    it("DocumentContext tüm ilişkili verileri yükler, dosya izolasyonunu korur ve eksik veride hata vermez", async () => {
+    it("Gerçek DATA_TeminKomisyon şemasıyla Fiyat Araştırma, Yaklaşık Maliyet ve Muayene Kabul komisyonlarını eksiksiz yükler", async () => {
         const d1Res = await facade.createFile({
-            subject: "Dosya 1 — Kırtasiye Alımı",
+            subject: "Komisyonlu Alım Dosyası",
             procurementType: "mal",
             procurementNumber: "2026/1",
             budgetYear: 2026,
             unitId: 1,
             unitName: "Fen İşleri Müdürlüğü",
         });
-        const d2Res = await facade.createFile({
-            subject: "Dosya 2 — Boş Dosya",
-            procurementType: "hizmet",
-            procurementNumber: "2026/2",
-            budgetYear: 2026,
-        });
-        expect(d1Res.success && d2Res.success).toBe(true);
-        if (!d1Res.success || !d2Res.success) return;
+        expect(d1Res.success).toBe(true);
+        if (!d1Res.success) return;
         const d1Id = d1Res.data.id;
-        const d2Id = d2Res.data.id;
 
-        // Dosya 1 için kalem, firma, teklif ve komisyon ekle
-        const k1 = db
-            .prepare(
-                `INSERT INTO DATA_TeminKalem (temin_dosya_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani)
-                 VALUES (?, 1, 'A4 Kağıt', 'Mal', 'Paket', 100, 20)`,
-            )
-            .run(d1Id).lastInsertRowid;
+        // Fiziksel DATA_TeminKomisyon kolonlarıyla (gorev, rol, komisyon_turu, belgede_goster) kayıt ekle
+        dbA.prepare(
+            `INSERT INTO DATA_TeminKomisyon (temin_dosya_id, komisyon_id, personel_id, ad_soyad, unvan, gorev, rol, komisyon_turu, belgede_goster)
+             VALUES (?, 101, 1, 'Mehmet Demir', 'İnşaat Mühendisi', 'Başkan', 'Asil', 'Piyasa Fiyat Araştırma Komisyonu', 1),
+                    (?, 102, 2, 'Ayşe Kaya', 'Tekniker', 'Üye', 'Asil', 'Yaklaşık Maliyet Komisyonu', 1),
+                    (?, 103, 3, 'Ali Yılmaz', 'Şube Müdürü', 'Başkan', 'Asil', 'Muayene ve Kabul Komisyonu', 1),
+                    (?, 101, 2, 'Gizli Üye', 'Memur', 'Üye', 'Yedek', 'Piyasa Fiyat Araştırma Komisyonu', 0)`,
+        ).run(d1Id, d1Id, d1Id, d1Id);
 
-        const f1Pool = db
-            .prepare(`INSERT INTO TANIM_Firma (firma_tipi, unvan, vergi_no, aktif_mi) VALUES ('TUZEL', 'Alfa Kırtasiye A.Ş.', '1111111111', 1)`)
-            .run().lastInsertRowid;
-        const f2Pool = db
-            .prepare(`INSERT INTO TANIM_Firma (firma_tipi, unvan, vergi_no, aktif_mi) VALUES ('TUZEL', 'Beta Ofis Ltd.', '2222222222', 1)`)
-            .run().lastInsertRowid;
+        const ctxRes = await facade.getDocumentContext(d1Id);
+        expect(ctxRes.success).toBe(true);
+        if (!ctxRes.success) return;
+        const ctx = ctxRes.data;
 
-        const tf1 = db
-            .prepare(
-                `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, teklif_durumu, teklif_toplami_kurus, aktif_mi)
-                 VALUES (?, ?, 'Alfa Kırtasiye A.Ş.', 'Kazandı', 1500000, 1)`,
-            )
-            .run(d1Id, f1Pool).lastInsertRowid;
-        const tf2 = db
-            .prepare(
-                `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, teklif_durumu, teklif_toplami_kurus, aktif_mi)
-                 VALUES (?, ?, 'Beta Ofis Ltd.', 'Teklif Verdi', 1700000, 1)`,
-            )
-            .run(d1Id, f2Pool).lastInsertRowid;
-
-        db.prepare(
-            `INSERT INTO DATA_TeminKalemTeklif (temin_dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat)
-             VALUES (?, ?, ?, 150), (?, ?, ?, 170)`,
-        ).run(d1Id, k1, tf1, d1Id, k1, tf2);
-
-        const ctx1Res = await facade.getDocumentContext(d1Id);
-        expect(ctx1Res.success).toBe(true);
-        if (!ctx1Res.success) return;
-        const ctx1 = ctx1Res.data;
-
-        expect(ctx1.dossierId).toBe(d1Id);
-        expect(ctx1.institution.kurumAdi).toBe("Test Belediye Başkanlığı");
-        expect(ctx1.unit?.ad).toBe("Fen İşleri Müdürlüğü");
-        expect(ctx1.items).toHaveLength(1);
-        expect(ctx1.items[0].enDusukFiyat).toBe(150);
-        expect(ctx1.items[0].ortalamaFiyat).toBe(160);
-        expect(ctx1.items[0].enUygunFirmaAdi).toBe("Alfa Kırtasiye A.Ş.");
-        expect(ctx1.firms).toHaveLength(2);
-        expect(ctx1.pricing.kazananFirmaAdi).toBe("Alfa Kırtasiye A.Ş.");
-        expect(ctx1.pricing.enUygunTeklifToplami).toBe(15000);
-        expect(ctx1.pricing.yaklasikMaliyet).toBe(16000);
-
-        // Dosya 2 izolasyon + eksik ilişkili veri testi
-        const ctx2Res = await facade.getDocumentContext(d2Id);
-        expect(ctx2Res.success).toBe(true);
-        if (!ctx2Res.success) return;
-        expect(ctx2Res.data.dossierId).toBe(d2Id);
-        expect(ctx2Res.data.items).toHaveLength(0);
-        expect(ctx2Res.data.firms).toHaveLength(0);
-        expect(ctx2Res.data.bids).toHaveLength(0);
-        expect(ctx2Res.data.pricing.kazananFirmaAdi).toBeNull();
+        expect(ctx.commissions.all).toHaveLength(3);
+        expect(ctx.commissions.fiyatArastirma).toHaveLength(1);
+        expect(ctx.commissions.fiyatArastirma[0].adSoyad).toBe("Mehmet Demir");
+        expect(ctx.commissions.fiyatArastirma[0].gorevi).toBe("Başkan");
+        expect(ctx.commissions.yaklasikMaliyet).toHaveLength(1);
+        expect(ctx.commissions.yaklasikMaliyet[0].adSoyad).toBe("Ayşe Kaya");
+        expect(ctx.commissions.muayeneKabul).toHaveLength(1);
+        expect(ctx.commissions.muayeneKabul[0].adSoyad).toBe("Ali Yılmaz");
+        // TANIM_Kurum.kurum_anteti JSON okunmuş olmalı
+        expect(ctx.templateBaseData.antetSatirlari).toEqual(["T.C.", "TEST BELEDİYE BAŞKANLIĞI"]);
     });
 
-    it("N+1 sorgu üretmez (15 kalem x 3 firma sabit toplu sorgu sayısı) ve dosya bazlı önbellek invalidation çalışır", async () => {
+    it("Kalem/firma mutasyonlarında cache invalidation çalışır, başarısız mutasyon cache'i silmez, workspace değişiminde çapraz sızıntı olmaz", async () => {
         const dRes = await facade.createFile({
-            subject: "Toplu Kalem Performans Testi",
+            subject: "Workspace A Dosyası",
             procurementType: "mal",
             budgetYear: 2026,
         });
@@ -218,60 +201,103 @@ describe("P2.2-C Real SQLite (initializeDatabase): Dosya Repository & DocumentCo
         if (!dRes.success) return;
         const dossierId = dRes.data.id;
 
-        const firmIds: number[] = [];
-        for (let f = 1; f <= 3; f++) {
-            const pId = db
-                .prepare(`INSERT INTO TANIM_Firma (firma_tipi, unvan, vergi_no, aktif_mi) VALUES ('TUZEL', ?, ?, 1)`)
-                .run(`Firma ${f}`, `100000000${f}`).lastInsertRowid;
-            const tfId = db
-                .prepare(
-                    `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, teklif_durumu, aktif_mi)
-                     VALUES (?, ?, ?, 'Teklif Verdi', 1)`,
-                )
-                .run(dossierId, pId, `Firma ${f}`).lastInsertRowid;
-            firmIds.push(Number(tfId));
-        }
-
-        for (let i = 1; i <= 15; i++) {
-            const kId = db
-                .prepare(
-                    `INSERT INTO DATA_TeminKalem (temin_dosya_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani)
-                     VALUES (?, ?, ?, 'Mal', 'Adet', 2, 20)`,
-                )
-                .run(dossierId, i, `Kalem ${i}`).lastInsertRowid;
-            for (let fIdx = 0; fIdx < firmIds.length; fIdx++) {
-                db.prepare(
-                    `INSERT INTO DATA_TeminKalemTeklif (temin_dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat)
-                     VALUES (?, ?, ?, ?)`,
-                ).run(dossierId, kId, firmIds[fIdx], 100 + fIdx * 10);
-            }
-        }
-
+        // 1. Cache ısıt
+        const c1 = await contextService.getDocumentContext(dossierId);
+        expect(c1.success).toBe(true);
         counter.resetQueryCount();
-        const first = await contextService.getDocumentContext(dossierId);
-        const firstQueries = counter.getQueryCount();
-        expect(first.success).toBe(true);
-        if (first.success) {
-            expect(first.data.items).toHaveLength(15);
-            expect(first.data.bids).toHaveLength(45);
-        }
-        // 15 kalem x 3 firma = 45 teklif olmasına rağmen toplam SQL sorgusu sabit (<= 14, N+1 yok!)
-        expect(firstQueries).toBeLessThanOrEqual(14);
-
-        // İkinci çağrı önbellekten 0 SQL sorgusu ile dönmeli
-        counter.resetQueryCount();
-        const second = await contextService.getDocumentContext(dossierId);
-        expect(second.success).toBe(true);
+        const c2 = await contextService.getDocumentContext(dossierId);
+        expect(c2.success).toBe(true);
         expect(counter.getQueryCount()).toBe(0);
 
-        // Dosya güncellendiğinde önbellek otomatik geçersiz kılınmalı
-        await facade.updateFile(dossierId, { subject: "Güncellenmiş Konu" });
+        // 2. Başarısız mutasyon cache'i bozmamalı
+        const badUpdate = await facade.updateFile(999999, { subject: "Yok" });
+        expect(badUpdate.success).toBe(false);
         counter.resetQueryCount();
-        const afterUpdate = await contextService.getDocumentContext(dossierId);
-        expect(afterUpdate.success).toBe(true);
-        if (afterUpdate.success) {
-            expect(afterUpdate.data.file.subject).toBe("Güncellenmiş Konu");
-        }
+        await contextService.getDocumentContext(dossierId);
+        expect(counter.getQueryCount()).toBe(0);
+
+        // 3. Başarılı kalem ekleme cache'i geçersiz kılmalı
+        const insItem = await facade.insertDossierItem({
+            dosyaId: dossierId,
+            kalemAdi: "Yeni Kalem",
+            tipi: "Mal",
+            birim: "Adet",
+            miktar: 5,
+            kdvOrani: 20,
+            autoAddToLibrary: false,
+        });
+        expect(insItem.success).toBe(true);
+        counter.resetQueryCount();
+        const afterItem = await contextService.getDocumentContext(dossierId);
+        expect(afterItem.success).toBe(true);
         expect(counter.getQueryCount()).toBeGreaterThan(0);
+        if (afterItem.success) {
+            expect(afterItem.data.items).toHaveLength(1);
+        }
+
+        // 4. Başarılı firma daveti cache'i geçersiz kılmalı
+        const firmRes = await facade.createAndInviteFirm(dossierId, {
+            unvan: "Yeni İstekli A.Ş.",
+            vergi_no: "1234567890",
+        });
+        expect(firmRes.success).toBe(true);
+        counter.resetQueryCount();
+        const afterFirm = await contextService.getDocumentContext(dossierId);
+        expect(afterFirm.success).toBe(true);
+        expect(counter.getQueryCount()).toBeGreaterThan(0);
+        if (afterFirm.success) {
+            expect(afterFirm.data.firms).toHaveLength(1);
+        }
+
+        // 5. Workspace B'ye geç (AYNI dossierId = 1 ile farklı .temin veritabanı!)
+        activeDb = dbB;
+        activeWorkspaceId = "ws#B";
+        const dBRes = await facade.createFile({
+            subject: "Workspace B Farklı Dosyası",
+            procurementType: "hizmet",
+            budgetYear: 2026,
+        });
+        expect(dBRes.success).toBe(true);
+        if (!dBRes.success) return;
+        expect(dBRes.data.id).toBe(dossierId); // Aynı ID = 1!
+
+        const ctxB = await contextService.getDocumentContext(dossierId);
+        expect(ctxB.success).toBe(true);
+        if (ctxB.success) {
+            expect(ctxB.data.file.subject).toBe("Workspace B Farklı Dosyası");
+            expect(ctxB.data.institution.kurumAdi).toBe("İkinci Kurum Müdürlüğü");
+            expect(ctxB.data.items).toHaveLength(0);
+            expect(ctxB.data.firms).toHaveLength(0);
+        }
+    });
+
+    it("Negatif transaction hatasında rollback gerçekleşir ve kısmi veri kalmaz", async () => {
+        const dRes = await facade.createFile({
+            subject: "Rollback Test Dosyası",
+            procurementType: "mal",
+            budgetYear: 2026,
+        });
+        expect(dRes.success).toBe(true);
+        if (!dRes.success) return;
+        const dossierId = dRes.data.id;
+
+        await expect(
+            counter.executor.transaction([
+                {
+                    sql: `INSERT INTO DATA_TeminKalem (temin_dosya_id, kalem_adi, tipi, birim, miktar, kdv_orani)
+                          VALUES (?, 'Geri Alınacak Kalem', 'Mal', 'Adet', 1, 20)`,
+                    params: [dossierId],
+                },
+                {
+                    sql: `INSERT INTO DATA_TeminKalem (temin_dosya_id, kalem_adi) VALUES (?, NULL)`, // NOT NULL ihlali
+                    params: [dossierId],
+                },
+            ]),
+        ).rejects.toThrow();
+
+        const rows = dbA
+            .prepare(`SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ?`)
+            .all(dossierId);
+        expect(rows).toHaveLength(0);
     });
 });

@@ -153,6 +153,7 @@ export class DirectProcurementFacade {
             await this.deps.fileService.lockFile(fileId, reason);
         }
 
+        this.deps.documentContextService?.invalidate(fileId);
         return this.getFileDetailView(fileId);
     }
 
@@ -258,18 +259,29 @@ export class DirectProcurementFacade {
         return this.requireDossierFirmService().listDossierFirms(dosyaId);
     }
 
+    private invalidateIfSuccess<T>(res: Result<T, AppError>, dosyaId?: number | null): Result<T, AppError> {
+        if (res.success) {
+            this.deps.documentContextService?.invalidate(
+                dosyaId && dosyaId > 0 ? dosyaId : undefined,
+            );
+        }
+        return res;
+    }
+
     async invitePoolFirms(
         dosyaId: number,
         firmaIds: number[],
     ): Promise<Result<InviteFirmsResult, AppError>> {
-        return this.requireDossierFirmService().invitePoolFirms(dosyaId, firmaIds);
+        const res = await this.requireDossierFirmService().invitePoolFirms(dosyaId, firmaIds);
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async createAndInviteFirm(
         dosyaId: number | null,
         input: CreatePoolFirmInput,
     ): Promise<Result<CreateAndInviteFirmResult, AppError>> {
-        return this.requireDossierFirmService().createAndInviteFirm(dosyaId, input);
+        const res = await this.requireDossierFirmService().createAndInviteFirm(dosyaId, input);
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async updateDossierFirm(
@@ -277,14 +289,23 @@ export class DirectProcurementFacade {
         teminFirmaId: number,
         patch: UpdateDossierFirmInput,
     ): Promise<Result<DossierFirmRecord, AppError>> {
-        return this.requireDossierFirmService().updateDossierFirm(dosyaId, teminFirmaId, patch);
+        const res = await this.requireDossierFirmService().updateDossierFirm(
+            dosyaId,
+            teminFirmaId,
+            patch,
+        );
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async removeDossierFirm(
         dosyaId: number,
         teminFirmaId: number,
     ): Promise<Result<RemoveDossierFirmResult, AppError>> {
-        return this.requireDossierFirmService().removeDossierFirm(dosyaId, teminFirmaId);
+        const res = await this.requireDossierFirmService().removeDossierFirm(
+            dosyaId,
+            teminFirmaId,
+        );
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     // ─── 6. DOSYA İHTİYAÇ KALEMLERİ (P2.2-B MAIN DI / IPC) ───────────────────
@@ -304,7 +325,8 @@ export class DirectProcurementFacade {
     }
 
     async insertDossierItem(input: InsertDossierItemInput): Promise<Result<boolean, AppError>> {
-        return this.requireDossierItemService().insertItemResult(input);
+        const res = await this.requireDossierItemService().insertItemResult(input);
+        return this.invalidateIfSuccess(res, input?.dosyaId);
     }
 
     async updateDossierItem(
@@ -312,21 +334,24 @@ export class DirectProcurementFacade {
         itemId: number,
         patch: UpdateDossierItemInput,
     ): Promise<Result<boolean, AppError>> {
-        return this.requireDossierItemService().updateItemResult(dosyaId, itemId, patch);
+        const res = await this.requireDossierItemService().updateItemResult(dosyaId, itemId, patch);
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async deleteDossierItem(
         dosyaId: number,
         itemId: number,
     ): Promise<Result<boolean, AppError>> {
-        return this.requireDossierItemService().deleteItemResult(dosyaId, itemId);
+        const res = await this.requireDossierItemService().deleteItemResult(dosyaId, itemId);
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async reorderDossierItems(
         dosyaId: number,
         orderedIds: number[],
     ): Promise<Result<boolean, AppError>> {
-        return this.requireDossierItemService().reorderItemsResult(dosyaId, orderedIds);
+        const res = await this.requireDossierItemService().reorderItemsResult(dosyaId, orderedIds);
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async batchInsertDossierItems(
@@ -335,23 +360,29 @@ export class DirectProcurementFacade {
         dosyaId: number | null,
         autoAddToLibrary: boolean,
     ): Promise<Result<boolean, AppError>> {
-        return this.requireDossierItemService().batchInsertItemsResult(
+        const res = await this.requireDossierItemService().batchInsertItemsResult(
             validRows,
             commonData,
             dosyaId,
             autoAddToLibrary,
         );
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async duplicateDossierItems(
         dosyaId: number,
         selectedItems: any[],
     ): Promise<Result<boolean, AppError>> {
-        return this.requireDossierItemService().duplicateItemsResult(dosyaId, selectedItems);
+        const res = await this.requireDossierItemService().duplicateItemsResult(
+            dosyaId,
+            selectedItems,
+        );
+        return this.invalidateIfSuccess(res, dosyaId);
     }
 
     async syncAllDossierItemsToLibrary(): Promise<Result<number, AppError>> {
-        return this.requireDossierItemService().syncAllDossierItemsToLibraryResult();
+        const res = await this.requireDossierItemService().syncAllDossierItemsToLibraryResult();
+        return this.invalidateIfSuccess(res, undefined);
     }
 
     // ─── 7. KANONİK DOSYA CRUD & MERKEZİ DOCUMENT CONTEXT (P2.2-C) ───────────

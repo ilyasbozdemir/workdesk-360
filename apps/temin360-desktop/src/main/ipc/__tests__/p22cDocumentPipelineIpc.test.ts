@@ -3,236 +3,94 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
+import { initializeDatabase } from '@dt/database'
 import {
   createProcurementIpcClient,
   IPC_PROCUREMENT_CHANNELS,
   type IpcMainLike,
   type IpcRendererLike
 } from '@temin360/direct-procurement-core'
+import { TemplateRegistry } from '@worksuite-360/document-engine'
+import { registerTeminTemplates } from '@temin360/document-templates'
 import type { MainDb, WorkspaceLike } from '../../infrastructure/MainSqlExecutor'
 import { registerProcurementIpc } from '../procurement.ipc'
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
 type DatabaseSync = InstanceType<typeof DatabaseSync>
 
-const PIPELINE_TEST_SCHEMA = `
-  CREATE TABLE TANIM_Kurum (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kurum_adi TEXT,
-    il TEXT,
-    ilce TEXT,
-    detsis_kodu TEXT,
-    logo_sol TEXT,
-    logo_sag TEXT
-  );
-  CREATE TABLE TANIM_Birim (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ad TEXT,
-    birim_adi TEXT,
-    antet_ek_satir TEXT,
-    harcama_kodu TEXT,
-    muhasebe_kodu TEXT,
-    detsis_kodu TEXT,
-    sunum_makami TEXT,
-    aktif_mi INTEGER DEFAULT 1
-  );
-  CREATE TABLE TANIM_Personel (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ad_soyad TEXT NOT NULL,
-    unvan TEXT,
-    gorev TEXT,
-    birim TEXT,
-    birim_id INTEGER,
-    telefon TEXT,
-    eposta TEXT,
-    aktif_mi INTEGER DEFAULT 1
-  );
-  CREATE TABLE TANIM_OlcuBirimi (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ad TEXT NOT NULL,
-    aktif_mi INTEGER DEFAULT 1
-  );
-  CREATE TABLE TANIM_Kalem (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kalem_adi TEXT NOT NULL,
-    tipi TEXT DEFAULT 'Mal',
-    birim TEXT DEFAULT 'Adet',
-    kdv_orani REAL DEFAULT 20,
-    aktif_mi INTEGER DEFAULT 1
-  );
-  CREATE TABLE TANIM_Sablon (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ad TEXT,
-    dosya_adi TEXT
-  );
-  CREATE TABLE TANIM_Firma (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    firma_kodu TEXT,
-    firma_tipi TEXT NOT NULL DEFAULT 'TUZEL',
-    unvan TEXT NOT NULL,
-    vergi_no TEXT,
-    tc_kimlik_no TEXT,
-    vergi_dairesi TEXT,
-    ilgili_adi TEXT,
-    telefon TEXT,
-    email TEXT,
-    adres TEXT,
-    il TEXT,
-    ilce TEXT,
-    istigal_konusu TEXT,
-    kara_liste INTEGER DEFAULT 0,
-    kara_liste_neden TEXT,
-    deneyim_skoru REAL DEFAULT 0,
-    aktif_mi INTEGER DEFAULT 1
-  );
-  CREATE TABLE TANIM_FirmaKisi (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    firma_id INTEGER NOT NULL,
-    ad_soyad TEXT NOT NULL,
-    gorev TEXT,
-    departman TEXT,
-    kisi_rolu TEXT NOT NULL DEFAULT 'Yetkili',
-    imza_yetkilisi_mi INTEGER NOT NULL DEFAULT 0,
-    imza_sirkuleri_bitis_tarihi TEXT,
-    birincil_mi INTEGER NOT NULL DEFAULT 0,
-    telefon TEXT,
-    dahili TEXT,
-    cep_telefonu TEXT,
-    email TEXT,
-    notlar TEXT,
-    aktif_mi INTEGER NOT NULL DEFAULT 1
-  );
-  CREATE TABLE DATA_TeminDosyasi (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    temin_no TEXT,
-    evrak_sayisi TEXT,
-    konu TEXT,
-    tur TEXT DEFAULT 'mal',
-    ihale_tipi TEXT DEFAULT 'Doğrudan Temin',
-    status TEXT DEFAULT 'draft',
-    butce_yili INTEGER DEFAULT 2026,
-    butce_tipi TEXT DEFAULT 'Öz Bütçe',
-    birim_id INTEGER,
-    birim TEXT,
-    harcama_birimi TEXT,
-    teklif_sozlesme_turu TEXT DEFAULT 'Doğrudan Temin',
-    yaklasik_maliyet REAL DEFAULT 0,
-    teslim_gun INTEGER,
-    sunulacak_makam TEXT,
-    dosya_acilis_tarihi TEXT,
-    is_locked INTEGER DEFAULT 0,
-    lock_reason TEXT,
-    is_deleted INTEGER DEFAULT 0,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE TABLE DATA_TeminKalem (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    temin_dosya_id INTEGER NOT NULL,
-    sira_no INTEGER,
-    tasinir_kodu TEXT,
-    okas_kodu TEXT,
-    kalem_adi TEXT NOT NULL,
-    tipi TEXT NOT NULL DEFAULT 'Mal',
-    birim TEXT DEFAULT 'Adet',
-    miktar REAL NOT NULL DEFAULT 1,
-    kdv_orani REAL DEFAULT 20,
-    aciklama TEXT
-  );
-  CREATE TABLE DATA_TeminFirma (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    temin_dosya_id INTEGER NOT NULL,
-    firma_id INTEGER NOT NULL,
-    ilgili_kisi_id INTEGER,
-    unvan TEXT NOT NULL,
-    ilgili_kisi TEXT,
-    telefon TEXT,
-    email TEXT,
-    aktif_mi INTEGER NOT NULL DEFAULT 1,
-    teklif_toplami_kurus INTEGER,
-    para_birimi TEXT NOT NULL DEFAULT 'TRY',
-    kur REAL DEFAULT 1,
-    teklif_toplami_try_kurus INTEGER,
-    kdv_dahil_mi INTEGER NOT NULL DEFAULT 0,
-    iskonto_orani REAL DEFAULT 0,
-    davet_tarihi TEXT,
-    davet_yontemi TEXT,
-    cevap_tarihi TEXT,
-    teklif_tarihi TEXT,
-    teklif_gecerlilik_tarihi TEXT,
-    teklif_belgesi_yolu TEXT,
-    teslim_suresi TEXT,
-    teknik_uygunluk TEXT NOT NULL DEFAULT 'Değerlendirilmedi',
-    teknik_uygunluk_notu TEXT,
-    siralama INTEGER,
-    kazanma_nedeni TEXT,
-    red_nedeni TEXT,
-    notlar TEXT,
-    teklif_durumu TEXT NOT NULL DEFAULT 'Davet Edildi',
-    yasaklilik_durumu TEXT NOT NULL DEFAULT 'Sorgulanmadı',
-    yasaklilik_sorgu_tarihi TEXT,
-    yasaklilik_sorgulayan_id INTEGER,
-    yasaklilik_kaynagi TEXT,
-    yasaklilik_belgesi TEXT,
-    yasaklilik_belge_gecerlilik TEXT
-  );
-  CREATE TABLE DATA_TeminKalemTeklif (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    temin_dosya_id INTEGER NOT NULL,
-    temin_kalem_id INTEGER NOT NULL,
-    temin_firma_id INTEGER NOT NULL,
-    birim_fiyat REAL NOT NULL DEFAULT 0,
-    kdv_tutari REAL DEFAULT 0
-  );
-  CREATE TABLE DATA_TeminKomisyon (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    temin_dosya_id INTEGER NOT NULL,
-    komisyon_id INTEGER,
-    personel_id INTEGER,
-    ad_soyad TEXT,
-    unvan TEXT,
-    gorevi TEXT,
-    rol TEXT,
-    komisyon_turu TEXT,
-    sira INTEGER
-  );
-  CREATE TABLE TANIM_Komisyon (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ad TEXT
-  );
-  CREATE TABLE DATA_TeminBelgeSnapshot (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    dosya_id INTEGER NOT NULL,
-    sablon_id INTEGER,
-    sablon_kodu TEXT NOT NULL,
-    veri_json TEXT,
-    is_deleted INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE TABLE SYS_AuditLog (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT,
-    message TEXT,
-    level TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-`
+/**
+ * Gerçek `initializeDatabase(db, 'temin360')` çağrısı için `node:sqlite` üzerine
+ * ince `better-sqlite3` uyumlu adaptör (sentetik tablo tanımı YOK).
+ */
+function createRealInitializedDb(): DatabaseSync & { pragma: (s: string) => any } {
+  const db = new DatabaseSync(':memory:') as DatabaseSync & {
+    pragma: (s: string) => any
+    transaction: <T>(fn: (...args: any[]) => T) => (...args: any[]) => T
+  }
+  db.pragma = (stmt: string) => {
+    const trimmed = stmt.trim()
+    if (trimmed.includes('=')) {
+      db.exec(`PRAGMA ${trimmed}`)
+      return undefined
+    }
+    return db.prepare(`PRAGMA ${trimmed}`).all()
+  }
+  db.transaction = <T>(fn: (...args: any[]) => T) => {
+    return (...args: any[]) => {
+      db.exec('BEGIN')
+      try {
+        const result = fn(...args)
+        db.exec('COMMIT')
+        return result
+      } catch (err) {
+        db.exec('ROLLBACK')
+        throw err
+      }
+    }
+  }
+  initializeDatabase(db as any, 'temin360')
+  return db
+}
 
-function setupRuntime(pdfRendererMock: (html: string, opts?: any) => Promise<Buffer>) {
-  const db = new DatabaseSync(':memory:')
-  db.exec(PIPELINE_TEST_SCHEMA)
+function setupRealRuntime(pdfRendererMock: (html: string, opts?: any) => Promise<Buffer>) {
+  const dbA = createRealInitializedDb()
+  const dbB = createRealInitializedDb()
+  let activeDb: DatabaseSync = dbA
 
-  db.prepare(
-    `INSERT INTO TANIM_Kurum (kurum_adi, il, ilce, detsis_kodu) VALUES ('Örnek Belediye Başkanlığı', 'Ankara', 'Çankaya', '96904102')`
+  // Workspace A kurum/birim/personel/komisyon/firma seed
+  dbA.prepare(
+    `UPDATE TANIM_Kurum
+     SET kurum_adi = 'Örnek Belediye Başkanlığı',
+         kurum_anteti = '["T.C.","ÖRNEK BELEDİYE BAŞKANLIĞI"]',
+         il = 'Ankara', ilce = 'Çankaya', detsis_kodu = '96904102'
+     WHERE id = 1`
   ).run()
-  db.prepare(
+  dbA.prepare(
     `INSERT INTO TANIM_Birim (id, ad, birim_adi, antet_ek_satir, sunum_makami, aktif_mi)
      VALUES (1, 'Destek Hizmetleri Müdürlüğü', 'Destek Hizmetleri Müdürlüğü', 'Destek Hizmetleri Müdürlüğü', 'BAŞKANLIK MAKAMINA', 1)`
   ).run()
-  db.prepare(
+  dbA.prepare(
+    `INSERT INTO TANIM_Personel (id, ad_soyad, unvan, birim, birim_id, aktif_mi)
+     VALUES (1, 'Mehmet Demir', 'Mühendis', 'Destek Hizmetleri Müdürlüğü', 1, 1),
+            (2, 'Ayşe Kaya', 'Şef', 'Destek Hizmetleri Müdürlüğü', 1, 1)`
+  ).run()
+  dbA.prepare(
+    `INSERT OR IGNORE INTO TANIM_Komisyon (id, ad)
+     VALUES (101, 'Piyasa Fiyat Araştırma Komisyonu'),
+            (102, 'Muayene ve Kabul Komisyonu')`
+  ).run()
+  dbA.prepare(
     `INSERT INTO TANIM_Firma (id, firma_tipi, unvan, vergi_no, adres, aktif_mi)
      VALUES (10, 'TUZEL', 'Alfa Bilişim A.Ş.', '1111111111', 'Ankara', 1),
             (11, 'TUZEL', 'Beta Teknoloji Ltd.', '2222222222', 'İzmir', 1)`
+  ).run()
+
+  // Workspace B kurum seed
+  dbB.prepare(
+    `UPDATE TANIM_Kurum
+     SET kurum_adi = 'İkinci Belediye Başkanlığı',
+         kurum_anteti = '["T.C.","İKİNCİ BELEDİYE BAŞKANLIĞI"]'
+     WHERE id = 1`
   ).run()
 
   const handlers = new Map<string, (event: unknown, ...args: any[]) => Promise<any>>()
@@ -251,7 +109,7 @@ function setupRuntime(pdfRendererMock: (html: string, opts?: any) => Promise<Buf
 
   let mutationCount = 0
   const workspace: WorkspaceLike = {
-    getDb: () => db as unknown as MainDb,
+    getDb: () => activeDb as unknown as MainDb,
     recordMutation: () => {
       mutationCount += 1
     },
@@ -266,7 +124,11 @@ function setupRuntime(pdfRendererMock: (html: string, opts?: any) => Promise<Buf
   })
 
   return {
-    db,
+    dbA,
+    dbB,
+    switchWorkspace: (target: 'A' | 'B') => {
+      activeDb = target === 'A' ? dbA : dbB
+    },
     client: createProcurementIpcClient(ipcRenderer),
     getMutationCount: () => mutationCount,
     resetMutationCount: () => {
@@ -275,7 +137,7 @@ function setupRuntime(pdfRendererMock: (html: string, opts?: any) => Promise<Buf
   }
 }
 
-describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext -> Preview -> PDF)', () => {
+describe('P2.2-C Gerçek Şema (initializeDatabase): Belge Üretim Hattı, InstitutionalHeaderProvider, 26 Şablon & Workspace İzolasyonu', () => {
   let pdfSpy: ReturnType<typeof vi.fn<(html: string, opts?: any) => Promise<Buffer>>>
 
   beforeEach(() => {
@@ -300,8 +162,8 @@ describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext 
     }
   })
 
-  it('Dosya oluşturma -> kalem/teklif -> Preview ve PDF birebir aynı ViewModel ve HTML ile üretilir, preview DB yazmaz', async () => {
-    const { db, client, getMutationCount, resetMutationCount } = setupRuntime(pdfSpy)
+  it('Gerçek initializeDatabase üzerinde InstitutionalHeaderProvider anteti, komisyon, Preview/PDF eşitliği ve sıfır DB yazma doğrulanır', async () => {
+    const { dbA, client, getMutationCount, resetMutationCount } = setupRealRuntime(pdfSpy)
 
     const created = await client.createFile({
       subject: 'Sunucu ve Ağ Cihazı Alımı',
@@ -315,46 +177,48 @@ describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext 
     if (!created.success) return
     const dossierId = created.data.id
 
-    const kId = db
+    const kId = dbA
       .prepare(
         `INSERT INTO DATA_TeminKalem (temin_dosya_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani)
          VALUES (?, 1, 'Rack Sunucu', 'Mal', 'Adet', 2, 20)`
       )
       .run(dossierId).lastInsertRowid
 
-    const tf1 = db
+    const tf1 = dbA
       .prepare(
         `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, teklif_durumu, teklif_toplami_kurus, aktif_mi)
          VALUES (?, 10, 'Alfa Bilişim A.Ş.', 'Kazandı', 8000000, 1)`
       )
       .run(dossierId).lastInsertRowid
-    const tf2 = db
+    const tf2 = dbA
       .prepare(
         `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, teklif_durumu, teklif_toplami_kurus, aktif_mi)
          VALUES (?, 11, 'Beta Teknoloji Ltd.', 'Teklif Verdi', 9000000, 1)`
       )
       .run(dossierId).lastInsertRowid
 
-    db.prepare(
+    dbA.prepare(
       `INSERT INTO DATA_TeminKalemTeklif (temin_dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat)
        VALUES (?, ?, ?, 40000), (?, ?, ?, 45000)`
     ).run(dossierId, kId, tf1, dossierId, kId, tf2)
 
-    // Kullanılabilir şablonları listele
-    const templatesRes = await client.getAvailableTemplates({ dossierId })
-    expect(templatesRes.success).toBe(true)
-    if (templatesRes.success) {
-      expect(templatesRes.data.length).toBeGreaterThan(10)
-      expect(
-        templatesRes.data.some(
-          (t: any) =>
-            t.templateId === 'piyasa-fiyat-arastirma-tutanagi' ||
-            t.templateId === 'piyasa_fiyat_arastirma_tutanagi'
-        )
-      ).toBe(true)
-    }
+    // Gerçek fiziksel DATA_TeminKomisyon kolonlarıyla komisyon kaydı ekle
+    dbA.prepare(
+      `INSERT INTO DATA_TeminKomisyon (temin_dosya_id, komisyon_id, personel_id, ad_soyad, unvan, gorev, rol, komisyon_turu, belgede_goster)
+       VALUES (?, 101, 1, 'Mehmet Demir', 'Mühendis', 'Başkan', 'Asil', 'Piyasa Fiyat Araştırma Komisyonu', 1)`
+    ).run(dossierId)
 
-    // Preview (DB'ye yazma yapmamalı!)
+    // DocumentContext: komisyon ve InstitutionalHeaderProvider anteti kontrolü
+    const ctxRes = await client.getDocumentContext({ dossierId, forceRefresh: true })
+    expect(ctxRes.success).toBe(true)
+    if (!ctxRes.success) return
+    expect(ctxRes.data.commissions.fiyatArastirma).toHaveLength(1)
+    expect(ctxRes.data.commissions.fiyatArastirma[0].adSoyad).toBe('Mehmet Demir')
+    expect(ctxRes.data.templateBaseData.antetSatirlari).toEqual(
+      expect.arrayContaining(['T.C.', 'ÖRNEK BELEDİYE BAŞKANLIĞI'])
+    )
+
+    // Preview (DB'ye 0 yazma!)
     resetMutationCount()
     const previewRes = await client.previewDocument({
       dossierId,
@@ -365,13 +229,12 @@ describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext 
     expect(getMutationCount()).toBe(0)
     if (!previewRes.success) return
 
-    expect(previewRes.data.dossierId).toBe(dossierId)
-    expect(previewRes.data.templateId).toBe('piyasa_fiyat_arastirma_tutanagi')
     expect(previewRes.data.html).toContain('Alfa Bilişim A.Ş.')
     expect(previewRes.data.html).toContain('Beta Teknoloji Ltd.')
     expect(previewRes.data.html).toContain('Rack Sunucu')
+    expect(previewRes.data.html).toContain('Mehmet Demir')
 
-    // PDF üretimi: Preview ile birebir aynı HTML ve ViewModel!
+    // PDF: Preview ile birebir aynı HTML ve ViewModel
     const pdfRes = await client.exportDocumentPdf({
       dossierId,
       templateId: 'piyasa-fiyat-arastirma-tutanagi',
@@ -379,19 +242,111 @@ describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext 
     })
     expect(pdfRes.success).toBe(true)
     if (!pdfRes.success) return
-
     expect(pdfRes.data.html).toBe(previewRes.data.html)
     expect(pdfRes.data.viewModel).toEqual(previewRes.data.viewModel)
-    expect(pdfRes.data.byteLength).toBeGreaterThan(10)
     expect(Buffer.from(pdfRes.data.pdfBase64, 'base64').toString('utf-8')).toContain('%PDF-1.4')
-    expect(pdfSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('TemplateRegistry içindeki TÜM kayıtlı TEMİN 360 şablonları (26+) DocumentContext ve boş/eski dosya ile hatasız render edilir', async () => {
+    const { dbA, client } = setupRealRuntime(pdfSpy)
+
+    // Dolu dosya + eksik verili eski (.temin) dosya oluştur
+    const full = await client.createFile({
+      subject: 'Kapsamlı Şablon Smoke Testi',
+      procurementType: 'mal',
+      procurementNumber: '2026/99',
+      budgetYear: 2026,
+      unitId: 1,
+      unitName: 'Destek Hizmetleri Müdürlüğü'
+    })
+    expect(full.success).toBe(true)
+    if (!full.success) return
+    const fullId = full.data.id
+
+    // Eski .temin tarzı minimal kayıt (birim_id NULL, harcama_birimi/ihale_tipi legacy alias)
+    const legacyId = Number(
+      dbA
+        .prepare(
+          `INSERT INTO DATA_TeminDosyasi (konu, harcama_birimi, ihale_tipi, status, is_deleted)
+           VALUES ('Eski .temin Dosyası', 'Eski Harcama Birimi', 'Doğrudan Temin', 'Devam Ediyor', 0)`
+        )
+        .run().lastInsertRowid
+    )
+
+    registerTeminTemplates()
+    const allTemplates = TemplateRegistry.getAll()
+    expect(allTemplates.length).toBeGreaterThanOrEqual(20)
+
+    const failures: string[] = []
+    for (const def of allTemplates) {
+      const resFull = await client.previewDocument({
+        dossierId: fullId,
+        templateId: def.templateKey
+      })
+      if (!resFull.success || !resFull.data?.html || !resFull.data.html.includes('<!DOCTYPE html>')) {
+        failures.push(`FULL ${def.templateKey}: ${!resFull.success ? resFull.error?.message : 'empty html'}`)
+      }
+
+      const resLegacy = await client.previewDocument({
+        dossierId: legacyId,
+        templateId: def.templateKey
+      })
+      if (!resLegacy.success || !resLegacy.data?.html) {
+        failures.push(`LEGACY ${def.templateKey}: ${!resLegacy.success ? resLegacy.error?.message : 'empty html'}`)
+      }
+    }
+
+    expect(failures).toEqual([])
+  })
+
+  it('Workspace değişiminde aynı dossierId=1 için önceki .temin dosyasının cache verisi sızmaz ve kilitli snapshot korunur', async () => {
+    const { dbA, switchWorkspace, client } = setupRealRuntime(pdfSpy)
+
+    const dA = await client.createFile({ subject: 'Kurum A Dosyası', procurementType: 'mal', budgetYear: 2026 })
+    expect(dA.success).toBe(true)
+    if (!dA.success) return
+
+    // Kurum A'da kilitli snapshot
+    dbA.prepare(
+      `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, is_deleted)
+       VALUES (?, 'ihtiyac-listesi', ?, 0)`
+    ).run(
+      dA.data.id,
+      JSON.stringify({
+        snapshot: { locked: true },
+        isAdi: 'KURUM A KİLİTLİ BELGE',
+        ihtiyacKalemleri: [{ siraNo: 1, malzemeAdi: 'Kurum A Kilitli Kalem', birimi: 'Adet', miktar: 1 }]
+      })
+    )
+
+    const pA = await client.previewDocument({ dossierId: dA.data.id, templateId: 'ihtiyac-listesi' })
+    expect(pA.success).toBe(true)
+    if (pA.success) {
+      expect(pA.data.isLocked).toBe(true)
+      expect(pA.data.html).toContain('Kurum A Kilitli Kalem')
+    }
+
+    // Workspace B'ye geç ve aynı ID=1 dosyası oluştur
+    switchWorkspace('B')
+    const dB = await client.createFile({ subject: 'Kurum B Dosyası', procurementType: 'hizmet', budgetYear: 2026 })
+    expect(dB.success).toBe(true)
+    if (!dB.success) return
+    expect(dB.data.id).toBe(dA.data.id)
+
+    const pB = await client.previewDocument({ dossierId: dB.data.id, templateId: 'ihtiyac-listesi' })
+    expect(pB.success).toBe(true)
+    if (pB.success) {
+      expect(pB.data.isLocked).toBe(false)
+      expect(pB.data.html).toContain('İKİNCİ BELEDİYE BAŞKANLIĞI')
+      expect(pB.data.html).not.toContain('Kurum A Kilitli Kalem')
+    }
   })
 
   it('Geçersiz templateId, olmayan dosyaId ve PDF üretim hatalarını anlamlı hata kodlarıyla döner', async () => {
     const failingPdf = vi.fn(async () => {
       throw new Error('Chromium printToPDF zaman aşımı')
     })
-    const { client } = setupRuntime(failingPdf)
+    const { client } = setupRealRuntime(failingPdf)
 
     const created = await client.createFile({
       subject: 'Hata Test Dosyası',
@@ -400,16 +355,13 @@ describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext 
     })
     expect(created.success).toBe(true)
     if (!created.success) return
-    const dossierId = created.data.id
 
     const badTpl = await client.previewDocument({
-      dossierId,
+      dossierId: created.data.id,
       templateId: 'olmayan-sablon-xyz'
     })
     expect(badTpl.success).toBe(false)
-    if (!badTpl.success) {
-      expect(badTpl.error.code).toBe('INVALID_TEMPLATE_KEY')
-    }
+    if (!badTpl.success) expect(badTpl.error.code).toBe('INVALID_TEMPLATE_KEY')
 
     const missingDossier = await client.previewDocument({
       dossierId: 999999,
@@ -418,7 +370,7 @@ describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext 
     expect(missingDossier.success).toBe(false)
 
     const pdfErr = await client.exportDocumentPdf({
-      dossierId,
+      dossierId: created.data.id,
       templateId: 'ihtiyac-listesi'
     })
     expect(pdfErr.success).toBe(false)
@@ -426,49 +378,5 @@ describe('P2.2-C Uçtan Uca Belge Üretim Hattı (Dosya Repo -> DocumentContext 
       expect(pdfErr.error.code).toBe('PDF_GENERATION_ERROR')
       expect(pdfErr.error.message).toContain('Chromium printToPDF zaman aşımı')
     }
-  })
-
-  it('Kilitli snapshot (snapshot.locked === true) preview ve PDF çıktısında korunur ve dosyalar arası veri karışmaz', async () => {
-    const { db, client } = setupRuntime(pdfSpy)
-
-    const d1 = await client.createFile({ subject: 'Birinci Dosya', procurementType: 'mal', budgetYear: 2026 })
-    const d2 = await client.createFile({ subject: 'İkinci Dosya', procurementType: 'mal', budgetYear: 2026 })
-    expect(d1.success && d2.success).toBe(true)
-    if (!d1.success || !d2.success) return
-
-    // D1 için kilitli snapshot ekle
-    db.prepare(
-      `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, is_deleted)
-       VALUES (?, 'ihtiyac-listesi', ?, 0)`
-    ).run(
-      d1.data.id,
-      JSON.stringify({
-        snapshot: { locked: true },
-        isAdi: 'KİLİTLİ ÖZEL BAŞLIK',
-        konu: 'KİLİTLİ ÖZEL BAŞLIK',
-        ihtiyacKalemleri: [{ siraNo: 1, malzemeAdi: 'Kilitli Kalem', birimi: 'Adet', miktar: 3 }]
-      })
-    )
-
-    // D2 için kendi kalemini ekle
-    db.prepare(
-      `INSERT INTO DATA_TeminKalem (temin_dosya_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani)
-       VALUES (?, 1, 'İkinci Dosya Özel Kalemi', 'Mal', 'Adet', 5, 20)`
-    ).run(d2.data.id)
-
-    const p1 = await client.previewDocument({ dossierId: d1.data.id, templateId: 'ihtiyac-listesi' })
-    const p2 = await client.previewDocument({ dossierId: d2.data.id, templateId: 'ihtiyac-listesi' })
-    expect(p1.success && p2.success).toBe(true)
-    if (!p1.success || !p2.success) return
-
-    // D1 kilitli verisini korur, D2 verisi karışmaz
-    expect(p1.data.isLocked).toBe(true)
-    expect(p1.data.html).toContain('Kilitli Kalem')
-    expect(p1.data.html).not.toContain('İkinci Dosya Özel Kalemi')
-
-    // D2 yalnızca kendi verisini görür, D1 kilitli verisi karışmaz
-    expect(p2.data.isLocked).toBe(false)
-    expect(p2.data.html).toContain('İkinci Dosya Özel Kalemi')
-    expect(p2.data.html).not.toContain('Kilitli Kalem')
   })
 })

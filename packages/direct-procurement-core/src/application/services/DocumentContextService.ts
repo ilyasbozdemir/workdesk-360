@@ -21,11 +21,21 @@ import type {
 import { ProcurementFileMapper } from "../../presentation/mappers/ProcurementFileMapper";
 import { kurusToTl, tlToKurus } from "../../domain/supplier/firmValidation";
 
+export type DocumentHeaderResolverPort = (
+    dossierId: number,
+) => Promise<Record<string, unknown> | null>;
+
 export interface DocumentContextServiceDeps {
     fileRepository: IProcurementFileRepository;
     dossierItemRepository: IDossierItemRepository;
     dossierFirmRepository: IDossierFirmRepository;
     db: SqlExecutor;
+    /** Aktif çalışma alanı / veritabanı kimliği (workspace değişiminde cache izolasyonu) */
+    getWorkspaceIdentity?: () => string;
+    /** AGENTS.md Kural 6: InstitutionalHeaderProvider otoritesinden antet çözümleme portu */
+    headerResolver?: DocumentHeaderResolverPort;
+    /** Header önbelleğini temizleme kancası (örn. InstitutionalHeaderProvider.clearCache) */
+    clearHeaderCache?: (dossierId?: number) => void;
 }
 
 export interface GetDocumentContextOptions {
@@ -64,21 +74,39 @@ function classifyCommissionCategory(rawType: string): "fiyat" | "muayene" | "yak
  * tek bir izole `DossierDocumentContext` nesnesinde derler.
  */
 export class DocumentContextService {
-    private readonly cache = new Map<number, CacheEntry>();
+    private readonly cache = new Map<string, CacheEntry>();
+    private lastWorkspaceId = "default";
 
     constructor(
         private readonly deps: DocumentContextServiceDeps,
         private readonly cacheTtlMs: number = DEFAULT_CACHE_TTL_MS,
     ) {}
 
+    private resolveWorkspaceId(): string {
+        const wsId = this.deps.getWorkspaceIdentity?.() || "default";
+        if (wsId !== this.lastWorkspaceId) {
+            this.cache.clear();
+            this.deps.clearHeaderCache?.();
+            this.lastWorkspaceId = wsId;
+        }
+        return wsId;
+    }
+
+    private makeCacheKey(workspaceId: string, dossierId: number): string {
+        return `${workspaceId}:${dossierId}`;
+    }
+
     /**
      * Dosya bazlı veya tüm önbelleği temizler.
      */
     invalidate(dossierId?: number): void {
         if (dossierId !== undefined) {
-            this.cache.delete(dossierId);
+            const wsId = this.resolveWorkspaceId();
+            this.cache.delete(this.makeCacheKey(wsId, dossierId));
+            this.deps.clearHeaderCache?.(dossierId);
         } else {
             this.cache.clear();
+            this.deps.clearHeaderCache?.();
         }
     }
 
@@ -95,11 +123,16 @@ export class DocumentContextService {
             );
         }
 
+        const workspaceId = this.resolveWorkspaceId();
+        const cacheKey = this.makeCacheKey(workspaceId, dossierId);
+
         if (!options?.forceRefresh) {
-            const cached = this.cache.get(dossierId);
+            const cached = this.cache.get(cacheKey);
             if (cached && cached.expiresAt > Date.now()) {
                 return success(cached.context);
             }
+        } else {
+            this.deps.clearHeaderCache?.(dossierId);
         }
 
         try {
@@ -119,6 +152,7 @@ export class DocumentContextService {
                 commissionRows,
                 kurumRows,
                 personnelRows,
+                resolvedHeader,
             ] = await Promise.all([
                 this.deps.db.query<Record<string, unknown>>(
                     `SELECT d.*,
@@ -150,26 +184,29 @@ export class DocumentContextService {
                     [dossierId],
                 ),
                 this.safeQuery<Record<string, unknown>>(
+                    "DATA_TeminKomisyon",
                     `SELECT tk.id, tk.personel_id,
                             COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') AS ad_soyad,
                             COALESCE(NULLIF(p.unvan, ''), NULLIF(tk.unvan, ''), '') AS unvan,
-                            COALESCE(tk.gorevi, tk.rol, 'Üye') AS gorevi,
-                            COALESCE(k.ad, tk.komisyon_turu, '') AS komisyon_turu,
-                            COALESCE(tk.sira, tk.id) AS sira
+                            COALESCE(NULLIF(tk.gorev, ''), NULLIF(tk.rol, ''), 'Üye') AS gorev,
+                            COALESCE(NULLIF(k.ad, ''), NULLIF(tk.komisyon_turu, ''), '') AS komisyon_turu
                      FROM DATA_TeminKomisyon tk
                      LEFT JOIN TANIM_Personel p ON tk.personel_id = p.id
                      LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
                      WHERE tk.temin_dosya_id = ?
-                     ORDER BY COALESCE(tk.sira, tk.id) ASC`,
+                       AND COALESCE(tk.belgede_goster, 1) = 1
+                     ORDER BY tk.id ASC`,
                     [dossierId],
                 ),
                 this.safeQuery<Record<string, unknown>>(
+                    "TANIM_Kurum",
                     `SELECT * FROM TANIM_Kurum
                      ORDER BY CASE WHEN TRIM(COALESCE(kurum_adi, '')) != '' THEN 0 ELSE 1 END, id ASC
                      LIMIT 1`,
                     [],
                 ),
                 this.safeQuery<Record<string, unknown>>(
+                    "TANIM_Personel",
                     `SELECT id, ad_soyad, COALESCE(unvan, '') AS unvan, COALESCE(gorev, '') AS gorev,
                             COALESCE(birim, '') AS birim, birim_id,
                             COALESCE(telefon, '') AS telefon, COALESCE(eposta, '') AS eposta
@@ -178,6 +215,12 @@ export class DocumentContextService {
                      ORDER BY ad_soyad ASC`,
                     [],
                 ),
+                this.deps.headerResolver
+                    ? this.deps.headerResolver(dossierId).catch((err) => {
+                          console.warn("[DocumentContextService] InstitutionalHeaderProvider çözümleme hatası:", err);
+                          return null;
+                      })
+                    : Promise.resolve(null),
             ]);
 
             const rawDossier = rawDossierRows[0];
@@ -361,14 +404,14 @@ export class DocumentContextService {
             };
 
             // 6. Komisyonlar ve Personel
-            const allCommissions: DossierContextCommissionMember[] = commissionRows.map((c) => ({
+            const allCommissions: DossierContextCommissionMember[] = commissionRows.map((c, idx) => ({
                 id: Number(c.id),
                 personelId: c.personel_id ? Number(c.personel_id) : null,
                 adSoyad: safeStr(c.ad_soyad),
                 unvan: safeStr(c.unvan),
-                gorevi: safeStr(c.gorevi, "Üye"),
+                gorevi: safeStr(c.gorev ?? c.rol, "Üye"),
                 komisyonTuru: safeStr(c.komisyon_turu),
-                sira: Number(c.sira ?? c.id),
+                sira: idx + 1,
             }));
 
             const commissions = {
@@ -413,36 +456,53 @@ export class DocumentContextService {
                 alimTuru: safeStr(rawDossier.tur ?? fileDto.procurementType, "mal"),
             };
 
-            // 8. Mevcut DocumentEngine ve şablon şemalarıyla uyumlu temel ViewModel verisi
-            const antetSatirlari = [
-                "T.C.",
-                institution.kurumAdi.toLocaleUpperCase("tr-TR"),
-                ...(unit?.ad ? [unit.ad] : []),
-            ];
+            // 8. Antet verisi: AGENTS.md Kural 6 — InstitutionalHeaderProvider otoritesinden alınır;
+            // enjekte edilmediyse (saf core ortamı) yalnızca TANIM_Kurum.kurum_anteti JSON verisi okunur.
+            const headerAntetLines = Array.isArray(resolvedHeader?.antetSatirlari)
+                ? (resolvedHeader.antetSatirlari as string[]).filter((s) => typeof s === "string" && s.trim().length > 0)
+                : this.parseKurumAntetiColumn(kurumRow.kurum_anteti);
+
+            const effectiveKurumAdi = safeStr(resolvedHeader?.kurumAdi, institution.kurumAdi);
+            const effectiveMudurluk = safeStr(resolvedHeader?.mudurluk ?? resolvedHeader?.harcamaBirimi, institution.mudurluk);
+            const effectiveEvrakSayisi = safeStr(resolvedHeader?.evrakSayisi, documentMeta.evrakSayisi);
+            const effectiveSunulacakMakam = safeStr(
+                resolvedHeader?.sunulacakMakamAdi ?? resolvedHeader?.sunulacakMakam,
+                documentMeta.sunulacakMakam,
+            );
+            const effectiveSolLogo = (resolvedHeader?.solLogo ?? institution.solLogo) as string | null;
+            const effectiveSagLogo = (resolvedHeader?.sagLogo ?? institution.sagLogo) as string | null;
+
+            institution.kurumAdi = effectiveKurumAdi;
+            institution.mudurluk = effectiveMudurluk;
+            institution.solLogo = effectiveSolLogo;
+            institution.sagLogo = effectiveSagLogo;
+            documentMeta.evrakSayisi = effectiveEvrakSayisi;
+            documentMeta.sunulacakMakam = effectiveSunulacakMakam;
 
             const templateBaseData: Record<string, unknown> = {
                 dosyaId: dossierId,
                 schemaVersion: 2,
-                kurumAdi: institution.kurumAdi,
-                idareAdi: institution.kurumAdi,
-                mudurluk: institution.mudurluk,
-                harcamaBirimi: unit?.ad ?? institution.mudurluk,
-                birimAdi: unit?.ad ?? institution.mudurluk,
+                kurumAdi: effectiveKurumAdi,
+                idareAdi: effectiveKurumAdi,
+                mudurluk: effectiveMudurluk,
+                harcamaBirimi: effectiveMudurluk || (unit?.ad ?? ""),
+                birimAdi: unit?.ad ?? effectiveMudurluk,
                 birimId: unit?.id ?? null,
-                antetSatirlari,
-                antetEkSatir: unit?.antetEkSatir ?? "",
-                solLogo: institution.solLogo,
-                sagLogo: institution.sagLogo,
-                detsisNo: institution.detsisNo,
+                antetSatirlari: headerAntetLines,
+                ...(resolvedHeader?.headerDefinition ? { headerDefinition: resolvedHeader.headerDefinition } : {}),
+                antetEkSatir: safeStr(resolvedHeader?.antetEkSatir, unit?.antetEkSatir ?? ""),
+                solLogo: effectiveSolLogo,
+                sagLogo: effectiveSagLogo,
+                detsisNo: safeStr(resolvedHeader?.detsisNo, institution.detsisNo),
                 dosyaNo: documentMeta.dosyaNo,
                 sayisi: documentMeta.dosyaNo,
-                evrakSayisi: documentMeta.evrakSayisi,
-                evrakNo: documentMeta.evrakSayisi,
+                evrakSayisi: effectiveEvrakSayisi,
+                evrakNo: effectiveEvrakSayisi,
                 dosyaTarihi: documentMeta.dosyaTarihi,
                 tarih: documentMeta.dosyaTarihi,
                 onayTarihi: documentMeta.onayTarihi,
-                sunulacakMakam: documentMeta.sunulacakMakam,
-                sunulacakMakamAdi: documentMeta.sunulacakMakam,
+                sunulacakMakam: effectiveSunulacakMakam,
+                sunulacakMakamAdi: effectiveSunulacakMakam,
                 isAdi: fileDto.subject,
                 isinAdi: fileDto.subject,
                 dosyaKonusu: fileDto.subject,
@@ -525,7 +585,7 @@ export class DocumentContextService {
                 templateBaseData,
             };
 
-            this.cache.set(dossierId, {
+            this.cache.set(cacheKey, {
                 context,
                 expiresAt: Date.now() + this.cacheTtlMs,
             });
@@ -543,10 +603,39 @@ export class DocumentContextService {
         }
     }
 
-    private async safeQuery<T>(sql: string, params: readonly unknown[]): Promise<T[]> {
+    private parseKurumAntetiColumn(raw: unknown): string[] {
+        if (!raw) return [];
+        if (Array.isArray(raw)) {
+            return raw.map((s) => String(s ?? "").trim()).filter(Boolean);
+        }
+        if (typeof raw === "string") {
+            const trimmed = raw.trim();
+            if (!trimmed) return [];
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) {
+                    return parsed.map((s) => String(s ?? "").trim()).filter(Boolean);
+                }
+            } catch {
+                return trimmed
+                    .split("\n")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+            }
+        }
+        return [];
+    }
+
+    private async safeQuery<T>(
+        label: string,
+        sql: string,
+        params: readonly unknown[],
+    ): Promise<T[]> {
         try {
             return await this.deps.db.query<T>(sql, params);
-        } catch {
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.warn(`[DocumentContextService] ${label} sorgusu başarısız oldu:`, msg);
             return [];
         }
     }

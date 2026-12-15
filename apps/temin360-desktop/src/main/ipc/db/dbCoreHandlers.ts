@@ -9,6 +9,21 @@ import { validateIpcSender } from '../utils/senderGuard'
 import { withSchemaRetry } from '../utils/schemaRetry'
 
 import { handleDbTransaction, executeDbTransaction } from './dbTransaction'
+import { invalidateActiveDocumentContext } from '../procurement.ipc'
+
+const DOCUMENT_CONTEXT_TABLES = new Set([
+  'DATA_TeminDosyasi',
+  'DATA_TeminKalem',
+  'DATA_TeminFirma',
+  'DATA_TeminKalemTeklif',
+  'DATA_TeminKomisyon',
+  'DATA_TeminBelgeSnapshot',
+  'TANIM_Kurum',
+  'TANIM_Birim',
+  'TANIM_Personel',
+  'TANIM_Firma',
+  'settings'
+])
 import {
   capturePreMutationSnapshot,
   getRecentDbMutations,
@@ -126,6 +141,9 @@ export function registerDbCoreHandlers(): void {
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
+          if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+            invalidateActiveDocumentContext()
+          }
           if (workspaceManager.isDirty()) {
             workspaceManager.saveDebounced(1000)
           }
@@ -166,6 +184,9 @@ export function registerDbCoreHandlers(): void {
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
+          if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+            invalidateActiveDocumentContext()
+          }
           if (workspaceManager.isDirty()) {
             workspaceManager.saveDebounced(1000)
           }
@@ -197,6 +218,9 @@ export function registerDbCoreHandlers(): void {
       validateSql: true,
       onMutation: (tableName, action, count) => {
         workspaceManager.recordMutation(tableName, action, count)
+        if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+          invalidateActiveDocumentContext()
+        }
       },
       onSave: () => {
         if (workspaceManager.isDirty()) {

@@ -28,6 +28,7 @@ interface RowTeminDosyasi {
     temin_no?: string | null;
     evrak_sayisi?: string | null;
     konu?: string | null;
+    isin_aciklamasi?: string | null;
     tur?: string | null;
     ihale_tipi?: string | null;
     status?: string | null;
@@ -82,6 +83,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
             procurementNumber: row.temin_no ?? undefined,
             documentNumber: row.evrak_sayisi ?? undefined,
             subject: validSubject,
+            description: row.isin_aciklamasi ?? undefined,
             procurementType: (row.tur as ProcurementFileType) || "mal",
             status: mapDbStatusToDomain(row.status),
             budgetYear: row.butce_yili ?? new Date().getFullYear(),
@@ -109,7 +111,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
         }
     }
 
-    private static readonly SELECT_COLUMNS = `id, temin_no, evrak_sayisi, konu, tur, ihale_tipi, status,
+    private static readonly SELECT_COLUMNS = `id, temin_no, evrak_sayisi, konu, isin_aciklamasi, tur, ihale_tipi, status,
                         butce_yili, butce_tipi, birim_id, birim, harcama_birimi,
                         teklif_sozlesme_turu, yaklasik_maliyet, teslim_gun,
                         sunulacak_makam, is_locked, lock_reason, is_deleted`;
@@ -194,14 +196,15 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
         try {
             await this.runSql(
                 `INSERT INTO DATA_TeminDosyasi (
-                    temin_no, evrak_sayisi, konu, tur, ihale_tipi, status,
+                    temin_no, evrak_sayisi, konu, isin_aciklamasi, tur, ihale_tipi, status,
                     butce_yili, butce_tipi, birim_id, birim, teklif_sozlesme_turu,
                     yaklasik_maliyet, teslim_gun, sunulacak_makam, is_locked, lock_reason, is_deleted
-                ) VALUES (?, ?, ?, ?, 'Doğrudan Temin', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+                ) VALUES (?, ?, ?, ?, ?, 'Doğrudan Temin', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
                 [
                     data.procurementNumber ?? null,
                     data.documentNumber ?? null,
                     data.subject?.trim() || "Doğrudan Temin Alımı",
+                    (data as any).description ?? null,
                     data.procurementType || "mal",
                     data.status ?? ProcurementFileStatus.Draft,
                     data.budgetYear ?? new Date().getFullYear(),
@@ -247,6 +250,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
                     temin_no = COALESCE(?, temin_no),
                     evrak_sayisi = COALESCE(?, evrak_sayisi),
                     konu = COALESCE(?, konu),
+                    isin_aciklamasi = COALESCE(?, isin_aciklamasi),
                     tur = COALESCE(?, tur),
                     status = COALESCE(?, status),
                     butce_yili = COALESCE(?, butce_yili),
@@ -265,6 +269,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
                     data.procurementNumber ?? null,
                     data.documentNumber ?? null,
                     data.subject ?? null,
+                    (data as any).description ?? null,
                     data.procurementType ?? null,
                     data.status ?? null,
                     data.budgetYear ?? null,
@@ -320,9 +325,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
 
     async findByNumber(procurementNumber: string): Promise<ProcurementFile | null> {
         const rows = await this.db.query<RowTeminDosyasi>(
-            `SELECT id, temin_no, evrak_sayisi, konu, tur, ihale_tipi, status,
-                    butce_yili, butce_tipi, birim_id, birim, harcama_birimi,
-                    teklif_sozlesme_turu, yaklasik_maliyet, teslim_gun, is_deleted
+            `SELECT ${SqliteProcurementFileRepository.SELECT_COLUMNS}
              FROM DATA_TeminDosyasi
              WHERE temin_no = ? AND COALESCE(is_deleted, 0) = 0
              LIMIT 1`,
@@ -333,9 +336,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
 
     async findByYear(year: number): Promise<ProcurementFile[]> {
         const rows = await this.db.query<RowTeminDosyasi>(
-            `SELECT id, temin_no, evrak_sayisi, konu, tur, ihale_tipi, status,
-                    butce_yili, butce_tipi, birim_id, birim, harcama_birimi,
-                    teklif_sozlesme_turu, yaklasik_maliyet, teslim_gun, is_deleted
+            `SELECT ${SqliteProcurementFileRepository.SELECT_COLUMNS}
              FROM DATA_TeminDosyasi
              WHERE butce_yili = ? AND COALESCE(is_deleted, 0) = 0`,
             [year],
@@ -345,9 +346,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
 
     async findActiveFiles(): Promise<ProcurementFile[]> {
         const rows = await this.db.query<RowTeminDosyasi>(
-            `SELECT id, temin_no, evrak_sayisi, konu, tur, ihale_tipi, status,
-                    butce_yili, butce_tipi, birim_id, birim, harcama_birimi,
-                    teklif_sozlesme_turu, yaklasik_maliyet, teslim_gun, is_deleted
+            `SELECT ${SqliteProcurementFileRepository.SELECT_COLUMNS}
              FROM DATA_TeminDosyasi
              WHERE COALESCE(status, 'draft') NOT IN (?, 'Tamamlandı', 'tamamlandi')
                AND COALESCE(is_deleted, 0) = 0`,
