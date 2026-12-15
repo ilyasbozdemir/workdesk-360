@@ -113,6 +113,22 @@ export interface PendingMigrationInfo {
 export interface MigrationOptions {
   appId?: string
   targetSchemaMax?: number
+  /** Göç edilen `.temin` dosyasının yolu — log'larda hangi dosyada ne değiştiğini gösterir. */
+  filePath?: string
+}
+
+/** Migration log'larında kullanılacak kısa dosya etiketi. */
+function migrationFileLabel(options?: MigrationOptions | string): string {
+  const filePath = typeof options === 'object' ? options?.filePath : undefined
+  if (!filePath) return ''
+  try {
+    // Node tarafında path.basename kullanmadan platform bağımsız ayırma
+    const normalized = String(filePath).replace(/\\/g, '/')
+    const base = normalized.split('/').pop() || filePath
+    return ` [dosya: ${base}]`
+  } catch {
+    return ''
+  }
 }
 
 /**
@@ -208,7 +224,8 @@ export function runMigrations(
   if (fromVersion >= maxSchema || pendingChanges.length === 0) return
 
   const appLabel = appManifest?.app ? ` [${appManifest.app}]` : ''
-  console.log(`v${fromVersion} sürümünden v${maxSchema}${appLabel} sürümüne veritabanı göçü başlatılıyor...`)
+  const fileLabel = migrationFileLabel(options)
+  console.log(`v${fromVersion} sürümünden v${maxSchema}${appLabel}${fileLabel} sürümüne veritabanı göçü başlatılıyor...`)
 
   db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);')
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);')
@@ -227,10 +244,10 @@ export function runMigrations(
 
   const executeMigrationsTransaction = db.transaction(() => {
     for (const change of pendingChanges) {
-      console.log(`[Migration v${change.schema}] ${change.description} çalıştırılıyor...`)
+      console.log(`[Migration v${change.schema}]${fileLabel} ${change.description} çalıştırılıyor...`)
       try {
         if (change.schema === 53) {
-          runV53FirmaExpansionMigration(db)
+          runV53FirmaExpansionMigration(db, fileLabel)
           db.prepare(
             "INSERT OR REPLACE INTO settings (key, value) VALUES ('dbSchemaVersion', ?);"
           ).run(change.schema.toString())

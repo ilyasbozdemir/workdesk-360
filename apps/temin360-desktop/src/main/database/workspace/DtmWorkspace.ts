@@ -411,7 +411,7 @@ export class DtmWorkspace {
         registerSqliteTextFunctions(this.db)
         const previousUserMutationAt = meta.last_user_mutation_at
         const previousUpdatedAt = meta.updated_at
-        runMigrations(this.db, fromVersion, schema, { appId: 'temin360-desktop' })
+        runMigrations(this.db, fromVersion, schema, { appId: 'temin360-desktop', filePath: this.currentFilePath || filePath })
         ensureSchemaIntegrity(this.db)
         meta.schema_version = targetSchemaMax
         // Schema migration does NOT alter user mutation or user updated_at timestamp!

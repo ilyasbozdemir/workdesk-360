@@ -247,7 +247,10 @@ export function ensureFirmaSchemaObjects(db: any): void {
  * v53 göçünü mevcut bir veritabanında (transaction içinde, foreign_keys=OFF iken)
  * veri kaybı olmadan ve idempotent şekilde uygular.
  */
-export function runV53FirmaExpansionMigration(db: any): { warnings: V53MigrationWarning[] } {
+export function runV53FirmaExpansionMigration(
+  db: any,
+  fileLabel = ''
+): { warnings: V53MigrationWarning[] } {
   const warnings: V53MigrationWarning[] = []
   const recordWarning = (
     tableName: string,
@@ -256,7 +259,7 @@ export function runV53FirmaExpansionMigration(db: any): { warnings: V53Migration
     reason: string
   ) => {
     warnings.push({ tableName, rowId, columnName, reason })
-    console.warn(`[Migration v53] ${tableName}#${rowId ?? '?'} (${columnName}): ${reason}`)
+    console.warn(`[Migration v53]${fileLabel} ${tableName}#${rowId ?? '?'} (${columnName}): ${reason}`)
   }
 
   const firmaCols = getTableColumns(db, 'TANIM_Firma')
