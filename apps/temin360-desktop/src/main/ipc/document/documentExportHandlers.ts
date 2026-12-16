@@ -226,10 +226,19 @@ export async function printHtmlHandler(
 }
 
 export async function previewPdfHandler(
-  htmlContent: string
+  payload: any
 ): Promise<{ success: boolean; data?: string; error?: string }> {
   try {
-    const pdfBuffer = await renderPdfBuffer(htmlContent)
+    const html = typeof payload === 'string' ? payload : payload?.html || payload?.htmlContent || ''
+    // Yönlendirme bilgisi korunur; aksi halde landscape belgeler portrait olarak üretilir.
+    const isLandscape =
+      typeof payload === 'object' &&
+      (payload?.landscape === true || payload?.orientation === 'landscape')
+    const pdfBuffer = await renderPdfBuffer(html, {
+      pageSize: 'A4',
+      landscape: isLandscape,
+      printBackground: true
+    })
     return { success: true, data: pdfBuffer.toString('base64') }
   } catch (err: any) {
     return { success: false, error: err.message }
@@ -241,7 +250,15 @@ export async function openPdfExternalHandler(
 ): Promise<{ success: boolean; tempPath?: string; error?: string }> {
   try {
     const html = typeof payload === 'string' ? payload : payload?.html || payload?.htmlContent || ''
-    const pdfBuffer = await renderPdfBuffer(html)
+    // Yönlendirme bilgisini payload'dan koru; taşınmaması landscape belgelerde hatalı A4 portrait çıktısına yol açar.
+    const isLandscape =
+      typeof payload === 'object' &&
+      (payload?.landscape === true || payload?.orientation === 'landscape')
+    const pdfBuffer = await renderPdfBuffer(html, {
+      pageSize: 'A4',
+      landscape: isLandscape,
+      printBackground: true
+    })
     const tempPath = join(app.getPath('temp'), `temin360_preview_${Date.now()}.pdf`)
     fs.writeFileSync(tempPath, pdfBuffer)
     await shell.openPath(tempPath)

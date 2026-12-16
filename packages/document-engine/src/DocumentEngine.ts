@@ -19,6 +19,7 @@ import {
   ValidationReport,
 } from "./types/contracts";
 import { smartMergeDocumentData } from "./mergers/smartMerge";
+import { buildDocumentHtmlShell } from "./format/pageFormat";
 import {
   migrateDocumentToV2,
   normalizeDocumentForStorage,
@@ -863,13 +864,14 @@ export class DocumentEngine {
       firmaListesi = [],
       birimListesi = [],
       firstPageLimit,
+      skipProjection = false,
     } = params;
 
     const canonicalKey = this.resolveKey(templateKey);
     const definition = TemplateRegistry.get(canonicalKey);
     const SpecificRenderer = definition.renderer;
     const projectedData =
-      definition.dataMapping && data && typeof data === "object"
+      !skipProjection && definition.dataMapping && data && typeof data === "object"
         ? projectTemplateData(data, definition.dataMapping)
         : data;
 
@@ -888,35 +890,12 @@ export class DocumentEngine {
     );
 
     const isLandscape = orientation === "landscape";
-    const pageSize = isLandscape ? "297mm 210mm" : "210mm 297mm";
 
-    return `<!DOCTYPE html>
-<html lang="tr">
-<head>
-  <meta charset="UTF-8" />
-  <title>${definition.title || canonicalKey}</title>
-  <style>
-    @page {
-      size: ${pageSize};
-      margin: 0;
-    }
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #ffffff;
-      color: #000000;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-      font-family: Arial, sans-serif;
-    }
-  </style>
-</head>
-<body>
-  ${renderedBody}
-</body>
-</html>`;
+    return buildDocumentHtmlShell({
+      title: definition.title || canonicalKey,
+      orientation: isLandscape ? "landscape" : "portrait",
+      bodyHtml: renderedBody,
+      wrapBody: false,
+    });
   }
 }

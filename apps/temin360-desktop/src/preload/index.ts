@@ -280,6 +280,7 @@ const allowedChannels = new Set([
   'procurement:documents:list-templates',
   'procurement:documents:preview',
   'procurement:documents:export-pdf',
+  'procurement:documents:compile-html',
   // Unified Export Platform & Calendar (.ics)
   'export:save-file',
   'calendar:list-dossiers',

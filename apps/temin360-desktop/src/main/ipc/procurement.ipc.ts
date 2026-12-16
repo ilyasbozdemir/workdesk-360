@@ -210,5 +210,31 @@ export function registerProcurementIpc(options?: {
     }
   )
 
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.COMPILE_DOCUMENT_HTML,
+    async (
+      event,
+      params: {
+        templateId: string
+        data: Record<string, unknown>
+        orientation?: 'portrait' | 'landscape'
+        personelListesi?: unknown[]
+        firmaListesi?: unknown[]
+        birimListesi?: unknown[]
+        firstPageLimit?: number
+        skipProjection?: boolean
+      }
+    ) => {
+      if (!options?.skipSenderGuard) {
+        validateIpcSender(
+          event as IpcMainInvokeEvent,
+          IPC_PROCUREMENT_CHANNELS.COMPILE_DOCUMENT_HTML
+        )
+      }
+      const result = await runtime.documentPipeline.compileHtml(params)
+      return serializeIpcResult(result)
+    }
+  )
+
   return runtime
 }

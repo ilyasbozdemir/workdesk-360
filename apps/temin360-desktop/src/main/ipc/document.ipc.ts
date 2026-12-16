@@ -74,8 +74,8 @@ export function registerDocumentIpcHandlers(): void {
   )
 
   // 4. Preview PDF
-  handleDoc('belge:preview-pdf', 'preview-pdf', (_, htmlContent: string) =>
-    previewPdfHandler(htmlContent)
+  handleDoc('belge:preview-pdf', 'preview-pdf', (_, payload: any) =>
+    previewPdfHandler(payload)
   )
 
   // 5. Open PDF External

@@ -155,7 +155,8 @@ describe('P2.2-C Gerçek Şema (initializeDatabase): Belge Üretim Hattı, Insti
       IPC_PROCUREMENT_CHANNELS.GET_DOCUMENT_CONTEXT,
       IPC_PROCUREMENT_CHANNELS.LIST_AVAILABLE_TEMPLATES,
       IPC_PROCUREMENT_CHANNELS.PREVIEW_DOCUMENT,
-      IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF
+      IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF,
+      IPC_PROCUREMENT_CHANNELS.COMPILE_DOCUMENT_HTML
     ]
     for (const ch of channels) {
       expect(preloadSource).toContain(`'${ch}'`)
@@ -245,6 +246,39 @@ describe('P2.2-C Gerçek Şema (initializeDatabase): Belge Üretim Hattı, Insti
     expect(pdfRes.data.html).toBe(previewRes.data.html)
     expect(pdfRes.data.viewModel).toEqual(previewRes.data.viewModel)
     expect(Buffer.from(pdfRes.data.pdfBase64, 'base64').toString('utf-8')).toContain('%PDF-1.4')
+  })
+
+  it('COMPILE_DOCUMENT_HTML kanalı verilen veriyi Main DocumentEngine ile derler; landscape korunur ve DB yazmaz', async () => {
+    const { client, getMutationCount, resetMutationCount } = setupRealRuntime(pdfSpy)
+
+    resetMutationCount()
+    const res = await client.compileDocumentHtml({
+      templateId: 'ihtiyac-listesi',
+      data: {
+        isAdi: 'Kanal Derleme Testi',
+        ihtiyacKalemleri: [
+          { siraNo: 1, malzemeAdi: 'Kanal Kalemi', miktar: 1, birimi: 'Adet' }
+        ]
+      },
+      orientation: 'landscape',
+      personelListesi: [],
+      firmaListesi: [],
+      birimListesi: [],
+      skipProjection: false
+    })
+
+    expect(res.success).toBe(true)
+    // Derleme salt-okunurdur: hiçbir DB yazması olmamalı
+    expect(getMutationCount()).toBe(0)
+    if (!res.success) return
+
+    expect(res.data.orientation).toBe('landscape')
+    // A4 landscape @page tek kaynaktan (pageFormat) gelir
+    expect(res.data.html).toContain('297mm 210mm')
+    expect(res.data.html).toContain('<!DOCTYPE html>')
+    expect(res.data.html).toContain('Kanal Kalemi')
+    // Harici CDN/script bağımlılığı olmamalı (offline PDF)
+    expect(res.data.html).not.toContain('cdn.tailwindcss.com')
   })
 
   it('TemplateRegistry içindeki TÜM kayıtlı TEMİN 360 şablonları (26+) DocumentContext ve boş/eski dosya ile hatasız render edilir', async () => {

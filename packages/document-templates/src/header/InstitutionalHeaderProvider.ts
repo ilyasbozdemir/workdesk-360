@@ -980,29 +980,12 @@ export class InstitutionalHeaderProvider
     } else if (dosyaId && this.evrakSayisiResolver) {
       try {
         detsisEvrakSayisi = await this.evrakSayisiResolver(dosyaId, execQuery)
-        // PRESERVE: Dosyada kayıtlı değilse veya eski/hatalı formattaysa bir kez üretip veritabanına kalıcı yaz!
-        // Böylece dosyanın altındaki tüm belgeler (İhtiyaç Listesi, Lüzum Müzekkeresi vs.)
-        // tek bir sabit sayıyı kullanır, asla birbirinden farklılaşmaz!
-        if (detsisEvrakSayisi) {
-          try {
-            if (typeof window !== 'undefined' && (window as any).electron?.ipcRenderer?.invoke) {
-              await (window as any).electron.ipcRenderer.invoke(
-                'db:run',
-                'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ?',
-                [detsisEvrakSayisi, dosyaId]
-              )
-            } else {
-              await execQuery(
-                'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ?',
-                [detsisEvrakSayisi, dosyaId]
-              )
-            }
-            if (dosyaRow) {
-              dosyaRow.evrak_sayisi = detsisEvrakSayisi
-            }
-          } catch (writeErr) {
-            console.warn('[InstitutionalHeaderProvider] Failed to preserve evrak_sayisi in DATA_TeminDosyasi:', writeErr)
-          }
+        // NOT: Evrak sayısını kalıcı DB'ye yazmak InstitutionalHeaderProvider'ın (read-path) sorumluluğu değildir.
+        // Salt-okunur execQuery üzerinden UPDATE yapmak MainSqlExecutor.assertReadOnlyQuery'yi ihlal eder.
+        // Kalıcı yazma saveDocumentToDb → db:transaction (write-path) üzerinden yapılır.
+        // Bu nedenle burada yalnızca detsisEvrakSayisi çözülür; çift yazma ve side-effect oluşturulmaz.
+        if (detsisEvrakSayisi && dosyaRow) {
+          dosyaRow.evrak_sayisi = detsisEvrakSayisi
         }
       } catch (err) {
         console.warn('[InstitutionalHeaderProvider] evrakSayisiResolver failed:', err)

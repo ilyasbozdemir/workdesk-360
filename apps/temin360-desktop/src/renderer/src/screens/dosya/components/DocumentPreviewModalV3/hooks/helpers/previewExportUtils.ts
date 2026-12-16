@@ -12,6 +12,7 @@ import {
   type DocumentDataLayers,
   DocumentRenderer,
   DocumentEngine,
+  buildDocumentHtmlShell,
   projectTemplateData,
   resolveDocument
 } from '@worksuite-360/document-engine'
@@ -127,17 +128,20 @@ interface CompileHtmlParams {
   orientation: 'portrait' | 'landscape'
 }
 
-export function compileDocumentHtml({
-  activeTemplateConf,
-  formData,
-  documentLayers,
-  localShowLogoLeft,
-  localShowLogoRight,
-  logoLeft,
-  logoRight,
-  institutionLogo,
-  orientation
-}: CompileHtmlParams): string {
+type CompileProjectionParams = Omit<
+  CompileHtmlParams,
+  'personelListesi' | 'firmaListesi' | 'ActiveComponent'
+>
+
+/**
+ * Şablon anahtarını ve projekte edilmiş veriyi (preview ile aynı) çözer.
+ * Lokal ve kanonik (IPC) derleyiciler bu tek hazırlık adımını paylaşır.
+ */
+function buildCompileInput(params: CompileProjectionParams): {
+  templateKey: TemplateKey
+  mergedData: Record<string, any>
+} {
+  const { activeTemplateConf, formData, documentLayers, localShowLogoLeft, localShowLogoRight, logoLeft, logoRight, institutionLogo, orientation } = params
   const rawId = activeTemplateConf?.id
   if (!rawId) {
     throw new Error('Dışa aktarılacak aktif şablon yapılandırması bulunamadı.')
@@ -162,6 +166,66 @@ export function compileDocumentHtml({
     institutionLogo,
     orientation
   })
+  return { templateKey, mergedData }
+}
+
+/**
+ * KANONİK derleme: projekte edilmiş veri Main süreçte `DocumentEngine.compileHtml`
+ * ile derlenir → Preview (ekran) ile PDF/Yazdır aynı motoru ve aynı veriyi kullanır.
+ * Renderer'da HTML üretimi/SQL yoktur.
+ */
+export async function compileDocumentHtmlViaEngine(
+  params: CompileHtmlParams
+): Promise<{ html: string; templateKey: TemplateKey }> {
+  const { templateKey, mergedData } = buildCompileInput(params)
+
+  const res = await getProcurementClient().compileDocumentHtml({
+    templateId: templateKey,
+    data: mergedData,
+    orientation: params.orientation,
+    personelListesi: params.personelListesi,
+    firmaListesi: params.firmaListesi,
+    // Veri yukarıda zaten projekte edildi (çift projeksiyon olmamalı)
+    skipProjection: true
+  })
+
+  if (!res || !res.success) {
+    const message =
+      res && 'error' in res && res.error?.message
+        ? res.error.message
+        : 'Belge HTML çıktısı üretilemedi.'
+    throw new Error(message)
+  }
+
+  return { html: String(res.data?.html || ''), templateKey }
+}
+
+/**
+ * Lokal (fallback) derleme: IPC/Main erişilemeyen durumlar ve testler için.
+ * Uygulama akışı öncelikle `compileDocumentHtmlViaEngine` kullanır.
+ */
+export function compileDocumentHtml({
+  activeTemplateConf,
+  formData,
+  documentLayers,
+  localShowLogoLeft,
+  localShowLogoRight,
+  logoLeft,
+  logoRight,
+  institutionLogo,
+  orientation
+}: CompileHtmlParams): string {
+  const { templateKey, mergedData } = buildCompileInput({
+    activeTemplateConf,
+    formData,
+    documentLayers,
+    localShowLogoLeft,
+    localShowLogoRight,
+    logoLeft,
+    logoRight,
+    institutionLogo,
+    orientation
+  })
 
   const bodyHtml = renderToString(
     React.createElement(DocumentRenderer, {
@@ -177,50 +241,14 @@ export function compileDocumentHtml({
     })
   )
 
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="utf-8">
-        <title>${activeTemplateConf?.name || 'Belge Önizleme'}</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <style>
-          @page {
-            size: A4 ${orientation};
-            margin: 10mm;
-          }
-          body {
-            font-family: Arial, Helvetica, sans-serif;
-            color: #000;
-            margin: 0;
-            padding: 0;
-            background-color: #fff;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          @media print {
-            body {
-              background: white !important;
-              padding: 0 !important;
-            }
-            [data-document-page] {
-              box-shadow: none !important;
-              margin: 0 !important;
-              width: 100% !important;
-            }
-            .page-break {
-              page-break-before: always;
-            }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="a4-document-root ${orientation}" data-document-root="true">
-          ${bodyHtml}
-        </div>
-      </body>
-    </html>
-  `
+  // Preview (React DocumentRenderer) ve PDF/Print aynı ortak HTML kabuğunu kullanır:
+  // A4 ölçüsü, yönlendirme ve marj tek kaynaktan (pageFormat) gelir. Harici CDN yoktur.
+  return buildDocumentHtmlShell({
+    title: activeTemplateConf?.name || 'Belge Önizleme',
+    orientation,
+    bodyHtml,
+    rootClassName: `a4-document-root ${orientation}`
+  })
 }
 
 interface SaveToDbParams {
@@ -405,7 +433,10 @@ export async function exportDocumentPdf({
       return
     }
   } catch {
-    await window.electron.ipcRenderer.invoke('belge:open-pdf-external', htmlContent)
+    await window.electron.ipcRenderer.invoke('belge:open-pdf-external', {
+      html: htmlContent,
+      orientation
+    })
   }
 }
 
@@ -455,7 +486,10 @@ export async function openPdfPreview({
       orientation
     })
   } catch {
-    await window.electron.ipcRenderer.invoke('belge:open-pdf-external', htmlContent)
+    await window.electron.ipcRenderer.invoke('belge:open-pdf-external', {
+      html: htmlContent,
+      orientation
+    })
   }
 }
 

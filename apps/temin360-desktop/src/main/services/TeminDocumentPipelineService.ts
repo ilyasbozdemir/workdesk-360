@@ -47,6 +47,25 @@ export interface DocumentPdfExportResult extends DocumentPreviewResult {
   byteLength: number
 }
 
+export interface CompileDocumentHtmlParams {
+  templateId: string
+  data: Record<string, unknown>
+  orientation?: 'portrait' | 'landscape'
+  personelListesi?: unknown[]
+  firmaListesi?: unknown[]
+  birimListesi?: unknown[]
+  firstPageLimit?: number
+  /** true (varsayılan) ise `data` zaten projekte edilmiş kabul edilir. */
+  skipProjection?: boolean
+}
+
+export interface CompileDocumentHtmlResult {
+  templateId: string
+  title: string
+  orientation: 'portrait' | 'landscape'
+  html: string
+}
+
 export interface TeminDocumentPipelineDeps {
   facade: DirectProcurementFacade
   db: SqlExecutor
@@ -227,6 +246,74 @@ export class TeminDocumentPipelineService {
         isLocked,
         context,
         viewModel,
+        html
+      })
+    } catch (error) {
+      return failure(
+        new AppError({
+          code: 'DOCUMENT_RENDER_ERROR',
+          message:
+            error instanceof Error
+              ? `Belge derlenirken hata oluştu: ${error.message}`
+              : 'Belge derlenirken bilinmeyen hata oluştu.'
+        })
+      )
+    }
+  }
+
+  /**
+   * Renderer'da hazırlanmış (projeksiyonu yapılmış) veriyi kanonik
+   * `DocumentEngine.compileHtml` ile HTML'e derler.
+   *
+   * Amaç: Preview (ekran) ve PDF/Yazdır çıktısının AYNI veri + AYNI motor ile
+   * üretilmesi. Renderer kendi HTML'ini üretmez; SQL çalıştırmaz.
+   */
+  async compileHtml(
+    params: CompileDocumentHtmlParams
+  ): Promise<Result<CompileDocumentHtmlResult, AppError>> {
+    const rawTemplateId = String(params?.templateId || '').trim()
+    if (!rawTemplateId) {
+      return failure(
+        new AppError({
+          code: 'INVALID_TEMPLATE_KEY',
+          message: 'Geçerli bir şablon kimliği (templateId) gereklidir.'
+        })
+      )
+    }
+
+    ensureTemplatesRegistered()
+    const canonicalKey = resolveTemplateKey(rawTemplateId)
+    if (!canonicalKey || !TemplateRegistry.has(canonicalKey)) {
+      return failure(
+        new AppError({
+          code: 'INVALID_TEMPLATE_KEY',
+          message: `Bilinmeyen veya kayıtlı olmayan şablon kimliği: "${rawTemplateId}".`
+        })
+      )
+    }
+
+    const definition = TemplateRegistry.get(canonicalKey)
+    const orientation: 'portrait' | 'landscape' =
+      params.orientation ??
+      ((definition as any).defaultOrientation === 'landscape' ? 'landscape' : 'portrait')
+
+    try {
+      const html = DocumentEngine.compileHtml({
+        templateKey: canonicalKey,
+        data: params.data && typeof params.data === 'object' ? params.data : {},
+        orientation,
+        personelListesi: params.personelListesi ?? [],
+        firmaListesi: params.firmaListesi ?? [],
+        birimListesi: params.birimListesi ?? [],
+        firstPageLimit: params.firstPageLimit,
+        // Renderer `buildProjectedDocumentData` ile projeksiyonu zaten yaptı.
+        skipProjection: params.skipProjection !== false
+      })
+
+      return success({
+        templateId: canonicalKey,
+        title: definition.title || canonicalKey,
+        orientation,
         html
       })
     } catch (error) {

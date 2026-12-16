@@ -330,6 +330,11 @@ export interface CompileHtmlParams {
   birimListesi?: unknown[];
   firstPageLimit?: number;
   activeTemplateConf?: { name?: string };
+  /**
+   * true ise `data` zaten şablon mapping'inden geçmiş kabul edilir ve
+   * `projectTemplateData` tekrar uygulanmaz (çift projeksiyon önlenir).
+   */
+  skipProjection?: boolean;
 }
 
 export interface ExportPdfParams {

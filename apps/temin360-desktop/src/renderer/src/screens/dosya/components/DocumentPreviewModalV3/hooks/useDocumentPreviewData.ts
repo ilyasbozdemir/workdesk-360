@@ -27,6 +27,7 @@ import {
 } from "../../../../../services/rotaDefaultsService";
 import {
   compileDocumentHtml,
+  compileDocumentHtmlViaEngine,
   exportDocumentDocx,
   exportDocumentPdf,
   openPdfPreview,
@@ -838,28 +839,44 @@ export function useDocumentPreviewData({
     }
   };
 
-  // HTML compiler helper
-  const getCompiledHtml = (): string => {
-    return compileDocumentHtml({
-      ActiveComponent,
-      activeTemplateConf,
-      formData,
-      personelListesi,
-      firmaListesi,
-      localShowLogoLeft,
-      localShowLogoRight,
-      logoLeft,
-      logoRight,
-      institutionLogo,
-      orientation,
-    });
+  // Kanonik HTML compiler helper
+  //
+  // Öncelik: Main süreçte `DocumentEngine.compileHtml` (tek motor, tek HTML kabuğu).
+  // Böylece ekrandaki React önizleme ile PDF/Yazdır çıktısı AYNI veri + AYNI motoru
+  // kullanır. IPC erişilemezse (ör. test/offline) lokal derleyiciye düşülür.
+  const buildCompileParams = () => ({
+    ActiveComponent,
+    activeTemplateConf,
+    formData,
+    personelListesi,
+    firmaListesi,
+    localShowLogoLeft,
+    localShowLogoRight,
+    logoLeft,
+    logoRight,
+    institutionLogo,
+    orientation,
+  });
+
+  const getCompiledHtml = async (): Promise<string> => {
+    const params = buildCompileParams();
+    try {
+      const canonical = await compileDocumentHtmlViaEngine(params);
+      if (canonical?.html) return canonical.html;
+    } catch (e) {
+      console.warn(
+        "Kanonik belge derleme başarısız oldu, lokal derleyiciye düşülüyor:",
+        e,
+      );
+    }
+    return compileDocumentHtml(params);
   };
 
   // Print handler
   const handlePrint = async (options?: any): Promise<void> => {
     setIsPrinting(true);
     try {
-      const htmlContent = getCompiledHtml();
+      const htmlContent = await getCompiledHtml();
       await window.electron.ipcRenderer.invoke("app:print-html", {
         html: htmlContent,
         orientation: options?.orientation || orientation,
@@ -876,7 +893,7 @@ export function useDocumentPreviewData({
   const handlePdf = async (): Promise<void> => {
     setIsPrinting(true);
     try {
-      const htmlContent = getCompiledHtml();
+      const htmlContent = await getCompiledHtml();
       await exportDocumentPdf({
         htmlContent,
         orientation,
@@ -896,7 +913,7 @@ export function useDocumentPreviewData({
   const handleDocx = async (): Promise<void> => {
     setIsPrinting(true);
     try {
-      const htmlContent = getCompiledHtml();
+      const htmlContent = await getCompiledHtml();
       await exportDocumentDocx({
         htmlContent,
         dosyaRecord,
@@ -915,7 +932,7 @@ export function useDocumentPreviewData({
   const handleOpenPdfInNewTab = async (): Promise<void> => {
     setIsPrinting(true);
     try {
-      const htmlContent = getCompiledHtml();
+      const htmlContent = await getCompiledHtml();
       await openPdfPreview({
         htmlContent,
         orientation,

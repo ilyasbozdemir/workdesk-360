@@ -106,6 +106,7 @@ export const IPC_PROCUREMENT_CHANNELS = {
     LIST_AVAILABLE_TEMPLATES: "procurement:documents:list-templates",
     PREVIEW_DOCUMENT: "procurement:documents:preview",
     EXPORT_DOCUMENT_PDF: "procurement:documents:export-pdf",
+    COMPILE_DOCUMENT_HTML: "procurement:documents:compile-html",
 } as const;
 
 export type ProcurementIpcChannel =
@@ -712,6 +713,18 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             orientation?: "portrait" | "landscape";
         }): Promise<ProcurementIpcResponse<any>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF, params);
+        },
+        async compileDocumentHtml(params: {
+            templateId: string;
+            data: Record<string, unknown>;
+            orientation?: "portrait" | "landscape";
+            personelListesi?: unknown[];
+            firmaListesi?: unknown[];
+            birimListesi?: unknown[];
+            firstPageLimit?: number;
+            skipProjection?: boolean;
+        }): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.COMPILE_DOCUMENT_HTML, params);
         },
     };
 }
