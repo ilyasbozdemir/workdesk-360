@@ -87,7 +87,7 @@ const QUICK_TOOLS: QuickTool[] = [
 ];
 
 const DOC_NAME_TO_TEMPLATE: Record<string, string> = {
-  "İhtiyaç Listesi Cetveli": "ihtiyac-listesi",
+  "İhtiyaç Listesi": "ihtiyac-listesi",
   "İhtiyaç Talep Formu": "ihtiyac-talep-formu",
   "Lüzum Müzekkeresi": "luzum-muzekkeresi",
   "Lüzum Onay Eki": "luzum-onay-eki",
@@ -313,13 +313,16 @@ export default function DosyaDetayScreen(
 
   // Optimistik yerel düzenlemeleri yalnızca aynı derivedVm referansı için tut;
   // aktif dosya veya DB verisi değiştiğinde effect'e gerek kalmadan anında derivedVm'e dön.
-  const [vmOverride, setVmOverride] = useState<{
-    base: DosyaViewModel | null;
-    value: DosyaViewModel;
-  } | null>(null);
+  const [vmOverride, setVmOverride] = useState<
+    {
+      base: DosyaViewModel | null;
+      value: DosyaViewModel;
+    } | null
+  >(null);
 
-  const vm =
-    vmOverride && vmOverride.base === derivedVm ? vmOverride.value : derivedVm;
+  const vm = vmOverride && vmOverride.base === derivedVm
+    ? vmOverride.value
+    : derivedVm;
 
   if (!activeDosya || !vm) {
     return (

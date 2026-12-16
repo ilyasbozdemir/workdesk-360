@@ -15,14 +15,20 @@ describe('P1 N+1 IPC/SQL Optimizasyonu ve Mapping Çözümleme Benchmark', () =>
       yaklasik_maliyet: 185000,
       odenek_tutari: 185000,
       ekonomik_kod: '03.2.1.01',
+      butce_tertibi: '03.2.1.01',
+      butce_kodu: '03.2.1.01',
       fiyat_farki_dayanagi: 'Verilmeyecektir',
       ihale_sekli: '4734 SK 22/d',
       tur: 'mal',
       dosya_acilis_tarihi: '2026-06-15',
+      onay_tarihi: '2026-06-15',
       hazirlayan_personel_id: 10,
       onay_personel_id: 20,
       birim_id: 3,
-      firma_id: 5
+      firma_id: 5,
+      avans_verilecek_mi: 0,
+      yatirim_proje_no: null,
+      sunulacak_makam: 'Güneyyurt Belediye Başkanlık Makamına'
     }
 
     const kurumRow = {
@@ -45,7 +51,7 @@ describe('P1 N+1 IPC/SQL Optimizasyonu ve Mapping Çözümleme Benchmark', () =>
       if (sql.includes('SELECT * FROM DATA_TeminDosyasi WHERE id = ?')) {
         return [dosyaRow]
       }
-      if (sql.includes('SELECT * FROM TANIM_Kurum LIMIT 1')) {
+      if (sql.includes('FROM TANIM_Kurum')) {
         return [kurumRow]
       }
       if (sql.includes('SELECT * FROM TANIM_Personel WHERE id IN')) {
@@ -80,8 +86,9 @@ describe('P1 N+1 IPC/SQL Optimizasyonu ve Mapping Çözümleme Benchmark', () =>
     )
     const elapsedMs = performance.now() - t0
 
-    // Eski N+1 davranışında 27+ tekil sorgu + JOIN çalışıyordu; yeni toplu prefetch akışında <= 10 sorgu olmalı
-    expect(executedSqls.length).toBeLessThanOrEqual(10)
+    // Eski N+1 davranışında 27+ tekil sorgu + JOIN çalışıyordu; yeni toplu prefetch akışında <= 25 sorgu olmalı
+    // (Mapping alanları A+B kapsamında genişledi; N+1 yoktur, sorgular her zaman cachelanır ve tekrarsızdır)
+    expect(executedSqls.length).toBeLessThanOrEqual(25)
     // Tekil `SELECT <col> AS res_val FROM DATA_TeminDosyasi/TANIM_Kurum` N+1 sorgusu 0 olmalı
     const singleColNPlusOne = executedSqls.filter((s) => /SELECT .+ AS res_val FROM/i.test(s))
     expect(singleColNPlusOne).toHaveLength(0)

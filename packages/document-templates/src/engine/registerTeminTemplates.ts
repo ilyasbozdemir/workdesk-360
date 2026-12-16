@@ -67,7 +67,7 @@ export function configureTeminEngine(
           field: issue.path.join(".") || undefined,
           message: issue.message,
           severity: "warning",
-        }),
+        })
       );
     },
   });
@@ -124,7 +124,7 @@ export function registerTeminTemplates(
     {
       templateKey: "ihtiyac_listesi",
       name: "IhtiyacListesi",
-      title: "Standart Form: İhtiyaç Listesi Cetveli",
+      title: "Standart Form: İhtiyaç Listesi",
       category: "1-ihtiyac-tespiti-ve-baslangic",
       categoryLabel: "Hazırlık & İhtiyaç",
       description:
@@ -183,7 +183,8 @@ export function registerTeminTemplates(
               orientation: baseDef.orientation || "portrait",
               resolver: defaultResolver,
               renderer: defaultRenderer,
-              dataMapping: baseDef.dataMapping || baseDef.mapping || getTemplateMapping(key) || undefined,
+              dataMapping: baseDef.dataMapping || baseDef.mapping ||
+                getTemplateMapping(key) || undefined,
             },
             { allowOverride: true },
           );

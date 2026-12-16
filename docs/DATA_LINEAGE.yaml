@@ -194,7 +194,7 @@ dataGroups:
 templates:
   - id: "ihtiyac-listesi"
     canonicalKey: "ihtiyac_listesi"
-    title: "İhtiyaç Listesi Cetveli"
+    title: "İhtiyaç Listesi"
     mappingFile: "packages/document-templates/src/templates/ihtiyac-listesi/data.mapping.ts"
     definitionFile: "packages/document-templates/src/templates/ihtiyac-listesi/definition.ts"
     schemaFile: "packages/document-templates/src/templates/ihtiyac-listesi/IhtiyacListesi.schema.ts"

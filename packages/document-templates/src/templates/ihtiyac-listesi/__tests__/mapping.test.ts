@@ -92,7 +92,8 @@ describe("İhtiyaç Listesi — Mapping ve Veri Hazırlama Testleri", () => {
     expect(result.sunulacakMakamAdi).toBe("DESTEK HİZMETLERİ MÜDÜRLÜĞÜNE");
     expect(result.hazirlayanPersonelAdi).toBe("Deniz KAYA");
     expect(result.hazirlayanPersonelUnvan).toBe("Bilgisayar İşletmeni");
-    expect(result.talepEdenPersonelAdi).toBe("Efe DEMİR");
+    // İhtiyaç Listesi'nde talepEdenPersonelAdi, hazirlayan ile aynı personele bağlıdır (data.mapping.ts).
+    expect(result.talepEdenPersonelAdi).toBe("Deniz KAYA");
     expect(result.onaylayanPersonelAdi).toBe("Selin YILMAZ");
     expect(result.onaylayanPersonelUnvan).toBe("Müdür");
 

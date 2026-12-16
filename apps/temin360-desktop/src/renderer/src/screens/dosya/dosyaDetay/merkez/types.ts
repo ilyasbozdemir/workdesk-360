@@ -215,7 +215,7 @@ export const STAGE_C: StageColor[] = [
 ];
 
 const RAW_DOCS: [string, number, DocStatus, ReqKey?][] = [
-  ["İhtiyaç Listesi Cetveli", 1, 0],
+  ["İhtiyaç Listesi", 1, 0],
   ["İhtiyaç Talep Formu", 1, 0],
   ["Lüzum Müzekkeresi", 1, 0],
   ["Lüzum Onay Eki", 1, 0],

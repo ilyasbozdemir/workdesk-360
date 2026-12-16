@@ -132,7 +132,7 @@ export const templateRegistry = {
   ihtiyac_listesi: {
     id: "ihtiyac-listesi",
     name: "IhtiyacListesi",
-    title: "İhtiyaç Listesi Cetveli",
+    title: "İhtiyaç Listesi",
     category: "1-ihtiyac-tespiti-ve-baslangic",
     categoryLabel: "Hazırlık & İhtiyaç",
     description:
@@ -145,7 +145,7 @@ export const templateRegistry = {
     version: 1,
     capabilities: { ...DEFAULT_CAPS, supportsOlur: false, supportsLogos: true },
     standartFormKodu: "",
-    standartFormAdi: "İhtiyaç Listesi Cetveli",
+    standartFormAdi: "İhtiyaç Listesi",
   },
   ihtiyac_talep_formu: {
     id: "ihtiyac-talep-formu",

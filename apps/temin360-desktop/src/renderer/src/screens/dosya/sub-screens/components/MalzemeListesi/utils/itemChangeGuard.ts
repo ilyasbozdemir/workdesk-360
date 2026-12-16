@@ -89,7 +89,7 @@ const STAGE_BASE_ORDER: Record<DocumentStageGroup, number> = {
 const TEMPLATE_META_MAP: Record<string, TemplateStageMeta> = {
   "ihtiyac-listesi": {
     shortTitle: "İhtiyaç Listesi",
-    fullTitle: "İhtiyaç Listesi Cetveli",
+    fullTitle: "İhtiyaç Listesi",
     stage: "ihtiyac",
     order: 11,
   },

@@ -1,11 +1,14 @@
+import { type Firm, FLOW, fmt, type Kalem, type Stage } from "./types";
 import {
-  type Firm,
-  FLOW,
-  fmt,
-  type Kalem,
-  type Stage,
-} from "./types";
-import { Badge, Btn, Callout, Card, Field, Icon, INPUT, Table } from "./uiPrimitives";
+  Badge,
+  Btn,
+  Callout,
+  Card,
+  Field,
+  Icon,
+  INPUT,
+  Table,
+} from "./uiPrimitives";
 
 export interface WorkAreaProps {
   stages: Stage[];
@@ -28,7 +31,7 @@ const STAGE_SMART_ACTIONS: Record<
   1: {
     stageLabel: "Kalemleri Yönet",
     docLabel: "İhtiyaç Listesi",
-    docName: "İhtiyaç Listesi Cetveli",
+    docName: "İhtiyaç Listesi",
   },
   2: {
     stageLabel: "Fiyat & Firmaları Yönet",

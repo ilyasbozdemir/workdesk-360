@@ -124,6 +124,8 @@ export function FiyatArastirmaMektubu({
     displayTeklifGecerlilikTarihi = "……/……/20……";
   }
 
+  console.log("data", data);
+
   const renderHeaderSection = () => (
     <>
       {/* BÖLÜM 1: FİYAT ARAŞTIRMA MEKTUBU */}
@@ -253,7 +255,7 @@ export function FiyatArastirmaMektubu({
 
   const renderFormBolum2 = () => (
     <>
-      {/* BÖLÜM 2: FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF CETVELİ */}
+      {/* BÖLÜM 2: FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU */}
       <table
         style={{
           width: "100%",
@@ -281,7 +283,7 @@ export function FiyatArastirmaMektubu({
                   textTransform: "uppercase",
                 }}
               >
-                FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF CETVELİ
+                FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU
               </div>
             </td>
           </tr>
@@ -894,7 +896,7 @@ export function FiyatArastirmaMektubu({
               letterSpacing: "0.5px",
             }}
           >
-            FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF CETVELİ (DEVAMI)
+            FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU
           </div>
           {renderTable(page2Items, firstPageLimit, true)}
           <div

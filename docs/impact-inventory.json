@@ -15,7 +15,7 @@
     {
       "templateKey": "ihtiyac-listesi",
       "registryKey": "ihtiyac_listesi",
-      "ad": "İhtiyaç Listesi Cetveli",
+      "ad": "İhtiyaç Listesi",
       "category": "Hazırlık & İhtiyaç",
       "mappingFile": "packages/document-templates/src/templates/ihtiyac-listesi/data.mapping.ts",
       "mappingExportName": "dataMapping",

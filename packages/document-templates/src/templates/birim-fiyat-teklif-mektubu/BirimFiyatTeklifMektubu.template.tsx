@@ -19,8 +19,7 @@ export function BirimFiyatTeklifMektubu({
   const items = data.ihtiyacKalemleri || [];
   const tableFontSize = data.tableFontSize || "9pt";
 
-  let displayTeklifGecerlilikTarihi =
-    data.teklifGecerlilikTarihi ||
+  let displayTeklifGecerlilikTarihi = data.teklifGecerlilikTarihi ||
     data.sonTeklifTarihi ||
     data.son_teklif_verme_tarihi ||
     data.teklifSonTarihi ||
@@ -33,7 +32,9 @@ export function BirimFiyatTeklifMektubu({
       const parts = clean.split(/[T ]/);
       const dParts = parts[0].split("-");
       const datePart = `${dParts[2]}.${dParts[1]}.${dParts[0]}`;
-      const timePart = parts[1] && parts[1] !== "00:00:00" ? ` ${parts[1].substring(0, 5)}` : "";
+      const timePart = parts[1] && parts[1] !== "00:00:00"
+        ? ` ${parts[1].substring(0, 5)}`
+        : "";
       displayTeklifGecerlilikTarihi = `${datePart}${timePart}`;
     }
   } else {
@@ -68,11 +69,9 @@ export function BirimFiyatTeklifMektubu({
       >
         <EditableField
           name="hitap"
-          value={
-            data.hitap?.trim()
-              ? data.hitap
-              : data.selectedFirma?.unvan?.trim() || "İLGİLİ FİRMALARA"
-          }
+          value={data.hitap?.trim()
+            ? data.hitap
+            : data.selectedFirma?.unvan?.trim() || "İLGİLİ FİRMALARA"}
           placeholder="İLGİLİ FİRMALARA"
         />
       </div>
@@ -286,11 +285,12 @@ export function BirimFiyatTeklifMektubu({
             }}
           >
             <li style={{ marginBottom: "2px" }}>
-              Teklifimize Damga Vergisi, Resim Harç, Pul ve Ulaştırma
-              Giderleri dahildir.
+              Teklifimize Damga Vergisi, Resim Harç, Pul ve Ulaştırma Giderleri
+              dahildir.
             </li>
             <li style={{ marginBottom: "2px" }}>
-              Teklifimiz {displayTeklifGecerlilikTarihi} tarihine kadar geçerlidir.
+              Teklifimiz {displayTeklifGecerlilikTarihi}{" "}
+              tarihine kadar geçerlidir.
             </li>
             <li style={{ marginBottom: "2px" }}>
               İhale konusu iş için sermayesinin %50 sinden fazlasına sahip
@@ -303,23 +303,24 @@ export function BirimFiyatTeklifMektubu({
             </li>
             <li style={{ marginBottom: "2px" }}>
               İhale konusu işle ilgili olmak üzere idarenizce
-              yapılacak/yaptırılacak diğer işlerde idarenizin çıkarlarına
-              aykırı düşecek hiçbir eylem ve oluşum içerisinde
-              olmayacağımızı taahhüt ediyoruz.
+              yapılacak/yaptırılacak diğer işlerde idarenizin çıkarlarına aykırı
+              düşecek hiçbir eylem ve oluşum içerisinde olmayacağımızı taahhüt
+              ediyoruz.
             </li>
             <li style={{ marginBottom: "2px" }}>
               Bu alıma ilişkin malzeme kalemlerine kısmi
               teklif{"    ............"}
             </li>
             <li style={{ marginBottom: "2px" }}>
-              4734 Sayılı Kamu İhale Kanununun 4.maddesindeki "Yerli
-              İstekli" tanımı gereğince yerli istekli durumundayız.
+              4734 Sayılı Kamu İhale Kanununun 4.maddesindeki "Yerli İstekli"
+              tanımı gereğince yerli istekli durumundayız.
             </li>
             <li>
               İhale konusu işin tamamını Teklif Mektubumuzun ekindeki Birim
-              Fiyat Teklif Cetvelinde belirtilen her bir iş kalemi için
-              teklif ettiğimiz birim fiyatları üzerinden{" "}
-              <strong>KDV HARİÇ</strong> toplam (rakamla){" "}
+              Fiyat Teklif Cetvelinde belirtilen her bir iş kalemi için teklif
+              ettiğimiz birim fiyatları üzerinden <strong>KDV HARİÇ</strong>
+              {" "}
+              toplam (rakamla){" "}
               <span
                 style={{
                   display: "inline-block",
@@ -400,7 +401,11 @@ export function BirimFiyatTeklifMektubu({
     </div>
   );
 
-  const renderTable = (tableItems: typeof items, startIndex = 0, showTotals = true) => (
+  const renderTable = (
+    tableItems: typeof items,
+    startIndex = 0,
+    showTotals = true,
+  ) => (
     <table
       style={{
         width: "100%",
@@ -492,101 +497,103 @@ export function BirimFiyatTeklifMektubu({
         </tr>
       </thead>
       <tbody>
-        {tableItems.length > 0 ? (
-          tableItems.map((item, idx) => {
-            const rowNum = startIndex + idx + 1;
-            return (
-              <React.Fragment key={idx}>
-                <tr>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "4px 5px",
-                      textAlign: "center",
-                    }}
-                  >
-                    {rowNum}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "4px 5px",
-                      textAlign: "left",
-                    }}
-                  >
-                    {item.malzemeAdi}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "4px 5px",
-                      textAlign: "left",
-                    }}
-                  >
-                    {item.ozelligi || "-"}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "4px 5px",
-                      textAlign: "center",
-                    }}
-                  >
-                    {item.birimi || "-"}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "4px 5px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.miktar}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "4px 5px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.birimFiyat ? `${item.birimFiyat} TL` : ""}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "4px 5px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.tutar ? `${item.tutar} TL` : ""}
-                  </td>
-                </tr>
-                <TableRowSplitDivider
-                  rowIndex={rowNum}
-                  colSpan={7}
-                  currentSplitIndex={
-                    data.firstPageLimit ? Number(data.firstPageLimit) : null
-                  }
-                />
-              </React.Fragment>
-            );
-          })
-        ) : (
-          <tr>
-            <td
-              colSpan={7}
-              style={{
-                border: "1px solid #000",
-                padding: "8px",
-                textAlign: "center",
-                fontStyle: "italic",
-              }}
-            >
-              Kalem bulunamadı
-            </td>
-          </tr>
-        )}
+        {tableItems.length > 0
+          ? (
+            tableItems.map((item, idx) => {
+              const rowNum = startIndex + idx + 1;
+              return (
+                <React.Fragment key={idx}>
+                  <tr>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "4px 5px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {rowNum}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "4px 5px",
+                        textAlign: "left",
+                      }}
+                    >
+                      {item.malzemeAdi}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "4px 5px",
+                        textAlign: "left",
+                      }}
+                    >
+                      {item.ozelligi || "-"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "4px 5px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {item.birimi || "-"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "4px 5px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.miktar}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "4px 5px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.birimFiyat ? `${item.birimFiyat} TL` : ""}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "4px 5px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.tutar ? `${item.tutar} TL` : ""}
+                    </td>
+                  </tr>
+                  <TableRowSplitDivider
+                    rowIndex={rowNum}
+                    colSpan={7}
+                    currentSplitIndex={data.firstPageLimit
+                      ? Number(data.firstPageLimit)
+                      : null}
+                  />
+                </React.Fragment>
+              );
+            })
+          )
+          : (
+            <tr>
+              <td
+                colSpan={7}
+                style={{
+                  border: "1px solid #000",
+                  padding: "8px",
+                  textAlign: "center",
+                  fontStyle: "italic",
+                }}
+              >
+                Kalem bulunamadı
+              </td>
+            </tr>
+          )}
 
         {showTotals && (
           <tr>
@@ -622,10 +629,16 @@ export function BirimFiyatTeklifMektubu({
     </table>
   );
 
-  const firstPageLimit = data.firstPageLimit ? Number(data.firstPageLimit) : undefined;
+  const firstPageLimit = data.firstPageLimit
+    ? Number(data.firstPageLimit)
+    : undefined;
   const isMultiPage = Boolean(firstPageLimit && items.length > firstPageLimit);
-  const page1Items = isMultiPage && firstPageLimit ? items.slice(0, firstPageLimit) : items;
-  const page2Items = isMultiPage && firstPageLimit ? items.slice(firstPageLimit) : [];
+  const page1Items = isMultiPage && firstPageLimit
+    ? items.slice(0, firstPageLimit)
+    : items;
+  const page2Items = isMultiPage && firstPageLimit
+    ? items.slice(firstPageLimit)
+    : [];
 
   if (!isMultiPage) {
     return (

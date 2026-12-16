@@ -16,7 +16,10 @@ import { Btn, FixDrawer, Icon } from "./merkez/uiPrimitives";
 import { ControlBar, StageStepper } from "./merkez/ControlBarAndStepper";
 import { WorkArea } from "./merkez/WorkArea";
 import { DocumentList } from "./merkez/DocumentList";
-import { AnalyticsPanel, ManagementPanel } from "./merkez/AnalyticsAndManagement";
+import {
+  AnalyticsPanel,
+  ManagementPanel,
+} from "./merkez/AnalyticsAndManagement";
 import { BelgelerSayfasi } from "./merkez/BelgelerSayfasi";
 import { DossierHeroCard } from "../../../components/dossier/DossierHeroCard";
 
@@ -131,9 +134,7 @@ export function DosyaMerkeziView(
       .map((d) => d.id);
     const skipped = picked.length - ids.length;
     setDocs((ds) =>
-      ds.map((d) =>
-        ids.includes(d.id) ? { ...d, st: 3 as DocStatus } : d
-      )
+      ds.map((d) => ids.includes(d.id) ? { ...d, st: 3 as DocStatus } : d)
     );
     setPicked([]);
     toast(
@@ -199,7 +200,10 @@ export function DosyaMerkeziView(
           accentTone="blue"
           className="mb-3 mt-3"
           breadcrumb={
-            <nav aria-label="Konum" className="flex flex-wrap items-center gap-1">
+            <nav
+              aria-label="Konum"
+              className="flex flex-wrap items-center gap-1"
+            >
               <span>Satın Alma Masası</span>
               <Icon name="chevron" className="size-3" />
               <span>Doğrudan Temin (4734)</span>
@@ -352,7 +356,9 @@ export function DosyaMerkeziView(
                     setPicked={setPicked}
                     onBulk={bulk}
                     onPrint={() =>
-                      toast(`${picked.length} belge yazdırma kuyruğuna eklendi`)}
+                      toast(
+                        `${picked.length} belge yazdırma kuyruğuna eklendi`,
+                      )}
                     onOpen={(d) => {
                       onBelgeAc?.(d);
                       toast(`Açıldı: ${d.n}`);
