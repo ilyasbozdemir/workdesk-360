@@ -128,7 +128,6 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     'mudurluk',
     'harcamaBirimi',
     'birimAdi',
-    'evrakSayisi',
     'dosyaNo',
     'detsisNo',
     'solLogo',
@@ -144,7 +143,18 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     }
   }
 
-  // 1.1 Komisyon ve Yetkili Personel Güncellemesi
+  // 1.1 Evrak sayısı PRESERVE alanıdır: dosyaya/kullanıcıya ait resmî numara esastır.
+  // Taze kaynaktan yalnızca snapshot'ta hiç değer yokken doldurulur; aksi halde
+  // kullanıcının/dosyanın numarası otomatik üretilen değerle ezilmez.
+  if (!clearedFields.has('evrakSayisi')) {
+    const existingEvrak = String(existingSnapshot.evrakSayisi ?? '').trim()
+    const freshEvrak = freshSourceData.evrakSayisi
+    if (!existingEvrak && isNonEmptyValue(freshEvrak)) {
+      merged.evrakSayisi = freshEvrak
+    }
+  }
+
+  // 1.2 Komisyon ve Yetkili Personel Güncellemesi
   // - overwritePersonnel === true: Tam güncelleme (Yenile / syncWithSource)
   // - overwritePersonnel === 'titles-and-commissions': Açılışta komisyon kadrosunu ve
   //   aynı kişinin değişen unvanını tazeler; kullanıcının elle değiştirdiği isimleri korur.
@@ -185,6 +195,8 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       'routeOverrides'
     ]
     for (const cpf of commissionPersonnelFields) {
+      // Kullanıcının bilerek temizlediği alanlar asla kaynaktan geri doldurulmaz.
+      if (clearedFields.has(cpf)) continue
       const freshVal = freshSourceData[cpf]
       if (freshVal === undefined || freshVal === null) continue
       if (typeof freshVal === 'string' && freshVal.trim() === '') continue
@@ -208,6 +220,8 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       (freshSourceData as Record<string, unknown>)._hasLiveDossierCommission
     )
     for (const caf of commissionArrayFields) {
+      // Kullanıcının bilerek temizlediği komisyon listeleri kaynaktan geri doldurulmaz.
+      if (clearedFields.has(caf)) continue
       if (Object.prototype.hasOwnProperty.call(freshSourceData, caf)) {
         const freshVal = freshSourceData[caf]
         if (Array.isArray(freshVal) && (freshVal.length > 0 || hasExplicitLiveCommission)) {
@@ -228,6 +242,8 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     ]
     const normStr = (v: unknown) => String(v ?? '').trim().toLocaleLowerCase('tr-TR')
     for (const [nameKey, titleKeys] of nameTitlePairs) {
+      // Kullanıcının bilerek temizlediği personel alanı kaynaktan geri doldurulmaz.
+      if (clearedFields.has(nameKey)) continue
       const snapName = normStr(existingSnapshot[nameKey])
       const freshName = normStr(freshSourceData[nameKey])
       // İsim boşsa kaynaktan doldur; doluysa ve kullanıcı değiştirdiyse koru
@@ -337,6 +353,8 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     'paraBirimi'
   ]
   for (const saf of sourceAmountFields) {
+    // Kullanıcının bilerek temizlediği tutar/para birimi alanları kaynaktan geri doldurulmaz.
+    if (clearedFields.has(saf)) continue
     if (freshSourceData[saf] !== undefined && freshSourceData[saf] !== null) {
       merged[saf] = freshSourceData[saf]
     }
@@ -346,8 +364,12 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
   // - Kullanıcının bilerek sildiği alanlar (`clearedFields`) asla geri doldurulmaz.
   // - Snapshot'ta dolu olan değerler korunur; yalnızca undefined/null veya (bilinçli silinmemiş)
   //   boş string / boş dizi alanları taze dolu DB verisiyle beslenir.
+  // - sunulacakMakamAdi / sunulacakMakam adanmış bloğun (Adım 2a) kapsamındadır;
+  //   genel boş-string doldurmasından muaf tutulur (kullanıcının bilerek boşalttığı değer korunur).
+  const MAKAM_HANDLED_KEYS = new Set(['sunulacakMakamAdi', 'sunulacakMakam'])
   for (const [key, value] of Object.entries(freshSourceData)) {
     if (clearedFields.has(key)) continue
+    if (MAKAM_HANDLED_KEYS.has(key)) continue
     const current = merged[key]
     if (current === undefined) {
       merged[key] = value
