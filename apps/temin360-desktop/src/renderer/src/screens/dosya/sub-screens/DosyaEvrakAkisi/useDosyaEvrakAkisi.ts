@@ -831,7 +831,11 @@ export function useDosyaEvrakAkisi() {
                 orientation: mergedData.orientation || 'portrait'
               })
 
-              const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', html)
+              // Yönlendirme payload ile taşınmalı; aksi halde landscape belgeler portrait PDF'e döner.
+              const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', {
+                html,
+                orientation: mergedData.orientation || 'portrait'
+              })
               if (isMounted && pdfRes?.success && pdfRes.data) {
                 const byteCharacters = atob(pdfRes.data)
                 const byteNumbers = new Array(byteCharacters.length)
@@ -922,7 +926,10 @@ export function useDosyaEvrakAkisi() {
         orientation: activeTemplateData.orientation || 'portrait'
       })
 
-      const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', html)
+      const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', {
+        html,
+        orientation: activeTemplateData.orientation || 'portrait'
+      })
       if (pdfRes?.success && pdfRes.data) {
         const byteCharacters = atob(pdfRes.data)
         const byteNumbers = new Array(byteCharacters.length)
