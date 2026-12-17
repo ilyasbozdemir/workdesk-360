@@ -131,8 +131,8 @@ export function PiyasaWorkArea({
     },
     {
       key: 'arastirma-mektubu',
-      title: '5. Teklif İsteme Mektubu',
-      subtitle: 'Firmalara fiyat davet yazısı',
+      title: '5. Yaklaşık Maliyet Araştırma Mektubu',
+      subtitle: 'Yaklaşık maliyet için piyasa araştırma yazısı',
       icon: Mail,
       tone: 'bg-sky-50/70 hover:bg-sky-100/80 border-sky-200/80 text-sky-800 dark:bg-sky-950/30 dark:hover:bg-sky-900/40 dark:border-sky-800/60 dark:text-sky-200',
       iconTone: 'text-sky-600 dark:text-sky-400'
@@ -434,7 +434,7 @@ export function PiyasaWorkArea({
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 dark:bg-slate-800 dark:hover:bg-blue-950/50 dark:text-slate-300 dark:hover:text-blue-300 text-[11px] font-semibold cursor-pointer border-0 transition-colors"
                             >
                               <FileText className="w-3 h-3" />
-                              <span>Teklif Mektubu</span>
+                              <span>Teklif Cetveli</span>
                             </button>
                           )}
                           <button

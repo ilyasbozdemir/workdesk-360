@@ -9,7 +9,11 @@
   <div class="page">
     {{> institution/institution-header}}
     <main class="content">
-      {{{body}}}
+      {{#if @partial-block}}
+        {{> @partial-block}}
+      {{else}}
+        {{{body}}}
+      {{/if}}
     </main>
     {{> signatures/commission-signatures}}
     {{> shared/page-number}}

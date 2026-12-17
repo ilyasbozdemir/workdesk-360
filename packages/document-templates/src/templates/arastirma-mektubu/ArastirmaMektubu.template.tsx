@@ -240,7 +240,7 @@ export function ArastirmaMektubu({
         <MetadataBlock
           evrakSayisi={data.evrakSayisi || data.detsisNo}
           tarih={data.dosyaTarihi || data.tarih}
-          dosyaKonusu={data.dosyaKonusu}
+          dosyaKonusu={"Fiyat Araştırması"}
           showBorder={false}
         />
 

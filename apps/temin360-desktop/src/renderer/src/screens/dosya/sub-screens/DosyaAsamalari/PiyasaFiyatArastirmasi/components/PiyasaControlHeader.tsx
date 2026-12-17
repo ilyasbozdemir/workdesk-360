@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   FileText,
   Lock,
+  Mail,
   Plus,
   RotateCcw,
   Save,
@@ -166,6 +167,16 @@ export function PiyasaControlHeader({
 
           <button
             type="button"
+            onClick={(): void => handleOpenSablonByDosyaAdi('arastirma-mektubu')}
+            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-purple-50/80 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/70 transition-colors cursor-pointer"
+            title="Yaklaşık Maliyet Tespiti İçin Piyasa Araştırma Mektubu"
+          >
+            <Mail className="w-3.5 h-3.5 shrink-0" />
+            <span>Araştırma Mektubu</span>
+          </button>
+
+          <button
+            type="button"
             onClick={(): void => handleOpenSablonByDosyaAdi('piyasa-fiyat-arastirma-tutanagi')}
             className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 transition-colors cursor-pointer"
             title="Piyasa Fiyat Araştırma Tutanağı (Onay Belgesinden sonra tarihlenir)"
@@ -186,6 +197,9 @@ export function PiyasaControlHeader({
             }
             onYaklasikMaliyetHesapCetveli={(): void =>
               handleOpenSablonByDosyaAdi('yaklasik-maliyet-cetveli')
+            }
+            onYaklasikMaliyetArastirmaMektubu={(): void =>
+              handleOpenSablonByDosyaAdi('arastirma-mektubu')
             }
             onPiyasaArastirmaTutanagi={(): void =>
               handleOpenSablonByDosyaAdi('piyasa-fiyat-arastirma-tutanagi')

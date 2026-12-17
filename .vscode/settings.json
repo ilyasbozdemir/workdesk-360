@@ -1,4 +1,7 @@
 {
+  "files.associations": {
+    "*.hbs": "handlebars"
+  },
   "json.schemas": [
     {
       "fileMatch": ["dosyalar.json"],

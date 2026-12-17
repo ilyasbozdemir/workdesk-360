@@ -63,6 +63,7 @@ export function buildDocumentCategories(
     onPiyasaArastirmaGorevlendirmesi,
     onPiyasaArastirmaTutanagi,
     onYaklasikMaliyetHesapCetveli,
+    onYaklasikMaliyetArastirmaMektubu,
     onSonAlimCetveli,
     onPiyasaSonucCetveli,
     onTeklifIstemeMektubu,
@@ -242,6 +243,14 @@ export function buildDocumentCategories(
           steps: [2],
         },
         {
+          id: "yaklasikMaliyetArastirmaMektubu",
+          label: "Yaklaşık Maliyet Araştırma Mektubu",
+          icon: Send,
+          iconColorClass: "text-purple-500",
+          onClick: onYaklasikMaliyetArastirmaMektubu || onTeklifIstemeMektubu,
+          steps: [2],
+        },
+        {
           id: "sonAlimCetveli",
           label: "Son Alım Cetveli",
           icon: Calculator,
@@ -268,7 +277,7 @@ export function buildDocumentCategories(
       items: [
         {
           id: "teklifIstemeMektubu",
-          label: "Teklif İsteme Mektubu / Fiyat Formu",
+          label: "Yaklaşık Maliyet Araştırma Mektubu",
           icon: Send,
           iconColorClass: "text-purple-500",
           onClick: onTeklifIstemeMektubu,
@@ -284,7 +293,7 @@ export function buildDocumentCategories(
         },
         {
           id: "teklifMektubuKarma",
-          label: "Teklif Mektubu (Dağıtım Karma)",
+          label: "Birim Fiyat Teklif Cetveli",
           icon: Layers,
           iconColorClass: "text-fuchsia-500",
           onClick: onTeklifMektubuKarma,

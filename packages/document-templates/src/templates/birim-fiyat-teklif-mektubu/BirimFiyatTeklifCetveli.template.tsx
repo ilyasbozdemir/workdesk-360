@@ -3,19 +3,19 @@ import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
 import { DateEditableField } from "../../document/ApprovalSignature";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
-import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifMektubu.schema";
+import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifCetveli.schema";
 
-interface BirimFiyatTeklifMektubuProps {
+interface BirimFiyatTeklifCetveliProps {
   data?: Partial<BirimFiyatTeklifMektubuType> & Record<string, any>;
   pageSize?: "A4" | "A3";
   orientation?: "portrait" | "landscape";
 }
 
-export function BirimFiyatTeklifMektubu({
+export function BirimFiyatTeklifCetveli({
   data = {},
   pageSize = "A4",
   orientation = "portrait",
-}: BirimFiyatTeklifMektubuProps) {
+}: BirimFiyatTeklifCetveliProps) {
   const items = data.ihtiyacKalemleri || [];
   const tableFontSize = data.tableFontSize || "9pt";
 
@@ -748,3 +748,6 @@ export function BirimFiyatTeklifMektubu({
     </>
   );
 }
+
+/** Geriye dönük uyumluluk için eski dışa aktarma adı korunur. */
+export const BirimFiyatTeklifMektubu = BirimFiyatTeklifCetveli;

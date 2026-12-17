@@ -1,4 +1,4 @@
-export * from "./BirimFiyatTeklifMektubu.schema";
-export * from "./BirimFiyatTeklifMektubu.template";
+export * from "./BirimFiyatTeklifCetveli.schema";
+export * from "./BirimFiyatTeklifCetveli.template";
 export * from './data.mapping';
 export * from './definition';

@@ -94,6 +94,8 @@ const DOC_NAME_TO_TEMPLATE: Record<string, string> = {
   "Harcama Talimatı": "harcama-talimati",
   "Doğrudan Temin Onay Belgesi": "dogrudan-temin-onay-belgesi",
   "Araştırma Mektubu": "fiyat-arastirma-mektubu",
+  "Yaklaşık Maliyet Araştırma Mektubu": "arastirma-mektubu",
+  "Birim Fiyat Teklif Cetveli": "birim-fiyat-teklif-mektubu",
   "Yaklaşık Maliyet Cetveli": "yaklasik-maliyet-cetveli",
   "Piyasa Fiyat Tutanağı": "piyasa-fiyat-arastirma-tutanagi",
   "Sonuç Onay Belgesi": "sonuc-onay-belgesi",

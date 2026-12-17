@@ -1,5 +1,5 @@
 import React from 'react'
-import { FileSpreadsheet, FileText } from 'lucide-react'
+import { FileSpreadsheet, FileText, Mail } from 'lucide-react'
 
 interface SonucBelgesiKartlariProps {
   handleOpenSablonByDosyaAdi: (targetKey: string) => void
@@ -64,14 +64,23 @@ export function SonucBelgesiKartlari({
             </p>
           </div>
         </div>
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => handleOpenSablonByDosyaAdi('yaklasik-maliyet-hesap-cetveli')}
-            className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer border-0"
+            className="flex-1 min-w-[180px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer border-0"
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Yaklaşık Maliyet Cetvelini Aç</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleOpenSablonByDosyaAdi('arastirma-mektubu')}
+            className="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition-colors cursor-pointer border border-indigo-200 dark:border-indigo-800 shrink-0 flex items-center gap-1.5"
+            title="Yaklaşık Maliyet Tespiti İçin Piyasa Araştırma Mektubu"
+          >
+            <Mail className="w-3.5 h-3.5" />
+            <span>Araştırma Mektubu</span>
           </button>
           <button
             type="button"

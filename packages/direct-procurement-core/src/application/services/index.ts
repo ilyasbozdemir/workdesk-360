@@ -14,4 +14,10 @@ export {
 export { PrinterService } from "./PrinterService";
 export { CompliancePolicyService } from "./CompliancePolicyService";
 export { DocumentExportService } from "./DocumentExportService";
+export {
+    DocumentTemplateManagerService,
+    InMemoryTemplatePackageStore,
+    type DocumentTemplateManagerDeps,
+    type IDocumentTemplateManagerService,
+} from "./DocumentTemplateManagerService";
 export { DirectProcurementFacade, type DirectProcurementFacadeDeps } from "./DirectProcurementFacade";

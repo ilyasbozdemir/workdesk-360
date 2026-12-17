@@ -36,6 +36,14 @@ import type { DossierDocumentContext } from "../contracts/IDocumentContext";
 import type { PrinterService } from "./PrinterService";
 import type { CompliancePolicyService, LimitCheckResult } from "./CompliancePolicyService";
 import type { DocumentExportService, EkapRecordFormPayload } from "./DocumentExportService";
+import type { DocumentTemplateManagerService } from "./DocumentTemplateManagerService";
+import type {
+    CatalogTemplateSummary,
+    InstalledTemplateVersion,
+    OpenDocumentOptions,
+    OpenedDocumentResult,
+    TemplatePackagePayload,
+} from "../ports/ITemplatePackagePort";
 import type { DirectProcurementService } from "../../dependency-injection/DirectProcurementService";
 import type {
     CreateProcurementFileDto,
@@ -67,6 +75,7 @@ export interface DirectProcurementFacadeDeps {
     printerService: PrinterService;
     complianceService: CompliancePolicyService;
     exportService: DocumentExportService;
+    templateManager?: DocumentTemplateManagerService;
     coreProcurementService?: DirectProcurementService;
 }
 
@@ -442,5 +451,141 @@ export class DirectProcurementFacade {
 
     invalidateDocumentContext(dossierId?: number): void {
         this.deps.documentContextService?.invalidate(dossierId);
+    }
+
+    // ─── 8. BELGE ŞABLON PAKET & SÜRÜM YÖNETİMİ (İNDİR / KUR / AÇ) ────────
+
+    private requireTemplateManager(): DocumentTemplateManagerService {
+        if (!this.deps.templateManager) {
+            throw new AppError({
+                code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                message: "DocumentTemplateManagerService konteynere kayıtlı değil.",
+            });
+        }
+        return this.deps.templateManager;
+    }
+
+    async openTemplateDocument(
+        belgeId: string | number,
+        options?: OpenDocumentOptions,
+    ): Promise<Result<OpenedDocumentResult, AppError>> {
+        try {
+            return await this.requireTemplateManager().open(belgeId, options);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async listAvailableTemplates(filter?: {
+        query?: string;
+        category?: string;
+    }): Promise<Result<CatalogTemplateSummary[], AppError>> {
+        try {
+            return await this.requireTemplateManager().listAvailable(filter);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async downloadAndInstallTemplate(
+        templateId: string,
+        version?: number,
+        options?: { activate?: boolean },
+    ): Promise<Result<InstalledTemplateVersion, AppError>> {
+        try {
+            return await this.requireTemplateManager().downloadAndInstall(templateId, version, options);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async installTemplatePackage(
+        pkg: TemplatePackagePayload,
+        options?: { activate?: boolean; sourceOrigin?: "local" | "catalog" | "custom" },
+    ): Promise<Result<InstalledTemplateVersion, AppError>> {
+        try {
+            return await this.requireTemplateManager().install(pkg, options);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async uninstallTemplatePackage(
+        templateId: string,
+        version?: number,
+    ): Promise<Result<{ removed: boolean; templateId: string; version?: number }, AppError>> {
+        try {
+            return await this.requireTemplateManager().uninstall(templateId, version);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async listInstalledTemplates(): Promise<Result<InstalledTemplateVersion[], AppError>> {
+        try {
+            return await this.requireTemplateManager().listInstalled();
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async activateTemplateVersion(
+        templateId: string,
+        version: number,
+    ): Promise<Result<InstalledTemplateVersion, AppError>> {
+        try {
+            return await this.requireTemplateManager().activateVersion(templateId, version);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "TEMPLATE_MANAGER_NOT_CONFIGURED",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
     }
 }

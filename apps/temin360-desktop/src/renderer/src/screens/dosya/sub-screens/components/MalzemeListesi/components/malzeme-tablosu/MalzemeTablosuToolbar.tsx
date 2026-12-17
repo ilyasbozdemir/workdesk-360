@@ -231,6 +231,8 @@ export function MalzemeTablosuToolbar({
                 handleOpenSablonByDosyaAdi("muayene-kabul-komisyonu")}
               onYaklasikMaliyetKomisyonu={() =>
                 handleOpenSablonByDosyaAdi("yaklasik-maliyet-komisyonu")}
+              onYaklasikMaliyetArastirmaMektubu={() =>
+                handleOpenSablonByDosyaAdi("arastirma-mektubu")}
               onMuayeneKabulKomisyonu={() =>
                 handleOpenSablonByDosyaAdi("muayene-kabul-komisyonu")}
               onSonAlimCetveli={() =>

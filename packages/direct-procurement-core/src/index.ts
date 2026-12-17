@@ -64,6 +64,21 @@ export type {
     PrintJobResult,
     PrintMargins,
 } from "./application/ports/IPrinterPort";
+export type {
+    CatalogTemplateSummary,
+    ITemplateCatalogPort,
+    ITemplatePackageStorePort,
+    ITemplateRendererPort,
+    InstalledTemplateVersion,
+    OpenDocumentOptions,
+    OpenedDocumentResult,
+    TemplateColumnDescriptor,
+    TemplateFieldDescriptor,
+    TemplatePackageManifest,
+    TemplatePackagePayload,
+    TemplatePackageStatus,
+    TemplateVariantDescriptor,
+} from "./application/ports/ITemplatePackagePort";
 export * from "./application/usecases/FileUseCase";
 export * from "./application/usecases/OpenFile";
 export * from "./application/usecases/EnterQuote";

@@ -159,8 +159,8 @@ export * from "./templates/arastirma-mektubu/ArastirmaMektubu.template";
 export * from "./templates/fiyat-arastirma-mektubu/FiyatArastirmaMektubu.schema";
 export * from "./templates/fiyat-arastirma-mektubu/FiyatArastirmaMektubu.template";
 
-export * from "./templates/birim-fiyat-teklif-mektubu/BirimFiyatTeklifMektubu.schema";
-export * from "./templates/birim-fiyat-teklif-mektubu/BirimFiyatTeklifMektubu.template";
+export * from "./templates/birim-fiyat-teklif-mektubu/BirimFiyatTeklifCetveli.schema";
+export * from "./templates/birim-fiyat-teklif-mektubu/BirimFiyatTeklifCetveli.template";
 
 export * from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/PiyasaFiyatArastirmaGorevlendirmesi.hook";
 export * from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/PiyasaFiyatArastirmaGorevlendirmesi.schema";

@@ -1,7 +1,7 @@
 export const MEKTUP_MENU_ITEMS = {
   ARASTIRMA_MEKTUBU: {
-    title: 'Fiyat Araştırması',
-    description: 'Yaklaşık maliyet ve piyasa fiyat araştırma tutanağı',
+    title: 'Yaklaşık Maliyet Araştırma Mektubu',
+    description: 'Yaklaşık maliyet tespiti için piyasa araştırma mektubu',
     templateKey: 'arastirma-mektubu'
   },
   IDARE_FIYAT_ARASTIRMA: {
@@ -35,9 +35,9 @@ export interface DagitimKartItem {
 export const DAGITIM_BELGELERI_KARTLARI: DagitimKartItem[] = [
   {
     id: 'arastirma-mektubu',
-    title: 'Fiyat Araştırması (Üst Yazı)',
-    description: 'İdarenin satıcılara gönderdiği davet ve talep yazısı.',
-    buttonText: 'Üst Yazıyı Aç',
+    title: 'Yaklaşık Maliyet Araştırma Mektubu',
+    description: 'Yaklaşık maliyet tespiti için piyasa araştırması talep ve üst yazısı.',
+    buttonText: 'Araştırma Mektubunu Aç',
     templateKey: 'arastirma-mektubu',
     iconName: 'Send',
     themeColor: 'indigo',

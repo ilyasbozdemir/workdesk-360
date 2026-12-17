@@ -12,7 +12,11 @@
       <span>Tarih: {{formatDate date}}</span>
     </div>
     <main class="content">
-      {{{body}}}
+      {{#if @partial-block}}
+        {{> @partial-block}}
+      {{else}}
+        {{{body}}}
+      {{/if}}
     </main>
     {{> shared/page-number}}
   </div>
