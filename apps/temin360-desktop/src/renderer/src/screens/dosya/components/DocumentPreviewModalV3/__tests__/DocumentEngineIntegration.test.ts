@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import Database from 'better-sqlite3'
-import { DocumentValidationService } from '@temin360/document-templates'
-import { DocumentEngine, normalizeDocumentForStorage } from '@worksuite-360/document-engine'
+import { DocumentValidationService, LuzumMuzekkeresiMapping } from '@temin360/document-templates'
+import { DocumentEngine, normalizeDocumentForStorage, projectTemplateData } from '@worksuite-360/document-engine'
 
 describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () => {
   let mockDbStore: Map<string, any>
@@ -111,9 +111,24 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     })
 
     expect(mockDbStore.has(key)).toBe(true)
-    expect(mockDbStore.get(key).data).toEqual(
-      normalizeDocumentForStorage(previewDoc.data as Record<string, unknown>)
-    )
+    // Depolama sözleşmesi: normalize → şablon mapping projeksiyonu → korunan meta anahtarları
+    // (DocumentEngine.preparePayloadForStorage ile aynı kural).
+    const normalized = normalizeDocumentForStorage(previewDoc.data as Record<string, unknown>)
+    const expectedStored = projectTemplateData(normalized, LuzumMuzekkeresiMapping)
+    for (const mk of [
+      'schemaVersion',
+      'snapshot',
+      'dosyaId',
+      'birimId',
+      'kurumId',
+      'showLogoLeft',
+      'showLogoRight'
+    ] as const) {
+      if (normalized[mk] !== undefined) {
+        expectedStored[mk] = normalized[mk]
+      }
+    }
+    expect(mockDbStore.get(key).data).toEqual(expectedStored)
   })
 
   // Senaryo 2: Mevcut belge tekrar açıldığında kayıtlı verisi yüklenir
@@ -121,11 +136,11 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     const dosyaId = 102
     const templateKey = 'luzum_muzekkeresi'
 
-    // Önce özel bir veriyle kaydedelim
+    // Önce özel bir veriyle kaydedelim (luzum_muzekkeresi mapping'ine ait alanlar)
     const customData = {
-      isBasligi: 'Özel Talep Başlığı - İlyas',
-      aciklama: 'Kullanıcının elle girdiği özel açıklama',
-      gerekce: 'Özel Gerekçe Metni'
+      dosyaKonusu: 'Özel Talep Başlığı - İlyas',
+      isinAciklamasi: 'Kullanıcının elle girdiği özel açıklama',
+      aciklamaMaddeleri: ['Özel Gerekçe Metni']
     }
 
     await DocumentEngine.saveDocument({
@@ -140,9 +155,9 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
       templateKey
     })
 
-    expect(loadedDoc.data.isBasligi).toBe('Özel Talep Başlığı - İlyas')
-    expect(loadedDoc.data.aciklama).toBe('Kullanıcının elle girdiği özel açıklama')
-    expect(loadedDoc.data.gerekce).toBe('Özel Gerekçe Metni')
+    expect(loadedDoc.data.dosyaKonusu).toBe('Özel Talep Başlığı - İlyas')
+    expect(loadedDoc.data.isinAciklamasi).toBe('Kullanıcının elle girdiği özel açıklama')
+    expect(loadedDoc.data.aciklamaMaddeleri).toEqual(['Özel Gerekçe Metni'])
   })
 
   // Senaryo 3: Aynı belge türü farklı dosyaId değerlerinde ayrı içerikler tutar
@@ -154,13 +169,13 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     await DocumentEngine.saveDocument({
       dosyaId: fileA,
       templateKey,
-      data: { isBasligi: 'Dosya A Başlığı', miktar: 10 }
+      data: { isinAciklamasi: 'Dosya A Başlığı', dosyaKonusu: 'Dosya A Konusu' }
     })
 
     await DocumentEngine.saveDocument({
       dosyaId: fileB,
       templateKey,
-      data: { isBasligi: 'Dosya B Başlığı', miktar: 50 }
+      data: { isinAciklamasi: 'Dosya B Başlığı', dosyaKonusu: 'Dosya B Konusu' }
     })
 
     const docA = await DocumentEngine.loadOrCreateDocument({
@@ -172,13 +187,13 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
       templateKey
     })
 
-    expect(docA.data.isBasligi).toBe('Dosya A Başlığı')
-    expect(docA.data.miktar).toBe(10)
+    expect(docA.data.isinAciklamasi).toBe('Dosya A Başlığı')
+    expect(docA.data.dosyaKonusu).toBe('Dosya A Konusu')
 
-    expect(docB.data.isBasligi).toBe('Dosya B Başlığı')
-    expect(docB.data.miktar).toBe(50)
+    expect(docB.data.isinAciklamasi).toBe('Dosya B Başlığı')
+    expect(docB.data.dosyaKonusu).toBe('Dosya B Konusu')
 
-    expect(docA.data.isBasligi).not.toEqual(docB.data.isBasligi)
+    expect(docA.data.isinAciklamasi).not.toEqual(docB.data.isinAciklamasi)
   })
 
   // Senaryo 4: Bir dosyadaki güncelleme diğer dosyayı değiştirmez
@@ -190,20 +205,20 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     await DocumentEngine.saveDocument({
       dosyaId: fileA,
       templateKey,
-      data: { talepEden: 'Ahmet', durum: 'Taslak' }
+      data: { talepEdenPersonelAdi: 'Ahmet', konu: 'Taslak' }
     })
 
     await DocumentEngine.saveDocument({
       dosyaId: fileB,
       templateKey,
-      data: { talepEden: 'Mehmet', durum: 'Onaylandı' }
+      data: { talepEdenPersonelAdi: 'Mehmet', konu: 'Onaylandı' }
     })
 
     // Yalnızca File A'yı güncelleyelim
     await DocumentEngine.saveDocument({
       dosyaId: fileA,
       templateKey,
-      data: { talepEden: 'Ahmet Güncellendi', durum: 'Revize' }
+      data: { talepEdenPersonelAdi: 'Ahmet Güncellendi', konu: 'Revize' }
     })
 
     const refreshedA = await DocumentEngine.loadOrCreateDocument({
@@ -215,12 +230,12 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
       templateKey
     })
 
-    expect(refreshedA.data.talepEden).toBe('Ahmet Güncellendi')
-    expect(refreshedA.data.durum).toBe('Revize')
+    expect(refreshedA.data.talepEdenPersonelAdi).toBe('Ahmet Güncellendi')
+    expect(refreshedA.data.konu).toBe('Revize')
 
     // File B tamamen bozulmadan kalmalıdır
-    expect(refreshedB.data.talepEden).toBe('Mehmet')
-    expect(refreshedB.data.durum).toBe('Onaylandı')
+    expect(refreshedB.data.talepEdenPersonelAdi).toBe('Mehmet')
+    expect(refreshedB.data.konu).toBe('Onaylandı')
   })
 
   // Senaryo 5: Aynı belge eşzamanlı açıldığında/kaydedildiğinde mükerrer kayıt oluşmaz
@@ -317,15 +332,15 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
   it('6. Hatalı veri doğrulamadan geçmez ve hata fırlatır', async () => {
     // Kural kaydet
     DocumentValidationService.registerRule('luzum_muzekkeresi', {
-      id: 'rule-is-basligi-required',
-      description: 'İş başlığı zorunlu alan kontrolü',
+      id: 'rule-isin-aciklamasi-required',
+      description: 'İşin açıklaması zorunlu alan kontrolü',
       severity: 'error',
       validate: (payload) => {
-        if (!payload?.isBasligi || String(payload.isBasligi).trim() === '') {
+        if (!payload?.isinAciklamasi || String(payload.isinAciklamasi).trim() === '') {
           return DocumentValidationService.createIssue({
-            code: 'REQ_IS_BASLIGI',
-            field: 'isBasligi',
-            message: 'İş başlığı alanı boş bırakılamaz.',
+            code: 'REQ_ISIN_ACIKLAMASI',
+            field: 'isinAciklamasi',
+            message: 'İşin açıklaması alanı boş bırakılamaz.',
             severity: 'error'
           })
         }
@@ -335,18 +350,18 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
 
     // Doğrulama servisi kontrolü
     const validationReport = DocumentValidationService.validate('luzum_muzekkeresi', {
-      isBasligi: ''
+      isinAciklamasi: ''
     })
 
     expect(validationReport.hasErrors).toBe(true)
-    expect(validationReport.errors.some((e) => e.field === 'isBasligi')).toBe(true)
+    expect(validationReport.errors.some((e) => e.field === 'isinAciklamasi')).toBe(true)
 
     // DocumentEngine.saveDocument doğrulama hatasında kaydetmemeli
     await expect(
       DocumentEngine.saveDocument({
         dosyaId: 401,
         templateKey: 'luzum_muzekkeresi',
-        data: { isBasligi: '' },
+        data: { isinAciklamasi: '' },
         validateBeforeSave: true
       })
     ).rejects.toThrow(/doğrulama hataları/i)
@@ -357,28 +372,30 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     const dosyaId = 501
     const templateKey = 'luzum_muzekkeresi'
 
-    // Önce geçerli bir kayıt oluşturalım
+    // Önce geçerli bir kayıt oluşturalım (luzum_muzekkeresi mapping alanı)
     await DocumentEngine.saveDocument({
       dosyaId,
       templateKey,
-      data: { isBasligi: 'Orijinal Sağlam Başlık' }
+      data: { isinAciklamasi: 'Orijinal Sağlam Açıklama' }
     })
 
-    // IPC katmanında hata simüle edelim
-    ;(global as any).window.electron.ipcRenderer.invoke.mockImplementationOnce(
-      async (channel: string) => {
-        if (channel === 'belge:save-document') {
-          return { success: false, error: 'Disk yazma hatası veya kilit zaman aşımı' }
-        }
-        return { success: true }
+    // IPC katmanında yalnızca belge kaydını hata simüle et.
+    // Not: saveDocument artık önce kilit kontrolü için belge:get-document çağırır;
+    // mockImplementationOnce bu kontrolde tüketilmemelidir.
+    const invoke = (global as any).window.electron.ipcRenderer.invoke
+    const originalImpl = invoke.getMockImplementation()
+    invoke.mockImplementation(async (channel: string, payload: any) => {
+      if (channel === 'belge:save-document') {
+        return { success: false, error: 'Disk yazma hatası veya kilit zaman aşımı' }
       }
-    )
+      return originalImpl(channel, payload)
+    })
 
     await expect(
       DocumentEngine.saveDocument({
         dosyaId,
         templateKey,
-        data: { isBasligi: 'Bozuk Başlık' }
+        data: { isinAciklamasi: 'Bozuk Açıklama' }
       })
     ).rejects.toThrow(/Disk yazma hatası/i)
 
@@ -387,7 +404,7 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
       dosyaId,
       templateKey
     })
-    expect(currentDoc.data.isBasligi).toBe('Orijinal Sağlam Başlık')
+    expect(currentDoc.data.isinAciklamasi).toBe('Orijinal Sağlam Açıklama')
   })
 
   // Senaryo 8: Kaynak veriler değiştiğinde kaydedilmiş özelleştirme sessizce ezilmez
@@ -400,8 +417,8 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
       dosyaId,
       templateKey,
       data: {
-        isBasligi: 'Kullanıcının Elle Değiştirdiği Başlık',
-        ozelNot: 'Kritik kullanıcı notu'
+        isinAciklamasi: 'Kullanıcının Elle Değiştirdiği Açıklama',
+        aciklamaMaddeleri: ['Kritik kullanıcı notu']
       }
     })
 
@@ -412,8 +429,8 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     })
 
     // Kullanıcının elle girdiği alanlar korunmalıdır
-    expect(loadedDoc.data.isBasligi).toBe('Kullanıcının Elle Değiştirdiği Başlık')
-    expect(loadedDoc.data.ozelNot).toBe('Kritik kullanıcı notu')
+    expect(loadedDoc.data.isinAciklamasi).toBe('Kullanıcının Elle Değiştirdiği Açıklama')
+    expect(loadedDoc.data.aciklamaMaddeleri).toEqual(['Kritik kullanıcı notu'])
 
     // Ancak kullanıcı açıkça resetToDefault dediğinde sıfırlanmalıdır
     const resetDoc = await DocumentEngine.resetToDefault({
@@ -422,7 +439,9 @@ describe('DocumentEngine - Dosya Bazlı Belge Yönetimi ve Şablon Sistemi', () 
     })
 
     expect(mockRevisionStore.length).toBe(1)
-    expect(mockRevisionStore[0].data.data.isBasligi).toBe('Kullanıcının Elle Değiştirdiği Başlık')
+    expect(mockRevisionStore[0].data.data.isinAciklamasi).toBe(
+      'Kullanıcının Elle Değiştirdiği Açıklama'
+    )
     expect(resetDoc).toBeDefined()
   })
 

@@ -230,8 +230,10 @@ describe('TEMİN 360 — Production Belge Veri Kaybı ve Dev/Prod Eşitlik Doğr
 
     // 2. Dev / Renderer DefaultDocumentResolver yolu (aynı dosya ve şablon)
     const resolver = new DefaultDocumentResolver()
-    const headerData = await InstitutionalHeaderProvider.resolve(1, queryExecutor, {
-      templateKey: 'dogrudan_temin_onay_belgesi'
+    const headerData = await InstitutionalHeaderProvider.resolve({
+      dosyaId: 1,
+      templateKey: 'dogrudan_temin_onay_belgesi',
+      queryExecutor
     })
     const rendererRaw = await resolver.resolve({
       dosyaId: 1,

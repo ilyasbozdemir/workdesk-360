@@ -15,6 +15,7 @@ import { Personel } from "../types";
 import { TemplateOptionItem } from "../templateResolver";
 import { useDocumentMasterLookups } from "../hooks/useDocumentMasterLookups";
 import { buildProjectedDocumentData } from "../hooks/helpers/previewExportUtils";
+import { withClearedFieldTracking } from "../hooks/helpers/clearedFields";
 
 interface DocumentPreviewCanvasProps {
   isLoading?: boolean;
@@ -212,7 +213,9 @@ export function DocumentPreviewCanvas({
               (updated as any).mutemetUnvan = strVal;
               (updated as any).muhasebeYetkilisiUnvan = strVal;
             }
-            return updated;
+            // Kullanıcının bilerek temizlediği alanlar snapshot'ta işaretlenir
+            // (refresh/smartMerge bu alanları taze DB verisiyle geri doldurmaz).
+            return withClearedFieldTracking(prev, updated);
           })}
         personelListesi={effectivePersonelListesi}
         firmaListesi={effectiveFirmaListesi}

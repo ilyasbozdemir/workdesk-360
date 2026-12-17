@@ -3,7 +3,7 @@ import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { useSettingsStore } from '@renderer/store/settingsStore'
 import { EvrakItem, DosyaSummaryInfo } from './types'
 import { loadDocumentPreviewData } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewDataLoader'
-import { compileDocumentHtml } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
+import { compileDocumentHtmlViaEngine } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
 import { resolveTemplateConfig } from '../../components/DocumentPreviewModalV3/templateResolver'
 import {
   resolveTemplateRouteForDocument,
@@ -13,6 +13,35 @@ import { formatDateString } from '../../contextBuilder/dateHelpers'
 import { resolveTemplateKey, toTrDate } from '@temin360/document-templates'
 import { PrintSettings } from '@renderer/components/ui/ExcelStylePrintModal'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
+
+/**
+ * KANONİK HTML derlemesi: renderer'da React render/lokal derleme yapılmaz.
+ * Tüm çıktı yolları (PDF önizleme, harici açma, yazdırma, PDF kaydetme)
+ * `DocumentEngine.compileHtml` IPC hattını kullanır (AGENTS kural #8).
+ */
+async function compileTemplateHtmlCanonical(params: {
+  templateCode: string
+  formData: Record<string, any>
+  personelListesi: any[]
+  firmaListesi: any[]
+  orientation: 'portrait' | 'landscape'
+}): Promise<string> {
+  const storeSettings = useSettingsStore.getState()
+  const { config: activeTemplateConf } = resolveTemplateConfig(params.templateCode)
+  const { html } = await compileDocumentHtmlViaEngine({
+    activeTemplateConf,
+    formData: params.formData,
+    personelListesi: params.personelListesi,
+    firmaListesi: params.firmaListesi,
+    localShowLogoLeft: storeSettings.showLogoLeft,
+    localShowLogoRight: storeSettings.showLogoRight,
+    logoLeft: storeSettings.logoLeft,
+    logoRight: storeSettings.logoRight,
+    institutionLogo: storeSettings.institutionLogo,
+    orientation: params.orientation
+  })
+  return html
+}
 
 export function getStageRoute(stage: number): string {
   switch (stage) {
@@ -814,27 +843,23 @@ export function useDosyaEvrakAkisi() {
             setActiveTemplateData(mergedData)
           }
 
-          // DocumentPreviewModalV3 A4 derleyicisi ile tam stilli ve hatasız gerçek PDF üret
+          // DocumentPreviewModalV3 ile aynı kanonik DocumentEngine derleyicisi üzerinden A4 HTML üret
           if (window.electron?.ipcRenderer) {
             try {
-              const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-              const html = compileDocumentHtml({
-                activeTemplateConf,
+              const pdfOrientation: 'portrait' | 'landscape' =
+                mergedData.orientation === 'landscape' ? 'landscape' : 'portrait'
+              const html = await compileTemplateHtmlCanonical({
+                templateCode: selectedEvrak.code,
                 formData: mergedData,
                 personelListesi: pList,
                 firmaListesi: fList,
-                localShowLogoLeft: storeSettings.showLogoLeft,
-                localShowLogoRight: storeSettings.showLogoRight,
-                logoLeft: storeSettings.logoLeft,
-                logoRight: storeSettings.logoRight,
-                institutionLogo: storeSettings.institutionLogo,
-                orientation: mergedData.orientation || 'portrait'
+                orientation: pdfOrientation
               })
 
               // Yönlendirme payload ile taşınmalı; aksi halde landscape belgeler portrait PDF'e döner.
               const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', {
                 html,
-                orientation: mergedData.orientation || 'portrait'
+                orientation: pdfOrientation
               })
               if (isMounted && pdfRes?.success && pdfRes.data) {
                 const byteCharacters = atob(pdfRes.data)
@@ -911,24 +936,19 @@ export function useDosyaEvrakAkisi() {
 
     try {
       setPdfGenerating(true)
-      const storeSettings = useSettingsStore.getState()
-      const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-      const html = compileDocumentHtml({
-        activeTemplateConf,
+      const orientation: 'portrait' | 'landscape' =
+        activeTemplateData.orientation === 'landscape' ? 'landscape' : 'portrait'
+      const html = await compileTemplateHtmlCanonical({
+        templateCode: selectedEvrak.code,
         formData: activeTemplateData,
         personelListesi,
         firmaListesi,
-        localShowLogoLeft: storeSettings.showLogoLeft,
-        localShowLogoRight: storeSettings.showLogoRight,
-        logoLeft: storeSettings.logoLeft,
-        logoRight: storeSettings.logoRight,
-        institutionLogo: storeSettings.institutionLogo,
-        orientation: activeTemplateData.orientation || 'portrait'
+        orientation
       })
 
       const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', {
         html,
-        orientation: activeTemplateData.orientation || 'portrait'
+        orientation
       })
       if (pdfRes?.success && pdfRes.data) {
         const byteCharacters = atob(pdfRes.data)
@@ -1029,21 +1049,16 @@ export function useDosyaEvrakAkisi() {
       if (selectedEvrak.filePath) {
         await window.electron.ipcRenderer.invoke('workspace:open-file', selectedEvrak.filePath)
       } else if (activeTemplateData) {
-        const storeSettings = useSettingsStore.getState()
-        const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-        const html = compileDocumentHtml({
-          activeTemplateConf,
+        const orientation: 'portrait' | 'landscape' =
+          activeTemplateData.orientation === 'landscape' ? 'landscape' : 'portrait'
+        const html = await compileTemplateHtmlCanonical({
+          templateCode: selectedEvrak.code,
           formData: activeTemplateData,
           personelListesi,
           firmaListesi,
-          localShowLogoLeft: storeSettings.showLogoLeft,
-          localShowLogoRight: storeSettings.showLogoRight,
-          logoLeft: storeSettings.logoLeft,
-          logoRight: storeSettings.logoRight,
-          institutionLogo: storeSettings.institutionLogo,
-          orientation: activeTemplateData.orientation || 'portrait'
+          orientation
         })
-        await window.electron.ipcRenderer.invoke('belge:open-pdf-external', { html })
+        await window.electron.ipcRenderer.invoke('belge:open-pdf-external', { html, orientation })
       }
     } catch (e) {
       console.error('[DosyaEvrakAkisi] Harici açma hatası:', e)
@@ -1062,19 +1077,17 @@ export function useDosyaEvrakAkisi() {
       try {
         setIsPrinting(true)
         if (selectedEvrak?.type === 'template' && activeTemplateData) {
-          const storeSettings = useSettingsStore.getState()
-          const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-          const orientation = settings.orientation || activeTemplateData.orientation || 'portrait'
-          const html = compileDocumentHtml({
-            activeTemplateConf,
+          const orientation: 'portrait' | 'landscape' =
+            settings.orientation === 'landscape' || settings.orientation === 'portrait'
+              ? settings.orientation
+              : activeTemplateData.orientation === 'landscape'
+                ? 'landscape'
+                : 'portrait'
+          const html = await compileTemplateHtmlCanonical({
+            templateCode: selectedEvrak.code,
             formData: activeTemplateData,
             personelListesi,
             firmaListesi,
-            localShowLogoLeft: storeSettings.showLogoLeft,
-            localShowLogoRight: storeSettings.showLogoRight,
-            logoLeft: storeSettings.logoLeft,
-            logoRight: storeSettings.logoRight,
-            institutionLogo: storeSettings.institutionLogo,
             orientation
           })
 
@@ -1106,22 +1119,18 @@ export function useDosyaEvrakAkisi() {
     if (!selectedEvrak || !window.electron?.ipcRenderer) return
     try {
       if (selectedEvrak.type === 'template' && activeTemplateData) {
-        const storeSettings = useSettingsStore.getState()
-        const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-        const html = compileDocumentHtml({
-          activeTemplateConf,
+        const orientation: 'portrait' | 'landscape' =
+          activeTemplateData.orientation === 'landscape' ? 'landscape' : 'portrait'
+        const html = await compileTemplateHtmlCanonical({
+          templateCode: selectedEvrak.code,
           formData: activeTemplateData,
           personelListesi,
           firmaListesi,
-          localShowLogoLeft: storeSettings.showLogoLeft,
-          localShowLogoRight: storeSettings.showLogoRight,
-          logoLeft: storeSettings.logoLeft,
-          logoRight: storeSettings.logoRight,
-          institutionLogo: storeSettings.institutionLogo,
-          orientation: activeTemplateData.orientation || 'portrait'
+          orientation
         })
         await window.electron.ipcRenderer.invoke('app:save-pdf-as', {
           html,
+          orientation,
           defaultFileName: `${dosyaInfo?.teminNo || 'Dosya'}_${selectedEvrak.title}.pdf`
         })
       } else if (selectedEvrak.filePath) {

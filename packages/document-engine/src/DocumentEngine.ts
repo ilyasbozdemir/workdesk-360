@@ -543,6 +543,7 @@ export class DocumentEngine {
       "kurumId",
       "showLogoLeft",
       "showLogoRight",
+      "_clearedFields",
     ] as const;
     for (const mk of metaKeys) {
       if (normalized[mk] !== undefined) {

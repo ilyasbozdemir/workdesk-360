@@ -36,6 +36,7 @@ export interface IpcMainLike {
         channel: string,
         listener: (event: unknown, ...args: any[]) => Promise<any> | any,
     ): void;
+    removeHandler?(channel: string): void;
 }
 
 /**

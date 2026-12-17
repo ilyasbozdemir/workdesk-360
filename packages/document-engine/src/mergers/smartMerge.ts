@@ -113,6 +113,18 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     }
   }
 
+  // Aynı anlamı taşıyan unvan alanı takma adları (örn. harcamaYetkilisiUnvan / Unvani)
+  // tek alan gibi ele alınır: biri temizlendiyse diğeri taze kaynaktan doldurulmaz.
+  const FIELD_ALIAS_GROUPS: Record<string, string[]> = {
+    harcamaYetkilisiUnvan: ['harcamaYetkilisiUnvani', 'onaylayanPersonelUnvan'],
+    harcamaYetkilisiUnvani: ['harcamaYetkilisiUnvan', 'onaylayanPersonelUnvan'],
+    onaylayanPersonelUnvan: ['harcamaYetkilisiUnvan', 'harcamaYetkilisiUnvani'],
+    gerceklestirmeGorevlisiUnvan: ['gerceklestirmeGorevlisiUnvani'],
+    gerceklestirmeGorevlisiUnvani: ['gerceklestirmeGorevlisiUnvan'],
+  }
+  const isCleared = (key: string): boolean =>
+    clearedFields.has(key) || (FIELD_ALIAS_GROUPS[key] ?? []).some((alias) => clearedFields.has(alias))
+
   const isNonEmptyValue = (v: unknown): boolean => {
     if (v === undefined || v === null) return false
     if (typeof v === 'string') return v.trim().length > 0
@@ -134,7 +146,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     'sagLogo'
   ]
   for (const hf of headerFields) {
-    if (clearedFields.has(hf)) continue
+    if (isCleared(hf)) continue
     const freshVal = freshSourceData[hf]
     if (isNonEmptyValue(freshVal)) {
       merged[hf] = freshVal
@@ -146,7 +158,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
   // 1.1 Evrak sayısı PRESERVE alanıdır: dosyaya/kullanıcıya ait resmî numara esastır.
   // Taze kaynaktan yalnızca snapshot'ta hiç değer yokken doldurulur; aksi halde
   // kullanıcının/dosyanın numarası otomatik üretilen değerle ezilmez.
-  if (!clearedFields.has('evrakSayisi')) {
+  if (!isCleared('evrakSayisi')) {
     const existingEvrak = String(existingSnapshot.evrakSayisi ?? '').trim()
     const freshEvrak = freshSourceData.evrakSayisi
     if (!existingEvrak && isNonEmptyValue(freshEvrak)) {
@@ -196,7 +208,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     ]
     for (const cpf of commissionPersonnelFields) {
       // Kullanıcının bilerek temizlediği alanlar asla kaynaktan geri doldurulmaz.
-      if (clearedFields.has(cpf)) continue
+      if (isCleared(cpf)) continue
       const freshVal = freshSourceData[cpf]
       if (freshVal === undefined || freshVal === null) continue
       if (typeof freshVal === 'string' && freshVal.trim() === '') continue
@@ -221,7 +233,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     )
     for (const caf of commissionArrayFields) {
       // Kullanıcının bilerek temizlediği komisyon listeleri kaynaktan geri doldurulmaz.
-      if (clearedFields.has(caf)) continue
+      if (isCleared(caf)) continue
       if (Object.prototype.hasOwnProperty.call(freshSourceData, caf)) {
         const freshVal = freshSourceData[caf]
         if (Array.isArray(freshVal) && (freshVal.length > 0 || hasExplicitLiveCommission)) {
@@ -243,7 +255,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     const normStr = (v: unknown) => String(v ?? '').trim().toLocaleLowerCase('tr-TR')
     for (const [nameKey, titleKeys] of nameTitlePairs) {
       // Kullanıcının bilerek temizlediği personel alanı kaynaktan geri doldurulmaz.
-      if (clearedFields.has(nameKey)) continue
+      if (isCleared(nameKey)) continue
       const snapName = normStr(existingSnapshot[nameKey])
       const freshName = normStr(freshSourceData[nameKey])
       // İsim boşsa kaynaktan doldur; doluysa ve kullanıcı değiştirdiyse koru
@@ -255,6 +267,8 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       const isSamePerson = snapName === freshName || (!snapName && Boolean(freshName))
       if (isSamePerson && Boolean(freshName)) {
         for (const tk of titleKeys) {
+          // Kullanıcının bilerek temizlediği unvan alanı da kaynaktan geri doldurulmaz.
+          if (isCleared(tk)) continue
           const freshTitle = freshSourceData[tk]
           if (typeof freshTitle === 'string' && freshTitle.trim() !== '') {
             merged[tk] = freshTitle
@@ -287,6 +301,12 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
   for (const arrField of arrayFieldNames) {
     const existingArr = existingSnapshot[arrField]
     const freshArr = freshSourceData[arrField]
+
+    // Kullanıcının bilerek temizlediği liste taze kaynaktan geri doldurulmaz.
+    if (isCleared(arrField)) {
+      if (Array.isArray(existingArr)) merged[arrField] = [...existingArr]
+      continue
+    }
 
     if (Array.isArray(freshArr)) {
       if (!Array.isArray(existingArr) || existingArr.length === 0) {
@@ -354,7 +374,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
   ]
   for (const saf of sourceAmountFields) {
     // Kullanıcının bilerek temizlediği tutar/para birimi alanları kaynaktan geri doldurulmaz.
-    if (clearedFields.has(saf)) continue
+    if (isCleared(saf)) continue
     if (freshSourceData[saf] !== undefined && freshSourceData[saf] !== null) {
       merged[saf] = freshSourceData[saf]
     }
@@ -368,7 +388,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
   //   genel boş-string doldurmasından muaf tutulur (kullanıcının bilerek boşalttığı değer korunur).
   const MAKAM_HANDLED_KEYS = new Set(['sunulacakMakamAdi', 'sunulacakMakam'])
   for (const [key, value] of Object.entries(freshSourceData)) {
-    if (clearedFields.has(key)) continue
+    if (isCleared(key)) continue
     if (MAKAM_HANDLED_KEYS.has(key)) continue
     const current = merged[key]
     if (current === undefined) {

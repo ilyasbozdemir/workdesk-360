@@ -59,13 +59,37 @@ export async function resolveTemplateData(
   const prefetched: PrefetchedTableContext = {
     dosyaRow: null,
     kurumRow: null,
+    kurumRowLoaded: false,
+    kurumPrefetchCompleted: false,
     personelById: new Map<number, Record<string, any>>(),
     firmaById: new Map<number, Record<string, any>>(),
     birimById: new Map<number, Record<string, any>>(),
+    personelFirstRow: null,
+    personelFirstRowLoaded: false,
   };
 
+  // Son Alım Fiyat Cetveli gibi bazı şablonlar personel ID'si taşımadan
+  // TANIM_Personel'in ilk satırını doğrudan okur. Bu satırı bir kez prefetch et;
+  // mapping'de böyle bir alan yoksa ek sorgu üretme.
+  const needsPersonelFirstRow = Object.values(mapping).some(
+    (rule) =>
+      rule?.tablo === "TANIM_Personel" &&
+      rule.deger === undefined &&
+      !rule.formul &&
+      !rule.iliskiliTablo &&
+      !rule.iliskili_id &&
+      Boolean(rule.sutun) &&
+      rule.sutun !== "*",
+  );
+
   if (activeDosyaId) {
-    const [dosyaRes, kurumRes] = await Promise.all([
+    const personelFirstRowPromise = needsPersonelFirstRow
+      ? queryExecutor("SELECT * FROM TANIM_Personel LIMIT 1", [])
+          .then((rows) => ({ loaded: true, row: rows?.[0] || null }))
+          .catch(() => ({ loaded: false, row: null }))
+      : Promise.resolve({ loaded: false, row: null });
+
+    const [dosyaRes, kurumResult, personelFirstRes] = await Promise.all([
       queryExecutor("SELECT * FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1", [
         activeDosyaId,
       ]).catch(() => []),
@@ -73,12 +97,28 @@ export async function resolveTemplateData(
         "SELECT * FROM TANIM_Kurum WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id ASC LIMIT 1",
         [],
       )
+        .then((rows) => {
+          const row = rows?.[0] || null;
+          return { loaded: Boolean(row), completed: true, row };
+        })
         .catch(() =>
-          queryExecutor("SELECT * FROM TANIM_Kurum ORDER BY id ASC LIMIT 1", []).catch(() => []),
+          queryExecutor("SELECT * FROM TANIM_Kurum ORDER BY id ASC LIMIT 1", [])
+            .then((rows) => {
+              const row = rows?.[0] || null;
+              return { loaded: Boolean(row), completed: true, row };
+            })
+            .catch(() => ({ loaded: false, completed: false, row: null })),
         ),
+      personelFirstRowPromise,
     ]);
     prefetched.dosyaRow = dosyaRes?.[0] || null;
-    prefetched.kurumRow = kurumRes?.[0] || null;
+    prefetched.kurumRow = kurumResult.row;
+    prefetched.kurumRowLoaded = kurumResult.loaded;
+    prefetched.kurumPrefetchCompleted = kurumResult.completed;
+    if (personelFirstRes.loaded) {
+      prefetched.personelFirstRow = personelFirstRes.row;
+      prefetched.personelFirstRowLoaded = true;
+    }
 
     // İlişkili personel, firma ve birim kayıtlarını tek seferde toplu çek (N+1 LEFT JOIN'leri ortadan kaldır)
     if (prefetched.dosyaRow) {
@@ -160,6 +200,7 @@ export async function resolveTemplateData(
       resolvedPayload["evrakSayisi"] = await resolveEvrakSayisi(
         activeDosyaId,
         queryExecutor,
+        prefetched
       );
       evrakSayisiResolved = true;
       continue;
@@ -170,6 +211,8 @@ export async function resolveTemplateData(
       resolvedPayload["antetSatirlari"] = await resolveAntetSatirlari(
         activeDosyaId,
         queryExecutor,
+        undefined,
+        prefetched,
       );
       continue;
     }
@@ -186,6 +229,7 @@ export async function resolveTemplateData(
         rule.formul,
         activeDosyaId,
         queryExecutor,
+        prefetched,
       );
       continue;
     }
@@ -255,12 +299,14 @@ export async function resolveTemplateData(
     try {
       const row =
         prefetched.kurumRow ??
-        (
-          await queryExecutor(
-            "SELECT logo_sol, logo_sag FROM TANIM_Kurum LIMIT 1",
-            [],
-          )
-        )?.[0];
+        (prefetched.kurumRowLoaded
+          ? null
+          : (
+              await queryExecutor(
+                "SELECT logo_sol, logo_sag FROM TANIM_Kurum LIMIT 1",
+                [],
+              )
+            )?.[0]);
       if (row) {
         if (!resolvedPayload["solLogo"] && row.logo_sol) {
           const clean = String(row.logo_sol).replace(/['"]+/g, "").trim();
@@ -356,6 +402,7 @@ export async function resolveTemplateData(
     resolvedPayload["evrakSayisi"] = await resolveEvrakSayisi(
       activeDosyaId,
       queryExecutor,
+      prefetched
     );
   }
   if (!resolvedPayload["evrakNo"]) {

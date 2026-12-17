@@ -107,6 +107,12 @@ describe('P1 N+1 IPC/SQL Optimizasyonu ve Mapping Çözümleme Benchmark', () =>
     expect(result.solLogo).toBe('data:image/png;base64,SOL_LOGO_TEST')
     expect(result.sagLogo).toBe('data:image/png;base64,SAG_LOGO_TEST')
     expect(result.tarih).toBe('15.06.2026')
+    // P1 regresyon: prefetch edilen kurum/dosya satırları resolveEvrakSayisi'na bağlam
+    // olarak geçirilir; aynı tablolar ikinci kez sorgulanmaz (gerçek N+1 = 0).
+    expect(executedSqls.length).toBeLessThanOrEqual(10)
+    expect(executedSqls.some((s) => s.includes('SELECT * FROM TANIM_Kurum LIMIT 1'))).toBe(false)
+    expect(executedSqls.some((s) => s.includes('SELECT id, temin_no, evrak_sayisi'))).toBe(false)
+    expect(result.evrakSayisi).toBe('96904102-934.01-0042')
     expect(elapsedMs).toBeLessThan(100)
   })
 })

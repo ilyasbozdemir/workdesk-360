@@ -15,7 +15,6 @@ import type { FirmaInput } from '../../../../firmalar/firmalar.hooks'
 const EMPTY_FIRMA_FORM: FirmaInput = {
   firma_kodu: '',
   unvan: '',
-  ilgili_adi: '',
   uyrugu: 'T.C.',
   istigal_konusu: '',
   adres: '',
@@ -107,10 +106,10 @@ export function FiyatIstenenFirmalarınSecilmesi({
     if (onCreateNewFirm) {
       await onCreateNewFirm({
         unvan: newFirmForm.unvan.trim(),
-        vergi_no: newFirmForm.vergi_no.trim(),
-        telefon: newFirmForm.telefon.trim(),
-        email: newFirmForm.email.trim(),
-        sehir: newFirmForm.il.trim()
+        vergi_no: (newFirmForm.vergi_no ?? '').trim(),
+        telefon: (newFirmForm.telefon ?? '').trim(),
+        email: (newFirmForm.email ?? '').trim(),
+        sehir: (newFirmForm.il ?? '').trim()
       })
     }
     setIsNewFirmModalOpen(false)

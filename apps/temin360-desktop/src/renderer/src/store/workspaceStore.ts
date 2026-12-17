@@ -271,7 +271,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
               } catch (err) {
                 console.warn('[workspaceStore] temin_no sync failed on setActiveDosyaId:', err)
               }
-            } else if (!curEvrak || curEvrak.includes('/') || !/^\d+-\d+\.\d+-\d+$/.test(curEvrak)) {
+            } else if (!curEvrak || /^\d{4}\/\d+$/.test(curEvrak)) {
+              // Yalnızca boşsa veya eski otomatik "yyyy/n" (temin_no kopyası) ise üret.
+              // Mevcut resmi/kullanıcı evrak sayısı (A, B veya serbest metin) asla ezilmez.
               try {
                 const officialSayi = await resolveEvrakSayisi(id, queryExecutor)
                 if (officialSayi) {

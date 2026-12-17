@@ -69,16 +69,43 @@ export function resolveFormattedEvrakNo(data: Record<string, any> = {}): string 
 /**
  * Resolves official document number in standard İhtiyaç Listesi format e.g. 0000000-934.01-0001
  */
+export interface EvrakSayisiPrefetchedContext {
+  kurumRow?: Record<string, any> | null
+  kurumRowLoaded?: boolean
+  kurumPrefetchCompleted?: boolean
+  dosyaRow?: Record<string, any> | null
+  birimById?: Map<number, Record<string, any>>
+}
+
 export async function resolveEvrakSayisi(
   activeDosyaId: number,
-  queryExecutor: (sql: string, params: any[]) => Promise<any[]>
+  queryExecutor: (sql: string, params: any[]) => Promise<any[]>,
+  prefetched?: EvrakSayisiPrefetchedContext
 ): Promise<string> {
   try {
     let detsisNo = '';
 
     // 1. Fetch detsis_kodu from TANIM_Kurum
     try {
-      const kurumRes = await queryExecutor('SELECT * FROM TANIM_Kurum LIMIT 1', []);
+      let kurumRes: any[]
+      if (prefetched?.kurumRow) {
+        kurumRes = [prefetched.kurumRow]
+      } else if (prefetched?.kurumRowLoaded) {
+        // Daha önce filtresiz fallback sorgusu denenmiş ve satır bulunamamış.
+        kurumRes = []
+      } else {
+        kurumRes = await queryExecutor('SELECT * FROM TANIM_Kurum LIMIT 1', [])
+        if (prefetched && Array.isArray(kurumRes)) {
+          const probeRow = kurumRes[0] || null
+          if (probeRow) {
+            prefetched.kurumRow = probeRow
+            prefetched.kurumRowLoaded = true
+          } else if (prefetched.kurumPrefetchCompleted) {
+            prefetched.kurumRow = null
+            prefetched.kurumRowLoaded = true
+          }
+        }
+      }
       if (kurumRes?.[0]?.detsis_kodu) {
         detsisNo = String(kurumRes[0].detsis_kodu).trim();
       } else if (kurumRes?.[0]?.detsis_no) {
@@ -91,17 +118,36 @@ export async function resolveEvrakSayisi(
     // 1.b Check birim detsis_kodu if dosya has birim_id
     if (!detsisNo && activeDosyaId) {
       try {
-        const bRes = await queryExecutor(
-          `SELECT b.detsis_kodu, b.dtvt_kodu 
-           FROM DATA_TeminDosyasi d 
-           JOIN TANIM_Birim b ON d.birim_id = b.id 
-           WHERE d.id = ? LIMIT 1`,
-          [activeDosyaId]
-        );
-        if (bRes?.[0]?.detsis_kodu) {
-          detsisNo = String(bRes[0].detsis_kodu).trim();
-        } else if (bRes?.[0]?.dtvt_kodu) {
-          detsisNo = String(bRes[0].dtvt_kodu).trim();
+        const birimId = Number(prefetched?.dosyaRow?.birim_id)
+        const birimRow =
+          Number.isInteger(birimId) && birimId > 0
+            ? prefetched?.birimById?.get(birimId)
+            : undefined
+        const hasPrefetchedBirimCodes = Boolean(
+          birimRow &&
+            (Object.prototype.hasOwnProperty.call(birimRow, 'detsis_kodu') ||
+              Object.prototype.hasOwnProperty.call(birimRow, 'dtvt_kodu'))
+        )
+
+        if (hasPrefetchedBirimCodes && birimRow) {
+          if (birimRow.detsis_kodu) {
+            detsisNo = String(birimRow.detsis_kodu).trim()
+          } else if (birimRow.dtvt_kodu) {
+            detsisNo = String(birimRow.dtvt_kodu).trim()
+          }
+        } else {
+          const bRes = await queryExecutor(
+            `SELECT b.detsis_kodu, b.dtvt_kodu 
+             FROM DATA_TeminDosyasi d 
+             JOIN TANIM_Birim b ON d.birim_id = b.id 
+             WHERE d.id = ? LIMIT 1`,
+            [activeDosyaId]
+          );
+          if (bRes?.[0]?.detsis_kodu) {
+            detsisNo = String(bRes[0].detsis_kodu).trim();
+          } else if (bRes?.[0]?.dtvt_kodu) {
+            detsisNo = String(bRes[0].dtvt_kodu).trim();
+          }
         }
       } catch {}
     }
@@ -136,10 +182,12 @@ export async function resolveEvrakSayisi(
     }
 
     // 3. Fetch dosya details
-    const dosyaRes = await queryExecutor(
-      'SELECT id, temin_no, evrak_sayisi, tur, butce_yili, dosya_acilis_tarihi, created_at FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
-      [activeDosyaId]
-    );
+    const dosyaRes = prefetched?.dosyaRow
+      ? [prefetched.dosyaRow]
+      : await queryExecutor(
+          'SELECT id, temin_no, evrak_sayisi, tur, butce_yili, dosya_acilis_tarihi, created_at FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
+          [activeDosyaId]
+        );
 
     const row = dosyaRes?.[0];
 

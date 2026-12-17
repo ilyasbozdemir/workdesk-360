@@ -879,6 +879,12 @@ export function projectTemplateData<T extends Record<string, unknown>>(
       (allowDynamicCommissionKeys && /^komisyon\.\d+\.(adSoyad|unvan|gorevi|gorev)$/.test(key)) ||
       (allowDynamicTeslimKeys && /^teslim(Eden|Alan)_\d+_(adSoyad|unvan)$/.test(key)) ||
       (allowDynamicButceKeys && /^butceTertibi_\d+$/.test(key));
+    if (key === "_clearedFields") {
+      // Kullanıcının bilinçli temizlediği alanların işareti şablon içeriği değil
+      // depolama metasıdır; mapping projeksiyonunda kaybolmamalıdır.
+      if (Array.isArray(value)) projected[key] = [...value];
+      continue;
+    }
     if (hasTemplateKeys && !allowed.has(key) && !isAllowedDynamicKey) continue;
 
     // Alt eşleştirmesi olan dizi alanlarında (örn. ihtiyacKalemleri) ham DB sütunlarını temizle

@@ -103,6 +103,59 @@ describe("smartMerge — bilinçli alan silme (_clearedFields) koruması", () =>
     expect(merged.evrakSayisi).toBe("10234521-934.01-0001");
   });
 
+  it("temizlenen unvan alanı titles-and-commissions modunda aynı kişi olsa bile geri doldurulmaz", () => {
+    const merged = smartMergeDocumentData(
+      {
+        _clearedFields: ["harcamaYetkilisiUnvan"],
+        harcamaYetkilisiAdi: "Ahmet ARI",
+        harcamaYetkilisiUnvan: "",
+      },
+      {
+        harcamaYetkilisiAdi: "Ahmet ARI",
+        harcamaYetkilisiUnvan: "Mali Hizmetler Müdürü",
+        harcamaYetkilisiUnvani: "Mali Hizmetler Müdürü",
+      },
+      { overwritePersonnel: "titles-and-commissions" },
+    );
+
+    expect(merged.harcamaYetkilisiUnvan).toBe("");
+    expect(merged.harcamaYetkilisiUnvani).toBeUndefined();
+  });
+
+  it("temizlenen dizi alanı (ihtiyacKalemleri) taze kaynaktaki kalemlerle geri doldurulmaz", () => {
+    const merged = smartMergeDocumentData(
+      {
+        _clearedFields: ["ihtiyacKalemleri"],
+        ihtiyacKalemleri: [],
+        konu: "Kullanıcı konusu",
+      },
+      {
+        ihtiyacKalemleri: [
+          { id: 1, siraNo: 1, malzemeAdi: "DB Kalem 1", miktar: 5 },
+          { id: 2, siraNo: 2, malzemeAdi: "DB Kalem 2", miktar: 3 },
+        ],
+      },
+    );
+
+    expect(merged.ihtiyacKalemleri).toEqual([]);
+    expect(merged.konu).toBe("Kullanıcı konusu");
+  });
+
+  it("temizlenen komisyon listesi titles-and-commissions modunda geri doldurulmaz", () => {
+    const merged = smartMergeDocumentData(
+      {
+        _clearedFields: ["fiyatKomisyonu"],
+        fiyatKomisyonu: [],
+      },
+      {
+        fiyatKomisyonu: [{ adSoyad: "Ali Veli", unvan: "Mühendis" }],
+      },
+      { overwritePersonnel: "titles-and-commissions" },
+    );
+
+    expect(merged.fiyatKomisyonu).toEqual([]);
+  });
+
   it("kilitli snapshot hiçbir alanı değiştirmez", () => {
     const merged = smartMergeDocumentData(
       { snapshot: { locked: true }, konu: "Kilitli", _clearedFields: ["yaklasikMaliyet"] },

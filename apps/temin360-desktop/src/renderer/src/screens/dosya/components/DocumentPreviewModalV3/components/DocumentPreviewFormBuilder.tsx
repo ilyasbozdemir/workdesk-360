@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import { withClearedFieldTracking } from "../hooks/helpers/clearedFields";
 
 export type FieldCategory = "all" | "evrak" | "is" | "mali" | "sevk";
 
@@ -492,7 +493,8 @@ export function DocumentPreviewFormBuilder({
           return { adSoyad: l, unvan: "" };
         });
       }
-      return next;
+      // Kullanıcının bilerek temizlediği alanlar snapshot'ta işaretlenir.
+      return withClearedFieldTracking(prev, next);
     });
   };
 
@@ -517,7 +519,7 @@ export function DocumentPreviewFormBuilder({
           next[alias] = origVal;
         }
       }
-      return next;
+      return withClearedFieldTracking(prev, next);
     });
   };
 
@@ -537,7 +539,7 @@ export function DocumentPreviewFormBuilder({
           }
         }
       }
-      return next;
+      return withClearedFieldTracking(prev, next);
     });
   };
 

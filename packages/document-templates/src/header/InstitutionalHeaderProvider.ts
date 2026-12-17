@@ -974,8 +974,12 @@ export class InstitutionalHeaderProvider
       }
     }
 
-    if (currentEvrak && !currentEvrak.includes('/') && /^\d+-\d+\.\d+-\d+$/.test(currentEvrak)) {
-      // Dosyada zaten resmi DETSİS formatında sayı varsa (resmi evrak sayısı esastır) doğrudan miras/kalıtım al!
+    // Eski otomatik "yyyy/n" (temin_no kopyası) dışındaki her dolu değer esastır:
+    // A formatı (DETSİS-SDP-SIRA), B formatı (Z-DETSİS-SDP-YIL/SIRA) veya kullanıcının
+    // girdiği değer read-path'te yeniden üretilerek ezilmez.
+    const isLegacyAutoEvrakCopy = /^\d{4}\/\d+$/.test(currentEvrak)
+    if (currentEvrak && !isLegacyAutoEvrakCopy) {
+      // Dosyada zaten resmi/geçerli bir evrak sayısı varsa doğrudan miras/kalıtım al!
       detsisEvrakSayisi = currentEvrak
     } else if (dosyaId && this.evrakSayisiResolver) {
       try {

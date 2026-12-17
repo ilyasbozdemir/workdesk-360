@@ -538,7 +538,7 @@ export function resolveDocumentPayload(
       existingEvrakForYear = yearRows.map((r) => r.evrak_sayisi ?? null);
     } catch {}
 
-    const resolvedEvrakSayisi = generateOnayEvrakSayisi({
+    const generatedEvrakSayisi = generateOnayEvrakSayisi({
       belgeTuru:
         settingsMap.belgeTuru ||
         settingsMap.evrakBelgeTuru ||
@@ -551,18 +551,15 @@ export function resolveDocumentPayload(
       currentDosyaEvrakSayisi: (dosya as any)?.evrak_sayisi,
     });
 
+    // READ-PATH SÖZLEŞMESİ: Bu fonksiyon salt-okunur bir çözümleyicidir; veritabanına
+    // UPDATE/INSERT/DELETE yapmaz. Mevcut resmi evrak sayısı (A formatı, B formatı veya
+    // kullanıcı girişi) esastır ve korunur. Sayı yalnızca boşsa veya eski otomatik
+    // "yyyy/n" kopyasıysa üretilir. Kalıcı yazma write-path'lerde yapılır
+    // (workspaceStore dosya aktivasyonu, saveDocumentToDb → db:transaction).
     const existingEvrak = String((dosya as any)?.evrak_sayisi || "").trim();
-    const isLegacyAutoEvrak =
-      !existingEvrak ||
-      /^(?:[EZ]-)?\d+-\d+\.\d+-\d+$/i.test(existingEvrak) ||
-      /^\d{4}\/\d+$/.test(existingEvrak);
-    if (isLegacyAutoEvrak && resolvedEvrakSayisi && existingEvrak !== resolvedEvrakSayisi && dosyaId) {
-      try {
-        db.prepare(
-          "UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ?",
-        ).run(resolvedEvrakSayisi, dosyaId);
-      } catch {}
-    }
+    const isLegacyTeminCopy = /^\d{4}\/\d+$/.test(existingEvrak);
+    const resolvedEvrakSayisi =
+      !existingEvrak || isLegacyTeminCopy ? generatedEvrakSayisi : existingEvrak;
 
     // Kurum Varsayılan Harcama Yetkilisi
     const kurumHarcamaRaw = (

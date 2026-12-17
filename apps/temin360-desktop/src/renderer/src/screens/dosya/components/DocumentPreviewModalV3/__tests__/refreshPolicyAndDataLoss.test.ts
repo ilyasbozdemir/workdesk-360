@@ -651,4 +651,64 @@ describe('TEMİN 360 — Belge Veri Kaybı Düzeltme ve Regresyon Testleri', () 
     // Kullanıcının manuel metin notu ise korunmalı:
     expect(merged.kullaniciNotu).toBe('Kullanıcının yazdığı manuel not korunmalı')
   })
+
+  it('Senaryo (clearedFields): Kullanıcının bilerek temizlediği metin, unvan, tutar ve liste alanları Yenile sırasında taze kaynaktan geri doldurulmaz', () => {
+    const sourceData = {
+      konu: 'Kaynak konusu',
+      harcamaYetkilisiUnvan: 'DB Müdür',
+      harcamaYetkilisiAdi: 'Ahmet ARI',
+      yaklasikMaliyet: 75000,
+      ihtiyacKalemleri: [{ siraNo: 1, malzemeAdi: 'Kaynak Kalem', miktar: 2 }],
+      gerekce: 'Kaynak gerekçesi'
+    }
+
+    const snapshot = {
+      _clearedFields: [
+        'konu',
+        'harcamaYetkilisiUnvan',
+        'yaklasikMaliyet',
+        'ihtiyacKalemleri'
+      ],
+      konu: '',
+      harcamaYetkilisiUnvan: '',
+      harcamaYetkilisiAdi: 'Ahmet ARI',
+      yaklasikMaliyet: undefined,
+      ihtiyacKalemleri: []
+    }
+
+    const merged = applyRefreshPolicy(sourceData, snapshot)
+
+    // Bilinçli temizlenen alanlar kaynaktan doldurulmaz:
+    expect(merged.konu).toBe('')
+    expect(merged.harcamaYetkilisiUnvan).toBe('')
+    expect(merged.yaklasikMaliyet).toBe('')
+    expect(merged.ihtiyacKalemleri).toEqual([])
+    // Temizlenmeyen alanlar kaynaktan gelmeye devam eder:
+    expect(merged.gerekce).toBe('Kaynak gerekçesi')
+    expect(merged.harcamaYetkilisiAdi).toBe('Ahmet ARI')
+    // Depolama metası korunur:
+    expect(merged._clearedFields).toEqual([
+      'konu',
+      'harcamaYetkilisiUnvan',
+      'yaklasikMaliyet',
+      'ihtiyacKalemleri'
+    ])
+  })
+
+  it('Senaryo (clearedFields): snapshot _clearedFields dizisini korur ve kilitli snapshot değişikliği engeller', () => {
+    const sourceData = { konu: 'Kaynak', gerekce: 'Kaynak gerekçe' }
+    const snapshot = { _clearedFields: ['konu'], konu: '' }
+
+    const merged = applyRefreshPolicy(sourceData, snapshot)
+    expect(merged._clearedFields).toEqual(['konu'])
+    expect(merged.konu).toBe('')
+    expect(merged.gerekce).toBe('Kaynak gerekçe')
+
+    const locked = applyRefreshPolicy(
+      { konu: 'Kaynak', gerekce: 'Kaynak gerekçe' },
+      { snapshot: { locked: true }, konu: '', gerekce: 'Kilitli gerekçe', _clearedFields: ['konu'] }
+    )
+    expect(locked.konu).toBe('')
+    expect(locked.gerekce).toBe('Kilitli gerekçe')
+  })
 })

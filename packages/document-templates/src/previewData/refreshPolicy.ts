@@ -151,9 +151,34 @@ export function applyRefreshPolicy(
   }
 
   const shouldOverwritePersonnel = options?.overwritePersonnel === true
+  // Kullanıcının bilerek temizlediği alanlar taze kaynaktan geri doldurulmaz.
+  const clearedFields = new Set<string>(
+    Array.isArray(savedSnapshot._clearedFields)
+      ? savedSnapshot._clearedFields.filter((k: unknown): k is string => typeof k === 'string')
+      : []
+  )
+
+  // Snapshot'ta tamamen silinmiş (undefined/null) temizlenmiş alanlar da kaynaktan doldurulmaz.
+  for (const clearedKey of clearedFields) {
+    const savedVal = savedSnapshot[clearedKey]
+    if (savedVal === undefined || savedVal === null) {
+      merged[clearedKey] = ''
+    }
+  }
 
   for (const [key, val] of Object.entries(savedSnapshot)) {
     if (val === undefined || val === null) continue
+
+    if (key === '_clearedFields') {
+      merged[key] = val
+      continue
+    }
+
+    if (clearedFields.has(key)) {
+      // Snapshot'taki bilinçli boş değeri koru (kaynakta değer olsa bile doldurma).
+      merged[key] = val
+      continue
+    }
 
     if (shouldOverwritePersonnel && COMMISSION_DOT_OVERRIDE_REGEX.test(key)) {
       continue

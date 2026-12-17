@@ -4,9 +4,29 @@ import { toLocativeSuffix, toPossessiveSuffix } from "../../utils/textHelpers";
 export interface PrefetchedTableContext {
   dosyaRow: Record<string, any> | null;
   kurumRow: Record<string, any> | null;
+  /**
+   * Prefetch veya ilk filtresiz fallback sorgusu TANIM_Kurum için kesin sonuç
+   * verdiğinde true olur (`kurumRow` dolu ya da tabloda satır yok). Prefetch
+   * hata verdiyse false kalır ve eski tekil kolon fallback yolu korunur.
+   */
+  kurumRowLoaded?: boolean;
+  /**
+   * TANIM_Kurum prefetch sorgusu (aktif veya hata sonrası filtresiz fallback)
+   * hata vermeden tamamlandıysa true olur. Yalnızca başarılı prefetch sonrası
+   * boş fallback sonucu "tablo boş" olarak kabul edilir.
+   */
+  kurumPrefetchCompleted?: boolean;
   personelById: Map<number, Record<string, any>>;
   firmaById: Map<number, Record<string, any>>;
   birimById: Map<number, Record<string, any>>;
+  /**
+   * Filtresiz `SELECT <kolon> FROM TANIM_Personel LIMIT 1` sorgularını tek
+   * sorguya indirmek için kullanılan ilk personel satırı. `null` ise sorgu
+   * başarıyla çalışmış ancak tablo boştur; alan hiç yoksa eski sorgu yolu
+   * korunur.
+   */
+  personelFirstRow?: Record<string, any> | null;
+  personelFirstRowLoaded?: boolean;
 }
 
 export async function resolveSingleColumn(
@@ -164,13 +184,40 @@ export async function resolveSingleColumn(
         resolvedFromPrefetch = true;
       } else if (
         !effectiveRule.iliskiliTablo &&
-        effectiveRule.tablo === "TANIM_Kurum" &&
-        prefetched.kurumRow &&
-        Object.prototype.hasOwnProperty.call(prefetched.kurumRow, sutunKey)
+        effectiveRule.tablo === "TANIM_Kurum"
       ) {
-        rawValue = prefetched.kurumRow[sutunKey];
-        resolvedFromPrefetch = true;
+        if (
+          prefetched.kurumRow &&
+          Object.prototype.hasOwnProperty.call(prefetched.kurumRow, sutunKey)
+        ) {
+          rawValue = prefetched.kurumRow[sutunKey];
+          resolvedFromPrefetch = true;
+        } else if (
+          prefetched.kurumRowLoaded &&
+          prefetched.kurumPrefetchCompleted &&
+          !prefetched.kurumRow
+        ) {
+          // Prefetch başarılı ancak aktif kurum kaydı yok; tekil SELECT atma.
+          rawValue = undefined;
+          resolvedFromPrefetch = true;
+        }
       }
+    }
+
+    // Filtresiz TANIM_Personel kolonları (örn. Son Alım Fiyat Cetveli) aynı ilk
+    // satırı okur. Toplu prefetch varsa kolon başına ayrı LIMIT 1 sorgusu atılmaz.
+    if (
+      !resolvedFromPrefetch &&
+      prefetched?.personelFirstRowLoaded &&
+      effectiveRule.tablo === "TANIM_Personel" &&
+      !effectiveRule.iliskiliTablo &&
+      !effectiveRule.iliskili_id &&
+      sutunKey &&
+      (!prefetched.personelFirstRow ||
+        Object.prototype.hasOwnProperty.call(prefetched.personelFirstRow, sutunKey))
+    ) {
+      rawValue = prefetched.personelFirstRow?.[sutunKey];
+      resolvedFromPrefetch = true;
     }
 
     if (!resolvedFromPrefetch) {
@@ -206,6 +253,20 @@ export async function resolveSingleColumn(
       }
 
       const res = await queryExecutor(query, params);
+      if (
+        effectiveRule.tablo === "TANIM_Kurum" &&
+        !effectiveRule.iliskiliTablo &&
+        prefetched &&
+        prefetched.kurumPrefetchCompleted &&
+        !prefetched.kurumRow &&
+        Array.isArray(res) &&
+        res.length === 0
+      ) {
+        // İlk filtresiz fallback sorgusu da boş döndüyse tabloda çözümlenecek
+        // kurum satırı yoktur; sonraki alanlar için aynı sorguları tekrarlama.
+        prefetched.kurumRow = null;
+        prefetched.kurumRowLoaded = true;
+      }
       const firstRow = res?.[0];
       rawValue = firstRow?.res_val !== undefined
         ? firstRow.res_val
@@ -220,13 +281,20 @@ export async function resolveSingleColumn(
     if (sablonDegiskeni === "sunulacakMakamAdi") {
       try {
         let kurumRow: any = prefetched?.kurumRow || null;
-        if (!kurumRow) {
+        if (!kurumRow && !prefetched?.kurumRowLoaded) {
           const kRes = await queryExecutor(
             "SELECT kurum_adi, ust_kurum_adi, makam_adi, sunulacak_makam_secimi, sunulacak_kurum_adi, makam_adi_custom FROM TANIM_Kurum LIMIT 1",
             [],
           );
           if (kRes?.[0]) {
             kurumRow = kRes[0];
+          } else if (
+            prefetched &&
+            prefetched.kurumPrefetchCompleted &&
+            Array.isArray(kRes)
+          ) {
+            prefetched.kurumRow = null;
+            prefetched.kurumRowLoaded = true;
           }
         }
 
@@ -372,12 +440,21 @@ export async function resolveSingleColumn(
 
         if (!foundIhtiyacYeri) {
           let kRow: any = prefetched?.kurumRow || null;
-          if (!kRow) {
+          if (!kRow && !prefetched?.kurumRowLoaded) {
             const kRes = await queryExecutor(
               "SELECT alt_kurum_bizim, alt_kurum_bulunma, alt_kurum_tipi, kurum_tipi, kurum_adi FROM TANIM_Kurum LIMIT 1",
               [],
             );
             kRow = kRes?.[0] || null;
+            if (
+              !kRow &&
+              prefetched &&
+              prefetched.kurumPrefetchCompleted &&
+              Array.isArray(kRes)
+            ) {
+              prefetched.kurumRow = null;
+              prefetched.kurumRowLoaded = true;
+            }
           }
           if (kRow) {
             if (
