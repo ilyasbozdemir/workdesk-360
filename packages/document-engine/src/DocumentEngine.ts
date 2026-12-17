@@ -438,16 +438,33 @@ export class DocumentEngine {
           }
         }
 
+        const pickNonEmptyMasterList = <M>(ctxList: unknown, freshList: unknown): M[] => {
+          if (Array.isArray(ctxList) && ctxList.length > 0) return ctxList as M[];
+          if (Array.isArray(freshList) && freshList.length > 0) return freshList as M[];
+          return [];
+        };
+
         const masterBundle = {
-          personelListesi: (context?.personelListesi ??
-            resolvedMasterData?.personelListesi ??
-            []) as Array<{ id: number; ad_soyad?: string; adSoyad?: string; unvan?: string; unvani?: string }>,
-          birimListesi: (context?.birimListesi ??
-            resolvedMasterData?.birimListesi ??
-            []) as Array<{ id: number; ad?: string; birim_adi?: string; makam_adi?: string }>,
-          firmaListesi: (context?.firmaListesi ??
-            resolvedMasterData?.firmaListesi ??
-            []) as Array<{ id: number; unvan?: string; firma_adi?: string; vergi_no?: string; adres?: string }>,
+          personelListesi: pickNonEmptyMasterList<{
+            id: number;
+            ad_soyad?: string;
+            adSoyad?: string;
+            unvan?: string;
+            unvani?: string;
+          }>(context?.personelListesi, resolvedMasterData?.personelListesi),
+          birimListesi: pickNonEmptyMasterList<{
+            id: number;
+            ad?: string;
+            birim_adi?: string;
+            makam_adi?: string;
+          }>(context?.birimListesi, resolvedMasterData?.birimListesi),
+          firmaListesi: pickNonEmptyMasterList<{
+            id: number;
+            unvan?: string;
+            firma_adi?: string;
+            vergi_no?: string;
+            adres?: string;
+          }>(context?.firmaListesi, resolvedMasterData?.firmaListesi),
         };
 
         const hydratedData = resolveDocument(

@@ -15,9 +15,10 @@ import { KomisyonGorevlendirmeOnayi } from "./templates/komisyon-gorevlendirme-o
 import { KomisyonGorevlendirmeOnayiEki } from "./templates/komisyon-gorevlendirme-onayi-eki";
 import { PiyasaFiyatArastirmaGorevlendirmesi } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi";
 import { SonAlimFiyatCetveli } from "./templates/son-alim-fiyat-cetveli";
-import { FiyatArastirmaMektubu } from "./templates/fiyat-arastirma-mektubu";
-import { BirimFiyatTeklifMektubu } from "./templates/birim-fiyat-teklif-mektubu";
-import { ArastirmaMektubu } from "./templates/arastirma-mektubu";
+import { FiyatArastirmaMektubu, fiyatArastirmaMektubuRoute } from "./templates/fiyat-arastirma-mektubu";
+import { BirimFiyatTeklifMektubu, birimFiyatTeklifCetveliRoute } from "./templates/birim-fiyat-teklif-mektubu";
+import { BirimFiyatCetveli, birimFiyatCetveliRoute } from "./templates/birim-fiyat-teklif-cetveli";
+import { ArastirmaMektubu, arastirmaMektubuRoute } from "./templates/arastirma-mektubu";
 import { YaklasikMaliyetCetveli } from "./templates/yaklasik-maliyet-cetveli";
 import { PiyasaFiyatArastirmaTutanagi } from "./templates/piyasa-fiyat-arastirma-tutanagi";
 import { KabulEdilenTeklif } from "./templates/kabul-edilen-teklif";
@@ -59,6 +60,7 @@ import { dataMapping as piyasaFiyatArastirmaGorevlendirmesiMapping } from "./tem
 import { dataMapping as sonAlimFiyatCetveliMapping } from "./templates/son-alim-fiyat-cetveli/data.mapping";
 import { dataMapping as fiyatArastirmaMektubuMapping } from "./templates/fiyat-arastirma-mektubu/data.mapping";
 import { dataMapping as birimFiyatTeklifMektubuMapping } from "./templates/birim-fiyat-teklif-mektubu/data.mapping";
+import { dataMapping as birimFiyatCetveliMapping } from "./templates/birim-fiyat-teklif-cetveli/data.mapping";
 import { dataMapping as arastirmaMektubuMapping } from "./templates/arastirma-mektubu/data.mapping";
 import { dataMapping as yaklasikMaliyetCetveliMapping } from "./templates/yaklasik-maliyet-cetveli/data.mapping";
 import { dataMapping as piyasaFiyatArastirmaTutanagiMapping } from "./templates/piyasa-fiyat-arastirma-tutanagi/data.mapping";
@@ -433,9 +435,12 @@ export const templateRegistry = {
     workflowProfile: "dis_yazi",
     dataMapping: fiyatArastirmaMektubuMapping,
     mapping: fiyatArastirmaMektubuMapping,
+    routeDefinition: fiyatArastirmaMektubuRoute,
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
+      supportsCommission: true,
+      supportedCommissionTypes: ["piyasa_fiyat", "yaklasik_maliyet"],
       supportsFirmaListesi: true,
       supportsLogos: true,
     },
@@ -445,17 +450,18 @@ export const templateRegistry = {
   birim_fiyat_teklif_mektubu: {
     id: "birim-fiyat-teklif-mektubu",
     name: "BirimFiyatTeklifMektubu",
-    title: "Birim Fiyat Teklif Cetveli",
+    title: "Birim Fiyat Teklif Mektubu",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
-      "Firmaların birim fiyatlarını doldurarak imzaladığı teklif cetveli",
+      "Firmaların teklif sahibi bilgileri, yasal beyanlar ve birim fiyatlarını doldurduğu teklif mektubu",
     component: BirimFiyatTeklifMektubu,
     orientation: "portrait",
     group: "piyasa_arastirma",
     workflowProfile: "firma_belgesi",
     dataMapping: birimFiyatTeklifMektubuMapping,
     mapping: birimFiyatTeklifMektubuMapping,
+    routeDefinition: birimFiyatTeklifCetveliRoute,
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
@@ -469,25 +475,58 @@ export const templateRegistry = {
       },
     },
     kikKodu: "KİK015.1/M",
+    kikAdi: "Birim Fiyat Teklif Mektubu",
+  },
+  birim_fiyat_teklif_cetveli: {
+    id: "birim-fiyat-teklif-cetveli",
+    name: "BirimFiyatCetveli",
+    title: "Birim Fiyat Teklif Cetveli",
+    category: "2-piyasa-fiyat-arastirmasi",
+    categoryLabel: "Teklifler & Piyasa",
+    description:
+      "Doğrudan temin numarası, son teklif verme tarih/saati, kalem listesi ve taahhüt imzası içeren standart birim fiyat teklif cetveli",
+    component: BirimFiyatCetveli,
+    orientation: "portrait",
+    group: "piyasa_arastirma",
+    workflowProfile: "firma_belgesi",
+    dataMapping: birimFiyatCetveliMapping,
+    mapping: birimFiyatCetveliMapping,
+    routeDefinition: birimFiyatCetveliRoute,
+    version: 1,
+    capabilities: {
+      ...DEFAULT_CAPS,
+      supportsPersonnelList: false,
+      supportsFirmaListesi: true,
+      supportsLogos: true,
+      roleVisibility: {
+        harcama_yetkilisi: "hide",
+        onaylayan: "hide",
+        hazirlayan: "hide",
+      },
+    },
+    kikKodu: "KİK015.2/M",
     kikAdi: "Birim Fiyat Teklif Cetveli",
   },
   arastirma_mektubu: {
     id: "arastirma-mektubu",
     name: "ArastirmaMektubu",
-    title: "Piyasa Fiyat Araştırma ve Teklif İsteme Mektubu",
+    title: "Yaklaşık Maliyet Araştırma Mektubu",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
-      "Piyasa araştırması kapsamında gönderilen bilgi ve teklif toplama yazısı",
+      "Yaklaşık maliyet tespiti ve piyasa araştırması kapsamında gönderilen araştırma ve teklif toplama yazısı",
     component: ArastirmaMektubu,
     orientation: "portrait",
     group: "piyasa_arastirma",
     workflowProfile: "dis_yazi",
     dataMapping: arastirmaMektubuMapping,
     mapping: arastirmaMektubuMapping,
+    routeDefinition: arastirmaMektubuRoute,
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
+      supportsCommission: true,
+      supportedCommissionTypes: ["piyasa_fiyat", "yaklasik_maliyet"],
       supportsFirmaListesi: true,
       supportsLogos: true,
     },
@@ -932,6 +971,7 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   son_alim_fiyat_cetveli: "son_alim_fiyat_cetveli",
   fiyat_arastirma_mektubu: "fiyat_arastirma_mektubu",
   birim_fiyat_teklif_mektubu: "birim_fiyat_teklif_mektubu",
+  birim_fiyat_teklif_cetveli: "birim_fiyat_teklif_cetveli",
   arastirma_mektubu: "arastirma_mektubu",
   yaklasik_maliyet_cetveli: "yaklasik_maliyet_cetveli",
   piyasa_fiyat_arastirma_tutanagi: "piyasa_fiyat_arastirma_tutanagi",
@@ -973,7 +1013,7 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   "son-alim-fiyat-cetveli": "son_alim_fiyat_cetveli",
   "fiyat-arastirma-mektubu": "fiyat_arastirma_mektubu",
   "birim-fiyat-teklif-mektubu": "birim_fiyat_teklif_mektubu",
-  "birim-fiyat-teklif-cetveli": "birim_fiyat_teklif_mektubu",
+  "birim-fiyat-teklif-cetveli": "birim_fiyat_teklif_cetveli",
   "arastirma-mektubu": "arastirma_mektubu",
   "yaklasik-maliyet-cetveli": "yaklasik_maliyet_cetveli",
   "piyasa-fiyat-arastirma-tutanagi": "piyasa_fiyat_arastirma_tutanagi",

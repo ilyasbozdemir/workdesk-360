@@ -138,7 +138,7 @@ export function PiyasaWorkArea({
       iconTone: 'text-sky-600 dark:text-sky-400'
     },
     {
-      key: 'birim-fiyat-teklif-mektubu',
+      key: 'birim-fiyat-teklif-cetveli',
       title: '6. Birim Fiyat Teklif Cetveli',
       subtitle: 'Birim fiyat teklif cetveli çıktısı',
       icon: FileText,
@@ -515,7 +515,7 @@ export function PiyasaWorkArea({
             handleOpenSablonByDosyaAdi?.('birim-fiyat-teklif-mektubu', f)
           }}
           onBosTeklifCetveli={(f): void => {
-            handleOpenSablonByDosyaAdi?.('birim-fiyat-teklif-mektubu', f)
+            handleOpenSablonByDosyaAdi?.('birim-fiyat-teklif-cetveli', f)
           }}
           onFiyatGir={(): void => {
             handleProtectedAction(() => {

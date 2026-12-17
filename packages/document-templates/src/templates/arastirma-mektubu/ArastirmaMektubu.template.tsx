@@ -7,6 +7,7 @@ import {
 } from "../../document/ApprovalSignature";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
 import { ArastirmaMektubuType } from "./ArastirmaMektubu.schema";
+import { useArastirmaMektubu } from "./ArastirmaMektubu.hook";
 
 interface ArastirmaMektubuProps {
   data?: Partial<ArastirmaMektubuType> & Record<string, any>;
@@ -19,32 +20,20 @@ export function ArastirmaMektubu({
   pageSize = "A4",
   orientation = "portrait",
 }: ArastirmaMektubuProps) {
-  const items = data.ihtiyacKalemleri || [];
-
-  const komisyonRaw = data.fiyatKomisyonu ||
-    data.gorevlendirilenler ||
-    data.komisyon ||
-    data.gorevliler ||
-    [];
-
-  const seenNames = new Set<string>();
-  const komisyon = (Array.isArray(komisyonRaw) ? komisyonRaw : []).filter(
-    (uye: any) => {
-      const nameKey = (uye.adSoyad || uye.ad_soyad || "").trim().toLowerCase();
-      if (!nameKey) return true;
-      if (seenNames.has(nameKey)) return false;
-      seenNames.add(nameKey);
-      return true;
-    },
-  );
-
-  const firstPageLimit = data.firstPageLimit
-    ? Number(data.firstPageLimit)
-    : null;
-
-  const isMultiPage = firstPageLimit !== null && items.length > firstPageLimit;
-  const page1Items = isMultiPage ? items.slice(0, firstPageLimit) : items;
-  const page2Items = isMultiPage ? items.slice(firstPageLimit) : [];
+  const {
+    items,
+    komisyon,
+    explicitFirmaUnvani,
+    explicitSayin,
+    isGenericSayin,
+    explicitAdres,
+    explicitSehir,
+    hasFirmTarget,
+    firstPageLimit,
+    isMultiPage,
+    page1Items,
+    page2Items,
+  } = useArastirmaMektubu(data);
 
   const renderTableHead = () => (
     <thead>
@@ -244,51 +233,74 @@ export function ArastirmaMektubu({
           showBorder={false}
         />
 
-        <div
-          style={{
-            marginTop: "18px",
-            marginBottom: "14px",
-            textAlign: "center",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            lineHeight: 1.4,
-          }}
-        >
-          <div style={{ fontWeight: "bold", fontSize: "12pt" }}>
-            <EditableField
-              name="sayinIlgili"
-              value={data.sayinIlgili || (data.firmaUnvani
-                ? `Sayın ${data.firmaUnvani}`
-                : "Sayın İlgili,")}
-              placeholder="Sayın [Firma Unvanı] / Sayın İlgili,"
-            />
-          </div>
-          <div
-            style={{
-              fontSize: "10.5pt",
-              color: "#222",
-              marginTop: "2px",
-              textAlign: "center",
-            }}
-          >
-            <div>
+        {hasFirmTarget
+          ? (
+            <div
+              style={{
+                marginTop: "18px",
+                marginBottom: "14px",
+                textAlign: "center",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                lineHeight: 1.4,
+              }}
+            >
+              <div style={{ fontWeight: "bold", fontSize: "12pt" }}>
+                <EditableField
+                  name="sayinIlgili"
+                  value={!isGenericSayin
+                    ? explicitSayin
+                    : explicitFirmaUnvani
+                    ? `Sayın ${explicitFirmaUnvani}`
+                    : "Sayın İlgili;"}
+                  placeholder="Sayın [Firma Unvanı]"
+                />
+              </div>
+              <div
+                style={{
+                  fontSize: "10.5pt",
+                  color: "#222",
+                  marginTop: "2px",
+                  textAlign: "center",
+                }}
+              >
+                <div>
+                  <EditableField
+                    name="firmaAdresi"
+                    value={explicitAdres}
+                    placeholder="Firma Adresi"
+                  />
+                </div>
+                <div style={{ fontWeight: "bold" }}>
+                  <EditableField
+                    name="firmaSehir"
+                    value={explicitSehir}
+                    placeholder="İlçe / İL"
+                  />
+                </div>
+              </div>
+            </div>
+          )
+          : (
+            <div
+              style={{
+                marginTop: "18px",
+                marginBottom: "10px",
+                textAlign: "left",
+                fontWeight: "bold",
+                fontSize: "12pt",
+                lineHeight: 1.5,
+              }}
+            >
               <EditableField
-                name="firmaAdresi"
-                value={data.firmaAdresi || data.adres || ""}
-                placeholder="Firma Adresi"
+                name="sayinIlgili"
+                value={isGenericSayin ? "Sayın İlgili;" : explicitSayin}
+                placeholder="Sayın İlgili;"
               />
             </div>
-            <div style={{ fontWeight: "bold" }}>
-              <EditableField
-                name="firmaSehir"
-                value={data.firmaSehir || data.sehir || ""}
-                placeholder="İlçe / İL"
-              />
-            </div>
-          </div>
-        </div>
+          )}
 
         <div
           style={{
@@ -352,9 +364,9 @@ export function ArastirmaMektubu({
                           >
                             {gorevBaslik && <strong>{gorevBaslik}</strong>}
                             {gorevBaslik && <br />}
-                            {uye.adSoyad || uye.ad_soyad || ""}
+                            {uye.adSoyad || uye.ad_soyad || uye.name || ""}
                             <br />
-                            {uye.unvan || ""}
+                            {uye.unvan || uye.title || ""}
                             {/* Dikey imza alanı boşluğu */}
                             <div style={{ height: "28px" }} />
                           </td>

@@ -5,6 +5,9 @@ import {
   InMemoryTemplateStorage,
   TemplatePlatformRenderer,
   loadIhtiyacListesiPackage,
+  renderArastirmaMektubuHbs,
+  renderBirimFiyatTeklifCetveliHbs,
+  renderFiyatArastirmaMektubuHbs,
   renderIhtiyacListesiHbs,
   validateIhtiyacListesiData,
 } from "../index.js";
@@ -161,4 +164,73 @@ test("ihtiyac-oluru şablonu layout blok helper ile tam HTML gövdesini render e
   assert.ok(html.includes("Birim fotokopi kağıdı ihtiyacı."));
   assert.ok(html.includes("A4 Kağıt"));
   assert.ok(html.includes("Veli Demir"));
+});
+
+test("arastirma-mektubu firmalı ve firmasız hitap ile komisyon üyelerini render eder", () => {
+  const genericHtml = renderArastirmaMektubuHbs({
+    antetSatirlari: ["T.C.", "ÖRNEK İDARE"],
+    fiyatKomisyonu: [
+      { komisyonGorevi: "Başkan", adSoyad: "Ayşe Yılmaz", unvan: "Mühendis" },
+    ],
+    ihtiyacKalemleri: [{ malzemeAdi: "Yazıcı Toneri", birimi: "Adet", miktar: 5 }],
+  });
+
+  assert.ok(genericHtml.includes('class="hitap-left"'));
+  assert.ok(genericHtml.includes("Sayın İlgili;"));
+  assert.ok(genericHtml.includes("Ayşe Yılmaz"));
+  assert.ok(genericHtml.includes("Yazıcı Toneri"));
+
+  const firmHtml = renderArastirmaMektubuHbs({
+    selectedFirma: {
+      unvan: "XYZ Teknoloji Ltd. Şti.",
+      adres: "İnönü Cad. No:5",
+      ilce: "Konak",
+      il: "İzmir",
+    },
+    ihtiyacKalemleri: [{ malzemeAdi: "Yazıcı Toneri", birimi: "Adet", miktar: 5 }],
+  });
+
+  assert.ok(firmHtml.includes('class="hitap-centered"'));
+  assert.ok(firmHtml.includes("Sayın XYZ Teknoloji Ltd. Şti."));
+  assert.ok(firmHtml.includes("İnönü Cad. No:5"));
+  assert.ok(firmHtml.includes("Konak / İzmir"));
+});
+
+test("birim-fiyat-teklif-cetveli ve fiyat-arastirma-mektubu katalogdan indirilip render edilir", async () => {
+  const cetvelHtml = renderBirimFiyatTeklifCetveliHbs({
+    isinAdi: "Lisans Sözleşmesi",
+    idareAdi: "Örnek Belediye Başkanlığı",
+    dogrudanTeminNo: "1",
+    sonTeklifVermeTarihi: "22/10/2025",
+    sonTeklifVermeSaati: "14:00",
+    selectedFirma: { unvan: "Beta Ticaret", vergi_no: "1234567890" },
+    aciklama: "KDV hariç tekliftir.",
+    ihtiyacKalemleri: [{ malzemeAdi: "Yazılım Lisansı", birimi: "Adet", miktar: 1 }],
+    toplamTutar: "1.200,00",
+  });
+  assert.ok(cetvelHtml.includes("BİRİM FİYAT TEKLİF CETVELİ"));
+  assert.ok(cetvelHtml.includes("Lisans Sözleşmesi"));
+  assert.ok(cetvelHtml.includes("14:00"));
+  assert.ok(cetvelHtml.includes("Beta Ticaret"));
+  assert.ok(cetvelHtml.includes("1.200,00"));
+  assert.ok(cetvelHtml.includes("Firma veya Kişinin"));
+
+  const fiyatHtml = renderFiyatArastirmaMektubuHbs({
+    isinAdi: "Bakım Hizmeti",
+    gunSayisi: "5",
+    gunSayisiYazi: "beş",
+    komisyonUyeleri: [{ gorev: "Üye", adSoyad: "Caner Ak", unvan: "Memur" }],
+    ihtiyacKalemleri: [{ hizmetAdi: "Klima Bakımı", birimi: "Adet", miktar: 4 }],
+  });
+  assert.ok(fiyatHtml.includes("FİYAT ARAŞTIRMA MEKTUBU"));
+  assert.ok(fiyatHtml.includes("Caner Ak"));
+  assert.ok(fiyatHtml.includes("Klima Bakımı"));
+
+  const catalog = new BuiltInTemplateCatalog();
+  const list = await catalog.listAvailable();
+  const ids = list.map((x) => x.id);
+  assert.ok(ids.includes("ihtiyac-listesi"));
+  assert.ok(ids.includes("arastirma-mektubu"));
+  assert.ok(ids.includes("birim-fiyat-teklif-cetveli"));
+  assert.ok(ids.includes("fiyat-arastirma-mektubu"));
 });

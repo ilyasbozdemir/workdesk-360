@@ -167,4 +167,24 @@ describe('Document Normalizer & Master Data Separation (#108)', () => {
     expect(cleaned.kurumUst).toEqual([])
     expect(cleaned.konu).toBe('Yazılım ve Bulut Hizmeti Alımı')
   })
+
+  it('resolveDocument komisyon üyelerinde komisyonGorevi/gorevi ve isim-unvan hidrasyonunu korur', () => {
+    const doc = {
+      schemaVersion: 2 as const,
+      fiyatKomisyonu: [
+        { personelId: 10, rol: 'Üye', asil: true, imzaTuru: 'İmza', aktifKatilim: true },
+        { personelId: 0, rol: 'Başkan', adSoyad: 'Serbest Başkan', unvan: 'Şef', asil: true, imzaTuru: 'İmza', aktifKatilim: true }
+      ]
+    }
+    const resolved = resolveDocument(doc, {
+      personelListesi: [{ id: 10, ad_soyad: 'Fatma Yılmaz', unvan: 'Mali Hizmetler Uzmanı' }]
+    })
+    const list = resolved.fiyatArastirmaGorevlileri as Array<Record<string, any>>
+    expect(list).toHaveLength(2)
+    expect(list[0].adSoyad).toBe('Fatma Yılmaz')
+    expect(list[0].unvan).toBe('Mali Hizmetler Uzmanı')
+    expect(list[0].komisyonGorevi).toBe('Üye')
+    expect(list[1].adSoyad).toBe('Serbest Başkan')
+    expect(list[1].komisyonGorevi).toBe('Başkan')
+  })
 })

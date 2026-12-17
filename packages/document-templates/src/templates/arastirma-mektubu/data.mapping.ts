@@ -80,8 +80,11 @@ export const dataMapping: ProcessMapping = {
   firmaSehir: { aciklama: 'Şablon alanı (firmaSehir)' },
   firmaUnvani: { aciklama: 'Şablon alanı (firmaUnvani)' },
   gorevliler: { aciklama: 'Şablon alanı (gorevliler)' },
+  fiyatArastirmaGorevlileri: { aciklama: 'Piyasa Fiyat Araştırma Görevlileri' },
   komisyon: { aciklama: 'Şablon alanı (komisyon)' },
+  komisyonUyeleri: { aciklama: 'Komisyon Üyeleri' },
   sayinIlgili: { aciklama: 'Şablon alanı (sayinIlgili)' },
+  selectedFirma: { aciklama: 'Seçili firma bilgisi' },
   sehir: { aciklama: 'Şablon alanı (sehir)' },
 };
 

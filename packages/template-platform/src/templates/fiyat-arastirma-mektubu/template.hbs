@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Fiyat Araştırma Mektubu</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 10pt;
+      line-height: 1.4;
+      color: #000000;
+      background: #ffffff;
+    }
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 14mm;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+    }
+    .center-bold { text-align: center; font-weight: bold; text-transform: uppercase; }
+    .paragraph { text-indent: 30px; text-align: justify; margin: 10px 0 12px 0; }
+    .commission-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-around;
+      gap: 10px 14px;
+      margin: 12px 0 16px 0;
+      text-align: center;
+      font-size: 9.5pt;
+    }
+    .commission-member { min-width: 145px; flex: 1 1 22%; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9.2pt; }
+    th, td { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
+    th { background: #f2f2f2; font-weight: bold; text-align: center; }
+    .text-center { text-align: center; }
+    .text-left { text-align: left; }
+    .text-right { text-align: right; }
+    .sign-area { margin-top: auto; display: flex; justify-content: flex-end; padding-top: 18px; }
+    .sign-box { width: 220px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="a4-page" data-template-id="fiyat-arastirma-mektubu">
+    <div class="center-bold" style="font-size: 11.5pt; margin-bottom: 6px;">{{mainHeaderTitle}}</div>
+    <div class="center-bold" style="font-size: 11pt; margin: 6px 0;">FİYAT ARAŞTIRMA MEKTUBU</div>
+
+    <p class="paragraph">
+      {{idareHitapMetni}}, <strong>{{isinAdi}}</strong> için fiyat araştırması yapılmaktadır.
+      Birim fiyatlarını KDV hariç olarak {{gunSayisi}} ({{gunSayisiYazi}}) gün içinde bildirmenizi rica ederim.
+    </p>
+
+    {{#if (hasValue komisyon)}}
+    <div class="commission-grid">
+      {{#each komisyon}}
+        <div class="commission-member">
+          <div><strong>{{this.gorev}}</strong></div>
+          <div>{{this.adSoyad}}</div>
+          {{#if this.unvan}}<div>{{this.unvan}}</div>{{/if}}
+        </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    <table>
+      <tbody>
+        <tr>
+          <td colspan="2" class="center-bold" style="padding: 6px;">
+            FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" class="center-bold" style="padding: 5px;">{{idareAdi}}</td>
+        </tr>
+        <tr>
+          <td style="width: 45%; font-weight: bold;">Teklif Sahibinin Adı Soyadı / Ticaret Ünvanı</td>
+          <td style="width: 55%;">{{defaultVal teklifSahibi "........................................"}}</td>
+        </tr>
+        <tr>
+          <td style="font-weight: bold;">Açık Tebligat Adresi</td>
+          <td>{{defaultVal tebligatAdresi "........................................"}}</td>
+        </tr>
+        <tr>
+          <td style="font-weight: bold;">Vergi Dairesi ve Numarası</td>
+          <td>{{defaultVal vergiNo "........................................"}}</td>
+        </tr>
+        <tr>
+          <td style="font-weight: bold;">Telefon / Faks ve E-Posta</td>
+          <td>{{defaultVal telefonFaks "...................."}} {{#if eposta}}/ {{eposta}}{{/if}}</td>
+        </tr>
+        <tr>
+          <td style="font-weight: bold;">Teklif Geçerlilik Tarihi</td>
+          <td>{{defaultVal (formatDate teklifGecerlilikTarihi) "..../..../20.."}}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 6%;">Sıra</th>
+          <th style="width: 34%;" class="text-left">Malzeme / Hizmet Adı</th>
+          <th style="width: 22%;" class="text-left">Özelliği</th>
+          <th style="width: 10%;">Birimi</th>
+          <th style="width: 10%;">Miktarı</th>
+          <th style="width: 9%;">Birim Fiyat</th>
+          <th style="width: 9%;">Tutarı</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#if (hasValue items)}}
+          {{#each items}}
+          <tr>
+            <td class="text-center">{{this.siraNo}}</td>
+            <td class="text-left">{{this.ad}}</td>
+            <td class="text-left">{{this.ozellik}}</td>
+            <td class="text-center">{{this.birim}}</td>
+            <td class="text-right">{{formatNumber this.miktar}}</td>
+            <td class="text-right">{{this.birimFiyat}}</td>
+            <td class="text-right">{{this.tutar}}</td>
+          </tr>
+          {{/each}}
+        {{else}}
+          <tr>
+            <td colspan="7" class="text-center">Kalem bulunamadı</td>
+          </tr>
+        {{/if}}
+        <tr>
+          <td colspan="5" style="border: none;"></td>
+          <td class="text-center"><strong>Toplam</strong></td>
+          <td class="text-right"><strong>{{defaultVal teklifRakamla ""}}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p class="paragraph" style="font-size: 9.5pt;">
+      Yukarıda belirtilen alım işini KDV hariç toplam <strong>{{defaultVal teklifRakamla "...................."}}</strong> TL
+      {{#if teklifYaziyla}}({{teklifYaziyla}}){{/if}} bedel ile vermeyi kabul ve taahhüt ederim.
+    </p>
+
+    <div class="sign-area">
+      <div class="sign-box">
+        <div><strong>Tarih:</strong> ..../..../20..</div>
+        <div style="font-weight: bold; margin-top: 10px;">Firma Yetkilisi</div>
+        <div>Kaşe ve İmza</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

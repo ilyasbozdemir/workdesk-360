@@ -18,6 +18,10 @@ import { luzumMuzekkeresiTeslimTesellumRoute } from "./templates/luzum-muzekkere
 import { harcamaTalimatiRoute } from "./templates/harcama-talimati/route.definition";
 import { harcamaPusulasiRoute } from "./templates/harcama-pusulasi/route.definition";
 import { piyasaFiyatGorevlendirmeRoute } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/route.definition";
+import { arastirmaMektubuRoute } from "./templates/arastirma-mektubu/route.definition";
+import { fiyatArastirmaMektubuRoute } from "./templates/fiyat-arastirma-mektubu/route.definition";
+import { birimFiyatTeklifCetveliRoute } from "./templates/birim-fiyat-teklif-mektubu/route.definition";
+import { birimFiyatCetveliRoute } from "./templates/birim-fiyat-teklif-cetveli/route.definition";
 import { toCanonicalDocId } from "./constants/template-constants";
 import { resolveTemplateKey } from "./registry";
 
@@ -34,6 +38,10 @@ export {
   luzumMuzekkeresiRoute,
   luzumMuzekkeresiOnayEkiRoute,
   luzumMuzekkeresiTeslimTesellumRoute,
+  arastirmaMektubuRoute,
+  fiyatArastirmaMektubuRoute,
+  birimFiyatTeklifCetveliRoute,
+  birimFiyatCetveliRoute,
 };
 
 function normalizeRouteTemplateKey(templateId: string): string {
@@ -99,6 +107,14 @@ const BASE_ROUTE_DEFINITIONS: ReadonlyArray<TemplateRouteDefinition> = [
   piyasaFiyatRoute,
   { ...piyasaFiyatRoute, templateId: "piyasa-fiyat-arastirma" },
   { ...piyasaFiyatRoute, templateId: "teklif_cetveli" },
+  arastirmaMektubuRoute,
+  { ...arastirmaMektubuRoute, templateId: "arastirma_mektubu" },
+  fiyatArastirmaMektubuRoute,
+  { ...fiyatArastirmaMektubuRoute, templateId: "fiyat_arastirma_mektubu" },
+  birimFiyatTeklifCetveliRoute,
+  { ...birimFiyatTeklifCetveliRoute, templateId: "birim_fiyat_teklif_mektubu" },
+  birimFiyatCetveliRoute,
+  { ...birimFiyatCetveliRoute, templateId: "birim_fiyat_teklif_cetveli" },
   onayBelgesiRoute,
   { ...onayBelgesiRoute, templateId: "onay_belgesi" },
   harcamaTalimatiRoute,
@@ -125,10 +141,14 @@ const BASE_ROUTE_DEFINITIONS: ReadonlyArray<TemplateRouteDefinition> = [
 
 const registryMap = new Map<string, TemplateRouteDefinition>();
 
+// Önce doğrudan tanımlı templateId anahtarlarını kaydet ki alias çakışmaları kanonik kimliği ezmesin
 for (const def of BASE_ROUTE_DEFINITIONS) {
   if (!registryMap.has(def.templateId)) {
     registryMap.set(def.templateId, def);
   }
+}
+
+for (const def of BASE_ROUTE_DEFINITIONS) {
   const norm = normalizeRouteTemplateKey(def.templateId);
   if (norm && !registryMap.has(norm)) {
     registryMap.set(norm, def);

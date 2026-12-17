@@ -524,23 +524,38 @@ export function resolveDocument(
       const adSoyad =
         p?.ad_soyad ||
         p?.adSoyad ||
-        String(mAny.adSoyad ?? mAny.ad_soyad ?? "");
+        String(mAny.adSoyad ?? mAny.ad_soyad ?? mAny.name ?? "");
       const unvan =
         p?.unvan ||
         p?.unvani ||
-        String(mAny.unvan ?? mAny.unvani ?? "");
+        String(mAny.unvan ?? mAny.unvani ?? mAny.title ?? "");
+      const gorevi =
+        String(mAny.komisyonGorevi ?? mAny.gorevi ?? mAny.gorev ?? m.rol ?? "Üye").trim() ||
+        "Üye";
       return {
         ...m,
         adSoyad,
         ad_soyad: adSoyad,
         unvan,
-        gorevi: m.rol,
-        role: m.rol,
+        gorevi,
+        komisyonGorevi: gorevi,
+        role: gorevi,
       };
     });
 
-  const resolvedFiyatKomisyonu = Array.isArray(doc.fiyatKomisyonu) && doc.fiyatKomisyonu.length > 0
-    ? expandMembers(doc.fiyatKomisyonu)
+  const sourceFiyatList =
+    Array.isArray(doc.fiyatKomisyonu) && doc.fiyatKomisyonu.length > 0
+      ? doc.fiyatKomisyonu
+      : Array.isArray(doc.komisyonUyeleri) && doc.komisyonUyeleri.length > 0
+      ? doc.komisyonUyeleri
+      : Array.isArray(doc.komisyon) && doc.komisyon.length > 0
+      ? doc.komisyon
+      : Array.isArray(doc.gorevlendirilenler) && doc.gorevlendirilenler.length > 0
+      ? doc.gorevlendirilenler
+      : undefined;
+
+  const resolvedFiyatKomisyonu = sourceFiyatList
+    ? expandMembers(sourceFiyatList as NormalizedCommissionMember[])
     : doc.komisyonUyeleri;
 
   const resolvedMuayeneKomisyonu =

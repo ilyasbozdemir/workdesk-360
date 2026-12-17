@@ -22,6 +22,8 @@ export const V2_TEMPLATES_MAP: Record<string, TemplateComponentType> = {
     .FiyatArastirmaMektubu as TemplateComponentType,
   BirimFiyatTeklifMektubu: Templates
     .BirimFiyatTeklifMektubu as TemplateComponentType,
+  BirimFiyatCetveli: Templates
+    .BirimFiyatCetveli as TemplateComponentType,
   ArastirmaMektubu: Templates.ArastirmaMektubu as TemplateComponentType,
   PiyasaFiyatArastirmaTutanagi: Templates
     .PiyasaFiyatArastirmaTutanagi as TemplateComponentType,

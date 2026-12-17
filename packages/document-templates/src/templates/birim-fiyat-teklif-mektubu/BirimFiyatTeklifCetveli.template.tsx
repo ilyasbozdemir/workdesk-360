@@ -4,6 +4,7 @@ import { EditableField } from "../../document/EditableField";
 import { DateEditableField } from "../../document/ApprovalSignature";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
 import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifCetveli.schema";
+import { useBirimFiyatTeklifCetveli } from "./BirimFiyatTeklifCetveli.hook";
 
 interface BirimFiyatTeklifCetveliProps {
   data?: Partial<BirimFiyatTeklifMektubuType> & Record<string, any>;
@@ -16,30 +17,15 @@ export function BirimFiyatTeklifCetveli({
   pageSize = "A4",
   orientation = "portrait",
 }: BirimFiyatTeklifCetveliProps) {
-  const items = data.ihtiyacKalemleri || [];
-  const tableFontSize = data.tableFontSize || "9pt";
-
-  let displayTeklifGecerlilikTarihi = data.teklifGecerlilikTarihi ||
-    data.sonTeklifTarihi ||
-    data.son_teklif_verme_tarihi ||
-    data.teklifSonTarihi ||
-    data.bitisTarihi ||
-    data.sonTarih;
-
-  if (displayTeklifGecerlilikTarihi) {
-    const clean = String(displayTeklifGecerlilikTarihi).trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(clean)) {
-      const parts = clean.split(/[T ]/);
-      const dParts = parts[0].split("-");
-      const datePart = `${dParts[2]}.${dParts[1]}.${dParts[0]}`;
-      const timePart = parts[1] && parts[1] !== "00:00:00"
-        ? ` ${parts[1].substring(0, 5)}`
-        : "";
-      displayTeklifGecerlilikTarihi = `${datePart}${timePart}`;
-    }
-  } else {
-    displayTeklifGecerlilikTarihi = "……/……/20…";
-  }
+  const {
+    items,
+    tableFontSize,
+    displayTeklifGecerlilikTarihi,
+    firstPageLimit,
+    isMultiPage,
+    page1Items,
+    page2Items,
+  } = useBirimFiyatTeklifCetveli(data);
 
   const renderHeaderAndHitap = () => (
     <>
@@ -628,17 +614,6 @@ export function BirimFiyatTeklifCetveli({
       </tbody>
     </table>
   );
-
-  const firstPageLimit = data.firstPageLimit
-    ? Number(data.firstPageLimit)
-    : undefined;
-  const isMultiPage = Boolean(firstPageLimit && items.length > firstPageLimit);
-  const page1Items = isMultiPage && firstPageLimit
-    ? items.slice(0, firstPageLimit)
-    : items;
-  const page2Items = isMultiPage && firstPageLimit
-    ? items.slice(firstPageLimit)
-    : [];
 
   if (!isMultiPage) {
     return (

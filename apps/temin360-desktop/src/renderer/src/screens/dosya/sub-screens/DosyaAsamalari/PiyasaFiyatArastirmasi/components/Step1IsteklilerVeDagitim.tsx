@@ -68,7 +68,7 @@ export function Step1IsteklilerVeDagitim({
           handleOpenSablonByDosyaAdi('birim-fiyat-teklif-mektubu', firma)
         }}
         onBosTeklifCetveli={(firma) => {
-          handleOpenSablonByDosyaAdi('birim-fiyat-teklif-mektubu', firma)
+          handleOpenSablonByDosyaAdi('birim-fiyat-teklif-cetveli', firma)
         }}
         onEkapSorgula={(firma) => {
           handleOpenEkapSorgu(firma)

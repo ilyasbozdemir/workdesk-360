@@ -3,8 +3,8 @@ import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
 import { DateEditableField } from "../../document/ApprovalSignature";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
-import { numberToWords } from "../../document/sayiyiYaziyaCevir";
 import { FiyatArastirmaMektubuType } from "./FiyatArastirmaMektubu.schema";
+import { useFiyatArastirmaMektubu } from "./FiyatArastirmaMektubu.hook";
 
 interface FiyatArastirmaMektubuProps {
   data?: Partial<FiyatArastirmaMektubuType> & Record<string, any>;
@@ -17,114 +17,19 @@ export function FiyatArastirmaMektubu({
   pageSize = "A4",
   orientation = "portrait",
 }: FiyatArastirmaMektubuProps) {
-  const items = data.ihtiyacKalemleri || [];
-  const tableFontSize = data.tableFontSize || "9.5pt";
-
-  const komisyonRaw = (data.komisyonUyeleri && data.komisyonUyeleri.length > 0)
-    ? data.komisyonUyeleri
-    : (data.komisyon && data.komisyon.length > 0)
-    ? data.komisyon
-    : (data.fiyatKomisyonu && data.fiyatKomisyonu.length > 0)
-    ? data.fiyatKomisyonu
-    : (data.gorevlendirilenler && data.gorevlendirilenler.length > 0)
-    ? data.gorevlendirilenler
-    : (data.dagitimListesi && data.dagitimListesi.length > 0)
-    ? data.dagitimListesi
-    : [];
-
-  const seenNames = new Set<string>();
-  const komisyon = (Array.isArray(komisyonRaw) ? komisyonRaw : []).filter(
-    (uye: any) => {
-      const nameKey = (uye.adSoyad || uye.ad_soyad || "").trim().toLowerCase();
-      if (!nameKey) return true;
-      if (seenNames.has(nameKey)) return false;
-      seenNames.add(nameKey);
-      return true;
-    },
-  );
-
-  const mainHeaderTitle = data.sunulacakMakam ||
-    data.sunulacakMakamAdi ||
-    (Array.isArray(data.antetSatirlari) && data.antetSatirlari.length > 0
-      ? data.antetSatirlari.filter((s: string) =>
-        s && !s.toUpperCase().includes("T.C.") &&
-        !s.toUpperCase().includes("T.C")
-      ).join(" ") || data.antetSatirlari.join(" ")
-      : "") ||
-    data.kurumAdi ||
-    data.idareAdi ||
-    "";
-
-  // Gün sayısı ve yazıyla gün sayısı hesaplama
-  let displayGunSayisi = data.gunSayisi || data.teslimGun || data.teslimGunu;
-
-  if (!displayGunSayisi) {
-    const startDateStr = data.dosyaTarihi || data.tarih || data.teminTarihi;
-    const endDateStr = data.sonTeklifTarihi ||
-      data.teklifSonTarihi ||
-      data.bitisTarihi ||
-      data.sonTarih ||
-      data.teklifGecerlilikTarihi;
-
-    const parseDate = (dStr?: string) => {
-      if (!dStr) return null;
-      const clean = String(dStr).trim();
-      if (/^\d{2}\.\d{2}\.\d{4}/.test(clean)) {
-        const p = clean.split(" ")[0].split(".");
-        return new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0]));
-      }
-      if (/^\d{4}-\d{2}-\d{2}/.test(clean)) {
-        const p = clean.split(" ")[0].split("-");
-        return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-      }
-      const dt = new Date(clean);
-      return isNaN(dt.getTime()) ? null : dt;
-    };
-
-    const start = parseDate(startDateStr) || new Date();
-    const end = parseDate(endDateStr);
-
-    if (end && end > start) {
-      const diffDays = Math.ceil(
-        (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
-      );
-      if (diffDays > 0) {
-        displayGunSayisi = String(diffDays);
-      }
-    }
-  }
-
-  let displayGunSayisiYazi = data.gunSayisiYazi;
-  if (!displayGunSayisiYazi && displayGunSayisi) {
-    const num = parseInt(String(displayGunSayisi), 10);
-    if (!isNaN(num) && num > 0) {
-      displayGunSayisiYazi = numberToWords(num).toLocaleLowerCase("tr-TR");
-    }
-  }
-
-  let displayTeklifGecerlilikTarihi = data.teklifGecerlilikTarihi ||
-    data.sonTeklifTarihi ||
-    data.son_teklif_verme_tarihi ||
-    data.teklifSonTarihi ||
-    data.bitisTarihi ||
-    data.sonTarih;
-
-  if (displayTeklifGecerlilikTarihi) {
-    const clean = String(displayTeklifGecerlilikTarihi).trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(clean)) {
-      const parts = clean.split(/[T ]/);
-      const dParts = parts[0].split("-");
-      const datePart = `${dParts[2]}.${dParts[1]}.${dParts[0]}`;
-      const timePart = parts[1] && parts[1] !== "00:00:00"
-        ? ` ${parts[1].substring(0, 5)}`
-        : "";
-      displayTeklifGecerlilikTarihi = `${datePart}${timePart}`;
-    }
-  } else {
-    displayTeklifGecerlilikTarihi = "……/……/20……";
-  }
-
-  console.log("data", data);
+  const {
+    items,
+    tableFontSize,
+    komisyon,
+    mainHeaderTitle,
+    displayGunSayisi,
+    displayGunSayisiYazi,
+    displayTeklifGecerlilikTarihi,
+    firstPageLimit,
+    isMultiPage,
+    page1Items,
+    page2Items,
+  } = useFiyatArastirmaMektubu(data);
 
   const renderHeaderSection = () => (
     <>
@@ -789,17 +694,6 @@ export function FiyatArastirmaMektubu({
       </tbody>
     </table>
   );
-
-  const firstPageLimit = data.firstPageLimit
-    ? Number(data.firstPageLimit)
-    : undefined;
-  const isMultiPage = Boolean(firstPageLimit && items.length > firstPageLimit);
-  const page1Items = isMultiPage && firstPageLimit
-    ? items.slice(0, firstPageLimit)
-    : items;
-  const page2Items = isMultiPage && firstPageLimit
-    ? items.slice(firstPageLimit)
-    : [];
 
   if (!isMultiPage) {
     return (

@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import type { TemplateMetadata, TemplatePackageDefinition, TemplateStatus } from "../shared/types.js";
 import { renderHandlebarsTemplate } from "../handlebars-runtime/renderer.js";
 import { normalizeIhtiyacListesiData } from "./ihtiyac-listesi/schema.js";
+import { normalizeArastirmaMektubuData } from "./arastirma-mektubu/schema.js";
+import { normalizeBirimFiyatTeklifCetveliData } from "./birim-fiyat-teklif-cetveli/schema.js";
+import { normalizeFiyatArastirmaMektubuData } from "./fiyat-arastirma-mektubu/schema.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,6 +25,14 @@ type NormalizerFn = (data: Record<string, unknown>) => Record<string, unknown>;
 
 const BUILTIN_NORMALIZERS: Record<string, NormalizerFn> = {
   "ihtiyac-listesi": (data) => normalizeIhtiyacListesiData(data),
+  "arastirma-mektubu": (data) => normalizeArastirmaMektubuData(data),
+  "birim-fiyat-teklif-cetveli": (data) => normalizeBirimFiyatTeklifCetveliData(data),
+  "birim-fiyat-teklif-mektubu": (data) => normalizeBirimFiyatTeklifCetveliData(data),
+  "fiyat-arastirma-mektubu": (data) => normalizeFiyatArastirmaMektubuData(data),
+};
+
+const TEMPLATE_ID_ALIASES: Record<string, string> = {
+  "birim-fiyat-teklif-mektubu": "birim-fiyat-teklif-cetveli",
 };
 
 function parseVersionNumber(rawVersion: unknown): { version: number; semver?: string } {
@@ -130,8 +141,9 @@ export class BuiltInTemplateCatalog {
   }
 
   async download(templateId: string, version?: number): Promise<TemplatePackageDefinition | null> {
+    const resolvedId = TEMPLATE_ID_ALIASES[templateId] ?? templateId;
     const found = this.loadAllEntries().find((pkg) => {
-      if (pkg.manifest.id !== templateId) return false;
+      if (pkg.manifest.id !== resolvedId) return false;
       if (version !== undefined && pkg.manifest.version !== version) return false;
       return true;
     });

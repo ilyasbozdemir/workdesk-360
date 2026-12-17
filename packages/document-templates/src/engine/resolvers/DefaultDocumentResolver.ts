@@ -173,6 +173,20 @@ export class DefaultDocumentResolver
       ...baseData,
       ...(activeCommissionList && activeCommissionList.length > 0
         ? {
+            komisyon:
+              Array.isArray(baseData.komisyon) && baseData.komisyon.length > 0
+                ? baseData.komisyon
+                : activeCommissionList,
+            komisyonUyeleri:
+              Array.isArray(baseData.komisyonUyeleri) && baseData.komisyonUyeleri.length > 0
+                ? baseData.komisyonUyeleri
+                : activeCommissionList,
+            fiyatArastirmaGorevlileri:
+              !isMuayeneTpl &&
+                !(Array.isArray(baseData.fiyatArastirmaGorevlileri) &&
+                  baseData.fiyatArastirmaGorevlileri.length > 0)
+                ? activeCommissionList
+                : baseData.fiyatArastirmaGorevlileri,
             gorevlendirilenler:
               Array.isArray(baseData.gorevlendirilenler) && baseData.gorevlendirilenler.length > 0
                 ? baseData.gorevlendirilenler
@@ -295,6 +309,33 @@ export class DefaultDocumentResolver
 
     // Aynı veri tek kanonik anahtarda tutulur; eski erişimler
     // non-enumerable alias olarak çalışmaya devam eder.
-    return defineNonEnumerableAliases(resolvedResult as Record<string, unknown>, aliasMap) as typeof resolvedResult;
+    const aliasedResult = defineNonEnumerableAliases(
+      resolvedResult as Record<string, unknown>,
+      aliasMap,
+    );
+
+    // DocumentEngine.loadOrCreateDocument -> resolveDocument hidrasyonunun
+    // personelId bazlı komisyon üyelerini çözebilmesi için canlı personel listesini
+    // non-enumerable olarak iliştir (normalizeDocumentForStorage sırasında DB'ye yazılmaz).
+    if (queryExecutor) {
+      try {
+        const masterPersonelRows = await queryExecutor(
+          "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') as unvan, gorev, telefon, eposta FROM TANIM_Personel ORDER BY id ASC",
+          [],
+        );
+        if (Array.isArray(masterPersonelRows) && masterPersonelRows.length > 0) {
+          Object.defineProperty(aliasedResult, "personelListesi", {
+            value: masterPersonelRows,
+            enumerable: false,
+            configurable: true,
+            writable: true,
+          });
+        }
+      } catch {
+        // Test mockları veya personel tablosu olmayan bağlamlar için sessizce devam et
+      }
+    }
+
+    return aliasedResult as typeof resolvedResult;
   }
 }

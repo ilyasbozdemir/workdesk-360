@@ -208,10 +208,17 @@ export const dosyaResolver: DocumentResolver = {
       )
     }
 
+    const lists = await loadDosyaLists(source.dosyaId)
+
     const docRecord = await DocumentEngine.loadOrCreateDocument({
       dosyaId: source.dosyaId,
       templateKey: templateId,
-      context
+      context: {
+        ...context,
+        personelListesi: context?.personelListesi ?? lists.personel,
+        birimListesi: context?.birimListesi ?? lists.birim,
+        firmaListesi: context?.firmaListesi ?? lists.firma
+      }
     })
 
     const headerObj = (docRecord.headerData || {}) as Record<string, unknown>
@@ -249,7 +256,6 @@ export const dosyaResolver: DocumentResolver = {
         dataObj.sunulacakMakam = headerMakam
       }
     }
-    const lists = await loadDosyaLists(source.dosyaId)
     const pick = (a: unknown[] | undefined, b: unknown[]) => (a && a.length > 0 ? a : b)
 
     // Canlı Komisyon Senkronizasyonu (Tek Merkezî Otorite: resolveDossierCommissionForTemplate)

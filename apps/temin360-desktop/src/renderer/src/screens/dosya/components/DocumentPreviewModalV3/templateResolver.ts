@@ -116,6 +116,11 @@ export function resolveTemplateConfig(documentId: string | null | undefined): {
     } else {
       heuristicKey = "piyasa_fiyat_arastirma_gorevlendirmesi";
     }
+  } else if (
+    cleanKey.includes("birim-fiyat-teklif-cetveli") ||
+    cleanKey.includes("bos-teklif-cetveli")
+  ) {
+    heuristicKey = "birim_fiyat_teklif_cetveli";
   } else if (cleanKey.includes("teklif") || cleanKey.includes("birim-fiyat")) {
     heuristicKey = "birim_fiyat_teklif_mektubu";
   } else if (
