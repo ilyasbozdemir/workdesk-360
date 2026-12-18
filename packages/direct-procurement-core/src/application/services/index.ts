@@ -7,6 +7,21 @@ export { DossierFirmService } from "./DossierFirmService";
 export { DossierItemService } from "./DossierItemService";
 export { DocumentService } from "./DocumentService";
 export {
+    DocumentInstanceService,
+    type DocumentOutputCompilePort,
+    type CreateDocumentInstanceParams,
+    type OpenDocumentInstanceParams,
+    type GetDocumentInstanceParams,
+    type ListDocumentInstancesParams,
+    type UpdateDocumentInstanceParams,
+    type PatchDocumentInstanceParams,
+    type SaveDocumentInstanceParams,
+    type DeleteDocumentInstanceParams,
+    type ResetDocumentInstanceParams,
+    type LockUnlockDocumentParams,
+    type RefreshDocumentSourcesParams,
+} from "./DocumentInstanceService";
+export {
     DocumentContextService,
     type DocumentContextServiceDeps,
     type GetDocumentContextOptions,

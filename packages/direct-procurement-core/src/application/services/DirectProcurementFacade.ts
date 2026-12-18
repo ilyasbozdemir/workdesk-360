@@ -46,6 +46,15 @@ import type {
 } from "../ports/ITemplatePackagePort";
 import type { DirectProcurementService } from "../../dependency-injection/DirectProcurementService";
 import type {
+    CloneDossierSource,
+    CloneDossierUseCase,
+    CloneDosyaResult,
+} from "../usecases/CloneDossier";
+import type {
+    CloneDossierCommand,
+    DossierCounts,
+} from "../contracts/IDossierCloneRepository";
+import type {
     CreateProcurementFileDto,
     ListProcurementFilesFilter,
     ProcurementFileDto,
@@ -76,6 +85,7 @@ export interface DirectProcurementFacadeDeps {
     complianceService: CompliancePolicyService;
     exportService: DocumentExportService;
     templateManager?: DocumentTemplateManagerService;
+    cloneDossierUseCase?: CloneDossierUseCase;
     coreProcurementService?: DirectProcurementService;
 }
 
@@ -164,6 +174,51 @@ export class DirectProcurementFacade {
 
         this.deps.documentContextService?.invalidate(fileId);
         return this.getFileDetailView(fileId);
+    }
+
+    async getNextDossierNumber(
+        targetYear: number = new Date().getFullYear(),
+        existingFiles: readonly CloneDossierSource[] = [],
+    ): Promise<Result<string, AppError>> {
+        if (!this.deps.cloneDossierUseCase) {
+            return failure(
+                new AppError({
+                    code: "CLONE_USECASE_NOT_CONFIGURED",
+                    message: "CloneDossierUseCase DI konteynerinde yapılandırılmamış.",
+                }),
+            );
+        }
+        return this.deps.cloneDossierUseCase.getNextTeminNo(targetYear, existingFiles);
+    }
+
+    async getDossierCounts(dosyaId: number): Promise<Result<DossierCounts, AppError>> {
+        if (!this.deps.cloneDossierUseCase) {
+            return failure(
+                new AppError({
+                    code: "CLONE_USECASE_NOT_CONFIGURED",
+                    message: "CloneDossierUseCase DI konteynerinde yapılandırılmamış.",
+                }),
+            );
+        }
+        return this.deps.cloneDossierUseCase.getCounts(dosyaId);
+    }
+
+    async cloneDossier(
+        command: CloneDossierCommand,
+    ): Promise<Result<CloneDosyaResult, AppError>> {
+        if (!this.deps.cloneDossierUseCase) {
+            return failure(
+                new AppError({
+                    code: "CLONE_USECASE_NOT_CONFIGURED",
+                    message: "CloneDossierUseCase DI konteynerinde yapılandırılmamış.",
+                }),
+            );
+        }
+        const res = await this.deps.cloneDossierUseCase.execute(command);
+        if (res.success && res.data.newId) {
+            this.deps.documentContextService?.invalidate(res.data.newId);
+        }
+        return res;
     }
 
     // ─── 2. MEVZUAT UYUMLULUK & KOMİSYON KURMA (TEBLİĞ 40666) ────────────────

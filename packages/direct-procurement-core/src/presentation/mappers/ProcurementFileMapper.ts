@@ -31,6 +31,28 @@ export class ProcurementFileMapper {
             budgetType: entity.budgetType,
             contractType: entity.contractType,
             deliveryDays: entity.deliveryDays,
+            deliveryDate:
+                entity.deliveryDate instanceof Date
+                    ? entity.deliveryDate.toISOString().split("T")[0]
+                    : undefined,
+            requiresContract: entity.properties.requiresContract,
+            calculationBasis: entity.properties.calculationBasis,
+            estimatedCostDate: entity.estimatedCostDate,
+            procurementDate:
+                entity.procurementDate instanceof Date
+                    ? entity.procurementDate.toISOString().split("T")[0]
+                    : undefined,
+            priceResearchApprovalStatus: entity.priceResearchApprovalStatus,
+            priceResearchApprovalDate: entity.priceResearchApprovalDate ?? null,
+            archiveChecklist: entity.archiveChecklist ?? null,
+            archiveLocation: entity.archiveLocation,
+            archiveFolderNo: entity.archiveFolderNo,
+            archiveShelfNo: entity.archiveShelfNo,
+            isClosed: entity.isClosed,
+            templatePreferences:
+                Object.keys(entity.templatePreferences).length > 0
+                    ? { ...entity.templatePreferences }
+                    : undefined,
             unitName: entity.unitName,
             createdAt: entity.createdAt,
             updatedAt: entity.updatedAt,

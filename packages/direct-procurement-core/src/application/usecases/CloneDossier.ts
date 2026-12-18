@@ -1,3 +1,15 @@
+import {
+    AppError,
+    failure,
+    type Result,
+    success,
+} from "@worksuite-360/core";
+import type {
+    CloneDossierCommand,
+    DossierCounts,
+    IDossierCloneRepository,
+} from "../contracts/IDossierCloneRepository";
+
 export interface DossierDbQueryResult<T = any> {
   success?: boolean
   data?: T[]
@@ -76,7 +88,11 @@ export interface CloneDosyaResult {
   clonedCommissionCount?: number
 }
 
-function extractMaxSeq(rows: Array<{ temin_no?: string | null }>, targetYear: number, initialMax = 0): number {
+export function extractMaxTeminSeq(
+  rows: readonly { temin_no?: string | null }[],
+  targetYear: number,
+  initialMax = 0,
+): number {
   let maxSeq = initialMax
   for (const r of rows) {
     const raw = (r.temin_no || '').trim()
@@ -93,6 +109,136 @@ function extractMaxSeq(rows: Array<{ temin_no?: string | null }>, targetYear: nu
   return maxSeq
 }
 
+export function resolveCloneTargetYear(options?: CloneDosyaCustomOptions): number {
+  const currentYear = new Date().getFullYear()
+  return (
+    options?.butce_yili ||
+    (options?.dosya_acilis_tarihi ? new Date(options.dosya_acilis_tarihi).getFullYear() : currentYear)
+  )
+}
+
+export function buildCleanClonePayload(
+  eskiDosya: CloneDossierSource,
+  finalTeminNo: string,
+  options?: CloneDosyaCustomOptions,
+): Record<string, any> {
+  const targetYear = resolveCloneTargetYear(options)
+  const finalKonu = options?.konu?.trim() || `${eskiDosya.konu || 'Doğrudan Temin'} (Kopya)`
+  const finalAcilisTarihi = options?.dosya_acilis_tarihi || new Date().toISOString().split('T')[0]
+  const finalSonTeklifTarihi = options?.son_teklif_verme_tarihi || ''
+  const finalTeslimTarihi = options?.teslim_tarihi || ''
+  const shouldCloneCommissions = options?.cloneCommissions === true
+  const nowIso = new Date().toISOString()
+
+  return {
+    temin_no: finalTeminNo,
+    butce_yili: targetYear,
+    konu: finalKonu,
+    isin_aciklamasi: eskiDosya.isin_aciklamasi || '',
+    dosya_acilis_tarihi: finalAcilisTarihi,
+    son_teklif_verme_tarihi: finalSonTeklifTarihi,
+    teslim_tarihi: finalTeslimTarihi,
+    tur: eskiDosya.tur || 'mal',
+    ihale_tipi: eskiDosya.ihale_tipi || 'Doğrudan Temin',
+    ihale_sekli: eskiDosya.ihale_sekli || '22/d*',
+    teklif_sozlesme_turu: eskiDosya.teklif_sozlesme_turu || 'Birim Fiyat',
+    yaklasik_maliyet_hesaplamasi: eskiDosya.yaklasik_maliyet_hesaplamasi || 'Piyasa Fiyat Araştırması',
+    kdv: eskiDosya.kdv || '20',
+    hesaplama_esasi: eskiDosya.hesaplama_esasi || '',
+    komisyon_takdiri: eskiDosya.komisyon_takdiri || '',
+    tibbi_cihaz_alimi_mi: eskiDosya.tibbi_cihaz_alimi_mi ?? 0,
+    kismi_teklif_verilecek_mi: eskiDosya.kismi_teklif_verilecek_mi ?? 0,
+    alt_yuklenici_olacak_mi: eskiDosya.alt_yuklenici_olacak_mi ?? 0,
+    sozlesme_yapilacak_mi: eskiDosya.sozlesme_yapilacak_mi ?? 0,
+    avans_verilecek_mi: eskiDosya.avans_verilecek_mi ?? 0,
+    yillara_yaygin: eskiDosya.yillara_yaygin ?? 0,
+    fiyat_farki_dayanagi: eskiDosya.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek',
+    birim_id: eskiDosya.birim_id ?? null,
+    birim: eskiDosya.birim ?? null,
+    antet_ek_satir: eskiDosya.antet_ek_satir ?? '',
+    antet_birim_gosterilsin: eskiDosya.antet_birim_gosterilsin ?? 1,
+    sunulacak_makam: eskiDosya.sunulacak_makam ?? '',
+    ihtiyac_yeri: eskiDosya.ihtiyac_yeri ?? '',
+    butce_tipi: eskiDosya.butce_tipi ?? 'Genel Bütçe',
+    butce_kodu: eskiDosya.butce_kodu ?? '',
+    e_butce: eskiDosya.e_butce ?? '',
+    fonksiyonel_kod: eskiDosya.fonksiyonel_kod ?? '',
+    muhasebe_birimi: eskiDosya.muhasebe_birimi ?? '',
+    harcama_birimi: eskiDosya.harcama_birimi ?? '',
+    finansman_kodu: eskiDosya.finansman_kodu ?? '',
+    ekonomik_kod: eskiDosya.ekonomik_kod ?? '',
+    proje_id: eskiDosya.proje_id ?? null,
+    yatirim_proje_no: eskiDosya.yatirim_proje_no ?? '',
+    onay_personel_id: eskiDosya.onay_personel_id ?? null,
+    hazirlayan_personel_id: eskiDosya.hazirlayan_personel_id ?? null,
+    talep_eden_personel_id: eskiDosya.talep_eden_personel_id ?? null,
+    sunan_personel_id: eskiDosya.sunan_personel_id ?? null,
+    irtibat_yetkilisi_id: eskiDosya.irtibat_yetkilisi_id ?? null,
+    durum_asama_id: 1,
+    status: 'devam_ediyor',
+    is_locked: 0,
+    lock_reason: null,
+    komisyon_seed_edildi: shouldCloneCommissions ? 1 : 0,
+    yaklasik_maliyet: 0,
+    firma_id: null,
+    sablon_tercihleri: null,
+    starred_docs: null,
+    created_at: nowIso,
+    updated_at: nowIso,
+  }
+}
+
+export class CloneDossierUseCase {
+  constructor(private readonly repo: IDossierCloneRepository) {}
+
+  async getNextTeminNo(
+    targetYear: number = new Date().getFullYear(),
+    existingFiles: readonly CloneDossierSource[] = [],
+  ): Promise<Result<string, AppError>> {
+    try {
+      const nextNo = await this.repo.calculateNextTeminNo(targetYear, existingFiles)
+      return success(nextNo)
+    } catch (error) {
+      return failure(
+        error instanceof AppError
+          ? error
+          : new AppError({
+              code: 'NEXT_TEMIN_NO_ERROR',
+              message: error instanceof Error ? error.message : String(error),
+            }),
+      )
+    }
+  }
+
+  async getCounts(dosyaId: number): Promise<Result<DossierCounts, AppError>> {
+    try {
+      const counts = await this.repo.getDossierCounts(dosyaId)
+      return success(counts)
+    } catch (error) {
+      return failure(
+        error instanceof AppError
+          ? error
+          : new AppError({
+              code: 'DOSSIER_COUNTS_ERROR',
+              message: error instanceof Error ? error.message : String(error),
+            }),
+      )
+    }
+  }
+
+  async execute(command: CloneDossierCommand): Promise<Result<CloneDosyaResult, AppError>> {
+    if (!command.sourceDossierId || command.sourceDossierId <= 0) {
+      return failure(
+        new AppError({
+          code: 'INVALID_SOURCE_DOSSIER_ID',
+          message: 'Klonlanacak kaynak dosya ID geçersiz.',
+        }),
+      )
+    }
+    return this.repo.cloneDossier(command)
+  }
+}
+
 /**
  * Belirtilen yıl için en son kullanılan DT sıra numarasını bulur ve bir sonraki numarayı döner (örn: 2026/5).
  */
@@ -102,7 +248,7 @@ export async function calculateNextTeminNoWithDb(
   db?: DossierDbExecutor | null
 ): Promise<string> {
   const yearStr = String(targetYear)
-  let maxSeq = extractMaxSeq(dosyalarList, targetYear, 0)
+  let maxSeq = extractMaxTeminSeq(dosyalarList, targetYear, 0)
 
   if (db) {
     try {
@@ -110,7 +256,7 @@ export async function calculateNextTeminNoWithDb(
         'SELECT temin_no, butce_yili FROM DATA_TeminDosyasi'
       )
       if (dbRes?.success && Array.isArray(dbRes.data)) {
-        maxSeq = extractMaxSeq(dbRes.data, targetYear, maxSeq)
+        maxSeq = extractMaxTeminSeq(dbRes.data, targetYear, maxSeq)
       }
     } catch (err) {
       console.warn('DB temin_no listeleme uyarısı:', err)
@@ -162,18 +308,9 @@ export async function cloneDosyaWithDb(
   onCloned?: (newId: number) => void
 ): Promise<CloneDosyaResult> {
   try {
-    const currentYear = new Date().getFullYear()
-    const targetYear =
-      options?.butce_yili ||
-      (options?.dosya_acilis_tarihi ? new Date(options.dosya_acilis_tarihi).getFullYear() : currentYear)
-
+    const targetYear = resolveCloneTargetYear(options)
     const finalTeminNo =
       options?.temin_no?.trim() || (await calculateNextTeminNoWithDb(targetYear, dosyalarList, db))
-    const finalKonu = options?.konu?.trim() || `${eskiDosya.konu || 'Doğrudan Temin'} (Kopya)`
-    const finalAcilisTarihi = options?.dosya_acilis_tarihi || new Date().toISOString().split('T')[0]
-    const finalSonTeklifTarihi = options?.son_teklif_verme_tarihi || ''
-    const finalTeslimTarihi = options?.teslim_tarihi || ''
-
     const shouldCloneItems = options?.cloneItems !== false
     const shouldCloneFirms = options?.cloneFirms !== false
     const shouldCloneCommissions = options?.cloneCommissions === true
@@ -203,63 +340,7 @@ export async function cloneDosyaWithDb(
       }
     }
 
-    const nowIso = new Date().toISOString()
-    const newDosyaPayload: Record<string, any> = {
-      temin_no: finalTeminNo,
-      butce_yili: targetYear,
-      konu: finalKonu,
-      isin_aciklamasi: eskiDosya.isin_aciklamasi || '',
-      dosya_acilis_tarihi: finalAcilisTarihi,
-      son_teklif_verme_tarihi: finalSonTeklifTarihi,
-      teslim_tarihi: finalTeslimTarihi,
-      tur: eskiDosya.tur || 'mal',
-      ihale_tipi: eskiDosya.ihale_tipi || 'Doğrudan Temin',
-      ihale_sekli: eskiDosya.ihale_sekli || '22/d*',
-      teklif_sozlesme_turu: eskiDosya.teklif_sozlesme_turu || 'Birim Fiyat',
-      yaklasik_maliyet_hesaplamasi: eskiDosya.yaklasik_maliyet_hesaplamasi || 'Piyasa Fiyat Araştırması',
-      kdv: eskiDosya.kdv || '20',
-      hesaplama_esasi: eskiDosya.hesaplama_esasi || '',
-      komisyon_takdiri: eskiDosya.komisyon_takdiri || '',
-      tibbi_cihaz_alimi_mi: eskiDosya.tibbi_cihaz_alimi_mi ?? 0,
-      kismi_teklif_verilecek_mi: eskiDosya.kismi_teklif_verilecek_mi ?? 0,
-      alt_yuklenici_olacak_mi: eskiDosya.alt_yuklenici_olacak_mi ?? 0,
-      sozlesme_yapilacak_mi: eskiDosya.sozlesme_yapilacak_mi ?? 0,
-      avans_verilecek_mi: eskiDosya.avans_verilecek_mi ?? 0,
-      yillara_yaygin: eskiDosya.yillara_yaygin ?? 0,
-      fiyat_farki_dayanagi: eskiDosya.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek',
-      birim_id: eskiDosya.birim_id ?? null,
-      birim: eskiDosya.birim ?? null,
-      antet_ek_satir: eskiDosya.antet_ek_satir ?? '',
-      antet_birim_gosterilsin: eskiDosya.antet_birim_gosterilsin ?? 1,
-      sunulacak_makam: eskiDosya.sunulacak_makam ?? '',
-      ihtiyac_yeri: eskiDosya.ihtiyac_yeri ?? '',
-      butce_tipi: eskiDosya.butce_tipi ?? 'Genel Bütçe',
-      butce_kodu: eskiDosya.butce_kodu ?? '',
-      e_butce: eskiDosya.e_butce ?? '',
-      fonksiyonel_kod: eskiDosya.fonksiyonel_kod ?? '',
-      muhasebe_birimi: eskiDosya.muhasebe_birimi ?? '',
-      harcama_birimi: eskiDosya.harcama_birimi ?? '',
-      finansman_kodu: eskiDosya.finansman_kodu ?? '',
-      ekonomik_kod: eskiDosya.ekonomik_kod ?? '',
-      proje_id: eskiDosya.proje_id ?? null,
-      yatirim_proje_no: eskiDosya.yatirim_proje_no ?? '',
-      onay_personel_id: eskiDosya.onay_personel_id ?? null,
-      hazirlayan_personel_id: eskiDosya.hazirlayan_personel_id ?? null,
-      talep_eden_personel_id: eskiDosya.talep_eden_personel_id ?? null,
-      sunan_personel_id: eskiDosya.sunan_personel_id ?? null,
-      irtibat_yetkilisi_id: eskiDosya.irtibat_yetkilisi_id ?? null,
-      durum_asama_id: 1,
-      status: 'devam_ediyor',
-      is_locked: 0,
-      lock_reason: null,
-      komisyon_seed_edildi: shouldCloneCommissions ? 1 : 0,
-      yaklasik_maliyet: 0,
-      firma_id: null,
-      sablon_tercihleri: null,
-      starred_docs: null,
-      created_at: nowIso,
-      updated_at: nowIso
-    }
+    const newDosyaPayload = buildCleanClonePayload(eskiDosya, finalTeminNo, options)
 
     const createRes = await addDosyaFn(newDosyaPayload)
     const newId =

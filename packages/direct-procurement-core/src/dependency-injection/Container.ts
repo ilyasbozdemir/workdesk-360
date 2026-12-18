@@ -14,6 +14,8 @@ import {
     ResultApproved,
     WinnerSelected,
 } from "../domain/file/events";
+import { OpenFileUseCase } from "../application/usecases/OpenFile";
+import { CloneDossierUseCase } from "../application/usecases/CloneDossier";
 import { EnterQuoteUseCase } from "../application/usecases/EnterQuote";
 import { SelectWinnerUseCase } from "../application/usecases/SelectWinner";
 import { ApproveResultUseCase } from "../application/usecases/ApproveResult";
@@ -31,12 +33,14 @@ import {
 import { DirectProcurementService } from "./DirectProcurementService";
 import type { ITeminPreferencesStore } from "../infrastructure/database/contracts/ITeminPreferencesStore";
 import { SqliteProcurementFileRepository } from "../infrastructure/persistence/repositories/SqliteProcurementFileRepository";
+import { SqliteDossierCloneRepository } from "../infrastructure/persistence/repositories/SqliteDossierCloneRepository";
 import { SqliteCommissionRepository } from "../infrastructure/persistence/repositories/SqliteCommissionRepository";
 import { SqliteApprovalRepository } from "../infrastructure/persistence/repositories/SqliteApprovalRepository";
 import { SqliteRequirementRepository } from "../infrastructure/persistence/repositories/SqliteRequirementRepository";
 import { SqlitePriceResearchRepository } from "../infrastructure/persistence/repositories/SqlitePriceResearchRepository";
 import { SqliteDossierFirmRepository } from "../infrastructure/persistence/repositories/SqliteDossierFirmRepository";
 import { SqliteDossierItemRepository } from "../infrastructure/persistence/repositories/SqliteDossierItemRepository";
+import { SqliteDocumentInstanceRepository } from "../infrastructure/persistence/repositories/SqliteDocumentInstanceRepository";
 import { ProcurementFileService } from "../application/services/ProcurementFileService";
 import { CommissionService } from "../application/services/CommissionService";
 import { ApprovalService } from "../application/services/ApprovalService";
@@ -46,22 +50,34 @@ import { DossierFirmService } from "../application/services/DossierFirmService";
 import { DossierItemService } from "../application/services/DossierItemService";
 import { DocumentService } from "../application/services/DocumentService";
 import {
+    DocumentInstanceService,
+    type DocumentOutputCompilePort,
+} from "../application/services/DocumentInstanceService";
+import {
     DocumentContextService,
     type DocumentHeaderResolverPort,
 } from "../application/services/DocumentContextService";
 import { PrinterService } from "../application/services/PrinterService";
 import { CompliancePolicyService } from "../application/services/CompliancePolicyService";
 import { DocumentExportService } from "../application/services/DocumentExportService";
+import { DocumentTemplateManagerService } from "../application/services/DocumentTemplateManagerService";
 import { DirectProcurementFacade } from "../application/services/DirectProcurementFacade";
+import type {
+    ITemplateCatalogPort,
+    ITemplatePackageStorePort,
+    ITemplateRendererPort,
+} from "../application/ports/ITemplatePackagePort";
 import { SystemPrinterAdapter } from "../infrastructure/adapters/PrinterAdapter";
 import type { IPrinterPort } from "../application/ports/IPrinterPort";
 import type { IProcurementFileRepository } from "../application/contracts/IProcurementFileRepository";
+import type { IDossierCloneRepository } from "../application/contracts/IDossierCloneRepository";
 import type { ICommissionRepository } from "../application/contracts/ICommissionRepository";
 import type { IApprovalRepository } from "../application/contracts/IApprovalRepository";
 import type { IRequirementRepository } from "../application/contracts/IRequirementRepository";
 import type { IPriceResearchRepository } from "../application/contracts/IPriceResearchRepository";
 import type { IDossierFirmRepository } from "../application/contracts/IDossierFirmRepository";
 import type { IDossierItemRepository } from "../application/contracts/IDossierItemRepository";
+import type { IDocumentInstanceRepository } from "../application/contracts/IDocumentInstanceRepository";
 
 /**
  * Dependency Injection Token Tanımları
@@ -79,14 +95,18 @@ export const TOKENS = {
 
     // Repositories
     ProcurementFileRepository: Symbol.for("ProcurementFileRepository"),
+    DossierCloneRepository: Symbol.for("DossierCloneRepository"),
     CommissionRepository: Symbol.for("CommissionRepository"),
     ApprovalRepository: Symbol.for("ApprovalRepository"),
     RequirementRepository: Symbol.for("RequirementRepository"),
     PriceResearchRepository: Symbol.for("PriceResearchRepository"),
     DossierFirmRepository: Symbol.for("DossierFirmRepository"),
     DossierItemRepository: Symbol.for("DossierItemRepository"),
+    DocumentInstanceRepository: Symbol.for("DocumentInstanceRepository"),
 
     // Use Cases
+    OpenFileUseCase: Symbol.for("OpenFileUseCase"),
+    CloneDossierUseCase: Symbol.for("CloneDossierUseCase"),
     EnterQuoteUseCase: Symbol.for("EnterQuoteUseCase"),
     SelectWinnerUseCase: Symbol.for("SelectWinnerUseCase"),
     ApproveResultUseCase: Symbol.for("ApproveResultUseCase"),
@@ -104,11 +124,13 @@ export const TOKENS = {
     DossierFirmService: Symbol.for("DossierFirmService"),
     DossierItemService: Symbol.for("DossierItemService"),
     DocumentService: Symbol.for("DocumentService"),
+    DocumentInstanceService: Symbol.for("DocumentInstanceService"),
     DocumentContextService: Symbol.for("DocumentContextService"),
     PrinterPort: Symbol.for("PrinterPort"),
     PrinterService: Symbol.for("PrinterService"),
     CompliancePolicyService: Symbol.for("CompliancePolicyService"),
     DocumentExportService: Symbol.for("DocumentExportService"),
+    DocumentTemplateManagerService: Symbol.for("DocumentTemplateManagerService"),
     DirectProcurementFacade: Symbol.for("DirectProcurementFacade"),
 } as const;
 
@@ -213,6 +235,10 @@ export interface ContainerOptions {
     getWorkspaceIdentity?: () => string;
     headerResolver?: DocumentHeaderResolverPort;
     clearHeaderCache?: (dossierId?: number) => void;
+    documentOutputCompiler?: DocumentOutputCompilePort;
+    templateStore?: ITemplatePackageStorePort;
+    templateCatalog?: ITemplateCatalogPort;
+    templateRenderer?: ITemplateRendererPort;
 }
 
 /**
@@ -276,6 +302,10 @@ export function createDirectProcurementContainer(
         TOKENS.ProcurementFileRepository,
         () => new SqliteProcurementFileRepository(db),
     );
+    container.registerFactory<IDossierCloneRepository>(
+        TOKENS.DossierCloneRepository,
+        () => new SqliteDossierCloneRepository(db),
+    );
     container.registerFactory<ICommissionRepository>(
         TOKENS.CommissionRepository,
         () => new SqliteCommissionRepository(db),
@@ -300,8 +330,28 @@ export function createDirectProcurementContainer(
         TOKENS.DossierItemRepository,
         () => new SqliteDossierItemRepository(db),
     );
+    container.registerFactory<IDocumentInstanceRepository>(
+        TOKENS.DocumentInstanceRepository,
+        () => new SqliteDocumentInstanceRepository(db),
+    );
 
     // 4. Use Cases
+    container.registerFactory<OpenFileUseCase>(
+        TOKENS.OpenFileUseCase,
+        (c) =>
+            new OpenFileUseCase(
+                c.resolve<FileRepository>(TOKENS.FileRepository),
+                c.resolve<InProcessEventBus>(TOKENS.EventBus),
+            ),
+    );
+    container.registerFactory<CloneDossierUseCase>(
+        TOKENS.CloneDossierUseCase,
+        (c) =>
+            new CloneDossierUseCase(
+                c.resolve<IDossierCloneRepository>(TOKENS.DossierCloneRepository),
+            ),
+    );
+
     container.registerFactory<EnterQuoteUseCase>(
         TOKENS.EnterQuoteUseCase,
         (c) =>
@@ -416,6 +466,14 @@ export function createDirectProcurementContainer(
         TOKENS.DocumentService,
         (c) => new DocumentService(c.resolve<IApprovalRepository>(TOKENS.ApprovalRepository)),
     );
+    container.registerFactory<DocumentInstanceService>(
+        TOKENS.DocumentInstanceService,
+        (c) =>
+            new DocumentInstanceService(
+                c.resolve<IDocumentInstanceRepository>(TOKENS.DocumentInstanceRepository),
+                options?.documentOutputCompiler,
+            ),
+    );
     container.registerFactory<DocumentContextService>(
         TOKENS.DocumentContextService,
         (c) => {
@@ -460,6 +518,18 @@ export function createDirectProcurementContainer(
         TOKENS.DocumentExportService,
         () => new DocumentExportService(),
     );
+    container.registerFactory<DocumentTemplateManagerService>(
+        TOKENS.DocumentTemplateManagerService,
+        (c) =>
+            new DocumentTemplateManagerService({
+                store: options?.templateStore,
+                catalog: options?.templateCatalog,
+                renderer: options?.templateRenderer,
+                contextService: c.resolve<DocumentContextService>(
+                    TOKENS.DocumentContextService,
+                ),
+            }),
+    );
 
     // 8. En Üst Seviye Orkestrasyon Servisi (Master Facade)
     container.registerFactory<DirectProcurementFacade>(
@@ -478,6 +548,8 @@ export function createDirectProcurementContainer(
                 printerService: c.resolve<PrinterService>(TOKENS.PrinterService),
                 complianceService: c.resolve<CompliancePolicyService>(TOKENS.CompliancePolicyService),
                 exportService: c.resolve<DocumentExportService>(TOKENS.DocumentExportService),
+                templateManager: c.resolve<DocumentTemplateManagerService>(TOKENS.DocumentTemplateManagerService),
+                cloneDossierUseCase: c.resolve<CloneDossierUseCase>(TOKENS.CloneDossierUseCase),
                 coreProcurementService: c.resolve<DirectProcurementService>(TOKENS.DirectProcurementService),
             }),
     );

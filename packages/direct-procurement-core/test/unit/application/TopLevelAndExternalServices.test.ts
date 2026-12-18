@@ -90,16 +90,17 @@ describe("DB Harici Servisler & En Üst Servisler (External & Top-Level Services
         const compliance = new CompliancePolicyService();
 
         it("4734 Madde 22/d parasal limitlerini ve uyarı eşiklerini doğru denetler", () => {
-            // Limit dahilinde normal dosya
-            const normal = compliance.checkMd22dLimit(150000, true);
+            // Limit dahilinde normal dosya (2026 büyükşehir limiti: 1.021.827 ₺)
+            const normal = compliance.checkMd22dLimit(150000, true, 2026);
             expect(normal.success).toBe(true);
             if (normal.success) {
+                expect(normal.data.currentLimit).toBe(1021827);
                 expect(normal.data.isWithinLimit).toBe(true);
                 expect(normal.data.isWarningThresholdExceeded).toBe(false);
             }
 
-            // %90 uyarı eşiğini aşan dosya
-            const warning = compliance.checkMd22dLimit(600000, true);
+            // %90 uyarı eşiğini aşan dosya (950.000 / 1.021.827 = %92.97)
+            const warning = compliance.checkMd22dLimit(950000, true, 2026);
             expect(warning.success).toBe(true);
             if (warning.success) {
                 expect(warning.data.isWithinLimit).toBe(true);
@@ -107,12 +108,20 @@ describe("DB Harici Servisler & En Üst Servisler (External & Top-Level Services
                 expect(warning.data.message).toContain("DİKKAT");
             }
 
-            // Limiti aşan dosya
-            const exceeded = compliance.checkMd22dLimit(700000, true);
+            // Limiti aşan dosya (1.100.000 > 1.021.827)
+            const exceeded = compliance.checkMd22dLimit(1100000, true, 2026);
             expect(exceeded.success).toBe(true);
             if (exceeded.success) {
                 expect(exceeded.data.isWithinLimit).toBe(false);
                 expect(exceeded.data.message).toContain("aşmaktadır");
+            }
+
+            // Diğer idareler için 2026 limiti: 340.391 ₺
+            const otherExceed = compliance.checkMd22dLimit(350000, false, 2026);
+            expect(otherExceed.success).toBe(true);
+            if (otherExceed.success) {
+                expect(otherExceed.data.currentLimit).toBe(340391);
+                expect(otherExceed.data.isWithinLimit).toBe(false);
             }
         });
 

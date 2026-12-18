@@ -1,6 +1,19 @@
 import { AppError, type Result } from "@worksuite-360/core";
 import type { DirectProcurementService } from "./DirectProcurementService";
 import type { DirectProcurementFacade } from "../application/services/DirectProcurementFacade";
+import type {
+    CreateDocumentInstanceParams,
+    DeleteDocumentInstanceParams,
+    DocumentInstanceService,
+    GetDocumentInstanceParams,
+    ListDocumentInstancesParams,
+    LockUnlockDocumentParams,
+    OpenDocumentInstanceParams,
+    PatchDocumentInstanceParams,
+    ResetDocumentInstanceParams,
+    SaveDocumentInstanceParams,
+    UpdateDocumentInstanceParams,
+} from "../application/services/DocumentInstanceService";
 import type { EnterQuoteCommand } from "../application/usecases/EnterQuote";
 import type { AcceptanceLine } from "../domain/file/AcceptanceRecord";
 import type { PrintJobOptions } from "../application/ports/IPrinterPort";
@@ -21,6 +34,14 @@ import type {
     UpdateDossierItemInput,
 } from "../application/contracts/IDossierItemRepository";
 import type { DossierDocumentContext } from "../application/contracts/IDocumentContext";
+import type {
+    CloneDossierCommand,
+    DossierCounts,
+} from "../application/contracts/IDossierCloneRepository";
+import type {
+    CloneDossierSource,
+    CloneDosyaResult,
+} from "../application/usecases/CloneDossier";
 import type {
     CreateProcurementFileDto,
     ListProcurementFilesFilter,
@@ -103,11 +124,27 @@ export const IPC_PROCUREMENT_CHANNELS = {
     CREATE_FILE: "procurement:files:create",
     UPDATE_FILE: "procurement:files:update",
     OPEN_FILE: "procurement:files:open",
+    NEXT_FILE_NUMBER: "procurement:files:next-number",
+    GET_FILE_COUNTS: "procurement:files:counts",
+    CLONE_FILE: "procurement:files:clone",
     GET_DOCUMENT_CONTEXT: "procurement:documents:get-context",
     LIST_AVAILABLE_TEMPLATES: "procurement:documents:list-templates",
     PREVIEW_DOCUMENT: "procurement:documents:preview",
     EXPORT_DOCUMENT_PDF: "procurement:documents:export-pdf",
     COMPILE_DOCUMENT_HTML: "procurement:documents:compile-html",
+    // Merkezi Belge Örneği (DocumentInstanceService) Kanalları
+    DOC_INSTANCE_CREATE: "procurement:doc-instance:create",
+    DOC_INSTANCE_OPEN: "procurement:doc-instance:open",
+    DOC_INSTANCE_GET: "procurement:doc-instance:get",
+    DOC_INSTANCE_LIST: "procurement:doc-instance:list",
+    DOC_INSTANCE_UPDATE: "procurement:doc-instance:update",
+    DOC_INSTANCE_PATCH: "procurement:doc-instance:patch",
+    DOC_INSTANCE_SAVE: "procurement:doc-instance:save",
+    DOC_INSTANCE_DELETE: "procurement:doc-instance:delete",
+    DOC_INSTANCE_RESET: "procurement:doc-instance:reset",
+    DOC_INSTANCE_LOCK: "procurement:doc-instance:lock",
+    DOC_INSTANCE_UNLOCK: "procurement:doc-instance:unlock",
+    DOC_INSTANCE_REVISIONS: "procurement:doc-instance:revisions",
 } as const;
 
 export type ProcurementIpcChannel =
@@ -446,12 +483,113 @@ export function registerProcurementFacadeIpcHandlers(
 
     registerSafeHandler(
         ipcMain,
+        IPC_PROCUREMENT_CHANNELS.NEXT_FILE_NUMBER,
+        (params?: { targetYear?: number; existingFiles?: readonly CloneDossierSource[] }) =>
+            facade.getNextDossierNumber(params?.targetYear, params?.existingFiles),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.GET_FILE_COUNTS,
+        (dosyaId: number) => facade.getDossierCounts(dosyaId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.CLONE_FILE,
+        (command: CloneDossierCommand) => facade.cloneDossier(command),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
         IPC_PROCUREMENT_CHANNELS.GET_DOCUMENT_CONTEXT,
         (params: number | { dossierId: number; forceRefresh?: boolean }) => {
             const dossierId = typeof params === "number" ? params : params?.dossierId;
             const forceRefresh = typeof params === "number" ? false : Boolean(params?.forceRefresh);
             return facade.getDocumentContext(dossierId, { forceRefresh });
         },
+        options,
+    );
+}
+
+export function registerDocumentInstanceIpcHandlers(
+    ipcMain: IpcMainLike,
+    documentInstanceService: DocumentInstanceService,
+    options?: RegisterProcurementIpcOptions,
+): void {
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_CREATE,
+        (params: CreateDocumentInstanceParams) => documentInstanceService.createDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_OPEN,
+        (params: OpenDocumentInstanceParams) => documentInstanceService.openDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_GET,
+        (params: GetDocumentInstanceParams) => documentInstanceService.getDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_LIST,
+        (params: ListDocumentInstancesParams) => documentInstanceService.listDocuments(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_UPDATE,
+        (params: UpdateDocumentInstanceParams) => documentInstanceService.updateDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_PATCH,
+        (params: PatchDocumentInstanceParams) => documentInstanceService.patchDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_SAVE,
+        (params: SaveDocumentInstanceParams) => documentInstanceService.saveDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_DELETE,
+        (params: DeleteDocumentInstanceParams) => documentInstanceService.deleteDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_RESET,
+        (params: ResetDocumentInstanceParams) => documentInstanceService.resetDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_LOCK,
+        (params: LockUnlockDocumentParams) => documentInstanceService.lockDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_UNLOCK,
+        (params: LockUnlockDocumentParams) => documentInstanceService.unlockDocument(params),
+        options,
+    );
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_REVISIONS,
+        (documentId: string) => documentInstanceService.listRevisions(documentId),
         options,
     );
 }
@@ -465,6 +603,7 @@ export function registerAllProcurementIpcHandlers(
     deps: {
         service: DirectProcurementService;
         facade: DirectProcurementFacade;
+        documentInstanceService?: DocumentInstanceService;
     },
     options?: RegisterProcurementIpcOptions,
 ): void {
@@ -473,6 +612,9 @@ export function registerAllProcurementIpcHandlers(
         ...options,
         includeGetFile: false,
     });
+    if (deps.documentInstanceService) {
+        registerDocumentInstanceIpcHandlers(ipcMain, deps.documentInstanceService, options);
+    }
 }
 
 /**
@@ -690,6 +832,22 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         ): Promise<ProcurementIpcResponse<{ file: ProcurementFileDto; detail: any }>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OPEN_FILE, fileId);
         },
+        async getNextFileNumber(params?: {
+            targetYear?: number;
+            existingFiles?: readonly CloneDossierSource[];
+        }): Promise<ProcurementIpcResponse<string>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.NEXT_FILE_NUMBER, params);
+        },
+        async getFileCounts(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DossierCounts>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.GET_FILE_COUNTS, dosyaId);
+        },
+        async cloneFile(
+            command: CloneDossierCommand,
+        ): Promise<ProcurementIpcResponse<CloneDosyaResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.CLONE_FILE, command);
+        },
         async getDocumentContext(params: {
             dossierId: number;
             forceRefresh?: boolean;
@@ -704,20 +862,31 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         async previewDocument(params: {
             dossierId: number;
             templateId: string;
+            documentId?: string;
+            scopeKey?: string;
+            dataOverride?: Record<string, unknown>;
             orientation?: "portrait" | "landscape";
+            forceRefresh?: boolean;
         }): Promise<ProcurementIpcResponse<any>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PREVIEW_DOCUMENT, params);
         },
         async exportDocumentPdf(params: {
             dossierId: number;
             templateId: string;
+            documentId?: string;
+            scopeKey?: string;
+            dataOverride?: Record<string, unknown>;
             orientation?: "portrait" | "landscape";
+            forceRefresh?: boolean;
         }): Promise<ProcurementIpcResponse<any>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.EXPORT_DOCUMENT_PDF, params);
         },
         async compileDocumentHtml(params: {
+            dossierId?: number;
+            documentId?: string;
             templateId: string;
-            data: Record<string, unknown>;
+            data?: Record<string, unknown>;
+            dataOverride?: Record<string, unknown>;
             orientation?: "portrait" | "landscape";
             personelListesi?: unknown[];
             firmaListesi?: unknown[];
@@ -726,6 +895,42 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             skipProjection?: boolean;
         }): Promise<ProcurementIpcResponse<any>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.COMPILE_DOCUMENT_HTML, params);
+        },
+        async createDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_CREATE, params);
+        },
+        async openDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_OPEN, params);
+        },
+        async getDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_GET, params);
+        },
+        async listDocumentInstances(params: any): Promise<ProcurementIpcResponse<any[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_LIST, params);
+        },
+        async updateDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_UPDATE, params);
+        },
+        async patchDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_PATCH, params);
+        },
+        async saveDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_SAVE, params);
+        },
+        async deleteDocumentInstance(params: any): Promise<ProcurementIpcResponse<boolean>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_DELETE, params);
+        },
+        async resetDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_RESET, params);
+        },
+        async lockDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_LOCK, params);
+        },
+        async unlockDocumentInstance(params: any): Promise<ProcurementIpcResponse<any>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_UNLOCK, params);
+        },
+        async listDocumentRevisions(documentId: string): Promise<ProcurementIpcResponse<any[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_REVISIONS, documentId);
         },
     };
 }

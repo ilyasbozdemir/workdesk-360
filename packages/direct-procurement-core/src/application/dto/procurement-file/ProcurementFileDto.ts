@@ -32,6 +32,23 @@ export interface UpdateProcurementFileDto {
     budgetCode?: string;
     estimatedCost?: number;
     deliveryDays?: number;
+    deliveryDate?: string | null;
+    requiresContract?: boolean;
+    calculationBasis?: string | null;
+    estimatedCostDate?: string | null;
+    procurementDate?: string | null;
+    priceResearchApprovalStatus?: "taslak" | "onaylandi" | null;
+    priceResearchApprovalDate?: string | null;
+    archiveChecklist?: string | null;
+    archiveLocation?: string | null;
+    archiveFolderNo?: string | null;
+    archiveShelfNo?: string | null;
+    isClosed?: boolean;
+    status?: string;
+    isLocked?: boolean;
+    lockReason?: string | null;
+    templatePreferences?: Record<string, unknown> | null;
+    templatePreferencesPatch?: Record<string, unknown>;
 }
 
 export interface ListProcurementFilesFilter {
@@ -68,6 +85,19 @@ export interface ProcurementFileDto {
     budgetType?: string;
     contractType?: string;
     deliveryDays?: number;
+    deliveryDate?: string;
+    requiresContract?: boolean;
+    calculationBasis?: string;
+    estimatedCostDate?: string;
+    procurementDate?: string;
+    priceResearchApprovalStatus?: string;
+    priceResearchApprovalDate?: string | null;
+    archiveChecklist?: string | null;
+    archiveLocation?: string;
+    archiveFolderNo?: string;
+    archiveShelfNo?: string;
+    isClosed?: boolean;
+    templatePreferences?: Record<string, unknown>;
     unitName?: string;
     createdAt?: string | Date;
     updatedAt?: string | Date;

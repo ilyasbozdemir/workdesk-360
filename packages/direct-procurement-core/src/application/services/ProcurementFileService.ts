@@ -164,6 +164,14 @@ export class ProcurementFileService {
                 file.updateDates({ deliveryDays: dto.deliveryDays });
             }
 
+            const mergedTemplatePrefs =
+                dto.templatePreferencesPatch !== undefined
+                    ? {
+                          ...(file.templatePreferences || {}),
+                          ...dto.templatePreferencesPatch,
+                      }
+                    : dto.templatePreferences;
+
             const patchPayload: Record<string, unknown> = {
                 subject: file.subject,
                 description: dto.description !== undefined ? dto.description : file.description,
@@ -178,9 +186,26 @@ export class ProcurementFileService {
                 estimatedCost: file.estimatedCost,
                 deliveryDays: file.deliveryDays,
                 presentedAuthority: dto.presentedAuthority ?? file.presentedAuthority,
-                status: file.status,
-                isLocked: file.isLocked,
-                lockReason: file.lockReason,
+                status: dto.status ?? file.status,
+                isLocked: dto.isLocked ?? file.isLocked,
+                lockReason: dto.lockReason !== undefined ? dto.lockReason : file.lockReason,
+                ...(dto.deliveryDate !== undefined ? { deliveryDate: dto.deliveryDate } : {}),
+                ...(dto.requiresContract !== undefined ? { requiresContract: dto.requiresContract } : {}),
+                ...(dto.calculationBasis !== undefined ? { calculationBasis: dto.calculationBasis } : {}),
+                ...(dto.estimatedCostDate !== undefined ? { estimatedCostDate: dto.estimatedCostDate } : {}),
+                ...(dto.procurementDate !== undefined ? { procurementDate: dto.procurementDate } : {}),
+                ...(dto.priceResearchApprovalStatus !== undefined
+                    ? { priceResearchApprovalStatus: dto.priceResearchApprovalStatus }
+                    : {}),
+                ...(dto.priceResearchApprovalDate !== undefined
+                    ? { priceResearchApprovalDate: dto.priceResearchApprovalDate }
+                    : {}),
+                ...(dto.archiveChecklist !== undefined ? { archiveChecklist: dto.archiveChecklist } : {}),
+                ...(dto.archiveLocation !== undefined ? { archiveLocation: dto.archiveLocation } : {}),
+                ...(dto.archiveFolderNo !== undefined ? { archiveFolderNo: dto.archiveFolderNo } : {}),
+                ...(dto.archiveShelfNo !== undefined ? { archiveShelfNo: dto.archiveShelfNo } : {}),
+                ...(dto.isClosed !== undefined ? { isClosed: dto.isClosed } : {}),
+                ...(mergedTemplatePrefs !== undefined ? { templatePreferences: mergedTemplatePrefs } : {}),
             };
 
             return this.repo.update(id, patchPayload as any);

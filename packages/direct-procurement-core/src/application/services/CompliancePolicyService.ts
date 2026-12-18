@@ -12,6 +12,11 @@ import {
     type RuleEvaluationResult,
 } from "../../domain/rules/fiyatFarkiRuleEngine";
 import type { AuditLogPort } from "../ports";
+import {
+    KIK_LIMIT_DONEMLERI,
+    md22dLimiti,
+    type IdareTipi,
+} from "../../domain/kik/limits";
 
 export interface LimitCheckResult {
     isWithinLimit: boolean;
@@ -51,9 +56,19 @@ export interface RequiredAcceptanceDocumentsResult {
  * Veritabanından bağımsız (DB-agnostic) çalışır; kural motoru olarak görev yapar.
  */
 export class CompliancePolicyService {
-    // 2026 yılı KİK Madde 22/d Parasal Limitleri (Tebliğ uyarınca güncellenebilir)
-    private static readonly LIMIT_2026_METROPOLITAN = 636800; // Büyükşehir belediyesi sınırları içindeki idareler
-    private static readonly LIMIT_2026_OTHER = 212170; // Diğer idareler
+    private resolveMd22dLimit(isMetropolitan: boolean, budgetYear: number): number {
+        const idare: IdareTipi = isMetropolitan ? "buyuksehir" : "diger";
+        const probeDate = `${budgetYear}-06-01`;
+        const matched = KIK_LIMIT_DONEMLERI.find(
+            (d) => probeDate >= d.baslangic && probeDate <= d.bitis,
+        );
+        const targetDate =
+            matched?.baslangic ??
+            (probeDate < KIK_LIMIT_DONEMLERI[0]!.baslangic
+                ? KIK_LIMIT_DONEMLERI[0]!.baslangic
+                : KIK_LIMIT_DONEMLERI[KIK_LIMIT_DONEMLERI.length - 1]!.baslangic);
+        return md22dLimiti(targetDate, idare).toDecimal().toNumber();
+    }
 
     /**
      * Dosya yaklaşık maliyetinin 22/d parasal limitleri dahilinde olup olmadığını denetler.
@@ -72,9 +87,7 @@ export class CompliancePolicyService {
             );
         }
 
-        const currentLimit = isMetropolitan
-            ? CompliancePolicyService.LIMIT_2026_METROPOLITAN
-            : CompliancePolicyService.LIMIT_2026_OTHER;
+        const currentLimit = this.resolveMd22dLimit(isMetropolitan, budgetYear);
 
         const utilizationRate = Math.round((estimatedCost / currentLimit) * 10000) / 100;
         const isWithinLimit = estimatedCost <= currentLimit;

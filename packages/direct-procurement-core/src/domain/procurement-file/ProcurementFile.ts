@@ -155,6 +155,15 @@ export interface ProcurementFileProps {
     skippedDocuments?: string[];
     templatePreferences?: Record<string, unknown>;
 
+    estimatedCostDate?: string;
+    priceResearchApprovalStatus?: string;
+    priceResearchApprovalDate?: string;
+    archiveChecklist?: string;
+    archiveLocation?: string;
+    archiveFolderNo?: string;
+    archiveShelfNo?: string;
+    isClosed?: boolean;
+
     notes?: string;
     repetitionNumber?: number;
 
@@ -500,6 +509,38 @@ export class ProcurementFile {
 
     get templatePreferences(): Readonly<Record<string, unknown>> {
         return this._props.templatePreferences ?? {};
+    }
+
+    get estimatedCostDate(): string | undefined {
+        return this._props.estimatedCostDate;
+    }
+
+    get priceResearchApprovalStatus(): string | undefined {
+        return this._props.priceResearchApprovalStatus;
+    }
+
+    get priceResearchApprovalDate(): string | undefined {
+        return this._props.priceResearchApprovalDate;
+    }
+
+    get archiveChecklist(): string | undefined {
+        return this._props.archiveChecklist;
+    }
+
+    get archiveLocation(): string | undefined {
+        return this._props.archiveLocation;
+    }
+
+    get archiveFolderNo(): string | undefined {
+        return this._props.archiveFolderNo;
+    }
+
+    get archiveShelfNo(): string | undefined {
+        return this._props.archiveShelfNo;
+    }
+
+    get isClosed(): boolean {
+        return this._props.isClosed ?? false;
     }
 
     get notes(): string | undefined {

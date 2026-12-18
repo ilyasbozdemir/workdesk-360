@@ -7,12 +7,13 @@
  * - person: tek kişi (Örn: Hazırlayan, Onaylayan, Gerçekleştirme Görevlisi)
  * - person-list: birden fazla kişi (Örn: Araştırma Görevlileri, Komisyon Üyeleri, Muayene Komisyonu)
  * - unit: birim / makam (Örn: Sunulacak Makam, İhtiyaç Yeri)
+ * - firm: muhatap firma (Örn: İstekli Firma, Tedarikçi)
  *
  * RouteSource: Varsayılan değer nereden okunacak?
  * - settings: sistem / şablon varsayılan ayarları
  * - document: aktif dosya verileri
  */
-export type RouteKind = "person" | "person-list" | "unit";
+export type RouteKind = "person" | "person-list" | "unit" | "firm";
 export type RouteSource = "settings" | "document";
 
 /**
