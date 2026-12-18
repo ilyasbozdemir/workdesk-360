@@ -63,6 +63,13 @@ export function DocumentPreviewModalV3(
     saveSuccess,
     saveError,
     isDirty,
+    isLocked,
+    baseVersion,
+    persistentDocumentId,
+    conflictState,
+    handleResolveConflict,
+    handleToggleLock,
+    handleCreateIndependentCopy,
     downloadOpen,
     setDownloadOpen,
     sidebarOpen,
@@ -200,6 +207,13 @@ export function DocumentPreviewModalV3(
         saveSuccess={saveSuccess}
         saveError={saveError}
         isDirty={isDirty}
+        isLocked={isLocked}
+        baseVersion={baseVersion}
+        persistentDocumentId={persistentDocumentId}
+        conflictState={conflictState}
+        handleResolveConflict={handleResolveConflict}
+        handleToggleLock={handleToggleLock}
+        handleCreateIndependentCopy={handleCreateIndependentCopy}
         handleSaveToDb={handleSaveToDb}
         isPrinting={isPrinting}
         handlePrint={handlePrint}

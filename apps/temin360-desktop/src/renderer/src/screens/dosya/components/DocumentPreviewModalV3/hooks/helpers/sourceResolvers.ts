@@ -1,4 +1,10 @@
-import { DocumentEngine } from '@worksuite-360/document-engine'
+import {
+  buildFirmTargetFields,
+  DocumentEngine,
+  extractFirmId,
+  findFirmRecord
+} from '@worksuite-360/document-engine'
+import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
 import {
   isMuayeneOrKabulTemplate,
   normalizePersonelLookupKey,
@@ -210,9 +216,28 @@ export const dosyaResolver: DocumentResolver = {
 
     const lists = await loadDosyaLists(source.dosyaId)
 
-    const docRecord = await DocumentEngine.loadOrCreateDocument({
+    const rawFirma = (context?.selectedFirma as Record<string, unknown> | null) || null
+    const contextScopeFirmId = extractFirmId(context?.scopeId)
+    const derivedFirmId = extractFirmId(rawFirma) ?? contextScopeFirmId
+    const effectiveScopeType =
+      context?.scopeType ?? (derivedFirmId !== null ? 'firm' : 'general')
+    const effectiveScopeId =
+      context?.scopeId !== undefined && context?.scopeId !== null
+        ? context.scopeId
+        : derivedFirmId
+    const effectiveScopeKey =
+      context?.scopeKey ||
+      (effectiveScopeType === 'firm' && effectiveScopeId !== null
+        ? `firma:${String(effectiveScopeId)}`
+        : 'default')
+
+    let docRecord = await DocumentEngine.loadOrCreateDocument({
       dosyaId: source.dosyaId,
+      documentId: context?.persistentDocumentId ?? undefined,
       templateKey: templateId,
+      scopeType: effectiveScopeType,
+      scopeId: effectiveScopeId,
+      scopeKey: effectiveScopeKey,
       context: {
         ...context,
         personelListesi: context?.personelListesi ?? lists.personel,
@@ -221,6 +246,85 @@ export const dosyaResolver: DocumentResolver = {
       }
     })
 
+    // Eğer belge örneği henüz kalıcı bir documentId'ye sahip değilse (veya kopya belge modundaysak),
+    // merkezi DocumentInstanceService üzerinden deterministik veya kopya UUID örneği aç/oluştur.
+    let ensuredInstanceMeta: {
+      documentId?: string | null
+      version?: number
+      isLocked?: boolean
+      scopeType?: 'general' | 'firm' | 'custom'
+      scopeId?: string | number | null
+      scopeKey?: string | null
+    } = {
+      documentId: docRecord.documentId ?? null,
+      version: docRecord.version ?? 0,
+      isLocked: Boolean(docRecord.isLocked),
+      scopeType: docRecord.scopeType ?? effectiveScopeType,
+      scopeId: docRecord.scopeId ?? effectiveScopeId,
+      scopeKey: docRecord.scopeKey ?? effectiveScopeKey
+    }
+
+    if (
+      typeof window !== 'undefined' &&
+      (window as any).electron?.ipcRenderer &&
+      (!docRecord.isExisting || (context?.allowDuplicateCopy && !context?.persistentDocumentId))
+    ) {
+      try {
+        const client = getProcurementClient()
+        const instanceRes = context?.allowDuplicateCopy
+          ? await client.createDocumentInstance({
+              dosyaId: source.dosyaId,
+              templateKey: templateId,
+              scope: {
+                scopeType: effectiveScopeType,
+                scopeId: effectiveScopeId,
+                scopeKey: effectiveScopeKey
+              },
+              allowDuplicateCopy: true,
+              initialData: {
+                ...((docRecord.data as Record<string, unknown>) || {}),
+                ...(context?.initialData && typeof context.initialData === 'object'
+                  ? context.initialData
+                  : {})
+              }
+            })
+          : await client.openDocumentInstance({
+              documentId: context?.persistentDocumentId || undefined,
+              dosyaId: source.dosyaId,
+              templateKey: templateId,
+              scope: {
+                scopeType: effectiveScopeType,
+                scopeId: effectiveScopeId,
+                scopeKey: effectiveScopeKey
+              },
+              createIfMissing: false
+            })
+
+        if (instanceRes?.success && instanceRes.data) {
+          ensuredInstanceMeta = {
+            documentId: instanceRes.data.documentId ?? ensuredInstanceMeta.documentId,
+            version: Number(instanceRes.data.version ?? ensuredInstanceMeta.version ?? 0),
+            isLocked: Boolean(instanceRes.data.isLocked ?? ensuredInstanceMeta.isLocked),
+            scopeType: instanceRes.data.scopeType ?? ensuredInstanceMeta.scopeType,
+            scopeId: instanceRes.data.scopeId ?? ensuredInstanceMeta.scopeId,
+            scopeKey: instanceRes.data.scopeKey ?? ensuredInstanceMeta.scopeKey
+          }
+          if (instanceRes.data.data && typeof instanceRes.data.data === 'object') {
+            docRecord = {
+              ...docRecord,
+              data: {
+                ...((docRecord.data as Record<string, unknown>) || {}),
+                ...instanceRes.data.data
+              },
+              isExisting: true
+            }
+          }
+        }
+      } catch {
+        // IPC hazır değilse (test vb.) bellek içi veri ile devam edilir
+      }
+    }
+
     const headerObj = (docRecord.headerData || {}) as Record<string, unknown>
     const rawDocData = (docRecord.data || {}) as Record<string, unknown>
     const hasSavedSnapshot = Boolean(docRecord.isExisting)
@@ -228,7 +332,16 @@ export const dosyaResolver: DocumentResolver = {
 
     const dataObj: Record<string, unknown> = {
       ...headerObj,
+      ...(!hasSavedSnapshot && context?.initialData && typeof context.initialData === 'object'
+        ? context.initialData
+        : {}),
       ...rawDocData,
+      ...(ensuredInstanceMeta.documentId
+        ? { documentId: ensuredInstanceMeta.documentId }
+        : {}),
+      scopeType: ensuredInstanceMeta.scopeType,
+      scopeId: ensuredInstanceMeta.scopeId ?? null,
+      scopeKey: ensuredInstanceMeta.scopeKey ?? 'default',
       _hasSavedSnapshot: hasSavedSnapshot,
       _isBaseDefaultAntet: !hasSavedSnapshot,
       // Kayıtlı snapshot yoksa (veya eski snapshot'ta kurumIci kaydedilmemişse)
@@ -239,8 +352,51 @@ export const dosyaResolver: DocumentResolver = {
           : defaultKurumIci
     }
     const isLockedSnapshot = Boolean(
-      (rawDocData.snapshot as { locked?: boolean } | undefined)?.locked === true
+      ensuredInstanceMeta.isLocked ||
+        (rawDocData.snapshot as { locked?: boolean } | undefined)?.locked === true
     )
+
+    if (!isLockedSnapshot && (rawFirma || derivedFirmId !== null)) {
+      const matchedFirm = findFirmRecord(lists.firma, derivedFirmId, rawFirma)
+      const targetFirmRecord = matchedFirm || rawFirma
+      const firmFields = targetFirmRecord ? buildFirmTargetFields(targetFirmRecord) : null
+      if (firmFields) {
+        if (!hasSavedSnapshot || !dataObj.firmaId) {
+          dataObj.firmaId = firmFields.firmaId
+        }
+        if (!hasSavedSnapshot || !dataObj.selectedFirma) {
+          dataObj.selectedFirma = firmFields.selectedFirma
+        }
+        if (!hasSavedSnapshot || !String(dataObj.firmaUnvani || '').trim()) {
+          dataObj.firmaUnvani = firmFields.firmaUnvani
+          dataObj.teklifSahibi = firmFields.teklifSahibi
+        }
+        if (
+          !hasSavedSnapshot ||
+          !String(dataObj.sayinIlgili || '').trim() ||
+          /^say[ıi]n\s+[iİ]lgili[,;.]?$/i.test(String(dataObj.sayinIlgili || '').trim())
+        ) {
+          dataObj.sayinIlgili = firmFields.sayinIlgili
+        }
+        if (!hasSavedSnapshot || !String(dataObj.firmaAdresi || '').trim()) {
+          dataObj.firmaAdresi = firmFields.firmaAdresi
+          dataObj.tebligatAdresi = firmFields.tebligatAdresi
+        }
+        if (!hasSavedSnapshot || !String(dataObj.firmaSehir || '').trim()) {
+          dataObj.firmaSehir = firmFields.firmaSehir
+        }
+        if (!hasSavedSnapshot || !String(dataObj.vergiNo || dataObj.firmaVergiNo || '').trim()) {
+          dataObj.firmaVergiNo = firmFields.firmaVergiNo
+          dataObj.vergiNo = firmFields.vergiNo
+        }
+        if (!hasSavedSnapshot || !String(dataObj.telefonFaks || '').trim()) {
+          dataObj.telefonFaks = firmFields.telefonFaks
+        }
+        if (!hasSavedSnapshot || !String(dataObj.eposta || '').trim()) {
+          dataObj.eposta = firmFields.eposta
+        }
+      }
+    }
 
     if (!isLockedSnapshot) {
       const currentMakam = String(dataObj.sunulacakMakamAdi || dataObj.sunulacakMakam || '').trim()
@@ -328,6 +484,12 @@ export const dosyaResolver: DocumentResolver = {
     return {
       resolvedData: dataObj,
       formData: dataObj,
+      persistentDocumentId: ensuredInstanceMeta.documentId ?? null,
+      scopeType: ensuredInstanceMeta.scopeType ?? effectiveScopeType,
+      scopeId: ensuredInstanceMeta.scopeId ?? effectiveScopeId,
+      scopeKey: ensuredInstanceMeta.scopeKey ?? effectiveScopeKey,
+      version: ensuredInstanceMeta.version ?? 0,
+      isLocked: isLockedSnapshot,
       personelListesi: pick(docRecord.personelListesi, lists.personel),
       birimListesi: pick(docRecord.birimListesi, lists.birim),
       firmaListesi: pick(docRecord.firmaListesi, lists.firma),

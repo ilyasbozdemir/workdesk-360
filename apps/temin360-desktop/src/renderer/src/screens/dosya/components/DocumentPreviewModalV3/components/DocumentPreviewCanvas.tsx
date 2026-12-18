@@ -139,21 +139,20 @@ export function DocumentPreviewCanvas({
     );
   }
 
-  const effectivePersonelListesi = isEditingMode
-    ? personelListesi && personelListesi.length > 0
+  const effectivePersonelListesi =
+    personelListesi && personelListesi.length > 0
       ? personelListesi
-      : separateLookups.personelListesi
-    : [];
-  const effectiveFirmaListesi = isEditingMode
-    ? firmaListesi && firmaListesi.length > 0
+      : isEditingMode
+        ? separateLookups.personelListesi
+        : [];
+  const effectiveFirmaListesi =
+    firmaListesi && firmaListesi.length > 0
       ? firmaListesi
-      : separateLookups.firmaListesi
-    : [];
-  const effectiveBirimListesi = isEditingMode
-    ? birimListesi && birimListesi.length > 0
+      : separateLookups.firmaListesi;
+  const effectiveBirimListesi =
+    birimListesi && birimListesi.length > 0
       ? birimListesi
-      : separateLookups.birimListesi
-    : [];
+      : separateLookups.birimListesi;
 
   // Preview ve Export (PDF / DOCX / Print) aynı ortak projection hazırlayıcısını kullanır
   const mergedData = buildProjectedDocumentData({

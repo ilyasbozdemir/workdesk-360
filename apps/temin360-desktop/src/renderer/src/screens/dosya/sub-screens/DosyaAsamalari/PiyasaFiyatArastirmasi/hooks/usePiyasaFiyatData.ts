@@ -500,11 +500,12 @@ export function usePiyasaFiyatData(
       setMaliyetCetveliTarihi(newVal)
       if (activeDosyaId) {
         try {
-          await window.electron.ipcRenderer.invoke(
-            'db:run',
-            'UPDATE DATA_TeminDosyasi SET maliyet_cetveli_tarihi = ? WHERE id = ?',
-            [newVal || null, activeDosyaId]
-          )
+          const res = await getProcurementClient().updateFile(activeDosyaId, {
+            estimatedCostDate: newVal || null
+          })
+          if (!res.success) {
+            console.error('Failed to update maliyet_cetveli_tarihi via IPC:', res.error)
+          }
         } catch (err) {
           console.error('Failed to update maliyet_cetveli_tarihi in DB:', err)
         }
@@ -518,11 +519,13 @@ export function usePiyasaFiyatData(
     const nextDurum = piyasaFiyatOnayDurumu === 'onaylandi' ? 'taslak' : 'onaylandi'
     const nextTarih = nextDurum === 'onaylandi' ? new Date().toISOString() : null
 
-    await window.electron.ipcRenderer.invoke(
-      'db:query',
-      'UPDATE DATA_TeminDosyasi SET piyasa_fiyat_onay_durumu = ?, piyasa_fiyat_onay_tarihi = ? WHERE id = ?',
-      [nextDurum, nextTarih, activeDosyaId]
-    )
+    const res = await getProcurementClient().updateFile(activeDosyaId, {
+      priceResearchApprovalStatus: nextDurum,
+      priceResearchApprovalDate: nextTarih
+    })
+    if (!res.success) {
+      throw new Error(res.error?.message || 'Piyasa fiyat onay durumu kaydedilemedi.')
+    }
     setPiyasaFiyatOnayDurumu(nextDurum)
     setPiyasaFiyatOnayTarihi(nextTarih)
     return nextDurum

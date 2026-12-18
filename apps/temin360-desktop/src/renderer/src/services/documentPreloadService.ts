@@ -87,18 +87,23 @@ class DocumentPreloadService {
     this.hoverDebounce.clear()
   }
 
-  private getKey(documentId: string, dosyaId: number = 0): string {
+  private getKey(documentId: string, dosyaId: number = 0, scopeKey: string = 'default'): string {
     const canonical = resolveTemplateKey(documentId)
     const cleanDoc = (canonical || documentId)
       .replace(/\.html$/i, '')
       .trim()
       .toLowerCase()
-    return `${dosyaId}_${cleanDoc}`
+    const cleanScope = String(scopeKey || 'default').trim() || 'default'
+    return `${dosyaId}_${cleanDoc}_${cleanScope}`
   }
 
-  public getCachedDocument(documentId: string, dosyaId: number = 0): PreloadedDocumentData | null {
+  public getCachedDocument(
+    documentId: string,
+    dosyaId: number = 0,
+    scopeKey: string = 'default'
+  ): PreloadedDocumentData | null {
     if (!documentId) return null
-    const key = this.getKey(documentId, dosyaId)
+    const key = this.getKey(documentId, dosyaId, scopeKey)
     const cached = this.cache.get(key)
     if (!cached) return null
 
@@ -114,10 +119,11 @@ class DocumentPreloadService {
   public updateCachedResolvedData(
     documentId: string,
     dosyaId: number = 0,
-    resolvedData: any
+    resolvedData: any,
+    scopeKey: string = 'default'
   ): void {
     if (!documentId) return
-    const key = this.getKey(documentId, dosyaId)
+    const key = this.getKey(documentId, dosyaId, scopeKey)
     const existing = this.cache.get(key)
     if (existing) {
       existing.resolvedData = { ...existing.resolvedData, ...resolvedData }
@@ -135,12 +141,13 @@ class DocumentPreloadService {
 
   public async preloadDocument(
     documentId: string,
-    dosyaId: number = 0
+    dosyaId: number = 0,
+    scopeKey: string = 'default'
   ): Promise<PreloadedDocumentData | null> {
     if (!documentId) return null
-    const key = this.getKey(documentId, dosyaId)
+    const key = this.getKey(documentId, dosyaId, scopeKey)
 
-    const existing = this.getCachedDocument(documentId, dosyaId)
+    const existing = this.getCachedDocument(documentId, dosyaId, scopeKey)
     if (existing) {
       return existing
     }
@@ -170,7 +177,8 @@ class DocumentPreloadService {
           try {
             const getRes = await window.electron.ipcRenderer.invoke('belge:get-document', {
               dosyaId,
-              templateKey: resolvedId
+              templateKey: resolvedId,
+              scopeKey
             })
             if (getRes?.success && getRes.exists && getRes.record?.data) {
               savedSnapshot = getRes.record.data

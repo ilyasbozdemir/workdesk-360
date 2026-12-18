@@ -14,6 +14,7 @@ import { BiddingFirm, BiddingKalem } from './types'
 import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { documentPreloadService } from '../../../../../../services/documentPreloadService'
 import { executeSetWinnerTransaction } from '../../../../../../services/dossier/winnerSyncService'
+import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
 
 export function calculateEstimatedCost(
   items: BiddingKalem[],
@@ -181,24 +182,25 @@ export function usePiyasaFiyatCalculation(
         }
         const snapshotJson = JSON.stringify(snapshotPayload)
 
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET hesaplama_esasi = ?, yaklasik_maliyet = CASE WHEN ? > 0 THEN ? ELSE yaklasik_maliyet END WHERE id = ?',
-          [canonicalEsas, total, total, activeDosyaId]
-        )
+        const updateRes = await getProcurementClient().updateFile(activeDosyaId, {
+          calculationBasis: canonicalEsas,
+          ...(total > 0 ? { estimatedCost: total } : {})
+        })
+        if (!updateRes.success) {
+          console.warn('Hesaplama esası güncellenemedi:', updateRes.error)
+        }
 
-        // Temin ID bazlı aktif hesaplama esası snapshot'ını kaydet (yazdır/önizleme referansı)
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_id, sablon_kodu, veri_json, is_active, is_deleted, updated_at)
-           VALUES (?, NULL, 'piyasa-hesaplama-esasi-snapshot', ?, 1, 0, CURRENT_TIMESTAMP)
-           ON CONFLICT(dosya_id, sablon_kodu) DO UPDATE SET
-             veri_json = excluded.veri_json,
-             is_active = 1,
-             is_deleted = 0,
-             updated_at = CURRENT_TIMESTAMP`,
-          [activeDosyaId, snapshotJson]
-        )
+        // Temin ID bazlı aktif hesaplama esası snapshot'ını merkezi DocumentInstanceService üzerinden kaydet
+        const saveSnapRes = await getProcurementClient().saveDocumentInstance({
+          dosyaId: activeDosyaId,
+          templateKey: 'piyasa-hesaplama-esasi-snapshot',
+          title: `Hesaplama Esası Snapshot (${canonicalEsas})`,
+          data: snapshotPayload,
+          revisionReason: 'REFRESH_SOURCE'
+        })
+        if (!saveSnapRes.success) {
+          console.warn('Hesaplama esası snapshot kaydı atlandı:', saveSnapRes.error)
+        }
 
         // Değişiklik geçmişi için kalıcı revizyon kaydı oluştur
         const revRes = await window.electron.ipcRenderer.invoke(
@@ -264,11 +266,12 @@ export function usePiyasaFiyatCalculation(
 
           if (winnerFirma && winnerFirma.teklif_toplami && winnerFirma.teklif_toplami > 0) {
             if (isLowestBasis) {
-              await window.electron.ipcRenderer.invoke(
-                'db:run',
-                'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = ? WHERE id = ?',
-                [winnerFirma.teklif_toplami, activeDosyaId]
-              )
+              const costRes = await getProcurementClient().updateFile(activeDosyaId, {
+                estimatedCost: winnerFirma.teklif_toplami
+              })
+              if (!costRes.success) {
+                console.warn('Kazanan firma yaklaşık maliyeti güncellenemedi:', costRes.error)
+              }
             }
           }
         }

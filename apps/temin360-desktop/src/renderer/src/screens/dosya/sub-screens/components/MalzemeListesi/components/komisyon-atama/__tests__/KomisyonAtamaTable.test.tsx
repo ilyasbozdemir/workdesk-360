@@ -26,7 +26,7 @@ describe('KomisyonAtamaTable & sanitizeGorevName (#107)', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Yeni Üye Ekle/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Yeni Görevli Ekle/i }))
     expect(onAddRow).toHaveBeenCalledTimes(1)
     expect(onAddRow).toHaveBeenCalledWith()
   })

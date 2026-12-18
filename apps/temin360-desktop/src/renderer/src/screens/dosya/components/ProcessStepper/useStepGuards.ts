@@ -8,6 +8,7 @@ import {
 } from '@temin360/direct-procurement-core'
 import { useAppEventListener } from '../../../../utils/appEvents'
 import { fetchCanonicalDossierPricing } from '../../../../services/dossier/dossierPriceSyncService'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 
 export interface StepGuardState {
   loading: boolean
@@ -70,15 +71,16 @@ export function useStepGuards(activeDosyaId: number | null): StepGuardState {
       const firmalar = canonical.firmalar || []
       const teklifMap = canonical.bidsMap || {}
 
-      // 2. Belge Snapshot Kayıtları (DATA_TeminBelgeSnapshot tablosunda kolon 'dosya_id'dir)
-      const snapRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT sablon_kodu FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-        [activeDosyaId]
-      )
-      const snapshots: string[] = Array.isArray(snapRes?.data)
-        ? snapRes.data.map((s: any) => String(s.sablon_kodu || '').trim())
-        : []
+      // 2. Belge Snapshot Kayıtları (Merkezi DocumentInstanceService IPC üzerinden)
+      const snapListRes = await getProcurementClient().listDocumentInstances({
+        dosyaId: activeDosyaId
+      })
+      const snapshots: string[] =
+        snapListRes?.success && Array.isArray(snapListRes.data)
+          ? snapListRes.data
+              .map((s: any) => String(s.sablonKodu || s.sablon_kodu || '').trim())
+              .filter(Boolean)
+          : []
 
       // Kazanan firma kimliğini belirle (Kanonik -> Dosya -> Firmalar)
       const winnerId =

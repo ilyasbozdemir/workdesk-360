@@ -70,15 +70,25 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
 
     try {
       setIsLoading(true)
-      const rows = (await window.electron.ipcRenderer.invoke(
+      const queryRes = await window.electron.ipcRenderer.invoke(
         'db:query',
         `SELECT id, temin_dosya_id, belge_adi, sablon_kodu, dosya_yolu, belge_tarihi, durum, veri_json, is_signed, created_at
          FROM DATA_TeminBelge 
-         WHERE temin_dosya_id = ? 
-           AND (sablon_kodu IN ('fatura', 'irsaliye') OR veri_json LIKE '%"fileType"%')
+         WHERE temin_dosya_id = ?
          ORDER BY id DESC`,
         [activeDosyaId]
-      )) as any[]
+      )
+      const allRows = Array.isArray(queryRes)
+        ? queryRes
+        : Array.isArray(queryRes?.data)
+          ? queryRes.data
+          : []
+
+      const rows = allRows.filter((row: any) => {
+        if (row?.sablon_kodu === 'fatura' || row?.sablon_kodu === 'irsaliye') return true
+        if (typeof row?.veri_json === 'string' && row.veri_json.includes('"fileType"')) return true
+        return false
+      })
 
       const parsedFiles: InvoiceFile[] = (rows || []).map((row) => {
         let meta: any = {}
@@ -180,8 +190,8 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
         mimeType: fileObj.type || 'application/pdf'
       }
 
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
+      const insertRes = await window.electron.ipcRenderer.invoke(
+        'db:run',
         `INSERT INTO DATA_TeminBelge (
           temin_dosya_id, dosya_id, belge_adi, sablon_kodu, dosya_yolu, 
           belge_tarihi, durum, veri_json, is_signed
@@ -198,6 +208,9 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
           0
         ]
       )
+      if (!insertRes?.success) {
+        throw new Error(insertRes?.error || 'Belge kaydı veritabanına eklenemedi.')
+      }
 
       await loadFiles()
     } catch (err: any) {
@@ -284,11 +297,14 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
     if (!confirm(`"${file.fileName}" belgesini silmek istediğinize emin misiniz?`)) return
 
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
+      const delRes = await window.electron.ipcRenderer.invoke(
+        'db:run',
         'DELETE FROM DATA_TeminBelge WHERE id = ?',
         [file.id]
       )
+      if (!delRes?.success) {
+        throw new Error(delRes?.error || 'Belge kaydı silinemedi.')
+      }
 
       if (file.filePath) {
         await window.electron.ipcRenderer.invoke('workspace:delete-attachment', file.filePath)
@@ -315,11 +331,14 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
         mimeType: file.mimeType
       }
 
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
+      const updRes = await window.electron.ipcRenderer.invoke(
+        'db:run',
         'UPDATE DATA_TeminBelge SET veri_json = ? WHERE id = ?',
         [JSON.stringify(currentMeta), file.id]
       )
+      if (!updRes?.success) {
+        throw new Error(updRes?.error || 'Ödeme durumu güncellenemedi.')
+      }
 
       setFiles((prev) =>
         prev.map((f) => (f.id === file.id ? { ...f, paymentStatus: nextStatus } : f))
@@ -345,11 +364,14 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
         mimeType: editingFile.mimeType
       }
 
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
+      const saveRes = await window.electron.ipcRenderer.invoke(
+        'db:run',
         'UPDATE DATA_TeminBelge SET veri_json = ?, belge_tarihi = ? WHERE id = ?',
         [JSON.stringify(meta), editingFile.date, editingFile.id]
       )
+      if (!saveRes?.success) {
+        throw new Error(saveRes?.error || 'Değişiklikler veritabanına kaydedilemedi.')
+      }
 
       await loadFiles()
       setEditingFile(null)

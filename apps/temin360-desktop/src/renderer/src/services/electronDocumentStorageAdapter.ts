@@ -6,7 +6,7 @@ import type { DocumentStorageAdapter } from "@worksuite-360/document-engine";
  */
 export function createElectronStorageAdapter(): DocumentStorageAdapter {
   return {
-    async getDocument({ dosyaId, templateKey }) {
+    async getDocument({ documentId, dosyaId, templateKey, scopeType, scopeId, scopeKey }) {
       if (
         typeof window === "undefined" || !(window as any).electron?.ipcRenderer
       ) {
@@ -14,8 +14,12 @@ export function createElectronStorageAdapter(): DocumentStorageAdapter {
       }
       const ipc = (window as any).electron.ipcRenderer;
       const res = await ipc.invoke("belge:get-document", {
+        documentId,
         dosyaId,
         templateKey,
+        scopeType,
+        scopeId,
+        scopeKey,
       });
       if (res?.success && res.exists && res.record) {
         return {
@@ -23,6 +27,13 @@ export function createElectronStorageAdapter(): DocumentStorageAdapter {
           exists: true,
           record: {
             id: res.record.id,
+            documentId: res.record.documentId,
+            scopeType: res.record.scopeType,
+            scopeId: res.record.scopeId,
+            scopeKey: res.record.scopeKey,
+            title: res.record.title,
+            version: res.record.version,
+            isLocked: res.record.isLocked,
             data: res.record.data,
             sablonVersiyon: res.record.sablonVersiyon,
             createdAt: res.record.createdAt,
@@ -31,12 +42,26 @@ export function createElectronStorageAdapter(): DocumentStorageAdapter {
         };
       }
       if (res?.success === false) {
-        return { success: false, error: res.error || "Belge yüklenemedi" };
+        return { success: false, code: res.code, error: res.error || "Belge yüklenemedi" };
       }
       return { success: true, exists: false };
     },
 
-    async saveDocument({ dosyaId, templateKey, data, sablonVersiyon }) {
+    async saveDocument({
+      documentId,
+      dosyaId,
+      templateKey,
+      scopeType,
+      scopeId,
+      scopeKey,
+      title,
+      data,
+      expectedVersion,
+      sablonVersiyon,
+      allowUnlock,
+      lockAfterSave,
+      revisionReason,
+    }) {
       if (
         typeof window === "undefined" || !(window as any).electron?.ipcRenderer
       ) {
@@ -44,14 +69,23 @@ export function createElectronStorageAdapter(): DocumentStorageAdapter {
       }
       const ipc = (window as any).electron.ipcRenderer;
       return await ipc.invoke("belge:save-document", {
+        documentId,
         dosyaId,
         templateKey,
+        scopeType,
+        scopeId,
+        scopeKey,
+        title,
         data,
+        expectedVersion,
         sablonVersiyon,
+        allowUnlock,
+        lockAfterSave,
+        revisionReason,
       });
     },
 
-    async resetDocument({ dosyaId, templateKey }) {
+    async resetDocument({ documentId, dosyaId, templateKey, scopeType, scopeId, scopeKey }) {
       if (
         typeof window === "undefined" || !(window as any).electron?.ipcRenderer
       ) {
@@ -59,12 +93,16 @@ export function createElectronStorageAdapter(): DocumentStorageAdapter {
       }
       const ipc = (window as any).electron.ipcRenderer;
       return await ipc.invoke("belge:reset-document", {
+        documentId,
         dosyaId,
         templateKey,
+        scopeType,
+        scopeId,
+        scopeKey,
       });
     },
 
-    async deleteDocument({ dosyaId, templateKey }) {
+    async deleteDocument({ documentId, dosyaId, templateKey, scopeType, scopeId, scopeKey }) {
       if (
         typeof window === "undefined" || !(window as any).electron?.ipcRenderer
       ) {
@@ -72,8 +110,12 @@ export function createElectronStorageAdapter(): DocumentStorageAdapter {
       }
       const ipc = (window as any).electron.ipcRenderer;
       return await ipc.invoke("belge:delete-document", {
+        documentId,
         dosyaId,
         templateKey,
+        scopeType,
+        scopeId,
+        scopeKey,
       });
     },
 

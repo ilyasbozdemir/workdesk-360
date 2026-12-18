@@ -120,12 +120,15 @@ interface CompileHtmlParams {
   documentLayers?: DocumentDataLayers | null
   personelListesi: Personel[]
   firmaListesi: any[]
+  birimListesi?: any[]
   localShowLogoLeft: boolean
   localShowLogoRight: boolean
   logoLeft: string | null
   logoRight: string | null
   institutionLogo: string | null
   orientation: 'portrait' | 'landscape'
+  dosyaId?: number | null
+  persistentDocumentId?: string | null
 }
 
 type CompileProjectionParams = Omit<
@@ -180,11 +183,14 @@ export async function compileDocumentHtmlViaEngine(
   const { templateKey, mergedData } = buildCompileInput(params)
 
   const res = await getProcurementClient().compileDocumentHtml({
+    dossierId: params.dosyaId ?? undefined,
+    documentId: params.persistentDocumentId ?? undefined,
     templateId: templateKey,
     data: mergedData,
     orientation: params.orientation,
     personelListesi: params.personelListesi,
     firmaListesi: params.firmaListesi,
+    birimListesi: params.birimListesi,
     // Veri yukarıda zaten projekte edildi (çift projeksiyon olmamalı)
     skipProjection: true
   })
@@ -263,7 +269,49 @@ interface SaveToDbParams {
   logoRight: string | null
   institutionLogo: string | null
   orientation: 'portrait' | 'landscape'
+  persistentDocumentId?: string | null
+  scopeType?: 'general' | 'firm' | 'custom'
+  scopeId?: string | number | null
+  scopeKey?: string | null
+  expectedVersion?: number
+  revisionReason?:
+    | 'MANUAL_SAVE'
+    | 'AUTOSAVE'
+    | 'LOCK'
+    | 'PRE_UNLOCK'
+    | 'USER_RESET'
+    | 'PRE_DELETE'
+    | 'REFRESH_SOURCE'
+    | 'COMMISSION_SYNC'
+  onSavedMetadata?: (meta: {
+    documentId?: string | null
+    version?: number
+    isLocked?: boolean
+    savedData: Record<string, unknown>
+  }) => void
 }
+
+const PERSISTENT_DOC_META_KEYS = [
+  'schemaVersion',
+  'snapshot',
+  'documentId',
+  'scopeKey',
+  'version',
+  'allowCrossUnitPersonnel',
+  'routeOverrides',
+  'firmaId',
+  'selectedFirma',
+  'firmaUnvani',
+  'sayinIlgili',
+  'firmaAdresi',
+  'firmaSehir',
+  'ilgi',
+  'ekler',
+  'teslimTarihi',
+  'faturaNo',
+  'faturaTarihi',
+  '_clearedFields'
+] as const
 
 export async function saveDocumentToDb({
   activeDosyaId,
@@ -276,7 +324,14 @@ export async function saveDocumentToDb({
   logoLeft,
   logoRight,
   institutionLogo,
-  orientation
+  orientation,
+  persistentDocumentId,
+  scopeType = 'general',
+  scopeId = null,
+  scopeKey = 'default',
+  expectedVersion,
+  revisionReason = 'MANUAL_SAVE',
+  onSavedMetadata
 }: SaveToDbParams): Promise<string | null> {
   if (!activeDosyaId || !resolvedId) return null
   const storeSettings = useSettingsStore.getState()
@@ -306,36 +361,57 @@ export async function saveDocumentToDb({
     orientation
   }
 
-  // DB'ye yalnızca bu şablonun kendi mapping kontratında (+ altEslestirme) tanımlı yalın JSON alanlarını sakla
+  // DB'ye yalnızca bu şablonun kendi mapping kontratında (+ BASE_TEMPLATE_KEYS + kalıcı meta anahtarlar) tanımlı yalın JSON alanlarını sakla
   const tplKey = resolveTemplateKey(resolvedId)
   const tplMapping = tplKey ? getTemplateMapping(tplKey) : undefined
   const projectedToSave = projectTemplateData(rawDataToSave, tplMapping)
-  const dataToSave = {
-    ...projectedToSave,
-    ...(formData.snapshot ? { snapshot: formData.snapshot } : {}),
-    ...(formData.schemaVersion !== undefined ? { schemaVersion: formData.schemaVersion } : {})
+  const dataToSave: Record<string, any> = {
+    ...projectedToSave
+  }
+  for (const mk of PERSISTENT_DOC_META_KEYS) {
+    if ((formData as Record<string, any>)[mk] !== undefined) {
+      dataToSave[mk] = (formData as Record<string, any>)[mk]
+    }
   }
   const jsonStr = JSON.stringify(dataToSave)
 
-  // Merkezi DocumentEngine üzerinden transactional ve UNIQUE kısıtına uygun kaydet
-  await DocumentEngine.saveDocument({
+  // Merkezi DocumentEngine üzerinden transactional ve scope/version denetimli kaydet
+  const savedRecord = await DocumentEngine.saveDocument({
+    documentId: persistentDocumentId ?? undefined,
     dosyaId: activeDosyaId,
     templateKey: resolvedId,
+    scopeType,
+    scopeId,
+    scopeKey,
     data: dataToSave,
-    validateBeforeSave: true
+    validateBeforeSave: true,
+    expectedVersion,
+    revisionReason
   })
-  emitAppEvent('documents:changed', { dosyaId: activeDosyaId, documentId: resolvedId })
 
-  // Önbelleği güncel kaydetme verisiyle senkronize et ve eski önbelleğin yeni veriyi ezmesini önle
-  documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, dataToSave)
-  if (selectedDocId && selectedDocId !== resolvedId) {
-    documentPreloadService.updateCachedResolvedData(selectedDocId, activeDosyaId, dataToSave)
+  if (onSavedMetadata) {
+    onSavedMetadata({
+      documentId: savedRecord?.documentId ?? persistentDocumentId ?? null,
+      version: savedRecord?.version,
+      isLocked: savedRecord?.isLocked,
+      savedData: dataToSave
+    })
   }
 
-  // Dosya genelinde de sunulacak makamı ve evrak sayısını atomik yazma kanalıyla (db:transaction) senkronize et.
-  // Not: Read-only `db:query` kanalı sqlGuard tarafından reddedildiği için asla UPDATE için kullanılmaz.
-  const isSnapshotLocked = formData.snapshot?.locked === true
-  if (activeDosyaId && !isSnapshotLocked && window.electron?.ipcRenderer) {
+  emitAppEvent('documents:changed', {
+    dosyaId: activeDosyaId,
+    documentId: savedRecord?.documentId || resolvedId
+  })
+
+  // Önbelleği scopeKey ile izole şekilde güncelle
+  documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, dataToSave, scopeKey || 'default')
+  if (selectedDocId && selectedDocId !== resolvedId) {
+    documentPreloadService.updateCachedResolvedData(selectedDocId, activeDosyaId, dataToSave, scopeKey || 'default')
+  }
+
+  // Dosya genelinde sunulacak makamı ve evrak sayısını yalnızca genel (firma dışı) belge güncellemelerinde senkronize et.
+  const isSnapshotLocked = formData.snapshot?.locked === true || Boolean(savedRecord?.isLocked)
+  if (activeDosyaId && scopeType === 'general' && !isSnapshotLocked && window.electron?.ipcRenderer) {
     const dossierSets: string[] = []
     const dossierParams: unknown[] = []
 
@@ -497,11 +573,19 @@ interface RefreshFromDbParams {
   activeDosyaId: number
   resolvedId: string
   selectedDocId?: string
+  persistentDocumentId?: string | null
+  scopeType?: 'general' | 'firm' | 'custom'
+  scopeId?: string | number | null
+  scopeKey?: string | null
 }
 
 export async function refreshDocumentFromDb({
   activeDosyaId,
   resolvedId,
+  persistentDocumentId,
+  scopeType = 'general',
+  scopeId = null,
+  scopeKey = 'default',
   currentFormData,
   overwritePersonnel = true
 }: RefreshFromDbParams & {
@@ -519,6 +603,7 @@ export async function refreshDocumentFromDb({
   try {
     const doc = await DocumentEngine.resolveDocumentData({
       dosyaId: activeDosyaId,
+      documentId: persistentDocumentId ?? undefined,
       templateKey: resolvedId
     })
     freshData = (doc?.data as Record<string, any>) || null
@@ -528,8 +613,12 @@ export async function refreshDocumentFromDb({
 
   if (!freshData) {
     const docRecord = await DocumentEngine.resetToDefault({
+      documentId: persistentDocumentId ?? undefined,
       dosyaId: activeDosyaId,
-      templateKey: resolvedId
+      templateKey: resolvedId,
+      scopeType,
+      scopeId,
+      scopeKey
     })
     freshData = (docRecord?.data as Record<string, any>) || null
   }
@@ -556,7 +645,7 @@ export async function refreshDocumentFromDb({
     mergedData.evrakNo = freshEvrak
   }
 
-  documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, mergedData)
+  documentPreloadService.updateCachedResolvedData(resolvedId, activeDosyaId, mergedData, scopeKey || 'default')
   return mergedData
 }
 

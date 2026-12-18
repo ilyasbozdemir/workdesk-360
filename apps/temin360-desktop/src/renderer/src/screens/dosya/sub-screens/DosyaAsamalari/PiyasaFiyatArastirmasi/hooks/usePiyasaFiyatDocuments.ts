@@ -10,6 +10,7 @@ import {
 } from '@temin360/direct-procurement-core'
 import { resolveCommissionCategory } from '@temin360/document-templates'
 import { executeSetWinnerTransaction } from '../../../../../../services/dossier/winnerSyncService'
+import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
 
 export function usePiyasaFiyatDocuments(
   activeDosyaId: number | null,
@@ -61,20 +62,24 @@ export function usePiyasaFiyatDocuments(
     }
 
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = ?, hesaplama_esasi = ?, maliyet_cetveli_tarihi = ? WHERE id = ?',
-        [total, hesaplamaEsasi || 'Ortalama fiyat esasına göre', maliyetCetveliTarihi || null, activeDosyaId]
-      )
+      const saveFileRes = await getProcurementClient().updateFile(activeDosyaId!, {
+        estimatedCost: total,
+        calculationBasis: hesaplamaEsasi || 'Ortalama fiyat esasına göre',
+        estimatedCostDate: maliyetCetveliTarihi || null
+      })
+      if (!saveFileRes.success) {
+        throw new Error(saveFileRes.error?.message || 'Yaklaşık maliyet bilgileri güncellenemedi.')
+      }
 
       const effectiveMode = targetMode === 'save_only' ? formMode || 'tutanak' : targetMode
 
       if (effectiveMode === 'tutanak' || targetMode === 'tutanak') {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET temin_tarihi = ? WHERE id = ?',
-          [tutanakTarihi || null, activeDosyaId]
-        )
+        const dateRes = await getProcurementClient().updateFile(activeDosyaId!, {
+          procurementDate: tutanakTarihi || null
+        })
+        if (!dateRes.success) {
+          throw new Error(dateRes.error?.message || 'Temin tarihi güncellenemedi.')
+        }
 
         const pricingForWinner = evaluateDossierPricing({
           items,
@@ -305,11 +310,17 @@ export function usePiyasaFiyatDocuments(
         }
         mergedCtxStr = JSON.stringify(mergedCtx)
 
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_id, sablon_kodu, veri_json, is_active, is_deleted, updated_at) VALUES (?, ?, ?, ?, 1, 0, CURRENT_TIMESTAMP) ON CONFLICT(dosya_id, sablon_kodu) DO UPDATE SET veri_json = excluded.veri_json, is_active = 1, is_deleted = 0, updated_at = CURRENT_TIMESTAMP',
-          [activeDosyaId, sablon.id, sablon.route_path || sablon.dosya_adi || String(sablon.id), mergedCtxStr]
-        )
+        const tplKey = (sablon.route_path || sablon.dosya_adi || String(sablon.id)).replace(/\.html$/, '')
+        const saveSnapRes = await getProcurementClient().saveDocumentInstance({
+          dosyaId: activeDosyaId,
+          templateKey: tplKey,
+          sablonId: sablon.id,
+          data: mergedCtx,
+          revisionReason: 'REFRESH_SOURCE'
+        })
+        if (!saveSnapRes.success) {
+          console.warn('Belge snapshot senkronizasyonu atlandı:', saveSnapRes.error)
+        }
       }
 
       const existingDocRes = await window.electron.ipcRenderer.invoke(
@@ -384,21 +395,17 @@ export function usePiyasaFiyatDocuments(
 
       if (sablon) {
         const processPath = sablon.route_path || sablon.dosya_adi || ''
+        const tplKey = processPath.replace(/\.html$/, '') || String(sablon.id)
         const baseCtx = contextsByPath[processPath] || dosyaContext
 
-        const snapshotRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT veri_json FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND sablon_id = ? AND is_deleted = 0',
-          [activeDosyaId, sablon.id]
-        )
+        const existingRes = await getProcurementClient().getDocumentInstance({
+          dosyaId: activeDosyaId,
+          templateKey: tplKey
+        })
 
         let currentVeri: any = { ...baseCtx }
-        if (snapshotRes.success && snapshotRes.data.length > 0) {
-          try {
-            currentVeri = { ...currentVeri, ...JSON.parse(snapshotRes.data[0].veri_json) }
-          } catch (e) {
-            console.error(e)
-          }
+        if (existingRes.success && existingRes.data?.data && typeof existingRes.data.data === 'object') {
+          currentVeri = { ...currentVeri, ...existingRes.data.data }
         }
 
         const mergedCtx = {
@@ -407,11 +414,16 @@ export function usePiyasaFiyatDocuments(
           dosyaTarihi: newDate ? formatDateString(newDate) : currentVeri.dosyaTarihi
         }
 
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_id, sablon_kodu, veri_json, is_active, is_deleted, updated_at) VALUES (?, ?, ?, ?, 1, 0, CURRENT_TIMESTAMP) ON CONFLICT(dosya_id, sablon_kodu) DO UPDATE SET veri_json = excluded.veri_json, is_active = 1, is_deleted = 0, updated_at = CURRENT_TIMESTAMP',
-          [activeDosyaId, sablon.id, sablon.route_path || sablon.dosya_adi || String(sablon.id), JSON.stringify(mergedCtx)]
-        )
+        const saveRes = await getProcurementClient().saveDocumentInstance({
+          dosyaId: activeDosyaId,
+          templateKey: tplKey,
+          sablonId: sablon.id,
+          data: mergedCtx,
+          revisionReason: 'REFRESH_SOURCE'
+        })
+        if (!saveRes.success) {
+          console.warn('Tarih değişikliği belge snapshot kaydına yazılamadı:', saveRes.error)
+        }
       }
 
       const resBelgelerNew = await window.electron.ipcRenderer.invoke(

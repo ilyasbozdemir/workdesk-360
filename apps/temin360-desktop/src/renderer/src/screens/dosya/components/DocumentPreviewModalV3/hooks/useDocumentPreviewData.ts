@@ -11,6 +11,13 @@ import {
 } from "@worksuite-360/document-engine";
 import { useWorkspaceStore } from "../../../../../store/workspaceStore";
 import { useSettingsStore } from "../../../../../store/settingsStore";
+import {
+  clearDraftBackupFromStorage,
+  computeEditorDirtyDiff,
+  type DocumentEditorConflictState,
+  useGlobalDocumentPreviewStore,
+} from "../../../../../store/globalDocumentPreviewStore";
+import { getProcurementClient } from "../../../../../services/procurement/procurementClient";
 import { useClickOutside } from "../../../../../hooks/useClickOutside";
 import { DocumentSource, Personel } from "../types";
 import {
@@ -117,10 +124,19 @@ export function buildComparableSnapshot(
 export function useDocumentPreviewData({
   isOpen,
   documentId,
+  persistentDocumentId: propPersistentDocumentId,
+  scopeType: propScopeType,
+  scopeId: propScopeId,
+  scopeKey: propScopeKey,
+  allowDuplicateCopy,
+  copyId,
+  activeTabId,
   dosyaId: propDosyaId,
   source: propSource,
   initialTemplateId,
   invitedFirms: propInvitedFirms,
+  selectedFirma,
+  initialData,
 }: UseDocumentPreviewDataParams) {
   const { activeDosyaId: storeDosyaId } = useWorkspaceStore();
   const [syncedStoreDosyaId, setSyncedStoreDosyaId] = useState<number | null>(
@@ -128,6 +144,29 @@ export function useDocumentPreviewData({
   );
   const prevStoreDosyaIdRef = useRef<number | null>(storeDosyaId);
   const [reloadNonce, setReloadNonce] = useState(0);
+
+  const firmScopeCandidateId = useMemo(() => {
+    if (!selectedFirma || typeof selectedFirma !== "object") return null;
+    const raw =
+      selectedFirma.firma_id ??
+      selectedFirma.firmaId ??
+      selectedFirma.id ??
+      selectedFirma.temin_firma_id ??
+      null;
+    if (raw === null || raw === undefined || raw === "") return null;
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : String(raw);
+  }, [selectedFirma]);
+
+  const effectiveScopeType: "general" | "firm" | "custom" =
+    propScopeType ?? (firmScopeCandidateId !== null ? "firm" : "general");
+  const effectiveScopeId: string | number | null =
+    propScopeId !== undefined ? propScopeId : firmScopeCandidateId;
+  const effectiveScopeKey =
+    propScopeKey ??
+    (effectiveScopeType === "firm" && effectiveScopeId !== null
+      ? `firma:${String(effectiveScopeId)}`
+      : "default");
 
   // Modal açıkken TeminSelector'dan aktif dosya değişirse, modalı yeni aktif dosyaya geçir
   useEffect(() => {
@@ -288,12 +327,38 @@ export function useDocumentPreviewData({
   const initialPreloaded = documentPreloadService.getCachedDocument(
     resolvedId,
     activeDosyaId,
+    effectiveScopeKey,
   );
   const hasInitialPreloadData = Boolean(
     (initialPreloaded?.resolvedData &&
       Object.keys(initialPreloaded.resolvedData).length > 0) ||
       initialPreloaded?.payloadData?.savedSnapshot,
   );
+
+  const existingTabEditor = useMemo(() => {
+    if (!activeTabId) return null;
+    return useGlobalDocumentPreviewStore.getState().getTabEditorState(activeTabId);
+  }, [activeTabId]);
+
+  const [persistentDocumentId, setPersistentDocumentId] = useState<string | null>(
+    () => propPersistentDocumentId || existingTabEditor?.documentId || null,
+  );
+  const [baseVersion, setBaseVersion] = useState<number>(
+    () => existingTabEditor?.baseVersion ?? 0,
+  );
+  const [isLocked, setIsLocked] = useState<boolean>(
+    () => Boolean(existingTabEditor?.isLocked),
+  );
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(
+    () => existingTabEditor?.lastSavedAt ?? null,
+  );
+  const [conflictState, setConflictState] =
+    useState<DocumentEditorConflictState | null>(
+      () => existingTabEditor?.conflictState ?? null,
+    );
+  const [baseDataSnapshot, setBaseDataSnapshot] = useState<
+    Record<string, unknown>
+  >(() => (existingTabEditor?.baseData as Record<string, unknown>) || {});
 
   const applyDefaultRotaToFormData = (
     baseData: Record<string, any>,
@@ -370,29 +435,65 @@ export function useDocumentPreviewData({
     return enrichedData;
   };
 
-  const [formData, setFormData] = useState<Partial<IhtiyacListesiType>>(() => {
-    let base: Record<string, any> = {};
-    if (
-      initialPreloaded?.resolvedData &&
-      Object.keys(initialPreloaded.resolvedData).length > 0
-    ) {
-      base = initialPreloaded.resolvedData;
-    } else if (initialPreloaded?.payloadData?.savedSnapshot) {
-      base = initialPreloaded.payloadData.savedSnapshot;
-    } else if (propInvitedFirms && propInvitedFirms.length > 0) {
-      base = {
-        firmalar: propInvitedFirms.map((f: any) => ({
-          unvan: f.unvan || f.firma_adi || "İstekli Firma",
-          yetkili_ad_soyad: f.yetkili_ad_soyad || "",
-        })),
-      };
-    }
-    return applyDefaultRotaToFormData(
-      base,
-      resolvedId || selectedDocId,
-      activeDosyaId,
-    );
-  });
+  const [formData, setFormDataState] = useState<Partial<IhtiyacListesiType>>(
+    () => {
+      if (
+        existingTabEditor?.isDirty &&
+        existingTabEditor.currentData &&
+        Object.keys(existingTabEditor.currentData).length > 0
+      ) {
+        return existingTabEditor.currentData as Partial<IhtiyacListesiType>;
+      }
+      let base: Record<string, any> = {};
+      if (
+        initialPreloaded?.resolvedData &&
+        Object.keys(initialPreloaded.resolvedData).length > 0
+      ) {
+        base = initialPreloaded.resolvedData;
+      } else if (initialPreloaded?.payloadData?.savedSnapshot) {
+        base = initialPreloaded.payloadData.savedSnapshot;
+      } else if (propInvitedFirms && propInvitedFirms.length > 0) {
+        base = {
+          firmalar: propInvitedFirms.map((f: any) => ({
+            unvan: f.unvan || f.firma_adi || "İstekli Firma",
+            yetkili_ad_soyad: f.yetkili_ad_soyad || "",
+          })),
+        };
+      }
+      return applyDefaultRotaToFormData(
+        base,
+        resolvedId || selectedDocId,
+        activeDosyaId,
+      );
+    },
+  );
+
+  const formDataRef = useRef<Partial<IhtiyacListesiType>>(formData);
+  formDataRef.current = formData;
+
+  const setFormData = useCallback(
+    (
+      updater: React.SetStateAction<Partial<IhtiyacListesiType>>,
+    ) => {
+      setFormDataState((prev) => {
+        const next =
+          typeof updater === "function"
+            ? (updater as (p: Partial<IhtiyacListesiType>) => Partial<IhtiyacListesiType>)(prev)
+            : updater;
+        formDataRef.current = next;
+        if (activeTabId) {
+          useGlobalDocumentPreviewStore
+            .getState()
+            .updateTabWorkingData(
+              activeTabId,
+              (next || {}) as Record<string, unknown>,
+            );
+        }
+        return next;
+      });
+    },
+    [activeTabId],
+  );
 
   const [personelListesi, setPersonelListesi] = useState<Personel[]>(() => {
     return initialPreloaded?.payloadData?.personelListesi || [];
@@ -417,14 +518,36 @@ export function useDocumentPreviewData({
     return [];
   });
 
-  const [localShowLogoLeft, setLocalShowLogoLeft] = useState(showLogoLeft);
-  const [localShowLogoRight, setLocalShowLogoRight] = useState(showLogoRight);
+  const [_localShowLogoLeft, _setLocalShowLogoLeft] = useState(
+    () => existingTabEditor?.localShowLogoLeft ?? showLogoLeft,
+  );
+  const [_localShowLogoRight, _setLocalShowLogoRight] = useState(
+    () => existingTabEditor?.localShowLogoRight ?? showLogoRight,
+  );
   const [dosyaRecord, setDosyaRecord] = useState<any>(
     () => initialPreloaded?.payloadData?.dosya || null,
   );
-  const [isLoading, setIsLoading] = useState(!hasInitialPreloadData);
-  const [orientation, setOrientation] = useState<"portrait" | "landscape">(
-    "portrait",
+  const [isLoading, setIsLoading] = useState(
+    !hasInitialPreloadData && !existingTabEditor?.isDirty,
+  );
+  const [orientation, setOrientationState] = useState<"portrait" | "landscape">(
+    () => existingTabEditor?.orientation || "portrait",
+  );
+  const setOrientation = useCallback(
+    (val: React.SetStateAction<"portrait" | "landscape">) => {
+      setOrientationState((prev) => {
+        const next = typeof val === "function" ? val(prev) : val;
+        if (activeTabId) {
+          useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
+            activeTabId,
+            (curr) => curr,
+            { orientation: next },
+          );
+        }
+        return next;
+      });
+    },
+    [activeTabId],
   );
   const [isEditingMode, setIsEditingMode] = useState(true);
   const [isPrinting, setIsPrinting] = useState(false);
@@ -446,18 +569,61 @@ export function useDocumentPreviewData({
       : initialPreloaded?.payloadData?.savedSnapshot || null;
 
   const initialSnapshotRef = useRef<string>(
-    initialDataForSnapshot
+    existingTabEditor?.isDirty && Object.keys(existingTabEditor.baseData).length > 0
       ? buildComparableSnapshot(
-        applyDefaultRotaToFormData(
-          initialDataForSnapshot,
-          resolvedId || selectedDocId,
-          activeDosyaId,
-        ),
-        showLogoLeft,
-        showLogoRight,
-        "portrait",
+        existingTabEditor.baseData,
+        existingTabEditor.localShowLogoLeft,
+        existingTabEditor.localShowLogoRight,
+        existingTabEditor.orientation,
       )
-      : "",
+      : initialDataForSnapshot
+        ? buildComparableSnapshot(
+          applyDefaultRotaToFormData(
+            initialDataForSnapshot,
+            resolvedId || selectedDocId,
+            activeDosyaId,
+          ),
+          showLogoLeft,
+          showLogoRight,
+          "portrait",
+        )
+        : "",
+  );
+
+  const localShowLogoLeft = _localShowLogoLeft;
+  const setLocalShowLogoLeft = useCallback(
+    (val: React.SetStateAction<boolean>) => {
+      _setLocalShowLogoLeft((prev) => {
+        const next = typeof val === "function" ? val(prev) : val;
+        if (activeTabId) {
+          useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
+            activeTabId,
+            (curr) => curr,
+            { localShowLogoLeft: next },
+          );
+        }
+        return next;
+      });
+    },
+    [activeTabId],
+  );
+
+  const localShowLogoRight = _localShowLogoRight;
+  const setLocalShowLogoRight = useCallback(
+    (val: React.SetStateAction<boolean>) => {
+      _setLocalShowLogoRight((prev) => {
+        const next = typeof val === "function" ? val(prev) : val;
+        if (activeTabId) {
+          useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
+            activeTabId,
+            (curr) => curr,
+            { localShowLogoRight: next },
+          );
+        }
+        return next;
+      });
+    },
+    [activeTabId],
   );
 
   const currentSnapshot = useMemo(
@@ -471,9 +637,20 @@ export function useDocumentPreviewData({
     [formData, localShowLogoLeft, localShowLogoRight, orientation],
   );
 
+  const editorDiff = useMemo(
+    () =>
+      computeEditorDirtyDiff(
+        baseDataSnapshot,
+        (formData || {}) as Record<string, unknown>,
+      ),
+    [baseDataSnapshot, formData],
+  );
+
   const isDirty = Boolean(
-    initialSnapshotRef.current &&
-      currentSnapshot !== initialSnapshotRef.current && !isLoading,
+    !isLoading &&
+      (editorDiff.isDirty ||
+        (initialSnapshotRef.current &&
+          currentSnapshot !== initialSnapshotRef.current)),
   );
 
   const handleSelectDocId = useCallback(
@@ -488,9 +665,22 @@ export function useDocumentPreviewData({
         );
         if (!confirmed) return;
       }
+      // Şablon değiştiğinde önceki şablonun belge kimliği (persistentDocumentId) ve sürümü yeni şablona sızmamalı
+      setPersistentDocumentId(null);
+      setBaseVersion(0);
+      setIsLocked(false);
+      setConflictState(null);
+      setBaseDataSnapshot({});
+      setSaveError(null);
+      if (activeTabId) {
+        useGlobalDocumentPreviewStore.getState().discardTabDraft(activeTabId);
+        useGlobalDocumentPreviewStore.getState().updateTabDocumentIdentity(activeTabId, {
+          persistentDocumentId: null,
+        });
+      }
       setSelectedDocId(nextDocId);
     },
-    [isDirty, selectedDocId],
+    [activeTabId, isDirty, selectedDocId],
   );
 
   // Auto-scale calculation using custom hook
@@ -504,8 +694,8 @@ export function useDocumentPreviewData({
 
   // Load preview data via Resolver
   const sourceDependencyKey = resolvedSource.kind === "dosya"
-    ? `dosya_${resolvedSource.dosyaId}`
-    : `ihtiyac_${resolvedSource.raporId}`;
+    ? `dosya_${resolvedSource.dosyaId}::${resolvedId}::${effectiveScopeKey}::${propPersistentDocumentId || copyId || ""}`
+    : `ihtiyac_${resolvedSource.raporId}::${resolvedId}`;
 
   const prevSourceDepRef = useRef<string>(sourceDependencyKey);
 
@@ -516,20 +706,36 @@ export function useDocumentPreviewData({
     const isSourceChanged = prevSourceDepRef.current !== sourceDependencyKey;
     prevSourceDepRef.current = sourceDependencyKey;
 
-    if (isSourceChanged || reloadNonce > 0) {
-      // Dosya değiştiğinde önceki dosyanın form/firma/snapshot durumunu sıfırla
-      setFormData({});
-      setDosyaRecord(null);
-      setFirmaListesi([]);
-      initialSnapshotRef.current = "";
-      setIsLoading(true);
-    } else {
+    const currentStoreEditor = activeTabId
+      ? useGlobalDocumentPreviewStore.getState().getTabEditorState(activeTabId)
+      : null;
+
+    if (isSourceChanged) {
+      // Dosya/kapsam/şablon gerçekten değiştiğinde, ilgili sekmenin bekleyen taslağı yoksa temiz başlangıç yap
+      if (!currentStoreEditor?.isDirty) {
+        setFormDataState({});
+        setDosyaRecord(null);
+        setFirmaListesi([]);
+        initialSnapshotRef.current = "";
+        setPersistentDocumentId(propPersistentDocumentId || null);
+        setBaseVersion(0);
+        setIsLocked(false);
+        setConflictState(null);
+        setBaseDataSnapshot({});
+        setIsLoading(true);
+      }
+    } else if (reloadNonce === 0) {
       const preloaded = resolvedSource.kind === "dosya"
-        ? documentPreloadService.getCachedDocument(resolvedId, activeDosyaId)
+        ? documentPreloadService.getCachedDocument(
+            resolvedId,
+            activeDosyaId,
+            effectiveScopeKey,
+          )
         : null;
       const hasCachedData = Boolean(
-        (preloaded?.resolvedData &&
-          Object.keys(preloaded.resolvedData).length > 0) ||
+        currentStoreEditor?.isDirty ||
+          (preloaded?.resolvedData &&
+            Object.keys(preloaded.resolvedData).length > 0) ||
           preloaded?.payloadData?.savedSnapshot,
       );
       if (!hasCachedData) {
@@ -546,6 +752,14 @@ export function useDocumentPreviewData({
 
         const result = await resolver.resolve(resolvedSource, resolvedId, {
           invitedFirms: syncedStoreDosyaId ? undefined : propInvitedFirms,
+          selectedFirma,
+          persistentDocumentId:
+            persistentDocumentId || propPersistentDocumentId || null,
+          scopeType: effectiveScopeType,
+          scopeId: effectiveScopeId,
+          scopeKey: effectiveScopeKey,
+          allowDuplicateCopy,
+          initialData,
         });
 
         if (!isMounted) return;
@@ -558,28 +772,102 @@ export function useDocumentPreviewData({
         }
         if (result.firmaListesi) setFirmaListesi(result.firmaListesi);
         if (result.birimListesi) setBirimListesi(result.birimListesi);
+
         const resolvedLeftLogo = result.activeLogoLeft !== undefined
           ? result.activeLogoLeft
-          : localShowLogoLeft;
+          : _localShowLogoLeft;
         const resolvedRightLogo = result.activeLogoRight !== undefined
           ? result.activeLogoRight
-          : localShowLogoRight;
+          : _localShowLogoRight;
         const resolvedOrientation = result.activeOrientation || orientation;
-        if (result.activeLogoLeft !== undefined) {
-          setLocalShowLogoLeft(result.activeLogoLeft);
+
+        const latestEditor = activeTabId
+          ? useGlobalDocumentPreviewStore
+              .getState()
+              .getTabEditorState(activeTabId)
+          : null;
+
+        if (!latestEditor?.isDirty) {
+          if (result.activeLogoLeft !== undefined) {
+            _setLocalShowLogoLeft(result.activeLogoLeft);
+          }
+          if (result.activeLogoRight !== undefined) {
+            _setLocalShowLogoRight(result.activeLogoRight);
+          }
+          if (result.activeOrientation) {
+            setOrientationState(result.activeOrientation);
+          }
         }
-        if (result.activeLogoRight !== undefined) {
-          setLocalShowLogoRight(result.activeLogoRight);
-        }
-        if (result.activeOrientation) setOrientation(result.activeOrientation);
-        const enrichedFormData = applyDefaultRotaToFormData(
+
+        const resolvedDocId =
+          result.persistentDocumentId ??
+          persistentDocumentId ??
+          propPersistentDocumentId ??
+          null;
+        const resolvedVersion = Number(result.version ?? 0);
+        const resolvedLocked = Boolean(
+          result.isLocked ||
+            ((result.formData || result.resolvedData)?.snapshot as
+              | { locked?: boolean }
+              | undefined)?.locked,
+        );
+
+        setPersistentDocumentId(resolvedDocId);
+        setBaseVersion(resolvedVersion);
+        setIsLocked(resolvedLocked);
+
+        const enrichedBase = applyDefaultRotaToFormData(
           result.formData || result.resolvedData || {},
           resolvedId || selectedDocId,
           activeDosyaId,
         );
-        setFormData(enrichedFormData);
+
+        // Kullanıcı taslağı (dirtyFields) varsa arka plan/reloadNonce veya tab geçişinde asla ezilmez!
+        if (activeTabId) {
+          const store = useGlobalDocumentPreviewStore.getState();
+          store.initTabEditorState(activeTabId, {
+            persistentDocumentId: resolvedDocId,
+            scopeType: result.scopeType ?? effectiveScopeType,
+            scopeId: result.scopeId ?? effectiveScopeId,
+            scopeKey: result.scopeKey ?? effectiveScopeKey,
+            version: resolvedVersion,
+            data: enrichedBase as Record<string, unknown>,
+            isLocked: resolvedLocked,
+            orientation: resolvedOrientation,
+            localShowLogoLeft: resolvedLeftLogo,
+            localShowLogoRight: resolvedRightLogo,
+            preserveDirty: true,
+          });
+          const mergedEditor = store.getTabEditorState(activeTabId);
+          setBaseDataSnapshot(
+            (mergedEditor?.baseData as Record<string, unknown>) ||
+              (enrichedBase as Record<string, unknown>),
+          );
+          setFormDataState(
+            (mergedEditor?.currentData as Partial<IhtiyacListesiType>) ||
+              enrichedBase,
+          );
+        } else {
+          setBaseDataSnapshot(enrichedBase as Record<string, unknown>);
+          setFormDataState((prev) => {
+            if (reloadNonce > 0 && isDirty && prev && Object.keys(prev).length > 0) {
+              const currentDiff = computeEditorDirtyDiff(
+                baseDataSnapshot,
+                prev as Record<string, unknown>,
+              );
+              const next = {
+                ...(enrichedBase as Record<string, unknown>),
+                ...currentDiff.dirtyPatch,
+              };
+              for (const k of currentDiff.removedKeys) delete next[k];
+              return next as Partial<IhtiyacListesiType>;
+            }
+            return enrichedBase;
+          });
+        }
+
         initialSnapshotRef.current = buildComparableSnapshot(
-          enrichedFormData,
+          enrichedBase,
           resolvedLeftLogo,
           resolvedRightLogo,
           resolvedOrientation,
@@ -739,105 +1027,486 @@ export function useDocumentPreviewData({
   // Dropdown outside click handler
   useClickOutside(dropdownRef, () => setDownloadOpen(false));
 
-  // Save handler
-  const handleSaveToDb = async (): Promise<void> => {
-    setSaveError(null);
-    if (resolvedSource.kind === "dosya") {
-      if (!activeDosyaId || !resolvedId) return;
-      setIsSaving(true);
-      try {
-        const jsonStr = await saveDocumentToDb({
-          activeDosyaId,
-          resolvedId,
-          selectedDocId,
-          activeTemplateConf,
-          formData,
-          localShowLogoLeft,
-          localShowLogoRight,
-          logoLeft,
-          logoRight,
-          institutionLogo,
-          orientation,
-        });
+  // Save / Autosave & Optimistic Concurrency helper
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-        if (jsonStr) {
+  const performSave = useCallback(
+    async (
+      mode: "MANUAL_SAVE" | "AUTOSAVE",
+    ): Promise<boolean> => {
+      if (isLocked) {
+        if (mode === "MANUAL_SAVE") {
+          setSaveError("Belge kilitli olduğu için değiştirilemez.");
+        }
+        return false;
+      }
+      if (conflictState) {
+        if (mode === "MANUAL_SAVE") {
+          setSaveError(conflictState.message);
+        }
+        return false;
+      }
+
+      setSaveError(null);
+      if (resolvedSource.kind === "dosya") {
+        if (!activeDosyaId || !resolvedId) return false;
+        const currentForm = formDataRef.current;
+        const currentDiff = computeEditorDirtyDiff(
+          baseDataSnapshot,
+          (currentForm || {}) as Record<string, unknown>,
+        );
+        const savedPatchKeys = Object.keys(currentDiff.dirtyPatch);
+
+        setIsSaving(true);
+        if (activeTabId) {
+          useGlobalDocumentPreviewStore
+            .getState()
+            .markTabSaving(activeTabId, true, null);
+        }
+
+        try {
+          let nextDocId = persistentDocumentId;
+          let nextVersion = baseVersion;
+          let nextLocked: boolean = Boolean(isLocked);
+          let savedPayload: Record<string, unknown> =
+            (currentForm as Record<string, unknown>) || {};
+
+          // Mevcut kalıcı belge ID ve version varsa autosave sırasında yalnızca dirty patch gönderilir;
+          // yoksa veya manuel tam kayıtsa saveDocumentToDb tam ilk kaydı oluşturur.
+          if (
+            mode === "AUTOSAVE" &&
+            persistentDocumentId &&
+            baseVersion > 0 &&
+            (savedPatchKeys.length > 0 || currentDiff.removedKeys.length > 0)
+          ) {
+            const patchRes = await getProcurementClient().patchDocumentInstance(
+              {
+                documentId: persistentDocumentId,
+                patch: currentDiff.dirtyPatch,
+                removedKeys: currentDiff.removedKeys,
+                expectedVersion: baseVersion,
+                revisionReason: "AUTOSAVE",
+              },
+            );
+            if (!patchRes.success) {
+              const rawErr = (patchRes as { error?: unknown }).error;
+              const errObj =
+                rawErr && typeof rawErr === "object"
+                  ? (rawErr as { code?: string; message?: string; details?: Record<string, unknown> })
+                  : null;
+              const errCode =
+                (patchRes as { code?: string }).code || errObj?.code;
+              const errMsg =
+                typeof rawErr === "string"
+                  ? rawErr
+                  : errObj?.message || "Otomatik kaydetme başarısız oldu.";
+              const conflictDetails =
+                (patchRes as { conflict?: { expectedVersion?: number; actualVersion?: number; serverData?: Record<string, unknown> } }).conflict ||
+                (errObj?.details?.conflict as { expectedVersion?: number; actualVersion?: number; serverData?: Record<string, unknown> } | undefined);
+              if (
+                errCode === "DOCUMENT_VERSION_CONFLICT" ||
+                errMsg.includes("CONFLICT") ||
+                errMsg.includes("sürümü değişti")
+              ) {
+                const latestRes = await getProcurementClient().getDocumentInstance(
+                  { documentId: persistentDocumentId },
+                );
+                const latestDoc = latestRes && latestRes.success ? latestRes.data : null;
+                const conflictInfo: DocumentEditorConflictState = {
+                  expectedVersion: baseVersion,
+                  actualVersion:
+                    conflictDetails?.actualVersion ?? latestDoc?.version,
+                  serverData:
+                    conflictDetails?.serverData ?? latestDoc?.data,
+                  serverUpdatedAt: latestDoc?.updatedAt,
+                  message:
+                    errMsg ||
+                    "Belge başka bir ekranda veya arka planda güncellendi (Sürüm Çakışması).",
+                  detectedAt: Date.now(),
+                };
+                setConflictState(conflictInfo);
+                if (activeTabId) {
+                  useGlobalDocumentPreviewStore
+                    .getState()
+                    .setTabConflict(activeTabId, conflictInfo);
+                }
+                setSaveError(conflictInfo.message);
+                return false;
+              }
+              throw new Error(errMsg);
+            }
+            if (patchRes.data) {
+              nextDocId = patchRes.data.documentId ?? nextDocId;
+              nextVersion = Number(patchRes.data.version ?? nextVersion + 1);
+              nextLocked = Boolean(patchRes.data.isLocked);
+              if (patchRes.data.data && typeof patchRes.data.data === "object") {
+                savedPayload = patchRes.data.data as Record<string, unknown>;
+              }
+            }
+          } else {
+            await saveDocumentToDb({
+              activeDosyaId,
+              resolvedId,
+              selectedDocId,
+              activeTemplateConf,
+              formData: (currentForm || {}) as Record<string, any>,
+              localShowLogoLeft,
+              localShowLogoRight,
+              logoLeft,
+              logoRight,
+              institutionLogo,
+              orientation,
+              persistentDocumentId,
+              scopeType: effectiveScopeType,
+              scopeId: effectiveScopeId,
+              scopeKey: effectiveScopeKey,
+              expectedVersion: baseVersion > 0 ? baseVersion : undefined,
+              revisionReason: mode,
+              onSavedMetadata: (meta) => {
+                if (meta.documentId) nextDocId = meta.documentId;
+                if (meta.version !== undefined) nextVersion = meta.version;
+                if (meta.isLocked !== undefined) nextLocked = meta.isLocked;
+                if (meta.savedData) savedPayload = meta.savedData;
+              },
+            });
+          }
+
+          setPersistentDocumentId(nextDocId);
+          setBaseVersion(nextVersion);
+          setIsLocked(nextLocked);
+          const nowIso = new Date().toISOString();
+          setLastSavedAt(nowIso);
+          setBaseDataSnapshot(savedPayload);
+          clearDraftBackupFromStorage(nextDocId || activeTabId);
+
+          if (activeTabId) {
+            useGlobalDocumentPreviewStore.getState().markTabSaved(activeTabId, {
+              persistentDocumentId: nextDocId,
+              version: nextVersion,
+              savedData: savedPayload,
+              savedAt: nowIso,
+              isLocked: nextLocked,
+              clearAllDirty: mode === "MANUAL_SAVE",
+              savedPatchKeys,
+            });
+          }
+
+          initialSnapshotRef.current = buildComparableSnapshot(
+            savedPayload,
+            localShowLogoLeft,
+            localShowLogoRight,
+            orientation,
+          );
+
+          if (mode === "MANUAL_SAVE") {
+            setSaveSuccess(true);
+            setTimeout(() => setSaveSuccess(false), 2000);
+          }
+          setSaveError(null);
+          return true;
+        } catch (e: unknown) {
+          const errObj = e as {
+            code?: string;
+            conflict?: {
+              expectedVersion?: number;
+              actualVersion?: number;
+              serverData?: Record<string, unknown>;
+            };
+            message?: string;
+          };
+          const errorMsg =
+            e instanceof Error
+              ? e.message
+              : errObj?.message || "Belge kaydedilirken bir hata oluştu.";
+
+          if (
+            errObj?.code === "DOCUMENT_VERSION_CONFLICT" ||
+            errorMsg.includes("CONFLICT") ||
+            errorMsg.includes("sürümü değişti")
+          ) {
+            let serverData = errObj?.conflict?.serverData;
+            let actualVersion = errObj?.conflict?.actualVersion;
+            if (!serverData && persistentDocumentId) {
+              try {
+                const latestRes =
+                  await getProcurementClient().getDocumentInstance({
+                    documentId: persistentDocumentId,
+                  });
+                const latestDoc = latestRes && latestRes.success ? latestRes.data : null;
+                serverData = latestDoc?.data;
+                actualVersion = latestDoc?.version;
+              } catch {}
+            }
+            const conflictInfo: DocumentEditorConflictState = {
+              expectedVersion: baseVersion,
+              actualVersion,
+              serverData,
+              message: errorMsg,
+              detectedAt: Date.now(),
+            };
+            setConflictState(conflictInfo);
+            if (activeTabId) {
+              useGlobalDocumentPreviewStore
+                .getState()
+                .setTabConflict(activeTabId, conflictInfo);
+            }
+          } else if (activeTabId) {
+            useGlobalDocumentPreviewStore
+              .getState()
+              .markTabSaving(activeTabId, false, errorMsg);
+          }
+
+          setSaveError(errorMsg);
+          return false;
+        } finally {
+          setIsSaving(false);
+        }
+      } else {
+        setIsSaving(true);
+        try {
+          const raporId = resolvedSource.raporId;
+          if (!raporId || Number(raporId) <= 0) {
+            throw new Error("Geçerli bir İhtiyaç Raporu kimliği bulunamadı.");
+          }
+
+          const dataToSave: Record<string, any> = {
+            ...formData,
+            showLogoLeft: localShowLogoLeft,
+            showLogoRight: localShowLogoRight,
+            olurYazisi: formData.olurYazisi !== false,
+            kurumIci: formData.kurumIci !== false,
+            orientation,
+          };
+
+          const { linkedDosyaId } = await ihtiyacRaporuService.saveBelgeSnapshot(
+            raporId,
+            resolvedId || selectedDocId,
+            dataToSave,
+          );
+
+          if (linkedDosyaId && linkedDosyaId > 0) {
+            await DocumentEngine.saveDocument({
+              dosyaId: linkedDosyaId,
+              templateKey: resolvedId || selectedDocId,
+              data: dataToSave,
+              validateBeforeSave: false,
+            });
+            documentPreloadService.updateCachedResolvedData(
+              resolvedId || selectedDocId,
+              linkedDosyaId,
+              dataToSave,
+              effectiveScopeKey,
+            );
+          }
+
           initialSnapshotRef.current = buildComparableSnapshot(
             formData,
             localShowLogoLeft,
             localShowLogoRight,
             orientation,
           );
+          setBaseDataSnapshot(dataToSave);
+          const nowIso = new Date().toISOString();
+          setLastSavedAt(nowIso);
+          if (activeTabId) {
+            useGlobalDocumentPreviewStore.getState().markTabSaved(activeTabId, {
+              version: baseVersion + 1,
+              savedData: dataToSave,
+              savedAt: nowIso,
+              clearAllDirty: true,
+            });
+          }
+          if (mode === "MANUAL_SAVE") {
+            setSaveSuccess(true);
+            setTimeout(() => setSaveSuccess(false), 2000);
+          }
+          setSaveError(null);
+          return true;
+        } catch (e: unknown) {
+          console.error("İhtiyaç raporu belge kaydetme hatası:", e);
+          const errorMsg = e instanceof Error
+            ? e.message
+            : "İhtiyaç raporu kaydedilirken bir hata oluştu.";
+          setSaveError(errorMsg);
+          return false;
+        } finally {
+          setIsSaving(false);
         }
-
-        setSaveSuccess(true);
-        setSaveError(null);
-        setTimeout(() => setSaveSuccess(false), 2000);
-      } catch (e: unknown) {
-        console.error("Belge kaydetme hatası:", e);
-        const errorMsg = e instanceof Error
-          ? e.message
-          : "Belge kaydedilirken bir hata oluştu.";
-        setSaveError(errorMsg);
-      } finally {
-        setIsSaving(false);
       }
-    } else {
-      setIsSaving(true);
-      try {
-        const raporId = resolvedSource.raporId;
-        if (!raporId || Number(raporId) <= 0) {
-          throw new Error("Geçerli bir İhtiyaç Raporu kimliği bulunamadı.");
-        }
+    },
+    [
+      activeDosyaId,
+      activeTabId,
+      activeTemplateConf,
+      baseDataSnapshot,
+      baseVersion,
+      conflictState,
+      effectiveScopeId,
+      effectiveScopeKey,
+      effectiveScopeType,
+      formData,
+      institutionLogo,
+      isLocked,
+      localShowLogoLeft,
+      localShowLogoRight,
+      logoLeft,
+      logoRight,
+      orientation,
+      persistentDocumentId,
+      resolvedId,
+      resolvedSource,
+      selectedDocId,
+    ],
+  );
 
-        const dataToSave: Record<string, any> = {
-          ...formData,
-          showLogoLeft: localShowLogoLeft,
-          showLogoRight: localShowLogoRight,
-          olurYazisi: formData.olurYazisi !== false,
-          kurumIci: formData.kurumIci !== false,
-          orientation,
-        };
-
-        const { linkedDosyaId } = await ihtiyacRaporuService.saveBelgeSnapshot(
-          raporId,
-          resolvedId || selectedDocId,
-          dataToSave,
-        );
-
-        if (linkedDosyaId && linkedDosyaId > 0) {
-          await DocumentEngine.saveDocument({
-            dosyaId: linkedDosyaId,
-            templateKey: resolvedId || selectedDocId,
-            data: dataToSave,
-            validateBeforeSave: false,
-          });
-          documentPreloadService.updateCachedResolvedData(
-            resolvedId || selectedDocId,
-            linkedDosyaId,
-            dataToSave,
-          );
-        }
-
-        initialSnapshotRef.current = buildComparableSnapshot(
-          formData,
-          localShowLogoLeft,
-          localShowLogoRight,
-          orientation,
-        );
-        setSaveSuccess(true);
-        setSaveError(null);
-        setTimeout(() => setSaveSuccess(false), 2000);
-      } catch (e: unknown) {
-        console.error("İhtiyaç raporu belge kaydetme hatası:", e);
-        const errorMsg = e instanceof Error
-          ? e.message
-          : "İhtiyaç raporu kaydedilirken bir hata oluştu.";
-        setSaveError(errorMsg);
-      } finally {
-        setIsSaving(false);
-      }
+  const handleSaveToDb = async (): Promise<void> => {
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
     }
+    await performSave("MANUAL_SAVE");
   };
+
+  // Debounced Autosave (900ms): yalnızca dirty değişiklik varken çalışır, kilit/çakışma varsa durur.
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !isDirty ||
+      isLoading ||
+      isSaving ||
+      isLocked ||
+      conflictState ||
+      resolvedSource.kind !== "dosya" ||
+      !activeDosyaId ||
+      !resolvedId
+    ) {
+      return;
+    }
+    if (
+      typeof window === "undefined" ||
+      !(window as any).electron?.ipcRenderer
+    ) {
+      return;
+    }
+    autosaveTimerRef.current = setTimeout(() => {
+      void performSave("AUTOSAVE");
+    }, 900);
+    return () => {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+    };
+  }, [
+    isOpen,
+    isDirty,
+    isLoading,
+    isSaving,
+    isLocked,
+    conflictState,
+    resolvedSource.kind,
+    activeDosyaId,
+    resolvedId,
+    performSave,
+  ]);
+
+  const handleResolveConflict = useCallback(
+    (strategy: "keep_mine" | "use_server"): void => {
+      if (!conflictState) return;
+      if (activeTabId) {
+        const store = useGlobalDocumentPreviewStore.getState();
+        store.resolveTabConflict(activeTabId, strategy);
+        const updated = store.getTabEditorState(activeTabId);
+        if (updated) {
+          setBaseVersion(updated.baseVersion);
+          setBaseDataSnapshot(updated.baseData);
+          setFormDataState(updated.currentData as Partial<IhtiyacListesiType>);
+          setConflictState(null);
+          setSaveError(null);
+          return;
+        }
+      }
+      if (strategy === "use_server" && conflictState.serverData) {
+        setBaseDataSnapshot(conflictState.serverData);
+        setFormDataState(
+          conflictState.serverData as Partial<IhtiyacListesiType>,
+        );
+        if (conflictState.actualVersion !== undefined) {
+          setBaseVersion(conflictState.actualVersion);
+        }
+      } else if (conflictState.actualVersion !== undefined) {
+        setBaseVersion(conflictState.actualVersion);
+      }
+      setConflictState(null);
+      setSaveError(null);
+    },
+    [activeTabId, conflictState],
+  );
+
+  const handleToggleLock = useCallback(async (): Promise<void> => {
+    if (!persistentDocumentId || resolvedSource.kind !== "dosya") return;
+    const client = getProcurementClient();
+    const res = isLocked
+      ? await client.unlockDocumentInstance({
+          documentId: persistentDocumentId,
+          expectedVersion: baseVersion > 0 ? baseVersion : undefined,
+        })
+      : await client.lockDocumentInstance({
+          documentId: persistentDocumentId,
+          expectedVersion: baseVersion > 0 ? baseVersion : undefined,
+        });
+    if (!res?.success || !res.data) {
+      const rawErr = res && "error" in res ? (res as { error?: unknown }).error : null;
+      const errMsg =
+        typeof rawErr === "string"
+          ? rawErr
+          : rawErr && typeof rawErr === "object"
+            ? String((rawErr as { message?: string }).message || "")
+            : "";
+      setSaveError(errMsg || "Belge kilit durumu değiştirilemedi.");
+      return;
+    }
+    const nextLocked = Boolean(res.data.isLocked);
+    const nextVersion = Number(res.data.version ?? baseVersion);
+    setIsLocked(nextLocked);
+    setBaseVersion(nextVersion);
+    setSaveError(null);
+    if (res.data.data && typeof res.data.data === "object") {
+      setBaseDataSnapshot(res.data.data as Record<string, unknown>);
+      setFormDataState(res.data.data as Partial<IhtiyacListesiType>);
+    }
+    if (activeTabId) {
+      useGlobalDocumentPreviewStore
+        .getState()
+        .setTabLockState(activeTabId, nextLocked);
+    }
+  }, [activeTabId, baseVersion, isLocked, persistentDocumentId, resolvedSource.kind]);
+
+  const handleCreateIndependentCopy = useCallback(async (): Promise<void> => {
+    if (resolvedSource.kind !== "dosya" || !activeDosyaId) return;
+    const store = useGlobalDocumentPreviewStore.getState();
+    store.openDocument({
+      documentId: resolvedId || selectedDocId,
+      dosyaId: activeDosyaId,
+      documentTitle: `${activeTemplateConf?.name || selectedDocId} (Kopya)`,
+      selectedFirma: selectedFirma || null,
+      scopeType: effectiveScopeType,
+      scopeId: effectiveScopeId,
+      scopeKey: effectiveScopeKey,
+      allowDuplicateCopy: true,
+      initialData: (formDataRef.current || {}) as Record<string, unknown>,
+    });
+  }, [
+    activeDosyaId,
+    activeTemplateConf?.name,
+    effectiveScopeId,
+    effectiveScopeKey,
+    effectiveScopeType,
+    resolvedId,
+    resolvedSource.kind,
+    selectedDocId,
+    selectedFirma,
+  ]);
 
   // Kanonik HTML compiler helper
   //
@@ -848,14 +1517,18 @@ export function useDocumentPreviewData({
     ActiveComponent,
     activeTemplateConf,
     formData,
+    documentLayers,
     personelListesi,
     firmaListesi,
+    birimListesi,
     localShowLogoLeft,
     localShowLogoRight,
     logoLeft,
     logoRight,
     institutionLogo,
     orientation,
+    dosyaId: activeDosyaId,
+    persistentDocumentId,
   });
 
   const getCompiledHtml = async (): Promise<string> => {
@@ -947,7 +1620,7 @@ export function useDocumentPreviewData({
 
   // Reset and refresh data from database or resolver
   const handleRefreshFromDb = async (): Promise<void> => {
-    if (((formData as any)?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+    if (isLocked || ((formData as any)?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
       return;
     }
     if (resolvedSource.kind === "dosya") {
@@ -959,6 +1632,10 @@ export function useDocumentPreviewData({
           refreshDocumentFromDb({
             activeDosyaId,
             resolvedId,
+            persistentDocumentId,
+            scopeType: effectiveScopeType,
+            scopeId: effectiveScopeId,
+            scopeKey: effectiveScopeKey,
             currentFormData: formData,
             overwritePersonnel: true,
           }),
@@ -1108,6 +1785,15 @@ export function useDocumentPreviewData({
   return {
     isLoading,
     activeDosyaId,
+    persistentDocumentId,
+    baseVersion,
+    isLocked,
+    lastSavedAt,
+    conflictState,
+    dirtyFields: editorDiff.dirtyFields,
+    scopeType: effectiveScopeType,
+    scopeId: effectiveScopeId,
+    scopeKey: effectiveScopeKey,
     dosyaRecord,
     selectedDocId,
     setSelectedDocId: handleSelectDocId,
@@ -1150,6 +1836,9 @@ export function useDocumentPreviewData({
     previewContainerRef,
     dropdownRef,
     handleSaveToDb,
+    handleResolveConflict,
+    handleToggleLock,
+    handleCreateIndependentCopy,
     handlePrint,
     handlePdf,
     handleDocx,

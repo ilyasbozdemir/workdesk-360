@@ -15,6 +15,7 @@ import {
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { useDosyaAsamasiSablons } from '../../useDosyaAsamasiSablons'
 import { KlasorPreviewAttachmentState } from '../components/KlasorPreviewAttachmentModal'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 
 const INITIAL_PREVIEW_STATE: KlasorPreviewAttachmentState = {
   isOpen: false,
@@ -76,30 +77,31 @@ export function useKlasorVeKapaklar() {
     if (!activeDosyaId) return
 
     try {
-      const fileRows = (await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id, arsiv_lokasyon, klasor_no, raf_no, dosya_kapali_mi, durum, klasor_checklist FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
-        [activeDosyaId]
-      )) as any[]
-
-      const fileData = fileRows?.[0]
-      if (fileData) {
-        setArsivLokasyon(fileData.arsiv_lokasyon || '')
-        setKlasorNo(fileData.klasor_no || '')
-        setRafNo(fileData.raf_no || '')
-        setIsDosyaClosed(isDossierClosedStatus(fileData))
+      const openRes = await getProcurementClient().openFile(activeDosyaId)
+      const dto = openRes.success ? openRes.data?.file : undefined
+      if (dto) {
+        setArsivLokasyon(dto.archiveLocation || '')
+        setKlasorNo(dto.archiveFolderNo || '')
+        setRafNo(dto.archiveShelfNo || '')
+        setIsDosyaClosed(
+          isDossierClosedStatus({
+            dosya_kapali_mi: dto.isClosed ? 1 : 0,
+            durum: dto.isClosed ? 'KAPANDI' : undefined
+          })
+        )
       }
 
-      const attachmentRows = (await window.electron.ipcRenderer.invoke(
+      const attRes = (await window.electron.ipcRenderer.invoke(
         'db:query',
         `SELECT id, belge_adi, sablon_kodu, dosya_yolu, veri_json, durum, created_at
          FROM DATA_TeminBelge
          WHERE temin_dosya_id = ? AND dosya_yolu IS NOT NULL AND dosya_yolu != ''
          ORDER BY id ASC`,
         [activeDosyaId]
-      )) as any[]
+      )) as any
+      const attachmentRows = Array.isArray(attRes) ? attRes : attRes?.success ? attRes.data || [] : []
 
-      setChecklist(buildMergedArchiveChecklist(fileData?.klasor_checklist, attachmentRows))
+      setChecklist(buildMergedArchiveChecklist(dto?.archiveChecklist, attachmentRows))
     } catch (err) {
       console.error('[KlasorVeKapaklar] Veriler yüklenirken hata:', err)
     }
@@ -113,11 +115,12 @@ export function useKlasorVeKapaklar() {
   const saveChecklistToDb = async (updatedList: ArchiveChecklistItem[]): Promise<void> => {
     if (!activeDosyaId) return
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'UPDATE DATA_TeminDosyasi SET klasor_checklist = ? WHERE id = ?',
-        [JSON.stringify(updatedList), activeDosyaId]
-      )
+      const res = await getProcurementClient().updateFile(activeDosyaId, {
+        archiveChecklist: JSON.stringify(updatedList)
+      })
+      if (!res.success) {
+        console.error('[KlasorVeKapaklar] Checklist kaydedilemedi:', res.error)
+      }
     } catch (err) {
       console.error('[KlasorVeKapaklar] Checklist kaydedilemedi:', err)
     }
@@ -160,13 +163,14 @@ export function useKlasorVeKapaklar() {
     if (!activeDosyaId) return
     try {
       setIsSavingKonum(true)
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `UPDATE DATA_TeminDosyasi
-         SET arsiv_lokasyon = ?, klasor_no = ?, raf_no = ?
-         WHERE id = ?`,
-        [arsivLokasyon, klasorNo, rafNo, activeDosyaId]
-      )
+      const res = await getProcurementClient().updateFile(activeDosyaId, {
+        archiveLocation: arsivLokasyon,
+        archiveFolderNo: klasorNo,
+        archiveShelfNo: rafNo
+      })
+      if (!res.success) {
+        throw new Error(res.error?.message || 'Konum kaydedilemedi.')
+      }
       setKonumSaveSuccess(true)
       setTimeout(() => setKonumSaveSuccess(false), 3000)
     } catch (err: any) {
@@ -181,13 +185,13 @@ export function useKlasorVeKapaklar() {
     if (!activeDosyaId) return
     const nextState = !isDosyaClosed
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `UPDATE DATA_TeminDosyasi
-         SET dosya_kapali_mi = ?, durum = ?
-         WHERE id = ?`,
-        [nextState ? 1 : 0, nextState ? 'KAPANDI' : 'devam_ediyor', activeDosyaId]
-      )
+      const res = await getProcurementClient().updateFile(activeDosyaId, {
+        isClosed: nextState,
+        status: nextState ? 'tamamlandi' : 'devam_ediyor'
+      })
+      if (!res.success) {
+        throw new Error(res.error?.message || 'Dosya durumu güncellenemedi.')
+      }
       setIsDosyaClosed(nextState)
     } catch (err: any) {
       console.error('[KlasorVeKapaklar] Dosya kapanış durumu güncellenemedi:', err)

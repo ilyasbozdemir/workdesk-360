@@ -8,6 +8,7 @@ import { documentPreloadService } from '@renderer/services/documentPreloadServic
 import { FirmaStats, IslemlerData } from '../components/types'
 import { fetchSiparisVeSozlesmeData, ResolvedSiparisData } from './siparisDataFetcher'
 import { formatCurrency } from '@renderer/utils/formatters'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 
 const siparisDataCache = new Map<number, ResolvedSiparisData>()
 
@@ -104,11 +105,13 @@ export function useSiparisVeSozlesmeData() {
     setFirmaStats((prev) => ({ ...prev, teslimTarihi: dateStr }))
 
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE DATA_TeminDosyasi SET teslim_gun = ?, teslim_tarihi = ? WHERE id = ?`,
-        [gun, dateStr, activeDosyaId]
-      )
+      const res = await getProcurementClient().updateFile(activeDosyaId, {
+        deliveryDays: gun,
+        deliveryDate: dateStr || null
+      })
+      if (!res.success) {
+        console.error('Teslim süresi güncellenemedi:', res.error)
+      }
       documentPreloadService.invalidateCache(activeDosyaId)
       window.dispatchEvent(
         new CustomEvent('dossier:updated', {
@@ -141,11 +144,13 @@ export function useSiparisVeSozlesmeData() {
     setFirmaStats((prev) => ({ ...prev, teslimTarihi: dateStr }))
 
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE DATA_TeminDosyasi SET teslim_tarihi = ?, teslim_gun = ? WHERE id = ?`,
-        [dateStr, gun, activeDosyaId]
-      )
+      const res = await getProcurementClient().updateFile(activeDosyaId, {
+        deliveryDate: dateStr || null,
+        deliveryDays: gun
+      })
+      if (!res.success) {
+        console.error('Teslim tarihi kaydedilemedi:', res.error)
+      }
       documentPreloadService.invalidateCache(activeDosyaId)
       window.dispatchEvent(
         new CustomEvent('dossier:updated', {
@@ -169,11 +174,12 @@ export function useSiparisVeSozlesmeData() {
     }))
 
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE DATA_TeminDosyasi SET sozlesme_yapilacak_mi = ? WHERE id = ?`,
-        [newStatus, activeDosyaId]
-      )
+      const res = await getProcurementClient().updateFile(activeDosyaId, {
+        requiresContract: newStatus === 1
+      })
+      if (!res.success) {
+        console.error('Sözleşme durumu güncellenemedi:', res.error)
+      }
       documentPreloadService.invalidateCache(activeDosyaId)
       window.dispatchEvent(
         new CustomEvent('dossier:updated', {
@@ -191,25 +197,12 @@ export function useSiparisVeSozlesmeData() {
     setSonucOnayEkler(newEkler)
     if (!activeDosyaId) return
     try {
-      const fetchRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-        [activeDosyaId]
-      )
-      let curr = {}
-      if (fetchRes.success && fetchRes.data?.[0]?.sablon_tercihleri) {
-        try {
-          curr = JSON.parse(fetchRes.data[0].sablon_tercihleri)
-        } catch (e) {
-          console.warn('Failed to parse existing sablon_tercihleri:', e)
-        }
+      const res = await getProcurementClient().updateFile(activeDosyaId, {
+        templatePreferencesPatch: { sonucOnayEkler: newEkler }
+      })
+      if (!res.success) {
+        console.error('Ekler kaydedilemedi:', res.error)
       }
-      const updated = { ...curr, sonucOnayEkler: newEkler }
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-        [JSON.stringify(updated), activeDosyaId]
-      )
     } catch (err) {
       console.error('Ekler kaydedilirken hata:', err)
     }

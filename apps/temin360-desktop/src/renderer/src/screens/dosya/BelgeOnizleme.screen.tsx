@@ -102,6 +102,16 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
 
   // İç sekmeyi kapatma (son sekme kapandığında üst sekmeyi de kapat)
   const handleCloseInnerTab = (tabId: string): void => {
+    const targetTab = tabs.find((t) => t.tabId === tabId);
+    if (
+      targetTab?.editorState?.isDirty &&
+      typeof window !== "undefined" &&
+      !window.confirm(
+        "Belgede kaydedilmemiş değişiklikler var. Sekmeyi kapatmak istediğinize emin misiniz?",
+      )
+    ) {
+      return;
+    }
     const isLastTab = tabs.length <= 1;
     closeTab(tabId);
     if (isLastTab) {
@@ -116,6 +126,15 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
 
   // Tüm önizleme ekranını kapatma
   const handleClose = (): void => {
+    if (
+      tabs.some((t) => t.editorState?.isDirty) &&
+      typeof window !== "undefined" &&
+      !window.confirm(
+        "Açık belgelerde kaydedilmemiş değişiklikler var. Önizlemeyi kapatmak istediğinize emin misiniz?",
+      )
+    ) {
+      return;
+    }
     closeDocument();
     if (activeTabPath.startsWith(APP_ROUTES.BELGE_ONIZLEME)) {
       const nextPath = closeAppTab(activeTabPath);
@@ -193,6 +212,12 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
       key={`${activeTab.tabId}::${activeTab.dosyaId ?? "none"}`}
       isOpen={true}
       documentId={activeTab.documentId}
+      persistentDocumentId={activeTab.persistentDocumentId}
+      scopeType={activeTab.scopeType}
+      scopeId={activeTab.scopeId}
+      scopeKey={activeTab.scopeKey}
+      allowDuplicateCopy={activeTab.allowDuplicateCopy}
+      copyId={activeTab.copyId}
       dosyaId={activeTab.dosyaId}
       source={effectiveSource}
       initialTemplateId={activeTab.initialTemplateId || activeTab.documentId}

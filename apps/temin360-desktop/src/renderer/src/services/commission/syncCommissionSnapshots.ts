@@ -2,6 +2,7 @@ import {
   KOMISYON_GOREVLERI,
   findMemberByCommissionRole,
 } from '@temin360/document-templates'
+import { getProcurementClient } from '../procurement/procurementClient'
 
 function extractCleanMember(member: Record<string, any> | undefined): {
   name: string
@@ -57,31 +58,24 @@ export async function syncDossierCommissionSnapshots(dosyaId: number): Promise<v
 
     if (!muhasebe && !gerceklestirme && !harcama) return
 
-    const snapRes = await ipc.invoke(
-      'db:query',
-      'SELECT id, veri_json FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-      [dosyaId]
-    )
-    const snapshots: Array<{ id: number; veri_json: string }> =
-      snapRes?.success && Array.isArray(snapRes.data) ? snapRes.data : []
+    const client = getProcurementClient(ipc)
+    const listRes = await client.listDocumentInstances({
+      dosyaId,
+      includeCopies: true
+    })
+    const documents = listRes?.success && Array.isArray(listRes.data) ? listRes.data : []
 
-    for (const snap of snapshots) {
-      if (!snap?.veri_json) continue
-      let parsed: Record<string, any>
-      try {
-        parsed = JSON.parse(snap.veri_json)
-      } catch {
-        continue
-      }
-      if (!parsed || typeof parsed !== 'object') continue
+    for (const doc of documents) {
+      if (!doc?.documentId) continue
+      const parsed = doc.data && typeof doc.data === 'object' ? (doc.data as Record<string, any>) : null
+      if (!parsed) continue
       // Kilitli / onaylı snapshot kayıtlarına otomatik senkronizasyon uygulanmaz
-      if (parsed.snapshot?.locked === true) continue
+      if (doc.isLocked || parsed.snapshot?.locked === true) continue
 
-      let changed = false
+      const patch: Record<string, any> = {}
       const applyField = (key: string, val: string | undefined) => {
         if (val && parsed[key] !== val) {
-          parsed[key] = val
-          changed = true
+          patch[key] = val
         }
       }
 
@@ -105,12 +99,19 @@ export async function syncDossierCommissionSnapshots(dosyaId: number): Promise<v
         applyField('onaylayanPersonelUnvan', harcama.unvan)
       }
 
-      if (changed) {
-        await ipc.invoke(
-          'db:run',
-          'UPDATE DATA_TeminBelgeSnapshot SET veri_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [JSON.stringify(parsed), snap.id]
-        )
+      if (Object.keys(patch).length > 0) {
+        const patchRes = await client.patchDocumentInstance({
+          documentId: doc.documentId,
+          patch,
+          expectedVersion: doc.version,
+          revisionReason: 'COMMISSION_SYNC'
+        })
+        if (!patchRes?.success) {
+          console.warn(
+            `[syncDossierCommissionSnapshots] Belge senkronizasyonu atlandı (${doc.documentId}):`,
+            patchRes?.error
+          )
+        }
       }
     }
   } catch (err) {
