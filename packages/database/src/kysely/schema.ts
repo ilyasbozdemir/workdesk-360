@@ -126,11 +126,18 @@ export interface DataTeklifTable {
 
 export interface DataTeminBelgeSnapshotTable {
   id: Generated<number>;
+  document_id: string;
   dosya_id: number;
+  sablon_id: number | null;
   sablon_kodu: string;
-  sablon_adi: string | null;
+  scope_type: "general" | "firm" | "custom";
+  scope_id: string | null;
+  scope_key: string;
+  title: string | null;
   veri_json: string | null;
+  version: number;
   sablon_versiyon: number | null;
+  is_locked: number;
   created_at: TimestampColumn;
   updated_at: TimestampColumn;
 }

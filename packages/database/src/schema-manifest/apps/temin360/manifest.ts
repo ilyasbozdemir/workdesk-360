@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.95",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 53,
+  schema_max: 54,
   release_date: "2026-11-24",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -178,6 +178,42 @@ export const temin360Manifest = {
       type: "update",
       description: "Firma modülü genişletildi (gerçek/tüzel ayrımı, TANIM_FirmaKisi, TANIM_FirmaBankaHesabi, TANIM_FirmaIletisimNotu genişletme) ve DATA_TeminFirma sadeleştirilip kuruş/tek-kaynak-durum/VIEW_TeminFirma_Uyumluluk yapısına geçirildi.",
       tables_added: ["TANIM_FirmaKisi", "TANIM_FirmaBankaHesabi"]
+    },
+    {
+      schema: 54,
+      type: "update",
+      description: "DATA_TeminBelgeSnapshot tablosu bağımsız document_id (UUID), scope_type/scope_id/scope_key, version (optimistic concurrency) ve kanonik is_locked yapısına geçirildi; DATA_TeminBelgeRevizyon tablosu eklendi.",
+      tables_added: ["DATA_TeminBelgeRevizyon"],
+      columns_added: [
+        {
+          table: "DATA_TeminBelgeSnapshot",
+          column: "document_id"
+        },
+        {
+          table: "DATA_TeminBelgeSnapshot",
+          column: "scope_type"
+        },
+        {
+          table: "DATA_TeminBelgeSnapshot",
+          column: "scope_id"
+        },
+        {
+          table: "DATA_TeminBelgeSnapshot",
+          column: "scope_key"
+        },
+        {
+          table: "DATA_TeminBelgeSnapshot",
+          column: "title"
+        },
+        {
+          table: "DATA_TeminBelgeSnapshot",
+          column: "version"
+        },
+        {
+          table: "DATA_TeminBelgeSnapshot",
+          column: "is_locked"
+        }
+      ]
     }
   ]
 };

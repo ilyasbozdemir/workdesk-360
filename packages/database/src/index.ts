@@ -90,7 +90,9 @@ import { DATA_TeminKomisyon } from "./tables/DATA_TeminKomisyon";
 import { DATA_TeminBelge } from "./tables/DATA_TeminBelge";
 import { DATA_DosyaSablonVeri } from "./tables/DATA_DosyaSablonVeri";
 import { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
+import { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
 import { DATA_DosyaRevizyon } from "./tables/DATA_DosyaRevizyon";
+import { ensureDocumentInstanceSchemaObjects } from "./migrations/v54DocumentInstance";
 import { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 import { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 import { DATA_IhaleDosyasi } from "./tables/DATA_IhaleDosyasi";
@@ -519,6 +521,8 @@ export const rawTables = [
    */
   DATA_TeminBelgeSnapshot,
 
+  DATA_TeminBelgeRevizyon,
+
   DATA_DosyaSablonVeri,
 
   /**
@@ -612,6 +616,7 @@ export const DOGRUDAN_TEMIN_TABLE_NAMES = new Set([
   "DATA_TeminKomisyon",
   "DATA_TeminBelge",
   "DATA_TeminBelgeSnapshot",
+  "DATA_TeminBelgeRevizyon",
   "DATA_DosyaSablonVeri",
   "DATA_DosyaRevizyon",
   "DATA_IhtiyacRaporu",
@@ -683,7 +688,7 @@ export const temin360Schema = {
   app_title: "TEMİN 360",
   app_id: "temin360-desktop",
   version: "1.0.0-rc.8",
-  schema_version: CURRENT_SCHEMA_VERSION,
+  schema_version: getAppSchemaMax("temin360-desktop"),
   tables: [...sharedFoundationTables, ...dogrudanTeminTables].map(defineTable),
 };
 
@@ -784,7 +789,9 @@ export function initializeDatabase(
   const targetSchema = appName ? getAppSchema(appName) : schema;
   const targetSchemaVersion = appName
     ? getAppSchemaMax(appName)
-    : CURRENT_SCHEMA_VERSION;
+    : targetSchema.app_id
+      ? getAppSchemaMax(targetSchema.app_id)
+      : CURRENT_SCHEMA_VERSION;
   const targetAppTitle = targetSchema.app_title || schema.app_title;
 
   const safeInstName = (institutionName || "Kurum").replace(/'/g, "''");
@@ -907,6 +914,14 @@ export function initializeDatabase(
       console.warn(
         "[FirmaSchema] Görünüm/trigger kurulum uyarısı:",
         firmaObjErr,
+      );
+    }
+    try {
+      ensureDocumentInstanceSchemaObjects(db);
+    } catch (docObjErr) {
+      console.warn(
+        "[DocumentInstanceSchema] İndeks/revizyon kurulum uyarısı:",
+        docObjErr,
       );
     }
   }
@@ -1155,6 +1170,11 @@ export { DATA_KutuphaneBelge } from "./tables/DATA_KutuphaneBelge";
 export { DATA_KutuphaneBelgeSurum } from "./tables/DATA_KutuphaneBelgeSurum";
 export { DATA_KutuphaneYerTutucu } from "./tables/DATA_KutuphaneYerTutucu";
 export { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
+export { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
+export {
+  ensureDocumentInstanceSchemaObjects,
+  runV54DocumentInstanceMigration,
+} from "./migrations/v54DocumentInstance";
 export { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 export { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 export { TANIM_Firma } from "./tables/TANIM_Firma";

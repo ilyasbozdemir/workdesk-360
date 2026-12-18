@@ -285,19 +285,37 @@
       "temin_dosya_id",
       "veri_json"
     ],
+    "DATA_TeminBelgeRevizyon": [
+      "change_reason",
+      "created_at",
+      "created_by",
+      "document_id",
+      "dosya_id",
+      "id",
+      "sablon_kodu",
+      "veri_json",
+      "version"
+    ],
     "DATA_TeminBelgeSnapshot": [
       "created_at",
       "created_by",
+      "document_id",
       "dosya_id",
       "id",
       "is_active",
       "is_deleted",
+      "is_locked",
       "sablon_id",
       "sablon_kodu",
       "sablon_versiyon",
+      "scope_id",
+      "scope_key",
+      "scope_type",
+      "title",
       "updated_at",
       "updated_by",
-      "veri_json"
+      "veri_json",
+      "version"
     ],
     "DATA_TeminDosyasi": [
       "aktarim_grubu_id",

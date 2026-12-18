@@ -86,8 +86,12 @@ export const COLUMN_OVERRIDE_REGISTRY: Record<string, Record<string, ColumnOverr
   },
   DATA_TeminBelgeSnapshot: {
     veri_json: { logicalType: 'json' },
+    is_locked: { logicalType: 'boolean' },
     is_active: { logicalType: 'boolean' },
     is_deleted: { logicalType: 'boolean' },
+  },
+  DATA_TeminBelgeRevizyon: {
+    veri_json: { logicalType: 'json' },
   },
   DATA_DosyaRevizyon: {
     veri_json: { logicalType: 'json' },

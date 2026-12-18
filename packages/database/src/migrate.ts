@@ -2,6 +2,7 @@
 import Database from 'better-sqlite3'
 import { manifests, appManifests } from './schema-manifest/index'
 import { runV53FirmaExpansionMigration } from './migrations/v53FirmaExpansion'
+import { runV54DocumentInstanceMigration } from './migrations/v54DocumentInstance'
 
 export interface SchemaChange {
   schema: number
@@ -230,9 +231,8 @@ export function runMigrations(
   db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);')
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);')
 
-  // v53 tablo yeniden inşası (TANIM_Firma, TANIM_FirmaIletisimNotu, DATA_TeminFirma) içerdiği için
-  // PRAGMA foreign_keys = OFF transaction dışından ayarlanmalıdır (SQLite kuralı).
-  const needsFkOff = pendingChanges.some((c) => c.schema === 53)
+  // v53/v54 tablo yeniden inşası içerdiği için PRAGMA foreign_keys = OFF transaction dışından ayarlanmalıdır (SQLite kuralı).
+  const needsFkOff = pendingChanges.some((c) => c.schema === 53 || c.schema === 54)
   let previousFkState: number | null = null
   if (needsFkOff) {
     try {
@@ -248,6 +248,18 @@ export function runMigrations(
       try {
         if (change.schema === 53) {
           runV53FirmaExpansionMigration(db, fileLabel)
+          db.prepare(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('dbSchemaVersion', ?);"
+          ).run(change.schema.toString())
+          try {
+            db.prepare(
+              "INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'));"
+            ).run(change.schema)
+          } catch {}
+          continue
+        }
+        if (change.schema === 54) {
+          runV54DocumentInstanceMigration(db, fileLabel)
           db.prepare(
             "INSERT OR REPLACE INTO settings (key, value) VALUES ('dbSchemaVersion', ?);"
           ).run(change.schema.toString())
