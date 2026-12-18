@@ -66,10 +66,17 @@ export const TANIM_Firma = {
       default: 0,
       description: 'E-Fatura Mükellefi mi? (0: Hayır, 1: Evet)'
     },
-    { name: 'tc_kimlik_no', type: 'TEXT', description: 'T.C. Kimlik Numarası (11 hane)' },
-    { name: 'dogum_tarihi', type: 'TEXT', description: 'Doğum Tarihi (ISO YYYY-MM-DD)' },
+    { name: 'tc_kimlik_no', type: 'TEXT', description: 'T.C. Kimlik Numarası (11 hane / AES-256-GCM)' },
+    {
+      name: 'tc_kimlik_no_bidx',
+      type: 'TEXT',
+      description: 'T.C. Kimlik No HMAC-SHA256 Kör İndeksi'
+    },
+    { name: 'dogum_tarihi', type: 'TEXT', description: 'Doğum Tarihi (ISO YYYY-MM-DD / AES-256-GCM)' },
     { name: 'vergi_dairesi', type: 'TEXT', description: 'Vergi Dairesi' },
-    { name: 'vergi_no', type: 'TEXT', description: 'Vergi Numarası (10/11 hane)' },
+    { name: 'vergi_no', type: 'TEXT', description: 'Vergi Numarası (10/11 hane / AES-256-GCM)' },
+    { name: 'vergi_no_bidx', type: 'TEXT', description: 'Vergi No HMAC-SHA256 Kör İndeksi' },
+    { name: 'iban_bidx', type: 'TEXT', description: 'IBAN HMAC-SHA256 Kör İndeksi' },
     { name: 'aktif_mi', type: 'INTEGER', notNull: true, default: 1, description: 'Aktif mi?' },
     // --- CRM Alanları ---
     { name: 'deneyim_skoru', type: 'INTEGER', default: 0, description: 'Geçmiş Deneyim Skoru (0-5)' },
@@ -94,8 +101,8 @@ export const TANIM_Firma = {
   ],
   constraints: [
     "CHECK(firma_tipi IN ('GERCEK', 'TUZEL'))",
-    'CHECK(tc_kimlik_no IS NULL OR length(tc_kimlik_no) = 11)',
-    'CHECK(vergi_no IS NULL OR length(vergi_no) IN (10, 11))',
+    "CHECK(tc_kimlik_no IS NULL OR tc_kimlik_no LIKE 'enc:v1:%' OR length(tc_kimlik_no) = 11)",
+    "CHECK(vergi_no IS NULL OR vergi_no LIKE 'enc:v1:%' OR length(vergi_no) IN (10, 11))",
     'CHECK(deneyim_skoru IS NULL OR (deneyim_skoru >= 0 AND deneyim_skoru <= 5))',
     'CHECK(kalite_skoru IS NULL OR (kalite_skoru >= 0 AND kalite_skoru <= 5))',
     'CHECK(aktif_mi IN (0, 1))',
