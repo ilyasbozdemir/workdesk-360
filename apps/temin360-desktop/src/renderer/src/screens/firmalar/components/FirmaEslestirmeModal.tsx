@@ -523,7 +523,7 @@ export function FirmaEslestirmeModal({
       const nextCode = String(nextNum).padStart(4, '0')
 
       const updRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
+        'db:run',
         'UPDATE TANIM_Firma SET firma_kodu = ? WHERE id = ?',
         [nextCode, stubId]
       )

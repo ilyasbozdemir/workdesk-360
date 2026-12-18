@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { matchesTurkishSearch } from "../../../../shared/utils/turkishSearch";
 import { FirmaInput, useFirmalarHooks } from "./firmalar.hooks";
+import { useFirmaAksiyonlari } from "./useFirmaAksiyonlari";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import {
@@ -39,7 +40,7 @@ import { ExcelActions } from "../../components/ui/ExcelActions";
 import { exportService } from "../../services/export/exportPlatform";
 import { firmaOdsMapper, firmVCardMapper } from "../../services/export/mappers/TeminExportMappers";
 import { useQueryClient } from "@tanstack/react-query";
-import { useConfirm, useAlert } from "../../components/ui/alertDialogContext";
+import { useAlert } from "../../components/ui/alertDialogContext";
 
 const emptyFirma: FirmaInput = {
   firma_kodu: "",
@@ -78,10 +79,17 @@ const emptyFirma: FirmaInput = {
 
 export default function FirmalarScreen(): React.JSX.Element {
   const queryClient = useQueryClient();
-  const confirm = useConfirm();
   const alert = useAlert();
-  const { firmalar, isLoadingFirmalar, addFirma, updateFirma, deleteFirma } =
-    useFirmalarHooks();
+  const {
+    firmalar,
+    isLoadingFirmalar,
+    isFirmalarError,
+    firmalarError,
+    refetchFirmalar,
+    addFirma,
+    updateFirma,
+  } = useFirmalarHooks();
+  const { requestDelete, toggleAktiflik, busyFirmaId } = useFirmaAksiyonlari();
   const [form, setForm] = useState<FirmaInput>({ ...emptyFirma });
   const [searchQuery, setSearchQuery] = useState("");
   const [firmaTipiFilter, setFirmaTipiFilter] = useState<"ALL" | "TUZEL" | "GERCEK">("ALL");
@@ -92,7 +100,12 @@ export default function FirmalarScreen(): React.JSX.Element {
   const [selectedExportFormat, setSelectedExportFormat] = useState<"vcard" | "csv" | "json" | "ods">("vcard");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dataViewMode, setDataViewMode] = useState<DataViewMode>("grid");
-  const [viewingFirma, setViewingFirma] = useState<any | null>(null);
+  const [viewingFirmaId, setViewingFirmaId] = useState<number | null>(null);
+
+  const viewingFirma = useMemo(
+    () => (viewingFirmaId != null ? firmalar.find((f: any) => f.id === viewingFirmaId) ?? null : null),
+    [firmalar, viewingFirmaId],
+  );
 
   const candidateCount = firmalar.filter(
     (f: any) =>
@@ -107,17 +120,30 @@ export default function FirmalarScreen(): React.JSX.Element {
     setIsModalOpen(true);
   };
 
-  const openEditModal = (e: React.MouseEvent, firma: any) => {
-    e.stopPropagation();
-    const { id, aktif_mi, created_at, updated_at, ...editableData } = firma;
+  const openEditForFirma = (firma: any) => {
+    const {
+      id,
+      aktif_mi,
+      created_at,
+      updated_at,
+      birincil_kisi_adi,
+      birincil_kisi_telefon,
+      varsayilan_iban,
+      ...editableData
+    } = firma;
     setForm({ ...emptyFirma, ...editableData });
     setEditingId(id);
     setShowExtraFields(false);
     setIsModalOpen(true);
   };
 
+  const openEditModal = (e: React.MouseEvent, firma: any) => {
+    e.stopPropagation();
+    openEditForFirma(firma);
+  };
+
   const handleViewClick = (firma: any) => {
-    setViewingFirma(firma);
+    setViewingFirmaId(firma.id);
   };
 
   const handleChange = (key: keyof FirmaInput, value: string): void => {
@@ -152,23 +178,22 @@ export default function FirmalarScreen(): React.JSX.Element {
     id: number,
   ): Promise<void> => {
     e.stopPropagation();
-    const confirmed = await confirm({
-      title: "Firmayı Sil",
-      message: "Bu firmayı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.",
-      confirmText: "Evet, Sil",
-      variant: "danger",
-    });
-    if (confirmed) {
-      try {
-        await deleteFirma(id);
-      } catch {
-        await alert({
-          title: "Hata",
-          message: "Silme sırasında hata oluştu!",
-          variant: "danger",
-        });
-      }
+    const target = firmalar.find((f: any) => f.id === id) ?? { id };
+    const result = await requestDelete(target);
+    if (result === "deleted" && viewingFirmaId === id) {
+      setViewingFirmaId(null);
     }
+  };
+
+  const handleDetailDelete = async (firma: any): Promise<void> => {
+    const result = await requestDelete(firma);
+    if (result === "deleted") {
+      setViewingFirmaId(null);
+    }
+  };
+
+  const handleDetailToggleAktiflik = async (firma: any): Promise<void> => {
+    await toggleAktiflik(firma);
   };
 
   const handleAutoAssignCodes = async () => {
@@ -200,11 +225,14 @@ export default function FirmalarScreen(): React.JSX.Element {
       for (const s of stubs) {
         maxNum++;
         const newCode = maxNum.toString().padStart(4, "0");
-        await window.electron.ipcRenderer.invoke(
-          "db:query",
+        const updRes = await window.electron.ipcRenderer.invoke(
+          "db:run",
           "UPDATE TANIM_Firma SET firma_kodu = ? WHERE id = ?",
           [newCode, s.id],
         );
+        if (!updRes?.success) {
+          throw new Error(updRes?.error || "Firma kodu güncellenemedi.");
+        }
       }
       queryClient.invalidateQueries({ queryKey: ["firmalar"] });
       await alert({
@@ -304,12 +332,35 @@ export default function FirmalarScreen(): React.JSX.Element {
       : (f.firma_tipi || "TUZEL") === firmaTipiFilter;
   });
 
-  if (viewingFirma) {
+  if (viewingFirmaId !== null) {
     return (
-      <FirmaDetail
-        viewingFirma={viewingFirma}
-        setViewingFirma={setViewingFirma}
-      />
+      <>
+        <FirmaDetail
+          firmaId={viewingFirmaId}
+          firma={viewingFirma as any}
+          isLoading={isLoadingFirmalar}
+          isError={isFirmalarError}
+          errorMessage={firmalarError instanceof Error ? firmalarError.message : null}
+          onRetry={() => {
+            void refetchFirmalar();
+          }}
+          onBack={() => setViewingFirmaId(null)}
+          onEdit={openEditForFirma}
+          onDelete={handleDetailDelete}
+          onToggleAktiflik={handleDetailToggleAktiflik}
+          isBusy={busyFirmaId === viewingFirmaId}
+        />
+        <FirmaModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          editingId={editingId}
+          form={form}
+          handleChange={handleChange}
+          handleSubmit={handleSubmit}
+          showExtraFields={showExtraFields}
+          setShowExtraFields={setShowExtraFields}
+        />
+      </>
     );
   }
 

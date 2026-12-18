@@ -10,6 +10,7 @@ import {
   deactivateFirmaKisi,
   deleteFirmaIletisimNotu,
   deleteOrDeactivateFirma,
+  getFirmaIliskiOzeti,
   listFirmaBankaHesaplari,
   listFirmaIletisimNotlari,
   listFirmaKisileri,
@@ -25,6 +26,7 @@ import {
   type FirmaBankaHesabi,
   type FirmaBankaHesabiInput,
   type FirmaIletisimNotu,
+  type FirmaIliskiOzeti,
   type FirmaIletisimNotuInput,
   type FirmaKisi,
   type FirmaKisiInput
@@ -32,6 +34,7 @@ import {
 
 export type {
   Firma,
+  FirmaIliskiOzeti,
   FirmaBankaHesabi,
   FirmaBankaHesabiInput,
   FirmaIletisimNotu,
@@ -47,13 +50,20 @@ export type FirmaIletisimNotuItem = FirmaIletisimNotu
 export function useFirmalarHooks() {
   const queryClient = useQueryClient()
 
-  const { data: firmalar = [], isLoading: isLoadingFirmalar } = useQuery({
+  const {
+    data: firmalar = [],
+    isLoading: isLoadingFirmalar,
+    isError: isFirmalarError,
+    error: firmalarError,
+    refetch: refetchFirmalar
+  } = useQuery({
     queryKey: ['firmalar'],
     queryFn: () => listFirmalarWithSummary(true)
   })
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+    queryClient.invalidateQueries({ queryKey: ['firma_iliski_ozeti'] })
     emitAppEvent('settings:changed', { entityType: 'firm' })
   }
 
@@ -73,6 +83,12 @@ export function useFirmalarHooks() {
     onSuccess: invalidate
   })
 
+  /** İlişki kontrolü servis katmanında yapılır; ilişkili firma fiziksel silinmez. */
+  const hardDeleteFirmaMutation = useMutation({
+    mutationFn: (id: number) => deleteOrDeactivateFirma(id, true),
+    onSuccess: invalidate
+  })
+
   const deactivateFirmaMutation = useMutation({
     mutationFn: (id: number) => deactivateFirma(id),
     onSuccess: invalidate
@@ -86,11 +102,29 @@ export function useFirmalarHooks() {
   return {
     firmalar,
     isLoadingFirmalar,
+    isFirmalarError,
+    firmalarError,
+    refetchFirmalar,
     addFirma: addFirmaMutation.mutateAsync,
     updateFirma: updateFirmaMutation.mutateAsync,
     deleteFirma: deleteFirmaMutation.mutateAsync,
+    hardDeleteFirma: hardDeleteFirmaMutation.mutateAsync,
     deactivateFirma: deactivateFirmaMutation.mutateAsync,
     reactivateFirma: reactivateFirmaMutation.mutateAsync
+  }
+}
+
+export function useFirmaIliskiOzeti(firmaId?: number | null) {
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['firma_iliski_ozeti', firmaId],
+    queryFn: () => getFirmaIliskiOzeti(firmaId!),
+    enabled: Boolean(firmaId)
+  })
+  return {
+    iliskiOzeti: data ?? null,
+    isLoadingIliskiOzeti: isLoading,
+    isIliskiOzetiError: isError,
+    refetchIliskiOzeti: refetch
   }
 }
 
@@ -106,6 +140,7 @@ export function useFirmaKisileriHooks(firmaId?: number | null, includeInactive =
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['firma_kisileri', firmaId] })
     queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+    queryClient.invalidateQueries({ queryKey: ['firma_iliski_ozeti', firmaId] })
     emitAppEvent('settings:changed', { entityType: 'firm' })
   }
 
@@ -158,6 +193,7 @@ export function useFirmaBankaHesaplariHooks(firmaId?: number | null, includeInac
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['firma_banka_hesaplari', firmaId] })
     queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+    queryClient.invalidateQueries({ queryKey: ['firma_iliski_ozeti', firmaId] })
     emitAppEvent('settings:changed', { entityType: 'firm' })
   }
 
@@ -212,6 +248,7 @@ export function useFirmaNotlariHooks(firmaId?: number | null) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['firma_notlari', firmaId] })
       queryClient.invalidateQueries({ queryKey: ['firmalar'] })
+      queryClient.invalidateQueries({ queryKey: ['firma_iliski_ozeti', firmaId] })
     }
   })
 
@@ -219,6 +256,7 @@ export function useFirmaNotlariHooks(firmaId?: number | null) {
     mutationFn: ({ id }: { id: number; firma_id: number }) => deleteFirmaIletisimNotu(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['firma_notlari', firmaId] })
+      queryClient.invalidateQueries({ queryKey: ['firma_iliski_ozeti', firmaId] })
     }
   })
 

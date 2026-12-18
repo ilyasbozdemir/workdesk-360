@@ -357,24 +357,89 @@ export async function reactivateFirma(id: number): Promise<void> {
 }
 
 /**
- * Temin kaydı olan firma silinmeye çalışılırsa anlaşılır hata döner;
- * aksi halde pasife alır (soft delete).
+ * Firmanın diğer tablolardaki ilişki sayıları.
+ * - "Engelleyici" ilişkiler (temin/ihale/fatura/kazanan dosya) varken kalıcı silme yapılamaz.
+ * - Firmaya ait alt kayıtlar (kişi, banka, not) FK CASCADE ile birlikte silinir.
+ */
+export interface FirmaIliskiOzeti {
+  teminTeklifSayisi: number
+  kazanilanDosyaSayisi: number
+  ihaleKayitSayisi: number
+  faturaSayisi: number
+  kisiSayisi: number
+  bankaHesabiSayisi: number
+  iletisimNotuSayisi: number
+}
+
+export function getFirmaEngelleyiciIliskiSayisi(ozet: FirmaIliskiOzeti): number {
+  return (
+    ozet.teminTeklifSayisi + ozet.kazanilanDosyaSayisi + ozet.ihaleKayitSayisi + ozet.faturaSayisi
+  )
+}
+
+export function describeFirmaEngelleyiciIliskiler(ozet: FirmaIliskiOzeti): string[] {
+  const parts: string[] = []
+  if (ozet.teminTeklifSayisi > 0) parts.push(`${ozet.teminTeklifSayisi} temin dosyası teklif/davet kaydı`)
+  if (ozet.kazanilanDosyaSayisi > 0) parts.push(`${ozet.kazanilanDosyaSayisi} dosyada kazanan firma kaydı`)
+  if (ozet.ihaleKayitSayisi > 0) parts.push(`${ozet.ihaleKayitSayisi} ihale kaydı`)
+  if (ozet.faturaSayisi > 0) parts.push(`${ozet.faturaSayisi} fatura kaydı`)
+  return parts
+}
+
+/** Eski çalışma alanlarında tablo henüz yoksa 0 döner; diğer hatalar yukarı fırlatılır. */
+async function safeCount(sql: string, params: unknown[]): Promise<number> {
+  try {
+    const [row] = await runQuery<{ cnt: number }>(sql, params)
+    return Number(row?.cnt ?? 0)
+  } catch (err: any) {
+    if (/no such (table|column)/i.test(String(err?.message ?? err))) return 0
+    throw err
+  }
+}
+
+export async function getFirmaIliskiOzeti(id: number): Promise<FirmaIliskiOzeti> {
+  const [
+    teminTeklifSayisi,
+    kazanilanDosyaSayisi,
+    ihaleKayitSayisi,
+    faturaSayisi,
+    kisiSayisi,
+    bankaHesabiSayisi,
+    iletisimNotuSayisi
+  ] = await Promise.all([
+    safeCount('SELECT COUNT(*) AS cnt FROM DATA_TeminFirma WHERE firma_id = ?', [id]),
+    // is_deleted = 1 olan dosyalar da dahildir; geri yükleme halinde yetim firma_id oluşmasını önler.
+    safeCount('SELECT COUNT(*) AS cnt FROM DATA_TeminDosyasi WHERE firma_id = ?', [id]),
+    safeCount('SELECT COUNT(*) AS cnt FROM DATA_IhaleFirma WHERE firma_id = ?', [id]),
+    safeCount('SELECT COUNT(*) AS cnt FROM faturalar WHERE firma_id = ?', [id]),
+    safeCount('SELECT COUNT(*) AS cnt FROM TANIM_FirmaKisi WHERE firma_id = ? AND aktif_mi = 1', [id]),
+    safeCount('SELECT COUNT(*) AS cnt FROM TANIM_FirmaBankaHesabi WHERE firma_id = ? AND aktif_mi = 1', [id]),
+    safeCount('SELECT COUNT(*) AS cnt FROM TANIM_FirmaIletisimNotu WHERE firma_id = ?', [id])
+  ])
+  return {
+    teminTeklifSayisi,
+    kazanilanDosyaSayisi,
+    ihaleKayitSayisi,
+    faturaSayisi,
+    kisiSayisi,
+    bankaHesabiSayisi,
+    iletisimNotuSayisi
+  }
+}
+
+/**
+ * hardDelete=false → pasife alır (soft delete — mevcut davranış korunur).
+ * hardDelete=true  → tek IPC çağrısıyla (`db:hard-delete-firma`) main süreçte tek bir
+ *                    SQLite transaction'ı içinde tüm ilişkileri kontrol edip siler (TOCTOU yok).
  */
 export async function deleteOrDeactivateFirma(id: number, hardDelete = false): Promise<void> {
-  const [usage] = await runQuery<{ cnt: number }>(
-    'SELECT COUNT(*) AS cnt FROM DATA_TeminFirma WHERE firma_id = ?',
-    [id]
-  )
-  const linkedCount = Number(usage?.cnt ?? 0)
-  if (hardDelete && linkedCount > 0) {
-    throw new Error(
-      `Bu firma ${linkedCount} adet temin dosyasında kayıtlı olduğu için kalıcı olarak silinemez. Bunun yerine firmayı pasife alabilirsiniz.`
-    )
-  }
-  if (hardDelete) {
-    await runExec('DELETE FROM TANIM_Firma WHERE id = ?', [id])
-  } else {
+  if (!hardDelete) {
     await deactivateFirma(id)
+    return
+  }
+  const res = await ipc().invoke('db:hard-delete-firma', id)
+  if (!res?.success) {
+    throw new Error(res?.error || 'Firma silinemedi.')
   }
 }
 
