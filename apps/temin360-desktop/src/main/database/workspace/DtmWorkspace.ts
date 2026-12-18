@@ -15,6 +15,7 @@ import {
 } from '@dt/database'
 import tasinirKodlariSeed from '../seed/tasinir_kodlari.json'
 import { allExtensions, defaultFormat } from '../../config/fileFormats'
+import { localSecretVault } from '../../security/localSecretVault'
 import {
   WorkspaceMeta,
   MutationSummaryItem,
@@ -532,6 +533,17 @@ export class DtmWorkspace {
       }
 
       this.meta = meta
+      // Eski .temin dosyalarında SQLite settings içinde düz metin kalmış sırları OS korumalı yerel kasaya taşı ve DB'den temizle
+      if (!this.isReadOnly && this.db) {
+        try {
+          const scrubbed = localSecretVault.migrateAndScrubDatabaseSecrets(this.db)
+          if (scrubbed > 0) {
+            console.info(`[DtmWorkspace] ${scrubbed} adet sır SQLite settings tablosundan güvenli yerel kasaya taşındı.`)
+          }
+        } catch {
+          // Sessiz devam et
+        }
+      }
       this.initialHash = this.calculateCurrentHash()
       this.initialDataVersion = this.getDataVersion()
       this.userMutationCount = 0
@@ -711,6 +723,17 @@ export class DtmWorkspace {
 
       this.saveWorkspace(true)
       this.meta = meta
+      // Eski .temin dosyalarında SQLite settings içinde düz metin kalmış sırları OS korumalı yerel kasaya taşı ve DB'den temizle
+      if (!this.isReadOnly && this.db) {
+        try {
+          const scrubbed = localSecretVault.migrateAndScrubDatabaseSecrets(this.db)
+          if (scrubbed > 0) {
+            console.info(`[DtmWorkspace] ${scrubbed} adet sır SQLite settings tablosundan güvenli yerel kasaya taşındı.`)
+          }
+        } catch {
+          // Sessiz devam et
+        }
+      }
       this.initialHash = this.calculateCurrentHash()
       this.initialDataVersion = this.getDataVersion()
       this.resetDirty()

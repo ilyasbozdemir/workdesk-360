@@ -148,7 +148,16 @@ try {
 }
 
 import { appLogger } from './logger'
+import { cleanupOrphanedTempDirs } from './security/logRedaction'
 appLogger.init()
+try {
+  const cleanedTemp = cleanupOrphanedTempDirs(join(app.getPath('userData'), 'dtm_temp'))
+  if (cleanedTemp > 0) {
+    console.info(`[Startup] ${cleanedTemp} adet sahipsiz dtm_temp çökme artığı temizlendi.`)
+  }
+} catch {
+  // Açılış temizlik hatası uygulamayı durdurmaz
+}
 
 const logDir = join(app.getPath('userData'), 'logs')
 try {

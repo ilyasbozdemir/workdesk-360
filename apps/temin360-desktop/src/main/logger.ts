@@ -2,6 +2,8 @@ import { app, shell, ipcMain } from 'electron'
 import { join } from 'path'
 import fs from 'fs'
 import util from 'util'
+import { redactSensitiveText } from './security/logRedaction'
+import { validateIpcSender } from './ipc/utils/senderGuard'
 
 class AppLogger {
   private logDir: string = ''
@@ -63,11 +65,13 @@ class AppLogger {
 
   private formatMessage(level: string, args: unknown[]): string {
     const timestamp = new Date().toISOString().replace('T', ' ').replace('Z', '')
-    const formattedArgs = args
-      .map((arg) =>
-        typeof arg === 'string' ? arg : util.inspect(arg, { depth: 4, colors: false })
-      )
-      .join(' ')
+    const formattedArgs = redactSensitiveText(
+      args
+        .map((arg) =>
+          typeof arg === 'string' ? arg : util.inspect(arg, { depth: 4, colors: false })
+        )
+        .join(' ')
+    )
     return `[${timestamp}] [${level.toUpperCase()}] ${formattedArgs}\n`
   }
 
@@ -132,9 +136,13 @@ class AppLogger {
 export const appLogger = new AppLogger()
 
 export function registerLoggerIpcHandlers(): void {
-  ipcMain.handle('logs:get-path', () => appLogger.getLogFilePath())
+  ipcMain.handle('logs:get-path', (event) => {
+    validateIpcSender(event, 'logs:get-path')
+    return appLogger.getLogFilePath()
+  })
 
-  ipcMain.handle('logs:open-file', async () => {
+  ipcMain.handle('logs:open-file', async (event) => {
+    validateIpcSender(event, 'logs:open-file')
     const path = appLogger.getLogFilePath()
     if (path && fs.existsSync(path)) {
       await shell.openPath(path)
@@ -143,7 +151,8 @@ export function registerLoggerIpcHandlers(): void {
     return { success: false, message: 'Günlük dosyası henüz bulunamadı.' }
   })
 
-  ipcMain.handle('logs:open-dir', async () => {
+  ipcMain.handle('logs:open-dir', async (event) => {
+    validateIpcSender(event, 'logs:open-dir')
     const dir = appLogger.getLogDir()
     if (dir && fs.existsSync(dir)) {
       await shell.openPath(dir)
@@ -152,7 +161,8 @@ export function registerLoggerIpcHandlers(): void {
     return { success: false, message: 'Günlük klasörü bulunamadı.' }
   })
 
-  ipcMain.handle('logs:read-recent', (_event, lineCount?: number) => {
+  ipcMain.handle('logs:read-recent', (event, lineCount?: number) => {
+    validateIpcSender(event, 'logs:read-recent')
     return appLogger.readRecentLogs(lineCount || 200)
   })
 }

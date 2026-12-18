@@ -3,6 +3,23 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 // Whitelist of authorized IPC channels for Preload gatekeeper
 const allowedChannels = new Set([
+  // Window & App send channels
+  'find-in-page:start',
+  'find-in-page:stop',
+  'tab:open-in-window',
+  'tab:return-to-parent',
+  'window-toggle-devtools',
+  'window-close',
+  'window-minimize',
+  'window-maximize',
+  'app:cancel-quit-timeout',
+  'app:confirm-quit-save',
+  'app:confirm-quit-discard',
+  'open-external-url',
+  'window:open-external',
+  'window:open-secondary',
+  'network:emit',
+  'ping',
   // DB
   'db:query',
   'search:query', // Global Search (FTS5) — mevcut useEntitySearch sözleşmesi
@@ -340,6 +357,13 @@ const secureElectronAPI = {
   dialog: electronDialogs,
   ipcRenderer: {
     ...electronAPI.ipcRenderer,
+    send: (channel: string, ...args: any[]) => {
+      if (!allowedChannels.has(channel)) {
+        console.error(`[Preload Security] Send denied for unauthorized channel: '${channel}'`)
+        return
+      }
+      ipcRenderer.send(channel, ...args)
+    },
     invoke: (channel: string, ...args: any[]) => {
       if (!allowedChannels.has(channel)) {
         console.error(`[Preload Security] Access denied for unauthorized channel: '${channel}'`)

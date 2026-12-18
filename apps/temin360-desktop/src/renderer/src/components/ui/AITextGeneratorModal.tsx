@@ -155,7 +155,8 @@ export function AITextGeneratorModal({
       const res = await window.api.aiGenerate({
         prompt: finalPrompt,
         enableDatabaseAccess: isAdvisorMode,
-      });
+        consentAccepted: localStorage.getItem("ai_consent_accepted") === "true",
+      } as any);
 
       if (res.success && res.data) {
         let cleanData = res.data.trim();

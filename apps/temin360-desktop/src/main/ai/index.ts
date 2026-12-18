@@ -6,9 +6,65 @@ import { getSetting } from '../utils/settingsHelper'
 import { assertReadOnlyQuery, validateSqlQuery } from '../ipc/utils/sqlGuard'
 
 const AI_FORBIDDEN_TABLES_RE =
-  /\b(settings|sys_audit_logs|sys_session_context|WORKFLOW_NotificationOutbox)\b/i
+  /\b(settings|sys_audit_logs|sys_session_context|WORKFLOW_NotificationOutbox|sqlite_master|sqlite_temp_master)\b/i
+
+/**
+ * AI Agent Modu için sıkı tablo izin listesi (allowlist).
+ * Kişisel veri (TANIM_Firma, TANIM_Personel, TANIM_FirmaKisi), banka/fatura (TANIM_FirmaBankaHesabi,
+ * faturalar), gizli teklif (DATA_TeminFirma, DATA_TeminKalemTeklif), belge snapshot (DATA_TeminBelgeSnapshot)
+ * ve sistem/sır tabloları (settings, sys_audit_logs, LOG_*) AI SQL sorgularına kesinlikle kapalıdır.
+ */
+export const AI_ALLOWED_TABLES = new Set([
+  'data_temindosyasi',
+  'data_teminkalem',
+  'tanim_kalem',
+  'tanim_butcekod',
+  'tanim_butceodenek',
+  'tanim_alimturu',
+  'tanim_olcubirimi',
+  'tanim_birim',
+  'tanim_proje',
+  'tanim_tasinirkod',
+  'tanim_okaskod',
+  'tanim_kiklimitdonemleri'
+])
+
+/**
+ * AI SQL sorgusunu tokenizer tabanlı sqlGuard + sıkı tablo izin listesiyle doğrular.
+ * İzin verilmeyen herhangi bir tablo veya okuma dışı ifade varsa hata fırlatır.
+ */
+export function validateAiSqlQuery(sql: string): void {
+  validateSqlQuery(sql, [])
+  assertReadOnlyQuery(sql)
+  if (AI_FORBIDDEN_TABLES_RE.test(sql)) {
+    throw new Error('Sistem ve güvenlik tablolarına yapay zeka erişimi yasaktır.')
+  }
+
+  // FROM ve JOIN sonrasındaki tüm tablo tanımlayıcılarını çıkar ve allowlist ile doğrula
+  const stripped = sql
+    .replace(/'(?:''|[^'])*'/g, "''")
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  const tableRefRe = /\b(?:FROM|JOIN)\s+(?:["`\[]?([A-Za-z_][A-Za-z0-9_]*)["`\]]?)/gi
+  const referencedTables: string[] = []
+  let m: RegExpExecArray | null
+  while ((m = tableRefRe.exec(stripped)) !== null) {
+    if (m[1]) referencedTables.push(m[1])
+  }
+
+  if (referencedTables.length === 0) {
+    throw new Error('AI sorgusu en az bir izinli tablo içermelidir.')
+  }
+
+  for (const tbl of referencedTables) {
+    if (!AI_ALLOWED_TABLES.has(tbl.toLowerCase())) {
+      throw new Error(`Yapay zeka erişimine kapalı tablo: ${tbl}`)
+    }
+  }
+}
 
 const AI_REDACTED_FIELD_NAMES = new Set([
+  'tc_kimlik',
   'tc_kimlik_no',
   'tc_kimlik_no_bidx',
   'dogum_tarihi',
@@ -22,6 +78,10 @@ const AI_REDACTED_FIELD_NAMES = new Set([
   'sube_kodu_adi',
   'sicil_no',
   'sicil_no_bidx',
+  'unvan',
+  'ad_soyad',
+  'ilgili_kisi',
+  'imza_yetkilisi',
   'telefon',
   'cep_telefonu',
   'faks',
@@ -32,6 +92,13 @@ const AI_REDACTED_FIELD_NAMES = new Set([
   'kep_adresi',
   'adres',
   'avatar',
+  'yaklasik_maliyet',
+  'teklif_toplami_kurus',
+  'teklif_toplami_try_kurus',
+  'birim_fiyat',
+  'genel_toplam',
+  'not_metni',
+  'kara_liste_neden',
   'veri_json',
   'icerik_html',
   'belge_snapshot_json',
@@ -40,17 +107,28 @@ const AI_REDACTED_FIELD_NAMES = new Set([
   'new_values'
 ])
 
-function redactRowsForExternalAi(rows: unknown[]): Record<string, unknown>[] {
+/**
+ * SQL alias atlatmalarına (`SELECT tc_kimlik_no AS x`) karşı değer-deseni bazlı redaksiyon.
+ */
+export function redactSensitiveValueForAi(val: unknown): unknown {
+  if (typeof val !== 'string') return val
+  if (val.startsWith('enc:v1:')) return '[ŞİFRELİ VERİ MASKELENDİ]'
+  return val
+    .replace(/\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/gi, '[IBAN MASKELENDİ]')
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[EPOSTA MASKELENDİ]')
+    .replace(/(?<!\d)(?:\+90|0)?\s?\(?5\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?!\d)/g, '[TELEFON MASKELENDİ]')
+    .replace(/(?<!\d)\d{11}(?!\d)/g, '[KIMLIK MASKELENDİ]')
+}
+
+export function redactRowsForExternalAi(rows: unknown[]): Record<string, unknown>[] {
   return rows.map((row) => {
     if (!row || typeof row !== 'object') return {}
     const safeRow: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(row as Record<string, unknown>)) {
       if (AI_REDACTED_FIELD_NAMES.has(k.toLowerCase()) || k.toLowerCase().endsWith('_bidx')) {
         safeRow[k] = v ? '[GİZLİ VERİ MASKELENDİ]' : null
-      } else if (typeof v === 'string' && v.startsWith('enc:v1:')) {
-        safeRow[k] = '[ŞİFRELİ VERİ MASKELENDİ]'
       } else {
-        safeRow[k] = v
+        safeRow[k] = redactSensitiveValueForAi(v)
       }
     }
     return safeRow
@@ -61,6 +139,7 @@ export interface AIGenerateOptions {
   prompt: string
   systemInstruction?: string
   enableDatabaseAccess?: boolean
+  consentAccepted?: boolean
 }
 
 export interface AIResult {
@@ -155,6 +234,17 @@ async function callProvider(options: AIGenerateOptions): Promise<AIResult> {
 // ─── Ana üretim fonksiyonu (Agentic Loop eklendi) ──────────────────────────
 export async function generateContent(options: AIGenerateOptions): Promise<AIResult> {
   try {
+    // Merkezi gizlilik onayı kapısı: onay verilmeden harici AI servisine veri gönderilemez
+    const hasConsent =
+      options.consentAccepted === true || getSetting('ai_consent_accepted') === 'true'
+    if (!hasConsent) {
+      return {
+        success: false,
+        error:
+          'Yapay zeka gizlilik ve veri işleme onayı verilmeden harici AI servisleri kullanılamaz. Lütfen AI Gizlilik Onayını kabul edin.'
+      }
+    }
+
     const finalOptions = { ...options }
 
     const aiIdentity =
@@ -174,19 +264,20 @@ export async function generateContent(options: AIGenerateOptions): Promise<AIRes
 
     let result = await callProvider(finalOptions)
 
-    // Check for <SQL> block if success
-    if (result.success && result.data && result.data.includes('<SQL>')) {
+    // Check for <SQL> block ONLY when enableDatabaseAccess is explicitly true
+    if (
+      options.enableDatabaseAccess === true &&
+      result.success &&
+      result.data &&
+      result.data.includes('<SQL>')
+    ) {
       const sqlMatch = result.data.match(/<SQL>([\s\S]*?)<\/SQL>/)
       if (sqlMatch) {
         const sql = sqlMatch[1].trim()
 
-        // Tokenizer tabanlı tam SQL güvenlik doğrulaması (settings/audit tabloları, DDL, PRAGMA ve çoklu ifade engeli)
+        // Tokenizer tabanlı tam SQL güvenlik doğrulaması + sıkı tablo izin listesi
         try {
-          validateSqlQuery(sql, [])
-          assertReadOnlyQuery(sql)
-          if (AI_FORBIDDEN_TABLES_RE.test(sql)) {
-            throw new Error('Sistem ve güvenlik tablolarına yapay zeka erişimi yasaktır.')
-          }
+          validateAiSqlQuery(sql)
         } catch (guardErr: any) {
           return {
             success: false,

@@ -4,7 +4,8 @@ import nodemailer from 'nodemailer'
 import { workspaceManager } from '../../database/workspace'
 import { pocketBaseSyncService, PocketBaseConfig } from '../../services/pocketbaseSyncService'
 import { minioSyncService, MinIOConfig } from '../../services/minioSyncService'
-import { getSmtpSetting } from '../../utils/settingsHelper'
+import { getSetting, getSmtpSetting } from '../../utils/settingsHelper'
+import { redactSensitiveText } from '../../security/logRedaction'
 
 export function registerRemoteSyncIpcHandlers(): void {
   // PocketBase Self-Hosted API Handlers
@@ -87,6 +88,7 @@ export function registerRemoteSyncIpcHandlers(): void {
       const actualSecure =
         port === 465 ? true : port === 587 || port === 25 || port === 2525 ? false : userSecure
 
+      const allowSelfSigned = getSetting('smtpAllowSelfSigned') === 'true'
       const transporter = nodemailer.createTransport({
         host: host,
         port: port,
@@ -95,9 +97,7 @@ export function registerRemoteSyncIpcHandlers(): void {
           user: user,
           pass: pass
         },
-        tls: {
-          rejectUnauthorized: false
-        }
+        ...(allowSelfSigned ? { tls: { rejectUnauthorized: false } } : {})
       })
 
       const fileName = basename(filePath)
@@ -219,21 +219,25 @@ export function registerRemoteSyncIpcHandlers(): void {
           const actualSecure =
             port === 465 ? true : port === 587 || port === 25 || port === 2525 ? false : userSecure
 
+          const allowSelfSigned = getSetting('smtpAllowSelfSigned') === 'true'
           const transporter = nodemailer.createTransport({
             host: host,
             port: port,
             secure: actualSecure,
             auth: { user, pass },
-            tls: { rejectUnauthorized: false }
+            ...(allowSelfSigned ? { tls: { rejectUnauthorized: false } } : {})
           })
+
+          const safeHtml = redactSensitiveText(formattedHtml)
+          const safeDesc = redactSensitiveText(report.description || '')
 
           await transporter.sendMail({
             from: `"TEMİN 360 Kullanıcı Bildirimi" <${user}>`,
             replyTo: report.contactEmail || user,
             to: recipients.join(', '),
             subject: `[TEMİN 360 ${report.category || 'Öneri / Bildirim'}] ${report.title}`,
-            text: `TEMİN 360 Kullanıcı Bildirimi\n\nGönderen Hesap: ${report.contactEmail || user}\nKategori: ${report.category}\nBaşlık: ${report.title}\n\nMesaj / Öneri:\n${report.description}`,
-            html: formattedHtml
+            text: `TEMİN 360 Kullanıcı Bildirimi\n\nGönderen Hesap: ${report.contactEmail || user}\nKategori: ${report.category}\nBaşlık: ${report.title}\n\nMesaj / Öneri:\n${safeDesc}`,
+            html: safeHtml
           })
 
           return { success: true, method: 'smtp', message: 'Hata bildiriminiz e-posta ile geliştirici ekibine başarıyla iletildi.' }

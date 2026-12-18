@@ -290,7 +290,8 @@ export function useMalzemeListesi(
       }
 
       const res = await (window as any).electron.ipcRenderer.invoke('ai:generate', {
-        prompt
+        prompt,
+        consentAccepted: localStorage.getItem('ai_consent_accepted') === 'true'
       })
       if (res.success && res.data) {
         setAciklama(res.data)

@@ -1,9 +1,10 @@
 import { dialog, BrowserWindow, shell, app } from 'electron'
-import { join } from 'path'
+import path, { join } from 'path'
 import fs from 'fs'
 import AdmZip from 'adm-zip'
 import { renderDocxBuffer } from '../../docxService'
 import { renderPdfBuffer } from '../../pdfService'
+import { workspaceManager } from '../../database/workspace'
 
 export async function exportDocxHandler(
   payload: any,
@@ -563,6 +564,24 @@ export async function convertDocxToPdfHandler(payload?: {
       const buffer = Buffer.from(payload.base64.replace(/^data:.*?;base64,/, ''), 'base64')
       conversionResult = await mammoth.convertToHtml({ buffer })
     } else if (inputPath) {
+      // Kullanıcı diyalogla seçmediyse (doğrudan payload.filePath geldiyse) yol yalnızca aktif çalışma alanı / proje diziniyle sınırlandırılır
+      if (payload?.filePath) {
+        const resolvedInput = path.resolve(inputPath)
+        const activeFile = workspaceManager.getCurrentFilePath()
+        const allowedRoots: string[] = []
+        if (activeFile) allowedRoots.push(path.resolve(path.dirname(activeFile)))
+        const activeTempDir = workspaceManager.getTempDir()
+        if (activeTempDir) allowedRoots.push(path.resolve(activeTempDir))
+        const isAllowed = allowedRoots.some(
+          (root) => resolvedInput === root || resolvedInput.startsWith(root + path.sep)
+        )
+        if (!isAllowed) {
+          return {
+            success: false,
+            error: 'Güvenlik ihlali: DOCX dönüşümü yalnızca aktif çalışma alanı dizinlerindeki dosyalara izin verir.'
+          }
+        }
+      }
       conversionResult = await mammoth.convertToHtml({ path: inputPath })
     } else {
       return { success: false, error: 'Geçerli Word verisi sağlanamadı' }

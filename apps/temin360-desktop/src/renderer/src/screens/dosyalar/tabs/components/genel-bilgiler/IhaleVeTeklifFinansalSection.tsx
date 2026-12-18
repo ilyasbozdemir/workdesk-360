@@ -57,7 +57,8 @@ export function IhaleVeTeklifFinansalSection(props: YeniDosyaTabProps): React.JS
       const res = await (window as any).electron.ipcRenderer.invoke('ai:generate', {
         prompt,
         systemInstruction:
-          "Sen kamu ihale mevzuatı uzmanısın. Kullanıcının iş tanımını analiz edip SADECE 'mal', 'hizmet', 'yapim_isi' veya 'danismanlik' kelimesini döndürmelisin."
+          "Sen kamu ihale mevzuatı uzmanısın. Kullanıcının iş tanımını analiz edip SADECE 'mal', 'hizmet', 'yapim_isi' veya 'danismanlik' kelimesini döndürmelisin.",
+        consentAccepted: localStorage.getItem('ai_consent_accepted') === 'true'
       })
 
       if (res.success && res.data) {

@@ -166,111 +166,135 @@ export function registerArchiveHandlers() {
 
         if (canceled || !filePath) return { success: false, message: 'İşlem iptal edildi.' }
 
-        // Create temporary archive DB
+        // Create temporary archive DB (guaranteed cleanup in finally)
         const tempArchiveDir = path.join(app.getPath('temp'), `temin360_archive_${Date.now()}`)
         fs.mkdirSync(tempArchiveDir, { recursive: true })
-        const archiveDbPath = path.join(tempArchiveDir, 'database.sqlite')
-        const archiveDb = new Database(archiveDbPath)
+        let archiveDb: Database.Database | null = null
+        try {
+          const archiveDbPath = path.join(tempArchiveDir, 'database.sqlite')
+          archiveDb = new Database(archiveDbPath)
+          archiveDb.pragma('secure_delete = ON')
 
-        // Get institution name from current DB
-        const instRow = db
-          .prepare("SELECT value FROM settings WHERE key = 'institutionName'")
-          .get() as { value: string } | undefined
-        const instName = instRow ? instRow.value : 'Bilinmeyen Kurum'
+          // Get institution name from current DB
+          const instRow = db
+            .prepare("SELECT value FROM settings WHERE key = 'institutionName'")
+            .get() as { value: string } | undefined
+          const instName = instRow ? instRow.value : 'Bilinmeyen Kurum'
 
-        // Initialize schema
-        initializeDatabase(archiveDb, instName)
+          // Initialize schema
+          initializeDatabase(archiveDb, instName)
 
-        // Begin copying tables
-        archiveDb.transaction(() => {
-          // Copy DATA_TeminDosyasi (yalnızca hedef arşiv şemasında bulunan ortak kolonlar)
-          const dosyaRows = db
-            .prepare(`SELECT * FROM DATA_TeminDosyasi WHERE id IN (${inClause})`)
-            .all(...dosyaIds) as Record<string, any>[]
-          const targetDosyaCols = getTeminDosyasiColumns(archiveDb)
-          const dosyaKeys = Object.keys(dosyaRows[0]).filter((k) => targetDosyaCols.has(k))
-          const insertDosya = archiveDb.prepare(
-            `INSERT INTO DATA_TeminDosyasi (${dosyaKeys.join(', ')}) VALUES (${dosyaKeys
-              .map(() => '?')
-              .join(', ')})`
-          )
-          dosyaRows.forEach((row: any) => {
-            const safeRow: Record<string, any> = {
-              ...row,
-              konu:
-                row.konu && String(row.konu).trim()
-                  ? row.konu
-                  : row.dosya_adi || row.is_adi || 'Doğrudan Temin Alımı'
-            }
-            insertDosya.run(dosyaKeys.map((k) => safeRow[k]))
-          })
-
-          // Copy related tables
-          const relatedTables = [
-            'DATA_TeminBelge',
-            'DATA_TeminFirma',
-            'DATA_TeminKalem',
-            'DATA_TeminKalemTeklif',
-            'DATA_TeminKomisyon',
-            'DATA_TeminBelgeSnapshot'
-          ]
-
-          for (const table of relatedTables) {
-            try {
-              const fkCol = table === 'DATA_TeminBelgeSnapshot' ? 'dosya_id' : 'temin_dosya_id'
-              const tableRows = db
-                .prepare(`SELECT * FROM ${table} WHERE ${fkCol} IN (${inClause})`)
-                .all(...dosyaIds) as Record<string, any>[]
-              if (tableRows.length > 0) {
-                const targetCols = new Set(
-                  (archiveDb.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map(
-                    (c) => c.name
-                  )
-                )
-                const keys = Object.keys(tableRows[0]).filter((k) => targetCols.has(k))
-                if (keys.length > 0) {
-                  const insertTable = archiveDb.prepare(
-                    `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`
-                  )
-                  tableRows.forEach((row: any) => insertTable.run(keys.map((k) => row[k])))
-                }
+          const targetArchiveDb = archiveDb
+          // Begin copying tables
+          targetArchiveDb.transaction(() => {
+            // Copy DATA_TeminDosyasi (yalnızca hedef arşiv şemasında bulunan ortak kolonlar)
+            const dosyaRows = db
+              .prepare(`SELECT * FROM DATA_TeminDosyasi WHERE id IN (${inClause})`)
+              .all(...dosyaIds) as Record<string, any>[]
+            const targetDosyaCols = getTeminDosyasiColumns(targetArchiveDb)
+            const dosyaKeys = Object.keys(dosyaRows[0]).filter((k) => targetDosyaCols.has(k))
+            const insertDosya = targetArchiveDb.prepare(
+              `INSERT INTO DATA_TeminDosyasi (${dosyaKeys.join(', ')}) VALUES (${dosyaKeys
+                .map(() => '?')
+                .join(', ')})`
+            )
+            dosyaRows.forEach((row: any) => {
+              const safeRow: Record<string, any> = {
+                ...row,
+                konu:
+                  row.konu && String(row.konu).trim()
+                    ? row.konu
+                    : row.dosya_adi || row.is_adi || 'Doğrudan Temin Alımı'
               }
-            } catch (err) {
-              // Ignore if table does not exist in schema
+              insertDosya.run(dosyaKeys.map((k) => safeRow[k]))
+            })
+
+            // Copy related tables
+            const relatedTables = [
+              'DATA_TeminBelge',
+              'DATA_TeminFirma',
+              'DATA_TeminKalem',
+              'DATA_TeminKalemTeklif',
+              'DATA_TeminKomisyon',
+              'DATA_TeminBelgeSnapshot',
+              'DATA_TeminBelgeRevizyon'
+            ]
+
+            for (const table of relatedTables) {
+              try {
+                const fkCol =
+                  table === 'DATA_TeminBelgeSnapshot' || table === 'DATA_TeminBelgeRevizyon'
+                    ? 'dosya_id'
+                    : 'temin_dosya_id'
+                const tableRows = db
+                  .prepare(`SELECT * FROM ${table} WHERE ${fkCol} IN (${inClause})`)
+                  .all(...dosyaIds) as Record<string, any>[]
+                if (tableRows.length > 0) {
+                  const targetCols = new Set(
+                    (
+                      targetArchiveDb.prepare(`PRAGMA table_info(${table})`).all() as Array<{
+                        name: string
+                      }>
+                    ).map((c) => c.name)
+                  )
+                  const keys = Object.keys(tableRows[0]).filter((k) => targetCols.has(k))
+                  if (keys.length > 0) {
+                    const insertTable = targetArchiveDb.prepare(
+                      `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`
+                    )
+                    tableRows.forEach((row: any) => insertTable.run(keys.map((k) => row[k])))
+                  }
+                }
+              } catch {
+                // Ignore if table does not exist in schema
+              }
+            }
+          })()
+
+          archiveDb.close()
+          archiveDb = null
+
+          // Create meta.json for archive (preserves encryption metadata slots)
+          const currentMeta = workspaceManager.getMeta()
+          const metaPath = path.join(tempArchiveDir, 'meta.json')
+          fs.writeFileSync(
+            metaPath,
+            JSON.stringify(
+              {
+                ...(currentMeta || {}),
+                app: 'Temin 360',
+                is_archive: true,
+                archive_year: year,
+                file_count: dosyaIds.length,
+                archived_at: new Date().toISOString()
+              },
+              null,
+              2
+            )
+          )
+
+          fs.mkdirSync(path.join(tempArchiveDir, 'attachments'), { recursive: true })
+
+          // Compress to .tmn360 / .dtz
+          const zip = new AdmZip()
+          zip.addLocalFolder(tempArchiveDir)
+          zip.writeZip(filePath)
+        } finally {
+          if (archiveDb) {
+            try {
+              archiveDb.close()
+            } catch {
+              // ignore close error
             }
           }
-        })()
-
-        archiveDb.close()
-
-        // Create meta.json for archive
-        const currentMeta = workspaceManager.getMeta()
-        const metaPath = path.join(tempArchiveDir, 'meta.json')
-        fs.writeFileSync(
-          metaPath,
-          JSON.stringify(
-            {
-              ...(currentMeta || {}),
-              app: 'Temin 360',
-              is_archive: true,
-              archive_year: year,
-              file_count: dosyaIds.length,
-              archived_at: new Date().toISOString()
-            },
-            null,
-            2
-          )
-        )
-
-        fs.mkdirSync(path.join(tempArchiveDir, 'attachments'), { recursive: true })
-
-        // Compress to .tmn360 / .dtz
-        const zip = new AdmZip()
-        zip.addLocalFolder(tempArchiveDir)
-        zip.writeZip(filePath)
-
-        // Cleanup temp
-        fs.rmSync(tempArchiveDir, { recursive: true, force: true })
+          if (fs.existsSync(tempArchiveDir)) {
+            try {
+              fs.rmSync(tempArchiveDir, { recursive: true, force: true })
+            } catch {
+              // ignore cleanup error
+            }
+          }
+        }
 
         // If user chose to purge archived records from active workspace:
         if (deleteFromMain) {

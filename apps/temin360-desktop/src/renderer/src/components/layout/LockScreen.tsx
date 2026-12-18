@@ -72,30 +72,24 @@ export default function LockScreen(): React.JSX.Element {
         const settings = await window.electron.ipcRenderer.invoke('db:get-settings').catch(() => ({}))
         const preferDesktop = settings?.useDesktopUserAsDefault === 'true'
 
-        // 1. Veritabanı settings tablosunda kayıtlı Beni Hatırla kontrolü
-        if (res?.rememberMe) {
+        // Eski sürümlerden kalmış olabilecek düz metin localStorage parola kaydını her açılışta imha et
+        if (fileName) {
+          localStorage.removeItem(`rememberedPass_${fileName}`)
+        }
+
+        // 1. OS kasası destekli cihaz oturum bileti ("Beni Hatırla") kontrolü
+        if (res?.rememberMe && res?.rememberedPass) {
           setRememberMe(true)
           setUsername(res.rememberedUser || 'admin')
-          setPassword(res.rememberedPass || '')
+          setPassword(res.rememberedPass)
         } else if (fileName) {
-          const isRemembered = localStorage.getItem(`rememberMe_${fileName}`) === 'true'
-          setRememberMe(isRemembered)
-          if (isRemembered) {
-            const savedUser =
-              localStorage.getItem(`rememberedUser_${fileName}`) ||
-              localStorage.getItem('active_username') ||
-              (preferDesktop && info?.osUsername ? info.osUsername : 'admin')
-            const savedPass = localStorage.getItem(`rememberedPass_${fileName}`) || ''
-            setUsername(savedUser)
-            setPassword(savedPass)
-          } else {
-            const defaultUser =
-              (preferDesktop && info?.osUsername) ||
-              localStorage.getItem('active_username') ||
-              (isFresh && info?.osUsername ? info.osUsername : 'admin')
-            setUsername(defaultUser)
-            setPassword('')
-          }
+          setRememberMe(false)
+          const savedUser =
+            localStorage.getItem(`rememberedUser_${fileName}`) ||
+            localStorage.getItem('active_username') ||
+            (preferDesktop && info?.osUsername ? info.osUsername : 'admin')
+          setUsername(savedUser)
+          setPassword('')
         } else if (info?.osUsername && (isFresh || preferDesktop)) {
           setUsername(info.osUsername)
         }
@@ -118,14 +112,16 @@ export default function LockScreen(): React.JSX.Element {
       console.error('Failed saving recent users:', e)
     }
 
-    if (rememberMe && fileName) {
-      localStorage.setItem(`rememberMe_${fileName}`, 'true')
-      localStorage.setItem(`rememberedUser_${fileName}`, userToSave)
-      localStorage.setItem(`rememberedPass_${fileName}`, passToSave)
-    } else if (fileName) {
-      localStorage.setItem(`rememberMe_${fileName}`, 'false')
-      localStorage.removeItem(`rememberedUser_${fileName}`)
+    if (fileName) {
+      // Güvenlik: Parola ASLA localStorage içerisine kaydedilmez
       localStorage.removeItem(`rememberedPass_${fileName}`)
+      if (rememberMe) {
+        localStorage.setItem(`rememberMe_${fileName}`, 'true')
+        localStorage.setItem(`rememberedUser_${fileName}`, userToSave)
+      } else {
+        localStorage.setItem(`rememberMe_${fileName}`, 'false')
+        localStorage.removeItem(`rememberedUser_${fileName}`)
+      }
     }
 
     // Veritabanı settings tablosunda Beni Hatırla bilgilerini sakla veya temizle

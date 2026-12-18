@@ -8,11 +8,14 @@ import type { NetworkSyncRuntimeStatus } from '../../shared/types/devicePresence
 import { workspaceManager } from '../database/workspace'
 import { allFormatsFilter } from '../config/fileFormats'
 import { registerDetsisIpcHandlers } from './detsis.ipc'
+import { validateIpcSender } from './utils/senderGuard'
+import { getSetting } from '../utils/settingsHelper'
 
 export { performAutoCloudSync } from '../network/autoCloudSync'
 
 export function registerNetworkIpcHandlers(): void {
-  ipcMain.handle('network:start-server', (_, port: number) => {
+  ipcMain.handle('network:start-server', (event, port: number) => {
+    validateIpcSender(event, 'network:start-server')
     return startServer(port)
   })
 
@@ -38,7 +41,8 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:start-express', (_, port: number, token?: string) => {
+  ipcMain.handle('network:start-express', (event, port: number, token?: string) => {
+    validateIpcSender(event, 'network:start-express')
     return startExpressServer(port, token)
   })
 
@@ -63,8 +67,9 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:pull-db', async (_, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
+  ipcMain.handle('network:pull-db', async (event, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
+      validateIpcSender(event, 'network:pull-db')
       const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
       const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
       if (!token) {
@@ -121,8 +126,9 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:push-db', async (_, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
+  ipcMain.handle('network:push-db', async (event, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
+      validateIpcSender(event, 'network:push-db')
       const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
       const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
       if (!token) {
@@ -292,10 +298,17 @@ export function registerNetworkIpcHandlers(): void {
         // fallback
       }
 
+      if (!syncToken) {
+        return {
+          success: false,
+          error: 'Bulut eşitleme jetonu (sync_server_token) tanımlı değil. Lütfen ayarlardan yapılandırın.'
+        }
+      }
+
       const res = await fetch(fullUrl, {
         method: 'POST',
         headers: {
-          Authorization: syncToken ? `Bearer ${syncToken}` : 'Bearer dta_desktop_client',
+          Authorization: `Bearer ${syncToken}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -363,10 +376,20 @@ export function registerNetworkIpcHandlers(): void {
 
         const fullUrl = `${cleanUrl}/api/sync`
 
+        if (!token) {
+          token = getSetting('sync_server_token')
+        }
+        if (!token) {
+          return {
+            success: false,
+            error: 'Bulut eşitleme jetonu (sync_server_token) tanımlı değil.'
+          }
+        }
+
         const res = await fetch(fullUrl, {
           method: 'POST',
           headers: {
-            Authorization: token ? `Bearer ${token}` : 'Bearer dta_desktop_client',
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
@@ -405,13 +428,19 @@ export function registerNetworkIpcHandlers(): void {
               .prepare("SELECT value FROM settings WHERE key = 'sync_server_token'")
               .get() as { value?: string }
             url = urlRow?.value
-            if (!token) token = tokenRow?.value
+            if (!token) token = getSetting('sync_server_token')
           } catch {
             // ignore
           }
         }
 
         if (!url) return { success: false, error: 'Sunucu adresi tanımlı değil.' }
+        if (!token) {
+          return {
+            success: false,
+            error: 'Bulut eşitleme jetonu (sync_server_token) tanımlı değil.'
+          }
+        }
         let cleanUrl = String(url).trim().replace(/\/+$/, '')
         if (port && !cleanUrl.includes(':' + port)) {
           cleanUrl = `${cleanUrl}:${port}`
@@ -421,7 +450,7 @@ export function registerNetworkIpcHandlers(): void {
         const res = await fetch(fullUrl, {
           method: 'GET',
           headers: {
-            Authorization: token ? `Bearer ${token}` : 'Bearer dta_desktop_client',
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           }
         })

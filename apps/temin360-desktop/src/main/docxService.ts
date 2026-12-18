@@ -12,8 +12,8 @@ export async function renderDocxBuffer(htmlContent: string): Promise<Buffer> {
     show: false,
     webPreferences: {
       offscreen: true,
-      webSecurity: false,
-      allowRunningInsecureContent: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
       nodeIntegration: false,
       contextIsolation: true
     }

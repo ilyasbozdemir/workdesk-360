@@ -8,6 +8,53 @@ import { getSetting } from '../../utils/settingsHelper'
 import { readLocalProfile } from '../../utils/localProfile'
 import { hashPassword, verifyPassword, isHashedPassword } from './authCrypto'
 import { initSessionContext } from '@dt/database'
+import { localSecretVault } from '../../security/localSecretVault'
+import { validateIpcSender } from '../utils/senderGuard'
+
+export const REMEMBERED_SESSION_SENTINEL = '__TEMIN360_OS_VAULT_SESSION__'
+
+function getVaultRememberSessionKey(user: string, hostname: string): string {
+  return `rememberSession:${hostname}:${user}`
+}
+
+function hashSessionToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex')
+}
+
+function issueRememberedDeviceSession(db: any, user: string, hostname: string): void {
+  const token = crypto.randomBytes(32).toString('hex')
+  localSecretVault.setSecret(getVaultRememberSessionKey(user, hostname), token)
+  const stmt = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+  stmt.run('rememberMe', 'true')
+  stmt.run('rememberedUsername', user)
+  stmt.run(`pcSession_${user}_${hostname}`, hashSessionToken(token))
+  // Eski düz metin rememberedPassword kaydını kesin olarak sil
+  db.prepare('DELETE FROM settings WHERE key = ?').run('rememberedPassword')
+}
+
+function clearRememberedDeviceSession(db: any, user: string, hostname: string): void {
+  localSecretVault.deleteSecret(getVaultRememberSessionKey(user, hostname))
+  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('rememberMe', 'false')
+  db.prepare('DELETE FROM settings WHERE key = ?').run('rememberedPassword')
+  db.prepare('DELETE FROM settings WHERE key = ?').run(`pcSession_${user}_${hostname}`)
+}
+
+function verifyRememberedDeviceSession(db: any, user: string, hostname: string): boolean {
+  if (!user || !hostname) return false
+  const localToken = localSecretVault.getSecret(getVaultRememberSessionKey(user, hostname))
+  if (!localToken) return false
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(
+    `pcSession_${user}_${hostname}`
+  ) as { value?: string } | undefined
+  if (!row?.value) return false
+  try {
+    const a = Buffer.from(hashSessionToken(localToken), 'hex')
+    const b = Buffer.from(String(row.value), 'hex')
+    return a.length === b.length && crypto.timingSafeEqual(a, b)
+  } catch {
+    return false
+  }
+}
 
 const RECOVERY_TTL_MS = 10 * 60 * 1000
 const RECOVERY_MAX_ATTEMPTS = 5
@@ -255,6 +302,18 @@ export function applyPassword(db: any, user: string, pass: string, hostname: str
       if (belongsToThisUser) {
         deleteStmt.run(k)
       }
+    }
+
+    // Düz metin kalıntısı ve diğer cihazlardaki Beni Hatırla oturum biletlerini de iptal et
+    try {
+      deleteStmt.run('rememberedPassword')
+      for (const h of allKnownHostnames) {
+        deleteStmt.run(`pcSession_${user}_${h}`)
+      }
+      deleteStmt.run(`pcSession_${user}_${hostname}`)
+      localSecretVault.deleteSecret(getVaultRememberSessionKey(user, hostname))
+    } catch {
+      // Mock DB veya kısıtlı ortam uyumluluğu
     }
 
     // 4. Güncel bilgileri kaydet
@@ -506,8 +565,9 @@ export function registerDbAuthHandlers(): void {
    * </summary>
    * <returns>Admin kullanıcı adı, şifresi ve mevcut çalışma istasyonunun tanınıp tanınmadığı bilgisi</returns>
    */
-  ipcMain.handle('db:check-auth-setup', async () => {
+  ipcMain.handle('db:check-auth-setup', async (event) => {
     try {
+      validateIpcSender(event, 'db:check-auth-setup')
       const db = workspaceManager.getDb()
       const hostname = os.hostname()
       const userRow = db.prepare("SELECT value FROM settings WHERE key = 'adminUsername'").get() as
@@ -523,21 +583,27 @@ export function registerDbAuthHandlers(): void {
 
       const isKnown = hasCredentials ? isDeviceKnown(db, hostname) : false
 
+      // Eski düz metin rememberedPassword kaydı varsa derhal temizle (asla IPC üzerinden döndürme)
+      try {
+        db.prepare('DELETE FROM settings WHERE key = ?').run('rememberedPassword')
+      } catch {}
+
       const rememberMeRow = db.prepare("SELECT value FROM settings WHERE key = 'rememberMe'").get() as
         | { value: string }
         | undefined
-      const isRemembered = rememberMeRow?.value === 'true'
+      const isRememberedFlag = rememberMeRow?.value === 'true'
       let rememberedUser = ''
       let rememberedPass = ''
-      if (isRemembered) {
+      let hasValidRememberedSession = false
+      if (isRememberedFlag) {
         const remUserRow = db.prepare("SELECT value FROM settings WHERE key = 'rememberedUsername'").get() as
           | { value: string }
           | undefined
-        const remPassRow = db.prepare("SELECT value FROM settings WHERE key = 'rememberedPassword'").get() as
-          | { value: string }
-          | undefined
         rememberedUser = remUserRow?.value || userRow?.value || ''
-        rememberedPass = remPassRow?.value || ''
+        if (rememberedUser && verifyRememberedDeviceSession(db, rememberedUser, hostname)) {
+          hasValidRememberedSession = true
+          rememberedPass = REMEMBERED_SESSION_SENTINEL
+        }
       }
 
       return {
@@ -546,8 +612,8 @@ export function registerDbAuthHandlers(): void {
         hostname,
         osUsername: os.userInfo().username,
         expectedUser: userRow?.value || 'admin',
-        rememberMe: isRemembered,
-        rememberedUser,
+        rememberMe: hasValidRememberedSession,
+        rememberedUser: hasValidRememberedSession ? rememberedUser : (rememberedUser || ''),
         rememberedPass
       }
     } catch (error: any) {
@@ -561,8 +627,9 @@ export function registerDbAuthHandlers(): void {
    * Parola Geçmişi (YALNIZCA DENETİM) — gerçek veya hash parola değeri dışarı verilmez
    * </summary>
    */
-  ipcMain.handle('db:get-password-history', async () => {
+  ipcMain.handle('db:get-password-history', async (event) => {
     try {
+      validateIpcSender(event, 'db:get-password-history')
       const db = workspaceManager.getDb()
       const history = readHistory(db).map((h: Record<string, unknown>) => {
         const safe = { ...h }
@@ -580,8 +647,9 @@ export function registerDbAuthHandlers(): void {
    * İlk Kullanıcı ve Kimlik Bilgileri Kurulumu — yalnızca henüz kimlik bilgisi tanımlı değilse çalışır
    * </summary>
    */
-  ipcMain.handle('db:setup-auth', async (_, code: string, user: string, pass: string) => {
+  ipcMain.handle('db:setup-auth', async (event, code: string, user: string, pass: string) => {
     try {
+      validateIpcSender(event, 'db:setup-auth')
       const db = workspaceManager.getDb()
       const existing = db
         .prepare("SELECT value FROM settings WHERE key = 'adminPassword'")
@@ -612,22 +680,41 @@ export function registerDbAuthHandlers(): void {
 
   /**
    * <summary>
-   * Veritabanı Düzeyinde "Beni Hatırla" (Remember Me) Kaydı
-   * Kullanıcı adı ve şifreyi SQLite settings tablosunda kalıcı olarak saklar veya temizler.
+   * Cihaz Bazlı Güvenli "Beni Hatırla" (Remember Me) Kaydı
+   * Gerçek parola ASLA SQLite settings tablosuna yazılmaz; yalnızca OS kasasında (`LocalSecretVault`)
+   * rastgele bir oturum jetonu ve `settings` tablosunda bu jetonun SHA-256 özeti saklanır.
    * </summary>
    */
   ipcMain.handle(
     'db:set-remember-me',
-    async (_, user: string, pass: string, remember: boolean) => {
+    async (event, user: string, pass: string, remember: boolean) => {
       try {
+        validateIpcSender(event, 'db:set-remember-me')
         const db = workspaceManager.getDb()
+        const hostname = os.hostname()
         if (remember) {
-          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'true')").run()
-          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberedUsername', ?)").run(user)
-          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberedPassword', ?)").run(pass)
+          // Güvenlik: Halihazırda geçerli bir cihaz oturumu yoksa parola doğrulaması zorunludur
+          // (aksi halde giriş yapılmadan Beni Hatırla oturum jetonu üretilebilirdi).
+          if (!verifyRememberedDeviceSession(db, user, hostname)) {
+            const adminPassRow = db
+              .prepare("SELECT value FROM settings WHERE key = 'adminPassword'")
+              .get() as { value?: string } | undefined
+            const pcPassRow = db
+              .prepare('SELECT value FROM settings WHERE key = ?')
+              .get(`pcPass_${user}_${hostname}`) as { value?: string } | undefined
+            const verified =
+              (typeof pass === 'string' && pass.length > 0 && verifyPassword(pass, adminPassRow?.value)) ||
+              (typeof pass === 'string' && pass.length > 0 && verifyPassword(pass, pcPassRow?.value))
+            if (!verified) {
+              return {
+                success: false,
+                error: 'Beni Hatırla oturumu oluşturmak için geçerli parola doğrulaması gereklidir.'
+              }
+            }
+            issueRememberedDeviceSession(db, user, hostname)
+          }
         } else {
-          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'false')").run()
-          db.prepare("DELETE FROM settings WHERE key IN ('rememberedPassword')").run()
+          clearRememberedDeviceSession(db, user, hostname)
         }
         workspaceManager.recordMutation('SETTINGS')
         workspaceManager.save()
@@ -648,8 +735,9 @@ export function registerDbAuthHandlers(): void {
    */
   ipcMain.handle(
     'db:login',
-    async (_, _code: string, user: string, pass: string, rememberMe?: boolean) => {
+    async (event, _code: string, user: string, pass: string, rememberMe?: boolean) => {
       try {
+        validateIpcSender(event, 'db:login')
         const db = workspaceManager.getDb()
         const hostname = os.hostname()
         const finish = <T extends Record<string, unknown>>(result: T): T => {
@@ -658,12 +746,11 @@ export function registerDbAuthHandlers(): void {
           if (typeof rememberMe === 'boolean') {
             try {
               if (rememberMe) {
-                db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'true')").run()
-                db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberedUsername', ?)").run(loggedUser)
-                db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberedPassword', ?)").run(pass)
+                if (pass !== REMEMBERED_SESSION_SENTINEL || !verifyRememberedDeviceSession(db, loggedUser, hostname)) {
+                  issueRememberedDeviceSession(db, loggedUser, hostname)
+                }
               } else {
-                db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'false')").run()
-                db.prepare("DELETE FROM settings WHERE key IN ('rememberedPassword')").run()
+                clearRememberedDeviceSession(db, loggedUser, hostname)
               }
               workspaceManager.recordMutation('SETTINGS')
               workspaceManager.save()
@@ -672,15 +759,31 @@ export function registerDbAuthHandlers(): void {
             }
           }
           try {
+            const deviceFingerprint = crypto
+              .createHash('sha256')
+              .update(`${hostname}:${os.userInfo().username}`)
+              .digest('hex')
+              .slice(0, 32)
             initSessionContext(db, {
               userId: loggedUser,
-              macHash: `${hostname} [${os.userInfo().username}]`
+              macHash: deviceFingerprint
             })
           } catch (ctxErr) {
             console.warn('[AuditTrail] Failed to set session context on login:', ctxErr)
           }
           return result
         }
+
+      // 0. OS Kasası (LocalSecretVault) üzerinden doğrulanmış "Beni Hatırla" oturum bileti ile giriş
+      if (pass === REMEMBERED_SESSION_SENTINEL) {
+        if (verifyRememberedDeviceSession(db, user, hostname) && isDeviceKnown(db, hostname)) {
+          return finish({ success: true, username: user, hostname, isKnownDevice: true })
+        }
+        return {
+          success: false,
+          error: 'Kayıtlı oturum süresi dolmuş veya geçersiz. Lütfen parolanızı girin.'
+        }
+      }
 
       const userRow = db.prepare("SELECT value FROM settings WHERE key = 'adminUsername'").get() as
         | { value: string }

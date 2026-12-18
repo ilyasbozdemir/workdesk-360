@@ -37,24 +37,11 @@ export async function renderPdfBuffer(
     // 2. Base64 encode images and extract header/footer
     const extracted = await win.webContents.executeJavaScript(`
       (async () => {
-        // Base64 encode images for native header/footer support
+        // Güvenlik: SSRF önleme — dış http(s) görselleri fetch edilmez; yalnızca data: URI görseller korunur.
         const imgs = document.querySelectorAll('img');
         for (let img of imgs) {
-          if (img.src.startsWith('http')) {
-            try {
-              const res = await fetch(img.src);
-              const blob = await res.blob();
-              const reader = new FileReader();
-              await new Promise((resolve) => {
-                reader.onloadend = () => {
-                  img.src = reader.result;
-                  resolve();
-                };
-                reader.readAsDataURL(blob);
-              });
-            } catch (e) {
-              console.error('Failed to encode image', e);
-            }
+          if (img.src.startsWith('http://') || img.src.startsWith('https://')) {
+            img.removeAttribute('src');
           }
         }
 

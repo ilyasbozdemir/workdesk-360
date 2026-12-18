@@ -14,9 +14,12 @@ import {
 import { applyPassword } from './dbAuthHandlers'
 import { isSmtpRequiredForPassword, SMTP_REQUIRED_SETTING_KEY } from './passwordPolicy'
 import { verifyPassword } from './authCrypto'
+import { isVaultSecretKey, localSecretVault } from '../../security/localSecretVault'
+import { validateIpcSender } from '../utils/senderGuard'
 
 // Kimlik bilgisi anahtarları genel ayar IPC'si üzerinden okunamaz/yazılamaz.
-const PROTECTED_KEY_RE = /^(adminPassword|passwordHistory|additionalUsers|pcPass_.*)$/
+const PROTECTED_KEY_RE =
+  /^(adminPassword|passwordHistory|additionalUsers|pcPass_.*|pcSession_.*|rememberedPassword|rememberedSessionHash_.*)$/
 
 /**
  * Sistem Ayarları ve SMTP Konfigürasyonu IPC İşleyicileri
@@ -27,9 +30,11 @@ export function registerDbSettingsHandlers(): void {
    * Sistem ve Kurum Ayarlarını Getirme İşleyicisi (`db:get-settings`)
    * @returns Kurum adı, logosu, yönetici ve tema ayarları
    */
-  ipcMain.handle('db:get-settings', async () => {
+  ipcMain.handle('db:get-settings', async (event) => {
     try {
+      validateIpcSender(event, 'db:get-settings')
       const db = workspaceManager.getDb()
+      localSecretVault.migrateAndScrubDatabaseSecrets(db)
       const rows = db.prepare('SELECT key, value FROM settings').all() as {
         key: string
         value: string
@@ -65,9 +70,15 @@ export function registerDbSettingsHandlers(): void {
         return trimmed
       }
 
-      const settingsObj: Record<string, string | string[] | undefined> = {}
+      const settingsObj: Record<string, string | string[] | boolean | undefined> = {}
       for (const r of rows) {
-        if (r.key && !PROTECTED_KEY_RE.test(r.key) && r.value !== undefined && r.value !== null) {
+        if (
+          r.key &&
+          !PROTECTED_KEY_RE.test(r.key) &&
+          !isVaultSecretKey(r.key) &&
+          r.value !== undefined &&
+          r.value !== null
+        ) {
           const rawVal = String(r.value)
           // JSON obje/dizi saklayan ayar anahtarlarını bozmadan yalnızca boş/çift-tırnak çöp değerlerini temizle
           const isJsonSetting =
@@ -196,7 +207,9 @@ export function registerDbSettingsHandlers(): void {
             ([k, v]) => localBefore[k as keyof typeof localBefore] !== v
           )
         if (seededChanged) writeLocalProfile(seeded)
-        Object.assign(settingsObj, mergeLocalProfile(settingsObj, seeded))
+        Object.assign(settingsObj, mergeLocalProfile(settingsObj as Record<string, string | string[] | undefined>, seeded))
+        // Sır anahtarları (ekapPassword vb.) renderer'a asla düz metin dönmez
+        delete settingsObj.ekapPassword
         settingsObj.localProfileDevice = os.hostname()
         try {
           settingsObj.localProfileOsUser = os.userInfo().username
@@ -205,6 +218,20 @@ export function registerDbSettingsHandlers(): void {
         }
       } catch (localErr) {
         console.warn('[localProfile] Lokal profil uygulanamadı:', localErr)
+      }
+
+      // Sırlar düz metin yerine yalnızca yapılandırılmış durum bayraklarıyla renderer'a iletilir
+      const secretFlags = {
+        hasSmtpPass:
+          localSecretVault.hasSecret('smtpPass') || localSecretVault.hasSecret('smtp_pass'),
+        hasAiGeminiKey: localSecretVault.hasSecret('ai_gemini_api_key'),
+        hasAiOpenAiKey: localSecretVault.hasSecret('ai_openai_api_key'),
+        hasAiAnthropicKey: localSecretVault.hasSecret('ai_anthropic_api_key'),
+        hasGdriveAccessToken: localSecretVault.hasSecret('gdriveAccessToken'),
+        hasGdriveRefreshToken: localSecretVault.hasSecret('gdriveRefreshToken'),
+        hasGdriveClientSecret: localSecretVault.hasSecret('gdriveClientSecret'),
+        hasSyncServerToken: localSecretVault.hasSecret('sync_server_token'),
+        hasEkapPassword: localSecretVault.hasSecret('ekapPassword')
       }
 
       return {
@@ -220,7 +247,8 @@ export function registerDbSettingsHandlers(): void {
         say2000iKodu: settingsObj.say2000iKodu || '',
         themeLightVars: settingsObj.themeLightVars || '',
         themeDarkVars: settingsObj.themeDarkVars || '',
-        ...settingsObj
+        ...settingsObj,
+        ...secretFlags
       }
     } catch {
       return {
@@ -244,8 +272,9 @@ export function registerDbSettingsHandlers(): void {
    * Sistem Ayarlarını Kaydetme İşleyicisi (`db:save-settings`)
    * @param settingsMap Anahtar-değer çiftlerinden oluşan ayarlar nesnesi
    */
-  ipcMain.handle('db:save-settings', async (_, settingsMap: Record<string, string>) => {
+  ipcMain.handle('db:save-settings', async (event, settingsMap: Record<string, string>) => {
     try {
+      validateIpcSender(event, 'db:save-settings')
       const db = workspaceManager.getDb()
 
       // PC'ye özel alanlar (yönetici adı/unvan, EKAP girişleri) çalışma dosyasına
@@ -257,9 +286,19 @@ export function registerDbSettingsHandlers(): void {
       }
 
       const insertStmt = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+      const deleteStmt = db.prepare('DELETE FROM settings WHERE key = ?')
       const transaction = db.transaction((settings: Record<string, string>) => {
         for (const [key, value] of Object.entries(settings)) {
           if (PROTECTED_KEY_RE.test(key)) continue
+          if (isVaultSecretKey(key)) {
+            // Sırlar asla SQLite settings tablosuna yazılmaz; yalnızca OS korumalı yerel kasada saklanır.
+            const trimmed = typeof value === 'string' ? value.trim() : ''
+            if (trimmed) {
+              localSecretVault.setSecret(key, trimmed)
+            }
+            deleteStmt.run(key)
+            continue
+          }
           insertStmt.run(key, value)
         }
       })
@@ -327,27 +366,27 @@ export function registerDbSettingsHandlers(): void {
   /**
    * SMTP Ayarlarını JSON Dosyasına Dışa Aktarma İşleyicisi (`db:export-smtp`)
    */
-  ipcMain.handle('db:export-smtp', async () => {
+  ipcMain.handle('db:export-smtp', async (event) => {
     try {
+      validateIpcSender(event, 'db:export-smtp')
       const smtpHost = getSetting('smtpHost') || getSetting('smtp_host')
       const smtpPort = getSetting('smtpPort') || getSetting('smtp_port') || '587'
       const smtpUser = getSetting('smtpUser') || getSetting('smtp_user')
-      const smtpPass = getSetting('smtpPass') || getSetting('smtp_pass')
       const smtpReceiver = getSetting('smtpReceiver') || getSetting('smtp_receiver')
       const smtpSecure = getSetting('smtpSecure') || getSetting('smtp_secure') || 'false'
 
+      // Güvenlik: SMTP parolası dışa aktarılan düz JSON dosyasına kesinlikle yazılmaz.
       const smtpData = {
         _exportType: 'temin360_smtp_config',
-        version: '1.0',
+        version: '1.1',
         exportedAt: new Date().toISOString(),
+        passwordExcludedForSecurity: true,
         smtpHost,
         smtp_host: smtpHost,
         smtpPort,
         smtp_port: smtpPort,
         smtpUser,
         smtp_user: smtpUser,
-        smtpPass,
-        smtp_pass: smtpPass,
         smtpReceiver,
         smtp_receiver: smtpReceiver,
         smtpSecure,
@@ -419,18 +458,23 @@ export function registerDbSettingsHandlers(): void {
         ['smtp_port', port],
         ['smtpUser', user],
         ['smtp_user', user],
-        ['smtpPass', pass],
-        ['smtp_pass', pass],
         ['smtpReceiver', receiver],
         ['smtp_receiver', receiver],
         ['smtpSecure', secureVal],
         ['smtp_secure', secureVal]
       ]
 
+      if (pass) {
+        localSecretVault.setSecret('smtpPass', pass)
+        localSecretVault.setSecret('smtp_pass', pass)
+      }
+
+      const delPassStmt = db.prepare("DELETE FROM settings WHERE key IN ('smtpPass', 'smtp_pass')")
       const insertMany = db.transaction(() => {
         for (const [k, v] of entries) {
           stmt.run(k, v)
         }
+        delPassStmt.run()
       })
       insertMany()
 
@@ -493,7 +537,7 @@ export function registerDbSettingsHandlers(): void {
   ipcMain.handle(
     'email:send-firm-distribution',
     async (
-      _event,
+      event,
       payload: {
         to: string
         subject: string
@@ -504,6 +548,7 @@ export function registerDbSettingsHandlers(): void {
       }
     ) => {
       try {
+        validateIpcSender(event, 'email:send-firm-distribution')
         const to = String(payload?.to || '').trim()
         if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
           return { success: false, error: 'Geçerli bir alıcı e-posta adresi belirtin.' }
@@ -533,7 +578,13 @@ export function registerDbSettingsHandlers(): void {
             show: false,
             width: 794,
             height: 1123,
-            webPreferences: { offscreen: true }
+            webPreferences: {
+              offscreen: true,
+              sandbox: true,
+              nodeIntegration: false,
+              contextIsolation: true,
+              javascript: false
+            }
           })
           try {
             const fullHtml = `<!doctype html><html><head><meta charset="utf-8" /></head><body>${payload.pdfHtml}</body></html>`
@@ -550,9 +601,25 @@ export function registerDbSettingsHandlers(): void {
             win.destroy()
           }
         } else if (payload.attachmentPath && fs.existsSync(payload.attachmentPath)) {
+          // Güvenlik: Keyfi yerel dosya sızdırmayı önlemek için ek dosya yolu aktif çalışma alanıyla sınırlandırılır
+          const resolvedAtt = path.resolve(payload.attachmentPath)
+          const activeFile = workspaceManager.getCurrentFilePath()
+          const allowedRoots: string[] = []
+          if (activeFile) allowedRoots.push(path.resolve(path.dirname(activeFile)))
+          const activeTempDir = workspaceManager.getTempDir()
+          if (activeTempDir) allowedRoots.push(path.resolve(activeTempDir))
+          const isAllowedPath = allowedRoots.some(
+            (root) => resolvedAtt === root || resolvedAtt.startsWith(root + path.sep)
+          )
+          if (!isAllowedPath) {
+            return {
+              success: false,
+              error: 'Güvenlik ihlali: E-posta eki yalnızca aktif çalışma alanı dizinlerinden seçilebilir.'
+            }
+          }
           attachments.push({
-            filename: path.basename(payload.attachmentPath),
-            path: payload.attachmentPath
+            filename: path.basename(resolvedAtt),
+            path: resolvedAtt
           })
         }
 

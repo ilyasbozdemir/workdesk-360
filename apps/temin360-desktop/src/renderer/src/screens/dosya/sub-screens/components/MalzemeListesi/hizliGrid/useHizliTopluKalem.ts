@@ -479,7 +479,10 @@ export function useHizliTopluKalem({
     setAiLoadingIdx(rowIdx)
     try {
       const prompt = `Aşağıdaki kamu alımı kalemi için Kamu İhale Kurumu OKAS (CPV) kodunu ver. Sadece "KOD: AÇIKLAMA" formatında yanıt ver. Örn: "30192700-6: Kırtasiye". Kalem: ${query}`
-      const res = await (window as any).electron.ipcRenderer.invoke('ai:generate', { prompt })
+      const res = await (window as any).electron.ipcRenderer.invoke('ai:generate', {
+        prompt,
+        consentAccepted: localStorage.getItem('ai_consent_accepted') === 'true'
+      })
       if (res.success && res.data) {
         const text = res.data.trim()
         const match = text.match(/^([\d-]+)/)
