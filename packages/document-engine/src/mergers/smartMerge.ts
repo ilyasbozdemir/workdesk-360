@@ -359,6 +359,75 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     }
   }
 
+  // 2.1 İstekli firma listelerini (firmalar, istekliFirmalar) akıllı birleştir:
+  // Dosyadaki güncel firma bilgileri/teklifleri eklenirken kullanıcının mevcut satırdaki özel notları korunur.
+  const firmArrayFields = ['firmalar', 'istekliFirmalar']
+  const firmMatchKeys = ['temin_firma_id', 'firma_id', 'firmaId', 'id', 'vergiNo', 'vergi_no', 'unvan']
+  const firmSourceFields = [
+    'id',
+    'temin_firma_id',
+    'firma_id',
+    'firmaId',
+    'unvan',
+    'firmaAdi',
+    'vergiNo',
+    'vergi_no',
+    'adres',
+    'telefon',
+    'eposta',
+    'email',
+    'teklifBedeli',
+    'teklif_bedeli',
+    'teklifToplami',
+    'teklif_toplami',
+    'toplamTutar',
+    'toplam_tutar',
+    'kazandi_mi',
+    'kazanan_mi',
+    'isWinner',
+    'siraNo',
+    'siralama'
+  ]
+  for (const firmField of firmArrayFields) {
+    const existingFirms = existingSnapshot[firmField]
+    const freshFirms = freshSourceData[firmField]
+    if (isCleared(firmField)) {
+      if (Array.isArray(existingFirms)) merged[firmField] = [...existingFirms]
+      continue
+    }
+    if (Array.isArray(freshFirms) && freshFirms.length > 0) {
+      if (!Array.isArray(existingFirms) || existingFirms.length === 0) {
+        merged[firmField] = [...freshFirms]
+        continue
+      }
+      const used = new Set<number>()
+      const nextFirms: unknown[] = []
+      for (const ff of freshFirms) {
+        let matchIdx = -1
+        for (let j = 0; j < existingFirms.length; j++) {
+          if (used.has(j)) continue
+          if (isSameItem(existingFirms[j], ff, firmMatchKeys)) {
+            matchIdx = j
+            break
+          }
+        }
+        if (matchIdx >= 0) {
+          used.add(matchIdx)
+          const combined = { ...(existingFirms[matchIdx] as Record<string, unknown>) }
+          for (const fsf of firmSourceFields) {
+            if ((ff as Record<string, unknown>)[fsf] !== undefined) {
+              combined[fsf] = (ff as Record<string, unknown>)[fsf]
+            }
+          }
+          nextFirms.push(combined)
+        } else {
+          nextFirms.push({ ...(ff as Record<string, unknown>) })
+        }
+      }
+      merged[firmField] = nextFirms
+    }
+  }
+
   // 3. Kaynak dinamik parasal tutarları ve para birimini güncelle
   const sourceAmountFields = [
     'yaklasikMaliyet',

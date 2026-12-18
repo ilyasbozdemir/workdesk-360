@@ -33,8 +33,21 @@ export interface MasterBirimRecord {
 
 export interface MasterFirmaRecord {
   id: number
+  firma_id?: number
   unvan?: string
+  firma_adi?: string
   ad?: string
+  adres?: string
+  ilce?: string
+  il?: string
+  sehir?: string
+  vergi_no?: string
+  vergi_dairesi?: string
+  telefon?: string
+  faks?: string
+  email?: string
+  eposta?: string
+  ilgili_adi?: string
 }
 
 export interface MasterKurumRecord {
@@ -113,6 +126,7 @@ export interface DogrudanTeminDocumentV2 {
   fiyatKomisyonu: NormalizedCommissionMember[]
   muayeneKomisyonu: NormalizedCommissionMember[]
   firmaIds: number[]
+  firmaId?: number | null
   kalemler: unknown[]
   snapshot?: DocumentSnapshotMeta | null
   [key: string]: unknown

@@ -187,4 +187,21 @@ describe('Document Normalizer & Master Data Separation (#108)', () => {
     expect(list[1].adSoyad).toBe('Serbest Başkan')
     expect(list[1].komisyonGorevi).toBe('Başkan')
   })
+
+  it('DATA_TeminKomisyon satır idsi personelId olarak yorumlanıp adSoyad/unvan silinmez ve master eksikse view fallback korunur', () => {
+    const rawMembers = [
+      { id: 41, adSoyad: 'Ali Kaya', unvan: 'Mühendis', gorevi: 'Üye' },
+      { id: 42, personelId: 999, adSoyad: 'Pasif Personel', unvan: 'Tekniker', gorevi: 'Üye' }
+    ]
+    const layers = splitDocumentIntoLayers(
+      { fiyatKomisyonu: rawMembers },
+      { personelListesi: [] }
+    )
+    const fromRecord = resolveDocument(layers.record, layers.master)
+    expect((fromRecord.fiyatArastirmaGorevlileri as any[])[0].adSoyad).toBe('Ali Kaya')
+    expect((fromRecord.fiyatArastirmaGorevlileri as any[])[0].unvan).toBe('Mühendis')
+    const mergedWithView = { ...fromRecord, ...layers.view }
+    expect((mergedWithView.fiyatArastirmaGorevlileri as any[])[1].adSoyad).toBe('Pasif Personel')
+    expect((mergedWithView.fiyatArastirmaGorevlileri as any[])[1].unvan).toBe('Tekniker')
+  })
 })

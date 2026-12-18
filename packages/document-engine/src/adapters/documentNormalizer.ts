@@ -7,6 +7,11 @@ import type {
   NormalizedAlimTuru,
   NormalizedCommissionMember,
 } from "../types/normalizedDocument";
+import {
+  buildFirmTargetFields,
+  extractFirmId,
+  findFirmRecord,
+} from "./firmTargetResolver";
 
 const MASTER_AND_UI_KEYS = new Set([
   "personelListesi",
@@ -78,6 +83,11 @@ const FORM_LAYER_KEYS = new Set([
   "gerceklestirmeGorevlisiId",
   "muhasebeYetkilisiId",
   "teklifEdenId",
+  "firmaId",
+  "firmaUnvani",
+  "sayinIlgili",
+  "firmaAdresi",
+  "firmaSehir",
 ]);
 
 /**
@@ -197,7 +207,9 @@ function normalizeCommissionArray(raw: unknown): NormalizedCommissionMember[] {
   const list: NormalizedCommissionMember[] = [];
   for (const m of raw as Array<Record<string, unknown> | null | undefined>) {
     if (!m || typeof m !== "object") continue;
-    const pid = Number(m.personelId ?? m.personel_id ?? m.id ?? 0);
+    // Yalnızca gerçek personelId/personel_id kullan; komisyon satırının kendi id'si
+    // (DATA_TeminKomisyon.id) TANIM_Personel.id sanılıp adSoyad/unvan silinmemelidir.
+    const pid = Number(m.personelId ?? m.personel_id ?? 0);
     const safePid = Number.isFinite(pid) && pid > 0 ? pid : 0;
     const rawRol = String(m.rol ?? m.gorevi ?? m.gorev ?? m.role ?? "Üye").trim();
     const rol = rawRol.toLocaleLowerCase("tr-TR").includes("başkan") ||
@@ -458,6 +470,13 @@ export function migrateDocumentToV2(
     delete migrated.firmaIds;
   }
 
+  const normalizedFirmId = extractFirmId(base.firmaId ?? base.selectedFirma);
+  if (normalizedFirmId !== null) {
+    migrated.firmaId = normalizedFirmId;
+  } else {
+    delete migrated.firmaId;
+  }
+
   if (Array.isArray(base.kalemler) && base.kalemler.length > 0) {
     migrated.kalemler = base.kalemler;
   } else {
@@ -566,8 +585,41 @@ export function resolveDocument(
   const resolvedSolLogo = doc.solLogo ?? masterData.kurum?.solLogo;
   const resolvedSagLogo = doc.sagLogo ?? masterData.kurum?.sagLogo;
 
+  let resolvedFirmPatch: Record<string, unknown> = {};
+  const fallbackFirmObj =
+    doc.selectedFirma && typeof doc.selectedFirma === "object"
+      ? (doc.selectedFirma as Record<string, unknown>)
+      : null;
+  const targetFirmId = extractFirmId(doc.firmaId ?? fallbackFirmObj);
+  if (targetFirmId !== null || fallbackFirmObj) {
+    const matchedFirm = findFirmRecord(
+      (masterData.firmaListesi ?? []) as unknown as ReadonlyArray<Record<string, unknown>>,
+      targetFirmId,
+      fallbackFirmObj,
+    );
+    if (matchedFirm) {
+      const built = buildFirmTargetFields(matchedFirm, {
+        existingSayinIlgili: doc.sayinIlgili,
+        preserveCustomSayin: true,
+      });
+      resolvedFirmPatch = {
+        ...built,
+        firmaUnvani: String(doc.firmaUnvani || "").trim() || built.firmaUnvani,
+        firmaAdresi: String(doc.firmaAdresi || "").trim() || built.firmaAdresi,
+        firmaSehir: String(doc.firmaSehir || "").trim() || built.firmaSehir,
+        firmaVergiNo: String(doc.firmaVergiNo || "").trim() || built.firmaVergiNo,
+        vergiNo: String(doc.vergiNo || "").trim() || built.vergiNo,
+        teklifSahibi: String(doc.teklifSahibi || "").trim() || built.teklifSahibi,
+        tebligatAdresi: String(doc.tebligatAdresi || "").trim() || built.tebligatAdresi,
+        telefonFaks: String(doc.telefonFaks || "").trim() || built.telefonFaks,
+        eposta: String(doc.eposta || "").trim() || built.eposta,
+      };
+    }
+  }
+
   return {
     ...doc,
+    ...resolvedFirmPatch,
     kurumUst: normalizeKurumUst(doc.kurumUst ?? masterData.kurum?.kurumUst),
     ...(resolvedSolLogo !== undefined ? { solLogo: resolvedSolLogo } : {}),
     ...(resolvedSagLogo !== undefined ? { sagLogo: resolvedSagLogo } : {}),
@@ -668,6 +720,18 @@ export function splitDocumentIntoLayers(
     "isinAciklamasi",
     "solLogo",
     "sagLogo",
+    "firmaId",
+    "selectedFirma",
+    "firmaUnvani",
+    "sayinIlgili",
+    "firmaAdresi",
+    "firmaSehir",
+    "firmaVergiNo",
+    "vergiNo",
+    "teklifSahibi",
+    "tebligatAdresi",
+    "telefonFaks",
+    "eposta",
   ];
   for (const key of viewOnlyKeys) {
     if (resolved[key] !== undefined) {
@@ -678,6 +742,56 @@ export function splitDocumentIntoLayers(
   }
   if (resolved.antetSatirlari !== undefined) {
     view.antetSatirlari = resolved.antetSatirlari;
+  }
+
+  // Eğer resolveDocument personelListesi'nde bulamadığı için komisyon üyesinin adını/unvanını
+  // boş döndürdüyse, kaynak nesnede (src) mevcut olan gerçek adSoyad/unvan bilgisini view katmanında koru.
+  const srcFiyatList =
+    (Array.isArray(src.fiyatKomisyonu) && src.fiyatKomisyonu.length > 0 ? src.fiyatKomisyonu : null) ??
+    (Array.isArray(src.fiyatArastirmaGorevlileri) && src.fiyatArastirmaGorevlileri.length > 0
+      ? src.fiyatArastirmaGorevlileri
+      : null) ??
+    (Array.isArray(src.komisyonUyeleri) && src.komisyonUyeleri.length > 0 ? src.komisyonUyeleri : null) ??
+    (Array.isArray(src.komisyon) && src.komisyon.length > 0 ? src.komisyon : null) ??
+    (Array.isArray(src.gorevlendirilenler) && src.gorevlendirilenler.length > 0 ? src.gorevlendirilenler : null);
+  const resolvedFiyatList = Array.isArray(resolved.fiyatArastirmaGorevlileri)
+    ? (resolved.fiyatArastirmaGorevlileri as Array<Record<string, unknown>>)
+    : null;
+  if (
+    srcFiyatList &&
+    resolvedFiyatList &&
+    resolvedFiyatList.some((rm) => !String(rm?.adSoyad ?? rm?.ad_soyad ?? "").trim())
+  ) {
+    const mergedFiyatList = resolvedFiyatList.map((rm, idx) => {
+      const existingName = String(rm?.adSoyad ?? rm?.ad_soyad ?? "").trim();
+      if (existingName) return rm;
+      const sm = (srcFiyatList[idx] ?? {}) as Record<string, unknown>;
+      const fallbackName = String(sm.adSoyad ?? sm.ad_soyad ?? sm.name ?? "").trim();
+      const fallbackTitle = String(sm.unvan ?? sm.unvani ?? sm.title ?? "").trim();
+      const fallbackRole = String(
+        sm.komisyonGorevi ?? sm.gorevi ?? sm.gorev ?? rm.gorevi ?? rm.rol ?? "Üye",
+      ).trim() || "Üye";
+      if (!fallbackName && !fallbackTitle) return rm;
+      return {
+        ...rm,
+        adSoyad: fallbackName,
+        ad_soyad: fallbackName,
+        unvan: String(rm.unvan ?? "").trim() || fallbackTitle,
+        gorevi: fallbackRole,
+        komisyonGorevi: fallbackRole,
+      };
+    });
+    for (const k of [
+      "fiyatKomisyonu",
+      "fiyatArastirmaGorevlileri",
+      "komisyonUyeleri",
+      "komisyon",
+      "gorevlendirilenler",
+      "gorevliler",
+      "dagitimListesi",
+    ]) {
+      view[k] = mergedFiyatList;
+    }
   }
 
   return {
@@ -734,6 +848,14 @@ const BASE_TEMPLATE_KEYS = new Set([
   "antetEkSatir",
   "ortaLogo",
   "rota",
+  "routeOverrides",
+  "allowCrossUnitPersonnel",
+  "gerekce",
+  "notlar",
+  "aciklama",
+  "ihtiyacYeri",
+  "teslimSuresi",
+  "teslimYeri",
   "hideHeader",
   "hideFooter",
   "antetGoster",
