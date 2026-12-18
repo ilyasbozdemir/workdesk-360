@@ -4,6 +4,7 @@ import {
   success,
   type DirectProcurementFacade,
   type DossierDocumentContext,
+  type IDocumentInstanceRepository,
   type Result,
   type SqlExecutor
 } from '@temin360/direct-procurement-core'
@@ -48,8 +49,11 @@ export interface DocumentPdfExportResult extends DocumentPreviewResult {
 }
 
 export interface CompileDocumentHtmlParams {
+  dossierId?: number
+  documentId?: string
   templateId: string
-  data: Record<string, unknown>
+  data?: Record<string, unknown>
+  dataOverride?: Record<string, unknown>
   orientation?: 'portrait' | 'landscape'
   personelListesi?: unknown[]
   firmaListesi?: unknown[]
@@ -69,6 +73,7 @@ export interface CompileDocumentHtmlResult {
 export interface TeminDocumentPipelineDeps {
   facade: DirectProcurementFacade
   db: SqlExecutor
+  documentInstanceRepository?: IDocumentInstanceRepository
   pdfRenderer?: PdfRenderFn
 }
 
@@ -132,6 +137,9 @@ export class TeminDocumentPipelineService {
   async preview(params: {
     dossierId: number
     templateId: string
+    documentId?: string
+    scopeKey?: string
+    dataOverride?: Record<string, unknown>
     orientation?: 'portrait' | 'landscape'
     forceRefresh?: boolean
   }): Promise<Result<DocumentPreviewResult, AppError>> {
@@ -174,11 +182,21 @@ export class TeminDocumentPipelineService {
     const context = ctxRes.data
 
     // 2. Mevcut snapshot'ı salt-okunur kontrol et (kilit ve kullanıcı düzenlemelerini koru)
-    const snapshotData = await this.readExistingSnapshot(dossierId, canonicalKey, rawTemplateId)
+    const snapshotData = params.dataOverride
+      ? params.dataOverride
+      : await this.readExistingSnapshot(
+          dossierId,
+          canonicalKey,
+          rawTemplateId,
+          params.documentId,
+          params.scopeKey
+        )
     const isLocked = Boolean((snapshotData as any)?.snapshot?.locked === true)
 
     let mergedData: Record<string, unknown>
-    if (snapshotData && isLocked) {
+    if (params.dataOverride) {
+      mergedData = { ...params.dataOverride }
+    } else if (snapshotData && isLocked) {
       // Kilitli snapshot taze veriyle ezilmez; ancak personelId/birimId hidrasyonu master veriden çözülür
       mergedData = resolveDocument(
         { ...snapshotData, dosyaId: dossierId },
@@ -298,9 +316,12 @@ export class TeminDocumentPipelineService {
       ((definition as any).defaultOrientation === 'landscape' ? 'landscape' : 'portrait')
 
     try {
+      const resolvedDataPayload =
+        params.dataOverride ??
+        (params.data && typeof params.data === 'object' ? params.data : {})
       const html = DocumentEngine.compileHtml({
         templateKey: canonicalKey,
-        data: params.data && typeof params.data === 'object' ? params.data : {},
+        data: resolvedDataPayload,
         orientation,
         personelListesi: params.personelListesi ?? [],
         firmaListesi: params.firmaListesi ?? [],
@@ -335,6 +356,9 @@ export class TeminDocumentPipelineService {
   async exportPdf(params: {
     dossierId: number
     templateId: string
+    documentId?: string
+    scopeKey?: string
+    dataOverride?: Record<string, unknown>
     orientation?: 'portrait' | 'landscape'
     forceRefresh?: boolean
   }): Promise<Result<DocumentPdfExportResult, AppError>> {
@@ -378,21 +402,75 @@ export class TeminDocumentPipelineService {
   private async readExistingSnapshot(
     dossierId: number,
     templateKey: string,
-    rawTemplateId?: string
+    rawTemplateId?: string,
+    documentId?: string,
+    scopeKey?: string
   ): Promise<Record<string, unknown> | null> {
+    if (this.deps.documentInstanceRepository) {
+      try {
+        const instance =
+          documentId && String(documentId).trim() !== ''
+            ? await this.deps.documentInstanceRepository.findByDocumentId(String(documentId).trim())
+            : await this.deps.documentInstanceRepository.findByLookup({
+                dosyaId: dossierId,
+                sablonKodu: templateKey,
+                candidateKeys: Array.from(
+                  new Set(
+                    [
+                      templateKey,
+                      rawTemplateId,
+                      (rawTemplateId || templateKey).replace(/\.html$/i, '').trim()
+                    ].filter((k): k is string => Boolean(k && k.trim()))
+                  )
+                ),
+                scopeKey: scopeKey && String(scopeKey).trim() ? String(scopeKey).trim() : 'default'
+              })
+        if (!instance || !instance.data || typeof instance.data !== 'object') return null
+        const obj = { ...(instance.data as Record<string, unknown>) }
+        if (instance.isLocked && (obj.snapshot as { locked?: boolean } | undefined)?.locked !== true) {
+          obj.snapshot = {
+            ...(obj.snapshot && typeof obj.snapshot === 'object'
+              ? (obj.snapshot as Record<string, unknown>)
+              : {}),
+            locked: true
+          }
+        }
+        return obj
+      } catch (repoErr) {
+        console.warn(
+          `[TeminDocumentPipelineService] Snapshot repository okuma hatası (dosyaId=${dossierId}, template=${templateKey}):`,
+          repoErr instanceof Error ? repoErr.message : String(repoErr)
+        )
+        return null
+      }
+    }
+
     const normalizedRaw = (rawTemplateId || templateKey).replace(/\.html$/i, '').trim()
-    let rows: Array<{ veri_json?: string | null }>
+    let rows: Array<{ veri_json?: string | null; is_locked?: number | null }>
     try {
-      rows = await this.deps.db.query<{ veri_json?: string | null }>(
-        `SELECT veri_json
-         FROM DATA_TeminBelgeSnapshot
-         WHERE dosya_id = ?
-           AND (sablon_kodu = ? OR sablon_kodu = ? OR LOWER(REPLACE(sablon_kodu, '.html', '')) = LOWER(?))
-           AND COALESCE(is_deleted, 0) = 0
-         ORDER BY id DESC
-         LIMIT 1`,
-        [dossierId, templateKey, normalizedRaw, templateKey]
-      )
+      if (documentId && String(documentId).trim() !== '') {
+        rows = await this.deps.db.query<{ veri_json?: string | null; is_locked?: number | null }>(
+          `SELECT veri_json, is_locked
+           FROM DATA_TeminBelgeSnapshot
+           WHERE document_id = ?
+             AND COALESCE(is_deleted, 0) = 0
+           LIMIT 1`,
+          [String(documentId).trim()]
+        )
+      } else {
+        const targetScope = scopeKey && String(scopeKey).trim() ? String(scopeKey).trim() : 'default'
+        rows = await this.deps.db.query<{ veri_json?: string | null; is_locked?: number | null }>(
+          `SELECT veri_json, is_locked
+           FROM DATA_TeminBelgeSnapshot
+           WHERE dosya_id = ?
+             AND (sablon_kodu = ? OR sablon_kodu = ? OR LOWER(REPLACE(sablon_kodu, '.html', '')) = LOWER(?))
+             AND COALESCE(scope_key, 'default') = ?
+             AND COALESCE(is_deleted, 0) = 0
+           ORDER BY updated_at DESC, id DESC
+           LIMIT 1`,
+          [dossierId, templateKey, normalizedRaw, templateKey, targetScope]
+        )
+      }
     } catch (sqlErr) {
       console.warn(
         `[TeminDocumentPipelineService] Snapshot SQL okuma hatası (dosyaId=${dossierId}, template=${templateKey}):`,
@@ -405,7 +483,15 @@ export class TeminDocumentPipelineService {
     if (!raw) return null
     try {
       const parsed = JSON.parse(raw)
-      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
+      if (!parsed || typeof parsed !== 'object') return null
+      const obj = parsed as Record<string, unknown>
+      if (rows[0]?.is_locked === 1 && (obj.snapshot as { locked?: boolean } | undefined)?.locked !== true) {
+        obj.snapshot = {
+          ...(obj.snapshot && typeof obj.snapshot === 'object' ? (obj.snapshot as Record<string, unknown>) : {}),
+          locked: true
+        }
+      }
+      return obj
     } catch (parseErr) {
       console.warn(
         `[TeminDocumentPipelineService] Bozuk snapshot JSON (dosyaId=${dossierId}, template=${templateKey}):`,

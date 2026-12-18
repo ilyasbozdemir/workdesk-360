@@ -319,15 +319,30 @@ describe('TEMİN 360 — Production Belge Veri Kaybı ve Dev/Prod Eşitlik Doğr
     expect(initial.success).toBe(true)
     if (!initial.success) return
 
+    const docId = 'p2-locked-onay-belgesi-doc-1'
     const stored = {
       ...normalizeDocumentForStorage(initial.data.viewModel),
       isinAciklamasi: 'Kilitli resmi onay açıklaması',
       snapshot: { locked: true, schemaVersion: 2 }
     }
     db.prepare(`
-      INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, sablon_versiyon)
-      VALUES (1, 'dogrudan_temin_onay_belgesi', ?, 2)
-    `).run(JSON.stringify(stored))
+      INSERT INTO DATA_TeminBelgeSnapshot (
+        document_id, dosya_id, sablon_kodu, scope_type, scope_key, veri_json, version, sablon_versiyon, is_locked
+      )
+      VALUES (?, 1, 'dogrudan_temin_onay_belgesi', 'general', 'default', ?, 1, 2, 1)
+    `).run(docId, JSON.stringify(stored))
+
+    const insertedRow = db.prepare(`
+      SELECT document_id, dosya_id, sablon_kodu, is_locked
+      FROM DATA_TeminBelgeSnapshot
+      WHERE document_id = ?
+    `).get(docId) as { document_id: string; dosya_id: number; sablon_kodu: string; is_locked: number } | undefined
+    expect(insertedRow).toEqual({
+      document_id: docId,
+      dosya_id: 1,
+      sablon_kodu: 'dogrudan_temin_onay_belgesi',
+      is_locked: 1
+    })
 
     const lockedRes = await client.previewDocument({
       dossierId: 1,

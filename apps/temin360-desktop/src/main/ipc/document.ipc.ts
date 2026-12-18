@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
-import { resolveTemplateKey } from '@temin360/document-templates'
 import { workspaceManager } from '../database/workspace'
+import { getMainProcurementRuntime } from './procurement.ipc'
 import {
   exportDocxHandler,
   exportUdfHandler,
@@ -190,100 +190,19 @@ export function registerDocumentIpcHandlers(): void {
     saveBase64FileHandler(payload)
   )
 
-  // 16. Get Document (Dosya bazlı belge verisini getirme)
+  // 16. Get Document (Merkezi DocumentInstanceService üzerinden dosya/documentId/scope bazlı okuma)
   handleDoc(
     'belge:get-document',
     'get-document',
-    async (_, payload: { dosyaId: number; templateKey: string }) => {
-      try {
-        const db = workspaceManager.getDb()
-        if (!db) {
-          return { success: false, error: 'Çalışma alanı veritabanı aktif değil' }
-        }
-        if (!payload?.dosyaId || !payload?.templateKey) {
-          return { success: false, error: 'dosyaId ve templateKey parametreleri zorunludur' }
-        }
-        const cleanKey = String(payload.templateKey)
-          .replace(/\.html$/i, '')
-          .trim()
-        const canonicalKey = resolveTemplateKey(cleanKey) || cleanKey
-        const hyphenKey = canonicalKey.replace(/_/g, '-')
-        const underscoreKey = canonicalKey.replace(/-/g, '_')
-        const candidateKeys = Array.from(
-          new Set([
-            cleanKey,
-            canonicalKey,
-            hyphenKey,
-            underscoreKey,
-            `${cleanKey}.html`,
-            `${canonicalKey}.html`,
-            `${hyphenKey}.html`,
-            `${underscoreKey}.html`
-          ])
-        )
-        const placeholders = candidateKeys.map(() => '?').join(', ')
-        const row = db
-          .prepare(
-            `SELECT id, dosya_id, sablon_id, sablon_kodu, veri_json, sablon_versiyon, created_at, updated_at 
-             FROM DATA_TeminBelgeSnapshot 
-             WHERE dosya_id = ? AND sablon_kodu IN (${placeholders}) AND is_deleted = 0
-             ORDER BY updated_at DESC, id DESC LIMIT 1`
-          )
-          .get(payload.dosyaId, ...candidateKeys) as
-          | {
-              id: number
-              dosya_id: number
-              sablon_id?: number
-              sablon_kodu: string
-              veri_json: string
-              sablon_versiyon?: number
-              created_at: string
-              updated_at: string
-            }
-          | undefined
-
-        if (!row) {
-          return { success: true, exists: false, record: null }
-        }
-
-        let parsedData: unknown = null
-        try {
-          parsedData = JSON.parse(row.veri_json)
-        } catch {
-          parsedData = {}
-        }
-
-        return {
-          success: true,
-          exists: true,
-          record: {
-            id: row.id,
-            dosyaId: row.dosya_id,
-            templateKey: row.sablon_kodu,
-            data: parsedData,
-            sablonVersiyon: row.sablon_versiyon || 1,
-            createdAt: row.created_at,
-            updatedAt: row.updated_at
-          }
-        }
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e)
-        return { success: false, error: msg }
-      }
-    }
-  )
-
-  // 17. Save Document (Dosya bazlı atomik & transaction ile belge kaydetme)
-  handleDoc(
-    'belge:save-document',
-    'save-document',
     async (
       _,
       payload: {
-        dosyaId: number
-        templateKey: string
-        data: unknown
-        sablonVersiyon?: number
+        documentId?: string | null
+        dosyaId?: number
+        templateKey?: string
+        scopeType?: 'general' | 'firm' | 'custom'
+        scopeId?: string | number | null
+        scopeKey?: string | null
       }
     ) => {
       try {
@@ -291,93 +210,52 @@ export function registerDocumentIpcHandlers(): void {
         if (!db) {
           return { success: false, error: 'Çalışma alanı veritabanı aktif değil' }
         }
-        if (!payload?.dosyaId || !payload?.templateKey) {
-          return { success: false, error: 'dosyaId ve templateKey parametreleri zorunludur' }
+        if (!payload?.documentId && (!payload?.dosyaId || !payload?.templateKey)) {
+          return { success: false, error: 'dosyaId ve templateKey (veya documentId) zorunludur' }
         }
-        const cleanKey = String(payload.templateKey)
-          .replace(/\.html$/i, '')
-          .trim()
-        const canonicalKey = resolveTemplateKey(cleanKey) || cleanKey
-        const hyphenKey = canonicalKey.replace(/_/g, '-')
-        const underscoreKey = canonicalKey.replace(/-/g, '_')
-        const candidateKeys = Array.from(
-          new Set([
-            cleanKey,
-            canonicalKey,
-            hyphenKey,
-            underscoreKey,
-            `${cleanKey}.html`,
-            `${canonicalKey}.html`,
-            `${hyphenKey}.html`,
-            `${underscoreKey}.html`
-          ])
-        )
-        const jsonStr =
-          typeof payload.data === 'string' ? payload.data : JSON.stringify(payload.data || {})
-        const versiyon = payload.sablonVersiyon || 1
 
-        const saveTx = db.transaction(() => {
-          const sablonPlaceholders = candidateKeys.map(() => '?').join(', ')
-          const sablonRow = db
-            .prepare(
-              `SELECT id FROM TANIM_Sablon WHERE dosya_adi IN (${sablonPlaceholders}) LIMIT 1`
-            )
-            .get(...candidateKeys) as { id?: number } | undefined
-          const sablonId = sablonRow?.id || null
-
-          // Canonical key ile kaydet
-          db.prepare(
-            `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_id, sablon_kodu, veri_json, sablon_versiyon, is_active, is_deleted, updated_at)
-             VALUES (?, ?, ?, ?, ?, 1, 0, CURRENT_TIMESTAMP)
-             ON CONFLICT(dosya_id, sablon_kodu)
-             DO UPDATE SET 
-               veri_json = excluded.veri_json,
-               sablon_id = COALESCE(excluded.sablon_id, DATA_TeminBelgeSnapshot.sablon_id),
-               sablon_versiyon = excluded.sablon_versiyon,
-               is_active = 1,
-               is_deleted = 0,
-               updated_at = CURRENT_TIMESTAMP`
-          ).run(payload.dosyaId, sablonId, canonicalKey, jsonStr, versiyon)
-
-          // Varsa eski alternatif anahtarlı yinelenen kayıtları temizle
-          const otherKeys = candidateKeys.filter((k) => k !== canonicalKey)
-          if (otherKeys.length > 0) {
-            const otherPlaceholders = otherKeys.map(() => '?').join(', ')
-            db.prepare(
-              `DELETE FROM DATA_TeminBelgeSnapshot 
-               WHERE dosya_id = ? AND sablon_kodu IN (${otherPlaceholders})`
-            ).run(payload.dosyaId, ...otherKeys)
-          }
-
-          // Atomik Senkronizasyon: Belgedeki sunulacak makam adını dosya genel kaydıyla senkronize et
-          try {
-            const parsed = typeof payload.data === 'string' ? JSON.parse(payload.data) : payload.data
-            const makam = (parsed as any)?.sunulacakMakamAdi || (parsed as any)?.sunulacakMakam
-            if (typeof makam === 'string' && makam.trim() !== '') {
-              db.prepare(
-                `UPDATE DATA_TeminDosyasi SET sunulacak_makam = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-              ).run(makam.trim(), payload.dosyaId)
-            }
-          } catch (syncErr) {
-            console.warn('[belge:save-document] DATA_TeminDosyasi sync warning:', syncErr)
-          }
-
-          const savedRow = db
-            .prepare(
-              `SELECT id, updated_at FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND sablon_kodu = ?`
-            )
-            .get(payload.dosyaId, canonicalKey) as { id: number; updated_at: string } | undefined
-
-          return savedRow
+        const svc = getMainProcurementRuntime().documentInstanceService
+        const res = await svc.getDocument({
+          documentId: payload.documentId,
+          dosyaId: payload.dosyaId,
+          templateKey: payload.templateKey,
+          scope:
+            payload.scopeKey || payload.scopeType || payload.scopeId !== undefined
+              ? {
+                  scopeType: payload.scopeType,
+                  scopeId: payload.scopeId,
+                  scopeKey: payload.scopeKey
+                }
+              : undefined
         })
 
-        const result = saveTx()
+        if (!res.success) {
+          return { success: false, error: res.error.message, code: res.error.code }
+        }
+        if (!res.data) {
+          return { success: true, exists: false, record: null }
+        }
+
+        const inst = res.data
         return {
           success: true,
-          id: result?.id,
-          updatedAt: result?.updated_at,
-          dosyaId: payload.dosyaId,
-          templateKey: cleanKey
+          exists: true,
+          record: {
+            id: inst.id,
+            documentId: inst.documentId,
+            dosyaId: inst.dosyaId,
+            templateKey: inst.sablonKodu,
+            scopeType: inst.scopeType,
+            scopeId: inst.scopeId,
+            scopeKey: inst.scopeKey,
+            title: inst.title,
+            data: inst.data,
+            version: inst.version,
+            isLocked: inst.isLocked,
+            sablonVersiyon: inst.sablonVersiyon,
+            createdAt: inst.createdAt,
+            updatedAt: inst.updatedAt
+          }
         }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)
@@ -386,66 +264,151 @@ export function registerDocumentIpcHandlers(): void {
     }
   )
 
-  // 18. Reset Document to Default (Varsayılana Dön: Mevcut kaydı revizyona arşivle ve sil)
+  // 17. Save Document (Merkezi DocumentInstanceService: atomik transaction, optimistic locking ve kilit koruması)
+  handleDoc(
+    'belge:save-document',
+    'save-document',
+    async (
+      _,
+      payload: {
+        documentId?: string | null
+        dosyaId?: number
+        templateKey?: string
+        scopeType?: 'general' | 'firm' | 'custom'
+        scopeId?: string | number | null
+        scopeKey?: string | null
+        title?: string | null
+        data: unknown
+        expectedVersion?: number
+        sablonVersiyon?: number
+        allowUnlock?: boolean
+        lockAfterSave?: boolean
+        revisionReason?: string | null
+      }
+    ) => {
+      try {
+        const db = workspaceManager.getDb()
+        if (!db) {
+          return { success: false, error: 'Çalışma alanı veritabanı aktif değil' }
+        }
+        if (!payload?.documentId && (!payload?.dosyaId || !payload?.templateKey)) {
+          return { success: false, error: 'dosyaId ve templateKey (veya documentId) zorunludur' }
+        }
+
+        let parsedData: Record<string, unknown> = {}
+        if (typeof payload.data === 'string') {
+          try {
+            parsedData = JSON.parse(payload.data) as Record<string, unknown>
+          } catch {
+            parsedData = {}
+          }
+        } else if (payload.data && typeof payload.data === 'object') {
+          parsedData = payload.data as Record<string, unknown>
+        }
+
+        const svc = getMainProcurementRuntime().documentInstanceService
+        const res = await svc.saveDocument({
+          documentId: payload.documentId,
+          dosyaId: payload.dosyaId,
+          templateKey: payload.templateKey,
+          scope:
+            payload.scopeKey || payload.scopeType || payload.scopeId !== undefined
+              ? {
+                  scopeType: payload.scopeType,
+                  scopeId: payload.scopeId,
+                  scopeKey: payload.scopeKey
+                }
+              : undefined,
+          title: payload.title,
+          data: parsedData,
+          expectedVersion: payload.expectedVersion,
+          sablonVersiyon: payload.sablonVersiyon || 1,
+          allowUnlock: payload.allowUnlock,
+          lockAfterSave: payload.lockAfterSave,
+          revisionReason: payload.revisionReason
+        })
+
+        if (!res.success) {
+          return {
+            success: false,
+            code: res.error.code,
+            error: res.error.message,
+            ...(res.error.code === 'DOCUMENT_VERSION_CONFLICT'
+              ? { conflict: res.error.details }
+              : {})
+          }
+        }
+
+        const inst = res.data
+        return {
+          success: true,
+          id: inst.id,
+          documentId: inst.documentId,
+          version: inst.version,
+          isLocked: inst.isLocked,
+          scopeType: inst.scopeType,
+          scopeId: inst.scopeId,
+          scopeKey: inst.scopeKey,
+          updatedAt: inst.updatedAt,
+          dosyaId: inst.dosyaId,
+          templateKey: payload.templateKey || inst.sablonKodu
+        }
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e)
+        return { success: false, error: msg }
+      }
+    }
+  )
+
+  // 18. Reset Document to Default (Merkezi DocumentInstanceService: kilit kontrolü + DATA_TeminBelgeRevizyon arşivi)
   handleDoc(
     'belge:reset-document',
     'reset-document',
-    async (_, payload: { dosyaId: number; templateKey: string }) => {
+    async (
+      _,
+      payload: {
+        documentId?: string | null
+        dosyaId?: number
+        templateKey?: string
+        scopeType?: 'general' | 'firm' | 'custom'
+        scopeId?: string | number | null
+        scopeKey?: string | null
+      }
+    ) => {
       try {
         const db = workspaceManager.getDb()
         if (!db) {
           return { success: false, error: 'Çalışma alanı veritabanı aktif değil' }
         }
-        if (!payload?.dosyaId || !payload?.templateKey) {
-          return { success: false, error: 'dosyaId ve templateKey parametreleri zorunludur' }
+        if (!payload?.documentId && (!payload?.dosyaId || !payload?.templateKey)) {
+          return { success: false, error: 'dosyaId ve templateKey (veya documentId) zorunludur' }
         }
-        const cleanKey = String(payload.templateKey)
-          .replace(/\.html$/i, '')
-          .trim()
-        const canonicalKey = resolveTemplateKey(cleanKey) || cleanKey
-        const hyphenKey = canonicalKey.replace(/_/g, '-')
-        const underscoreKey = canonicalKey.replace(/-/g, '_')
-        const candidateKeys = Array.from(
-          new Set([
-            cleanKey,
-            canonicalKey,
-            hyphenKey,
-            underscoreKey,
-            `${cleanKey}.html`,
-            `${canonicalKey}.html`,
-            `${hyphenKey}.html`,
-            `${underscoreKey}.html`
-          ])
-        )
 
-        const resetTx = db.transaction(() => {
-          const placeholders = candidateKeys.map(() => '?').join(', ')
-          const existing = db
-            .prepare(
-              `SELECT id, veri_json FROM DATA_TeminBelgeSnapshot 
-               WHERE dosya_id = ? AND sablon_kodu IN (${placeholders})
-               ORDER BY updated_at DESC, id DESC LIMIT 1`
-            )
-            .get(payload.dosyaId, ...candidateKeys) as { id: number; veri_json: string } | undefined
-
-          if (existing?.veri_json) {
-            try {
-              db.prepare(
-                `INSERT INTO DATA_DosyaRevizyon (temin_dosya_id, modul_adi, surec_kodu, belge_kodu, versiyon, baslik, veri_json)
-                 VALUES (?, 'BELGE_YONETIMI', 'USER_RESET', ?, 'v_reset', 'Varsayılana Dönüş Öncesi Kullanıcı Verisi', ?)`
-              ).run(payload.dosyaId, canonicalKey, existing.veri_json)
-            } catch (revErr) {
-              console.warn('[belge:reset-document] DATA_DosyaRevizyon archive warning:', revErr)
-            }
-          }
-
-          db.prepare(
-            `DELETE FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND sablon_kodu IN (${placeholders})`
-          ).run(payload.dosyaId, ...candidateKeys)
+        const svc = getMainProcurementRuntime().documentInstanceService
+        const res = await svc.resetDocument({
+          documentId: payload.documentId,
+          dosyaId: payload.dosyaId,
+          templateKey: payload.templateKey,
+          scope:
+            payload.scopeKey || payload.scopeType || payload.scopeId !== undefined
+              ? {
+                  scopeType: payload.scopeType,
+                  scopeId: payload.scopeId,
+                  scopeKey: payload.scopeKey
+                }
+              : undefined
         })
 
-        resetTx()
-        return { success: true, dosyaId: payload.dosyaId, templateKey: cleanKey }
+        if (!res.success) {
+          return { success: false, code: res.error.code, error: res.error.message }
+        }
+
+        return {
+          success: true,
+          dosyaId: payload.dosyaId,
+          templateKey: payload.templateKey,
+          documentId: payload.documentId
+        }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)
         return { success: false, error: msg }
@@ -453,28 +416,55 @@ export function registerDocumentIpcHandlers(): void {
     }
   )
 
-  // 19. Delete Document (Belirli dosyanın belgesini silme)
+  // 19. Delete Document (Merkezi DocumentInstanceService: kilit kontrolü + revizyon arşivi)
   handleDoc(
     'belge:delete-document',
     'delete-document',
-    async (_, payload: { dosyaId: number; templateKey: string }) => {
+    async (
+      _,
+      payload: {
+        documentId?: string | null
+        dosyaId?: number
+        templateKey?: string
+        scopeType?: 'general' | 'firm' | 'custom'
+        scopeId?: string | number | null
+        scopeKey?: string | null
+      }
+    ) => {
       try {
         const db = workspaceManager.getDb()
         if (!db) {
           return { success: false, error: 'Çalışma alanı veritabanı aktif değil' }
         }
-        if (!payload?.dosyaId || !payload?.templateKey) {
-          return { success: false, error: 'dosyaId ve templateKey parametreleri zorunludur' }
+        if (!payload?.documentId && (!payload?.dosyaId || !payload?.templateKey)) {
+          return { success: false, error: 'dosyaId ve templateKey (veya documentId) zorunludur' }
         }
-        const cleanKey = String(payload.templateKey)
-          .replace(/\.html$/i, '')
-          .trim()
 
-        db.prepare(
-          `DELETE FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (sablon_kodu = ? OR sablon_kodu = ?)`
-        ).run(payload.dosyaId, cleanKey, `${cleanKey}.html`)
+        const svc = getMainProcurementRuntime().documentInstanceService
+        const res = await svc.deleteDocument({
+          documentId: payload.documentId,
+          dosyaId: payload.dosyaId,
+          templateKey: payload.templateKey,
+          scope:
+            payload.scopeKey || payload.scopeType || payload.scopeId !== undefined
+              ? {
+                  scopeType: payload.scopeType,
+                  scopeId: payload.scopeId,
+                  scopeKey: payload.scopeKey
+                }
+              : undefined
+        })
 
-        return { success: true, dosyaId: payload.dosyaId, templateKey: cleanKey }
+        if (!res.success) {
+          return { success: false, code: res.error.code, error: res.error.message }
+        }
+
+        return {
+          success: true,
+          dosyaId: payload.dosyaId,
+          templateKey: payload.templateKey,
+          documentId: payload.documentId
+        }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)
         return { success: false, error: msg }

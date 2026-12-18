@@ -342,8 +342,8 @@ describe('P2.2-C Gerçek Şema (initializeDatabase): Belge Üretim Hattı, Insti
 
     // Kurum A'da kilitli snapshot
     dbA.prepare(
-      `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, is_deleted)
-       VALUES (?, 'ihtiyac-listesi', ?, 0)`
+      `INSERT INTO DATA_TeminBelgeSnapshot (document_id, dosya_id, sablon_kodu, veri_json, is_locked, is_deleted)
+       VALUES ('doc-locked-workspace-a', ?, 'ihtiyac-listesi', ?, 1, 0)`
     ).run(
       dA.data.id,
       JSON.stringify({

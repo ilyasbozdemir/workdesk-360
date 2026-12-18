@@ -10,6 +10,8 @@ import {
   type DirectProcurementContainer,
   type DirectProcurementFacade,
   type DirectProcurementService,
+  type DocumentInstanceService,
+  type IDocumentInstanceRepository,
   type IpcMainLike,
   type RuleEvaluationContext
 } from '@temin360/direct-procurement-core'
@@ -28,6 +30,7 @@ export interface MainProcurementRuntime {
   service: DirectProcurementService
   facade: DirectProcurementFacade
   documentPipeline: TeminDocumentPipelineService
+  documentInstanceService: DocumentInstanceService
 }
 
 /**
@@ -54,6 +57,7 @@ export function createMainProcurementRuntime(
   options?: { pdfRenderer?: PdfRenderFn }
 ): MainProcurementRuntime {
   const sqlExecutor = new MainSqlExecutor(workspace)
+  let documentPipelineRef: TeminDocumentPipelineService | null = null
   const container = createDirectProcurementContainer(sqlExecutor, {
     getWorkspaceIdentity: () => sqlExecutor.getWorkspaceIdentity(),
     headerResolver: async (dossierId) => {
@@ -64,22 +68,39 @@ export function createMainProcurementRuntime(
     },
     clearHeaderCache: (dossierId) => {
       InstitutionalHeaderProvider.clearCache(dossierId)
+    },
+    documentOutputCompiler: {
+      compileHtml: async (compileParams) => {
+        if (!documentPipelineRef) {
+          throw new Error('[MainProcurementRuntime] TeminDocumentPipelineService henüz başlatılmadı.')
+        }
+        return await documentPipelineRef.compileHtml(compileParams)
+      }
     }
   })
   const service = container.resolve<DirectProcurementService>(TOKENS.DirectProcurementService)
   const facade = container.resolve<DirectProcurementFacade>(TOKENS.DirectProcurementFacade)
+  const documentInstanceService = container.resolve<DocumentInstanceService>(
+    TOKENS.DocumentInstanceService
+  )
+  const documentInstanceRepository = container.resolve<IDocumentInstanceRepository>(
+    TOKENS.DocumentInstanceRepository
+  )
   const documentPipeline = new TeminDocumentPipelineService({
     facade,
     db: sqlExecutor,
+    documentInstanceRepository,
     pdfRenderer: options?.pdfRenderer
   })
+  documentPipelineRef = documentPipeline
 
   return {
     sqlExecutor,
     container,
     service,
     facade,
-    documentPipeline
+    documentPipeline,
+    documentInstanceService
   }
 }
 
@@ -121,7 +142,8 @@ export function registerProcurementIpc(options?: {
     targetIpc,
     {
       service: runtime.service,
-      facade: runtime.facade
+      facade: runtime.facade,
+      documentInstanceService: runtime.documentInstanceService
     },
     options?.skipSenderGuard
       ? undefined
