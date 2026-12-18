@@ -62,7 +62,7 @@ export function DokumanEkleModal({ isOpen, onClose, onSuccess }: DokumanEkleModa
 
     try {
       const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
+        'db:run',
         `INSERT INTO DATA_TeminBelge (temin_dosya_id, dosya_id, belge_adi, dosya_yolu, belge_tarihi) 
          VALUES (?, ?, ?, ?, ?)`,
         [

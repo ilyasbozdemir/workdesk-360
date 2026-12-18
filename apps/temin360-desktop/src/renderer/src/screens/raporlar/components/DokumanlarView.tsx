@@ -56,11 +56,15 @@ export function DokumanlarView({ filters }: DokumanlarViewProps): React.JSX.Elem
 
   const handleDelete = async (id: number) => {
     if (!confirm('Bu doküman kaydını silmek istediğinize emin misiniz?')) return
-    await window.electron?.ipcRenderer?.invoke(
-      'db:query',
+    const delRes = await window.electron?.ipcRenderer?.invoke(
+      'db:run',
       'DELETE FROM DATA_TeminBelge WHERE id = ?',
       [id]
     )
+    if (delRes && delRes.success === false) {
+      alert(delRes.error || 'Doküman kaydı silinemedi.')
+      return
+    }
     refetch()
   }
 

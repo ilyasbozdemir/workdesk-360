@@ -187,10 +187,10 @@ describe('P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması', () => {
       }
     })
 
-    it('kilitli snapshot (snapshot.locked: true) kayıtlarını güncellemez, kilitsiz snapshotları günceller', async () => {
-      const updates: Array<{ id: number; json: Record<string, any> }> = []
-      const invoke = vi.fn(async (channel: string, sql: string, params: any[]) => {
-        if (channel === 'db:query' && sql.includes('FROM DATA_TeminKomisyon')) {
+    it('kilitli snapshot (snapshot.locked: true) kayıtlarını güncellemez, kilitsiz snapshotları merkezi servis üzerinden günceller', async () => {
+      const patches: Array<{ documentId: string; patch: Record<string, any>; expectedVersion?: number; revisionReason?: string }> = []
+      const invoke = vi.fn(async (channel: string, payloadOrSql: any) => {
+        if (channel === 'db:query' && typeof payloadOrSql === 'string' && payloadOrSql.includes('FROM DATA_TeminKomisyon')) {
           return {
             success: true,
             data: [
@@ -203,32 +203,36 @@ describe('P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması', () => {
             ]
           }
         }
-        if (channel === 'db:query' && sql.includes('FROM DATA_TeminBelgeSnapshot')) {
+        if (channel === 'procurement:doc-instance:list') {
           return {
             success: true,
             data: [
               {
-                id: 101,
-                veri_json: JSON.stringify({
+                documentId: 'doc-locked-101',
+                version: 3,
+                isLocked: true,
+                data: {
                   snapshot: { locked: true },
                   harcamaYetkilisiAdi: 'Eski Yetkili',
                   harcamaYetkilisiUnvan: 'Tarihsel Unvan'
-                })
+                }
               },
               {
-                id: 102,
-                veri_json: JSON.stringify({
+                documentId: 'doc-unlocked-102',
+                version: 2,
+                isLocked: false,
+                data: {
                   snapshot: { locked: false },
                   harcamaYetkilisiAdi: 'Eski Yetkili',
                   harcamaYetkilisiUnvan: 'Eski Unvan'
-                })
+                }
               }
             ]
           }
         }
-        if (channel === 'db:run' && sql.includes('UPDATE DATA_TeminBelgeSnapshot')) {
-          updates.push({ id: params[1], json: JSON.parse(params[0]) })
-          return { success: true, changes: 1 }
+        if (channel === 'procurement:doc-instance:patch') {
+          patches.push(payloadOrSql)
+          return { success: true, data: { documentId: payloadOrSql.documentId, version: 3 } }
         }
         return { success: true, data: [] }
       })
@@ -237,12 +241,14 @@ describe('P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması', () => {
 
       await syncDossierCommissionSnapshots(42)
 
-      // Yalnızca kilitsiz snapshot (102) güncellenmiş, kilitli snapshot (101) korunmuş olmalı
-      expect(updates).toHaveLength(1)
-      expect(updates[0].id).toBe(102)
-      expect(updates[0].json.harcamaYetkilisiAdi).toBe('Ahmet ARI')
-      expect(updates[0].json.harcamaYetkilisiUnvan).toBe('Yeni Harcama Yetkilisi Unvanı')
-      expect(updates[0].json.harcamaYetkilisiUnvani).toBe('Yeni Harcama Yetkilisi Unvanı')
+      // Yalnızca kilitsiz snapshot (doc-unlocked-102) merkezi patch kapısından güncellenmiş olmalı
+      expect(patches).toHaveLength(1)
+      expect(patches[0].documentId).toBe('doc-unlocked-102')
+      expect(patches[0].expectedVersion).toBe(2)
+      expect(patches[0].revisionReason).toBe('COMMISSION_SYNC')
+      expect(patches[0].patch.harcamaYetkilisiAdi).toBe('Ahmet ARI')
+      expect(patches[0].patch.harcamaYetkilisiUnvan).toBe('Yeni Harcama Yetkilisi Unvanı')
+      expect(patches[0].patch.harcamaYetkilisiUnvani).toBe('Yeni Harcama Yetkilisi Unvanı')
     })
   })
 })

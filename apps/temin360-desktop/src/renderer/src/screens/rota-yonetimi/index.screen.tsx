@@ -28,6 +28,7 @@ import {
   isMuayeneOrKabulTemplate,
   resolveDossierCommissionForTemplate
 } from '@temin360/document-templates'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 import {
   DocumentEngine,
   DocumentRenderer,
@@ -675,37 +676,21 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
               : { fiyatKomisyonu: configToSave.komisyonUyeleri }),
             dagitimListesi: configToSave.komisyonUyeleri
           }
-          const updRes = await ipc.invoke(
-            'db:run',
-            `UPDATE DATA_TeminBelgeSnapshot 
-             SET veri_json = json_patch(COALESCE(veri_json, '{}'), ?),
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE dosya_id = ? AND (
-               sablon_kodu = ? 
-               OR sablon_kodu = ? 
-               OR sablon_kodu = ? 
-               OR sablon_kodu = ?
-               OR sablon_kodu = ?
-               OR sablon_kodu = ?
-             )`,
-            [
-              JSON.stringify(snapshotPatch),
-              effectiveDosyaId,
-              selectedTemplateId,
-              selectedTemplateId.replace(/-/g, '_'),
-              selectedTemplateId.replace(/_/g, '-'),
-              `${selectedTemplateId}.html`,
-              `${selectedTemplateId.replace(/-/g, '_')}.html`,
-              `${selectedTemplateId.replace(/_/g, '-')}.html`
-            ]
-          )
-          if (!updRes?.changes || updRes.changes === 0) {
-            await ipc.invoke(
-              'db:run',
-              `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, sablon_versiyon, created_at, updated_at)
-               VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-              [effectiveDosyaId, selectedTemplateId, JSON.stringify(snapshotPatch)]
-            )
+          const opened = await getProcurementClient(ipc).openDocumentInstance({
+            dosyaId: effectiveDosyaId,
+            templateKey: selectedTemplateId,
+            initialData: snapshotPatch,
+            createIfMissing: true
+          })
+          if (opened.success && opened.data?.documentId) {
+            if (!opened.data.isLocked) {
+              await getProcurementClient(ipc).patchDocumentInstance({
+                documentId: opened.data.documentId,
+                patch: snapshotPatch,
+                expectedVersion: opened.data.version,
+                revisionReason: 'REFRESH_SOURCE'
+              })
+            }
           }
           window.dispatchEvent(
             new CustomEvent('documents:changed', { detail: { dosyaId: effectiveDosyaId } })

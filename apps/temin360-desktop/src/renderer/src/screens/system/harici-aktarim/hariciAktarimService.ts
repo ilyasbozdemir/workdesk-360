@@ -1289,12 +1289,12 @@ export async function toggleDossierLock(
 ): Promise<boolean> {
   const ipc = window.electron?.ipcRenderer
   if (!ipc) return false
-  await ipc.invoke(
-    'db:query',
+  const res = await ipc.invoke(
+    'db:run',
     'UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
     [isLocked ? 1 : 0, isLocked ? reason || 'Kullanıcı tarafından kilitlendi' : null, dosyaId]
   )
-  return true
+  return Boolean(res?.success)
 }
 
 /**
