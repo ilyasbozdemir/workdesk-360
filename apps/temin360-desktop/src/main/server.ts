@@ -1,15 +1,25 @@
 import { Server as SocketIOServer } from 'socket.io'
 import http from 'http'
+import crypto from 'crypto'
 import { BrowserWindow } from 'electron'
 
 let io: SocketIOServer | null = null
 let httpServer: http.Server | null = null
+let activeSocketToken: string | null = null
 
-export function startServer(port: number = 3000): { success: boolean; error?: string } {
+export function startServer(
+  port: number = 3000,
+  pairingToken?: string
+): { success: boolean; pairingToken?: string; error?: string } {
   try {
     if (httpServer) {
-      return { success: true } // Zaten çalışıyor
+      return { success: true, pairingToken: activeSocketToken || undefined } // Zaten çalışıyor
     }
+
+    activeSocketToken =
+      pairingToken && pairingToken.trim().length >= 12
+        ? pairingToken.trim()
+        : crypto.randomBytes(24).toString('base64url')
 
     httpServer = http.createServer((_req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/plain' })
@@ -18,9 +28,24 @@ export function startServer(port: number = 3000): { success: boolean; error?: st
 
     io = new SocketIOServer(httpServer, {
       cors: {
-        origin: '*', // Tüm istemcilere açık (gerekiyorsa kısıtlanabilir)
+        origin: false,
         methods: ['GET', 'POST']
       }
+    })
+
+    io.use((socket, next) => {
+      const provided = String(
+        socket.handshake.auth?.token || socket.handshake.headers['x-temin-pairing-token'] || ''
+      ).trim()
+      if (!activeSocketToken || !provided) {
+        return next(new Error('Yetkisiz bağlantı: Eşleştirme anahtarı gereklidir.'))
+      }
+      const a = crypto.createHash('sha256').update(provided).digest()
+      const b = crypto.createHash('sha256').update(activeSocketToken).digest()
+      if (!crypto.timingSafeEqual(a, b)) {
+        return next(new Error('Yetkisiz bağlantı: Eşleştirme anahtarı geçersiz.'))
+      }
+      next()
     })
 
     io.on('connection', (socket) => {
@@ -49,7 +74,7 @@ export function startServer(port: number = 3000): { success: boolean; error?: st
       console.log(`EBYS WebSocket Sunucusu ${port} portunda başlatıldı.`)
     })
 
-    return { success: true }
+    return { success: true, pairingToken: activeSocketToken }
   } catch (error: any) {
     console.error('WebSocket sunucusu başlatılamadı:', error)
     return { success: false, error: error.message }
@@ -65,6 +90,7 @@ export function stopServer() {
     httpServer.close()
     httpServer = null
   }
+  activeSocketToken = null
 }
 
 export function getSocketServer() {

@@ -625,7 +625,7 @@ export class DtmWorkspace {
       const dbPath = path.join(this.tempDir, 'database.sqlite')
       this.db = new Database(dbPath)
       registerSqliteTextFunctions(this.db)
-      initializeDatabase(this.db, institutionName)
+      initializeDatabase(this.db, institutionName, app.getVersion(), 'temin360-desktop')
       ensureSchemaIntegrity(this.db)
 
       if (adminUsername && adminUsername.trim()) {

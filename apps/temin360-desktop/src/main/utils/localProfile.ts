@@ -1,6 +1,11 @@
 import fs from 'fs'
 import path from 'path'
 import { app } from 'electron'
+import { LocalSecretVault, localSecretVault } from '../security/localSecretVault'
+
+function getVaultForDir(dirOverride?: string): LocalSecretVault {
+  return dirOverride ? new LocalSecretVault(dirOverride) : localSecretVault
+}
 
 /**
  * PC'ye özel (cihaz lokal) profil bilgileri.
@@ -116,20 +121,51 @@ export function getLocalProfilePath(dirOverride?: string): string | null {
 
 export function readLocalProfile(dirOverride?: string): LocalProfile {
   const filePath = getLocalProfilePath(dirOverride)
-  if (!filePath) return {}
-  try {
-    if (!fs.existsSync(filePath)) return {}
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
-    if (!raw || typeof raw !== 'object') return {}
-    const out: LocalProfile = {}
-    for (const key of LOCAL_PROFILE_KEYS) {
-      const value = (raw as Record<string, unknown>)[key]
-      if (typeof value === 'string') out[key] = value
+  const vault = getVaultForDir(dirOverride)
+  const out: LocalProfile = {}
+
+  if (filePath) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
+        if (raw && typeof raw === 'object') {
+          let needsPlaintextScrub = false
+          for (const key of LOCAL_PROFILE_KEYS) {
+            const value = (raw as Record<string, unknown>)[key]
+            if (typeof value === 'string') {
+              if (key === 'ekapPassword') {
+                // Eski düz metin ekapPassword kaydını güvenli kasaya taşı ve JSON'dan temizle
+                if (value.length > 0 && !vault.hasSecret('ekapPassword')) {
+                  vault.setSecret('ekapPassword', value)
+                }
+                needsPlaintextScrub = true
+              } else {
+                out[key] = value
+              }
+            }
+          }
+          if (needsPlaintextScrub) {
+            try {
+              const sanitized = { ...(raw as Record<string, unknown>) }
+              delete sanitized.ekapPassword
+              fs.writeFileSync(filePath, JSON.stringify(sanitized, null, 2), 'utf-8')
+            } catch {
+              // ignore scrub write error
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore corrupted profile json
     }
-    return out
-  } catch {
-    return {}
   }
+
+  const vaultEkapPass = vault.getSecret('ekapPassword')
+  if (vaultEkapPass !== null) {
+    out.ekapPassword = vaultEkapPass
+  }
+
+  return out
 }
 
 export function writeLocalProfile(
@@ -137,17 +173,26 @@ export function writeLocalProfile(
   dirOverride?: string
 ): LocalProfile {
   const current = readLocalProfile(dirOverride)
+  const vault = getVaultForDir(dirOverride)
   const merged: LocalProfile = { ...current }
   for (const key of LOCAL_PROFILE_KEYS) {
     const value = partial[key]
     if (typeof value === 'string') merged[key] = value
   }
+
+  if (typeof partial.ekapPassword === 'string') {
+    vault.setSecret('ekapPassword', partial.ekapPassword)
+  }
+
   const filePath = getLocalProfilePath(dirOverride)
   if (filePath && !profilesEqual(current, merged)) {
     try {
       const dir = path.dirname(filePath)
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
-      fs.writeFileSync(filePath, JSON.stringify(merged, null, 2), 'utf-8')
+      const diskPayload: LocalProfile = { ...merged }
+      // ekapPassword düz metin local-profile.json dosyasına ASLA yazılmaz!
+      delete diskPayload.ekapPassword
+      fs.writeFileSync(filePath, JSON.stringify(diskPayload, null, 2), 'utf-8')
     } catch (err) {
       console.warn('[localProfile] Lokal profil kaydedilemedi:', err)
     }

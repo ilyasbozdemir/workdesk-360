@@ -17,6 +17,13 @@ export const WATCHED_MUTATION_TABLES = new Set([
   'TANIM_Kurum'
 ])
 
+/**
+ * Log dosyasına (`app-YYYY-MM-DD.log`) ve bellek içi izleme tamponuna ASLA düz metin yazılmaması
+ * gereken hassas kolon adları (KVKK / finansal / kimlik / şifreli zarf alanları).
+ */
+const REDACTED_SQL_COLUMNS_RE =
+  /\b(tc_kimlik_no|vergi_no|tedarikci_vkn|iban|hesap_no|sube_kodu_adi|hesap_sahibi|dogum_tarihi|sicil_no|telefon|cep_telefonu|faks|email|eposta|kep_adresi|adres|mersis_no|ticaret_sicil_no|oda_sicil_no|notlar|not_metni|kara_liste_neden|avatar|veri_json|icerik_html|belge_snapshot_json|snapshot_data|payload_json|password|pass|token|secret|api_key)\b/i
+
 export interface DbMutationAuditEntry {
   timestamp: string
   source: 'db:run' | 'db:execute' | 'db:transaction'
@@ -46,10 +53,26 @@ function compactSql(sql: string): string {
     .slice(0, 320)
 }
 
-function sanitizeParam(value: unknown): unknown {
+function sanitizeParam(value: unknown, forceRedact = false): unknown {
+  if (forceRedact && value !== null && value !== undefined && value !== '') {
+    return '[REDACTED]'
+  }
   if (typeof value === 'string') {
+    if (value.startsWith('enc:v1:')) {
+      return '[ENCRYPTED]'
+    }
     if (value.startsWith('data:image/')) {
       return `[BASE64_IMAGE:${Math.round((value.length * 3) / 4 / 1024)}KB]`
+    }
+    // Olası IBAN, TCKN/VKN (10-11 hane), e-posta veya telefon desenlerini log'da maskele
+    if (/^TR\d{24}$/i.test(value.replace(/\s+/g, ''))) {
+      return '[REDACTED_IBAN]'
+    }
+    if (/^\d{10,11}$/.test(value.trim())) {
+      return '[REDACTED_TAX_ID]'
+    }
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+      return '[REDACTED_EMAIL]'
     }
     if (value.length > 160) {
       return `${value.slice(0, 120)}...(${value.length}ch)`
@@ -58,8 +81,17 @@ function sanitizeParam(value: unknown): unknown {
   return value
 }
 
-function sanitizeParams(params: unknown[]): unknown[] {
-  return (params || []).map(sanitizeParam)
+function sanitizeParams(params: unknown[], sql?: string): unknown[] {
+  const hasSensitiveColumnInSql = Boolean(sql && REDACTED_SQL_COLUMNS_RE.test(sql))
+  return (params || []).map((val, idx) => {
+    // Hassas kolon içeren INSERT/UPDATE ifadelerinde yalnızca son WHERE id = ? sayısal parametresini açık bırak
+    const isTrailingNumericId =
+      hasSensitiveColumnInSql &&
+      idx === params.length - 1 &&
+      /\bWHERE\s+id\s*=\s*\?/i.test(sql || '') &&
+      typeof val === 'number'
+    return sanitizeParam(val, hasSensitiveColumnInSql && !isTrailingNumericId)
+  })
 }
 
 export interface PreMutationSnapshot {
@@ -176,7 +208,7 @@ export function logPostMutation(
   if (!pre.watched) return
 
   const cleanSql = compactSql(sql)
-  const safeParams = sanitizeParams(params)
+  const safeParams = sanitizeParams(params, sql)
   let alarm: string | undefined
 
   try {

@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import Database from 'better-sqlite3'
 import { schema } from '../index'
 import {
@@ -5,7 +6,8 @@ import {
   getAppSchemaMax,
   initSessionContext,
   registerDefaultAuditTriggers,
-  ensureFirmaSchemaObjects
+  ensureFirmaSchemaObjects,
+  runV54DocumentInstanceMigration
 } from '@dt/database'
 import { seedUnitConversions } from './conversionsSeed'
 import { seedDefaultCommissions } from './commissionsSeed'
@@ -66,8 +68,17 @@ function safeAddColumn(
   colDef: string
 ): void {
   if (!isPhysicalTable(db, tableName)) return
+  // SQLite ALTER TABLE ADD COLUMN non-constant DEFAULT (CURRENT_TIMESTAMP/CURRENT_DATE/CURRENT_TIME)
+  // kabul etmez; önce DEFAULT olmadan eklenip mevcut NULL satırlar güvenli şekilde doldurulur.
+  const nonConstMatch = colDef.match(/\bDEFAULT\s+(CURRENT_TIMESTAMP|CURRENT_DATE|CURRENT_TIME)\b/i)
+  const effectiveDef = nonConstMatch
+    ? colDef.replace(/\s*\bDEFAULT\s+(CURRENT_TIMESTAMP|CURRENT_DATE|CURRENT_TIME)\b/i, '').trim()
+    : colDef
   try {
-    db.exec(`ALTER TABLE "${tableName}" ADD COLUMN "${colName}" ${colDef};`)
+    db.exec(`ALTER TABLE "${tableName}" ADD COLUMN "${colName}" ${effectiveDef};`)
+    if (nonConstMatch) {
+      db.exec(`UPDATE "${tableName}" SET "${colName}" = ${nonConstMatch[1]!.toUpperCase()} WHERE "${colName}" IS NULL;`)
+    }
   } catch (err: unknown) {
     if (isExpectedSqliteError(err)) return
     const msg = err instanceof Error ? err.message : String(err)
@@ -692,31 +703,16 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
 
   
 
-  // 10.1. DATA_TeminBelgeSnapshot Tablosu Tesis ve Veri Migrasyonu
-  safeExec(
-    db,
-    `
-    CREATE TABLE IF NOT EXISTS DATA_TeminBelgeSnapshot (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      dosya_id INTEGER NOT NULL,
-      sablon_id INTEGER,
-      sablon_kodu TEXT NOT NULL,
-      veri_json TEXT NOT NULL,
-      sablon_versiyon INTEGER DEFAULT 1,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      created_by INTEGER DEFAULT NULL,
-      updated_by INTEGER DEFAULT NULL,
-      is_active INTEGER DEFAULT 1,
-      is_deleted INTEGER DEFAULT 0,
-      FOREIGN KEY(dosya_id) REFERENCES DATA_TeminDosyasi(id) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS idx_temin_belge_snapshot_dosya ON DATA_TeminBelgeSnapshot(dosya_id);
-    CREATE INDEX IF NOT EXISTS idx_temin_belge_snapshot_sablon ON DATA_TeminBelgeSnapshot(sablon_kodu);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_temin_belge_snapshot_unique ON DATA_TeminBelgeSnapshot(dosya_id, sablon_kodu);
-  `,
-    'DATA_TeminBelgeSnapshot Tablo ve Indeks Tesis'
-  )
+  // 10.1. DATA_TeminBelgeSnapshot Tablosu Tesis ve v54 Belge Örneği (document_id) Göçü
+  try {
+    runV54DocumentInstanceMigration(db, ' [ensureSchemaIntegrity]')
+  } catch (v54Err: unknown) {
+    const msg = v54Err instanceof Error ? v54Err.message : String(v54Err)
+    throw new SchemaMigrationError(
+      `[ensureSchemaIntegrity Temin 360] DATA_TeminBelgeSnapshot v54 göçü başarısız: ${msg}`,
+      v54Err
+    )
+  }
 
   // DATA_DosyaSablonVeri -> DATA_TeminBelgeSnapshot Migrasyonu
   if (isPhysicalTable(db, 'DATA_DosyaSablonVeri')) {
@@ -751,32 +747,52 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
       }>
 
       if (oldRows.length > 0) {
+        const findExisting = db.prepare(`
+          SELECT id FROM DATA_TeminBelgeSnapshot
+          WHERE dosya_id = ? AND sablon_kodu = ? AND COALESCE(scope_key, 'default') = 'default'
+            AND COALESCE(is_deleted, 0) = 0
+          LIMIT 1
+        `)
         const insertSnapshot = db.prepare(`
           INSERT INTO DATA_TeminBelgeSnapshot (
+            document_id,
             dosya_id,
             sablon_id,
             sablon_kodu,
+            scope_type,
+            scope_id,
+            scope_key,
             veri_json,
+            version,
             sablon_versiyon,
+            is_locked,
             created_at,
             updated_at,
             is_active,
             is_deleted
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)
-          ON CONFLICT(dosya_id, sablon_kodu) DO NOTHING
+          ) VALUES (?, ?, ?, ?, 'general', NULL, 'default', ?, 1, ?, ?, ?, ?, 1, 0)
         `)
 
         const migrateTx = db.transaction(() => {
           for (const row of oldRows) {
             const targetDosyaId = row.dosya_id || row.temin_dosya_id
             if (!targetDosyaId) continue
+            if (findExisting.get(targetDosyaId, row.sablon_kodu)) continue
+
+            let isLocked = 0
+            try {
+              const parsed = JSON.parse(row.veri_json || '{}')
+              if (parsed?.snapshot?.locked === true) isLocked = 1
+            } catch {}
 
             insertSnapshot.run(
+              crypto.randomUUID(),
               targetDosyaId,
               row.sablon_id || null,
               row.sablon_kodu,
               row.veri_json,
               row.sablon_versiyon || 1,
+              isLocked,
               row.created_at || new Date().toISOString(),
               row.updated_at || new Date().toISOString()
             )

@@ -38,8 +38,8 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:start-express', (_, port: number) => {
-    return startExpressServer(port)
+  ipcMain.handle('network:start-express', (_, port: number, token?: string) => {
+    return startExpressServer(port, token)
   })
 
   ipcMain.handle('network:stop-express', () => {
@@ -63,9 +63,16 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:pull-db', async (_, url: string) => {
+  ipcMain.handle('network:pull-db', async (_, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
-      const response = await fetch(`${url}/api/network/pull`)
+      const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
+      const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
+      if (!token) {
+        throw new Error('Güvenli ağ aktarımı için karşı cihazın eşleştirme anahtarı (token) gereklidir.')
+      }
+      const response = await fetch(`${url}/api/network/pull`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
       if (!response.ok) {
         const errorText = await response.text()
         throw new Error(`Sunucu Hatası: ${response.status} - ${errorText}`)
@@ -114,8 +121,13 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:push-db', async (_, url: string) => {
+  ipcMain.handle('network:push-db', async (_, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
+      const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
+      const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
+      if (!token) {
+        throw new Error('Güvenli ağ aktarımı için karşı cihazın eşleştirme anahtarı (token) gereklidir.')
+      }
       const currentFile = workspaceManager.getCurrentFilePath()
       if (!currentFile || !fs.existsSync(currentFile))
         throw new Error('Gönderilecek açık bir dosya yok.')
@@ -127,7 +139,8 @@ export function registerNetworkIpcHandlers(): void {
       const response = await fetch(`${url}/api/network/push`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/octet-stream'
+          'Content-Type': 'application/octet-stream',
+          Authorization: `Bearer ${token}`
         },
         body: fileData
       })

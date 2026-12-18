@@ -9,6 +9,7 @@ import { validateIpcSender } from '../utils/senderGuard'
 import { withSchemaRetry } from '../utils/schemaRetry'
 
 import { handleDbTransaction, executeDbTransaction } from './dbTransaction'
+import { hardDeleteFirmaAtomic } from './firmaHardDelete'
 import { invalidateActiveDocumentContext } from '../procurement.ipc'
 
 const DOCUMENT_CONTEXT_TABLES = new Set([
@@ -216,6 +217,28 @@ export function registerDbCoreHandlers(): void {
     validateIpcSender(event, 'db:transaction')
     return handleDbTransaction(workspaceManager.getDb(), queries, {
       validateSql: true,
+      onMutation: (tableName, action, count) => {
+        workspaceManager.recordMutation(tableName, action, count)
+        if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+          invalidateActiveDocumentContext()
+        }
+      },
+      onSave: () => {
+        if (workspaceManager.isDirty()) {
+          workspaceManager.save()
+        }
+      }
+    })
+  })
+
+  /**
+   * Atomik Firma Fiziksel Silme İşleyicisi (`db:hard-delete-firma`)
+   * İlişki kontrolü (DATA_TeminFirma, DATA_TeminDosyasi [is_deleted=1 dahil], DATA_IhaleFirma,
+   * faturalar) ve silme tek SQLite transaction'ı içinde yürütülür (TOCTOU önlenir).
+   */
+  ipcMain.handle('db:hard-delete-firma', async (event, firmaId: number) => {
+    validateIpcSender(event, 'db:hard-delete-firma')
+    return hardDeleteFirmaAtomic(workspaceManager.getDb(), Number(firmaId), {
       onMutation: (tableName, action, count) => {
         workspaceManager.recordMutation(tableName, action, count)
         if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {

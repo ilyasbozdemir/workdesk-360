@@ -270,10 +270,13 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     ).run(dossierId)
 
     // Belge snapshot'ı (kilitli kullanıcı belgesi) gerçek tabloya yazılır
+    const snapshotDocId = `p5-lifecycle-${dossierId}-ihtiyac-listesi`
     db.prepare(
-      `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, is_deleted)
-       VALUES (?, 'ihtiyac-listesi', ?, 0)`
+      `INSERT INTO DATA_TeminBelgeSnapshot (
+         document_id, dosya_id, sablon_kodu, scope_type, scope_key, veri_json, version, is_locked, is_deleted
+       ) VALUES (?, ?, 'ihtiyac-listesi', 'general', 'default', ?, 1, 1, 0)`
     ).run(
+      snapshotDocId,
       dossierId,
       JSON.stringify({
         snapshot: { locked: true },
@@ -325,11 +328,12 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     expect(beforeLocked.data.isLocked).toBe(true)
     expect(beforeLocked.data.html).toContain('P5 Kilitli Kalem')
 
-    const beforeSnapshot = (
-      db
-        .prepare('SELECT veri_json FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND sablon_kodu = ?')
-        .get(dossierId, 'ihtiyac-listesi') as { veri_json: string }
-    ).veri_json
+    const beforeSnapshotRow = db
+      .prepare('SELECT document_id, dosya_id, veri_json FROM DATA_TeminBelgeSnapshot WHERE document_id = ?')
+      .get(snapshotDocId) as { document_id: string; dosya_id: number; veri_json: string }
+    expect(beforeSnapshotRow.document_id).toBe(snapshotDocId)
+    expect(beforeSnapshotRow.dosya_id).toBe(dossierId)
+    const beforeSnapshot = beforeSnapshotRow.veri_json
 
     // 5. KAPAT: gerçek arşiv dosyası diskte kalır, kilit temizlenir
     const fileMetaBeforeClose = JSON.parse(new AdmZip(workspaceFile).readAsText('meta.json'))
@@ -362,8 +366,16 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     expect(storedKurum.kurum_adi).toBe('P5 Test Belediyesi')
 
     const storedSnapshot = reopenedDb
-      .prepare('SELECT veri_json FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND sablon_kodu = ?')
-      .get(dossierId, 'ihtiyac-listesi') as unknown as { veri_json: string }
+      .prepare('SELECT document_id, dosya_id, is_locked, veri_json FROM DATA_TeminBelgeSnapshot WHERE document_id = ?')
+      .get(snapshotDocId) as unknown as {
+        document_id: string
+        dosya_id: number
+        is_locked: number
+        veri_json: string
+      }
+    expect(storedSnapshot.document_id).toBe(snapshotDocId)
+    expect(storedSnapshot.dosya_id).toBe(dossierId)
+    expect(storedSnapshot.is_locked).toBe(1)
     expect(storedSnapshot.veri_json).toBe(beforeSnapshot)
 
     const storedKalem = reopenedDb
