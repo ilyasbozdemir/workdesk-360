@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -52,8 +52,23 @@ vi.mock('../database/workspace', () => ({
 import { registerArchiveHandlers } from '../archive'
 
 describe('Arşiv / Yıl Kapatma ve MainSqlExecutor Bütünlüğü', () => {
+  let templateBuffer: Buffer
   let tmpDir: string
   let db: Database.Database
+
+  beforeAll(() => {
+    const seedDb = new Database(':memory:')
+    seedDb.pragma('foreign_keys = ON')
+    initializeDatabase(seedDb, 'Arşiv Test Belediyesi', '1.0.0-rc.95', 'temin360-desktop')
+    seedDb.exec(`ALTER TABLE DATA_TeminDosyasi ADD COLUMN durum TEXT DEFAULT 'Tamamlandı'`)
+    // archive.ts get-year-summary queries COALESCE(sozlesme_bedeli, 0)
+    const cols = seedDb.prepare('PRAGMA table_info(DATA_TeminDosyasi)').all() as Array<{ name: string }>
+    if (!cols.some((c) => c.name === 'sozlesme_bedeli')) {
+      seedDb.exec(`ALTER TABLE DATA_TeminDosyasi ADD COLUMN sozlesme_bedeli REAL DEFAULT 0`)
+    }
+    templateBuffer = seedDb.serialize()
+    seedDb.close()
+  })
 
   beforeEach(() => {
     ipcHandlers.clear()
@@ -63,15 +78,8 @@ describe('Arşiv / Yıl Kapatma ve MainSqlExecutor Bütünlüğü', () => {
 
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'temin-wp12-'))
     const workspaceFile = path.join(tmpDir, 'test.temin')
-    db = new Database(':memory:')
+    db = new Database(templateBuffer)
     db.pragma('foreign_keys = ON')
-    initializeDatabase(db, 'Arşiv Test Belediyesi', '1.0.0-rc.95', 'temin360-desktop')
-    db.exec(`ALTER TABLE DATA_TeminDosyasi ADD COLUMN durum TEXT DEFAULT 'Tamamlandı'`)
-    // archive.ts get-year-summary queries COALESCE(sozlesme_bedeli, 0)
-    const cols = db.prepare('PRAGMA table_info(DATA_TeminDosyasi)').all() as Array<{ name: string }>
-    if (!cols.some((c) => c.name === 'sozlesme_bedeli')) {
-      db.exec(`ALTER TABLE DATA_TeminDosyasi ADD COLUMN sozlesme_bedeli REAL DEFAULT 0`)
-    }
 
     workspaceState.db = db
     workspaceState.filePath = workspaceFile
