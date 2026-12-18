@@ -223,7 +223,7 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
           dosyaId,
           teminFirmaId: linkB,
           patch: {
-            yasaklilik_durumu: 'Temiz',
+            yasaklilik_durumu: 'Yasaklı Değil',
             yasaklilik_belgesi: 'attachments/beta-ekap-temiz.pdf'
           }
         })
@@ -292,14 +292,13 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
       timeout: 10000
     })
     await page
-      .locator('input[placeholder="Firma ticari ünvanı"]')
+      .locator('input[placeholder="Örn: Örnek Tedarik Ltd. Şti."]')
       .first()
       .fill('Gamma UI E2E Ltd.')
-    const expandBtn = page.locator('button:has-text("Adres, Banka & Vergi Bilgilerini Göster")').first()
-    if (await expandBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await expandBtn.click()
-    }
-    await page.locator('input[placeholder="Vergi No"]').first().fill('9055544433')
+    await page.locator('input[placeholder="10 haneli VKN"]').first().fill('9055544433')
+    const expandBtn = page.locator('button:has-text("Adres, İletişim & CRM Bilgilerini Göster")').first()
+    await expect(expandBtn).toBeVisible({ timeout: 5000 })
+    await expandBtn.click()
     await page.locator('input[placeholder="Telefon"]').first().fill('03127000303')
     await page.locator('input[placeholder="E-mail"]').first().fill('gamma@ui-e2e.test')
     await page.locator('input[placeholder="İl"]').first().fill('İzmir')
@@ -365,7 +364,7 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
       (f) => f.unvan === 'Gamma UI E2E Ltd.'
     )
     expect(persistedBeta).toBeDefined()
-    expect(persistedBeta?.yasaklilik_durumu).toBe('Temiz')
+    expect(persistedBeta?.yasaklilik_durumu).toBe('Yasaklı Değil')
     expect(persistedBeta?.yasaklilik_belgesi).toBe('attachments/beta-ekap-temiz.pdf')
     expect(persistedBeta?.offer_count).toBe(1)
     expect(persistedGamma).toBeDefined()

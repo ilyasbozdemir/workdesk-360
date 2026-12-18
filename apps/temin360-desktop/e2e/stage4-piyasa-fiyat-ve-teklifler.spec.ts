@@ -187,12 +187,11 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       await newFirmButton.click({ force: true })
       const modalTitle = page.locator('text=Yeni Tedarikçi Firma Ekle').first()
       await expect(modalTitle).toBeVisible({ timeout: 10000 })
-      await page.locator('input[placeholder="Firma ticari ünvanı"]').first().fill(unvan)
-      const expandBtn = page.locator('button:has-text("Adres, Banka & Vergi Bilgilerini Göster")').first()
-      if (await expandBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await expandBtn.click()
-      }
-      await page.locator('input[placeholder="Vergi No"]').first().fill(vkn)
+      await page.locator('input[placeholder="Örn: Örnek Tedarik Ltd. Şti."]').first().fill(unvan)
+      await page.locator('input[placeholder="10 haneli VKN"]').first().fill(vkn)
+      const expandBtn = page.locator('button:has-text("Adres, İletişim & CRM Bilgilerini Göster")').first()
+      await expect(expandBtn).toBeVisible({ timeout: 5000 })
+      await expandBtn.click()
       await page.locator('input[placeholder="Telefon"]').first().fill(telefon)
       await page.locator('input[placeholder="E-mail"]').first().fill(email)
       await page.locator('input[placeholder="İl"]').first().fill(il)
@@ -213,7 +212,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       // @ts-expect-error window.electron runtime API
       return await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, firma_id, unvan, vergi_no, teklif_durumu FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        'SELECT df.id, df.firma_id, df.unvan, tf.vergi_no, df.teklif_durumu FROM DATA_TeminFirma df LEFT JOIN TANIM_Firma tf ON tf.id = df.firma_id WHERE df.temin_dosya_id = ? ORDER BY df.id ASC',
         [targetId]
       )
     }, expectedDosyaId)
@@ -309,17 +308,17 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       // @ts-expect-error window.electron runtime API
       return await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, unvan, teklif_toplami, teklif_durumu, teklif_verdi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        'SELECT id, unvan, teklif_toplami_kurus, teklif_durumu FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
         [targetId]
       )
     }, expectedDosyaId)
 
     const updatedFirmaA = dbFirmaTotals.data.find((f: any) => f.unvan.includes('Firma A'))
     const updatedFirmaB = dbFirmaTotals.data.find((f: any) => f.unvan.includes('Firma B'))
-    expect(Number(updatedFirmaA.teklif_toplami)).toBe(7500)
-    expect(Number(updatedFirmaB.teklif_toplami)).toBe(7000)
-    expect(updatedFirmaA.teklif_verdi_mi).toBe(1)
-    expect(updatedFirmaB.teklif_verdi_mi).toBe(1)
+    expect(Number(updatedFirmaA.teklif_toplami_kurus)).toBe(750000)
+    expect(Number(updatedFirmaB.teklif_toplami_kurus)).toBe(700000)
+    expect(updatedFirmaA.teklif_durumu).toBe('Teklif Verdi')
+    expect(updatedFirmaB.teklif_durumu).toBe('Teklif Verdi')
     console.log('[Stage 4 Test] SQLite DATA_TeminKalemTeklif ve firma teklif toplamları (7500 TL vs 7000 TL) doğrulandı.')
 
     // Formu kapatıp Step 2 özetine dön
@@ -397,7 +396,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       )
       const resFirma = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, unvan, kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        'SELECT id, unvan, teklif_durumu FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
         [targetId]
       )
       return { dosya: resDosya.data[0], firmalar: resFirma.data }
@@ -405,10 +404,10 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
 
     const winnerFirmaRecord = dbWinner.firmalar.find((f: any) => f.unvan.includes('Firma B'))
     const loserFirmaRecord = dbWinner.firmalar.find((f: any) => f.unvan.includes('Firma A'))
-    expect(winnerFirmaRecord.kazandi_mi).toBe(1)
-    expect(loserFirmaRecord.kazandi_mi).toBe(0)
+    expect(winnerFirmaRecord.teklif_durumu).toBe('Kazandı')
+    expect(loserFirmaRecord.teklif_durumu).not.toBe('Kazandı')
     expect(dbWinner.dosya.firma_id).toBeTruthy()
-    console.log(`[Stage 4 Test] SQLite kazanan firma ilişkisi doğrulandı: Firma B (kazandi_mi=1), Firma A (kazandi_mi=0).`)
+    console.log(`[Stage 4 Test] SQLite kazanan firma ilişkisi doğrulandı: Firma B (teklif_durumu='Kazandı'), Firma A (${loserFirmaRecord.teklif_durumu}).`)
 
     // -------------------------------------------------------------
     // ADIM 7 & 8: Çalışma Alanını Kaydet, Kapat ve Aynı .temin Dosyasını Yeniden Aç (Kalıcılık Doğrulaması)
@@ -516,7 +515,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       // @ts-expect-error window.electron runtime API
       const resFirma = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, unvan, teklif_toplami, kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        'SELECT id, unvan, teklif_toplami_kurus, teklif_durumu FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
         [targetId]
       )
       // @ts-expect-error window.electron runtime API
@@ -537,8 +536,8 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     expect(persistentDbCheck.teklifSayisi).toBe(4)
     expect(Number(persistentDbCheck.dosya.yaklasik_maliyet)).toBe(7000)
     expect(persistentDbCheck.dosya.hesaplama_esasi).toBe('En Düşük fiyat esasına göre')
-    expect(persistentDbCheck.firmalar.find((f: any) => f.unvan.includes('Firma B')).kazandi_mi).toBe(1)
-    expect(persistentDbCheck.firmalar.find((f: any) => f.unvan.includes('Firma A')).kazandi_mi).toBe(0)
+    expect(persistentDbCheck.firmalar.find((f: any) => f.unvan.includes('Firma B')).teklif_durumu).toBe('Kazandı')
+    expect(persistentDbCheck.firmalar.find((f: any) => f.unvan.includes('Firma A')).teklif_durumu).not.toBe('Kazandı')
 
     console.log('✅ [Stage 4 Başarılı] Firma, Teklif Matrisi, Yaklaşık Maliyet ve Kazanan Tespiti Kalıcılığı Eksiksiz Doğrulandı!')
   })
