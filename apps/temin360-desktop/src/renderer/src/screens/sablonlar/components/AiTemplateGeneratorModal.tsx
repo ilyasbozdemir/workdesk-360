@@ -41,7 +41,8 @@ ${currentHtml || 'Henüz boş.'}
 
       const res = await window.electron.ipcRenderer.invoke('ai:generate', {
         prompt: prompt,
-        systemInstruction: systemInstruction
+        systemInstruction: systemInstruction,
+        consentAccepted: localStorage.getItem('ai_consent_accepted') === 'true'
       })
 
       if (res.success && res.data) {

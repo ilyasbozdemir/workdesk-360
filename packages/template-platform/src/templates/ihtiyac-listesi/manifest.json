@@ -1,0 +1,199 @@
+{
+  "id": "ihtiyac-listesi",
+  "moduleId": "direct-procurement",
+  "name": "ihtiyac-listesi",
+  "title": "İhtiyaç Listesi",
+  "description": "4734 sayılı Kamu İhale Kanunu Madde 22 ve Doğrudan Temin Tebliği (Mevzuat No: 40666) kapsamında Mal, Hizmet, Danışmanlık ve Yapım İşleri için düzenlenen resmî İhtiyaç Listesi ve OLUR onay belgesi.",
+  "category": "hazirlik",
+  "version": 1,
+  "semver": "1.0.0",
+  "status": "published",
+  "changeNote": "İlk sürüm: Mal, Hizmet, Danışmanlık ve Yapım İşleri varyantları, kurum içi/dışı antet ve OLUR imza bloğu desteği.",
+  "orientation": "portrait",
+  "layout": "official-document",
+  "createdAt": "2026-12-17T00:00:00.000Z",
+  "updatedAt": "2026-12-17T00:00:00.000Z",
+  "fields": [
+    {
+      "key": "antetSatirlari",
+      "label": "Kurum Antet Satırları",
+      "type": "array",
+      "required": true,
+      "description": "Resmî Yazışma Yönetmeliğine uygun T.C., kurum ve harcama birimi üst başlık satırları.",
+      "sourceHint": "InstitutionalHeaderProvider / TANIM_Kurum"
+    },
+    {
+      "key": "evrakSayisi",
+      "label": "Evrak Sayısı",
+      "type": "string",
+      "required": false,
+      "description": "E-DETSİS-SDP-NO formatında resmî evrak sayısı.",
+      "sourceHint": "InstitutionalHeaderProvider"
+    },
+    {
+      "key": "tarih",
+      "label": "Belge Tarihi",
+      "type": "date",
+      "required": true,
+      "description": "İhtiyaç listesinin düzenlenme tarihi.",
+      "sourceHint": "DATA_TeminDosyasi.dosya_acilis_tarihi"
+    },
+    {
+      "key": "dosyaKonusu",
+      "label": "Konu",
+      "type": "string",
+      "required": true,
+      "defaultValue": "İhtiyaç Listesi",
+      "description": "Üst yazı konu satırı.",
+      "sourceHint": "DATA_TeminDosyasi.konu"
+    },
+    {
+      "key": "sunulacakMakamAdi",
+      "label": "Sunulacak Makam",
+      "type": "string",
+      "required": true,
+      "description": "İhtiyaç listesinin onay için sunulduğu makam (ör. HARCAMA YETKİLİLİĞİNE).",
+      "sourceHint": "DATA_TeminDosyasi.sunulacak_makam"
+    },
+    {
+      "key": "ihtiyacYeri",
+      "label": "İhtiyaç Yeri / Birim",
+      "type": "string",
+      "required": true,
+      "description": "Mal veya hizmeti talep eden birim / ihtiyaç yeri.",
+      "sourceHint": "DATA_TeminDosyasi.ihtiyac_yeri"
+    },
+    {
+      "key": "alimTuru",
+      "label": "Alım Türü",
+      "type": "string",
+      "required": true,
+      "defaultValue": "mal",
+      "description": "Belge tablo kolonlarını ve metin ifadesini belirler: mal, hizmet, danismanlik veya yapim.",
+      "sourceHint": "DATA_TeminDosyasi.alim_turu"
+    },
+    {
+      "key": "maddeNo",
+      "label": "Kanun Maddesi",
+      "type": "string",
+      "required": true,
+      "defaultValue": "22/d",
+      "description": "4734 sayılı KİK dayanak maddesi (ör. 22/d, 22/a).",
+      "sourceHint": "DATA_TeminDosyasi.ihale_sekli"
+    },
+    {
+      "key": "ihtiyacKalemleri",
+      "label": "İhtiyaç Kalemleri",
+      "type": "array",
+      "required": true,
+      "description": "Temin edilecek mal, hizmet, danışmanlık veya yapım kalemleri listesi.",
+      "sourceHint": "DATA_TeminKalem"
+    },
+    {
+      "key": "hazirlayanPersonelAdi",
+      "label": "Hazırlayan Adı Soyadı",
+      "type": "string",
+      "required": false,
+      "description": "Belgeyi hazırlayan gerçekleştirme/talep görevlisi adı soyadı."
+    },
+    {
+      "key": "hazirlayanPersonelUnvan",
+      "label": "Hazırlayan Unvanı",
+      "type": "string",
+      "required": false,
+      "description": "Belgeyi hazırlayan personelin unvanı."
+    },
+    {
+      "key": "olurYazisi",
+      "label": "OLUR Bloğu Gösterimi",
+      "type": "boolean",
+      "required": false,
+      "defaultValue": true,
+      "description": "Belge sonunda Harcama Yetkilisi OLUR onay bloğunun basılıp basılmayacağını belirler."
+    },
+    {
+      "key": "onaylayanPersonelAdi",
+      "label": "Onaylayan (Harcama Yetkilisi) Adı",
+      "type": "string",
+      "required": false,
+      "description": "OLUR bloğunda imzası yer alacak Harcama Yetkilisi adı soyadı."
+    },
+    {
+      "key": "onaylayanPersonelUnvan",
+      "label": "Onaylayan Unvanı",
+      "type": "string",
+      "required": false,
+      "description": "OLUR bloğunda yer alacak Harcama Yetkilisi unvanı."
+    },
+    {
+      "key": "kurumIci",
+      "label": "Kurum İçi Yazışma",
+      "type": "boolean",
+      "required": false,
+      "defaultValue": true,
+      "description": "True ise Resmî Yazışma Yönetmeliği gereği alt bilgide dış iletişim bilgileri gizlenir."
+    }
+  ],
+  "variants": {
+    "mal": {
+      "key": "mal",
+      "label": "Mal Alımı",
+      "description": "Taşınır Kodu ve Malzeme Adı kolonları ile standart mal alımı ihtiyaç listesi.",
+      "itemDescriptionText": "mal",
+      "columns": [
+        { "key": "siraNo", "label": "Sıra No", "width": "6%", "align": "center" },
+        { "key": "kod", "label": "Taşınır Kodu", "width": "13%", "align": "left" },
+        { "key": "ad", "label": "Malzeme Adı", "width": "27%", "align": "left" },
+        { "key": "ozellik", "label": "Özelliği / Açıklama", "width": "24%", "align": "left" },
+        { "key": "birim", "label": "Birimi", "width": "10%", "align": "center" },
+        { "key": "kdvOrani", "label": "KDV Oranı (%)", "width": "10%", "align": "center" },
+        { "key": "miktar", "label": "Miktar", "width": "10%", "align": "center" }
+      ]
+    },
+    "hizmet": {
+      "key": "hizmet",
+      "label": "Hizmet Alımı",
+      "description": "Hizmet Kodu ve Hizmetin Adı kolonları ile hizmet alımı ihtiyaç listesi.",
+      "itemDescriptionText": "hizmet",
+      "columns": [
+        { "key": "siraNo", "label": "Sıra No", "width": "6%", "align": "center" },
+        { "key": "kod", "label": "Hizmet Kodu", "width": "13%", "align": "left" },
+        { "key": "ad", "label": "Hizmetin Adı", "width": "27%", "align": "left" },
+        { "key": "ozellik", "label": "Hizmetin Niteliği / Açıklama", "width": "24%", "align": "left" },
+        { "key": "birim", "label": "Birimi / Süre", "width": "10%", "align": "center" },
+        { "key": "kdvOrani", "label": "KDV Oranı (%)", "width": "10%", "align": "center" },
+        { "key": "miktar", "label": "Miktar", "width": "10%", "align": "center" }
+      ]
+    },
+    "danismanlik": {
+      "key": "danismanlik",
+      "label": "Danışmanlık Hizmet Alımı",
+      "description": "Danışmanlık Hizmetinin Konusu ve Uzmanlık/Birim kolonları ile danışmanlık ihtiyaç listesi.",
+      "itemDescriptionText": "danışmanlık hizmet",
+      "columns": [
+        { "key": "siraNo", "label": "Sıra No", "width": "6%", "align": "center" },
+        { "key": "kod", "label": "Hizmet Kodu", "width": "13%", "align": "left" },
+        { "key": "ad", "label": "Danışmanlık Hizmetinin Konusu", "width": "27%", "align": "left" },
+        { "key": "ozellik", "label": "Kapsam / Teknik Özellik", "width": "24%", "align": "left" },
+        { "key": "birim", "label": "Uzmanlık / Birim", "width": "10%", "align": "center" },
+        { "key": "kdvOrani", "label": "KDV Oranı (%)", "width": "10%", "align": "center" },
+        { "key": "miktar", "label": "Miktar", "width": "10%", "align": "center" }
+      ]
+    },
+    "yapim": {
+      "key": "yapim",
+      "label": "Yapım İşleri",
+      "description": "Poz No / İş Kalemi No ve İmalat Adı kolonları ile yapım işleri ihtiyaç listesi.",
+      "itemDescriptionText": "yapım / imalat iş",
+      "columns": [
+        { "key": "siraNo", "label": "Sıra No", "width": "6%", "align": "center" },
+        { "key": "kod", "label": "Poz No / İş Kalemi No", "width": "14%", "align": "center" },
+        { "key": "ad", "label": "İmalat / İş Kalemi Adı", "width": "26%", "align": "left" },
+        { "key": "ozellik", "label": "Teknik Tarifi / Açıklama", "width": "24%", "align": "left" },
+        { "key": "birim", "label": "Ölçü Birimi", "width": "10%", "align": "center" },
+        { "key": "kdvOrani", "label": "KDV Oranı (%)", "width": "10%", "align": "center" },
+        { "key": "miktar", "label": "Miktar", "width": "10%", "align": "center" }
+      ]
+    }
+  }
+}

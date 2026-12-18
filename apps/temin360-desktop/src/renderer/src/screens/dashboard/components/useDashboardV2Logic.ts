@@ -12,13 +12,12 @@ import {
   getInitial2886ActiveDosya
 } from '../../../components/layout/temin-selector/teminSelector.storage'
 import { Dosya2886Item } from '../../../components/layout/temin-selector/teminSelector.types'
-import {
-  buildTeminPillars,
-  formatCurrency,
-  getAsamaDetails,
-  getInstitutionTypeLabel
-} from './dashboardV2.helpers'
+import { buildTeminPillars, getAsamaDetails, getInstitutionTypeLabel } from './dashboardV2.helpers'
+import { formatTRY } from '@renderer/utils/formatters'
 import { IS_DT_EDITION } from '../../../../../shared/edition'
+
+const formatDashboardCurrency = (value: number): string =>
+  formatTRY(value || 0, { maximumFractionDigits: 0 })
 
 export function useDashboardV2Logic() {
   const navigate = useNavigate()
@@ -265,7 +264,7 @@ export function useDashboardV2Logic() {
   }, [procurementMode, active2886Dosya, dosyalar, activeDosyaId])
 
   const teminPillars = useMemo(
-    () => buildTeminPillars(stats, kikLimit, limitType, formatCurrency),
+    () => buildTeminPillars(stats, kikLimit, limitType, formatDashboardCurrency),
     [stats, kikLimit, limitType]
   )
 

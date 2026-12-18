@@ -41,16 +41,17 @@ describe('Faz 1.2: winnerSyncService (Kazanan Firma Senkronizasyonu & Güvenlik)
     // Transaction kontrolü: tek bir atomik transaction'da DATA_TeminDosyasi ve DATA_TeminFirma güncellendi mi?
     expect(mockTransaction).toHaveBeenCalledTimes(1)
     const queries = mockTransaction.mock.calls[0][0]
-    expect(queries).toHaveLength(2)
+    expect(queries).toHaveLength(3)
 
     // 1. sorgu: DATA_TeminDosyasi.firma_id = masterFirmaId (100)
     expect(queries[0].sql).toContain('UPDATE DATA_TeminDosyasi SET firma_id = ?')
     expect(queries[0].params).toEqual([100, 1])
 
-    // 2. sorgu: kazandi_mi VE kazanan_mi çift sütun senkronizasyonu
-    expect(queries[1].sql).toContain('SET kazandi_mi = CASE WHEN id = ? THEN 1 ELSE 0 END')
-    expect(queries[1].sql).toContain('kazanan_mi = CASE WHEN id = ? THEN 1 ELSE 0 END')
-    expect(queries[1].params).toEqual([10, 10, 1])
+    // 2. & 3. sorgu: tek kaynak teklif_durumu üzerinden önceki kazananı Elendi yap ve yeni kazananı Kazandı yap
+    expect(queries[1].sql).toContain("SET teklif_durumu = 'Elendi'")
+    expect(queries[1].params).toEqual([1, 10])
+    expect(queries[2].sql).toContain("SET teklif_durumu = 'Kazandı'")
+    expect(queries[2].params).toEqual([10, 1])
   })
 
   it('2. masterFirmaId verildiğinde firma_id üzerinden eşleşip satır PK ve master ID doğru atanmalıdır', async () => {
@@ -79,7 +80,8 @@ describe('Faz 1.2: winnerSyncService (Kazanan Firma Senkronizasyonu & Güvenlik)
     expect(mockTransaction).toHaveBeenCalledTimes(1)
     const queries = mockTransaction.mock.calls[0][0]
     expect(queries[0].params).toEqual([50, 1])
-    expect(queries[1].params).toEqual([12, 12, 1])
+    expect(queries[1].params).toEqual([1, 12])
+    expect(queries[2].params).toEqual([12, 1])
   })
 
   it('3. Seçim kaldırıldığında (teminFirmaId: null) tüm bayraklar 0 ve dosya firma_id NULL olmalıdır', async () => {
@@ -111,7 +113,8 @@ describe('Faz 1.2: winnerSyncService (Kazanan Firma Senkronizasyonu & Güvenlik)
     const queries = mockTransaction.mock.calls[0][0]
     expect(queries).toHaveLength(2)
     expect(queries[0].sql).toContain('UPDATE DATA_TeminDosyasi SET firma_id = NULL')
-    expect(queries[1].sql).toContain('UPDATE DATA_TeminFirma SET kazandi_mi = 0, kazanan_mi = 0')
+    expect(queries[1].sql).toContain('UPDATE DATA_TeminFirma')
+    expect(queries[1].sql).toContain("WHERE temin_dosya_id = ? AND teklif_durumu = 'Kazandı'")
     expect(queries[1].params).toEqual([2])
   })
 

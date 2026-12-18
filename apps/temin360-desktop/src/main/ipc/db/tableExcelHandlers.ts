@@ -2,19 +2,67 @@ import { ipcMain, dialog } from 'electron'
 import fs from 'fs'
 import * as XLSX from 'xlsx'
 import { workspaceManager } from '../../database/workspace'
+import { validateIpcSender } from '../utils/senderGuard'
+
+/** Excel dışa/içe aktarımına izin verilen güvenli tanımlama tabloları (settings/audit kesinlikle hariç). */
+export const EXPORTABLE_EXCEL_TABLES = new Set([
+  'TANIM_Firma',
+  'TANIM_Personel',
+  'TANIM_Kalem',
+  'TANIM_Birim',
+  'TANIM_Kurum',
+  'TANIM_ButceKod',
+  'TANIM_Ambar',
+  'TANIM_Poz',
+  'TANIM_OlcuBirimi',
+  'TANIM_Proje',
+  'TANIM_Roller',
+  'TANIM_TasinirKod',
+  'TANIM_OkasKod',
+  'DATA_AmbarStok'
+])
+
+export function assertAllowedExcelTable(tableName: string): string {
+  const clean = String(tableName || '').trim()
+  if (!EXPORTABLE_EXCEL_TABLES.has(clean)) {
+    throw new Error(`Excel işlemi için yetkisiz veya geçersiz tablo adı: "${clean}"`)
+  }
+  return clean
+}
+
+/** Excel / CSV formül enjeksiyonuna karşı tehlikeli başlangıç karakterlerini neutralize eder. */
+export function sanitizeExcelCellValue(val: unknown): unknown {
+  if (typeof val !== 'string') return val
+  if (/^[=+\-@\t\r]/.test(val)) {
+    return `'${val}`
+  }
+  return val
+}
+
+export function sanitizeExcelRows(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  return rows.map((row) => {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(row)) {
+      out[k] = sanitizeExcelCellValue(v)
+    }
+    return out
+  })
+}
 
 export function registerTableExcelHandlers(): void {
   /**
-   * Genel Tablo Excel Dışa Aktarma (Jenerik)
+   * Genel Tablo Excel Dışa Aktarma (Jenerik — Allowlist + Formül Sanitizasyonu)
    */
-  ipcMain.handle('db:export-table-excel', async (_, tableName: string, customFileName?: string) => {
+  ipcMain.handle('db:export-table-excel', async (event, tableName: string, customFileName?: string) => {
     try {
+      validateIpcSender(event, 'db:export-table-excel')
+      const safeTable = assertAllowedExcelTable(tableName)
       const db = workspaceManager.getDb()
-      const rows = db.prepare(`SELECT * FROM ${tableName}`).all() as any[]
+      const rows = sanitizeExcelRows(db.prepare(`SELECT * FROM ${safeTable}`).all() as Record<string, unknown>[])
 
-      const defaultName = customFileName || `${tableName.replace('TANIM_', '')}_Listesi.xlsx`
+      const defaultName = customFileName || `${safeTable.replace('TANIM_', '')}_Listesi.xlsx`
       const { canceled, filePath } = await dialog.showSaveDialog({
-        title: `${tableName} Dışa Aktar (Excel)`,
+        title: `${safeTable} Dışa Aktar (Excel)`,
         defaultPath: defaultName,
         filters: [{ name: 'Excel Dosyası', extensions: ['xlsx'] }]
       })
@@ -22,7 +70,7 @@ export function registerTableExcelHandlers(): void {
 
       const ws = XLSX.utils.json_to_sheet(rows)
       const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, ws, tableName.replace('TANIM_', '').slice(0, 31))
+      XLSX.utils.book_append_sheet(wb, ws, safeTable.replace('TANIM_', '').slice(0, 31))
       const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
       fs.writeFileSync(filePath, buffer)
 
@@ -37,10 +85,12 @@ export function registerTableExcelHandlers(): void {
    */
   ipcMain.handle(
     'db:export-table-template',
-    async (_, tableName: string, customFileName?: string) => {
+    async (event, tableName: string, customFileName?: string) => {
       try {
+        validateIpcSender(event, 'db:export-table-template')
+        const safeTable = assertAllowedExcelTable(tableName)
         const db = workspaceManager.getDb()
-        const tableInfo = db.prepare(`PRAGMA table_info(${tableName})`).all() as {
+        const tableInfo = db.prepare(`PRAGMA table_info(${safeTable})`).all() as {
           name: string
           type: string
           pk: number
@@ -51,7 +101,7 @@ export function registerTableExcelHandlers(): void {
         const excludedCols = ['created_at', 'updated_at', 'eski_id', 'gorseller']
         const columns = tableInfo.filter((c) => !excludedCols.includes(c.name))
 
-        const sampleRow = db.prepare(`SELECT * FROM ${tableName} LIMIT 1`).get() as any
+        const sampleRow = db.prepare(`SELECT * FROM ${safeTable} LIMIT 1`).get() as any
         const templateData: any[] = []
 
         if (sampleRow) {
@@ -114,8 +164,11 @@ export function registerTableExcelHandlers(): void {
    */
   ipcMain.handle(
     'db:import-table-excel',
-    async (_, tableName: string, options: { uniqueCol?: string } = {}) => {
+    async (event, tableName: string, options: { uniqueCol?: string } = {}) => {
       try {
+        validateIpcSender(event, 'db:import-table-excel')
+        const safeTable = assertAllowedExcelTable(tableName)
+        tableName = safeTable
         const { canceled, filePaths } = await dialog.showOpenDialog({
           title: `${tableName} Excel Dosyası Seç`,
           filters: [{ name: 'Excel Dosyası', extensions: ['xlsx', 'xls', 'csv'] }],

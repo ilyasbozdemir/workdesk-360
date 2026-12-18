@@ -20,8 +20,20 @@ export type AppEventType =
   | 'module:trashed'
   | 'module:restored'
 
+export type AppEventEntityType =
+  | 'item'
+  | 'bid'
+  | 'firm'
+  | 'commission'
+  | 'dossier'
+  | 'institution'
+  | 'document'
+
 export interface AppEventPayload {
   dosyaId?: number | null
+  entityType?: AppEventEntityType
+  entityId?: number | string
+  changedFields?: string[]
   count?: number
   total?: number
   status?: string
@@ -31,6 +43,7 @@ export interface AppEventPayload {
 }
 
 export interface AppEventMessage {
+  eventId: string
   type: AppEventType
   payload?: AppEventPayload
   timestamp: number
@@ -40,9 +53,59 @@ export interface AppEventMessage {
 const SENDER_ID = `win_${Math.random().toString(36).substring(2, 9)}`
 const BROADCAST_CHANNEL_NAME = 'temin360_realtime_events'
 const CUSTOM_EVENT_NAME = 'temin360_app_event'
+const MAX_SEEN_EVENTS = 1000
 
 let globalQueryClient: QueryClient | null = null
 let broadcastChannel: BroadcastChannel | null = null
+let eventSequence = 0
+const seenEventIds = new Set<string>()
+
+function generateEventId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  eventSequence += 1
+  return `${SENDER_ID}_${Date.now()}_${eventSequence}`
+}
+
+function isDuplicateAndMarkSeen(eventId?: string): boolean {
+  if (!eventId || typeof eventId !== 'string') {
+    // Legacy messages without eventId bypass deduplication for backward compatibility
+    return false
+  }
+  if (seenEventIds.has(eventId)) {
+    return true
+  }
+  seenEventIds.add(eventId)
+  if (seenEventIds.size > MAX_SEEN_EVENTS) {
+    const oldest = seenEventIds.values().next().value
+    if (oldest !== undefined) {
+      seenEventIds.delete(oldest)
+    }
+  }
+  return false
+}
+
+function normalizeIncomingEventMessage(raw: unknown): AppEventMessage | null {
+  if (!raw || typeof raw !== 'object') return null
+  const msg = raw as Partial<AppEventMessage>
+  if (!msg.type || typeof msg.type !== 'string') return null
+  return {
+    eventId: typeof msg.eventId === 'string' ? msg.eventId : '',
+    type: msg.type as AppEventType,
+    payload: msg.payload && typeof msg.payload === 'object' ? msg.payload : undefined,
+    timestamp: typeof msg.timestamp === 'number' ? msg.timestamp : Date.now(),
+    senderId: typeof msg.senderId === 'string' ? msg.senderId : undefined
+  }
+}
+
+export function clearGlobalQueryCache(): void {
+  try {
+    globalQueryClient?.clear()
+  } catch {
+    // ignore
+  }
+}
 
 export function setGlobalQueryClient(client: QueryClient): void {
   globalQueryClient = client
@@ -85,7 +148,11 @@ if (typeof window !== 'undefined' && window.electron?.ipcRenderer) {
 }
 
 // Internal dispatcher when an event is received (locally or remotely)
-function handleIncomingEvent(msg: AppEventMessage, isLocalOrigin: boolean): void {
+function handleIncomingEvent(rawMsg: AppEventMessage | Record<string, any>, isLocalOrigin: boolean): void {
+  const msg = normalizeIncomingEventMessage(rawMsg)
+  if (!msg) return
+  if (isDuplicateAndMarkSeen(msg.eventId)) return
+
   // 1. Dispatch custom DOM event in current window for reactive hooks
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     try {
@@ -176,6 +243,7 @@ function handleIncomingEvent(msg: AppEventMessage, isLocalOrigin: boolean): void
  */
 export function emitAppEvent(type: AppEventType, payload?: AppEventPayload): void {
   const msg: AppEventMessage = {
+    eventId: generateEventId(),
     type,
     payload,
     timestamp: Date.now(),
@@ -194,6 +262,41 @@ export function emitAppEvent(type: AppEventType, payload?: AppEventPayload): voi
 
   // 2. Dispatch locally
   handleIncomingEvent(msg, true)
+}
+
+/**
+ * Direct subscription function for real-time app events (imperative or outside React components).
+ * Returns an unsubscribe function.
+ */
+export function onAppEvent(
+  eventTypes: AppEventType | AppEventType[] | '*',
+  callback: (event: AppEventMessage) => void
+): () => void {
+  getBroadcastChannel()
+
+  const handler = (e: Event): void => {
+    const customEvent = e as CustomEvent<AppEventMessage>
+    const msg = customEvent.detail
+    if (!msg) return
+
+    if (eventTypes === '*') {
+      callback(msg)
+    } else if (Array.isArray(eventTypes)) {
+      if (eventTypes.includes(msg.type)) {
+        callback(msg)
+      }
+    } else if (msg.type === eventTypes) {
+      callback(msg)
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener(CUSTOM_EVENT_NAME, handler)
+    return () => {
+      window.removeEventListener(CUSTOM_EVENT_NAME, handler)
+    }
+  }
+  return () => {}
 }
 
 /**

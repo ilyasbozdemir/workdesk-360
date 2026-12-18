@@ -10,7 +10,8 @@
  */
 
 import { getVergiOranlari, getEsikDegerler, KDV_TEVKIFAT_KATALOGU } from './parametreDeposu'
-import { roundKurus, formatTL } from './paraVeYuvarlamaUtils'
+import { roundKurus } from './paraVeYuvarlamaUtils'
+import { formatTL } from '../formatters'
 
 export interface VergiHesaplamaInput {
   tutar: number // Hesaplamaya esas tutar

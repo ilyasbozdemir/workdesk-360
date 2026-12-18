@@ -9,11 +9,13 @@ it('GERÇEK şema (initializeDatabase) üzerinde uçtan uca', async () => {
   const cols = (db.prepare("PRAGMA table_info('DATA_TeminDosyasi')").all() as any[]).map((c) => c.name)
   expect(cols).toContain('is_locked')
 
-  const firmaId = (db.prepare("SELECT id FROM TANIM_Firma LIMIT 1").get() as any)?.id ?? (db.prepare("INSERT INTO TANIM_Firma (unvan) VALUES ('Master')").run().lastInsertRowid as number)
+  const firmaId1 = db.prepare("INSERT INTO TANIM_Firma (unvan) VALUES ('Master 10')").run().lastInsertRowid as number
+  const firmaId2 = db.prepare("INSERT INTO TANIM_Firma (unvan) VALUES ('Master 11')").run().lastInsertRowid as number
   db.prepare("INSERT INTO DATA_TeminDosyasi (id, konu, dosya_acilis_tarihi, ihale_tipi, tur) VALUES (348, 'Yedek parça', '2026-11-17', 'Doğrudan Temin', 'mal')").run()
   db.prepare("INSERT INTO DATA_TeminKalem (id, temin_dosya_id, sira_no, kalem_adi, miktar, birim, kdv_orani) VALUES (1, 348, 1, 'Keçe', 1, 'Adet', 20)").run()
   db.prepare("INSERT INTO DATA_TeminKalem (id, temin_dosya_id, sira_no, kalem_adi, miktar, birim, kdv_orani) VALUES (2, 348, 2, 'Amortisör', 2, 'Adet', 20)").run()
-  for (const id of [10, 11]) db.prepare('INSERT INTO DATA_TeminFirma (id, temin_dosya_id, firma_id, unvan) VALUES (?, 348, ?, ?)').run(id, firmaId, `F${id}`)
+  db.prepare('INSERT INTO DATA_TeminFirma (id, temin_dosya_id, firma_id, unvan) VALUES (10, 348, ?, ?)').run(firmaId1, 'F10')
+  db.prepare('INSERT INTO DATA_TeminFirma (id, temin_dosya_id, firma_id, unvan) VALUES (11, 348, ?, ?)').run(firmaId2, 'F11')
 
   const app = composeDirectProcurement(new BetterSqliteExecutor(db as never))
   const at = '2026-11-17'

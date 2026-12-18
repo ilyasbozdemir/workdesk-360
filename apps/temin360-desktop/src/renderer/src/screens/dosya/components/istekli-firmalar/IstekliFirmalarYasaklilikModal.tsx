@@ -1,5 +1,6 @@
-import React from 'react'
-import { Compass, Copy, Eye, FileText, Trash2, Upload, X } from 'lucide-react'
+import React, { useState } from 'react'
+import { AlertTriangle, Compass, Copy, Eye, FileText, Trash2, Upload, X } from 'lucide-react'
+import { YASAKLILIK_DURUMLARI } from '@temin360/direct-procurement-core'
 import { cn } from '../../../../utils/cn'
 import { copyToClipboard } from '../../../../utils/copyToClipboard'
 import { TeminFirmaItem } from './useIstekliFirmalarLogic'
@@ -9,7 +10,14 @@ interface IstekliFirmalarYasaklilikModalProps {
   onClose: () => void
   onDeleteBelge: () => void
   onUploadBelge: () => void
-  onUpdateStatus: (status: string) => void
+  onUpdateStatus: (
+    status: string,
+    meta?: {
+      yasaklilik_sorgu_tarihi?: string | null
+      yasaklilik_kaynagi?: string | null
+      yasaklilik_belge_gecerlilik?: string | null
+    }
+  ) => void
 }
 
 export function IstekliFirmalarYasaklilikModal({
@@ -19,6 +27,13 @@ export function IstekliFirmalarYasaklilikModal({
   onUploadBelge,
   onUpdateStatus
 }: IstekliFirmalarYasaklilikModalProps): React.JSX.Element {
+  const [sorguTarihi, setSorguTarihi] = useState(
+    activeFirma.yasaklilik_sorgu_tarihi || new Date().toISOString().slice(0, 10)
+  )
+  const [kaynak, setKaynak] = useState(activeFirma.yasaklilik_kaynagi || 'EKAP')
+  const [belgeGecerlilik, setBelgeGecerlilik] = useState(
+    activeFirma.yasaklilik_belge_gecerlilik || ''
+  )
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto space-y-6 animate-in zoom-in-95 duration-200">
@@ -226,29 +241,83 @@ export function IstekliFirmalarYasaklilikModal({
 
         <div className="space-y-3">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-            4. Yasaklılık Durumunu İşaretleyin
+            4. Sorgu İz Bilgileri ve Yasaklılık Durumu
           </span>
-          <div className="flex bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-1 rounded-2xl">
-            {['Sorgulanmadı', 'Temiz', 'Yasaklı'].map((status) => {
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                Sorgu Tarihi
+              </label>
+              <input
+                type="date"
+                value={sorguTarihi}
+                onChange={(e) => setSorguTarihi(e.target.value)}
+                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                Sorgu Kaynağı
+              </label>
+              <select
+                value={kaynak}
+                onChange={(e) => setKaynak(e.target.value)}
+                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-xs"
+              >
+                <option value="EKAP">EKAP</option>
+                <option value="e-Devlet">e-Devlet</option>
+                <option value="Resmi Gazete">Resmi Gazete</option>
+                <option value="Diğer">Diğer</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                Belge Geçerlilik
+              </label>
+              <input
+                type="date"
+                value={belgeGecerlilik}
+                onChange={(e) => setBelgeGecerlilik(e.target.value)}
+                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 text-xs"
+              />
+            </div>
+          </div>
+
+          {activeFirma.yasaklilik_durumu === 'Yasaklı' && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              Bu firma YASAKLI olarak işaretlenmiştir! Yüklenici seçimi öncesinde mevzuat kontrolü yapın.
+            </div>
+          )}
+
+          <div className="flex bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-1 rounded-2xl gap-1">
+            {YASAKLILIK_DURUMLARI.map((status) => {
               const isActive = activeFirma.yasaklilik_durumu === status
               return (
                 <button
                   key={status}
-                  onClick={() => onUpdateStatus(status)}
+                  onClick={() =>
+                    onUpdateStatus(status, {
+                      yasaklilik_sorgu_tarihi: sorguTarihi || null,
+                      yasaklilik_kaynagi: kaynak || null,
+                      yasaklilik_belge_gecerlilik: belgeGecerlilik || null
+                    })
+                  }
                   className={cn(
-                    'flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer text-center',
+                    'flex-1 py-2 text-[11px] font-bold rounded-xl transition-all cursor-pointer text-center',
                     isActive
                       ? status === 'Yasaklı'
                         ? 'bg-red-600 text-white shadow-md'
-                        : status === 'Temiz'
+                        : status === 'Yasaklı Değil'
                           ? 'bg-emerald-600 text-white shadow-md'
-                          : 'bg-slate-500 text-white shadow-md'
+                          : status === 'Belirsiz'
+                            ? 'bg-amber-600 text-white shadow-md'
+                            : 'bg-slate-500 text-white shadow-md'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   )}
                 >
-                  {status === 'Sorgulanmadı' && '⚪ Sorgulanmadı'}
-                  {status === 'Temiz' && '🟢 Temiz'}
-                  {status === 'Yasaklı' && '🔴 Yasaklı'}
+                  {status}
                 </button>
               )
             })}

@@ -100,7 +100,33 @@ export const dataMapping: ProcessMapping = {
       miktar: 'miktar'
     },
     aciklama: 'Son alım fiyat cetveli kalemleri'
-  }
+  },
+  baskanAdi: { aciklama: 'Şablon alanı (baskanAdi)' },
+  baskanUnvan: { aciklama: 'Şablon alanı (baskanUnvan)' },
+  bilgiNotuAlt: { aciklama: 'Şablon alanı (bilgiNotuAlt)' },
+  bilgiNotuUst: { aciklama: 'Şablon alanı (bilgiNotuUst)' },
+  birimAmiriAdi: { aciklama: 'Şablon alanı (birimAmiriAdi)' },
+  birimAmiriUnvan: { aciklama: 'Şablon alanı (birimAmiriUnvan)' },
+  genelToplam: { aciklama: 'Şablon alanı (genelToplam)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvan: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvan)' },
+  hazirlayanAdi: { aciklama: 'Şablon alanı (hazirlayanAdi)' },
+  hazirlayanUnvan: { aciklama: 'Şablon alanı (hazirlayanUnvan)' },
+  ihtiyacKalemleri: { aciklama: 'Şablon alanı (ihtiyacKalemleri)' },
+  isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
+  kontrolEdenAdi: { aciklama: 'Şablon alanı (kontrolEdenAdi)' },
+  kontrolEdenUnvan: { aciklama: 'Şablon alanı (kontrolEdenUnvan)' },
+  personelAdi: { aciklama: 'Şablon alanı (personelAdi)' },
+  personelUnvan: { aciklama: 'Şablon alanı (personelUnvan)' },
+  sunanPersonelAdi: { aciklama: 'Şablon alanı (sunanPersonelAdi)' },
+  sunanPersonelUnvan: { aciklama: 'Şablon alanı (sunanPersonelUnvan)' },
+  talepEdenPersonelAdi: { aciklama: 'Şablon alanı (talepEdenPersonelAdi)' },
+  talepEdenPersonelUnvan: { aciklama: 'Şablon alanı (talepEdenPersonelUnvan)' },
+  yiUfeEkiAciklama: { aciklama: 'Şablon alanı (yiUfeEkiAciklama)' },
+  yiUfeEkiGoster: { aciklama: 'Şablon alanı (yiUfeEkiGoster)' },
+  yiUfeEndeksleri: { aciklama: 'Şablon alanı (yiUfeEndeksleri)' },
+  yiUfeHedefAy: { aciklama: 'Şablon alanı (yiUfeHedefAy)' },
+  yiUfeHedefYil: { aciklama: 'Şablon alanı (yiUfeHedefYil)' },
 };
 
 export const SonAlimFiyatCetveliMapping = dataMapping;

@@ -15,18 +15,20 @@ export function validateIpcSender(event: IpcMainInvokeEvent, channelName: string
   const senderUrl = event.sender.getURL ? event.sender.getURL() : ''
   const effectiveUrl = frameUrl || senderUrl
 
-  if (effectiveUrl) {
-    const isAllowed =
-      effectiveUrl.startsWith('file://') ||
-      effectiveUrl.startsWith('http://localhost:') ||
-      effectiveUrl.startsWith('http://127.0.0.1:') ||
-      effectiveUrl.startsWith('devtools://')
+  if (!effectiveUrl) {
+    throw new Error(`[IPC Security] Boş gönderici URL reddedildi (kanal: ${channelName})`)
+  }
 
-    if (!isAllowed) {
-      throw new Error(
-        `[IPC Security] Yetkisiz gönderici URL: "${effectiveUrl}" (kanal: ${channelName})`
-      )
-    }
+  const isAllowed =
+    effectiveUrl.startsWith('file://') ||
+    effectiveUrl.startsWith('http://localhost:') ||
+    effectiveUrl.startsWith('http://127.0.0.1:') ||
+    effectiveUrl.startsWith('devtools://')
+
+  if (!isAllowed) {
+    throw new Error(
+      `[IPC Security] Yetkisiz gönderici URL: "${effectiveUrl}" (kanal: ${channelName})`
+    )
   }
 }
 

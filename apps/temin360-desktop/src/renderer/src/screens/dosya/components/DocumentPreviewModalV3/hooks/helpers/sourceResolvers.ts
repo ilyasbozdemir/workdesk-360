@@ -1,4 +1,16 @@
-import { DocumentEngine } from '@worksuite-360/document-engine'
+import {
+  buildFirmTargetFields,
+  DocumentEngine,
+  extractFirmId,
+  findFirmRecord
+} from '@worksuite-360/document-engine'
+import { getProcurementClient } from '../../../../../../services/procurement/procurementClient'
+import {
+  isMuayeneOrKabulTemplate,
+  normalizePersonelLookupKey,
+  resolveDossierCommissionForTemplate,
+  sanitizeCommissionMemberUnvan
+} from '@temin360/document-templates'
 import {
   DocumentResolver,
   DocumentSource,
@@ -9,6 +21,8 @@ import { TEMPLATE_OPTIONS, TemplateOptionItem } from '../../templateResolver'
 import { ihtiyacRaporuService } from '../../../../../../services/ihtiyacRaporuService'
 import { mapRaporToLuzumMuzekkeresiData } from '../../../../../../services/ihtiyacRaporuAdapter'
 import { kurumService } from '../../../../../../services/kurumService'
+import { useSettingsStore } from '../../../../../../store/settingsStore'
+import { onAppEvent } from '../../../../../../utils/appEvents'
 
 export const IHTIYAC_RAPORU_TEMPLATES: TemplateOptionItem[] = [
   {
@@ -42,10 +56,67 @@ async function queryRows(sql: string, params: unknown[] = []): Promise<any[]> {
   }
 }
 
-async function loadDosyaLists(dosyaId: number) {
+export interface DosyaListsResult {
+  personel: any[]
+  birim: any[]
+  firma: any[]
+  komisyon: any[]
+}
+
+const DOSYA_LISTS_CACHE_TTL_MS = 30_000
+const MAX_CACHED_DOSSIERS = 16
+const dosyaListsCache = new Map<
+  number,
+  { promise: Promise<DosyaListsResult>; timestamp: number }
+>()
+
+/**
+ * Dosya bazlı liste önbelleğini temizler.
+ * dosyaId verilirse yalnızca o dosyanın önbelleği silinir; verilmezse tümü temizlenir.
+ */
+export function invalidateDosyaListsCache(dosyaId?: number | null): void {
+  if (typeof dosyaId === 'number' && Number.isInteger(dosyaId) && dosyaId > 0) {
+    dosyaListsCache.delete(dosyaId)
+  } else {
+    dosyaListsCache.clear()
+  }
+}
+
+let listCacheEventsBound = false
+function ensureListCacheInvalidationListeners(): void {
+  if (listCacheEventsBound || typeof window === 'undefined') return
+  listCacheEventsBound = true
+
+  onAppEvent(
+    [
+      'items:changed',
+      'bids:changed',
+      'commissions:changed',
+      'documents:changed',
+      'dossier:updated',
+      'dossier:created',
+      'dossier:deleted',
+      'status:changed'
+    ],
+    (event) => {
+      const targetDosyaId = event.payload?.dosyaId
+      if (typeof targetDosyaId === 'number' && targetDosyaId > 0) {
+        invalidateDosyaListsCache(targetDosyaId)
+      } else {
+        invalidateDosyaListsCache()
+      }
+    }
+  )
+
+  onAppEvent(['settings:changed', 'workspace:changed', 'workspace:refreshed'], () => {
+    invalidateDosyaListsCache()
+  })
+}
+
+async function fetchDosyaListsUncached(dosyaId: number): Promise<DosyaListsResult> {
   const [personel, birim, firma, komisyonRows] = await Promise.all([
     queryRows(
-      "SELECT id, ad_soyad, unvan, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
+      "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
     ),
     queryRows(
       'SELECT id, ad, birim_adi, kisa_ad, sunum_makami, antet_ek_satir, harcama_yetkilisi_id, harcama_yetkilisi_unvan FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
@@ -95,6 +166,37 @@ async function loadDosyaLists(dosyaId: number) {
   return { personel, birim, firma: firmaFinal, komisyon: komisyonRows }
 }
 
+export async function loadDosyaLists(
+  dosyaId: number,
+  options?: { forceRefresh?: boolean }
+): Promise<DosyaListsResult> {
+  ensureListCacheInvalidationListeners()
+  const now = Date.now()
+  if (!options?.forceRefresh && dosyaId > 0) {
+    const existing = dosyaListsCache.get(dosyaId)
+    if (existing && now - existing.timestamp < DOSYA_LISTS_CACHE_TTL_MS) {
+      return existing.promise
+    }
+  }
+
+  const fetchPromise = fetchDosyaListsUncached(dosyaId).catch((err) => {
+    dosyaListsCache.delete(dosyaId)
+    throw err
+  })
+
+  if (dosyaId > 0) {
+    if (dosyaListsCache.size >= MAX_CACHED_DOSSIERS) {
+      const oldestKey = dosyaListsCache.keys().next().value
+      if (oldestKey !== undefined) {
+        dosyaListsCache.delete(oldestKey)
+      }
+    }
+    dosyaListsCache.set(dosyaId, { promise: fetchPromise, timestamp: now })
+  }
+
+  return fetchPromise
+}
+
 export const dosyaResolver: DocumentResolver = {
   async templates(_source: DocumentSource): Promise<TemplateOptionItem[]> {
     void _source
@@ -112,95 +214,282 @@ export const dosyaResolver: DocumentResolver = {
       )
     }
 
-    const docRecord = await DocumentEngine.loadOrCreateDocument({
+    const lists = await loadDosyaLists(source.dosyaId)
+
+    const rawFirma = (context?.selectedFirma as Record<string, unknown> | null) || null
+    const contextScopeFirmId = extractFirmId(context?.scopeId)
+    const derivedFirmId = extractFirmId(rawFirma) ?? contextScopeFirmId
+    const effectiveScopeType =
+      context?.scopeType ?? (derivedFirmId !== null ? 'firm' : 'general')
+    const effectiveScopeId =
+      context?.scopeId !== undefined && context?.scopeId !== null
+        ? context.scopeId
+        : derivedFirmId
+    const effectiveScopeKey =
+      context?.scopeKey ||
+      (effectiveScopeType === 'firm' && effectiveScopeId !== null
+        ? `firma:${String(effectiveScopeId)}`
+        : 'default')
+
+    let docRecord = await DocumentEngine.loadOrCreateDocument({
       dosyaId: source.dosyaId,
+      documentId: context?.persistentDocumentId ?? undefined,
       templateKey: templateId,
-      context
+      scopeType: effectiveScopeType,
+      scopeId: effectiveScopeId,
+      scopeKey: effectiveScopeKey,
+      context: {
+        ...context,
+        personelListesi: context?.personelListesi ?? lists.personel,
+        birimListesi: context?.birimListesi ?? lists.birim,
+        firmaListesi: context?.firmaListesi ?? lists.firma
+      }
     })
 
-    const headerObj = (docRecord.headerData || {}) as Record<string, unknown>
-    const dataObj = {
-      ...headerObj,
-      ...((docRecord.data || {}) as Record<string, unknown>)
+    // Eğer belge örneği henüz kalıcı bir documentId'ye sahip değilse (veya kopya belge modundaysak),
+    // merkezi DocumentInstanceService üzerinden deterministik veya kopya UUID örneği aç/oluştur.
+    let ensuredInstanceMeta: {
+      documentId?: string | null
+      version?: number
+      isLocked?: boolean
+      scopeType?: 'general' | 'firm' | 'custom'
+      scopeId?: string | number | null
+      scopeKey?: string | null
+    } = {
+      documentId: docRecord.documentId ?? null,
+      version: docRecord.version ?? 0,
+      isLocked: Boolean(docRecord.isLocked),
+      scopeType: docRecord.scopeType ?? effectiveScopeType,
+      scopeId: docRecord.scopeId ?? effectiveScopeId,
+      scopeKey: docRecord.scopeKey ?? effectiveScopeKey
     }
-    const currentMakam = String(dataObj.sunulacakMakamAdi || dataObj.sunulacakMakam || '').trim()
-    const headerMakam = String(docRecord.headerData?.sunulacakMakam || '').trim()
-    const kAdi = String(headerObj.kurumAdi || '').trim()
-    const sKurum = String(headerObj.sunulacakKurumAdi || '').trim()
-    const isBare = !currentMakam ||
-      (kAdi && currentMakam.toLowerCase() === kAdi.toLowerCase()) ||
-      (sKurum && currentMakam.toLowerCase() === sKurum.toLowerCase()) ||
-      !currentMakam.toUpperCase().includes('MAKAM')
-    if (headerMakam && isBare) {
-      dataObj.sunulacakMakamAdi = headerMakam
-      dataObj.sunulacakMakam = headerMakam
-    }
-    const lists = await loadDosyaLists(source.dosyaId)
-    const pick = (a: unknown[] | undefined, b: unknown[]) => (a && a.length > 0 ? a : b)
 
-    // Canlı Komisyon Senkronizasyonu:
-    // DATA_TeminKomisyon tablosundaki güncel personelleri canlı veri olarak hazırla
-    if (Array.isArray(lists.komisyon) && lists.komisyon.length > 0) {
-      const isMuayene =
-        templateId.toLowerCase().includes('muayene') || templateId.toLowerCase().includes('kabul')
-      const targetOfficers = lists.komisyon
-        .filter((k: any) => {
-          const gorev = String(k.gorev || '').toLowerCase()
-          const tur = String(k.komisyon_turu || '').toLowerCase()
-          if (isMuayene) {
-            const isMuayeneTur = tur.includes('muayene') || tur.includes('kabul')
-            const isMuayeneId = Number(k.komisyon_id) === 2
-            if (!isMuayeneTur && !isMuayeneId && lists.komisyon.some((m: any) => String(m.komisyon_turu || '').toLowerCase().includes('muayene') || Number(m.komisyon_id) === 2)) {
-              return false
+    if (
+      typeof window !== 'undefined' &&
+      (window as any).electron?.ipcRenderer &&
+      (!docRecord.isExisting || (context?.allowDuplicateCopy && !context?.persistentDocumentId))
+    ) {
+      try {
+        const client = getProcurementClient()
+        const instanceRes = context?.allowDuplicateCopy
+          ? await client.createDocumentInstance({
+              dosyaId: source.dosyaId,
+              templateKey: templateId,
+              scope: {
+                scopeType: effectiveScopeType,
+                scopeId: effectiveScopeId,
+                scopeKey: effectiveScopeKey
+              },
+              allowDuplicateCopy: true,
+              initialData: {
+                ...((docRecord.data as Record<string, unknown>) || {}),
+                ...(context?.initialData && typeof context.initialData === 'object'
+                  ? context.initialData
+                  : {})
+              }
+            })
+          : await client.openDocumentInstance({
+              documentId: context?.persistentDocumentId || undefined,
+              dosyaId: source.dosyaId,
+              templateKey: templateId,
+              scope: {
+                scopeType: effectiveScopeType,
+                scopeId: effectiveScopeId,
+                scopeKey: effectiveScopeKey
+              },
+              createIfMissing: false
+            })
+
+        if (instanceRes?.success && instanceRes.data) {
+          ensuredInstanceMeta = {
+            documentId: instanceRes.data.documentId ?? ensuredInstanceMeta.documentId,
+            version: Number(instanceRes.data.version ?? ensuredInstanceMeta.version ?? 0),
+            isLocked: Boolean(instanceRes.data.isLocked ?? ensuredInstanceMeta.isLocked),
+            scopeType: instanceRes.data.scopeType ?? ensuredInstanceMeta.scopeType,
+            scopeId: instanceRes.data.scopeId ?? ensuredInstanceMeta.scopeId,
+            scopeKey: instanceRes.data.scopeKey ?? ensuredInstanceMeta.scopeKey
+          }
+          if (instanceRes.data.data && typeof instanceRes.data.data === 'object') {
+            docRecord = {
+              ...docRecord,
+              data: {
+                ...((docRecord.data as Record<string, unknown>) || {}),
+                ...instanceRes.data.data
+              },
+              isExisting: true
             }
           }
-          
-          const isHarcamaYetkilisiOrGerceklestirme =
-            gorev.includes('harcama yetkili') ||
-            gorev.includes('gerçekleştirme') ||
-            gorev.includes('gerceklestirme') ||
-            gorev.includes('muhasebe')
-          if (isHarcamaYetkilisiOrGerceklestirme) return false
+        }
+      } catch {
+        // IPC hazır değilse (test vb.) bellek içi veri ile devam edilir
+      }
+    }
 
-          // Onaylayan veya Hazırlayan personel listeye dahil edilmez (Rol İzolasyonu)
-          const adSoyad = String(k.resolved_ad_soyad || k.ad_soyad || '').trim().toLowerCase()
-          const onaylayan = String(dataObj.onaylayanPersonelAdi || dataObj.harcamaYetkilisiAdi || '').trim().toLowerCase()
-          const hazirlayan = String(dataObj.hazirlayanPersonelAdi || '').trim().toLowerCase()
-          if (onaylayan && adSoyad === onaylayan) return false
-          if (hazirlayan && adSoyad === hazirlayan) return false
+    const headerObj = (docRecord.headerData || {}) as Record<string, unknown>
+    const rawDocData = (docRecord.data || {}) as Record<string, unknown>
+    const hasSavedSnapshot = Boolean(docRecord.isExisting)
+    const defaultKurumIci = useSettingsStore.getState().defaultKurumIci
 
-          return true
-        })
-        .map((k: any) => ({
-          adSoyad: k.resolved_ad_soyad || k.ad_soyad || '',
-          unvan: k.resolved_unvan || k.unvan || '',
-          gorevi: k.gorev || (isMuayene ? 'Üye' : 'Fiyat Araştırma Görevlisi'),
-          imzaTuru: k.imza_turu || 'İmza',
-          asilMi: k.asli_yedek === 'Yedek' ? 0 : 1,
-          birimId: k.birim_id,
-          birim: k.resolved_birim || k.birim,
-          personel_id: k.personel_id,
-          personelId: k.personel_id,
-          id: k.personel_id || k.id
-        }))
+    const dataObj: Record<string, unknown> = {
+      ...headerObj,
+      ...(!hasSavedSnapshot && context?.initialData && typeof context.initialData === 'object'
+        ? context.initialData
+        : {}),
+      ...rawDocData,
+      ...(ensuredInstanceMeta.documentId
+        ? { documentId: ensuredInstanceMeta.documentId }
+        : {}),
+      scopeType: ensuredInstanceMeta.scopeType,
+      scopeId: ensuredInstanceMeta.scopeId ?? null,
+      scopeKey: ensuredInstanceMeta.scopeKey ?? 'default',
+      _hasSavedSnapshot: hasSavedSnapshot,
+      _isBaseDefaultAntet: !hasSavedSnapshot,
+      // Kayıtlı snapshot yoksa (veya eski snapshot'ta kurumIci kaydedilmemişse)
+      // data.mapping.ts'deki sabit true yerine Kurum Ayarları'ndaki varsayılan tercihi uygula
+      kurumIci:
+        hasSavedSnapshot && rawDocData.kurumIci !== undefined
+          ? Boolean(rawDocData.kurumIci)
+          : defaultKurumIci
+    }
+    const isLockedSnapshot = Boolean(
+      ensuredInstanceMeta.isLocked ||
+        (rawDocData.snapshot as { locked?: boolean } | undefined)?.locked === true
+    )
 
-      if (targetOfficers.length > 0) {
-        ;(dataObj as any)._liveCommissionOfficers = targetOfficers
-        if (isMuayene) {
-          ;(dataObj as any).muayeneKomisyonu = targetOfficers
-          ;(dataObj as any).gorevlendirilenler = targetOfficers
-          ;(dataObj as any).dagitimListesi = targetOfficers
-        } else {
-          ;(dataObj as any).fiyatKomisyonu = targetOfficers
-          ;(dataObj as any).gorevlendirilenler = targetOfficers
-          ;(dataObj as any).dagitimListesi = targetOfficers
+    if (!isLockedSnapshot && (rawFirma || derivedFirmId !== null)) {
+      const matchedFirm = findFirmRecord(lists.firma, derivedFirmId, rawFirma)
+      const targetFirmRecord = matchedFirm || rawFirma
+      const firmFields = targetFirmRecord ? buildFirmTargetFields(targetFirmRecord) : null
+      if (firmFields) {
+        if (!hasSavedSnapshot || !dataObj.firmaId) {
+          dataObj.firmaId = firmFields.firmaId
+        }
+        if (!hasSavedSnapshot || !dataObj.selectedFirma) {
+          dataObj.selectedFirma = firmFields.selectedFirma
+        }
+        if (!hasSavedSnapshot || !String(dataObj.firmaUnvani || '').trim()) {
+          dataObj.firmaUnvani = firmFields.firmaUnvani
+          dataObj.teklifSahibi = firmFields.teklifSahibi
+        }
+        if (
+          !hasSavedSnapshot ||
+          !String(dataObj.sayinIlgili || '').trim() ||
+          /^say[ıi]n\s+[iİ]lgili[,;.]?$/i.test(String(dataObj.sayinIlgili || '').trim())
+        ) {
+          dataObj.sayinIlgili = firmFields.sayinIlgili
+        }
+        if (!hasSavedSnapshot || !String(dataObj.firmaAdresi || '').trim()) {
+          dataObj.firmaAdresi = firmFields.firmaAdresi
+          dataObj.tebligatAdresi = firmFields.tebligatAdresi
+        }
+        if (!hasSavedSnapshot || !String(dataObj.firmaSehir || '').trim()) {
+          dataObj.firmaSehir = firmFields.firmaSehir
+        }
+        if (!hasSavedSnapshot || !String(dataObj.vergiNo || dataObj.firmaVergiNo || '').trim()) {
+          dataObj.firmaVergiNo = firmFields.firmaVergiNo
+          dataObj.vergiNo = firmFields.vergiNo
+        }
+        if (!hasSavedSnapshot || !String(dataObj.telefonFaks || '').trim()) {
+          dataObj.telefonFaks = firmFields.telefonFaks
+        }
+        if (!hasSavedSnapshot || !String(dataObj.eposta || '').trim()) {
+          dataObj.eposta = firmFields.eposta
         }
       }
+    }
+
+    if (!isLockedSnapshot) {
+      const currentMakam = String(dataObj.sunulacakMakamAdi || dataObj.sunulacakMakam || '').trim()
+      const headerMakam = String(docRecord.headerData?.sunulacakMakam || '').trim()
+      const kAdi = String(headerObj.kurumAdi || '').trim()
+      const sKurum = String(headerObj.sunulacakKurumAdi || '').trim()
+      const isBare = !currentMakam ||
+        (kAdi && currentMakam.toLowerCase() === kAdi.toLowerCase()) ||
+        (sKurum && currentMakam.toLowerCase() === sKurum.toLowerCase()) ||
+        !currentMakam.toUpperCase().includes('MAKAM')
+      if (headerMakam && isBare) {
+        dataObj.sunulacakMakamAdi = headerMakam
+        dataObj.sunulacakMakam = headerMakam
+      }
+    }
+    const pick = (a: unknown[] | undefined, b: unknown[]) => (a && a.length > 0 ? a : b)
+
+    // Canlı Komisyon Senkronizasyonu (Tek Merkezî Otorite: resolveDossierCommissionForTemplate)
+    // Kilitli (onaylı) snapshot'ta canlı komisyon ve personel unvan zenginleştirmesi uygulanmaz.
+    if (!isLockedSnapshot && Array.isArray(lists.komisyon) && lists.komisyon.length > 0) {
+      const isMuayene = isMuayeneOrKabulTemplate(templateId)
+      const onaylayanAdi = String(
+        dataObj.onaylayanPersonelAdi || dataObj.harcamaYetkilisiAdi || ''
+      ).trim()
+
+      const liveMaliyet = resolveDossierCommissionForTemplate(lists.komisyon, {
+        templateId,
+        targetCategory: 'maliyet',
+        personelList: lists.personel,
+        onaylayanAdi
+      })
+      const liveMuayene = resolveDossierCommissionForTemplate(lists.komisyon, {
+        templateId,
+        targetCategory: 'muayene',
+        personelList: lists.personel,
+        onaylayanAdi
+      })
+
+      const targetOfficers = isMuayene ? liveMuayene : liveMaliyet
+      ;(dataObj as any)._hasLiveDossierCommission = true
+      ;(dataObj as any)._liveFiyatKomisyonu = liveMaliyet
+      ;(dataObj as any)._liveMuayeneKomisyonu = liveMuayene
+      ;(dataObj as any)._liveCommissionOfficers = targetOfficers
+
+      if (liveMaliyet.length > 0) {
+        ;(dataObj as any).fiyatKomisyonu = liveMaliyet
+        ;(dataObj as any).fiyatArastirmaGorevlileri = liveMaliyet
+      }
+      if (liveMuayene.length > 0) {
+        ;(dataObj as any).muayeneKomisyonu = liveMuayene
+      }
+      if (targetOfficers.length > 0) {
+        ;(dataObj as any).komisyon = targetOfficers
+        ;(dataObj as any).komisyonUyeleri = targetOfficers
+        ;(dataObj as any).gorevlendirilenler = targetOfficers
+        ;(dataObj as any).gorevliler = targetOfficers
+        ;(dataObj as any).dagitimListesi = targetOfficers
+      }
+    }
+
+    // Yetkili personel unvanlarını TANIM_Personel üzerinden zenginleştir (boş/stajyer/eksik unvan varsa doldur)
+    if (!isLockedSnapshot && Array.isArray(lists.personel) && lists.personel.length > 0) {
+      const pByName = new Map<string, any>()
+      for (const p of lists.personel) {
+        const key = normalizePersonelLookupKey(p?.ad_soyad || p?.adSoyad)
+        if (key && !pByName.has(key)) pByName.set(key, p)
+      }
+      const enrichRole = (adiKey: string, unvanKey: string, extraUnvanKey?: string) => {
+        const nameVal = String(dataObj[adiKey] || '').trim()
+        if (!nameVal) return
+        const matched = pByName.get(normalizePersonelLookupKey(nameVal))
+        const curUnvan = String(dataObj[unvanKey] || '').trim()
+        const resolved = sanitizeCommissionMemberUnvan(curUnvan, matched?.unvan)
+        if (resolved && (!curUnvan || (resolved !== curUnvan && curUnvan === 'Harcama Yetkilisi' && matched?.unvan))) {
+          dataObj[unvanKey] = resolved
+          if (extraUnvanKey) dataObj[extraUnvanKey] = resolved
+        }
+      }
+      enrichRole('onaylayanPersonelAdi', 'onaylayanPersonelUnvan', 'baskanUnvan')
+      enrichRole('baskanAdi', 'baskanUnvan')
+      enrichRole('harcamaYetkilisiAdi', 'harcamaYetkilisiUnvan')
+      enrichRole('hazirlayanPersonelAdi', 'hazirlayanPersonelUnvan')
     }
 
     return {
       resolvedData: dataObj,
       formData: dataObj,
+      persistentDocumentId: ensuredInstanceMeta.documentId ?? null,
+      scopeType: ensuredInstanceMeta.scopeType ?? effectiveScopeType,
+      scopeId: ensuredInstanceMeta.scopeId ?? effectiveScopeId,
+      scopeKey: ensuredInstanceMeta.scopeKey ?? effectiveScopeKey,
+      version: ensuredInstanceMeta.version ?? 0,
+      isLocked: isLockedSnapshot,
       personelListesi: pick(docRecord.personelListesi, lists.personel),
       birimListesi: pick(docRecord.birimListesi, lists.birim),
       firmaListesi: pick(docRecord.firmaListesi, lists.firma),
@@ -242,7 +531,7 @@ export const ihtiyacRaporuResolver: DocumentResolver = {
       ihtiyacRaporuService.getRaporKalemleri(source.raporId),
       kurumService.getKurumInfo(),
       queryRows(
-        "SELECT id, ad_soyad, unvan, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
+        "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
       ),
       queryRows(
         'SELECT id, ad, birim_adi, kisa_ad, sunum_makami, antet_ek_satir, harcama_yetkilisi_id, harcama_yetkilisi_unvan FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
@@ -299,9 +588,18 @@ export const ihtiyacRaporuResolver: DocumentResolver = {
       }
     }
 
+    const defaultKurumIci = useSettingsStore.getState().defaultKurumIci
+    const hasSavedSnapshot = Boolean(savedSnapshotOverlay)
     const docData: Record<string, any> = savedSnapshotOverlay
       ? { ...baseDocData, ...savedSnapshotOverlay }
       : { ...baseDocData }
+
+    docData._hasSavedSnapshot = hasSavedSnapshot
+    docData._isBaseDefaultAntet = !hasSavedSnapshot
+    docData.kurumIci =
+      hasSavedSnapshot && savedSnapshotOverlay?.kurumIci !== undefined
+        ? Boolean(savedSnapshotOverlay.kurumIci)
+        : defaultKurumIci
 
     const fallbackPersonel = rapor.talep_eden_personel
       ? [

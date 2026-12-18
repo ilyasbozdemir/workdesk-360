@@ -1,4 +1,15 @@
+import {
+  evaluateDossierPricing,
+  roundCurrency,
+  type PricingMatrixFirmLike,
+  type PricingMatrixItemLike,
+} from "@temin360/direct-procurement-core";
 import type { TableColumnMapping } from "../types";
+import {
+  KOMISYON_GOREVLERI,
+  findMemberByCommissionRole,
+  resolveDossierCommissionForTemplate,
+} from "../../services/commissionResolver";
 
 /**
  * İzin verilen güvenli SQLite tabloları allowlist'i.
@@ -49,6 +60,7 @@ export const ALLOWED_COLUMNS = new Set([
   "gorevi",
   "komisyon_gorevi",
   "komisyon_turu",
+  "belge_kapsami",
   "karar_no",
   "karar_tarihi",
   "asil_yedek",
@@ -281,6 +293,80 @@ export async function resolveTableArray(
         throw subqueryErr;
       }
     }
+  } else if (safeTable === "DATA_TeminKomisyon") {
+    try {
+      rows = await queryExecutor(
+        `SELECT tk.*,
+                COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as resolved_ad_soyad,
+                p.unvan as personel_unvan,
+                COALESCE(NULLIF(tk.birim, ''), NULLIF(p.birim, ''), '') as resolved_birim
+         FROM ${safeTable} tk
+         LEFT JOIN TANIM_Personel p ON (
+           (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
+           OR
+           ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
+         )
+         WHERE tk.${safeIliskiliId} = ? AND (tk.belgede_goster = 1 OR tk.belgede_goster IS NULL)
+         ORDER BY tk.id ASC`,
+        [activeDosyaId],
+      );
+    } catch {
+      rows = await queryExecutor(
+        `SELECT * FROM ${safeTable} WHERE ${safeIliskiliId} = ? ORDER BY id ASC`,
+        [activeDosyaId],
+      );
+    }
+
+    let personelList: any[] = [];
+    try {
+      personelList = await queryExecutor(
+        `SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') as unvan, gorev, birim, birim_id
+         FROM TANIM_Personel`,
+        [],
+      );
+    } catch {
+      personelList = [];
+    }
+
+    const explicitCategory =
+      sablonDegiskeni === "muayeneKomisyonu"
+        ? "muayene"
+        : sablonDegiskeni === "fiyatKomisyonu"
+          ? "maliyet"
+          : undefined;
+
+    resolvedPayload[sablonDegiskeni] = resolveDossierCommissionForTemplate(rows, {
+      templateId,
+      targetCategory: explicitCategory,
+      personelList,
+    });
+
+    // Dosyanın Piyasa Fiyat Araştırması komisyonundan Muhasebe Yetkilisi sabit görev tanımıyla çözülür.
+    const muhasebeMember = findMemberByCommissionRole(
+      rows,
+      KOMISYON_GOREVLERI.MUHASEBE_YETKILISI,
+      "maliyet",
+    );
+    if (muhasebeMember) {
+      const mName = String(
+        muhasebeMember.resolved_ad_soyad || muhasebeMember.ad_soyad || "",
+      )
+        .split("(")[0]
+        .trim();
+      if (mName) {
+        resolvedPayload.muhasebeYetkilisiAdi = mName;
+        resolvedPayload.muhasebeYetkilisi = mName;
+        resolvedPayload.mutemetAdi = mName;
+        const mUnvan = String(
+          muhasebeMember.unvan || muhasebeMember.personel_unvan || "",
+        ).trim();
+        if (mUnvan) {
+          resolvedPayload.muhasebeYetkilisiUnvan = mUnvan;
+          resolvedPayload.mutemetUnvan = mUnvan;
+        }
+      }
+    }
+    return;
   } else {
     rows = await queryExecutor(
       `SELECT * FROM ${safeTable} WHERE ${safeIliskiliId} = ? ORDER BY id ASC`,
@@ -386,7 +472,30 @@ export async function resolveTableArray(
     }
   }
 
-  const firmTotals: number[] = (firms || []).map(() => 0);
+  // Merkezi Domain Fiyatlandırma Motoru (P2.3) — kalem ve firma teklif değerlendirmesi
+  const pricingEval =
+    safeTable === "DATA_TeminKalem" && needsFirms && firms && firms.length > 0
+      ? evaluateDossierPricing({
+          items: rows.map(
+            (r: any): PricingMatrixItemLike => ({
+              id: Number(r.id),
+              miktar: parseValidQuantity(r.miktar),
+            }),
+          ),
+          firms: firms.map(
+            (f: any): PricingMatrixFirmLike => ({
+              id: Number(f.temin_firma_id),
+              temin_firma_id: Number(f.temin_firma_id),
+              unvan: f.unvan,
+            }),
+          ),
+          bids: bidsMap,
+          hesaplamaEsasi:
+            resolvedPayload["hesaplamaEsasi"] ??
+            resolvedPayload["hesaplama_esasi"] ??
+            "en_dusuk",
+        })
+      : null;
 
   // 4. Payload Alanlarının Dönüştürülmesi
   resolvedPayload[sablonDegiskeni] = rows.map((row: any, idx: number) => {
@@ -395,7 +504,8 @@ export async function resolveTableArray(
     const item: Record<string, any> = {
       ...row,
       id: row.id,
-      siraNo: row.sira_no || idx + 1,
+      siraNo: idx + 1,
+      sira_no: idx + 1,
       kodu: row.poz_no || row.tasinir_kodu || row.hizmet_kodu || "",
       tasinirKodu: row.tasinir_kodu || "",
       pozNo: row.poz_no || "",
@@ -419,6 +529,7 @@ export async function resolveTableArray(
 
     if (rule.altEslestirme) {
       for (const [templateKey, dbColumn] of Object.entries(rule.altEslestirme)) {
+        if (templateKey === "siraNo" || templateKey === "sira_no") continue;
         item[templateKey] = row[dbColumn] ?? row[templateKey] ??
           item[templateKey] ?? "";
       }
@@ -441,33 +552,19 @@ export async function resolveTableArray(
       item.miktar = defaultMiktar;
     }
 
-    // 5. Firma Teklifleri ve En Düşük Fiyat Analizi
+    // 5. Firma Teklifleri ve Merkezi Fiyat Analizi
     if (safeTable === "DATA_TeminKalem" && needsFirms) {
-      if (firms && firms.length > 0) {
-        let minPrice = Infinity;
-        let minIdx = -1;
+      if (firms && firms.length > 0 && pricingEval) {
+        const evalItem = pricingEval.items[idx];
+        const rowMiktar = evalItem ? evalItem.miktar : parseValidQuantity(row.miktar ?? item.miktar);
 
-        const firmaTeklifleriDetay = firms.map((f: any, fIdx: number) => {
+        const firmaTeklifleriDetay = firms.map((f: any) => {
           const rawPrice = bidsMap[`${row.id}_${f.temin_firma_id}`];
           const price =
             typeof rawPrice === "number" && isFinite(rawPrice) && rawPrice > 0
               ? rawPrice
               : 0;
-
-          const rowMiktar = parseValidQuantity(row.miktar ?? item.miktar);
-          const total = Math.round(price * rowMiktar * 100) / 100;
-
-          if (price > 0) {
-            firmTotals[fIdx] = Math.round((firmTotals[fIdx] + total) * 100) / 100;
-
-            // Deterministik en düşük seçim:
-            // price < minPrice ise güncellenir.
-            // Eşitlik durumunda ilk firma (düşük index/ID) deterministik olarak korunur.
-            if (price < minPrice) {
-              minPrice = price;
-              minIdx = fIdx;
-            }
-          }
+          const total = price > 0 ? roundCurrency(price * rowMiktar) : 0;
 
           return {
             birimFiyat: price > 0 ? formatTR(price) : "-",
@@ -477,13 +574,15 @@ export async function resolveTableArray(
 
         item["firmaTeklifleriDetay"] = firmaTeklifleriDetay;
 
-        if (minIdx !== -1 && firms[minIdx]) {
-          const rowMiktar = parseValidQuantity(row.miktar ?? item.miktar);
-          const itemTotal = Math.round(minPrice * rowMiktar * 100) / 100;
+        if (evalItem && evalItem.lowestUnitPrice !== null && evalItem.lowestUnitPrice > 0) {
+          const unitPrice = evalItem.selectedUnitPrice ?? evalItem.lowestUnitPrice;
+          const lineTotal = evalItem.selectedLineTotal > 0 ? evalItem.selectedLineTotal : evalItem.lowestLineTotal;
 
-          item["enUygunFirmaAdi"] = firms[minIdx].unvan;
-          item["enDusukFiyat"] = formatTR(minPrice);
-          item["toplamBedel"] = formatTR(itemTotal);
+          item["enUygunFirmaAdi"] = evalItem.lowestFirmaAdi || "-";
+          item["enDusukFiyat"] = formatTR(unitPrice);
+          item["ortalamaFiyat"] =
+            evalItem.averageUnitPrice !== null ? formatTR(evalItem.averageUnitPrice) : "-";
+          item["toplamBedel"] = formatTR(lineTotal);
         } else {
           item["enUygunFirmaAdi"] = item["enUygunFirmaAdi"] || "-";
           item["enDusukFiyat"] = item["enDusukFiyat"] || "-";
@@ -500,10 +599,10 @@ export async function resolveTableArray(
     return item;
   });
 
-  // 6. Firma Toplamları
-  if (safeTable === "DATA_TeminKalem" && firms && firms.length > 0) {
-    resolvedPayload["firmaToplamlariDetay"] = firmTotals.map((tot: number) => ({
-      toplam: tot > 0 ? formatTR(tot) : "-",
+  // 6. Firma Toplamları (merkezi Domain motorundan)
+  if (safeTable === "DATA_TeminKalem" && firms && firms.length > 0 && pricingEval) {
+    resolvedPayload["firmaToplamlariDetay"] = pricingEval.firms.map((f) => ({
+      toplam: f.effectiveTotal > 0 ? formatTR(f.effectiveTotal) : "-",
     }));
   }
 

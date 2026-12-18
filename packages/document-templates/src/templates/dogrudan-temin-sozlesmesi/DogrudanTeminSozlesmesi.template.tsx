@@ -149,7 +149,7 @@ export function DogrudanTeminSozlesmesi({
         {/* Madde 5 */}
         <p style={{ textAlign: "justify", marginTop: 0, marginBottom: "8px" }}>
           <b>Madde 5 - Sözleşme Bedeli ve Süresi:</b><br />
-          <b>5.1</b> Sözleşme Bedeli: KDV Hariç <b><EditableField name="genelToplam" value={data.genelToplam ? `${data.genelToplam} ₺` : "-"} placeholder="0,00 ₺" /></b><br />
+          <b>5.1</b> Sözleşme Bedeli: KDV Hariç <b><EditableField name="genelToplam" value={data.genelToplam ? `${data.genelToplam} TL` : "-"} placeholder="0,00 TL" /></b><br />
           <b>5.2</b> Sözleşme Türü: Doğrudan Temin Tip Sözleşmesi<br />
           <b>5.3</b> Sözleşme / Teslim Süresi: <b><EditableField name="sozlesmeSuresi" value={data.sozlesmeSuresi || data.teslimGun || "10 gün"} placeholder="10 gün" /></b>
         </p>

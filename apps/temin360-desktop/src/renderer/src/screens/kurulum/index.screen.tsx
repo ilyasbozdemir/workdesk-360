@@ -20,7 +20,7 @@ import { OzetAdimi } from './components/OzetAdimi'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTabStore } from '../../store/tabStore'
 import { APP_ROUTES } from '../../constants/routeConstants'
-import type { RouteAssignee } from '@temin360/contracts'
+import type { RouteAssignee } from '@temin360/direct-procurement-core/contracts'
 import {
   saveRotaConfigForTemplate,
   GLOBAL_ROTA_KEY

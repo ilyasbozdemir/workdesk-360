@@ -1,16 +1,21 @@
 import { ipcMain, BrowserWindow, dialog } from 'electron'
 import fs from 'fs'
 import { startServer, stopServer, getSocketServer } from '../server'
-import { connectToServer, disconnectFromServer, emitEvent } from '../client'
-import { startExpressServer, stopExpressServer } from '../network/expressServer'
+import { connectToServer, disconnectFromServer, emitEvent, getSocketClientStatus } from '../client'
+import { startExpressServer, stopExpressServer, getExpressServerStatus } from '../network/expressServer'
+import { isNetworkOnline } from '../utils/networkStatus'
+import type { NetworkSyncRuntimeStatus } from '../../shared/types/devicePresence'
 import { workspaceManager } from '../database/workspace'
 import { allFormatsFilter } from '../config/fileFormats'
 import { registerDetsisIpcHandlers } from './detsis.ipc'
+import { validateIpcSender } from './utils/senderGuard'
+import { getSetting } from '../utils/settingsHelper'
 
 export { performAutoCloudSync } from '../network/autoCloudSync'
 
 export function registerNetworkIpcHandlers(): void {
-  ipcMain.handle('network:start-server', (_, port: number) => {
+  ipcMain.handle('network:start-server', (event, port: number) => {
+    validateIpcSender(event, 'network:start-server')
     return startServer(port)
   })
 
@@ -36,8 +41,9 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:start-express', (_, port: number) => {
-    return startExpressServer(port)
+  ipcMain.handle('network:start-express', (event, port: number, token?: string) => {
+    validateIpcSender(event, 'network:start-express')
+    return startExpressServer(port, token)
   })
 
   ipcMain.handle('network:stop-express', () => {
@@ -45,9 +51,33 @@ export function registerNetworkIpcHandlers(): void {
     return { success: true }
   })
 
-  ipcMain.handle('network:pull-db', async (_, url: string) => {
+  ipcMain.handle('network:get-status', (): NetworkSyncRuntimeStatus => {
+    const expressStatus = getExpressServerStatus()
+    const socketStatus = getSocketClientStatus()
+    const socketServerActive = Boolean(getSocketServer())
+    const isActive = expressStatus.running || socketStatus.connected || socketServerActive
+    return {
+      isActive,
+      localServerRunning: expressStatus.running || socketServerActive,
+      localIp: expressStatus.ip,
+      port: expressStatus.port,
+      socketConnected: socketStatus.connected,
+      available: isNetworkOnline() || expressStatus.running,
+      lastError: socketStatus.lastError
+    }
+  })
+
+  ipcMain.handle('network:pull-db', async (event, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
-      const response = await fetch(`${url}/api/network/pull`)
+      validateIpcSender(event, 'network:pull-db')
+      const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
+      const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
+      if (!token) {
+        throw new Error('Güvenli ağ aktarımı için karşı cihazın eşleştirme anahtarı (token) gereklidir.')
+      }
+      const response = await fetch(`${url}/api/network/pull`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
       if (!response.ok) {
         const errorText = await response.text()
         throw new Error(`Sunucu Hatası: ${response.status} - ${errorText}`)
@@ -96,8 +126,14 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:push-db', async (_, url: string) => {
+  ipcMain.handle('network:push-db', async (event, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
+      validateIpcSender(event, 'network:push-db')
+      const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
+      const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
+      if (!token) {
+        throw new Error('Güvenli ağ aktarımı için karşı cihazın eşleştirme anahtarı (token) gereklidir.')
+      }
       const currentFile = workspaceManager.getCurrentFilePath()
       if (!currentFile || !fs.existsSync(currentFile))
         throw new Error('Gönderilecek açık bir dosya yok.')
@@ -109,7 +145,8 @@ export function registerNetworkIpcHandlers(): void {
       const response = await fetch(`${url}/api/network/push`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/octet-stream'
+          'Content-Type': 'application/octet-stream',
+          Authorization: `Bearer ${token}`
         },
         body: fileData
       })
@@ -261,10 +298,17 @@ export function registerNetworkIpcHandlers(): void {
         // fallback
       }
 
+      if (!syncToken) {
+        return {
+          success: false,
+          error: 'Bulut eşitleme jetonu (sync_server_token) tanımlı değil. Lütfen ayarlardan yapılandırın.'
+        }
+      }
+
       const res = await fetch(fullUrl, {
         method: 'POST',
         headers: {
-          Authorization: syncToken ? `Bearer ${syncToken}` : 'Bearer dta_desktop_client',
+          Authorization: `Bearer ${syncToken}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -332,10 +376,20 @@ export function registerNetworkIpcHandlers(): void {
 
         const fullUrl = `${cleanUrl}/api/sync`
 
+        if (!token) {
+          token = getSetting('sync_server_token')
+        }
+        if (!token) {
+          return {
+            success: false,
+            error: 'Bulut eşitleme jetonu (sync_server_token) tanımlı değil.'
+          }
+        }
+
         const res = await fetch(fullUrl, {
           method: 'POST',
           headers: {
-            Authorization: token ? `Bearer ${token}` : 'Bearer dta_desktop_client',
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
@@ -374,13 +428,19 @@ export function registerNetworkIpcHandlers(): void {
               .prepare("SELECT value FROM settings WHERE key = 'sync_server_token'")
               .get() as { value?: string }
             url = urlRow?.value
-            if (!token) token = tokenRow?.value
+            if (!token) token = getSetting('sync_server_token')
           } catch {
             // ignore
           }
         }
 
         if (!url) return { success: false, error: 'Sunucu adresi tanımlı değil.' }
+        if (!token) {
+          return {
+            success: false,
+            error: 'Bulut eşitleme jetonu (sync_server_token) tanımlı değil.'
+          }
+        }
         let cleanUrl = String(url).trim().replace(/\/+$/, '')
         if (port && !cleanUrl.includes(':' + port)) {
           cleanUrl = `${cleanUrl}:${port}`
@@ -390,7 +450,7 @@ export function registerNetworkIpcHandlers(): void {
         const res = await fetch(fullUrl, {
           method: 'GET',
           headers: {
-            Authorization: token ? `Bearer ${token}` : 'Bearer dta_desktop_client',
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           }
         })

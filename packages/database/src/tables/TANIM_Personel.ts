@@ -15,9 +15,11 @@ export const TANIM_Personel = {
     { name: 'gorev', type: 'TEXT', description: 'Personelin Kurum/İhale Görevi' },
     { name: 'birim', type: 'TEXT', description: 'Birim' },
     { name: 'birim_id', type: 'INTEGER', description: 'Bağlı Olduğu Birim ID (TANIM_Birim.id)' },
-    { name: 'sicil_no', type: 'TEXT', description: 'Kurum Sicil Numarası' },
-    { name: 'telefon', type: 'TEXT', description: 'Telefon Numarası' },
-    { name: 'eposta', type: 'TEXT', description: 'E-Posta Adresi' },
+    { name: 'sicil_no', type: 'TEXT', description: 'Kurum Sicil Numarası (AES-256-GCM)' },
+    { name: 'sicil_no_bidx', type: 'TEXT', description: 'Sicil No HMAC-SHA256 Kör İndeksi' },
+    { name: 'telefon', type: 'TEXT', description: 'Telefon Numarası (AES-256-GCM)' },
+    { name: 'eposta', type: 'TEXT', description: 'E-Posta Adresi (AES-256-GCM)' },
+    { name: 'eposta_bidx', type: 'TEXT', description: 'E-Posta HMAC-SHA256 Kör İndeksi' },
     // İmza yetkileri dinamik Roller tablosuna taşındı
     {
       name: 'aktif_mi',

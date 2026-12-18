@@ -54,6 +54,7 @@ const tabIcons: Record<string, LucideIcon> = {
   "/modul-magazasi": Store,
   [APP_ROUTES.IHTIYAC_RAPORLARI]: FileSpreadsheet,
   [APP_ROUTES.BKMYBS_MALI_YONETIM]: Coins,
+  [APP_ROUTES.DOSYA_BELGE_YONETIMI]: FileText,
 };
 
 export function TabsBar(): React.JSX.Element {

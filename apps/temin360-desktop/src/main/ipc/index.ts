@@ -13,6 +13,12 @@ import { registerArchiveHandlers } from '../archive'
 import { registerKutuphaneIpc } from './kutuphane.ipc'
 import { registerFinanceServiceHandlers } from './finance/financeServiceHandlers'
 import { registerWorkflowHandlers } from './workflow/workflowHandlers'
+import { registerProcurementIpc } from './procurement.ipc'
+import { registerCalendarIpcHandlers } from './calendar/icsExportHandlers'
+import { registerExportIpcHandlers } from '../export/ElectronExportHandlers'
+import { registerFaturaHandlers } from './fatura/faturaHandlers'
+import { registerSearchHandlers } from './search/searchHandlers'
+import { workspaceManager } from '../database/workspace'
 
 export interface IpcRegistrationOptions {
   closeAllSecondaryWindows: () => void
@@ -47,4 +53,9 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Kutuphane', () => registerKutuphaneIpc())
   safeRegister('Finance', () => registerFinanceServiceHandlers())
   safeRegister('Workflow', () => registerWorkflowHandlers())
+  safeRegister('Procurement', () => registerProcurementIpc())
+  safeRegister('Calendar', () => registerCalendarIpcHandlers())
+  safeRegister('Export', () => registerExportIpcHandlers())
+  safeRegister('Fatura', () => registerFaturaHandlers(() => workspaceManager.getDb()))
+  safeRegister('Search', () => registerSearchHandlers(() => workspaceManager.getDb()))
 }

@@ -2,6 +2,14 @@ import { io, Socket } from 'socket.io-client'
 import { BrowserWindow } from 'electron'
 
 let socket: Socket | null = null
+let lastSocketError: string | null = null
+
+export function getSocketClientStatus(): { connected: boolean; lastError: string | null } {
+  return {
+    connected: Boolean(socket && socket.connected),
+    lastError: lastSocketError
+  }
+}
 
 export function connectToServer(url: string): { success: boolean; error?: string } {
   try {
@@ -18,6 +26,7 @@ export function connectToServer(url: string): { success: boolean; error?: string
     })
 
     socket.on('connect', () => {
+      lastSocketError = null
       console.log('Ana sunucuya bağlanıldı:', socket?.id)
       // Electron arayüzüne bağlantı durumunu bildir
       BrowserWindow.getAllWindows().forEach((win) => {
@@ -45,8 +54,13 @@ export function connectToServer(url: string): { success: boolean; error?: string
       })
     })
 
+    socket.on('connect_error', (err: Error) => {
+      lastSocketError = err?.message || 'Bağlantı hatası'
+    })
+
     return { success: true }
   } catch (error: any) {
+    lastSocketError = error?.message || 'Bağlantı hatası'
     console.error('Sunucuya bağlanılamadı:', error)
     return { success: false, error: error.message }
   }

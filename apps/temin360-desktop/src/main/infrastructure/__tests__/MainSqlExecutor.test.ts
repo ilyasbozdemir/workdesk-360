@@ -15,9 +15,11 @@ const SCHEMA = `
     is_locked INTEGER DEFAULT 0, lock_reason TEXT, sablon_tercihleri TEXT DEFAULT '{}');
   CREATE TABLE DATA_TeminKalem (id INTEGER PRIMARY KEY, temin_dosya_id INTEGER, sira_no INTEGER, kalem_adi TEXT,
     miktar REAL, birim TEXT, kdv_orani REAL);
+  CREATE TABLE TANIM_Firma (id INTEGER PRIMARY KEY, unvan TEXT NOT NULL, vergi_no TEXT);
   CREATE TABLE DATA_TeminFirma (id INTEGER PRIMARY KEY, temin_dosya_id INTEGER, firma_id INTEGER, unvan TEXT,
-    vergi_no TEXT, aktif_mi INTEGER DEFAULT 1, kazandi_mi INTEGER DEFAULT 0, kazanan_mi INTEGER DEFAULT 0,
-    teklif_toplami REAL, teklif_verdi_mi INTEGER, teklif_durumu TEXT);
+    aktif_mi INTEGER DEFAULT 1, teklif_toplami_kurus INTEGER, teklif_toplami_try_kurus INTEGER,
+    para_birimi TEXT NOT NULL DEFAULT 'TRY', kur REAL DEFAULT 1,
+    teklif_durumu TEXT NOT NULL DEFAULT 'Davet Edildi');
   CREATE TABLE DATA_TeminKalemTeklif (id INTEGER PRIMARY KEY AUTOINCREMENT, temin_dosya_id INTEGER,
     temin_kalem_id INTEGER, temin_firma_id INTEGER, birim_fiyat REAL, kdv_tutari REAL, teklif_verildi_mi INTEGER);
   CREATE TABLE DATA_TeminBelge (id INTEGER PRIMARY KEY, temin_dosya_id INTEGER, belge_adi TEXT, durum TEXT, bekleme_nedeni TEXT);
@@ -101,6 +103,7 @@ describe('direct-procurement-core ile uçtan uca (MainSqlExecutor üzerinden)', 
     db.exec(`
       INSERT INTO DATA_TeminDosyasi (id, konu, dosya_acilis_tarihi, ihale_tipi) VALUES (348, 'Yedek parça', '2026-11-17', 'Doğrudan Temin');
       INSERT INTO DATA_TeminKalem (id, temin_dosya_id, sira_no, kalem_adi, miktar, birim, kdv_orani) VALUES (1, 348, 1, 'King Post Keçesi', 1, 'Adet', 20);
+      INSERT INTO TANIM_Firma (id, unvan, vergi_no) VALUES (100, 'A Ltd', '1234567890');
       INSERT INTO DATA_TeminFirma (id, temin_dosya_id, firma_id, unvan) VALUES (10, 348, 100, 'A Ltd');
       INSERT INTO DATA_TeminBelge (temin_dosya_id, belge_adi, durum) VALUES (348, 'Piyasa Fiyat Araştırma Tutanağı', 'tamamlandi');
     `)

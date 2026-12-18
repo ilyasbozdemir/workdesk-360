@@ -18,10 +18,11 @@ export interface MinIOWorkspaceItem {
 }
 
 export class MinIOSyncService {
-  private formatEndpoint(url: string, useSSL = false): string {
+  private formatEndpoint(url: string, useSSL = true): string {
     let clean = url.trim()
     if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      clean = (useSSL ? 'https://' : 'http://') + clean
+      const isLoopback = /^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(clean)
+      clean = (useSSL && !isLoopback ? 'https://' : isLoopback && !useSSL ? 'http://' : 'https://') + clean
     }
     return clean.replace(/\/+$/, '')
   }

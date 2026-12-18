@@ -26,10 +26,15 @@ export const dataMapping: ProcessMapping = {
     sutun: 'konu',
     aciklama: 'İşin Adı'
   },
+  maliyetCetveliTarihi: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'maliyet_cetveli_tarihi',
+    aciklama: 'Maliyet Cetveli Düzenleme Tarihi'
+  },
   tarih: {
     tablo: 'DATA_TeminDosyasi',
-    sutun: 'temin_tarihi',
-    aciklama: 'Onay Tarihi'
+    sutun: 'maliyet_cetveli_tarihi',
+    aciklama: 'Maliyet Cetveli Düzenleme Tarihi'
   },
   dosyaTarihi: {
     tablo: 'DATA_TeminDosyasi',
@@ -89,7 +94,26 @@ export const dataMapping: ProcessMapping = {
     tablo: 'DATA_TeminDosyasi',
     sutun: 'hesaplama_esasi',
     aciklama: 'Hesaplama Esasi'
-  }
+  },
+  hesaplamaEsasiText: { aciklama: 'Hesaplama esası açıklama metni' },
+  showOlurBlock: { aciklama: 'Olur bloğu gösterim bayrağı' },
+  olurTarihi: { aciklama: 'Olur tarihi' },
+  fiyatArastirmaGorevlileri: { aciklama: 'Piyasa Fiyat Araştırma Görevlileri' },
+  fiyatKomisyonu: { aciklama: 'Fiyat Araştırma Komisyonu' },
+  gorevlendirilenler: { aciklama: 'Görevlendirilen Personeller' },
+  komisyonUyeleri: { aciklama: 'Komisyon Üyeleri' },
+  piyasaFiyatArastirmaKomisyonu: { aciklama: 'Piyasa Fiyat Araştırma Komisyonu' },
+  harcamaYetkilisiAdi: { aciklama: 'Harcama Yetkilisi Adı' },
+  harcamaYetkilisiUnvan: { aciklama: 'Harcama Yetkilisi Unvanı' },
+  firmaToplamlari: { aciklama: 'Firma Teklif Toplamları' },
+  firmaToplamlariDetay: { aciklama: 'Firma Teklif Toplamları Detayı' },
+  yaklasikMaliyet: { tablo: 'DATA_TeminDosyasi', sutun: 'yaklasik_maliyet', aciklama: 'Yaklaşık Maliyet' },
+  invitedFirms: { aciklama: 'Davet Edilen Firmalar' },
+  fileFirms: { aciklama: 'Dosya Firmaları' },
+  istekliler: { aciklama: 'İstekli Firmalar' },
+  calculatedTeklifler: { aciklama: 'Hesaplanmış Teklif Özeti' },
+  isinAdi: { tablo: 'DATA_TeminDosyasi', sutun: 'konu', aciklama: 'İşin Adı' },
+  dosyaKonusu: { tablo: 'DATA_TeminDosyasi', sutun: 'konu', aciklama: 'Dosya Konusu' },
 };
 
 export const YaklasikMaliyetCetveliMapping = dataMapping;

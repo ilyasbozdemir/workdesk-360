@@ -6,7 +6,9 @@ import os from 'os'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
 
-import { CURRENT_SCHEMA_VERSION } from '@dt/database'
+import { getAppSchemaMax } from '@dt/database'
+
+const TEMIN_SCHEMA_MAX = getAppSchemaMax('temin360-desktop')
 
 vi.mock('better-sqlite3', () => {
   return {
@@ -117,7 +119,7 @@ function createValidTeminBuffer(options?: {
   const zip = new AdmZip()
   const metaObj = {
     dtal_version: '1.0',
-    schema_version: CURRENT_SCHEMA_VERSION,
+    schema_version: TEMIN_SCHEMA_MAX,
     institution: options?.institution || 'Örnek Hastane',
     created_at: options?.createdAt || '2026-10-19',
     project_id: options?.projectId || '7b399d8b-5776-562a-8cb0-fa06fa70d10b',
@@ -217,7 +219,7 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
         Buffer.from(
           JSON.stringify({
             dtal_version: '1.0',
-            schema_version: CURRENT_SCHEMA_VERSION,
+            schema_version: TEMIN_SCHEMA_MAX,
             institution: 'Kayseri Şehir Hastanesi',
             created_at: '2024-03-12'
             // project_id kasıtlı olarak yok

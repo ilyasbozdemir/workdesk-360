@@ -27,6 +27,7 @@ import { emitAppEvent } from "../../../../utils/appEvents";
 import { logActivity } from "../../../../utils/logger";
 import { formatDate } from "../../../../utils/formatters";
 import type { TeminDosyasi } from "../../../dosyalar/dosyalar.hooks";
+import { STEP_LABELS } from "../../../../constants/stepLabels";
 
 export interface TakipDosyaDetayDialogProps {
   isOpen: boolean;
@@ -51,10 +52,10 @@ export interface TakipDosyaDetayDialogProps {
 }
 
 const STAGES = [
-  { id: 1, title: "İhtiyaç Tespiti & Başlangıç", short: "1. Hazırlık" },
-  { id: 2, title: "Piyasa Fiyat Araştırması", short: "2. Piyasa & Teklif" },
-  { id: 3, title: "Sipariş & Sözleşme", short: "3. Sipariş & Onay" },
-  { id: 4, title: "Kabul & Ödeme İşlemleri", short: "4. Kabul & Muayene" },
+  { id: 1, title: STEP_LABELS.STEP_1, short: STEP_LABELS.STEP_1_NUMBERED },
+  { id: 2, title: STEP_LABELS.STEP_2, short: STEP_LABELS.STEP_2_NUMBERED },
+  { id: 3, title: STEP_LABELS.STEP_3, short: STEP_LABELS.STEP_3_NUMBERED },
+  { id: 4, title: STEP_LABELS.STEP_4, short: STEP_LABELS.STEP_4_NUMBERED },
 ];
 
 export function TakipDosyaDetayDialog({

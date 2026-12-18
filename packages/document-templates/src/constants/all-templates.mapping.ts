@@ -18,7 +18,7 @@ export const PiyasaFiyatArastirmaTutanagiMapping: ProcessMapping = getTemplateMa
 export const TeklifMektubuDagitimCizelgesiMapping: ProcessMapping = getTemplateMapping('teklif-mektubu-dagitim-cizelgesi')
 export const ButceSorgusuMapping: ProcessMapping = getTemplateMapping('butce-sorgusu')
 export const DogrudanTeminOnayBelgesiMapping: ProcessMapping = getTemplateMapping('dogrudan-temin-onay-belgesi')
-export const DogrudanTeminSonucOnayBelgesiMapping: ProcessMapping = getTemplateMapping('dogrudan-temin-sonuc-onay-belgesi')
+export const DogrudanTeminSonucOnayBelgesiMapping: ProcessMapping = DogrudanTeminOnayBelgesiMapping
 export const DogrudanTeminSozlesmesiMapping: ProcessMapping = getTemplateMapping('dogrudan-temin-sozlesmesi')
 export const DogrudanTeminSozlesmesiAlternatifMapping: ProcessMapping = getTemplateMapping('dogrudan-temin-sozlesmesi')
 export const DogrudanTeminSozlesmesiUzunMapping: ProcessMapping = getTemplateMapping('dogrudan-temin-sozlesmesi')
@@ -79,7 +79,6 @@ export const ALL_TEMPLATE_MAPPINGS: Record<string, ProcessMapping> = {
   'teklif-mektubu-dagitim-cizelgesi': TeklifMektubuDagitimCizelgesiMapping,
   'butce-sorgusu': ButceSorgusuMapping,
   'dogrudan-temin-onay-belgesi': DogrudanTeminOnayBelgesiMapping,
-  'dogrudan-temin-sonuc-onay-belgesi': DogrudanTeminSonucOnayBelgesiMapping,
   'dogrudan-temin-sozlesmesi': DogrudanTeminSozlesmesiMapping,
   'dogrudan-temin-dosyasi': DogrudanTeminDosyasiMapping,
   'idare-onay-belgesi': IdareOnayBelgesiMapping,

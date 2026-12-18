@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { teminLabel } from '@renderer/constants/teminTurleri'
 import {
   AlertCircle,
   Briefcase,
@@ -28,11 +29,16 @@ import {
 } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import {
+  normalizeHesaplamaEsasi,
+  HESAPLAMA_ESASI_ORTALAMA,
+  HESAPLAMA_ESASI_EN_DUSUK
+} from '../../../../services/dossier/dossierPriceSyncService'
 import { groupUniqueCommissioners } from '../../../../utils/commissionGrouping'
 import { applyInstitutionalTemplateToDossier } from '../../../../services/commission/commissionSeedService'
 import { fetchCanonicalDossierPricing } from '../../../../services/dossier/dossierPriceSyncService'
 import { emitAppEvent } from '../../../../utils/appEvents'
-import { formatMoney } from '../../../../components/layout/temin-selector/teminSelector.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 import { formatDate } from '../../../../utils/formatters'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
 import { AktarimDurumBadge } from '../../../dosyalar/components/Badges'
@@ -41,7 +47,7 @@ interface TakipDosyaDetayBilgileriProps {
   activeDosya: any
   komisyonlar: any[]
   onEditClick: () => void
-  mode?: 'full' | 'kunye' | 'komisyon'
+  mode?: 'full' | 'kunye' | 'komisyon' | 'params_only' | 'ozet'
 }
 
 export function TakipDosyaDetayBilgileri({
@@ -61,6 +67,9 @@ export function TakipDosyaDetayBilgileri({
 
   const isSozlesmeli = Boolean(d.sozlesme_yapilacak_mi)
   const isKismiTeklif = Boolean(d.kismi_teklif_verilecek_mi)
+  const showDates = mode !== 'komisyon' && mode !== 'params_only' && mode !== 'ozet'
+  const showParamsAndBudget = mode !== 'komisyon'
+  const showCommissionSections = mode !== 'params_only'
 
   const handleSyncCommissions = async () => {
     if (!d.id) return
@@ -177,7 +186,7 @@ export function TakipDosyaDetayBilgileri({
       </div>
 
       {/* TARİH VE ZAMANLAMA ÇİZELGESİ (KÜNYE GÖRÜNÜMÜ İÇİN) */}
-      {mode !== 'komisyon' && (
+      {showDates && (
         <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-blue-50/30 dark:from-slate-800/40 dark:to-blue-950/20 border border-slate-200/80 dark:border-slate-800">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
@@ -228,12 +237,16 @@ export function TakipDosyaDetayBilgileri({
       )}
 
       {/* 1. TEMEL ALIM VE İHALE PARAMETRELERİ */}
-      {mode !== 'komisyon' && (
+      {showParamsAndBudget && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
               <Scale size={14} className="text-blue-500" />
-              <span>1. Temel Alım ve Şartname Parametreleri</span>
+              <span>
+                {mode === 'params_only' || mode === 'ozet'
+                  ? 'Temel Alım ve Şartname Parametreleri'
+                  : '1. Temel Alım ve Şartname Parametreleri'}
+              </span>
             </h4>
             <span className="text-[11px] text-slate-400 font-medium">KİK & Usul Esasları</span>
           </div>
@@ -244,7 +257,7 @@ export function TakipDosyaDetayBilgileri({
                 Alım Türü
               </span>
               <span className="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase mt-0.5 block">
-                {d.tur ? `${d.tur} Alımı` : 'Mal Alımı'}
+                {teminLabel(d.tur, 'Mal Alımı')}
               </span>
             </div>
 
@@ -338,13 +351,13 @@ export function TakipDosyaDetayBilgileri({
                 <Calculator className="w-3 h-3 text-amber-600 dark:text-amber-400" />
               </div>
               <select
-                value={d.hesaplama_esasi || 'Ortalama fiyat esasına göre'}
+                value={normalizeHesaplamaEsasi(d.hesaplama_esasi)}
                 onChange={(e) => handleChangeHesaplamaEsasi(e.target.value)}
                 className="w-full text-[11px] font-bold px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-amber-700 text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500"
                 title="Yaklaşık Maliyet ve Teklif Hesaplama Esasını Değiştir"
               >
-                <option value="En Düşük fiyat esasına göre">⚙️ En Düşük Fiyat Esası</option>
-                <option value="Ortalama fiyat esasına göre">⚙️ Ortalama Fiyat Esası</option>
+                <option value={HESAPLAMA_ESASI_EN_DUSUK}>⚙️ En Düşük Fiyat Esası</option>
+                <option value={HESAPLAMA_ESASI_ORTALAMA}>⚙️ Ortalama Fiyat Esası</option>
               </select>
             </div>
           </div>
@@ -352,6 +365,7 @@ export function TakipDosyaDetayBilgileri({
       )}
 
       {/* 2. İDARİ BİRİM VE GÖREVLİ PERSONELLER */}
+      {showCommissionSections && (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
@@ -461,19 +475,28 @@ export function TakipDosyaDetayBilgileri({
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. BÜTÇE VE MUHASEBE TERTİBİ */}
-      {mode !== 'komisyon' && (
+      {showParamsAndBudget && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
               <CreditCard size={14} className="text-emerald-500" />
-              <span>3. Bütçe ve Muhasebe Tertibi (5018 Analitik Kodlar)</span>
+              <span>
+                {mode === 'params_only' || mode === 'ozet'
+                  ? 'Bütçe ve Muhasebe Tertibi (5018 Analitik Kodlar)'
+                  : '3. Bütçe ve Muhasebe Tertibi (5018 Analitik Kodlar)'}
+              </span>
             </h4>
             <span className="text-[11px] text-slate-400 font-medium">Ödenek & Muhasebe</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div
+            className={`grid grid-cols-2 sm:grid-cols-3 ${
+              mode === 'params_only' || mode === 'ozet' ? 'lg:grid-cols-3' : 'lg:grid-cols-6'
+            } gap-2.5`}
+          >
             <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
                 Harcama Birimi
@@ -532,7 +555,7 @@ export function TakipDosyaDetayBilgileri({
       )}
 
       {/* 4. SÜREÇ GEREKÇESİ / NOTLARI */}
-      {mode !== 'komisyon' && d.notlar && (
+      {showParamsAndBudget && d.notlar && (
         <div className="p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/40 flex items-start gap-3">
           <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
@@ -547,6 +570,7 @@ export function TakipDosyaDetayBilgileri({
       )}
 
       {/* 5. GÖREVLİ KOMİSYON PERSONELLERİ */}
+      {showCommissionSections && (
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
@@ -693,6 +717,7 @@ export function TakipDosyaDetayBilgileri({
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }

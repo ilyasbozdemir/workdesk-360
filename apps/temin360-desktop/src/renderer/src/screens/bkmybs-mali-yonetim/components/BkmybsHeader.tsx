@@ -126,7 +126,7 @@ export const BkmybsHeader: React.FC<BkmybsHeaderProps> = ({
       {/* 1. ÜST COMMAND BAR: İKİ BÜYÜK MASAYI BİRBİRİNE BAĞLAYAN HIZLI GEÇİŞ SWITCHER */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
         {/* Sol Hızlı Merkez Switcher */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60 max-w-full">
           <button
             onClick={handleGoToDogrudanTemin}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-700/60 transition-all cursor-pointer"
@@ -162,7 +162,7 @@ export const BkmybsHeader: React.FC<BkmybsHeaderProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl border border-slate-200 dark:border-slate-700 max-w-full">
             {(Object.keys(KAMU_ROLES) as KamuRole[]).map((rKey) => {
               const r = KAMU_ROLES[rKey]
               const isSelected = activeRole === rKey
@@ -218,7 +218,7 @@ export const BkmybsHeader: React.FC<BkmybsHeaderProps> = ({
         </div>
 
         {/* Sağ: Doğrudan Temin Dosyası Seçici (Temin Selector) */}
-        <div className="flex items-center gap-2 flex-1 justify-end min-w-[320px] relative" ref={dropdownRef}>
+        <div className="flex items-center gap-2 flex-1 justify-end min-w-0 sm:min-w-[260px] relative" ref={dropdownRef}>
           {selectedDosya ? (
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap max-w-full">
               {/* Aktif Dosya Bilgi Rozeti */}
@@ -363,7 +363,7 @@ export const BkmybsHeader: React.FC<BkmybsHeaderProps> = ({
       </div>
 
       {/* ROL BİLGİLENDİRME BANNER'I */}
-      <div className="flex items-center justify-between px-4 py-2 bg-gradient-to-r from-blue-50/70 via-slate-50 to-indigo-50/50 dark:from-slate-900 dark:via-slate-900/90 dark:to-blue-950/20 border border-blue-200/60 dark:border-slate-800 rounded-xl text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-gradient-to-r from-blue-50/70 via-slate-50 to-indigo-50/50 dark:from-slate-900 dark:via-slate-900/90 dark:to-blue-950/20 border border-blue-200/60 dark:border-slate-800 rounded-xl text-xs">
         <div className="flex items-center gap-2">
           <ShieldCheck size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />
           <span className="font-semibold text-slate-700 dark:text-slate-300">
@@ -377,7 +377,7 @@ export const BkmybsHeader: React.FC<BkmybsHeaderProps> = ({
       </div>
 
       {/* 2. 6 BÜTÜNLEŞİK MALİ METRİK (KPIs) */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {/* KPI 1 */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-2xs">
           <div className="flex items-center justify-between text-slate-400 mb-1">

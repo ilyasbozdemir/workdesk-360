@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+// @vitest-environment node
+import { beforeAll, describe, it, expect } from 'vitest'
 import { execSync } from 'child_process'
 import path from 'path'
 import fs from 'fs'
@@ -84,40 +85,42 @@ describe('Release Script RC & Versioning (Release Candidate Support)', () => {
   })
 
   describe('Dry-run Güvenlik Kontrolleri & Dosya Bütünlüğü', () => {
+    let beforeStatus = ''
+    let dryRunOutput = ''
+    let afterStatus = ''
+
+    beforeAll(() => {
+      beforeStatus = execSync('git status --porcelain', {
+        cwd: GIT_ROOT,
+        encoding: 'utf-8'
+      }).trim()
+
+      const rawOutput = execSync('node apps/temin360-desktop/scripts/release.js --rc --dry-run', {
+        cwd: GIT_ROOT,
+        encoding: 'utf-8'
+      })
+      dryRunOutput = stripAnsi(rawOutput)
+
+      afterStatus = execSync('git status --porcelain', {
+        cwd: GIT_ROOT,
+        encoding: 'utf-8'
+      }).trim()
+    })
+
     it('--rc --dry-run çalıştırıldığında exit code 0 döner ve RC simülasyonunu görüntüler', () => {
       const currentVersion = JSON.parse(
         fs.readFileSync(path.join(GIT_ROOT, 'package.json'), 'utf-8')
       ).version
       const expectedNext = computeNextVersion(currentVersion, { rc: true })
-      const rawOutput = execSync('node apps/temin360-desktop/scripts/release.js --rc --dry-run', {
-        cwd: GIT_ROOT,
-        encoding: 'utf-8'
-      })
-      const output = stripAnsi(rawOutput)
 
-      expect(output).toContain('TEMİN 360 - Release Script')
-      expect(output).toContain('DRY RUN modu - hiçbir değişiklik yapılmayacak')
-      expect(output).toContain(expectedNext)
-      expect(output).toContain(`Tag:      v${expectedNext}`)
-      expect(output).toContain('DRY RUN - Hiçbir değişiklik yapılmadı')
+      expect(dryRunOutput).toContain('TEMİN 360 - Release Script')
+      expect(dryRunOutput).toContain('DRY RUN modu - hiçbir değişiklik yapılmayacak')
+      expect(dryRunOutput).toContain(expectedNext)
+      expect(dryRunOutput).toContain(`Tag:      v${expectedNext}`)
+      expect(dryRunOutput).toContain('DRY RUN - Hiçbir değişiklik yapılmadı')
     })
 
     it('--rc --dry-run sonrasında hiçbir dosya değişmemiş (git working tree temiz) kalır', () => {
-      const beforeStatus = execSync('git status --porcelain', {
-        cwd: GIT_ROOT,
-        encoding: 'utf-8'
-      }).trim()
-
-      execSync('node apps/temin360-desktop/scripts/release.js --rc --dry-run', {
-        cwd: GIT_ROOT,
-        encoding: 'utf-8'
-      })
-
-      const afterStatus = execSync('git status --porcelain', {
-        cwd: GIT_ROOT,
-        encoding: 'utf-8'
-      }).trim()
-
       const filterTransient = (s: string): string =>
         s
           .split('\n')
@@ -125,7 +128,7 @@ describe('Release Script RC & Versioning (Release Candidate Support)', () => {
           .join('\n')
 
       expect(filterTransient(afterStatus)).toBe(filterTransient(beforeStatus))
-    }, 15000)
+    })
 
     it('--no-push parametresi ile remote push adımı atlanır ve konsola kılavuz yazılır', () => {
       const rawOutput = execSync(

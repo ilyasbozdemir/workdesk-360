@@ -33,9 +33,15 @@ export function GlobalDocumentPreviewHost(): React.JSX.Element | null {
 
   return (
     <DocumentPreviewModalV3
-      key={activeTab.tabId}
+      key={`${activeTab.tabId}::${activeTab.dosyaId ?? 'none'}`}
       isOpen={isOpen}
       documentId={activeTab.documentId}
+      persistentDocumentId={activeTab.persistentDocumentId}
+      scopeType={activeTab.scopeType}
+      scopeId={activeTab.scopeId}
+      scopeKey={activeTab.scopeKey}
+      allowDuplicateCopy={activeTab.allowDuplicateCopy}
+      copyId={activeTab.copyId}
       dosyaId={activeTab.dosyaId}
       source={effectiveSource}
       initialTemplateId={activeTab.initialTemplateId || activeTab.documentId}

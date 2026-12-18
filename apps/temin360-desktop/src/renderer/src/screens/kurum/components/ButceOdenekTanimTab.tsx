@@ -41,11 +41,14 @@ export const ButceOdenekTanimTab: React.FC = () => {
     if (!id) return
     if (!confirm('Bu bütçe ödenek kaydını silmek istediğinize emin misiniz?')) return
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:query',
+      const delRes = await window.electron.ipcRenderer.invoke(
+        'db:run',
         'DELETE FROM TANIM_ButceOdenek WHERE id = ?',
         [id]
       )
+      if (!delRes?.success) {
+        console.error('Bütçe ödenek kaydı silinemedi:', delRes?.error)
+      }
       loadData()
     } catch {}
   }

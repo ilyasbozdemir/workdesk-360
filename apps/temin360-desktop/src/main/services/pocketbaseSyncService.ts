@@ -23,7 +23,8 @@ export class PocketBaseSyncService {
   private cleanUrl(url: string): string {
     let clean = url.trim()
     if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      clean = 'http://' + clean
+      const isLoopback = /^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(clean)
+      clean = (isLoopback ? 'http://' : 'https://') + clean
     }
     return clean.replace(/\/+$/, '')
   }

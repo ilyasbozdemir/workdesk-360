@@ -6,6 +6,27 @@ import path from 'path'
 import fs from 'fs'
 import AdmZip from 'adm-zip'
 
+function getTeminDosyasiColumns(db: Database.Database): Set<string> {
+  const info = db.prepare('PRAGMA table_info(DATA_TeminDosyasi)').all() as Array<{ name: string }>
+  return new Set(info.map((c) => c.name))
+}
+
+function buildClosedOrCompletedPredicate(cols: Set<string>): string {
+  const clauses: string[] = []
+  if (cols.has('durum')) {
+    clauses.push("COALESCE(durum, '') IN ('TAMAMLANDI', 'KAPANDI', 'ÖDENDİ', 'ODENDI', 'ARŞİVLENDİ')")
+  }
+  if (cols.has('status')) {
+    clauses.push(
+      "COALESCE(status, '') IN ('tamamlandi', 'completed', 'TAMAMLANDI', 'KAPANDI', 'ÖDENDİ', 'ODENDI', 'ARŞİVLENDİ')"
+    )
+  }
+  if (cols.has('dosya_kapali_mi')) {
+    clauses.push('COALESCE(dosya_kapali_mi, 0) = 1')
+  }
+  return clauses.length > 0 ? `(${clauses.join(' OR ')})` : '0'
+}
+
 export function registerArchiveHandlers() {
   // 1. Yıl Bazlı Dosya ve Harcama Özeti
   ipcMain.handle('db:get-year-summary', async (_, year: number) => {
@@ -15,24 +36,26 @@ export function registerArchiveHandlers() {
 
       const allYearsRows = db
         .prepare(
-          'SELECT DISTINCT COALESCE(butce_yili, CAST(strftime("%Y", dosya_acilis_tarihi) AS INTEGER)) as yr FROM DATA_TeminDosyasi WHERE is_deleted = 0 ORDER BY yr DESC'
+          "SELECT DISTINCT COALESCE(butce_yili, CAST(strftime('%Y', dosya_acilis_tarihi) AS INTEGER)) as yr FROM DATA_TeminDosyasi WHERE is_deleted = 0 ORDER BY yr DESC"
         )
         .all() as { yr: number }[]
 
       const distinctYears = allYearsRows.map((r) => r.yr).filter(Boolean)
 
       const targetYear = year || new Date().getFullYear()
+      const cols = getTeminDosyasiColumns(db)
+      const closedOrCompletedPredicate = buildClosedOrCompletedPredicate(cols)
 
       const stats = db
         .prepare(
           `SELECT 
             COUNT(*) as totalCount,
-            SUM(CASE WHEN durum IN ('TAMAMLANDI', 'KAPANDI', 'ÖDENDİ', 'ODENDI', 'ARŞİVLENDİ') THEN 1 ELSE 0 END) as completedCount,
-            SUM(CASE WHEN durum NOT IN ('TAMAMLANDI', 'KAPANDI', 'ÖDENDİ', 'ODENDI', 'ARŞİVLENDİ') OR durum IS NULL THEN 1 ELSE 0 END) as activeCount,
+            SUM(CASE WHEN ${closedOrCompletedPredicate} THEN 1 ELSE 0 END) as completedCount,
+            SUM(CASE WHEN NOT ${closedOrCompletedPredicate} THEN 1 ELSE 0 END) as activeCount,
             SUM(COALESCE(yaklasik_maliyet, 0)) as totalYaklasikMaliyet,
             SUM(COALESCE(sozlesme_bedeli, 0)) as totalSozlesmeBedeli
           FROM DATA_TeminDosyasi 
-          WHERE is_deleted = 0 AND (butce_yili = ? OR (butce_yili IS NULL AND CAST(strftime("%Y", dosya_acilis_tarihi) AS INTEGER) = ?))`
+          WHERE is_deleted = 0 AND (butce_yili = ? OR (butce_yili IS NULL AND CAST(strftime('%Y', dosya_acilis_tarihi) AS INTEGER) = ?))`
         )
         .get(targetYear, targetYear) as any
 
@@ -59,12 +82,23 @@ export function registerArchiveHandlers() {
       const db = workspaceManager.getDb()
       if (!db) return { success: false, message: 'Açık bir çalışma alanı yok.' }
 
+      const cols = getTeminDosyasiColumns(db)
+      const setClauses: string[] = []
+      if (cols.has('durum')) setClauses.push("durum = 'KAPANDI'")
+      if (cols.has('dosya_kapali_mi')) setClauses.push('dosya_kapali_mi = 1')
+      if (cols.has('status')) setClauses.push("status = 'tamamlandi'")
+      if (cols.has('updated_at')) setClauses.push('updated_at = CURRENT_TIMESTAMP')
+
+      if (setClauses.length === 0) {
+        return { success: false, message: 'Kapatma durum kolonları bulunamadı.' }
+      }
+
       const res = db
         .prepare(
           `UPDATE DATA_TeminDosyasi 
-           SET durum = 'KAPANDI', updated_at = CURRENT_TIMESTAMP 
+           SET ${setClauses.join(', ')} 
            WHERE is_deleted = 0 
-             AND (butce_yili = ? OR (butce_yili IS NULL AND CAST(strftime("%Y", dosya_acilis_tarihi) AS INTEGER) = ?))`
+             AND (butce_yili = ? OR (butce_yili IS NULL AND CAST(strftime('%Y', dosya_acilis_tarihi) AS INTEGER) = ?))`
         )
         .run(year, year)
 
@@ -101,10 +135,11 @@ export function registerArchiveHandlers() {
             : true
         const onlyCompleted = typeof params === 'object' && params.onlyCompleted ? true : false
 
+        const cols = getTeminDosyasiColumns(db)
         let query =
-          'SELECT id, temin_no FROM DATA_TeminDosyasi WHERE is_deleted = 0 AND (butce_yili <= ? OR (butce_yili IS NULL AND CAST(strftime("%Y", dosya_acilis_tarihi) AS INTEGER) <= ?))'
+          "SELECT id, temin_no FROM DATA_TeminDosyasi WHERE is_deleted = 0 AND (butce_yili <= ? OR (butce_yili IS NULL AND CAST(strftime('%Y', dosya_acilis_tarihi) AS INTEGER) <= ?))"
         if (onlyCompleted) {
-          query += " AND durum IN ('TAMAMLANDI', 'KAPANDI', 'ÖDENDİ', 'ODENDI', 'ARŞİVLENDİ')"
+          query += ` AND ${buildClosedOrCompletedPredicate(cols)}`
         }
 
         const rows = db.prepare(query).all(year, year) as { id: number; temin_no: string }[]
@@ -131,95 +166,135 @@ export function registerArchiveHandlers() {
 
         if (canceled || !filePath) return { success: false, message: 'İşlem iptal edildi.' }
 
-        // Create temporary archive DB
+        // Create temporary archive DB (guaranteed cleanup in finally)
         const tempArchiveDir = path.join(app.getPath('temp'), `temin360_archive_${Date.now()}`)
         fs.mkdirSync(tempArchiveDir, { recursive: true })
-        const archiveDbPath = path.join(tempArchiveDir, 'database.sqlite')
-        const archiveDb = new Database(archiveDbPath)
+        let archiveDb: Database.Database | null = null
+        try {
+          const archiveDbPath = path.join(tempArchiveDir, 'database.sqlite')
+          archiveDb = new Database(archiveDbPath)
+          archiveDb.pragma('secure_delete = ON')
 
-        // Get institution name from current DB
-        const instRow = db
-          .prepare("SELECT value FROM settings WHERE key = 'institutionName'")
-          .get() as { value: string } | undefined
-        const instName = instRow ? instRow.value : 'Bilinmeyen Kurum'
+          // Get institution name from current DB
+          const instRow = db
+            .prepare("SELECT value FROM settings WHERE key = 'institutionName'")
+            .get() as { value: string } | undefined
+          const instName = instRow ? instRow.value : 'Bilinmeyen Kurum'
 
-        // Initialize schema
-        initializeDatabase(archiveDb, instName)
+          // Initialize schema
+          initializeDatabase(archiveDb, instName)
 
-        // Begin copying tables
-        archiveDb.transaction(() => {
-          // Copy DATA_TeminDosyasi
-          const dosyaRows = db
-            .prepare(`SELECT * FROM DATA_TeminDosyasi WHERE id IN (${inClause})`)
-            .all(...dosyaIds)
-          const insertDosya = archiveDb.prepare(
-            `INSERT INTO DATA_TeminDosyasi (${Object.keys(dosyaRows[0]).join(
-              ', '
-            )}) VALUES (${Object.keys(dosyaRows[0])
-              .map(() => '?')
-              .join(', ')})`
-          )
-          dosyaRows.forEach((row: any) => insertDosya.run(Object.values(row)))
-
-          // Copy related tables
-          const relatedTables = [
-            'DATA_TeminBelge',
-            'DATA_TeminFirma',
-            'DATA_TeminKalem',
-            'DATA_TeminKalemTeklif',
-            'DATA_TeminKomisyon',
-            'DATA_TeminBelgeSnapshot'
-          ]
-
-          for (const table of relatedTables) {
-            try {
-              const fkCol = table === 'DATA_TeminBelgeSnapshot' ? 'dosya_id' : 'temin_dosya_id'
-              const tableRows = db
-                .prepare(`SELECT * FROM ${table} WHERE ${fkCol} IN (${inClause})`)
-                .all(...dosyaIds)
-              if (tableRows.length > 0) {
-                const keys = Object.keys(tableRows[0])
-                const insertTable = archiveDb.prepare(
-                  `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`
-                )
-                tableRows.forEach((row: any) => insertTable.run(Object.values(row)))
+          const targetArchiveDb = archiveDb
+          // Begin copying tables
+          targetArchiveDb.transaction(() => {
+            // Copy DATA_TeminDosyasi (yalnızca hedef arşiv şemasında bulunan ortak kolonlar)
+            const dosyaRows = db
+              .prepare(`SELECT * FROM DATA_TeminDosyasi WHERE id IN (${inClause})`)
+              .all(...dosyaIds) as Record<string, any>[]
+            const targetDosyaCols = getTeminDosyasiColumns(targetArchiveDb)
+            const dosyaKeys = Object.keys(dosyaRows[0]).filter((k) => targetDosyaCols.has(k))
+            const insertDosya = targetArchiveDb.prepare(
+              `INSERT INTO DATA_TeminDosyasi (${dosyaKeys.join(', ')}) VALUES (${dosyaKeys
+                .map(() => '?')
+                .join(', ')})`
+            )
+            dosyaRows.forEach((row: any) => {
+              const safeRow: Record<string, any> = {
+                ...row,
+                konu:
+                  row.konu && String(row.konu).trim()
+                    ? row.konu
+                    : row.dosya_adi || row.is_adi || 'Doğrudan Temin Alımı'
               }
-            } catch (err) {
-              // Ignore if table does not exist in schema
+              insertDosya.run(dosyaKeys.map((k) => safeRow[k]))
+            })
+
+            // Copy related tables
+            const relatedTables = [
+              'DATA_TeminBelge',
+              'DATA_TeminFirma',
+              'DATA_TeminKalem',
+              'DATA_TeminKalemTeklif',
+              'DATA_TeminKomisyon',
+              'DATA_TeminBelgeSnapshot',
+              'DATA_TeminBelgeRevizyon'
+            ]
+
+            for (const table of relatedTables) {
+              try {
+                const fkCol =
+                  table === 'DATA_TeminBelgeSnapshot' || table === 'DATA_TeminBelgeRevizyon'
+                    ? 'dosya_id'
+                    : 'temin_dosya_id'
+                const tableRows = db
+                  .prepare(`SELECT * FROM ${table} WHERE ${fkCol} IN (${inClause})`)
+                  .all(...dosyaIds) as Record<string, any>[]
+                if (tableRows.length > 0) {
+                  const targetCols = new Set(
+                    (
+                      targetArchiveDb.prepare(`PRAGMA table_info(${table})`).all() as Array<{
+                        name: string
+                      }>
+                    ).map((c) => c.name)
+                  )
+                  const keys = Object.keys(tableRows[0]).filter((k) => targetCols.has(k))
+                  if (keys.length > 0) {
+                    const insertTable = targetArchiveDb.prepare(
+                      `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`
+                    )
+                    tableRows.forEach((row: any) => insertTable.run(keys.map((k) => row[k])))
+                  }
+                }
+              } catch {
+                // Ignore if table does not exist in schema
+              }
+            }
+          })()
+
+          archiveDb.close()
+          archiveDb = null
+
+          // Create meta.json for archive (preserves encryption metadata slots)
+          const currentMeta = workspaceManager.getMeta()
+          const metaPath = path.join(tempArchiveDir, 'meta.json')
+          fs.writeFileSync(
+            metaPath,
+            JSON.stringify(
+              {
+                ...(currentMeta || {}),
+                app: 'Temin 360',
+                is_archive: true,
+                archive_year: year,
+                file_count: dosyaIds.length,
+                archived_at: new Date().toISOString()
+              },
+              null,
+              2
+            )
+          )
+
+          fs.mkdirSync(path.join(tempArchiveDir, 'attachments'), { recursive: true })
+
+          // Compress to .tmn360 / .dtz
+          const zip = new AdmZip()
+          zip.addLocalFolder(tempArchiveDir)
+          zip.writeZip(filePath)
+        } finally {
+          if (archiveDb) {
+            try {
+              archiveDb.close()
+            } catch {
+              // ignore close error
             }
           }
-        })()
-
-        archiveDb.close()
-
-        // Create meta.json for archive
-        const currentMeta = workspaceManager.getMeta()
-        const metaPath = path.join(tempArchiveDir, 'meta.json')
-        fs.writeFileSync(
-          metaPath,
-          JSON.stringify(
-            {
-              ...(currentMeta || {}),
-              app: 'Temin 360',
-              is_archive: true,
-              archive_year: year,
-              file_count: dosyaIds.length,
-              archived_at: new Date().toISOString()
-            },
-            null,
-            2
-          )
-        )
-
-        fs.mkdirSync(path.join(tempArchiveDir, 'attachments'), { recursive: true })
-
-        // Compress to .tmn360 / .dtz
-        const zip = new AdmZip()
-        zip.addLocalFolder(tempArchiveDir)
-        zip.writeZip(filePath)
-
-        // Cleanup temp
-        fs.rmSync(tempArchiveDir, { recursive: true, force: true })
+          if (fs.existsSync(tempArchiveDir)) {
+            try {
+              fs.rmSync(tempArchiveDir, { recursive: true, force: true })
+            } catch {
+              // ignore cleanup error
+            }
+          }
+        }
 
         // If user chose to purge archived records from active workspace:
         if (deleteFromMain) {

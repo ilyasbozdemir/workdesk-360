@@ -15,6 +15,7 @@ import {
 } from '@dt/database'
 import tasinirKodlariSeed from '../seed/tasinir_kodlari.json'
 import { allExtensions, defaultFormat } from '../../config/fileFormats'
+import { localSecretVault } from '../../security/localSecretVault'
 import {
   WorkspaceMeta,
   MutationSummaryItem,
@@ -25,6 +26,7 @@ import {
 } from './types'
 import { ensureSchemaIntegrity } from './schemaIntegrity'
 import { seedTemplates } from './templateSeeder'
+import { registerSqliteTextFunctions } from '@temin360/direct-procurement-core'
 
 /**
  * Atomically replaces destPath with sourcePath with Windows retry and safety backup.
@@ -407,9 +409,10 @@ export class DtmWorkspace {
         const dbFileName = meta.active_db_file || 'database.sqlite'
         const dbPath = path.join(this.tempDir, dbFileName)
         this.db = new Database(dbPath)
+        registerSqliteTextFunctions(this.db)
         const previousUserMutationAt = meta.last_user_mutation_at
         const previousUpdatedAt = meta.updated_at
-        runMigrations(this.db, fromVersion, schema, { appId: 'temin360-desktop' })
+        runMigrations(this.db, fromVersion, schema, { appId: 'temin360-desktop', filePath: this.currentFilePath || filePath })
         ensureSchemaIntegrity(this.db)
         meta.schema_version = targetSchemaMax
         // Schema migration does NOT alter user mutation or user updated_at timestamp!
@@ -422,6 +425,7 @@ export class DtmWorkspace {
         const dbFileName = meta.active_db_file || 'database.sqlite'
         const dbPath = path.join(this.tempDir, dbFileName)
         this.db = new Database(dbPath)
+        registerSqliteTextFunctions(this.db)
 
         // Eski projelerde projectId kalıcılığı (migration):
         // Dosyada önceden açıkça project_id yoksa, deterministik türetilen kimliği
@@ -529,6 +533,17 @@ export class DtmWorkspace {
       }
 
       this.meta = meta
+      // Eski .temin dosyalarında SQLite settings içinde düz metin kalmış sırları OS korumalı yerel kasaya taşı ve DB'den temizle
+      if (!this.isReadOnly && this.db) {
+        try {
+          const scrubbed = localSecretVault.migrateAndScrubDatabaseSecrets(this.db)
+          if (scrubbed > 0) {
+            console.info(`[DtmWorkspace] ${scrubbed} adet sır SQLite settings tablosundan güvenli yerel kasaya taşındı.`)
+          }
+        } catch {
+          // Sessiz devam et
+        }
+      }
       this.initialHash = this.calculateCurrentHash()
       this.initialDataVersion = this.getDataVersion()
       this.userMutationCount = 0
@@ -603,7 +618,11 @@ export class DtmWorkspace {
     }
   }
 
-  public createWorkspace(filePath: string, institutionName: string): WorkspaceMeta {
+  public createWorkspace(
+    filePath: string,
+    institutionName: string,
+    adminUsername?: string
+  ): WorkspaceMeta {
     const ext = path.extname(filePath).toLowerCase().replace(/^\./, '')
     if (!ext || !allExtensions.includes(ext)) {
       const base = ext ? filePath.substring(0, filePath.length - (ext.length + 1)) : filePath
@@ -617,8 +636,19 @@ export class DtmWorkspace {
       this.ensureTempDir()
       const dbPath = path.join(this.tempDir, 'database.sqlite')
       this.db = new Database(dbPath)
-      initializeDatabase(this.db, institutionName)
+      registerSqliteTextFunctions(this.db)
+      initializeDatabase(this.db, institutionName, app.getVersion(), 'temin360-desktop')
       ensureSchemaIntegrity(this.db)
+
+      if (adminUsername && adminUsername.trim()) {
+        try {
+          this.db
+            .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('adminUsername', ?)")
+            .run(adminUsername.trim())
+        } catch {
+          /* ignore */
+        }
+      }
 
       try {
         const insertStmt = this.db.prepare(`
@@ -693,6 +723,17 @@ export class DtmWorkspace {
 
       this.saveWorkspace(true)
       this.meta = meta
+      // Eski .temin dosyalarında SQLite settings içinde düz metin kalmış sırları OS korumalı yerel kasaya taşı ve DB'den temizle
+      if (!this.isReadOnly && this.db) {
+        try {
+          const scrubbed = localSecretVault.migrateAndScrubDatabaseSecrets(this.db)
+          if (scrubbed > 0) {
+            console.info(`[DtmWorkspace] ${scrubbed} adet sır SQLite settings tablosundan güvenli yerel kasaya taşındı.`)
+          }
+        } catch {
+          // Sessiz devam et
+        }
+      }
       this.initialHash = this.calculateCurrentHash()
       this.initialDataVersion = this.getDataVersion()
       this.resetDirty()
@@ -741,6 +782,9 @@ export class DtmWorkspace {
       }
       if (meta.data_revision === undefined) {
         meta.data_revision = 1
+      }
+      if (this.meta?.last_backup_id && meta.last_backup_id !== this.meta.last_backup_id) {
+        meta.last_backup_id = this.meta.last_backup_id
       }
       meta.app_version = app.getVersion()
       meta.platform = process.platform
@@ -935,6 +979,7 @@ export class DtmWorkspace {
     fs.copyFileSync(sourceSqlitePath, dbPath)
     this.meta.active_db_file = newDbName
     this.db = new Database(dbPath)
+    registerSqliteTextFunctions(this.db)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
     ensureSchemaIntegrity(this.db)

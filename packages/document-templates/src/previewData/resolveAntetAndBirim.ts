@@ -164,12 +164,11 @@ export async function resolveAntetAndBirim(
         if (computed) {
           baseData.evrakSayisi = computed
           baseData.evrakNo = computed
-          try {
-            await queryExecutor(
-              'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ? AND (evrak_sayisi IS NULL OR trim(evrak_sayisi) = \'\')',
-              [computed, activeDosyaId]
-            )
-          } catch {}
+          // NOT: Bu bir read-path (önizleme) çözümleyicisidir; resmi evrak sayısını
+          // DB'ye yazmak burada yapılmaz (db:query / MainSqlExecutor salt-okunurdur ve
+          // yazma Read-Path sözleşmesini ihlal eder). Kalıcı yazma write-path'te
+          // gerçekleşir: workspaceStore.setActiveDosyaId (db:run) ve
+          // saveDocumentToDb → db:transaction.
         }
       } catch (err) {
         console.warn('Failed to resolveEvrakSayisi in resolveAntetAndBirim:', err)

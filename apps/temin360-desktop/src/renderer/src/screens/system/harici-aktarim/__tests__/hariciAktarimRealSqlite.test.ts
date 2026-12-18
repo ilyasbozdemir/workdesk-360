@@ -95,16 +95,16 @@ describe('Gerçek SQLite Motoru: Harici Dosya Aktarım & Atomik Rollback Doğrul
         dosya_id INTEGER,
         firma_id INTEGER,
         unvan TEXT,
-        vergi_no TEXT,
         telefon TEXT,
         email TEXT,
-        teklif_verdi_mi INTEGER DEFAULT 1,
-        teklif_toplami REAL DEFAULT 0,
-        kazandi_mi INTEGER DEFAULT 0,
-        kazanan_mi INTEGER DEFAULT 0,
-        teklif_durumu TEXT,
+        teklif_toplami_kurus INTEGER,
+        para_birimi TEXT NOT NULL DEFAULT 'TRY',
+        kur REAL DEFAULT 1,
+        teklif_toplami_try_kurus INTEGER,
+        teklif_durumu TEXT NOT NULL DEFAULT 'Davet Edildi',
         davet_tarihi TEXT,
-        teklif_tarihi TEXT
+        teklif_tarihi TEXT,
+        aktif_mi INTEGER NOT NULL DEFAULT 1
       );
 
       CREATE TABLE DATA_TeminKalemTeklif (

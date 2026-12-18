@@ -59,6 +59,16 @@ export const dataMapping: ProcessMapping = {
     sutun: "butce_tertibi",
     aciklama: "Bütçe Tertibi",
   },
+  fiyatFarkiSartlari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Verilecekse Şartları",
+  },
+  fiyatFarkiDayanagi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Dayanağı",
+  },
   teminSekli: {
     tablo: "DATA_TeminDosyasi",
     sutun: "ihale_sekli",
@@ -100,6 +110,68 @@ export const dataMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Başkan Ünvanı",
   },
+  komisyon: {
+    tablo: "DATA_TeminKomisyon",
+    sutun: "*",
+    iliskili_id: "temin_dosya_id",
+    altEslestirme: {
+      adSoyad: "ad_soyad",
+      unvan: "unvan",
+      gorevi: "gorev",
+      komisyonTuru: "komisyon_turu",
+      komisyon_turu: "komisyon_turu",
+      belgeKapsami: "belge_kapsami",
+    },
+  },
+  avansSartlari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "avans_verilecek_mi",
+    aciklama: "Avans Verilecekse Şartları",
+  },
+  butceKodu: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "butce_kodu",
+    aciklama: "Bütçe Kodu",
+  },
+  butce_kodu: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "butce_kodu",
+    aciklama: "Bütçe Kodu",
+  },
+  butce_tertibi: { aciklama: 'Şablon alanı (butce_tertibi)' },
+  customRows: { aciklama: 'Şablon alanı (customRows)' },
+  dokumanHazirlik: { aciklama: 'Şablon alanı (dokumanHazirlik)' },
+  dosyaKonusu: { aciklama: 'Şablon alanı (dosyaKonusu)' },
+  ekler: { aciklama: 'Şablon alanı (ekler)' },
+  fiyatArastirmaGorevlileri: { aciklama: 'Şablon alanı (fiyatArastirmaGorevlileri)' },
+  fiyatFarkiVarMi: { aciklama: 'Şablon alanı (fiyatFarkiVarMi)' },
+  fiyatKomisyonu: { aciklama: 'Şablon alanı (fiyatKomisyonu)' },
+  fiyat_farki_dayanagi: { aciklama: 'Şablon alanı (fiyat_farki_dayanagi)' },
+  fiyat_farki_var_mi: { aciklama: 'Şablon alanı (fiyat_farki_var_mi)' },
+  gerceklestirmeGorevlisiAdi: { aciklama: 'Şablon alanı (gerceklestirmeGorevlisiAdi)' },
+  gerceklestirmeGorevlisiUnvan: { aciklama: 'Şablon alanı (gerceklestirmeGorevlisiUnvan)' },
+  gerceklestirmeGorevlisiUnvani: { aciklama: 'Şablon alanı (gerceklestirmeGorevlisiUnvani)' },
+  gorevlendirilenler: { aciklama: 'Şablon alanı (gorevlendirilenler)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvan: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvan)' },
+  harcamaYetkilisiUnvani: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvani)' },
+  kalemler: { aciklama: 'Şablon alanı (kalemler)' },
+  kullanilabilirOdenek: { aciklama: 'Şablon alanı (kullanilabilirOdenek)' },
+  kullanilabilir_odenek: { aciklama: 'Şablon alanı (kullanilabilir_odenek)' },
+  muayeneKabulKomisyonu: { aciklama: 'Şablon alanı (muayeneKabulKomisyonu)' },
+  muayeneKomisyonu: { aciklama: 'Şablon alanı (muayeneKomisyonu)' },
+  odenekTertibi: { aciklama: 'Şablon alanı (odenekTertibi)' },
+  odenek_tutari: { aciklama: 'Şablon alanı (odenek_tutari)' },
+  projeNo: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "yatirim_proje_no",
+    aciklama: "Yatırım Proje Numarası",
+  },
+  teklifSozlesmeTuru: { aciklama: 'Şablon alanı (teklifSozlesmeTuru)' },
+  yaklasikMaliyetKomisyonu: { aciklama: 'Şablon alanı (yaklasikMaliyetKomisyonu)' },
+  gorevlendirmeMetni: { aciklama: 'Şablon alanı (gorevlendirmeMetni)' },
+  muayeneKomisyonMetni: { aciklama: 'Şablon alanı (muayeneKomisyonMetni)' },
+  notlar: { aciklama: 'Şablon alanı (notlar)' },
 };
 
 export const DogrudanTeminOnayBelgesiMapping = dataMapping;
@@ -174,6 +246,16 @@ export const DogrudanTeminSonucOnayBelgesiMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Başkan Ünvanı",
   },
+  komisyon: {
+    tablo: "DATA_TeminKomisyon",
+    sutun: "*",
+    iliskili_id: "temin_dosya_id",
+    altEslestirme: {
+      adSoyad: "ad_soyad",
+      unvan: "unvan",
+      gorevi: "gorev",
+    },
+  },
 };
 
 export const IdareOnayBelgesiMapping: ProcessMapping = {
@@ -219,6 +301,16 @@ export const IdareOnayBelgesiMapping: ProcessMapping = {
     tablo: "DATA_TeminDosyasi",
     sutun: "butce_tertibi",
     aciklama: "Bütçe Tertibi",
+  },
+  fiyatFarkiSartlari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Verilecekse Şartları",
+  },
+  fiyatFarkiDayanagi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "fiyat_farki_dayanagi",
+    aciklama: "Fiyat Farkı Dayanağı",
   },
   teminSekli: {
     tablo: "DATA_TeminDosyasi",

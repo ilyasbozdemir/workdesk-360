@@ -82,7 +82,16 @@ export const dataMapping: ProcessMapping = {
     tablo: 'DATA_TeminKomisyon',
     sutun: '*',
     aciklama: 'Muayene Kabul ve Teslim Alma Komisyon Üyeleri'
-  }
+  },
+  altKurumBizim: { aciklama: 'Şablon alanı (altKurumBizim)' },
+  gorevliler: { aciklama: 'Şablon alanı (gorevliler)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvani: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvani)' },
+  idareAdi: { aciklama: 'Şablon alanı (idareAdi)' },
+  isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
+  konu: { aciklama: 'Şablon alanı (konu)' },
+  kurumBizim: { aciklama: 'Şablon alanı (kurumBizim)' },
+  onayaSunulanTarih: { aciklama: 'Şablon alanı (onayaSunulanTarih)' },
 };
 
 export const KomisyonGorevlendirmeOnayiMapping = dataMapping;

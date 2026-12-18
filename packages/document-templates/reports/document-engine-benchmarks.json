@@ -1,0 +1,161 @@
+{
+  "Küçük (5 Kalem)": {
+    "itemCount": 5,
+    "phases": {
+      "phase1_sourceData": {
+        "min": 0.17,
+        "median": 0.41,
+        "p95": 2.05,
+        "max": 2.05
+      },
+      "phase2_mappingResolution": {
+        "min": 0.69,
+        "median": 0.82,
+        "p95": 4.94,
+        "max": 4.94
+      },
+      "phase3_templatePreparation": {
+        "min": 0.55,
+        "median": 0.68,
+        "p95": 1.15,
+        "max": 1.15
+      },
+      "phase4_snapshotLoad": {
+        "min": 0.03,
+        "median": 0.04,
+        "p95": 0.05,
+        "max": 0.05
+      },
+      "phase5_smartMerge": {
+        "min": 0.05,
+        "median": 0.07,
+        "p95": 2.18,
+        "max": 2.18
+      },
+      "phase6_reactRender": {
+        "min": 2.73,
+        "median": 3.21,
+        "p95": 16.26,
+        "max": 16.26
+      },
+      "phase7_pdfHtmlCompile": {
+        "min": 2,
+        "median": 2.28,
+        "p95": 2.93,
+        "max": 2.93
+      },
+      "total_endToEnd": {
+        "min": 6.76,
+        "median": 7.93,
+        "p95": 27.76,
+        "max": 27.76
+      }
+    }
+  },
+  "Orta (50 Kalem)": {
+    "itemCount": 50,
+    "phases": {
+      "phase1_sourceData": {
+        "min": 0.25,
+        "median": 0.33,
+        "p95": 8.72,
+        "max": 8.72
+      },
+      "phase2_mappingResolution": {
+        "min": 0.8,
+        "median": 0.91,
+        "p95": 5.36,
+        "max": 5.36
+      },
+      "phase3_templatePreparation": {
+        "min": 0.6,
+        "median": 0.73,
+        "p95": 7.06,
+        "max": 7.06
+      },
+      "phase4_snapshotLoad": {
+        "min": 0.06,
+        "median": 0.07,
+        "p95": 0.23,
+        "max": 0.23
+      },
+      "phase5_smartMerge": {
+        "min": 0.06,
+        "median": 0.07,
+        "p95": 0.14,
+        "max": 0.14
+      },
+      "phase6_reactRender": {
+        "min": 3.25,
+        "median": 4.27,
+        "p95": 9.79,
+        "max": 9.79
+      },
+      "phase7_pdfHtmlCompile": {
+        "min": 2.24,
+        "median": 2.98,
+        "p95": 10.88,
+        "max": 10.88
+      },
+      "total_endToEnd": {
+        "min": 8.07,
+        "median": 9.44,
+        "p95": 30.92,
+        "max": 30.92
+      }
+    }
+  },
+  "Büyük (200 Kalem)": {
+    "itemCount": 200,
+    "phases": {
+      "phase1_sourceData": {
+        "min": 0.5,
+        "median": 0.62,
+        "p95": 2.74,
+        "max": 2.74
+      },
+      "phase2_mappingResolution": {
+        "min": 0.91,
+        "median": 1.11,
+        "p95": 1.4,
+        "max": 1.4
+      },
+      "phase3_templatePreparation": {
+        "min": 0.62,
+        "median": 0.79,
+        "p95": 1.11,
+        "max": 1.11
+      },
+      "phase4_snapshotLoad": {
+        "min": 0.13,
+        "median": 0.16,
+        "p95": 0.24,
+        "max": 0.24
+      },
+      "phase5_smartMerge": {
+        "min": 0.06,
+        "median": 0.08,
+        "p95": 0.15,
+        "max": 0.15
+      },
+      "phase6_reactRender": {
+        "min": 3.84,
+        "median": 4.44,
+        "p95": 4.98,
+        "max": 4.98
+      },
+      "phase7_pdfHtmlCompile": {
+        "min": 2.62,
+        "median": 3.02,
+        "p95": 4,
+        "max": 4
+      },
+      "total_endToEnd": {
+        "min": 9.33,
+        "median": 10.27,
+        "p95": 12.08,
+        "max": 12.08
+      }
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "id": "arastirma-mektubu",
+  "moduleId": "direct-procurement",
+  "name": "arastirma-mektubu",
+  "title": "Yaklaşık Maliyet Araştırma Mektubu",
+  "description": "4734 sayılı Kamu İhale Kanunu kapsamında yaklaşık maliyet tespiti için piyasa fiyat araştırması amacıyla firmalara gönderilen araştırma yazısı.",
+  "category": "piyasa-arastirmasi",
+  "version": 1,
+  "semver": "1.0.0",
+  "status": "published",
+  "changeNote": "İlk sürüm: firma bazlı ortalanmış hitap veya firmasız 'Sayın İlgili;' satır başı, komisyon üyeleri ve dinamik kalem tablosu.",
+  "orientation": "portrait",
+  "layout": "official-document",
+  "createdAt": "2026-12-17T00:00:00.000Z",
+  "updatedAt": "2026-12-17T00:00:00.000Z",
+  "fields": [
+    {
+      "key": "antetSatirlari",
+      "label": "Kurum Antet Satırları",
+      "type": "array",
+      "required": true,
+      "description": "Resmî Yazışma Yönetmeliğine uygun T.C., kurum ve harcama birimi üst başlık satırları.",
+      "sourceHint": "InstitutionalHeaderProvider / TANIM_Kurum"
+    },
+    {
+      "key": "evrakSayisi",
+      "label": "Evrak Sayısı",
+      "type": "string",
+      "required": false,
+      "description": "Resmî evrak sayısı (DETSİS formatı).",
+      "sourceHint": "InstitutionalHeaderProvider"
+    },
+    {
+      "key": "dosyaTarihi",
+      "label": "Belge Tarihi",
+      "type": "date",
+      "required": false,
+      "description": "Araştırma mektubunun düzenlenme tarihi.",
+      "sourceHint": "DATA_TeminDosyasi.dosya_acilis_tarihi"
+    },
+    {
+      "key": "dosyaKonusu",
+      "label": "Konu",
+      "type": "string",
+      "required": false,
+      "defaultValue": "Fiyat Araştırması",
+      "description": "Üst yazı konu satırı."
+    },
+    {
+      "key": "firmaUnvani",
+      "label": "Firma Unvanı",
+      "type": "string",
+      "required": false,
+      "description": "Belirli bir firmaya gönderiliyorsa firma unvanı; boşsa genel 'Sayın İlgili;' satır başı kullanılır.",
+      "sourceHint": "DATA_TeminFirma / selectedFirma"
+    },
+    {
+      "key": "firmaAdresi",
+      "label": "Firma Adresi",
+      "type": "string",
+      "required": false,
+      "description": "Hedef firmanın açık adresi."
+    },
+    {
+      "key": "firmaSehir",
+      "label": "Firma İlçe / İl",
+      "type": "string",
+      "required": false,
+      "description": "Hedef firmanın ilçe/il bilgisi."
+    },
+    {
+      "key": "aciklamaMetni",
+      "label": "Araştırma Metni",
+      "type": "string",
+      "required": false,
+      "description": "Yaklaşık maliyet piyasa araştırması talep paragrafı."
+    },
+    {
+      "key": "fiyatKomisyonu",
+      "label": "Piyasa Fiyat Araştırma Görevlileri",
+      "type": "array",
+      "required": false,
+      "description": "Mektup altında yer alacak araştırma görevlileri / komisyon üyeleri.",
+      "sourceHint": "DATA_TeminKomisyon"
+    },
+    {
+      "key": "ihtiyacKalemleri",
+      "label": "Araştırılacak Kalemler",
+      "type": "array",
+      "required": true,
+      "description": "Fiyatı sorulacak mal, hizmet, danışmanlık veya yapım kalemleri.",
+      "sourceHint": "DATA_TeminKalem"
+    },
+    {
+      "key": "kurumIci",
+      "label": "Kurum İçi / Dışı Yazışma",
+      "type": "boolean",
+      "required": false,
+      "defaultValue": false,
+      "description": "Dış yazışma olduğu için varsayılan olarak iletişim bilgileri alt bilgide gösterilir."
+    }
+  ],
+  "variants": {
+    "mal": {
+      "key": "mal",
+      "label": "Mal Alımı",
+      "description": "Malzeme adı, özelliği, birimi, miktarı ve fiyat kolonlarıyla araştırma mektubu.",
+      "itemDescriptionText": "mal"
+    },
+    "hizmet": {
+      "key": "hizmet",
+      "label": "Hizmet Alımı",
+      "description": "Hizmet adı, niteliği, birimi/süresi ve fiyat kolonlarıyla araştırma mektubu.",
+      "itemDescriptionText": "hizmet"
+    },
+    "danismanlik": {
+      "key": "danismanlik",
+      "label": "Danışmanlık Hizmet Alımı",
+      "description": "Danışmanlık konusu ve kapsam kolonlarıyla araştırma mektubu.",
+      "itemDescriptionText": "danışmanlık hizmet"
+    },
+    "yapim": {
+      "key": "yapim",
+      "label": "Yapım İşleri",
+      "description": "İmalat/iş kalemi adı ve teknik tarifi kolonlarıyla araştırma mektubu.",
+      "itemDescriptionText": "yapım / imalat iş"
+    }
+  }
+}

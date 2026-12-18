@@ -1,8 +1,9 @@
 import React from 'react'
-import { Edit2, Trash2 } from 'lucide-react'
+import { Edit2, FolderOpen, Trash2 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
 import { Kalem } from '../malzemeler.hooks'
+import { MalzemeDosyalariPopover } from './MalzemeDosyalariPopover'
 
 interface MalzemeTableRowProps {
   item: Kalem
@@ -84,7 +85,20 @@ export function MalzemeTableRow({
         {item.birim}
       </td>
       <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex justify-end items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <MalzemeDosyalariPopover
+            malzeme={item}
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Kullanıldığı Doğrudan Temin Dosyaları"
+                className="h-7 w-7 p-0 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+              </Button>
+            }
+          />
           <Button
             variant="ghost"
             size="sm"

@@ -103,14 +103,14 @@ export const OlayOrgusuTimelineView: React.FC<OlayOrgusuTimelineViewProps> = ({ 
           (
             SELECT COUNT(f.id) 
             FROM DATA_TeminFirma f 
-            WHERE f.temin_dosya_id = d.id OR f.dosya_id = d.id
+            WHERE f.temin_dosya_id = d.id AND COALESCE(f.aktif_mi, 1) = 1
           ) as firma_sayisi,
           COALESCE(
             (
               SELECT COALESCE(tf.unvan, f.unvan)
               FROM DATA_TeminFirma f
               LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-              WHERE (f.temin_dosya_id = d.id OR f.dosya_id = d.id) AND (f.kazandi_mi = 1 OR f.kazanan_mi = 1)
+              WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
               LIMIT 1
             ),
             (
@@ -119,10 +119,10 @@ export const OlayOrgusuTimelineView: React.FC<OlayOrgusuTimelineViewProps> = ({ 
           ) as kazanan_firma,
           COALESCE(
             (
-              SELECT COALESCE(tf.vergi_no, f.vergi_no)
+              SELECT tf.vergi_no
               FROM DATA_TeminFirma f
               LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-              WHERE (f.temin_dosya_id = d.id OR f.dosya_id = d.id) AND (f.kazandi_mi = 1 OR f.kazanan_mi = 1)
+              WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
               LIMIT 1
             ),
             (
@@ -131,9 +131,9 @@ export const OlayOrgusuTimelineView: React.FC<OlayOrgusuTimelineViewProps> = ({ 
           ) as kazanan_vkn,
           COALESCE(
             (
-              SELECT COALESCE(f.teklif_toplami, 0)
+              SELECT ROUND(COALESCE(f.teklif_toplami_kurus, 0) / 100.0, 2)
               FROM DATA_TeminFirma f
-              WHERE (f.temin_dosya_id = d.id OR f.dosya_id = d.id) AND (f.kazandi_mi = 1 OR f.kazanan_mi = 1)
+              WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
               LIMIT 1
             ),
             d.net_odenen,

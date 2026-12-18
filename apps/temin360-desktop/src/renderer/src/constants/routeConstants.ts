@@ -9,8 +9,11 @@ export const APP_ROUTES = {
   YENI_DOSYA: "/dosyalar/yeni",
   DOSYA_SIHIRBAZ: "/dosyalar/sihirbaz",
   DOSYA_MANAGE: "/dosyalar/manage",
-  DOSYA_DETAY: "/takip",
+  DOSYA_DETAY: "/dosya/detay",
+  DOSYA_DETAY_MERKEZI: "/dosya/detay",
+  DOSYA_DETAY_KLASIK: "/takip",
   CIKTI_MERKEZI_DASHBOARD: "/cikti-merkezi",
+  DENETIM_MASASI: "/denetim-masasi",
 
   // Modüller
   PROJELER: "/projeler",
@@ -75,6 +78,8 @@ export const APP_ROUTES = {
   HIZLI_DOSYA_EKLE: "/hizli-dosya-ekle",
   DOSYA_KUNYE: "/dosya/kunye",
   DOSYA_EVRAK_AKISI: "/dosya/evrak-akisi",
+  DOSYA_BELGE_YONETIMI: "/dosya/belge-yonetimi",
+  DOSYA_SUREC_HARITASI: "/dosya/surec-haritasi",
   BELGE_ONIZLEME: "/dosya/belge-onizleme",
   MODUL_MAGAZASI: "/modul-magazasi",
   SUREC_STUDYOSU: "/surec-studyosu",

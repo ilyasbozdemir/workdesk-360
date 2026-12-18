@@ -4,11 +4,13 @@ import {
   ArrowRight,
   CheckCircle2,
   Compass,
+  Copy,
   Download,
   Edit3,
   Eye,
   FileText,
   Layers,
+  Lock,
   Maximize2,
   Minimize2,
   MoreVertical,
@@ -18,10 +20,12 @@ import {
   Send,
   Sliders,
   Sparkles,
+  Unlock,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import type { DocumentEditorConflictState } from "../../../../../store/globalDocumentPreviewStore";
 import { usePrintQueueStore } from "../../../../../store/printQueueStore";
 import { useWorkspaceStore } from "../../../../../store/workspaceStore";
 import { ExcelStylePrintModal, PrintSettings } from "../../../../../components/ui/ExcelStylePrintModal";
@@ -42,6 +46,13 @@ interface DocumentPreviewHeaderProps {
   saveSuccess: boolean;
   saveError?: string | null;
   isDirty?: boolean;
+  isLocked?: boolean;
+  baseVersion?: number;
+  persistentDocumentId?: string | null;
+  conflictState?: DocumentEditorConflictState | null;
+  handleResolveConflict?: (strategy: "keep_mine" | "use_server") => void;
+  handleToggleLock?: () => Promise<void>;
+  handleCreateIndependentCopy?: () => Promise<void>;
   handleSaveToDb: () => Promise<void>;
   isPrinting: boolean;
   handlePrint: (options?: any) => Promise<void>;
@@ -62,6 +73,8 @@ interface DocumentPreviewHeaderProps {
   onSelectTemplate?: (id: string) => void;
   isEditingMode?: boolean;
   setIsEditingMode?: (editing: boolean | ((prev: boolean) => boolean)) => void;
+  kurumIci?: boolean;
+  onChangeKurumIci?: (val: boolean) => void;
 }
 
 export function DocumentPreviewHeader({
@@ -80,6 +93,13 @@ export function DocumentPreviewHeader({
   saveSuccess,
   saveError,
   isDirty = false,
+  isLocked = false,
+  baseVersion = 0,
+  persistentDocumentId = null,
+  conflictState = null,
+  handleResolveConflict,
+  handleToggleLock,
+  handleCreateIndependentCopy,
   handleSaveToDb,
   isPrinting,
   handlePrint,
@@ -100,6 +120,8 @@ export function DocumentPreviewHeader({
   onSelectTemplate,
   isEditingMode = false,
   setIsEditingMode,
+  kurumIci = true,
+  onChangeKurumIci,
 }: DocumentPreviewHeaderProps): React.JSX.Element {
   const { activeDosyaId: workspaceDosyaId } = useWorkspaceStore();
   const targetDosyaId = propDosyaId || workspaceDosyaId;
@@ -171,27 +193,16 @@ export function DocumentPreviewHeader({
               </span>
             )}
 
-            {/* Yönlendirme Modu Rozeti */}
-            {disableDocumentGuidance !== undefined &&
-              (!disableDocumentGuidance
-                ? (
-                  <span
-                    className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 shrink-0"
-                    title="Kılavuzlu Belge Çıkarma Modu (Aşama belgeleri sırayla çıkarılır)"
-                  >
-                    <Compass className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                    <span>Kılavuzlu Mod</span>
-                  </span>
-                )
-                : (
-                  <span
-                    className="hidden 2xl:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 shrink-0"
-                    title="Serbest Belge Çıkarma Modu"
-                  >
-                    <Sparkles className="w-3 h-3 text-slate-500" />
-                    <span>Serbest Mod</span>
-                  </span>
-                ))}
+            {/* Yönlendirme Modu Rozeti (Yalnızca Kılavuzlu Modda Göster) */}
+            {disableDocumentGuidance === false && (
+              <span
+                className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 shrink-0"
+                title="Kılavuzlu Belge Çıkarma Modu (Aşama belgeleri sırayla çıkarılır)"
+              >
+                <Compass className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                <span>Kılavuzlu</span>
+              </span>
+            )}
 
             {/* Kılavuzlu Modda Sıradaki Belge Butonu */}
             {!disableDocumentGuidance && nextTemplate && onSelectTemplate && (
@@ -204,15 +215,6 @@ export function DocumentPreviewHeader({
                 <span>Sıradaki Belge</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
-            )}
-
-            {docKey && (
-              <span
-                className="hidden 2xl:inline-flex text-[10px] font-mono font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60 px-1.5 py-0.5 rounded-md shrink-0"
-                title={`Şablon ID: ${docKey}`}
-              >
-                {docKey}
-              </span>
             )}
 
             {isQueued && (
@@ -232,6 +234,39 @@ export function DocumentPreviewHeader({
             )}
           </div>
         </div>
+
+        {/* Orta: Yazışma Kapsamı & Alt Bilgi (Kurum İçi / Kurum Dışı) Hızlı Seçici */}
+        {onChangeKurumIci && (
+          <div
+            className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/70 rounded-xl p-0.5 shrink-0 h-8"
+            title="Yazışma Kapsamı & Alt Bilgi: Kurum İçi alt bilgisiz, Kurum Dışı resmi iletişim alt bilgili basılır"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeKurumIci(true)}
+              className={`h-7 px-2 sm:px-2.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                kurumIci !== false
+                  ? "bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-2xs ring-1 ring-amber-300/70 dark:ring-amber-700/60"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+              title="Kurum İçi: Sayfa altında iletişim/adres alt bilgisi basılmaz"
+            >
+              <span>Kurum İçi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeKurumIci(false)}
+              className={`h-7 px-2 sm:px-2.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                kurumIci === false
+                  ? "bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 shadow-2xs ring-1 ring-blue-300/70 dark:ring-blue-700/60"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+              title="Kurum Dışı: Sayfa altında adres, web, e-posta, KEP alt bilgisi basılır"
+            >
+              <span>Kurum Dışı</span>
+            </button>
+          </div>
+        )}
 
         {/* Sağ: Aksiyon Grupları */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -339,7 +374,7 @@ export function DocumentPreviewHeader({
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            className={`h-8 px-2 sm:px-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer border shrink-0 ${
+            className={`w-8 h-8 rounded-xl font-bold transition-all flex items-center justify-center text-xs cursor-pointer border shrink-0 ${
               sidebarOpen
                 ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800"
                 : "bg-white text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 hover:bg-slate-50"
@@ -349,30 +384,63 @@ export function DocumentPreviewHeader({
               : "Belge Ayarlarını Göster"}
           >
             <Sliders className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span className="hidden xl:inline">
-              {sidebarOpen ? "Ayarlar Açık" : "Ayarlar"}
-            </span>
           </button>
 
           <div className="w-px h-4 bg-slate-200 dark:bg-slate-800 mx-0.5 shrink-0 hidden sm:block" />
 
-          {/* GRUP 2: Veri Yenileme & Kaydet */}
+          {/* GRUP 2: Kopya Oluştur, Kilit, Veri Yenileme & Kaydet */}
+          {handleCreateIndependentCopy && (
+            <button
+              type="button"
+              onClick={handleCreateIndependentCopy}
+              className="w-8 h-8 rounded-xl font-bold transition-all flex items-center justify-center text-xs cursor-pointer border bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border-slate-200 hover:border-indigo-300 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-indigo-950/40 shrink-0"
+              title="Bu belgeden bağımsız yeni bir belge kopyası oluştur"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {persistentDocumentId && handleToggleLock && (
+            <button
+              type="button"
+              onClick={handleToggleLock}
+              className={`h-8 px-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1 text-[11px] cursor-pointer border shrink-0 ${
+                isLocked
+                  ? "bg-amber-100 hover:bg-amber-200 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                  : "bg-white hover:bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800"
+              }`}
+              title={
+                isLocked
+                  ? `Belge Kilitli (v${baseVersion}) — Kilidi açmak için tıklayın`
+                  : `Belge Açık (v${baseVersion}) — Kilitlemek için tıklayın`
+              }
+            >
+              {isLocked
+                ? <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />
+                : <Unlock className="w-3.5 h-3.5" />}
+              <span className="hidden xl:inline">{isLocked ? "Kilitli" : `v${baseVersion}`}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleRefreshFromDb}
-            disabled={isSaving}
-            className="w-8 h-8 2xl:w-auto 2xl:px-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer border bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-700 border-slate-200 hover:border-teal-300 dark:bg-slate-900 dark:hover:bg-teal-950/40 dark:text-slate-200 dark:hover:text-teal-300 dark:border-slate-800 dark:hover:border-teal-800 shadow-2xs group shrink-0"
-            title="Dosyadaki güncel kalemleri, teklifleri ve güncellenen komisyon kadrosunu senkronize eder (Smart Refresh)"
+            disabled={isSaving || isLocked}
+            className="w-8 h-8 rounded-xl font-bold transition-all flex items-center justify-center text-xs cursor-pointer border bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-700 border-slate-200 hover:border-teal-300 dark:bg-slate-900 dark:hover:bg-teal-950/40 dark:text-slate-200 dark:hover:text-teal-300 dark:border-slate-800 dark:hover:border-teal-800 shadow-2xs group shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            title={
+              isLocked
+                ? "Kilitli belge verisi yenilenemez"
+                : "Verileri Senkronize Et (Dosyadaki güncel kalemler, teklifler ve komisyon kadrosunu yeniler)"
+            }
           >
             <RefreshCw className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:rotate-180 transition-transform duration-500" />
-            <span className="hidden 2xl:inline">Verileri Senkronize Et</span>
           </button>
 
           <button
             type="button"
             onClick={handleSaveToDb}
-            disabled={isSaving}
-            className={`h-8 px-2.5 sm:px-3 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer shadow-2xs shrink-0 ${
+            disabled={isSaving || isLocked}
+            className={`h-8 px-2.5 sm:px-3 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer shadow-2xs shrink-0 disabled:opacity-60 disabled:cursor-not-allowed ${
               saveError
                 ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/30 ring-2 ring-rose-500/50"
                 : saveSuccess
@@ -586,7 +654,36 @@ export function DocumentPreviewHeader({
           </button>
         </div>
       </div>
-      {saveError && (
+      {conflictState && (
+        <div className="bg-amber-50 border-t border-amber-300 px-4 py-1.5 text-xs text-amber-900 flex items-center justify-between dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              <strong>Sürüm Çakışması:</strong> {conflictState.message}
+              {conflictState.actualVersion ? ` (Sunucu sürümü: v${conflictState.actualVersion})` : ""}
+            </span>
+          </div>
+          {handleResolveConflict && (
+            <div className="flex items-center gap-2 shrink-0 ml-3">
+              <button
+                type="button"
+                onClick={() => handleResolveConflict("keep_mine")}
+                className="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+              >
+                Benim Değişikliklerimi Koru
+              </button>
+              <button
+                type="button"
+                onClick={() => handleResolveConflict("use_server")}
+                className="px-2 py-0.5 rounded border border-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-[11px] font-bold cursor-pointer"
+              >
+                Sunucu Sürümünü Yükle
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {saveError && !conflictState && (
         <div className="bg-rose-50 border-t border-rose-200 px-4 py-1.5 text-xs text-rose-800 flex items-center justify-between dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200 animate-in fade-in duration-200">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />

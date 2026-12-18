@@ -1,12 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react'
-import {
-  AlertDialogProvider,
-  useConfirm,
-  useAlert,
-  dialogs
-} from '../AlertDialogProvider'
+import { AlertDialogProvider } from '../AlertDialogProvider'
+import { useConfirm, useAlert, dialogs } from '../alertDialogContext'
 import { overlayManager } from '../../../services/overlay/overlayManager'
 
 function TestConsumerComponent() {

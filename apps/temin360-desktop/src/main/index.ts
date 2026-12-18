@@ -148,7 +148,16 @@ try {
 }
 
 import { appLogger } from './logger'
+import { cleanupOrphanedTempDirs } from './security/logRedaction'
 appLogger.init()
+try {
+  const cleanedTemp = cleanupOrphanedTempDirs(join(app.getPath('userData'), 'dtm_temp'))
+  if (cleanedTemp > 0) {
+    console.info(`[Startup] ${cleanedTemp} adet sahipsiz dtm_temp çökme artığı temizlendi.`)
+  }
+} catch {
+  // Açılış temizlik hatası uygulamayı durdurmaz
+}
 
 const logDir = join(app.getPath('userData'), 'logs')
 try {
@@ -643,7 +652,16 @@ if (!gotTheLock && !isMultiInstance) {
       window.webContents.on('before-input-event', (event, input) => {
         const isR = input.key.toLowerCase() === 'r'
         const isF = input.key.toLowerCase() === 'f'
+        const isI = input.key.toLowerCase() === 'i'
+        const isF12 = input.key === 'F12'
         const isCommandOrControl = input.control || input.meta
+
+        // Geliştirici konsolu: F12 veya Ctrl+Shift+I her ortamda açılabilir.
+        if (isF12 || (isCommandOrControl && input.shift && isI)) {
+          window.webContents.toggleDevTools()
+          event.preventDefault()
+          return
+        }
 
         if (isCommandOrControl && isR) {
           if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
@@ -706,14 +724,8 @@ if (!gotTheLock && !isMultiInstance) {
       return false
     })
 
-    // Güvenlik: Production'da DevTools açılmasını tamamen engelle
-    app.on('browser-window-created', (_, window) => {
-      if (!is.dev) {
-        window.webContents.on('devtools-opened', () => {
-          window.webContents.closeDevTools()
-        })
-      }
-    })
+    // Not: Production'da DevTools, kullanıcı talebiyle F12 / Ctrl+Shift+I ile
+    // açılabilir (yukarıdaki before-input-event). Otomatik kapatma uygulanmaz.
 
     const closeAllSecondaryWindows = () => {
       const windows = BrowserWindow.getAllWindows()

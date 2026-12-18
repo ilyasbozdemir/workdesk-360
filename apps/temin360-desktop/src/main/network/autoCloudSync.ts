@@ -4,10 +4,12 @@ import crypto from 'crypto'
 import { app } from 'electron'
 import nodemailer from 'nodemailer'
 import { workspaceManager } from '../database/workspace'
-import { getSmtpSetting } from '../utils/settingsHelper'
+import { getSetting, getSmtpSetting } from '../utils/settingsHelper'
 import { getDeviceInfo } from '../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../utils/anonymousDevice'
 import type { BackupManifest } from '../../shared/types/backupManifest'
+import { evaluateUploadConflict, summarizeRemoteBackups, type RemoteBackupFile } from '../ipc/workspace/gdriveConflict'
+import { markDevicePresenceOffline } from '../ipc/workspace/devicePresenceService'
 
 export async function performAutoCloudSync(): Promise<void> {
   try {
@@ -16,12 +18,9 @@ export async function performAutoCloudSync(): Promise<void> {
     const urlRow = db.prepare("SELECT value FROM settings WHERE key = 'sync_server_url'").get() as
       | { value: string }
       | undefined
-    const tokenRow = db
-      .prepare("SELECT value FROM settings WHERE key = 'sync_server_token'")
-      .get() as { value: string } | undefined
 
     const syncUrl = urlRow?.value
-    const syncToken = tokenRow?.value
+    const syncToken = getSetting('sync_server_token')
 
     let dosyalar: unknown[] = []
     const dCheck = db
@@ -31,15 +30,15 @@ export async function performAutoCloudSync(): Promise<void> {
       dosyalar = db.prepare('SELECT * FROM dosyalar LIMIT 100').all()
     }
 
-    // 1. Bulut API Eşitlemesi
-    if (syncUrl) {
+    // 1. Bulut API Eşitlemesi (Yalnızca hem URL hem geçerli yetki jetonu tanımlanmışsa çalışır)
+    if (syncUrl && syncToken) {
       const cleanUrl = String(syncUrl).trim().replace(/\/+$/, '')
       const fullUrl = `${cleanUrl}/api/sync`
 
       await fetch(fullUrl, {
         method: 'POST',
         headers: {
-          Authorization: syncToken ? `Bearer ${syncToken}` : 'Bearer dta_desktop_client',
+          Authorization: `Bearer ${syncToken}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -75,8 +74,7 @@ export async function performAutoCloudSync(): Promise<void> {
             auth: {
               user: user,
               pass: pass
-            },
-            tls: { rejectUnauthorized: false }
+            }
           })
 
           const curFile = workspaceManager.getCurrentFilePath()
@@ -106,29 +104,22 @@ export async function performAutoCloudSync(): Promise<void> {
           '[AutoCloudSync] Dosyada değişiklik bulunmadığı için Google Drive yüklemesi atlandı.'
         )
       } else {
-        const gdriveRow = db
-          .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-          .get() as { value?: string } | undefined
-        let token = gdriveRow?.value
+        let token = getSetting('gdriveAccessToken') || undefined
         if (!token) {
           try {
-            const refreshRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveRefreshToken'")
-              .get() as { value?: string } | undefined
+            const refreshVal = getSetting('gdriveRefreshToken')
             const clientIdRow = db
               .prepare("SELECT value FROM settings WHERE key = 'gdriveClientId'")
               .get() as { value?: string } | undefined
-            const clientSecretRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveClientSecret'")
-              .get() as { value?: string } | undefined
-            if (refreshRow?.value && clientIdRow?.value && clientSecretRow?.value) {
+            const clientSecretVal = getSetting('gdriveClientSecret')
+            if (refreshVal && clientIdRow?.value && clientSecretVal) {
               const res = await fetch('https://oauth2.googleapis.com/token', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: new URLSearchParams({
                   client_id: clientIdRow.value.trim(),
-                  client_secret: clientSecretRow.value.trim(),
-                  refresh_token: refreshRow.value.trim(),
+                  client_secret: clientSecretVal.trim(),
+                  refresh_token: refreshVal.trim(),
                   grant_type: 'refresh_token'
                 }).toString()
               })
@@ -136,9 +127,8 @@ export async function performAutoCloudSync(): Promise<void> {
                 const data = (await res.json()) as { access_token?: string }
                 if (data.access_token) {
                   token = data.access_token
-                  db.prepare(
-                    "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveAccessToken', ?)"
-                  ).run(token)
+                  const { localSecretVault } = await import('../security/localSecretVault')
+                  localSecretVault.setSecret('gdriveAccessToken', token)
                 }
               }
             }
@@ -206,6 +196,49 @@ export async function performAutoCloudSync(): Promise<void> {
             const devInfo = getDeviceInfo()
             const anonymousDeviceId = getAnonymousDeviceId()
             const sha256 = crypto.createHash('sha256').update(fileData).digest('hex')
+
+            // 0. Kapanış öncesi #114 çakışma koruması: Eski cihazın kapanması yeni verinin üzerine yazamaz!
+            const projectIdForCheck = activeMeta?.project_id || ''
+            if (projectIdForCheck) {
+              try {
+                const listQ = encodeURIComponent(
+                  `'${folderId}' in parents and trashed = false`
+                )
+                const listRes = await fetch(
+                  `https://www.googleapis.com/drive/v3/files?q=${listQ}&fields=files(id,name,createdTime,modifiedTime,appProperties)&pageSize=50`,
+                  { headers: { Authorization: `Bearer ${cleanToken}` } }
+                )
+                if (listRes.ok) {
+                  const listData = (await listRes.json()) as { files?: RemoteBackupFile[] }
+                  const remoteSummary = summarizeRemoteBackups(
+                    listData.files || [],
+                    projectIdForCheck
+                  )
+                  const conflictEval = evaluateUploadConflict({
+                    localRevision: activeMeta?.data_revision || 1,
+                    localLastBackupId: activeMeta?.last_backup_id || null,
+                    localDeviceId: anonymousDeviceId,
+                    remote: remoteSummary
+                  })
+                  if (conflictEval.conflict) {
+                    console.warn(
+                      `[AutoCloudSync] Kapanış GDrive yüklemesi çakışma korumasıyla durduruldu (reason=${conflictEval.reason}).`
+                    )
+                    await markDevicePresenceOffline()
+                    return
+                  }
+                } else {
+                  // Fail-closed: bulut durumu doğrulanamıyorsa üzerine yazma
+                  console.warn('[AutoCloudSync] Bulut durumu doğrulanamadı; kapanış yüklemesi güvenli biçimde atlandı.')
+                  await markDevicePresenceOffline()
+                  return
+                }
+              } catch {
+                console.warn('[AutoCloudSync] Bulut ön kontrolü başarısız; kapanış yüklemesi güvenli biçimde atlandı.')
+                await markDevicePresenceOffline()
+                return
+              }
+            }
 
             // 1. Anonim Manifest Oluştur (Teknik metadata, kişisel/kurumsal veri içermez)
             const manifest: BackupManifest = {
@@ -414,6 +447,9 @@ export async function performAutoCloudSync(): Promise<void> {
     } catch {
       // Non-blocking gdrive fail-safe
     }
+
+    // Kapanışta bu cihazın aktiflik kaydını zarifçe çevrimdışı işaretle
+    await markDevicePresenceOffline()
   } catch {
     // Non-blocking fail-safe
   }

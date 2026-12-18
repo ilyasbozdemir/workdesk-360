@@ -1,5 +1,5 @@
 import React from 'react'
-import { Edit2, Trash2, Building, Hash, Users, MapPin, User } from 'lucide-react'
+import { Edit2, Trash2, Building, Hash, Users, MapPin, User, UserPlus } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 
 interface BirimListProps {
@@ -7,6 +7,7 @@ interface BirimListProps {
   personeller: any[]
   dataViewMode: 'list' | 'table' | string
   handleViewClick: (birim: any) => void
+  handleAddPersonelClick: (e: React.MouseEvent, birim: any) => void
   handleEditClick: (e: React.MouseEvent, birim: any) => void
   handleDeleteBirim: (e: React.MouseEvent, id: number) => void
 }
@@ -16,6 +17,7 @@ export const BirimList: React.FC<BirimListProps> = ({
   personeller,
   dataViewMode,
   handleViewClick,
+  handleAddPersonelClick,
   handleEditClick,
   handleDeleteBirim
 }) => {
@@ -83,6 +85,15 @@ export const BirimList: React.FC<BirimListProps> = ({
 
               <div className="flex items-center gap-1 pr-2">
                 <Button
+                  title="Birime Personel Ekle / Bağla"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => handleAddPersonelClick(e, birim)}
+                  className="h-8 w-8 p-0 text-slate-400 hover:text-emerald-600"
+                >
+                  <UserPlus className="w-4 h-4" />
+                </Button>
+                <Button
                   title="Düzenle"
                   variant="ghost"
                   size="sm"
@@ -139,6 +150,15 @@ export const BirimList: React.FC<BirimListProps> = ({
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      title="Birime Personel Ekle / Bağla"
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => handleAddPersonelClick(e, birim)}
+                      className="h-7 w-7 p-0 text-slate-400 hover:text-emerald-600"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"

@@ -1,14 +1,41 @@
 import { ipcMain } from 'electron'
 import {
+  decryptQueryResultRow,
+  decryptQueryResultRows,
+  rewriteParameterizedSqlForCrypto
+} from '@dt/database'
+import {
   workspaceManager,
   ensureSchemaIntegrity,
   extractTableAndAction
 } from '../../database/workspace'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
 import { validateSqlQuery, assertReadOnlyQuery } from '../utils/sqlGuard'
 import { validateIpcSender } from '../utils/senderGuard'
 import { withSchemaRetry } from '../utils/schemaRetry'
 
 import { handleDbTransaction, executeDbTransaction } from './dbTransaction'
+import { hardDeleteFirmaAtomic } from './firmaHardDelete'
+import { invalidateActiveDocumentContext } from '../procurement.ipc'
+
+const DOCUMENT_CONTEXT_TABLES = new Set([
+  'DATA_TeminDosyasi',
+  'DATA_TeminKalem',
+  'DATA_TeminFirma',
+  'DATA_TeminKalemTeklif',
+  'DATA_TeminKomisyon',
+  'DATA_TeminBelgeSnapshot',
+  'TANIM_Kurum',
+  'TANIM_Birim',
+  'TANIM_Personel',
+  'TANIM_Firma',
+  'settings'
+])
+import {
+  capturePreMutationSnapshot,
+  getRecentDbMutations,
+  logPostMutation
+} from './dbMutationWatcher'
 
 export { handleDbTransaction, executeDbTransaction }
 
@@ -34,13 +61,15 @@ export function registerDbCoreHandlers(): void {
 
       const executeQuery = async () => {
         const db = workspaceManager.getDb()
-        const stmt = db.prepare(sql)
+        const keys = workspaceKeyring.getActiveKeys()
+        const transformed = rewriteParameterizedSqlForCrypto(sql, params, keys)
+        const stmt = db.prepare(transformed.sql)
         if (!stmt.reader) {
           throw new Error(
             '[sqlGuard] db:query yalnızca veri okuma sorguları (SELECT) için kullanılabilir. Veri değiştirme işlemleri için db:run veya db:transaction kullanın.'
           )
         }
-        const rows = stmt.all(...params)
+        const rows = decryptQueryResultRows(stmt.all(...transformed.params), keys)
         return { success: true, data: rows }
       }
 
@@ -68,11 +97,14 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, params)
       assertReadOnlyQuery(sql)
       const db = workspaceManager.getDb()
-      const stmt = db.prepare(sql)
+      const keys = workspaceKeyring.getActiveKeys()
+      const transformed = rewriteParameterizedSqlForCrypto(sql, params, keys)
+      const stmt = db.prepare(transformed.sql)
       if (!stmt.reader) {
         throw new Error('[sqlGuard] db:get yalnızca veri okuma sorguları (SELECT) için kullanılabilir.')
       }
-      const row = stmt.get(...params) || null
+      const rawRow = stmt.get(...transformed.params) || null
+      const row = rawRow ? decryptQueryResultRow(rawRow, keys) : null
       return { success: true, data: row }
     } catch (error: any) {
       return { success: false, error: error.message }
@@ -90,11 +122,13 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, params)
       assertReadOnlyQuery(sql)
       const db = workspaceManager.getDb()
-      const stmt = db.prepare(sql)
+      const keys = workspaceKeyring.getActiveKeys()
+      const transformed = rewriteParameterizedSqlForCrypto(sql, params, keys)
+      const stmt = db.prepare(transformed.sql)
       if (!stmt.reader) {
         throw new Error('[sqlGuard] db:all yalnızca veri okuma sorguları (SELECT) için kullanılabilir.')
       }
-      const rows = stmt.all(...params)
+      const rows = decryptQueryResultRows(stmt.all(...transformed.params), keys)
       return { success: true, data: rows }
     } catch (error: any) {
       return { success: false, error: error.message }
@@ -113,12 +147,19 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, params)
       const executeRun = async () => {
         const db = workspaceManager.getDb()
-        const stmt = db.prepare(sql)
-        const info = stmt.run(...params)
+        const keys = workspaceKeyring.getActiveKeys()
+        const transformed = rewriteParameterizedSqlForCrypto(sql, params, keys)
+        const preSnap = capturePreMutationSnapshot(db, transformed.sql, transformed.params)
+        const stmt = db.prepare(transformed.sql)
+        const info = stmt.run(...transformed.params)
         const changes = Number(info.changes ?? 0)
+        logPostMutation(db, 'db:run', transformed.sql, transformed.params, changes, preSnap)
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
+          if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+            invalidateActiveDocumentContext()
+          }
           if (workspaceManager.isDirty()) {
             workspaceManager.saveDebounced(1000)
           }
@@ -151,12 +192,19 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, actualParams)
       const executeStmt = async () => {
         const db = workspaceManager.getDb()
-        const stmt = db.prepare(sql)
-        const info = stmt.run(...actualParams)
+        const keys = workspaceKeyring.getActiveKeys()
+        const transformed = rewriteParameterizedSqlForCrypto(sql, actualParams, keys)
+        const preSnap = capturePreMutationSnapshot(db, transformed.sql, transformed.params)
+        const stmt = db.prepare(transformed.sql)
+        const info = stmt.run(...transformed.params)
         const changes = Number(info.changes ?? 0)
+        logPostMutation(db, 'db:execute', transformed.sql, transformed.params, changes, preSnap)
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
+          if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+            invalidateActiveDocumentContext()
+          }
           if (workspaceManager.isDirty()) {
             workspaceManager.saveDebounced(1000)
           }
@@ -188,6 +236,9 @@ export function registerDbCoreHandlers(): void {
       validateSql: true,
       onMutation: (tableName, action, count) => {
         workspaceManager.recordMutation(tableName, action, count)
+        if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+          invalidateActiveDocumentContext()
+        }
       },
       onSave: () => {
         if (workspaceManager.isDirty()) {
@@ -198,6 +249,32 @@ export function registerDbCoreHandlers(): void {
   })
 
   /**
+   * Atomik Firma Fiziksel Silme İşleyicisi (`db:hard-delete-firma`)
+   * İlişki kontrolü (DATA_TeminFirma, DATA_TeminDosyasi [is_deleted=1 dahil], DATA_IhaleFirma,
+   * faturalar) ve silme tek SQLite transaction'ı içinde yürütülür (TOCTOU önlenir).
+   */
+  ipcMain.handle('db:hard-delete-firma', async (event, firmaId: number) => {
+    validateIpcSender(event, 'db:hard-delete-firma')
+    return hardDeleteFirmaAtomic(workspaceManager.getDb(), Number(firmaId), {
+      onMutation: (tableName, action, count) => {
+        workspaceManager.recordMutation(tableName, action, count)
+        if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+          invalidateActiveDocumentContext()
+        }
+      },
+      onSave: () => {
+        if (workspaceManager.isDirty()) {
+          workspaceManager.save()
+        }
+      }
+    })
+  })
+
+  ipcMain.handle('db:get-mutation-log', async (_event, limit?: number) => {
+    return getRecentDbMutations(limit)
+  })
+
+  /**
    * Teftiş ve Güvenlik Denetim Günlüğü İşleyicisi (`audit:get-history`)
    */
   ipcMain.handle(
@@ -205,8 +282,33 @@ export function registerDbCoreHandlers(): void {
     async (_, filter?: { recordId?: number; tableName?: string; limit?: number }) => {
       try {
         const db = workspaceManager.getDb()
-        const { getAuditHistory } = await import('@dt/database')
-        return getAuditHistory(db, filter)
+        const { getAuditHistory, decryptFieldValue, isEncryptedEnvelope } = await import('@dt/database')
+        const entries = getAuditHistory(db, filter)
+        const keys = workspaceKeyring.getActiveKeys()
+        if (!keys) return entries
+        const decodeAuditJson = (raw: string | null): string | null => {
+          if (!raw) return raw
+          try {
+            const parsed = JSON.parse(raw)
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return raw
+            let changed = false
+            const out: Record<string, unknown> = { ...parsed }
+            for (const [k, v] of Object.entries(out)) {
+              if (typeof v === 'string' && isEncryptedEnvelope(v)) {
+                out[k] = decryptFieldValue(v, keys, { strict: false })
+                changed = true
+              }
+            }
+            return changed ? JSON.stringify(out) : raw
+          } catch {
+            return raw
+          }
+        }
+        return entries.map((e) => ({
+          ...e,
+          old_values: decodeAuditJson(e.old_values),
+          new_values: decodeAuditJson(e.new_values)
+        }))
       } catch (err: any) {
         console.warn('[IPC] audit:get-history error:', err?.message || err)
         return []

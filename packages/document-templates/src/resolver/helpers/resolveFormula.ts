@@ -1,10 +1,21 @@
+export interface FormulaPrefetchedContext {
+  dosyaRow?: Record<string, any> | null;
+  kurumRow?: Record<string, any> | null;
+  kurumRowLoaded?: boolean;
+  kurumPrefetchCompleted?: boolean;
+}
+
 /**
  * Parses and resolves tokenized formula strings e.g. {{TANIM_Kurum.detsis_kodu}}
+ *
+ * `prefetched` satırları verilmişse aynı token kolonları için ikinci sorgu atılmaz;
+ * satır/kolon yoksa eski sorgu fallback'i korunur.
  */
 export async function resolveFormula(
   formul: string,
   activeDosyaId: number,
-  queryExecutor: (sql: string, params: any[]) => Promise<any[]>
+  queryExecutor: (sql: string, params: any[]) => Promise<any[]>,
+  prefetched?: FormulaPrefetchedContext
 ): Promise<string> {
   const tokenRegex = /\{\{([^}]+)\}\}/g;
   let resolved = formul;
@@ -36,16 +47,49 @@ export async function resolveFormula(
       }
 
       try {
-        let query = `SELECT ${column} FROM ${table} LIMIT 1`;
-        let params: any[] = [];
+        const prefetchedRow =
+          table === 'DATA_TeminDosyasi'
+            ? prefetched?.dosyaRow
+            : table === 'TANIM_Kurum'
+            ? prefetched?.kurumRow
+            : null;
+        const hasPrefetchedColumn = Boolean(
+          prefetchedRow &&
+            Object.prototype.hasOwnProperty.call(prefetchedRow, column)
+        );
+        const kurumLoadedEmpty =
+          table === 'TANIM_Kurum' &&
+          Boolean(prefetched?.kurumRowLoaded) &&
+          !prefetched?.kurumRow;
 
-        if (table.toLowerCase().startsWith('data_')) {
-          query = `SELECT ${column} FROM ${table} WHERE id = ? LIMIT 1`;
-          params = [activeDosyaId];
+        let val: any = '';
+        if (kurumLoadedEmpty) {
+          val = '';
+        } else if (hasPrefetchedColumn && prefetchedRow) {
+          val = prefetchedRow[column] ?? '';
+        } else {
+          let query = `SELECT ${column} FROM ${table} LIMIT 1`;
+          let params: any[] = [];
+
+          if (table.toLowerCase().startsWith('data_')) {
+            query = `SELECT ${column} FROM ${table} WHERE id = ? LIMIT 1`;
+            params = [activeDosyaId];
+          }
+
+          const res = await queryExecutor(query, params);
+          if (
+            table === 'TANIM_Kurum' &&
+            prefetched &&
+            prefetched.kurumPrefetchCompleted &&
+            !prefetched.kurumRow &&
+            Array.isArray(res) &&
+            res.length === 0
+          ) {
+            prefetched.kurumRow = null;
+            prefetched.kurumRowLoaded = true;
+          }
+          val = res?.[0]?.[column] ?? '';
         }
-
-        const res = await queryExecutor(query, params);
-        let val = res?.[0]?.[column] ?? '';
         if (parts[1] === 'temin_no_clean' && typeof val === 'string') {
           val = val.replace(/[^0-9]/g, '') || val;
         }

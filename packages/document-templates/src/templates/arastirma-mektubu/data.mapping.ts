@@ -74,6 +74,19 @@ export const dataMapping: ProcessMapping = {
       gorevi: "gorevi",
     },
   },
+  aciklamaMetni: { aciklama: 'Şablon alanı (aciklamaMetni)' },
+  adres: { aciklama: 'Şablon alanı (adres)' },
+  firmaAdresi: { aciklama: 'Şablon alanı (firmaAdresi)' },
+  firmaSehir: { aciklama: 'Şablon alanı (firmaSehir)' },
+  firmaUnvani: { aciklama: 'Şablon alanı (firmaUnvani)' },
+  gorevliler: { aciklama: 'Şablon alanı (gorevliler)' },
+  fiyatArastirmaGorevlileri: { aciklama: 'Piyasa Fiyat Araştırma Görevlileri' },
+  komisyon: { aciklama: 'Şablon alanı (komisyon)' },
+  komisyonUyeleri: { aciklama: 'Komisyon Üyeleri' },
+  sayinIlgili: { aciklama: 'Şablon alanı (sayinIlgili)' },
+  firmaId: { aciklama: 'Muhatap firma kimliği (TANIM_Firma.id)' },
+  selectedFirma: { aciklama: 'Seçili firma bilgisi' },
+  sehir: { aciklama: 'Şablon alanı (sehir)' },
 };
 
 export const ArastirmaMektubuMapping = dataMapping;

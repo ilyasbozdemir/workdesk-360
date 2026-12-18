@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>Dosya Detayı &amp; Denetim Merkezi — Birleşik Ekran Taslağı</title>
+<style>
+  :root {
+    --bg: #f1f5f9; --card: #ffffff; --line: #e2e8f0; --text: #1e293b; --muted: #64748b;
+    --blue: #2563eb; --blue-soft: #eff6ff; --green: #059669; --green-soft: #ecfdf5;
+    --amber: #d97706; --amber-soft: #fffbeb; --red: #e11d48; --red-soft: #fff1f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 16px; margin-bottom: 12px; }
+  .crumb { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .crumb b { color: var(--blue); }
+  .badge { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 5px 10px;
+    border: 1px solid #bfdbfe; background: var(--blue-soft); color: #1d4ed8; }
+  .hero { padding: 16px; margin-bottom: 12px; }
+  .hero-head { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .title { font-size: 19px; font-weight: 800; margin: 6px 0 4px; }
+  .meta { font-size: 12px; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 8px;
+    background: #f1f5f9; color: #475569; }
+  .cost { text-align: right; min-width: 190px; border: 1px solid #fde68a;
+    background: var(--amber-soft); border-radius: 14px; padding: 8px 14px; }
+  .cost small { display: block; font-size: 9px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+  .cost .num { font: 800 20px/1.2 Consolas, monospace; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; justify-content: flex-end; }
+  .btn { font-size: 11px; font-weight: 700; padding: 7px 11px; border-radius: 10px;
+    border: 1px solid var(--line); background: #fff; color: #334155; cursor: pointer; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.green { background: var(--green-soft); border-color: #a7f3d0; color: #047857; }
+  .btn.indigo { background: #eef2ff; border-color: #c7d2fe; color: #4338ca; }
+  .steps { display: flex; align-items: center; gap: 6px; padding: 10px 16px;
+    border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .step { font-size: 11px; font-weight: 700; color: var(--muted); padding: 6px 10px;
+    border-radius: 8px; white-space: nowrap; }
+  .step.on { background: var(--blue); color: #fff; }
+  .step.done { color: var(--blue); }
+  .step .n { display: inline-flex; width: 16px; height: 16px; border-radius: 999px;
+    align-items: center; justify-content: center; font-size: 9px; margin-right: 5px;
+    background: rgba(37,99,235,.12); }
+  .step.on .n { background: rgba(255,255,255,.25); }
+  .sep { flex: 1; height: 1px; background: var(--line); min-width: 10px; }
+  .tools { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px;
+    border-top: 1px solid var(--line); }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line);
+    padding: 0 16px; }
+  .tab { padding: 10px 12px; font-size: 12px; font-weight: 700; color: var(--muted);
+    border-bottom: 2px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--blue); border-color: var(--blue); }
+  .tab .count { font-size: 9px; background: #e2e8f0; color: #475569;
+    border-radius: 999px; padding: 1px 6px; margin-left: 5px; }
+  .grid { display: grid; grid-template-columns: 1fr 360px; gap: 12px; padding: 14px; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+  .panel { padding: 14px; }
+  .panel h3 { font-size: 13px; margin: 0 0 10px; display: flex; align-items: center;
+    justify-content: space-between; }
+  .panel h3 span { font-size: 10px; color: var(--muted); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--muted); padding: 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid #f1f5f9; }
+  td.r { text-align: right; }
+  .pill { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+  .pill.ok { background: var(--green-soft); color: #047857; }
+  .pill.warn { background: var(--amber-soft); color: #b45309; }
+  .pill.miss { background: var(--red-soft); color: #be123c; }
+  .doc { display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+    border: 1px solid var(--line); border-radius: 12px; margin-bottom: 7px; }
+  .doc:last-child { margin-bottom: 0; }
+  .doc .ico { width: 30px; height: 30px; border-radius: 9px; display: flex;
+    align-items: center; justify-content: center; font-size: 13px; background: #f1f5f9; }
+  .doc .body { flex: 1; min-width: 0; }
+  .doc .name { font-size: 12px; font-weight: 700; }
+  .doc .sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .empty { text-align: center; color: var(--muted); font-size: 11px; padding: 16px;
+    border: 1px dashed var(--line); border-radius: 12px; }
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .kpi { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px; text-align: center; }
+  .kpi b { display: block; font-size: 18px; }
+  .kpi span { font-size: 9px; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--muted); font-weight: 700; }
+  .note { font-size: 10px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ÜST ÇUBUK -->
+  <div class="card topbar">
+    <div class="crumb">Satın Alma Masası <span>/</span> Doğrudan Temin (4734) <span>/</span>
+      <b>Dosya 2026/50</b> <span>/</span> Dosya Detayı &amp; Denetim Merkezi</div>
+    <div class="badge">● AKTİF DOSYA: 2026/50 · 75.000 ₺</div>
+  </div>
+
+  <!-- DOSYA BAŞLIĞI + SÜREÇ -->
+  <div class="card hero">
+    <div class="hero-head">
+      <div>
+        <div class="chips">
+          <span class="chip" style="background:#eff6ff;color:#1d4ed8">2026/50</span>
+          <span class="chip" style="background:#fffbeb;color:#b45309">● DEVAM EDİYOR</span>
+          <span class="chip" style="background:#f8fafc;color:#64748b">Olduğu Gibi Aktarıldı</span>
+        </div>
+        <div class="title">Örnek Mahalle Salonu Çevresi Çit Çekilmesi Yapım İşi</div>
+        <div class="meta">Yapım İşi Alımı · Fen İşleri Müdürlüğü · 1 kalem · 1 ihtiyaç</div>
+      </div>
+      <div>
+        <div class="cost">
+          <small>Yaklaşık Maliyet · En Düşük Esası</small>
+          <div class="num">75.000,00 ₺</div>
+        </div>
+        <div class="actions">
+          <button class="btn green">₺ Mali Masaya Aktar</button>
+          <button class="btn">✎ Dosya Bilgileri</button>
+          <button class="btn indigo">◫ Belgeler</button>
+          <button class="btn primary">＋ Yeni Belge</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SÜREÇ ADIMLARI -->
+    <div class="steps">
+      <div class="step on"><span class="n">1</span>İhtiyaç Listesi &amp; Maliyet &amp; Onay</div>
+      <div class="sep"></div>
+      <div class="step"><span class="n">2</span>Piyasa Fiyat Araştırması</div>
+      <div class="sep"></div>
+      <div class="step"><span class="n">3</span>Yüklenici &amp; Sipariş İşlemleri</div>
+      <div class="sep"></div>
+      <div class="step"><span class="n">4</span>Muayene &amp; Kabul &amp; Ödeme</div>
+      <div class="sep"></div>
+      <div class="step"><span class="n">5</span>Klasör &amp; Kapaklar</div>
+    </div>
+  </div>
+
+  <!-- SEKMELER -->
+  <div class="card">
+    <div class="tabs">
+      <div class="tab">Özet &amp; Künye</div>
+      <div class="tab on">Belgeler &amp; Evrak Akışı <span class="count">12</span></div>
+      <div class="tab">Malzeme &amp; Firmalar <span class="count">1</span></div>
+      <div class="tab">Yazdırma &amp; Dağıtım</div>
+      <div class="tab">Geçmiş</div>
+    </div>
+
+    <div class="grid">
+      <!-- SOL: BELGE ÜRETİMİ -->
+      <div class="card panel" style="box-shadow:none">
+        <h3>Belgeler &amp; Evrak Akışı <span>Şablona tıkla → önizleme &amp; çıktı</span></h3>
+
+        <table>
+          <thead>
+            <tr><th>Belge</th><th>Aşama</th><th>Durum</th><th class="r">İşlem</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>İhtiyaç Listesi</b></td><td>1</td>
+              <td><span class="pill ok">Hazır</span></td><td class="r"><button class="btn">Aç</button></td></tr>
+            <tr><td><b>İhtiyaç Talep Formu</b></td><td>1</td>
+              <td><span class="pill ok">Hazır</span></td><td class="r"><button class="btn">Aç</button></td></tr>
+            <tr><td><b>Lüzum Müzekkeresi</b></td><td>1</td>
+              <td><span class="pill ok">Hazır</span></td><td class="r"><button class="btn">Aç</button></td></tr>
+            <tr><td><b>Doğrudan Temin Onay Belgesi</b></td><td>1</td>
+              <td><span class="pill warn">Eksik: harcama yetkilisi</span></td>
+              <td class="r"><button class="btn primary">Oluştur</button></td></tr>
+            <tr><td><b>Piyasa Fiyat Araştırma Tutanağı</b></td><td>2</td>
+              <td><span class="pill miss">Aşama kapalı</span></td><td class="r"><button class="btn" disabled>Bekliyor</button></td></tr>
+          </tbody>
+        </table>
+
+        <div class="note">
+          Bu ekranın amacı: süreci izlerken belgeyi aynı yerde üretmek.
+          Üretim sırasında eksik ön koşullar sağdaki panelde gösterilir; ilgili satıra gidip tamamlarsın.
+        </div>
+      </div>
+
+      <!-- SAĞ: SÜREÇ / BELGE DURUMU -->
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="card panel" style="box-shadow:none">
+          <h3>Belge Durumu <span>5/7 üretim</span></h3>
+          <div class="summary">
+            <div class="kpi"><b style="color:var(--green)">3</b><span>Hazır</span></div>
+            <div class="kpi"><b style="color:var(--amber)">1</b><span>Eksik</span></div>
+            <div class="kpi"><b style="color:var(--red)">1</b><span>Bekliyor</span></div>
+          </div>
+          <div class="note">Belge üretimi tek tıkla: Onay Belgesi oluşunca süreç sonraki aşamaya açılır.</div>
+        </div>
+
+        <div class="card panel" style="box-shadow:none">
+          <h3>Beklenen / Eksik <span>ön koşullar</span></h3>
+          <div class="doc">
+            <div class="ico">⚠️</div>
+            <div class="body">
+              <div class="name">Harcama yetkilisi tanımlı değil</div>
+              <div class="sub">Onay Belgesi imza sahibi için gerekli</div>
+            </div>
+            <button class="btn">Düzelt</button>
+          </div>
+          <div class="doc">
+            <div class="ico">ℹ️</div>
+            <div class="body">
+              <div class="name">Fiyat farkı dayanağı seçilmemiş</div>
+              <div class="sub">Opsiyonel · onay belgesinde kullanılır</div>
+            </div>
+            <button class="btn">Seç</button>
+          </div>
+          <div class="doc">
+            <div class="ico">✅</div>
+            <div class="body">
+              <div class="name">En az bir ihtiyaç kalemi</div>
+              <div class="sub">1 kalem mevcut</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card panel" style="box-shadow:none">
+          <h3>Hızlı Üretim <span>paket</span></h3>
+          <div class="doc">
+            <div class="ico">📦</div>
+            <div class="body">
+              <div class="name">Aşama 1 Belge Paketi</div>
+              <div class="sub">İhtiyaç + talep + lüzum + onay</div>
+            </div>
+            <button class="btn primary">Üret</button>
+          </div>
+          <div class="doc">
+            <div class="ico">🖨️</div>
+            <div class="body">
+              <div class="name">Yazdırma Merkezi</div>
+              <div class="sub">Seçili belgeleri toplu yazdır</div>
+            </div>
+            <button class="btn">Aç</button>
+          </div>
+          <div class="doc">
+            <div class="ico">📤</div>
+            <div class="body">
+              <div class="name">Dağıtım Merkezi</div>
+              <div class="sub">İmza / havale / gönderim</div>
+            </div>
+            <button class="btn">Aç</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note" style="text-align:center;margin-top:14px">
+    Taslak mockup · örnek/anonim veriler · gerçek ekran değildir.
+  </div>
+</div>
+</body>
+</html>

@@ -3,6 +3,14 @@ import type { KomisyonAtamaModalProps, KomisyonType } from '../../types'
 export type { KomisyonAtamaModalProps, KomisyonType }
 
 export type CommissionSignatureType = 'Paraf' | 'Koordinasyon' | 'İmza'
+export type AlimYontemiModu = 'dogrudan_temin' | 'ihale'
+
+export interface OverlapWarningItem {
+  personelId: number
+  adSoyad: string
+  maliyetGorev: string
+  muayeneGorev: string
+}
 
 export interface PersonelItem {
   id: number

@@ -1,9 +1,26 @@
 import { BrowserWindow } from 'electron'
 
+export interface RenderPdfOptions {
+  pageSize?: 'A4' | 'A3'
+  landscape?: boolean
+  scale?: number
+  printBackground?: boolean
+}
+
 /**
  * Renders HTML to a PDF Buffer using Paged.js for pagination.
  */
-export async function renderPdfBuffer(htmlContent: string): Promise<Buffer> {
+export async function renderPdfBuffer(
+  htmlContent: string,
+  options?: RenderPdfOptions
+): Promise<Buffer> {
+  const effectivePageSize = options?.pageSize === 'A3' ? 'A3' : 'A4'
+  const effectiveLandscape = Boolean(options?.landscape)
+  const effectivePrintBg = options?.printBackground !== false
+  const effectiveScale =
+    typeof options?.scale === 'number' && options.scale > 0.1 && options.scale <= 2
+      ? options.scale
+      : undefined
   const win = new BrowserWindow({
     show: false,
     webPreferences: {
@@ -20,24 +37,11 @@ export async function renderPdfBuffer(htmlContent: string): Promise<Buffer> {
     // 2. Base64 encode images and extract header/footer
     const extracted = await win.webContents.executeJavaScript(`
       (async () => {
-        // Base64 encode images for native header/footer support
+        // Güvenlik: SSRF önleme — dış http(s) görselleri fetch edilmez; yalnızca data: URI görseller korunur.
         const imgs = document.querySelectorAll('img');
         for (let img of imgs) {
-          if (img.src.startsWith('http')) {
-            try {
-              const res = await fetch(img.src);
-              const blob = await res.blob();
-              const reader = new FileReader();
-              await new Promise((resolve) => {
-                reader.onloadend = () => {
-                  img.src = reader.result;
-                  resolve();
-                };
-                reader.readAsDataURL(blob);
-              });
-            } catch (e) {
-              console.error('Failed to encode image', e);
-            }
+          if (img.src.startsWith('http://') || img.src.startsWith('https://')) {
+            img.removeAttribute('src');
           }
         }
 
@@ -68,8 +72,11 @@ export async function renderPdfBuffer(htmlContent: string): Promise<Buffer> {
     `)
 
     // 3. Generate initial PDF to determine page count
-    const pdfBufferFirstPass = await win.webContents.printToPDF({
-      printBackground: true,
+    const pdfOptions = {
+      printBackground: effectivePrintBg,
+      landscape: effectiveLandscape,
+      pageSize: effectivePageSize as 'A4' | 'A3',
+      ...(effectiveScale ? { scale: effectiveScale } : {}),
       displayHeaderFooter: true,
       headerTemplate: `<div style="width: 100%; font-size: 10px; padding: 0 1.5cm; margin-top: 15px; -webkit-print-color-adjust: exact;">${extracted.headerHtml}</div>`,
       footerTemplate: `<div style="width: 100%; font-size: 10px; padding: 0 1.5cm; -webkit-print-color-adjust: exact;">
@@ -83,9 +90,10 @@ export async function renderPdfBuffer(htmlContent: string): Promise<Buffer> {
         bottom: 1.2,
         left: 0.59,
         right: 0.59
-      },
-      pageSize: 'A4'
-    })
+      }
+    }
+
+    const pdfBufferFirstPass = await win.webContents.printToPDF(pdfOptions)
 
     // Check if it is a single page
     const isSinglePage =
@@ -94,19 +102,10 @@ export async function renderPdfBuffer(htmlContent: string): Promise<Buffer> {
     if (isSinglePage) {
       // Regenerate without the pagination footer
       return await win.webContents.printToPDF({
-        printBackground: true,
-        displayHeaderFooter: true,
-        headerTemplate: `<div style="width: 100%; font-size: 10px; padding: 0 1.5cm; margin-top: 15px; -webkit-print-color-adjust: exact;">${extracted.headerHtml}</div>`,
+        ...pdfOptions,
         footerTemplate: `<div style="width: 100%; font-size: 10px; padding: 0 1.5cm; -webkit-print-color-adjust: exact;">
                            ${extracted.footerHtml}
-                         </div>`,
-        margins: {
-          top: extracted.hasHeader ? 1.6 : 0.59,
-          bottom: 1.2,
-          left: 0.59,
-          right: 0.59
-        },
-        pageSize: 'A4'
+                         </div>`
       })
     }
 

@@ -4,10 +4,19 @@ import { DocumentSource } from '../../types'
 export interface UseDocumentPreviewDataParams {
   isOpen: boolean
   documentId?: string | null
+  persistentDocumentId?: string | null
+  scopeType?: 'general' | 'firm' | 'custom'
+  scopeId?: string | number | null
+  scopeKey?: string | null
+  allowDuplicateCopy?: boolean
+  copyId?: string | null
+  activeTabId?: string | null
   dosyaId?: number | null
   source?: DocumentSource
   initialTemplateId?: string
   invitedFirms?: any[]
+  selectedFirma?: Record<string, unknown> | null
+  initialData?: Record<string, unknown> | null
 }
 
 export interface LoadPreviewDataParams {

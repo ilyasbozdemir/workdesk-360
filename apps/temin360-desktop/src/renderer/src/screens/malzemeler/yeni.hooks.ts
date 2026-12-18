@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Kalem, useMalzemelerHooks } from './malzemeler.hooks'
+import { validateLibraryKalemName } from './kalemNameValidation'
 import { useOlcuBirimleri } from '../olcubirimleri/olcubirimleri.hooks'
 import { useOkasKodHooks } from '../okaskod/okaskod.hooks'
 import { useTasinirKodHooks } from '../tasinirkod/tasinirkod.hooks'
@@ -249,6 +250,12 @@ export function useYeniMalzeme() {
   const handleSave = async (stayOpen: boolean = false) => {
     if (!formData.kalem_adi || !formData.barkod_id) {
       alert('Lütfen zorunlu alanları (Adı, Kodu/Barkodu) doldurunuz.')
+      return
+    }
+
+    const nameCheck = await validateLibraryKalemName(formData.kalem_adi, editId || 0)
+    if (!nameCheck.valid) {
+      alert(nameCheck.error)
       return
     }
 

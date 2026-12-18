@@ -8,11 +8,11 @@ let activeWorkspace: DtmWorkspace | null = null
 let debouncedSaveTimer: NodeJS.Timeout | null = null
 
 export const workspaceManager = {
-  create: (filePath: string, institutionName: string) => {
+  create: (filePath: string, institutionName: string, adminUsername?: string) => {
     workspaceManager.flushSave()
     if (activeWorkspace) activeWorkspace.closeWorkspace()
     activeWorkspace = new DtmWorkspace()
-    return activeWorkspace.createWorkspace(filePath, institutionName)
+    return activeWorkspace.createWorkspace(filePath, institutionName, adminUsername)
   },
   open: (filePath: string, allowMigration: boolean = false) => {
     workspaceManager.flushSave()
@@ -127,6 +127,9 @@ export const workspaceManager = {
     if (!activeWorkspace) return null
     return activeWorkspace.getCurrentFilePath()
   },
+  getTempDir: (): string | null => {
+    return (activeWorkspace as any)?.tempDir || null
+  },
   getDbPath: () => {
     if (!activeWorkspace) throw new Error('Açık bir çalışma dosyası yok.')
     return activeWorkspace.getDbPath()
@@ -177,10 +180,24 @@ export const workspaceManager = {
 
     fs.copyFileSync(resolvedSource, destPath)
 
-    // Kullanıcının isteği: Projenin bulunduğu dizinde dosya/temin adıyla klasör açıp PDF kopyasını saklama
+    // Güvenlik (Faz 0): Proje dizinine şifresiz belge aynalama varsayılan olarak KAPALIDIR.
+    // Yalnızca açıkça options.mirrorToProjectDir === true veya çalışma alanı ayarı etkinse çalışır.
     let mirroredPath: string | null = null
     const currentFilePath = activeWorkspace.getCurrentFilePath()
-    if (currentFilePath && options?.mirrorToProjectDir !== false) {
+    const isMirrorEnabled = (() => {
+      if (options?.mirrorToProjectDir === true) return true
+      if (options?.mirrorToProjectDir === false) return false
+      try {
+        const db = activeWorkspace?.getDb()
+        const row = db
+          ?.prepare("SELECT value FROM settings WHERE key = 'mirrorAttachmentsToProjectDir'")
+          .get() as { value?: string } | undefined
+        return row?.value === 'true'
+      } catch {
+        return false
+      }
+    })()
+    if (currentFilePath && isMirrorEnabled) {
       try {
         const projectDir = path.dirname(currentFilePath)
         const projectBaseName = path.basename(currentFilePath, path.extname(currentFilePath))
@@ -201,6 +218,124 @@ export const workspaceManager = {
     activeWorkspace.recordMutation()
     activeWorkspace.saveWorkspace()
     return { fileName: safeName, relativePath: `attachments/${safeName}`, mirroredPath }
+  },
+  uploadAttachmentBuffer: (
+    buffer: Buffer,
+    fileName: string,
+    options?: { teminNo?: string; mirrorToProjectDir?: boolean }
+  ) => {
+    if (!activeWorkspace) throw new Error('Açık bir çalışma dosyası yok.')
+    if (!buffer || buffer.length === 0) {
+      throw new Error('Dosya içeriği boş veya geçersiz.')
+    }
+    const tempDir = (activeWorkspace as any).tempDir
+    if (!tempDir) throw new Error('Geçici çalışma dizini bulunamadı.')
+
+    const attachmentsDir = path.join(tempDir, 'attachments')
+    if (!fs.existsSync(attachmentsDir)) {
+      fs.mkdirSync(attachmentsDir, { recursive: true })
+    }
+
+    const fileExt = path.extname(fileName) || '.pdf'
+    const baseName = path.basename(fileName, fileExt)
+    const safeName = `${baseName}_${Date.now()}${fileExt}`.replace(/[^a-zA-Z0-9_.-]/g, '_')
+    const destPath = path.join(attachmentsDir, safeName)
+
+    fs.writeFileSync(destPath, buffer)
+
+    let mirroredPath: string | null = null
+    const currentFilePath = activeWorkspace.getCurrentFilePath()
+    const isMirrorEnabled = (() => {
+      if (options?.mirrorToProjectDir === true) return true
+      if (options?.mirrorToProjectDir === false) return false
+      try {
+        const db = activeWorkspace?.getDb()
+        const row = db
+          ?.prepare("SELECT value FROM settings WHERE key = 'mirrorAttachmentsToProjectDir'")
+          .get() as { value?: string } | undefined
+        return row?.value === 'true'
+      } catch {
+        return false
+      }
+    })()
+    if (currentFilePath && isMirrorEnabled) {
+      try {
+        const projectDir = path.dirname(currentFilePath)
+        const projectBaseName = path.basename(currentFilePath, path.extname(currentFilePath))
+        const folderName = options?.teminNo
+          ? `${options.teminNo.replace(/[/\\:*?"<>|]/g, '_')}_Belgeler`
+          : `${projectBaseName}_Belgeler`
+        const localDocDir = path.join(projectDir, folderName)
+        if (!fs.existsSync(localDocDir)) {
+          fs.mkdirSync(localDocDir, { recursive: true })
+        }
+        mirroredPath = path.join(localDocDir, `${baseName}${fileExt}`)
+        fs.writeFileSync(mirroredPath, buffer)
+      } catch (mirrorErr) {
+        console.warn('[workspaceManager] Yerel dizine belge aynalama uyarısı:', mirrorErr)
+      }
+    }
+
+    activeWorkspace.recordMutation('DATA_TeminBelge', 'INSERT')
+    activeWorkspace.saveWorkspace()
+    return { fileName: safeName, relativePath: `attachments/${safeName}`, mirroredPath }
+  },
+  deleteAttachment: (
+    relativePath: string,
+    options?: { teminNo?: string; originalFileName?: string }
+  ) => {
+    if (!activeWorkspace) throw new Error('Açık bir çalışma dosyası yok.')
+    const tempDir = (activeWorkspace as any).tempDir
+    if (!tempDir) throw new Error('Geçici çalışma dizini bulunamadı.')
+    const resolvedTemp = path.resolve(tempDir)
+    const fullPath = path.resolve(tempDir, relativePath)
+    if (fullPath !== resolvedTemp && !fullPath.startsWith(resolvedTemp + path.sep)) {
+      throw new Error('Geçersiz dosya yolu.')
+    }
+    if (fs.existsSync(fullPath)) {
+      try {
+        fs.unlinkSync(fullPath)
+      } catch (unlinkErr) {
+        console.warn('[workspaceManager] Ek dosya silinirken hata:', unlinkErr)
+      }
+    }
+
+    // Aynalanmış kopya varsa (<projectDir>/*_Belgeler/) yol sınır kontrolüyle güvenli biçimde temizle
+    const currentFilePath = activeWorkspace.getCurrentFilePath()
+    if (currentFilePath) {
+      try {
+        const projectDir = path.resolve(path.dirname(currentFilePath))
+        const safeBase = path.basename(relativePath)
+        const ext = path.extname(safeBase)
+        const strippedBase = safeBase.replace(new RegExp(`_\\d{10,}${ext.replace('.', '\\.')}$`), ext)
+        const candidateNames = new Set<string>([safeBase, strippedBase])
+        if (options?.originalFileName) candidateNames.add(path.basename(options.originalFileName))
+
+        const dirEntries = fs.readdirSync(projectDir, { withFileTypes: true })
+        for (const entry of dirEntries) {
+          if (!entry.isDirectory() || !entry.name.endsWith('_Belgeler')) continue
+          const mirrorDir = path.resolve(projectDir, entry.name)
+          if (!mirrorDir.startsWith(projectDir + path.sep)) continue
+          for (const cand of candidateNames) {
+            if (!cand || cand.includes('..') || cand.includes('/') || cand.includes('\\')) continue
+            const targetMirror = path.resolve(mirrorDir, cand)
+            if (targetMirror.startsWith(mirrorDir + path.sep) && fs.existsSync(targetMirror)) {
+              try {
+                fs.unlinkSync(targetMirror)
+              } catch {
+                /* kilitli dosya atlanır */
+              }
+            }
+          }
+        }
+      } catch {
+        // Proje dizini tarama hatası ek silme işlemini engellemez
+      }
+    }
+
+    activeWorkspace.recordMutation('DATA_TeminBelge', 'DELETE')
+    activeWorkspace.saveWorkspace()
+    return { success: true }
   },
   exportAttachmentsZip: async (targetPath?: string, teminNo?: string) => {
     if (!activeWorkspace) throw new Error('Açık bir çalışma dosyası yok.')

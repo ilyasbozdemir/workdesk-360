@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ButceTertip, MifKayit } from '../../types'
+import { calculateKdvExclusiveInvoiceFinancials } from '../../utils/invoiceFinancials'
 import { formatCurrency } from '@renderer/utils/formatters'
 import { CurrencyInput } from '@renderer/components/ui/CurrencyInput'
 import { Coins, X, ShieldCheck, ArrowRight, Calculator } from 'lucide-react'
@@ -36,14 +37,21 @@ export const MaliIslemlereAktarModal: React.FC<MaliIslemlereAktarModalProps> = (
   // 4734 m. 22 doğrudan teminde ihale kararı alınmadığından karar pulu varsayılan olarak kesilmez (false)
   const [kararPuluKesintisi, setKararPuluKesintisi] = useState<boolean>(false)
 
-  // Otomatik Yasal Kesinti Hesaplamaları
-  const kdvTutari = (brutTutar * kdvOrani) / 100
-  const damgaVergisiTutari = Number((brutTutar * 0.00948).toFixed(2)) // 488 SK Binde 9,48
-  const kararPuluTutari = kararPuluKesintisi ? Number((brutTutar * 0.00569).toFixed(2)) : 0 // Binde 5,69
-  const kdvTevkifatTutari =
-    kdvTevkifat === '5/10' ? Number((kdvTutari * 0.5).toFixed(2)) : 0
-  const totalKesinti = damgaVergisiTutari + kararPuluTutari + kdvTevkifatTutari
-  const netOdenecekTutar = Number((brutTutar + kdvTutari - totalKesinti).toFixed(2))
+  // Otomatik Yasal Kesinti Hesaplamaları (Core Money tek otoritesi — tüm tevkifat oranları destekli)
+  const safeUiBrut = Number.isFinite(brutTutar) && brutTutar >= 0 ? brutTutar : 0
+  const safeUiKdv = Number.isFinite(kdvOrani) && kdvOrani >= 0 && kdvOrani <= 100 ? kdvOrani : 0
+  const fin = calculateKdvExclusiveInvoiceFinancials(
+    safeUiBrut,
+    safeUiKdv,
+    kdvTevkifat,
+    kararPuluKesintisi,
+    true
+  )
+  const kdvTutari = fin.kdvTutari
+  const damgaVergisiTutari = fin.damgaVergisi
+  const kararPuluTutari = fin.kararPulu
+  const kdvTevkifatTutari = fin.tevkifatTutari
+  const netOdenecekTutar = fin.netOdenecek
 
   const seciliTertip = tertipler.find((t) => t.id === seciliTertipId)
 
