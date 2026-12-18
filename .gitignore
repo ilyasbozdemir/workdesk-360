@@ -40,3 +40,9 @@ yedek/
 arsiv360.db
 .active-playground-db.json
 .temin_workspaces/
+
+# SQLite WAL/SHM yan dosyaları
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
