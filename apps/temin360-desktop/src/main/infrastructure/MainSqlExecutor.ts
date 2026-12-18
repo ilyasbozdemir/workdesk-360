@@ -1,6 +1,12 @@
+import {
+  decryptQueryResultRows,
+  rewriteParameterizedSqlForCrypto,
+  type DerivedWorkspaceKeys
+} from '@dt/database'
 import type { SqlExecutor, SqlStatement } from '@temin360/direct-procurement-core'
 import { handleDbTransaction, type SqliteDatabaseLike } from '../ipc/db/dbTransaction'
 import { assertReadOnlyQuery, validateSqlQuery } from '../ipc/utils/sqlGuard'
+import { workspaceKeyring } from '../security/workspaceKeyring'
 
 /** Okuma için gereken yüzey (better-sqlite3 ve node:sqlite ikisi de uyar). */
 type ReadableStatement = ReturnType<SqliteDatabaseLike['prepare']> & {
@@ -38,6 +44,8 @@ export class MainSqlExecutor implements SqlExecutor {
     private readonly workspace: WorkspaceLike,
     /** COMMIT edilmiş ama kaydetme/bildirim aşamasında uyarı çıkan durumlar (veri kaybı yok). */
     private readonly onWarning: (message: string) => void = (m) => console.warn('[MainSqlExecutor]', m),
+    private readonly resolveCryptoKeys: () => DerivedWorkspaceKeys | null = () =>
+      workspaceKeyring.getActiveKeys()
   ) {}
 
   /**
@@ -59,9 +67,12 @@ export class MainSqlExecutor implements SqlExecutor {
   async query<T = Record<string, unknown>>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
     validateSqlQuery(sql, [...params])
     assertReadOnlyQuery(sql)
-    const stmt = this.workspace.getDb().prepare(sql) // her çağrıda: çalışma dosyası değişmiş olabilir
+    const activeKeys = this.resolveCryptoKeys()
+    const transformed = rewriteParameterizedSqlForCrypto(sql, params, activeKeys)
+    const stmt = this.workspace.getDb().prepare(transformed.sql) // her çağrıda: çalışma dosyası değişmiş olabilir
     if (stmt.reader === false) throw new Error('[MainSqlExecutor] query yalnızca okuma sorguları içindir.')
-    return stmt.all(...params) as T[]
+    const rawRows = stmt.all(...transformed.params) as T[]
+    return decryptQueryResultRows(rawRows, activeKeys)
   }
 
   async transaction(statements: readonly SqlStatement[]): Promise<void> {
@@ -70,6 +81,7 @@ export class MainSqlExecutor implements SqlExecutor {
 
     const res = await handleDbTransaction(this.workspace.getDb(), queries, {
       validateSql: true,
+      cryptoKeys: this.resolveCryptoKeys(),
       onMutation: (table, action, count) => this.workspace.recordMutation(table, action, count),
       onSave: () => {
         if (this.workspace.isDirty()) this.workspace.save()

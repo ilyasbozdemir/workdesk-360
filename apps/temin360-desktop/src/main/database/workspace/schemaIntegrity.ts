@@ -7,7 +7,9 @@ import {
   initSessionContext,
   registerDefaultAuditTriggers,
   ensureFirmaSchemaObjects,
-  runV54DocumentInstanceMigration
+  ensureFieldEncryptionSchemaObjects,
+  runV54DocumentInstanceMigration,
+  runV55FieldEncryptionMigration
 } from '@dt/database'
 import { seedUnitConversions } from './conversionsSeed'
 import { seedDefaultCommissions } from './commissionsSeed'
@@ -1035,6 +1037,16 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
           err
         )
       }
+    }
+  }
+
+  // 14.5. Alan Bazlı Şifreleme ve Kör İndeks Yapıları (v55 Self-Healing)
+  try {
+    runV55FieldEncryptionMigration(db)
+    ensureFieldEncryptionSchemaObjects(db)
+  } catch (encSchemaErr: unknown) {
+    if (!isExpectedSqliteError(encSchemaErr)) {
+      console.warn('[schemaIntegrity] v55 alan şifreleme şema kontrol uyarısı:', encSchemaErr)
     }
   }
 

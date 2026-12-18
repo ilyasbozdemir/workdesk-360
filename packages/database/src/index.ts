@@ -93,6 +93,7 @@ import { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
 import { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
 import { DATA_DosyaRevizyon } from "./tables/DATA_DosyaRevizyon";
 import { ensureDocumentInstanceSchemaObjects } from "./migrations/v54DocumentInstance";
+import { ensureFieldEncryptionSchemaObjects } from "./migrations/v55FieldEncryption";
 import { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 import { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 import { DATA_IhaleDosyasi } from "./tables/DATA_IhaleDosyasi";
@@ -924,6 +925,14 @@ export function initializeDatabase(
         docObjErr,
       );
     }
+    try {
+      ensureFieldEncryptionSchemaObjects(db);
+    } catch (encObjErr) {
+      console.warn(
+        "[FieldEncryptionSchema] Kör indeks kurulum uyarısı:",
+        encObjErr,
+      );
+    }
   }
 
   // Geliştirme/test ortamı için başlangıç test personelleri (Seed)
@@ -1175,6 +1184,13 @@ export {
   ensureDocumentInstanceSchemaObjects,
   runV54DocumentInstanceMigration,
 } from "./migrations/v54DocumentInstance";
+export {
+  encryptExistingDatabaseRecords,
+  ensureFieldEncryptionSchemaObjects,
+  runV55FieldEncryptionMigration,
+  type EncryptDatabaseSummary,
+} from "./migrations/v55FieldEncryption";
+export * from "./crypto";
 export { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 export { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 export { TANIM_Firma } from "./tables/TANIM_Firma";

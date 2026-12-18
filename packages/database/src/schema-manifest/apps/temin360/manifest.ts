@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.95",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 54,
+  schema_max: 55,
   release_date: "2026-11-24",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -212,6 +212,45 @@ export const temin360Manifest = {
         {
           table: "DATA_TeminBelgeSnapshot",
           column: "is_locked"
+        }
+      ]
+    },
+    {
+      schema: 55,
+      type: "update",
+      description: "Hassas verilerin alan bazlı AES-256-GCM şifrelenmesi ve anahtarlı HMAC-SHA256 kör indeksleme (vergi_no_bidx, tc_kimlik_no_bidx, iban_bidx, email_bidx, sicil_no_bidx, eposta_bidx, tedarikci_vkn_bidx) desteği eklendi; TANIM_Firma ve TANIM_FirmaBankaHesabi CHECK kısıtları şifreli zarf uyumlu hale getirildi.",
+      columns_added: [
+        {
+          table: "TANIM_Firma",
+          column: "vergi_no_bidx"
+        },
+        {
+          table: "TANIM_Firma",
+          column: "tc_kimlik_no_bidx"
+        },
+        {
+          table: "TANIM_Firma",
+          column: "iban_bidx"
+        },
+        {
+          table: "TANIM_FirmaBankaHesabi",
+          column: "iban_bidx"
+        },
+        {
+          table: "TANIM_FirmaKisi",
+          column: "email_bidx"
+        },
+        {
+          table: "TANIM_Personel",
+          column: "sicil_no_bidx"
+        },
+        {
+          table: "TANIM_Personel",
+          column: "eposta_bidx"
+        },
+        {
+          table: "faturalar",
+          column: "tedarikci_vkn_bidx"
         }
       ]
     }

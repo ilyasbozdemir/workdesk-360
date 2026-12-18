@@ -1,9 +1,11 @@
+import { rewriteParameterizedSqlForCrypto, type DerivedWorkspaceKeys } from '@dt/database'
 import { validateSqlQuery, extractTableAndAction } from '../utils/sqlGuard'
 import {
   capturePreMutationSnapshot,
   logPostMutation,
   type PreMutationSnapshot
 } from './dbMutationWatcher'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
 
 export interface TransactionQuery {
   sql: string
@@ -23,6 +25,7 @@ export interface TransactionResult {
 
 export interface ExecuteDbTransactionOptions {
   validateSql?: boolean
+  cryptoKeys?: DerivedWorkspaceKeys | null
   onMutation?: (
     tableName: string,
     action: 'insert' | 'update' | 'delete' | 'other',
@@ -102,7 +105,7 @@ export function executeDbTransaction(
       const q = stmts[i]
       // Dinamik ID Yayılımı: yalnızca açık referans nesnesi ({ __txRef: 'ROOT_ID' | 'PARENT_ID' })
       // ilk INSERT'ün rowid'si ile değiştirilir. Sıradan metin değerleri asla dönüştürülmez.
-      const params = (q.params || []).map((p) =>
+      const resolvedParams = (q.params || []).map((p) =>
         p !== null &&
         typeof p === 'object' &&
         ((p as { __txRef?: unknown }).__txRef === 'ROOT_ID' ||
@@ -110,19 +113,22 @@ export function executeDbTransaction(
           ? rootInsertRowid
           : p
       )
-      const preSnap = capturePreMutationSnapshot(db, q.sql, params)
-      const stmt = db.prepare(q.sql)
-      const info = stmt.run(...params)
+      const activeKeys =
+        options?.cryptoKeys !== undefined ? options.cryptoKeys : workspaceKeyring.getActiveKeys()
+      const transformed = rewriteParameterizedSqlForCrypto(q.sql, resolvedParams, activeKeys)
+      const preSnap = capturePreMutationSnapshot(db, transformed.sql, transformed.params)
+      const stmt = db.prepare(transformed.sql)
+      const info = stmt.run(...transformed.params)
       lastInsertRowid = info.lastInsertRowid ?? lastInsertRowid
-      if (rootInsertRowid === 0 && info.lastInsertRowid && /^\s*INSERT\b/i.test(q.sql)) {
+      if (rootInsertRowid === 0 && info.lastInsertRowid && /^\s*INSERT\b/i.test(transformed.sql)) {
         rootInsertRowid = info.lastInsertRowid
       }
       const changesCount = Number(info.changes ?? 0)
       totalChanges += changesCount
       if (preSnap.watched) {
         pendingWatchLogs.push({
-          sql: q.sql,
-          params,
+          sql: transformed.sql,
+          params: transformed.params,
           changes: changesCount,
           preSnap
         })
