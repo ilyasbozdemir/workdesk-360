@@ -20,7 +20,8 @@ const os = require('os')
 const crypto = require('crypto')
 const Database = require('better-sqlite3')
 const AdmZip = require('adm-zip')
-const { initializeDatabase, CURRENT_SCHEMA_VERSION } = require('@dt/database')
+const { initializeDatabase, getAppSchemaMax } = require('@dt/database')
+const TEMIN_SCHEMA_VERSION = getAppSchemaMax('temin360-desktop')
 
 function resolveWindowsDesktopDir() {
   const customDir = process.env.E2E_DESKTOP_DIR ? process.env.E2E_DESKTOP_DIR.trim() : null
@@ -82,7 +83,9 @@ function generateE2ETestFile(
   const db = new Database(tempDbPath)
 
   // Initialize SQLite schema and tables via @dt/database (E2E ortamı için seedTestData: true)
-  initializeDatabase(db, institutionName, '1.0.0-beta.256', { seedTestData: true })
+  initializeDatabase(db, institutionName, '1.0.0-beta.256', 'temin360-desktop', {
+    seedTestData: true
+  })
 
   // Seed sample data for E2E verification
   const insertDosya = db.prepare(`
@@ -125,7 +128,7 @@ function generateE2ETestFile(
     app_version: '1.0.0-beta.256',
     created_at: new Date().toISOString().split('T')[0],
     institution: institutionName,
-    schema_version: CURRENT_SCHEMA_VERSION,
+    schema_version: TEMIN_SCHEMA_VERSION,
     platform: process.platform,
     file_version: 1,
     active_db_file: 'database.sqlite',
@@ -168,7 +171,7 @@ function generateE2ETestFile(
   console.log('Konum:', customTargetFile)
   console.log('Dosya boyutu:', fs.statSync(customTargetFile).size, 'bytes')
   console.log('Kurum adı:', institutionName)
-  console.log('Şema sürümü:', CURRENT_SCHEMA_VERSION)
+  console.log('Şema sürümü:', TEMIN_SCHEMA_VERSION)
 
   // Validation
   validateGeneratedFile(customTargetFile)
@@ -204,8 +207,8 @@ function validateGeneratedFile(filePath) {
   }
 
   const meta = JSON.parse(metaEntry.getData().toString('utf-8'))
-  if (meta.schema_version !== CURRENT_SCHEMA_VERSION) {
-    throw new Error(`Şema sürümü uyuşmazlığı: ${meta.schema_version} !== ${CURRENT_SCHEMA_VERSION}`)
+  if (meta.schema_version !== TEMIN_SCHEMA_VERSION) {
+    throw new Error(`Şema sürümü uyuşmazlığı: ${meta.schema_version} !== ${TEMIN_SCHEMA_VERSION}`)
   }
 
   console.log('✅ Dosya doğrulandı: meta.json ve database.sqlite sağlam.')

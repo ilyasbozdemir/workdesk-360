@@ -20,7 +20,8 @@ const os = require('os')
 const crypto = require('crypto')
 const Database = require('better-sqlite3')
 const AdmZip = require('adm-zip')
-const { initializeDatabase, CURRENT_SCHEMA_VERSION } = require('@dt/database')
+const { initializeDatabase, getAppSchemaMax } = require('@dt/database')
+const TEMIN_SCHEMA_VERSION = getAppSchemaMax('temin360-desktop')
 
 const targetDir = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'temin360-stage4-'))
 if (!fs.existsSync(targetDir)) {
@@ -38,7 +39,7 @@ const expectedKonu = 'Aşama 4 Piyasa Fiyat Araştırması ve Teklif Yönetimi'
 
 // 1. SQLite veritabanı oluştur
 const db = new Database(tempDbPath)
-initializeDatabase(db, expectedKurum, '1.0.0-rc.39', { seedTestData: true })
+initializeDatabase(db, expectedKurum, '1.0.0-rc.39', 'temin360-desktop', { seedTestData: true })
 
 const insertDosya = db.prepare(`
   INSERT INTO DATA_TeminDosyasi (
@@ -81,7 +82,7 @@ const meta = {
   app_version: '1.0.0-rc.39',
   created_at: new Date().toISOString().split('T')[0],
   institution: expectedKurum,
-  schema_version: CURRENT_SCHEMA_VERSION,
+  schema_version: TEMIN_SCHEMA_VERSION,
   platform: process.platform,
   file_version: 1,
   active_db_file: 'database.sqlite',

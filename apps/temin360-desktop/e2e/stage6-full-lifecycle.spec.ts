@@ -242,12 +242,11 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
       await newFirmButton.click({ force: true })
       const modalTitle = page.locator('text=Yeni Tedarikçi Firma Ekle').first()
       await expect(modalTitle).toBeVisible({ timeout: 10000 })
-      await page.locator('input[placeholder="Firma ticari ünvanı"]').first().fill(unvan)
-      const expandBtn = page.locator('button:has-text("Adres, Banka & Vergi Bilgilerini Göster")').first()
-      if (await expandBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await expandBtn.click()
-      }
-      await page.locator('input[placeholder="Vergi No"]').first().fill(vkn)
+      await page.locator('input[placeholder="Örn: Örnek Tedarik Ltd. Şti."]').first().fill(unvan)
+      await page.locator('input[placeholder="10 haneli VKN"]').first().fill(vkn)
+      const expandBtn = page.locator('button:has-text("Adres, İletişim & CRM Bilgilerini Göster")').first()
+      await expect(expandBtn).toBeVisible({ timeout: 5000 })
+      await expandBtn.click()
       await page.locator('input[placeholder="Telefon"]').first().fill(telefon)
       await page.locator('input[placeholder="E-mail"]').first().fill(email)
       await page.locator('input[placeholder="İl"]').first().fill(il)
@@ -311,13 +310,13 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
           sql: `INSERT INTO DATA_TeminKalemTeklif (temin_dosya_id, temin_kalem_id, temin_firma_id, birim_fiyat) VALUES (?, ?, ?, ?)`,
           params: [targetId, k2.id, fBeta.id, 10000]
         },
-        // Toplamları ve Kazananı güncelle
+        // Toplamları ve Kazananı güncelle (v53 şema kolonları: teklif_toplami_kurus & teklif_durumu)
         {
-          sql: `UPDATE DATA_TeminFirma SET teklif_toplami = 360000, kazandi_mi = 0 WHERE id = ?`,
+          sql: `UPDATE DATA_TeminFirma SET teklif_toplami_kurus = 36000000, teklif_toplami_try_kurus = 36000000, teklif_durumu = 'Teklif Verdi' WHERE id = ?`,
           params: [fAlfa.id]
         },
         {
-          sql: `UPDATE DATA_TeminFirma SET teklif_toplami = 330000, kazandi_mi = 1 WHERE id = ?`,
+          sql: `UPDATE DATA_TeminFirma SET teklif_toplami_kurus = 33000000, teklif_toplami_try_kurus = 33000000, teklif_durumu = 'Kazandı' WHERE id = ?`,
           params: [fBeta.id]
         },
         {
@@ -327,7 +326,10 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
       ]
 
       // @ts-expect-error window.electron runtime API
-      await window.electron.ipcRenderer.invoke('db:transaction', queries)
+      const txRes = await window.electron.ipcRenderer.invoke('db:transaction', queries)
+      if (!txRes?.success) {
+        return { success: false, winnerId: fBeta.id, error: txRes?.error }
+      }
       return { success: true, winnerId: fBeta.id }
     }, expectedDosyaId)
 
@@ -360,8 +362,11 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
       const customSerh = 'AŞAMA-6-OZEL-KULLANICI-SERHI-TEST (Yönetim Kararı ve Uygunluk Şerhi)'
       
       const snapshotPayload = {
+        document_id: `e2e-stage6-${targetId}-piyasa_fiyat_arastirma_tutanagi`,
         dosya_id: targetId,
         sablon_kodu: 'piyasa_fiyat_arastirma_tutanagi',
+        scope_type: 'general',
+        scope_key: 'default',
         veri_json: JSON.stringify({
           dosyaId: targetId,
           teminNo: '2026/ASAMA6-LIFECYCLE-001',
@@ -376,9 +381,16 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
       // @ts-expect-error window.electron runtime API
       await window.electron.ipcRenderer.invoke('db:run', `
         INSERT INTO DATA_TeminBelgeSnapshot (
-          dosya_id, sablon_kodu, veri_json, created_at, updated_at
-        ) VALUES (?, ?, ?, datetime('now'), datetime('now'))
-      `, [snapshotPayload.dosya_id, snapshotPayload.sablon_kodu, snapshotPayload.veri_json])
+          document_id, dosya_id, sablon_kodu, scope_type, scope_key, veri_json, version, is_locked, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, datetime('now'), datetime('now'))
+      `, [
+        snapshotPayload.document_id,
+        snapshotPayload.dosya_id,
+        snapshotPayload.sablon_kodu,
+        snapshotPayload.scope_type,
+        snapshotPayload.scope_key,
+        snapshotPayload.veri_json
+      ])
 
       // Dosya durumunu kaydet
       // @ts-expect-error window.electron runtime API
@@ -452,7 +464,12 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
       // @ts-expect-error window.electron runtime API
       const resFirmalar = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, unvan, vergi_no, teklif_toplami, kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        `SELECT df.id, df.unvan, f.vergi_no, df.teklif_toplami_kurus, df.teklif_durumu,
+                CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END AS kazandi_mi
+         FROM DATA_TeminFirma df
+         LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
+         WHERE df.temin_dosya_id = ?
+         ORDER BY df.id ASC`,
         [targetId]
       )
 
@@ -539,7 +556,8 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
     await closeDisclaimer()
 
     await expect(page.locator(':visible:has-text("Aşama 6 Beta Kırtasiye Ltd.")').first()).toBeVisible({ timeout: 20000 })
-    await expect(page.locator('text=Kazanan / En Uygun İstekli Firma').first()).toBeVisible({ timeout: 15000 })
+    const betaWinnerRow = page.locator('tr', { hasText: 'Aşama 6 Beta Kırtasiye Ltd.' }).first()
+    await expect(betaWinnerRow.locator('text=Kazanan').first()).toBeVisible({ timeout: 15000 })
 
     // Ekran görüntüsü al
     await takeE2EScreenshot(page, 'stage6-full-lifecycle-verified.png')
