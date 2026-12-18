@@ -8,6 +8,16 @@ export const fiyatArastirmaMektubuRoute = {
   version: 1,
   slots: [
     {
+      id: "muhatapFirma",
+      label: "Muhatap Firma (İstekli)",
+      kind: "firm",
+      defaultSource: "document",
+      required: false,
+      fieldKey: "firmaId",
+      description:
+        "Fiyat araştırma mektubunun düzenleneceği istekli firmayı seçin",
+    },
+    {
       id: "komisyon",
       label: "Piyasa Fiyat Araştırma Görevlileri / Komisyonu",
       kind: "person-list",

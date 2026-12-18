@@ -410,7 +410,7 @@ export function formatCommissionMemberForDocument(
 
   const formatted = {
     id: member.id ?? member.role_id ?? member.personel_id ?? member.personelId,
-    personelId: member.personel_id ?? member.personelId ?? member.id ?? null,
+    personelId: member.personel_id ?? member.personelId ?? null,
     adSoyad: rawName,
     unvan: rawUnvan,
     gorev: cleanGorev,

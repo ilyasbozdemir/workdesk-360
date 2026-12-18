@@ -8,6 +8,16 @@ export const birimFiyatTeklifCetveliRoute = {
   version: 1,
   slots: [
     {
+      id: "muhatapFirma",
+      label: "Teklif Sahibi Firma",
+      kind: "firm",
+      defaultSource: "document",
+      required: false,
+      fieldKey: "firmaId",
+      description:
+        "Teklif mektubunu dolduracak istekli firmayı seçin",
+    },
+    {
       id: "hazirlayan",
       label: "Düzenleyen / İhale Yetkilisi",
       kind: "person",

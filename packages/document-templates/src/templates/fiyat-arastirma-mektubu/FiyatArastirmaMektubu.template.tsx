@@ -237,7 +237,7 @@ export function FiyatArastirmaMektubu({
             >
               <EditableField
                 name="teklifSahibi"
-                value={data.teklifSahibi}
+                value={data.teklifSahibi || data.firmaUnvani || data.selectedFirma?.unvan}
                 placeholder="Firma Ünvanı"
               />
             </td>
@@ -255,7 +255,7 @@ export function FiyatArastirmaMektubu({
             <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
               <EditableField
                 name="tebligatAdresi"
-                value={data.tebligatAdresi}
+                value={data.tebligatAdresi || data.firmaAdresi || data.selectedFirma?.adres}
                 placeholder="Adres"
               />
             </td>
@@ -273,7 +273,7 @@ export function FiyatArastirmaMektubu({
             <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
               <EditableField
                 name="vergiNo"
-                value={data.vergiNo}
+                value={data.vergiNo || data.firmaVergiNo || data.selectedFirma?.vergi_no}
                 placeholder="Vergi Dairesi / No"
               />
             </td>
@@ -291,7 +291,7 @@ export function FiyatArastirmaMektubu({
             <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
               <EditableField
                 name="telefonFaks"
-                value={data.telefonFaks}
+                value={data.telefonFaks || data.selectedFirma?.telefon}
                 placeholder="Telefon / Faks"
               />
             </td>
