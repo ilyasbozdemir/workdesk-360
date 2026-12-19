@@ -475,22 +475,21 @@ export function useDocumentPreviewData({
     (
       updater: React.SetStateAction<Partial<IhtiyacListesiType>>,
     ) => {
-      setFormDataState((prev) => {
-        const next =
-          typeof updater === "function"
-            ? (updater as (p: Partial<IhtiyacListesiType>) => Partial<IhtiyacListesiType>)(prev)
-            : updater;
-        formDataRef.current = next;
-        if (activeTabId) {
-          useGlobalDocumentPreviewStore
-            .getState()
-            .updateTabWorkingData(
-              activeTabId,
-              (next || {}) as Record<string, unknown>,
-            );
-        }
-        return next;
-      });
+      const prev = formDataRef.current;
+      const next =
+        typeof updater === "function"
+          ? (updater as (p: Partial<IhtiyacListesiType>) => Partial<IhtiyacListesiType>)(prev)
+          : updater;
+      formDataRef.current = next;
+      setFormDataState(next);
+      if (activeTabId) {
+        useGlobalDocumentPreviewStore
+          .getState()
+          .updateTabWorkingData(
+            activeTabId,
+            (next || {}) as Record<string, unknown>,
+          );
+      }
     },
     [activeTabId],
   );
@@ -533,19 +532,20 @@ export function useDocumentPreviewData({
   const [orientation, setOrientationState] = useState<"portrait" | "landscape">(
     () => existingTabEditor?.orientation || "portrait",
   );
+  const orientationRef = useRef<"portrait" | "landscape">(orientation);
+  orientationRef.current = orientation;
   const setOrientation = useCallback(
     (val: React.SetStateAction<"portrait" | "landscape">) => {
-      setOrientationState((prev) => {
-        const next = typeof val === "function" ? val(prev) : val;
-        if (activeTabId) {
-          useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
-            activeTabId,
-            (curr) => curr,
-            { orientation: next },
-          );
-        }
-        return next;
-      });
+      const next = typeof val === "function" ? val(orientationRef.current) : val;
+      orientationRef.current = next;
+      setOrientationState(next);
+      if (activeTabId) {
+        useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
+          activeTabId,
+          (curr) => curr,
+          { orientation: next },
+        );
+      }
     },
     [activeTabId],
   );
@@ -591,37 +591,39 @@ export function useDocumentPreviewData({
   );
 
   const localShowLogoLeft = _localShowLogoLeft;
+  const localShowLogoLeftRef = useRef(localShowLogoLeft);
+  localShowLogoLeftRef.current = localShowLogoLeft;
   const setLocalShowLogoLeft = useCallback(
     (val: React.SetStateAction<boolean>) => {
-      _setLocalShowLogoLeft((prev) => {
-        const next = typeof val === "function" ? val(prev) : val;
-        if (activeTabId) {
-          useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
-            activeTabId,
-            (curr) => curr,
-            { localShowLogoLeft: next },
-          );
-        }
-        return next;
-      });
+      const next = typeof val === "function" ? val(localShowLogoLeftRef.current) : val;
+      localShowLogoLeftRef.current = next;
+      _setLocalShowLogoLeft(next);
+      if (activeTabId) {
+        useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
+          activeTabId,
+          (curr) => curr,
+          { localShowLogoLeft: next },
+        );
+      }
     },
     [activeTabId],
   );
 
   const localShowLogoRight = _localShowLogoRight;
+  const localShowLogoRightRef = useRef(localShowLogoRight);
+  localShowLogoRightRef.current = localShowLogoRight;
   const setLocalShowLogoRight = useCallback(
     (val: React.SetStateAction<boolean>) => {
-      _setLocalShowLogoRight((prev) => {
-        const next = typeof val === "function" ? val(prev) : val;
-        if (activeTabId) {
-          useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
-            activeTabId,
-            (curr) => curr,
-            { localShowLogoRight: next },
-          );
-        }
-        return next;
-      });
+      const next = typeof val === "function" ? val(localShowLogoRightRef.current) : val;
+      localShowLogoRightRef.current = next;
+      _setLocalShowLogoRight(next);
+      if (activeTabId) {
+        useGlobalDocumentPreviewStore.getState().updateTabWorkingData(
+          activeTabId,
+          (curr) => curr,
+          { localShowLogoRight: next },
+        );
+      }
     },
     [activeTabId],
   );
@@ -1029,6 +1031,7 @@ export function useDocumentPreviewData({
 
   // Save / Autosave & Optimistic Concurrency helper
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoSaveSignatureRef = useRef<string | null>(null);
 
   const performSave = useCallback(
     async (
@@ -1057,6 +1060,21 @@ export function useDocumentPreviewData({
         );
         const savedPatchKeys = Object.keys(currentDiff.dirtyPatch);
 
+        // Gerçek dirty alan değişikliği yoksa AUTOSAVE tam kayıt / döngü başlatmamalı
+        if (
+          mode === "AUTOSAVE" &&
+          savedPatchKeys.length === 0 &&
+          currentDiff.removedKeys.length === 0
+        ) {
+          return false;
+        }
+
+        const usePatchApi =
+          mode === "AUTOSAVE" &&
+          Boolean(persistentDocumentId) &&
+          baseVersion > 0 &&
+          (savedPatchKeys.length > 0 || currentDiff.removedKeys.length > 0);
+
         setIsSaving(true);
         if (activeTabId) {
           useGlobalDocumentPreviewStore
@@ -1073,12 +1091,7 @@ export function useDocumentPreviewData({
 
           // Mevcut kalıcı belge ID ve version varsa autosave sırasında yalnızca dirty patch gönderilir;
           // yoksa veya manuel tam kayıtsa saveDocumentToDb tam ilk kaydı oluşturur.
-          if (
-            mode === "AUTOSAVE" &&
-            persistentDocumentId &&
-            baseVersion > 0 &&
-            (savedPatchKeys.length > 0 || currentDiff.removedKeys.length > 0)
-          ) {
+          if (usePatchApi && persistentDocumentId) {
             const patchRes = await getProcurementClient().patchDocumentInstance(
               {
                 documentId: persistentDocumentId,
@@ -1160,6 +1173,7 @@ export function useDocumentPreviewData({
               scopeType: effectiveScopeType,
               scopeId: effectiveScopeId,
               scopeKey: effectiveScopeKey,
+              currentDosyaRecord: dosyaRecord,
               expectedVersion: baseVersion > 0 ? baseVersion : undefined,
               revisionReason: mode,
               onSavedMetadata: (meta) => {
@@ -1176,27 +1190,47 @@ export function useDocumentPreviewData({
           setIsLocked(nextLocked);
           const nowIso = new Date().toISOString();
           setLastSavedAt(nowIso);
-          setBaseDataSnapshot(savedPayload);
+          const noInflightEdits = formDataRef.current === currentForm;
+          const alignedBase: Record<string, unknown> = {
+            ...((currentForm as Record<string, unknown>) || {}),
+            ...savedPayload,
+          };
+          for (const rk of currentDiff.removedKeys) {
+            delete alignedBase[rk];
+          }
+          const nextBaseForDiff = noInflightEdits ? alignedBase : savedPayload;
+          setBaseDataSnapshot(nextBaseForDiff);
           clearDraftBackupFromStorage(nextDocId || activeTabId);
 
           if (activeTabId) {
             useGlobalDocumentPreviewStore.getState().markTabSaved(activeTabId, {
               persistentDocumentId: nextDocId,
               version: nextVersion,
-              savedData: savedPayload,
+              savedData: nextBaseForDiff,
               savedAt: nowIso,
               isLocked: nextLocked,
-              clearAllDirty: mode === "MANUAL_SAVE",
+              clearAllDirty:
+                mode === "MANUAL_SAVE" || (!usePatchApi && noInflightEdits),
               savedPatchKeys,
             });
           }
 
           initialSnapshotRef.current = buildComparableSnapshot(
-            savedPayload,
+            noInflightEdits ? (currentForm || {}) : nextBaseForDiff,
             localShowLogoLeft,
             localShowLogoRight,
             orientation,
           );
+          if (mode === "AUTOSAVE") {
+            lastAutoSaveSignatureRef.current = `${nextDocId ?? resolvedId}::${nextVersion}::${buildComparableSnapshot(
+              formDataRef.current,
+              localShowLogoLeft,
+              localShowLogoRight,
+              orientation,
+            )}`;
+          } else {
+            lastAutoSaveSignatureRef.current = null;
+          }
 
           if (mode === "MANUAL_SAVE") {
             setSaveSuccess(true);
@@ -1367,11 +1401,14 @@ export function useDocumentPreviewData({
     await performSave("MANUAL_SAVE");
   };
 
-  // Debounced Autosave (900ms): yalnızca dirty değişiklik varken çalışır, kilit/çakışma varsa durur.
+  // Debounced Autosave (900ms): yalnızca gerçek dirty alan değişikliği varken çalışır, kilit/çakışma varsa durur.
   useEffect(() => {
+    const hasEditorDirtyDiff =
+      editorDiff.dirtyFields.length > 0 || editorDiff.removedKeys.length > 0;
     if (
       !isOpen ||
       !isDirty ||
+      !hasEditorDirtyDiff ||
       isLoading ||
       isSaving ||
       isLocked ||
@@ -1388,7 +1425,12 @@ export function useDocumentPreviewData({
     ) {
       return;
     }
+    const autoSaveSig = `${persistentDocumentId ?? resolvedId}::${baseVersion}::${currentSnapshot}`;
+    if (lastAutoSaveSignatureRef.current === autoSaveSig) {
+      return;
+    }
     autosaveTimerRef.current = setTimeout(() => {
+      lastAutoSaveSignatureRef.current = autoSaveSig;
       void performSave("AUTOSAVE");
     }, 900);
     return () => {
@@ -1400,6 +1442,8 @@ export function useDocumentPreviewData({
   }, [
     isOpen,
     isDirty,
+    editorDiff.dirtyFields.length,
+    editorDiff.removedKeys.length,
     isLoading,
     isSaving,
     isLocked,
@@ -1407,6 +1451,9 @@ export function useDocumentPreviewData({
     resolvedSource.kind,
     activeDosyaId,
     resolvedId,
+    persistentDocumentId,
+    baseVersion,
+    currentSnapshot,
     performSave,
   ]);
 

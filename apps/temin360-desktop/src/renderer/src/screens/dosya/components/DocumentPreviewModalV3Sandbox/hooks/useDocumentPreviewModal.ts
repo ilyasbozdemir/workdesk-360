@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DocumentPreviewModalV3SandboxProps } from "../types";
 import { useDocumentPreviewData } from "./useDocumentPreviewData";
 import { buildSanitizedDebugJson } from "../utils/debugSanitizer";
@@ -57,8 +57,10 @@ export function useDocumentPreviewModal(props: DocumentPreviewModalV3SandboxProp
     documentId ||
     (source?.kind === "ihtiyacRaporu" ? `rapor_${source.raporId}` : null);
 
-  const [prevDocKey, setPrevDocKey] = useState<string | null>(currentDocKey);
-  const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen);
+  const prevDocOpenRef = useRef<{ docKey: string | null; isOpen: boolean }>({
+    docKey: currentDocKey,
+    isOpen,
+  });
 
   const previewData = useDocumentPreviewData({
     isOpen,
@@ -78,16 +80,17 @@ export function useDocumentPreviewModal(props: DocumentPreviewModalV3SandboxProp
     initialData: initialData || null,
   });
 
-  // Belge değiştiğinde veya modal yeniden açıldığında yüzen balon durumunu sıfırla
-  if (currentDocKey !== prevDocKey || (!prevIsOpen && isOpen)) {
-    setPrevDocKey(currentDocKey);
-    setPrevIsOpen(isOpen);
-    if (isBalloon) {
+  // Belge değiştiğinde veya modal yeniden açıldığında yüzen balon durumunu effect içinde sıfırla
+  // (Render sırasında dış store setState tetiklenmesini önler)
+  useEffect(() => {
+    const prev = prevDocOpenRef.current;
+    const docChanged = currentDocKey !== prev.docKey;
+    const reopened = !prev.isOpen && isOpen;
+    prevDocOpenRef.current = { docKey: currentDocKey, isOpen };
+    if ((docChanged || reopened) && isBalloon) {
       setIsBalloon(false);
     }
-  } else if (prevIsOpen !== isOpen) {
-    setPrevIsOpen(isOpen);
-  }
+  }, [currentDocKey, isOpen, isBalloon, setIsBalloon]);
 
   const rawStage = propCurrentStage ?? propStage;
   const { disableDocumentGuidance } = useSettingsStore();

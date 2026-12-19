@@ -273,6 +273,7 @@ interface SaveToDbParams {
   scopeType?: 'general' | 'firm' | 'custom'
   scopeId?: string | number | null
   scopeKey?: string | null
+  currentDosyaRecord?: Record<string, any> | null
   expectedVersion?: number
   revisionReason?:
     | 'MANUAL_SAVE'
@@ -329,6 +330,7 @@ export async function saveDocumentToDb({
   scopeType = 'general',
   scopeId = null,
   scopeKey = 'default',
+  currentDosyaRecord = null,
   expectedVersion,
   revisionReason = 'MANUAL_SAVE',
   onSavedMetadata
@@ -416,8 +418,14 @@ export async function saveDocumentToDb({
     const dossierParams: unknown[] = []
 
     if (explicitMakam && String(explicitMakam).trim().length > 0) {
-      dossierSets.push('sunulacak_makam = ?')
-      dossierParams.push(String(explicitMakam).trim())
+      const trimmedMakam = String(explicitMakam).trim()
+      const existingMakam = currentDosyaRecord
+        ? String(currentDosyaRecord.sunulacak_makam ?? '').trim()
+        : null
+      if (!currentDosyaRecord || existingMakam !== trimmedMakam) {
+        dossierSets.push('sunulacak_makam = ?')
+        dossierParams.push(trimmedMakam)
+      }
     }
 
     const explicitEvrakSayisi = formData.evrakSayisi
@@ -428,10 +436,11 @@ export async function saveDocumentToDb({
       !explicitEvrakSayisi.includes('/') &&
       /^\d+-\d+\.\d+-\d+$/.test(explicitEvrakSayisi)
     ) {
-      dossierSets.push('evrak_sayisi = ?')
-      dossierParams.push(explicitEvrakSayisi)
-
+      const existingEvrak = currentDosyaRecord
+        ? String(currentDosyaRecord.evrak_sayisi ?? '').trim()
+        : null
       const match = explicitEvrakSayisi.match(/-(\d+)$/)
+      let nextTeminNo: string | null = null
       if (match) {
         const evrakSeq = parseInt(match[1], 10)
         if (!isNaN(evrakSeq) && evrakSeq > 0 && evrakSeq < 100000) {
@@ -440,9 +449,19 @@ export async function saveDocumentToDb({
             Number.isFinite(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100
               ? parsedYear
               : new Date().getFullYear()
-          dossierSets.push('temin_no = ?')
-          dossierParams.push(`${fileYear}/${evrakSeq}`)
+          nextTeminNo = `${fileYear}/${evrakSeq}`
         }
+      }
+      const existingTeminNo = currentDosyaRecord
+        ? String(currentDosyaRecord.temin_no ?? '').trim()
+        : null
+      if (!currentDosyaRecord || existingEvrak !== explicitEvrakSayisi) {
+        dossierSets.push('evrak_sayisi = ?')
+        dossierParams.push(explicitEvrakSayisi)
+      }
+      if (nextTeminNo && (!currentDosyaRecord || existingTeminNo !== nextTeminNo)) {
+        dossierSets.push('temin_no = ?')
+        dossierParams.push(nextTeminNo)
       }
     }
 
@@ -461,7 +480,7 @@ export async function saveDocumentToDb({
             '[saveDocumentToDb] Dosya üst verisi (sunulacak_makam/evrak_sayisi) güncellenemedi:',
             txRes.error || 'Bilinmeyen yazma hatası'
           )
-        } else {
+        } else if (txRes?.changes === undefined || Number(txRes.changes) > 0) {
           InstitutionalHeaderProvider.clearCache(activeDosyaId)
           emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
         }

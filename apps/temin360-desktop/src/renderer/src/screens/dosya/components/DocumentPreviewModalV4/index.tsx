@@ -48,6 +48,35 @@ function safeJson(value: unknown): string {
   }
 }
 
+interface JsonCodeViewProps {
+  value: unknown
+  maxHeightClass: string
+}
+
+function JsonCodeView({ value, maxHeightClass }: JsonCodeViewProps): React.JSX.Element {
+  const lines = useMemo(() => safeJson(value).split('\n'), [value])
+
+  return (
+    <div
+      className={`overflow-auto ${maxHeightClass} text-[11px] leading-relaxed text-slate-800 dark:text-slate-200 font-mono`}
+    >
+      <div className="min-w-max py-2">
+        {lines.map((line, idx) => (
+          <div
+            key={idx}
+            className="flex hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
+          >
+            <span className="select-none w-12 shrink-0 px-2 text-right text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-slate-800 tabular-nums">
+              {idx + 1}
+            </span>
+            <span className="px-3 whitespace-pre">{line}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /**
  * DocumentPreviewModalV4 (Temel Data & Debug Görünümü)
  *
@@ -305,18 +334,14 @@ export function DocumentPreviewModalV4(
             <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 font-sans font-semibold text-slate-700 dark:text-slate-200">
               1. Gelen Props (V4 Parametreleri)
             </div>
-            <pre className="p-3 overflow-auto max-h-[360px] text-[11px] leading-relaxed text-slate-800 dark:text-slate-200">
-              {safeJson(incomingPropsSummary)}
-            </pre>
+            <JsonCodeView value={incomingPropsSummary} maxHeightClass="max-h-[360px]" />
           </section>
 
           <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
             <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 font-sans font-semibold text-slate-700 dark:text-slate-200">
               2. Şablon Tanımı (getTemplateDefinition)
             </div>
-            <pre className="p-3 overflow-auto max-h-[360px] text-[11px] leading-relaxed text-slate-800 dark:text-slate-200">
-              {safeJson(templateMetaSummary)}
-            </pre>
+            <JsonCodeView value={templateMetaSummary} maxHeightClass="max-h-[360px]" />
           </section>
         </div>
 
@@ -324,9 +349,7 @@ export function DocumentPreviewModalV4(
           <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 font-sans font-semibold text-slate-700 dark:text-slate-200">
             3. DocumentEngine.loadOrCreateDocument() Ham Çıktısı (headerData, data, listeler)
           </div>
-          <pre className="p-3 overflow-auto max-h-[600px] text-[11px] leading-relaxed text-slate-800 dark:text-slate-200">
-            {safeJson(loadedRecord)}
-          </pre>
+          <JsonCodeView value={loadedRecord} maxHeightClass="max-h-[600px]" />
         </section>
       </div>
     </div>
