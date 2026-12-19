@@ -1,15 +1,15 @@
-import React from 'react'
-import { GlobalDocumentPreviewHost } from '../../../components/layout/GlobalDocumentPreviewHost'
-import type { DocumentSource } from '../../../store/globalDocumentPreviewStore'
+import React from "react";
+import { GlobalDocumentPreviewHost } from "../../../components/layout/GlobalDocumentPreviewHost";
+import type { DocumentSource } from "../../../store/globalDocumentPreviewStore";
 
 export interface InlineViewProps {
-  urlDocId: string | null
-  urlDosyaId: number | null
-  urlSource: DocumentSource | undefined
-  urlVersion: string | null
-  onClose: () => void
-  onSwitchTab: (tabKey: string) => void
-  onCloseTab: (tabKey: string) => void
+  urlDocId: string | null;
+  urlDosyaId: number | null;
+  urlSource: DocumentSource | undefined;
+  urlVersion: string | null;
+  onClose: () => void;
+  onSwitchTab: (tabKey: string) => void;
+  onCloseTab: (tabKey: string) => void;
 }
 
 export function InlineView({
@@ -19,7 +19,7 @@ export function InlineView({
   urlVersion,
   onClose,
   onSwitchTab,
-  onCloseTab
+  onCloseTab,
 }: InlineViewProps): React.JSX.Element {
   return (
     <GlobalDocumentPreviewHost
@@ -33,5 +33,5 @@ export function InlineView({
       onCloseTabOverride={onCloseTab}
       showVersionSwitcher={true}
     />
-  )
+  );
 }
