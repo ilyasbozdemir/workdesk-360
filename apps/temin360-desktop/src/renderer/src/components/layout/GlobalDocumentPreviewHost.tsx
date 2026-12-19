@@ -3,6 +3,7 @@ import { useGlobalDocumentPreviewStore } from '../../store/globalDocumentPreview
 import { DocumentPreviewModalV3 } from '../../screens/dosya/components/DocumentPreviewModalV3'
 import { DocumentPreviewModalV3Sandbox } from '../../screens/dosya/components/DocumentPreviewModalV3Sandbox'
 import { DocumentPreviewModalV4 } from '../../screens/dosya/components/DocumentPreviewModalV4'
+import { DocumentPreviewModalV4Sandbox } from '../../screens/dosya/components/DocumentPreviewModalV4Sandbox'
 import type { DocumentSource } from '../../screens/dosya/components/DocumentPreviewModalV3/types'
 import {
   DocumentPreviewVersion,
@@ -15,7 +16,8 @@ import {
 const PREVIEW_MODAL_BY_VERSION = {
   [DocumentPreviewVersion.V3]: DocumentPreviewModalV3,
   [DocumentPreviewVersion.V3_SANDBOX]: DocumentPreviewModalV3Sandbox,
-  [DocumentPreviewVersion.V4]: DocumentPreviewModalV4
+  [DocumentPreviewVersion.V4]: DocumentPreviewModalV4,
+  [DocumentPreviewVersion.V4_SANDBOX]: DocumentPreviewModalV4Sandbox
 } as const
 
 export interface GlobalDocumentPreviewHostProps {
@@ -77,8 +79,7 @@ export function GlobalDocumentPreviewHost({
     return null
   }
 
-  const effectiveVersion =
-    parseDocumentPreviewVersion(urlVersion) ?? previewVersion
+  const effectiveVersion = parseDocumentPreviewVersion(urlVersion) ?? previewVersion
   const ActiveDocumentPreviewModal = PREVIEW_MODAL_BY_VERSION[effectiveVersion]
 
   const handleChangePreviewVersion = (next: DocumentPreviewVersion): void => {
@@ -101,9 +102,7 @@ export function GlobalDocumentPreviewHost({
       </button>
       <button
         type="button"
-        onClick={() =>
-          handleChangePreviewVersion(DocumentPreviewVersion.V3_SANDBOX)
-        }
+        onClick={() => handleChangePreviewVersion(DocumentPreviewVersion.V3_SANDBOX)}
         className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
           effectiveVersion === DocumentPreviewVersion.V3_SANDBOX
             ? 'bg-amber-600 text-white'
@@ -122,6 +121,17 @@ export function GlobalDocumentPreviewHost({
         }`}
       >
         V4 (YENİ)
+      </button>
+      <button
+        type="button"
+        onClick={() => handleChangePreviewVersion(DocumentPreviewVersion.V4_SANDBOX)}
+        className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
+          effectiveVersion === DocumentPreviewVersion.V4_SANDBOX
+            ? 'bg-emerald-600 text-white'
+            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+        }`}
+      >
+        V4 Sandbox
       </button>
     </div>
   ) : null
