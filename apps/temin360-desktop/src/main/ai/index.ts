@@ -3,6 +3,59 @@ import OpenAI from 'openai'
 import Anthropic from '@anthropic-ai/sdk'
 import { workspaceManager } from '../database/workspace'
 import { getSetting } from '../utils/settingsHelper'
+import { assertReadOnlyQuery, validateSqlQuery } from '../ipc/utils/sqlGuard'
+
+const AI_FORBIDDEN_TABLES_RE =
+  /\b(settings|sys_audit_logs|sys_session_context|WORKFLOW_NotificationOutbox)\b/i
+
+const AI_REDACTED_FIELD_NAMES = new Set([
+  'tc_kimlik_no',
+  'tc_kimlik_no_bidx',
+  'dogum_tarihi',
+  'vergi_no',
+  'vergi_no_bidx',
+  'tedarikci_vkn',
+  'tedarikci_vkn_bidx',
+  'iban',
+  'iban_bidx',
+  'hesap_no',
+  'sube_kodu_adi',
+  'sicil_no',
+  'sicil_no_bidx',
+  'telefon',
+  'cep_telefonu',
+  'faks',
+  'email',
+  'email_bidx',
+  'eposta',
+  'eposta_bidx',
+  'kep_adresi',
+  'adres',
+  'avatar',
+  'veri_json',
+  'icerik_html',
+  'belge_snapshot_json',
+  'snapshot_data',
+  'old_values',
+  'new_values'
+])
+
+function redactRowsForExternalAi(rows: unknown[]): Record<string, unknown>[] {
+  return rows.map((row) => {
+    if (!row || typeof row !== 'object') return {}
+    const safeRow: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(row as Record<string, unknown>)) {
+      if (AI_REDACTED_FIELD_NAMES.has(k.toLowerCase()) || k.toLowerCase().endsWith('_bidx')) {
+        safeRow[k] = v ? '[GİZLİ VERİ MASKELENDİ]' : null
+      } else if (typeof v === 'string' && v.startsWith('enc:v1:')) {
+        safeRow[k] = '[ŞİFRELİ VERİ MASKELENDİ]'
+      } else {
+        safeRow[k] = v
+      }
+    }
+    return safeRow
+  })
+}
 
 export interface AIGenerateOptions {
   prompt: string
@@ -127,24 +180,31 @@ export async function generateContent(options: AIGenerateOptions): Promise<AIRes
       if (sqlMatch) {
         const sql = sqlMatch[1].trim()
 
-        // Basic Security Check
-        const upperSql = sql.toUpperCase()
-        if (
-          upperSql.includes('INSERT ') ||
-          upperSql.includes('UPDATE ') ||
-          upperSql.includes('DELETE ') ||
-          upperSql.includes('DROP ') ||
-          upperSql.includes('ALTER ')
-        ) {
+        // Tokenizer tabanlı tam SQL güvenlik doğrulaması (settings/audit tabloları, DDL, PRAGMA ve çoklu ifade engeli)
+        try {
+          validateSqlQuery(sql, [])
+          assertReadOnlyQuery(sql)
+          if (AI_FORBIDDEN_TABLES_RE.test(sql)) {
+            throw new Error('Sistem ve güvenlik tablolarına yapay zeka erişimi yasaktır.')
+          }
+        } catch (guardErr: any) {
           return {
             success: false,
-            error: 'Güvenlik İhlali: AI sadece okuma (SELECT) yapabilir. Zararlı SQL engellendi.'
+            error: `Güvenlik İhlali: ${guardErr?.message || 'AI yalnızca izinli tablolarda SELECT sorgusu çalıştırabilir.'}`
           }
         }
 
         try {
           const db = workspaceManager.getDb()
-          const dbResult = db.prepare(sql).all()
+          const stmt = db.prepare(sql)
+          if (stmt.reader === false) {
+            return {
+              success: false,
+              error: 'Güvenlik İhlali: AI yalnızca okuma (SELECT) sorgusu çalıştırabilir.'
+            }
+          }
+          const rawDbResult = stmt.all()
+          const dbResult = redactRowsForExternalAi(rawDbResult)
 
           // Limit response length to prevent token overflow
           let dbResultStr = JSON.stringify(dbResult)

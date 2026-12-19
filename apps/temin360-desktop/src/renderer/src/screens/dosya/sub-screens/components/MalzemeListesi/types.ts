@@ -31,6 +31,7 @@ export interface MalzemeTabloPopoverProps {
   onPiyasaArastirmaGorevlendirmesi?: () => void
   onPiyasaArastirmaTutanagi?: () => void
   onYaklasikMaliyetHesapCetveli?: () => void
+  onYaklasikMaliyetArastirmaMektubu?: () => void
   onSonAlimCetveli?: () => void
   onPiyasaSonucCetveli?: () => void
   // İstekli Firmalar & Teklif Belgeleri

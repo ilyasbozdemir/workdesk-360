@@ -15,6 +15,8 @@ interface PersonnelSelectFieldProps {
   placeholder?: string
   badgeText?: string
   badgeClass?: string
+  sourceLabel?: string
+  isManualLocked?: boolean
   isHarcamaYetkilisiField?: boolean
 }
 
@@ -32,23 +34,37 @@ export function PersonnelSelectField({
   placeholder = 'Personel Seçin...',
   badgeText = 'Seçili',
   badgeClass = 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400',
+  sourceLabel,
+  isManualLocked = false,
   isHarcamaYetkilisiField = false
 }: PersonnelSelectFieldProps): React.JSX.Element {
   const selectedPerson = selectedPersonelId
     ? personeller.find((p) => p.id === selectedPersonelId)
     : null
 
+  const effectiveBadgeText = isManualLocked
+    ? 'Manuel olarak seçildi'
+    : sourceLabel || (selectedPerson ? badgeText : 'Atanmamış')
+  const effectiveBadgeClass = isManualLocked
+    ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60'
+    : sourceLabel
+      ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60'
+      : selectedPerson
+        ? badgeClass
+        : 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50'
+
   return (
     <div className="relative">
-      <div className="flex items-center justify-between mb-1.5">
-        <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+      <div className="flex items-center justify-between gap-1.5 mb-1.5">
+        <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 truncate">
           {label}
         </label>
-        {selectedPerson && (
-          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${badgeClass}`}>
-            {badgeText}
-          </span>
-        )}
+        <span
+          className={`text-[10px] font-bold px-1.5 py-0.5 rounded truncate max-w-[60%] ${effectiveBadgeClass}`}
+          title={effectiveBadgeText}
+        >
+          {effectiveBadgeText}
+        </span>
       </div>
 
       <div className="flex items-center gap-1.5">

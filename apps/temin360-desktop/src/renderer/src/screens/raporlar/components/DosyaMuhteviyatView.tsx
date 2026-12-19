@@ -123,13 +123,14 @@ export const DosyaMuhteviyatView: React.FC<DosyaMuhteviyatViewProps> = ({ filter
         `SELECT 
           f.id,
           f.firma_id,
-          COALESCE(f.temin_dosya_id, f.dosya_id) as dosya_id,
+          f.temin_dosya_id as dosya_id,
           COALESCE(tf.unvan, f.unvan, 'Firma') as unvan,
-          COALESCE(tf.vergi_no, f.vergi_no, '') as vergi_no,
-          COALESCE(f.teklif_toplami, 0) as teklif_tutari,
-          COALESCE(f.kazandi_mi, f.kazanan_mi, 0) as kazanan
+          COALESCE(tf.vergi_no, '') as vergi_no,
+          ROUND(COALESCE(f.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_tutari,
+          CASE WHEN f.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazanan
         FROM DATA_TeminFirma f
         LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
+        WHERE COALESCE(f.aktif_mi, 1) = 1
         ORDER BY f.id ASC`
       )
 

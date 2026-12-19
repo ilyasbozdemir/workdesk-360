@@ -29,6 +29,13 @@ export const dataMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Onaylayan Yetkili Ünvanı",
   },
+  butceKodu: { aciklama: 'Şablon alanı (butceKodu)' },
+  genelToplam: { aciklama: 'Şablon alanı (genelToplam)' },
+  harcamaKalemi: { aciklama: 'Şablon alanı (harcamaKalemi)' },
+  kdvDahilToplam: { aciklama: 'Şablon alanı (kdvDahilToplam)' },
+  makamAdi: { aciklama: 'Şablon alanı (makamAdi)' },
+  neyimizin: { aciklama: 'Şablon alanı (neyimizin)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
 };
 
 export const OdemeYazisiMapping = dataMapping;

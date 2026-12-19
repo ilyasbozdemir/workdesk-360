@@ -8,7 +8,8 @@
  * 5. Piyasa Fiyat Karşılaştırma Matrisi ve Teklif Değerlendirme Cetveli
  */
 
-import { roundKurus, formatTL } from './paraVeYuvarlamaUtils'
+import { roundKurus } from './paraVeYuvarlamaUtils'
+import { formatTL } from '../formatters'
 import { TeklifKalemi, analizEtPiyasaTeklifleri } from './yaklasikMaliyetVeFiyatUtils'
 
 export type BelgeTuru =

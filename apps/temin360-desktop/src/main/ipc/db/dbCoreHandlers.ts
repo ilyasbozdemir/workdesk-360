@@ -9,6 +9,27 @@ import { validateIpcSender } from '../utils/senderGuard'
 import { withSchemaRetry } from '../utils/schemaRetry'
 
 import { handleDbTransaction, executeDbTransaction } from './dbTransaction'
+import { hardDeleteFirmaAtomic } from './firmaHardDelete'
+import { invalidateActiveDocumentContext } from '../procurement.ipc'
+
+const DOCUMENT_CONTEXT_TABLES = new Set([
+  'DATA_TeminDosyasi',
+  'DATA_TeminKalem',
+  'DATA_TeminFirma',
+  'DATA_TeminKalemTeklif',
+  'DATA_TeminKomisyon',
+  'DATA_TeminBelgeSnapshot',
+  'TANIM_Kurum',
+  'TANIM_Birim',
+  'TANIM_Personel',
+  'TANIM_Firma',
+  'settings'
+])
+import {
+  capturePreMutationSnapshot,
+  getRecentDbMutations,
+  logPostMutation
+} from './dbMutationWatcher'
 
 export { handleDbTransaction, executeDbTransaction }
 
@@ -113,12 +134,17 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, params)
       const executeRun = async () => {
         const db = workspaceManager.getDb()
+        const preSnap = capturePreMutationSnapshot(db, sql, params)
         const stmt = db.prepare(sql)
         const info = stmt.run(...params)
         const changes = Number(info.changes ?? 0)
+        logPostMutation(db, 'db:run', sql, params, changes, preSnap)
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
+          if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+            invalidateActiveDocumentContext()
+          }
           if (workspaceManager.isDirty()) {
             workspaceManager.saveDebounced(1000)
           }
@@ -151,12 +177,17 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, actualParams)
       const executeStmt = async () => {
         const db = workspaceManager.getDb()
+        const preSnap = capturePreMutationSnapshot(db, sql, actualParams)
         const stmt = db.prepare(sql)
         const info = stmt.run(...actualParams)
         const changes = Number(info.changes ?? 0)
+        logPostMutation(db, 'db:execute', sql, actualParams, changes, preSnap)
         if (changes > 0) {
           const { tableName, action } = extractTableAndAction(sql)
           workspaceManager.recordMutation(tableName, action, changes)
+          if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+            invalidateActiveDocumentContext()
+          }
           if (workspaceManager.isDirty()) {
             workspaceManager.saveDebounced(1000)
           }
@@ -188,6 +219,9 @@ export function registerDbCoreHandlers(): void {
       validateSql: true,
       onMutation: (tableName, action, count) => {
         workspaceManager.recordMutation(tableName, action, count)
+        if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+          invalidateActiveDocumentContext()
+        }
       },
       onSave: () => {
         if (workspaceManager.isDirty()) {
@@ -195,6 +229,32 @@ export function registerDbCoreHandlers(): void {
         }
       }
     })
+  })
+
+  /**
+   * Atomik Firma Fiziksel Silme İşleyicisi (`db:hard-delete-firma`)
+   * İlişki kontrolü (DATA_TeminFirma, DATA_TeminDosyasi [is_deleted=1 dahil], DATA_IhaleFirma,
+   * faturalar) ve silme tek SQLite transaction'ı içinde yürütülür (TOCTOU önlenir).
+   */
+  ipcMain.handle('db:hard-delete-firma', async (event, firmaId: number) => {
+    validateIpcSender(event, 'db:hard-delete-firma')
+    return hardDeleteFirmaAtomic(workspaceManager.getDb(), Number(firmaId), {
+      onMutation: (tableName, action, count) => {
+        workspaceManager.recordMutation(tableName, action, count)
+        if (DOCUMENT_CONTEXT_TABLES.has(tableName)) {
+          invalidateActiveDocumentContext()
+        }
+      },
+      onSave: () => {
+        if (workspaceManager.isDirty()) {
+          workspaceManager.save()
+        }
+      }
+    })
+  })
+
+  ipcMain.handle('db:get-mutation-log', async (_event, limit?: number) => {
+    return getRecentDbMutations(limit)
   })
 
   /**

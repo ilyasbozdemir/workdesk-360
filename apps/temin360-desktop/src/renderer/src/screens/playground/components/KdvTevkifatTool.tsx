@@ -2,9 +2,9 @@ import React, { useState, useMemo } from 'react'
 import { Percent } from 'lucide-react'
 import {
   calculateKdvTevkifat,
-  formatCurrency,
   TEVKIFAT_ORANLARI
 } from '../../../utils/turkishCalculationUtils'
+import { formatTL as formatCurrency } from '@renderer/utils/formatters'
 
 export function KdvTevkifatTool(): React.JSX.Element {
   const [kdvTutarInput, setKdvTutarInput] = useState<string>('100000')

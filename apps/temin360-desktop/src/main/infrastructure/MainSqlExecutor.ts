@@ -30,12 +30,31 @@ export interface WorkspaceLike {
  *  - değişiklik varsa çalışma dosyası kaydedilir (`save`).
  * Ham db üzerinden çalıştırmak bu üçünü atlar, o yüzden main'de bunun yerine bu sınıf kullanılır.
  */
+const dbIdentityMap = new WeakMap<object, number>()
+let nextDbIdentitySeq = 1
+
 export class MainSqlExecutor implements SqlExecutor {
   constructor(
     private readonly workspace: WorkspaceLike,
     /** COMMIT edilmiş ama kaydetme/bildirim aşamasında uyarı çıkan durumlar (veri kaybı yok). */
     private readonly onWarning: (message: string) => void = (m) => console.warn('[MainSqlExecutor]', m),
   ) {}
+
+  /**
+   * Aktif `.temin` veritabanı örneği için benzersiz kimlik üretir.
+   * Çalışma dosyası (workspace) değiştiğinde yeni DB nesnesi yeni kimlik alır ve
+   * DocumentContext önbelleği çapraz dosya sızıntısı olmadan sıfırlanır.
+   */
+  getWorkspaceIdentity(): string {
+    const db = this.workspace.getDb()
+    if (!db || typeof db !== 'object') return 'db#none'
+    let id = dbIdentityMap.get(db)
+    if (!id) {
+      id = nextDbIdentitySeq++
+      dbIdentityMap.set(db, id)
+    }
+    return `db#${id}`
+  }
 
   async query<T = Record<string, unknown>>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
     validateSqlQuery(sql, [...params])

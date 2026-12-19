@@ -1,6 +1,31 @@
 import { ipcMain, BrowserWindow } from 'electron'
 import { workspaceManager } from '../database/workspace'
 
+function ensureDetsisCacheTable(db: ReturnType<typeof workspaceManager.getDb>): void {
+  if (!db) return
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS TANIM_DetsisCache (
+      detsis_no TEXT PRIMARY KEY,
+      is_verified INTEGER NOT NULL DEFAULT 0,
+      birim_adi TEXT,
+      kurum_adi TEXT,
+      kurum_hiyerarsisi TEXT,
+      ulke_adi TEXT,
+      il_adi TEXT,
+      ilce_adi TEXT,
+      kategori_adi TEXT,
+      statu_adi TEXT,
+      logo_base64 TEXT,
+      ingilizce_adi TEXT,
+      url TEXT,
+      status_code INTEGER,
+      response_data TEXT,
+      verified_at TEXT,
+      updated_at TEXT
+    )
+  `)
+}
+
 async function scrapeDetsisWithHeadlessBrowser(cleanNo: string): Promise<{
   verified: boolean
   birimAdi?: string
@@ -138,6 +163,7 @@ export function registerDetsisIpcHandlers(): void {
       // 1. Önce DB Cache kontrol et (force değilse)
       if (!force && db) {
         try {
+          ensureDetsisCacheTable(db)
           const cached = db
             .prepare('SELECT * FROM TANIM_DetsisCache WHERE detsis_no = ?')
             .get(cleanNo) as
@@ -333,6 +359,7 @@ export function registerDetsisIpcHandlers(): void {
       // 3. Veritabanına kaydet (Cache)
       if (db) {
         try {
+          ensureDetsisCacheTable(db)
           db.prepare(
             `
           INSERT OR REPLACE INTO TANIM_DetsisCache (
@@ -395,6 +422,7 @@ export function registerDetsisIpcHandlers(): void {
     const db = workspaceManager.getDb()
     if (!db) return null
     try {
+      ensureDetsisCacheTable(db)
       const row = db.prepare('SELECT * FROM TANIM_DetsisCache WHERE detsis_no = ?').get(cleanNo) as
         | {
             detsis_no: string

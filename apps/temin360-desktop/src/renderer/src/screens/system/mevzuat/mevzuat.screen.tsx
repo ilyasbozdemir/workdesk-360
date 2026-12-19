@@ -46,12 +46,16 @@ export interface MevzuatScreenProps {
 
 export function MevzuatScreen({
   defaultTab,
-  initialCategory = 'all',
+  initialCategory,
   isBkmybsEmbed = false
 }: MevzuatScreenProps = {}): React.JSX.Element {
   const location = useLocation()
   const navigate = useNavigate()
-  const [selectedCategory, setSelectedCategory] = useState<'all' | 'kik' | 'mali'>(initialCategory)
+  const activeWorkspace = useWorkspaceContextStore((s) => s.activeWorkspace)
+  const isFinanceMode = isBkmybsEmbed || activeWorkspace === 'finance'
+  const [selectedCategory, setSelectedCategory] = useState<'all' | 'kik' | 'mali'>(
+    initialCategory ?? (isFinanceMode ? 'mali' : 'kik')
+  )
 
   function isValidTab(val: string): val is MevzuatTabType {
     return [
@@ -214,10 +218,11 @@ export function MevzuatScreen({
       }
     ]
 
+    if (!isFinanceMode) return kikGroup
     if (selectedCategory === 'kik') return kikGroup
     if (selectedCategory === 'mali') return maliGroup
     return [...kikGroup, { id: 'div-separator', label: '', icon: null, isDivider: true }, ...maliGroup]
-  }, [selectedCategory])
+  }, [selectedCategory, isFinanceMode])
 
   return (
     <div className="flex flex-col h-full space-y-5">
@@ -269,57 +274,59 @@ export function MevzuatScreen({
         </div>
       </div>
 
-      {/* ── KATEGORİ FİLTRELEME ŞERİDİ (TÜMÜ / 4734 KİK / 5018 MALİ) ── */}
-      <div className="flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 flex-wrap">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('all')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'all'
-                ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-xs border border-slate-200 dark:border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Tüm Parametreler (9)</span>
-          </button>
+      {/* ── KATEGORİ FİLTRELEME ŞERİDİ (Sadece Mali Menüler Açıkken Gösterilir) ── */}
+      {isFinanceMode && (
+        <div className="flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('all')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                selectedCategory === 'all'
+                  ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-xs border border-slate-200 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Tüm Parametreler (9)</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('kik')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'kik'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400'
-            }`}
-          >
-            <Scale className="w-3.5 h-3.5" />
-            <span>⚖️ 4734 Satın Alma (4)</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('kik')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                selectedCategory === 'kik'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400'
+              }`}
+            >
+              <Scale className="w-3.5 h-3.5" />
+              <span>⚖️ 4734 Satın Alma (4)</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('mali')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'mali'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400'
-            }`}
-          >
-            <Coins className="w-3.5 h-3.5" />
-            <span>💰 5018 Mali Hizmetler (5)</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('mali')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                selectedCategory === 'mali'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400'
+              }`}
+            >
+              <Coins className="w-3.5 h-3.5" />
+              <span>💰 5018 Mali Hizmetler (5)</span>
+            </button>
+          </div>
+
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 px-2 font-medium hidden sm:block">
+            {selectedCategory === 'mali'
+              ? '💰 5018 Mali Hizmetler: Vergi, Damga, ABS Bütçe Kodları ve Hakediş Endeksleri'
+              : selectedCategory === 'kik'
+              ? '⚖️ 4734 Satın Alma: KİK Limitleri, Madde 22 Bentleri ve İşlem Aşamaları'
+              : 'Tüm Satın Alma ve Mali Hizmetler Parametreleri'}
+          </div>
         </div>
-
-        <div className="text-[11px] text-slate-500 dark:text-slate-400 px-2 font-medium hidden sm:block">
-          {selectedCategory === 'mali'
-            ? '💰 5018 Mali Hizmetler: Vergi, Damga, ABS Bütçe Kodları ve Hakediş Endeksleri'
-            : selectedCategory === 'kik'
-            ? '⚖️ 4734 Satın Alma: KİK Limitleri, Madde 22 Bentleri ve İşlem Aşamaları'
-            : 'Tüm Satın Alma ve Mali Hizmetler Parametreleri'}
-        </div>
-      </div>
+      )}
 
       {/* ── İKİ KOLONLU ÇALIŞMA DÜZENİ (İNNER MENU + İÇERİK) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start flex-1 min-h-0">

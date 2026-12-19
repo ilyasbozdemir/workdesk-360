@@ -22,6 +22,11 @@ import type {
   RouteValues,
   TemplateRouteDefinition,
 } from "./types";
+import {
+  buildFirmTargetFields,
+  clearFirmTargetFields,
+  extractFirmId,
+} from "../adapters/firmTargetResolver";
 
 function normalizeSigType(raw: unknown): CommissionSignatureType {
   if (typeof raw !== "string") return "İmza";
@@ -115,8 +120,11 @@ function toAssigneeList(rawList: unknown): RouteAssignee[] {
         : obj.unitId;
     const unitName = obj.birim || obj.birim_adi || obj.birimAdi || obj.unitName || undefined;
 
+    const rawPid = Number(obj.personelId ?? obj.personel_id ?? 0);
+    const personelId = Number.isFinite(rawPid) && rawPid > 0 ? rawPid : null;
     const id = obj.id ?? obj.personel_id ?? `person_${String(name).trim()}`;
     const assignee = toAssignee(name, title, id, role, {
+      ...(personelId !== null ? { personelId } : {}),
       ...(imzaTuru ? { imzaTuru } : {}),
       ...(asilMi !== undefined ? { asilMi } : {}),
       ...(aktifKatilim !== undefined ? { aktifKatilim } : {}),
@@ -195,6 +203,27 @@ export function extractSlotValueFromData(
     return null;
   }
 
+  if (slot.kind === "firm") {
+    const selectedFirma =
+      data.selectedFirma && typeof data.selectedFirma === "object"
+        ? (data.selectedFirma as Record<string, unknown>)
+        : null;
+    const fId = extractFirmId(data.firmaId ?? selectedFirma);
+    const fName = String(
+      data.firmaUnvani ||
+        selectedFirma?.unvan ||
+        selectedFirma?.firma_adi ||
+        data.teklifSahibi ||
+        "",
+    ).trim();
+    if (fId === null && !fName) return null;
+    return {
+      id: fId !== null ? String(fId) : `firm_${fName}`,
+      name: fName || `Firma #${fId}`,
+      ...(fId !== null ? { unitId: String(fId) } : {}),
+    };
+  }
+
   // slot.kind === "person"
   const nameKeys: string[] = [];
   if (slot.fieldKey) nameKeys.push(slot.fieldKey);
@@ -264,6 +293,48 @@ export function applyResolvedRouteToDocumentData<T extends Record<string, any>>(
   const isApptDoc = Boolean(resolvedRoute.isAppointmentDocument);
 
   for (const step of resolvedRoute.steps) {
+    if (step.kind === "firm") {
+      if (step.value === null) {
+        if (step.origin === "override") {
+          Object.assign(next, clearFirmTargetFields());
+        }
+        continue;
+      }
+      if (!Array.isArray(step.value)) {
+        const firmVal = step.value as RouteAssignee & {
+          firmaId?: number | null;
+          rawFirm?: Record<string, unknown>;
+        };
+        const resolvedId = firmVal.firmaId ?? extractFirmId(firmVal.unitId ?? firmVal.id);
+        if (firmVal.rawFirm && typeof firmVal.rawFirm === "object") {
+          const firmFields = buildFirmTargetFields(firmVal.rawFirm);
+          Object.assign(next, firmFields);
+        } else if (firmVal.name || resolvedId !== null) {
+          const nextUnvan = firmVal.name || String(next.firmaUnvani || "").trim();
+          const currentSelected =
+            next.selectedFirma && typeof next.selectedFirma === "object"
+              ? (next.selectedFirma as Record<string, unknown>)
+              : {};
+          const currentFirmId = extractFirmId(next.firmaId ?? currentSelected);
+          const sameFirm =
+            resolvedId !== null && currentFirmId !== null && resolvedId === currentFirmId;
+          Object.assign(
+            next,
+            buildFirmTargetFields(
+              sameFirm
+                ? { ...currentSelected, id: resolvedId, unvan: nextUnvan }
+                : { id: resolvedId ?? undefined, unvan: nextUnvan },
+              {
+                existingSayinIlgili: sameFirm ? next.sayinIlgili : undefined,
+                preserveCustomSayin: sameFirm,
+              },
+            ),
+          );
+        }
+      }
+      continue;
+    }
+
     if (step.value === null) continue;
 
     if (step.kind === "person-list" && Array.isArray(step.value)) {
@@ -284,6 +355,7 @@ export function applyResolvedRouteToDocumentData<T extends Record<string, any>>(
 
         return {
           id: person.id,
+          personelId: person.personelId ?? null,
           adSoyad: person.name,
           ad_soyad: person.name,
           unvan: person.title || "",

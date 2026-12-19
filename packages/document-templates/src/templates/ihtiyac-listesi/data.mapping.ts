@@ -171,7 +171,12 @@ export const dataMapping: ProcessMapping = {
     iliskiliTablo: 'TANIM_Personel',
     iliskiliSutun: 'unvan',
     aciklama: 'Harcama Yetkilisi / Onaylayan Unvanı'
-  }
+  },
+  alimUsulu: { aciklama: 'Şablon alanı (alimUsulu)' },
+  alim_turu: { aciklama: 'Şablon alanı (alim_turu)' },
+  harcamaYetkilisiAdi: { aciklama: 'Şablon alanı (harcamaYetkilisiAdi)' },
+  harcamaYetkilisiUnvan: { aciklama: 'Şablon alanı (harcamaYetkilisiUnvan)' },
+  isinTuru: { aciklama: 'Şablon alanı (isinTuru)' },
 };
 
 export const IhtiyacListesiMapping = dataMapping;

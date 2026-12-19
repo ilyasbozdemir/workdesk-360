@@ -300,7 +300,7 @@ export function A4Editor({
                 onClick={async () => {
                   try {
                     if (window.electron?.ipcRenderer) {
-                      const res = await window.electron.ipcRenderer.invoke('document:import-docx')
+                      const res = await window.electron.ipcRenderer.invoke('belge:import-docx')
                       if (res.success && res.html) {
                         editor.commands.setContent(res.html)
                       }

@@ -78,7 +78,7 @@ describe("HariciDosyaAktarScreen UI Entegrasyon & Uçtan Uca Akış Testleri", (
     // Komisyonlar sekmesine tıkla
     const komTab = screen.getByRole("button", { name: /Komisyonlar/i });
     fireEvent.click(komTab);
-    expect(screen.getAllByText(/Mehmet MUTLU/i).length).toBeGreaterThanOrEqual(
+    expect(screen.getAllByText(/Mehmet TEZCAN/i).length).toBeGreaterThanOrEqual(
       1,
     );
   });

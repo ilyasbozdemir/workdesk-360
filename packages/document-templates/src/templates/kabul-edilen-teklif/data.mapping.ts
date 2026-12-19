@@ -49,6 +49,22 @@ export const dataMapping: ProcessMapping = {
       miktar: "miktar",
     },
   },
+  belgeTipi: { aciklama: 'Şablon alanı (belgeTipi)' },
+  belgeTuru: { aciklama: 'Şablon alanı (belgeTuru)' },
+  dosyaKonusu: { aciklama: 'Şablon alanı (dosyaKonusu)' },
+  firmaUnvan: { aciklama: 'Şablon alanı (firmaUnvan)' },
+  genelToplam: { aciklama: 'Şablon alanı (genelToplam)' },
+  govdeMetni: { aciklama: 'Şablon alanı (govdeMetni)' },
+  teminSekli: { aciklama: 'Şablon alanı (teminSekli)' },
+  teslimAdresi: { aciklama: 'Şablon alanı (teslimAdresi)' },
+  teslimGunu: { aciklama: 'Şablon alanı (teslimGunu)' },
+  teslimYeri: { aciklama: 'Şablon alanı (teslimYeri)' },
+  toplamBedel: { aciklama: 'Şablon alanı (toplamBedel)' },
+  toplamTutar: { aciklama: 'Şablon alanı (toplamTutar)' },
+  yukleniciAdresi: { aciklama: 'Şablon alanı (yukleniciAdresi)' },
+  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
+  yukleniciIl: { aciklama: 'Şablon alanı (yukleniciIl)' },
+  yukleniciIlce: { aciklama: 'Şablon alanı (yukleniciIlce)' },
 };
 
 export const KabulEdilenTeklifMapping = dataMapping;

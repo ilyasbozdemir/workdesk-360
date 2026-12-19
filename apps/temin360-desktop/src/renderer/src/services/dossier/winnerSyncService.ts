@@ -79,7 +79,12 @@ export async function executeSetWinnerTransaction(
         params: [activeDosyaId]
       },
       {
-        sql: 'UPDATE DATA_TeminFirma SET kazandi_mi = 0, kazanan_mi = 0 WHERE temin_dosya_id = ?',
+        sql: `UPDATE DATA_TeminFirma
+              SET teklif_durumu = CASE
+                WHEN COALESCE(teklif_toplami_kurus, 0) > 0 THEN 'Teklif Verdi'
+                ELSE 'Davet Edildi'
+              END
+              WHERE temin_dosya_id = ? AND teklif_durumu = 'Kazandı'`,
         params: [activeDosyaId]
       }
     ]
@@ -151,18 +156,23 @@ export async function executeSetWinnerTransaction(
     }
   }
 
-  // 2. Atomik db:transaction güncellemesi
+  // 2. Atomik db:transaction güncellemesi (tek kaynak teklif_durumu + ux_teminfirma_tek_kazanan)
   const queries: { sql: string; params: any[] }[] = [
     {
       sql: 'UPDATE DATA_TeminDosyasi SET firma_id = ? WHERE id = ?',
       params: [resolvedMasterFirmaId, activeDosyaId]
     },
     {
-      sql: `UPDATE DATA_TeminFirma 
-            SET kazandi_mi = CASE WHEN id = ? THEN 1 ELSE 0 END,
-                kazanan_mi = CASE WHEN id = ? THEN 1 ELSE 0 END
-            WHERE temin_dosya_id = ?`,
-      params: [resolvedTeminFirmaId, resolvedTeminFirmaId, activeDosyaId]
+      sql: `UPDATE DATA_TeminFirma
+            SET teklif_durumu = 'Elendi'
+            WHERE temin_dosya_id = ? AND id != ? AND teklif_durumu = 'Kazandı'`,
+      params: [activeDosyaId, resolvedTeminFirmaId]
+    },
+    {
+      sql: `UPDATE DATA_TeminFirma
+            SET teklif_durumu = 'Kazandı'
+            WHERE id = ? AND temin_dosya_id = ?`,
+      params: [resolvedTeminFirmaId, activeDosyaId]
     }
   ]
 
@@ -308,11 +318,13 @@ export async function resolveResenWinner(
        df.id as temin_firma_id,
        df.firma_id as master_firma_id,
        COALESCE(NULLIF(df.unvan, ''), NULLIF(f.unvan, ''), 'İstekli Firma') as unvan,
-       COALESCE(NULLIF(df.vergi_no, ''), NULLIF(f.vergi_no, '')) as vergi_no,
+       f.vergi_no as vergi_no,
        df.yasaklilik_durumu,
-       df.kazandi_mi,
-       df.kazanan_mi,
-       df.teklif_toplami
+       df.teklif_durumu,
+       CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
+       CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazanan_mi,
+       df.teklif_toplami_kurus,
+       CASE WHEN df.teklif_toplami_kurus IS NOT NULL THEN ROUND(df.teklif_toplami_kurus / 100.0, 2) ELSE 0 END as teklif_toplami
      FROM DATA_TeminFirma df
      LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
      WHERE df.temin_dosya_id = ? 

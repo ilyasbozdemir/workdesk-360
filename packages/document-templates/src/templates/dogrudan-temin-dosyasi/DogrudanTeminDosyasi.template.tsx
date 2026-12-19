@@ -160,9 +160,9 @@ export function DogrudanTeminDosyasi({
     const kdvDahilToplam = numSozlesmeBedeli + kdvTutari;
 
     const bedelLines: string[] = [
-      `KDV Hariç Tutar: ${formatCurrency(numSozlesmeBedeli, '0,00')} ₺`,
-      `KDV Oranı (%${numKdvOrani}) / Tutarı: ${formatCurrency(kdvTutari, '0,00')} ₺`,
-      `KDV Dahil Toplam Bedel: ${formatCurrency(kdvDahilToplam, '0,00')} ₺`,
+      `KDV Hariç Tutar: ${formatCurrency(numSozlesmeBedeli, '0,00')} TL`,
+      `KDV Oranı (%${numKdvOrani}) / Tutarı: ${formatCurrency(kdvTutari, '0,00')} TL`,
+      `KDV Dahil Toplam Bedel: ${formatCurrency(kdvDahilToplam, '0,00')} TL`,
     ];
 
     if (data?.tutarYazi) {

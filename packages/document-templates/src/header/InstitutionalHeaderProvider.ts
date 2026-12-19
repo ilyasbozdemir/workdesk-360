@@ -8,7 +8,7 @@ import {
   HeaderLineDefinition,
   getHeaderLines,
   validateHeaderDefinition
-} from '@temin360/contracts'
+} from '@temin360/direct-procurement-core/contracts'
 
 export interface HeaderResolutionContext {
   settings?: Record<string, any>
@@ -149,7 +149,19 @@ export class InstitutionalHeaderProvider
             : kurumRow.kurum_anteti
         if (Array.isArray(parsed)) {
           lines = parsed
-            .map((s: unknown) => String(s ?? '').trim())
+            .map((s: unknown) => {
+              let t = String(s ?? '').trim()
+              if (t === '[]' || t === '""' || t === "''" || t === '["[]"]' || t === 'null') return ''
+              if (t.startsWith('"') && t.endsWith('"')) {
+                try {
+                  const unwrapped = JSON.parse(t)
+                  t = typeof unwrapped === 'string' ? unwrapped.trim() : ''
+                } catch {
+                  // keep as-is
+                }
+              }
+              return t === '[]' || t === '""' ? '' : t
+            })
             .filter(Boolean)
             .filter((line: string) => !line.includes('>'))
         }
@@ -755,7 +767,8 @@ export class InstitutionalHeaderProvider
     let dosyaRow: any = null
     if (dosyaId) {
       const rows = await execQuery(
-        `SELECT d.id, d.temin_no, d.evrak_sayisi, d.konu, d.butce_yili, d.tarih, d.sunulacak_makam, d.birim_id,
+        `SELECT d.id, d.temin_no, d.evrak_sayisi, d.konu, d.butce_yili,
+                COALESCE(d.dosya_acilis_tarihi, d.temin_tarihi) AS tarih, d.sunulacak_makam, d.birim_id,
                 d.birim, d.harcama_birimi, d.antet_ek_satir as dosya_antet_ek_satir,
                 d.hazirlayan_personel_id, d.talep_eden_personel_id, d.onay_personel_id, d.sunan_personel_id,
                 b.birim_adi, b.antet_ek_satir, b.harcama_yetkilisi_id, b.harcama_yetkilisi_unvan
@@ -826,9 +839,10 @@ export class InstitutionalHeaderProvider
         }
       })
 
+      // Rol İzolasyonu (Tebliğ 40666): Boş bir personel ID'si için asla başka rolün (örn. Onaylayan/Başkan)
+      // kaydına geri düşülmez; yalnızca açıkça eşleşen ID döndürülür.
       const getPersonel = (id: any) => {
         if (id && pMap.has(Number(id))) return pMap.get(Number(id))
-        if (pRows.length === 1) return pRows[0]
         return null
       }
 
@@ -937,27 +951,45 @@ export class InstitutionalHeaderProvider
     // 4. Dosya Evrak Sayısı Çözümlenmesi & PRESERVE (Tüm belgelere tek kaynaktan kalıcı kalıtım)
     let detsisEvrakSayisi = ''
     const currentEvrak = String(dosyaRow?.evrak_sayisi || '').replace(/^E-/i, '').trim()
-    if (currentEvrak && !currentEvrak.includes('/') && /^\d+-\d+\.\d+-\d+$/.test(currentEvrak)) {
-      // Dosyada zaten resmi DETSİS formatında sayı varsa doğrudan miras/kalıtım al!
+
+    // Temin_no'dan dosya sıra numarasını çıkar (Örn: "2026/52" -> 52, "20" -> 20)
+    const dosyaTeminNo = String(dosyaRow?.temin_no || '').trim()
+    let dosyaSeq: number | null = null
+    if (dosyaTeminNo) {
+      const parts = dosyaTeminNo.split(/[/_ -]+/)
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const n = parseInt(parts[i], 10)
+        if (!isNaN(n) && n > 0 && n < 100000 && n !== dosyaRow?.butce_yili) {
+          dosyaSeq = n
+          break
+        }
+      }
+    }
+
+    let evrakSeq: number | null = null
+    if (currentEvrak) {
+      const match = currentEvrak.match(/-(\d+)$/)
+      if (match) {
+        evrakSeq = parseInt(match[1], 10)
+      }
+    }
+
+    // Eski otomatik "yyyy/n" (temin_no kopyası) dışındaki her dolu değer esastır:
+    // A formatı (DETSİS-SDP-SIRA), B formatı (Z-DETSİS-SDP-YIL/SIRA) veya kullanıcının
+    // girdiği değer read-path'te yeniden üretilerek ezilmez.
+    const isLegacyAutoEvrakCopy = /^\d{4}\/\d+$/.test(currentEvrak)
+    if (currentEvrak && !isLegacyAutoEvrakCopy) {
+      // Dosyada zaten resmi/geçerli bir evrak sayısı varsa doğrudan miras/kalıtım al!
       detsisEvrakSayisi = currentEvrak
     } else if (dosyaId && this.evrakSayisiResolver) {
       try {
         detsisEvrakSayisi = await this.evrakSayisiResolver(dosyaId, execQuery)
-        // PRESERVE: Dosyada kayıtlı değilse veya eski/hatalı formattaysa bir kez üretip veritabanına kalıcı yaz!
-        // Böylece dosyanın altındaki tüm belgeler (İhtiyaç Listesi, Lüzum Müzekkeresi vs.)
-        // tek bir sabit sayıyı kullanır, asla birbirinden farklılaşmaz!
-        if (detsisEvrakSayisi) {
-          try {
-            await execQuery(
-              'UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ?',
-              [detsisEvrakSayisi, dosyaId]
-            )
-            if (dosyaRow) {
-              dosyaRow.evrak_sayisi = detsisEvrakSayisi
-            }
-          } catch (writeErr) {
-            console.warn('[InstitutionalHeaderProvider] Failed to preserve evrak_sayisi in DATA_TeminDosyasi:', writeErr)
-          }
+        // NOT: Evrak sayısını kalıcı DB'ye yazmak InstitutionalHeaderProvider'ın (read-path) sorumluluğu değildir.
+        // Salt-okunur execQuery üzerinden UPDATE yapmak MainSqlExecutor.assertReadOnlyQuery'yi ihlal eder.
+        // Kalıcı yazma saveDocumentToDb → db:transaction (write-path) üzerinden yapılır.
+        // Bu nedenle burada yalnızca detsisEvrakSayisi çözülür; çift yazma ve side-effect oluşturulmaz.
+        if (detsisEvrakSayisi && dosyaRow) {
+          dosyaRow.evrak_sayisi = detsisEvrakSayisi
         }
       } catch (err) {
         console.warn('[InstitutionalHeaderProvider] evrakSayisiResolver failed:', err)
@@ -993,18 +1025,34 @@ export class InstitutionalHeaderProvider
       ? effectiveKurumMakam
       : (dosyaMakam || effectiveKurumMakam || '')
 
-    const result: InstitutionalHeaderData = {
+    const cleanText = (val: unknown): string => {
+      if (val === null || val === undefined) return ''
+      const s = String(val).trim()
+      if (!s || s === '""' || s === '[]' || s === '[""]' || s === '["[]"]') return ''
+      return s
+    }
+
+    const cleanKurumAdi =
+      cleanText(kurumRow?.kurum_adi) ||
+      cleanText(kurumRow?.ad) ||
+      cleanText(settings.institutionName)
+    const cleanMudurluk = cleanText(effectiveMudurluk)
+    const cleanSunulacakMakam = cleanText(effectiveSunulacakMakam)
+
+    const result: InstitutionalHeaderData & Record<string, any> = {
       antetSatirlari,
-      kurumUst: kurumRow?.ust_kurum_adi || '',
-      kurumAdi: kurumRow?.kurum_adi || kurumRow?.ad || settings.institutionName || '',
-      mudurluk: effectiveMudurluk,
+      kurumUst: cleanText(kurumRow?.ust_kurum_adi),
+      kurumAdi: cleanKurumAdi,
+      mudurluk: cleanMudurluk,
+      harcamaBirimi: cleanMudurluk,
+      birimAdi: cleanMudurluk,
       solLogo,
       sagLogo,
-      dosyaNo: dosyaRow?.temin_no || '',
-      evrakSayisi: detsisEvrakSayisi || dosyaRow?.temin_no || '',
+      dosyaNo: cleanText(dosyaRow?.temin_no),
+      evrakSayisi: cleanText(detsisEvrakSayisi) || cleanText(dosyaRow?.temin_no),
       butceYili: dosyaRow?.butce_yili ? Number(dosyaRow.butce_yili) : new Date().getFullYear(),
-      dosyaTarihi: dosyaRow?.tarih || '',
-      konu: dosyaRow?.konu || '',
+      dosyaTarihi: cleanText(dosyaRow?.dosya_acilis_tarihi) || cleanText(dosyaRow?.tarih),
+      konu: cleanText(dosyaRow?.konu),
       harcamaYetkilisiAdi,
       harcamaYetkilisiUnvan,
       hazirlayanPersonelAdi,
@@ -1018,9 +1066,12 @@ export class InstitutionalHeaderProvider
       onaylayanPersonelAdi,
       onaylayanPersonelUnvan,
       birimId: dosyaRow?.birim_id,
-      sunulacakMakam: effectiveSunulacakMakam,
-      sunulacakMakamAdi: effectiveSunulacakMakam,
-      sunulacakKurumAdi: kurumRow?.sunulacak_kurum_adi || kurumRow?.kurum_adi || settings.sunulacakKurumAdi || ''
+      sunulacakMakam: cleanSunulacakMakam,
+      sunulacakMakamAdi: cleanSunulacakMakam,
+      sunulacakKurumAdi:
+        cleanText(kurumRow?.sunulacak_kurum_adi) ||
+        cleanText(kurumRow?.kurum_adi) ||
+        cleanText(settings.sunulacakKurumAdi)
     }
 
     if (dosyaId) {

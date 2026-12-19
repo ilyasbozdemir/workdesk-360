@@ -87,7 +87,7 @@ Sistemden saniyeler içinde otomatik olarak üretip çıktısını alabileceğin
 belgeler:
 
 1. Lüzum Müzekkeresi (İhtiyaç Talep Yazısı)
-2. İhtiyaç Listesi Cetveli
+2. İhtiyaç Listesi
 3. Yaklaşık Maliyet Hesap Cetveli & Görevlendirme Yazısı
 4. Piyasa Fiyat Araştırması Görevlendirme Onayı
 5. Firmalardan Teklif İsteme Mektubu

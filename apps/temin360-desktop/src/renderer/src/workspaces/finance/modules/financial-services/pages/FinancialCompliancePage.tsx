@@ -13,7 +13,7 @@ import {
 import { formatCurrency } from '@renderer/utils/formatters'
 import { INITIAL_KIK_KOTA } from '@renderer/screens/bkmybs-mali-yonetim/bkmybsMockData'
 import { KikKotaModel } from '@renderer/screens/bkmybs-mali-yonetim/types'
-import { loadRealBkmybsData } from '@renderer/services/finance/bkmybsDataService'
+import { loadRealBkmybsData, getCurrentKikMd22dLimit } from '@renderer/services/finance/bkmybsDataService'
 
 export const FinancialCompliancePage: React.FC = () => {
   const [idareTipi, setIdareTipi] = useState<'buyuksehir' | 'diger'>('buyuksehir')
@@ -38,8 +38,10 @@ export const FinancialCompliancePage: React.FC = () => {
     }
   }, [])
 
-  // 2026 KİK Eşik Değerleri (Doğrudan Temin Md. 22/d Tek Seferlik Alım Parasal Limitleri)
-  const esikDeger = idareTipi === 'buyuksehir' ? 864500 : 288100
+  // Yürürlükteki KİK Eşik Değerleri (Core tek otoritesi — 4734 Md. 22/d Parasal Limitleri)
+  const buyuksehirLimiti = getCurrentKikMd22dLimit('buyuksehir')
+  const digerLimiti = getCurrentKikMd22dLimit('diger')
+  const esikDeger = idareTipi === 'buyuksehir' ? buyuksehirLimiti : digerLimiti
   const kullanimYuzdesi = ((kotaData.gerceklesen22dToplami / kotaData.yuzde10TavanTutari) * 100).toFixed(1)
   const yuzdeNum = Number(kullanimYuzdesi)
 
@@ -76,7 +78,7 @@ export const FinancialCompliancePage: React.FC = () => {
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            Büyükşehir İdaresi (864.500 ₺)
+            Büyükşehir İdaresi ({formatCurrency(buyuksehirLimiti)})
           </button>
           <button
             onClick={() => setIdareTipi('diger')}
@@ -86,7 +88,7 @@ export const FinancialCompliancePage: React.FC = () => {
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            Diğer İdareler (288.100 ₺)
+            Diğer İdareler ({formatCurrency(digerLimiti)})
           </button>
         </div>
       </div>

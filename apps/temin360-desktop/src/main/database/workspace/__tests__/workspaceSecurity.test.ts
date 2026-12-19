@@ -4,7 +4,7 @@ import path from 'path'
 import fs from 'fs'
 import os from 'os'
 import AdmZip from 'adm-zip'
-import { CURRENT_SCHEMA_VERSION, AuditIntegrityVerifier } from '@dt/database'
+import { getAppSchemaMax, AuditIntegrityVerifier } from '@dt/database'
 
 vi.mock('better-sqlite3', () => {
   return {
@@ -164,7 +164,7 @@ describe('Workspace Security & Path Traversal Protections', () => {
         Buffer.from(
           JSON.stringify({
             dtal_version: '1.0',
-            schema_version: CURRENT_SCHEMA_VERSION,
+            schema_version: getAppSchemaMax('temin360-desktop'),
             institution: 'Test Kurum'
           })
         )
@@ -232,7 +232,7 @@ describe('Workspace Security & Path Traversal Protections', () => {
         Buffer.from(
           JSON.stringify({
             dtal_version: '1.0',
-            schema_version: CURRENT_SCHEMA_VERSION,
+            schema_version: getAppSchemaMax('temin360-desktop'),
             institution: 'Eski Hastane',
             created_at: '2024-03-15'
           })
