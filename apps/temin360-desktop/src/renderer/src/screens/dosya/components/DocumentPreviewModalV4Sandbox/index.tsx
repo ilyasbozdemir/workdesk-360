@@ -75,7 +75,7 @@ function JsonCodeView({ value, maxHeightClass }: JsonCodeViewProps): React.JSX.E
 }
 
 /**
- * DocumentPreviewModalV4Sandbox (V4 Deneme Tahtası)
+ * TODO(cleanup): GEÇİCİ V4 SANDBOX — Testler sonrasında bu klasör silinecek.
  *
  * DocumentPreviewModalV4'ten bağımsız kopyadır; değişiklikler V4'ü etkilemez.
  * Deneme ve geliştirme tamamlandığında istenmeyen kopya güvenle silinebilir.
@@ -274,7 +274,10 @@ export function DocumentPreviewModalV4Sandbox(
       <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-600 text-white">
-            V4 SANDBOX
+            V4 SANDBOX · GEÇİCİ
+          </span>
+          <span className="hidden sm:inline px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60">
+            Test sonrası silinecek
           </span>
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
             {templateDef?.title || canonicalKey}

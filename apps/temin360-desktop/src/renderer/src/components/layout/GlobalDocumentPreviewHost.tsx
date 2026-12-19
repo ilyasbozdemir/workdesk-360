@@ -102,6 +102,7 @@ export function GlobalDocumentPreviewHost({
       </button>
       <button
         type="button"
+        title="GEÇİCİ SANDBOX: Testler sonrasında silinecek (V3 kopyası)"
         onClick={() => handleChangePreviewVersion(DocumentPreviewVersion.V3_SANDBOX)}
         className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
           effectiveVersion === DocumentPreviewVersion.V3_SANDBOX
@@ -109,7 +110,7 @@ export function GlobalDocumentPreviewHost({
             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
         }`}
       >
-        V3 Sandbox
+        V3 Sandbox · Geçici
       </button>
       <button
         type="button"
@@ -124,6 +125,7 @@ export function GlobalDocumentPreviewHost({
       </button>
       <button
         type="button"
+        title="GEÇİCİ SANDBOX: Testler sonrasında silinecek (V4 kopyası)"
         onClick={() => handleChangePreviewVersion(DocumentPreviewVersion.V4_SANDBOX)}
         className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
           effectiveVersion === DocumentPreviewVersion.V4_SANDBOX
@@ -131,7 +133,7 @@ export function GlobalDocumentPreviewHost({
             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
         }`}
       >
-        V4 Sandbox
+        V4 Sandbox · Geçici
       </button>
     </div>
   ) : null

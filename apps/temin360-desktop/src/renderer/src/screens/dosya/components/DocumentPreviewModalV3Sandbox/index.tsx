@@ -9,6 +9,9 @@ import { DocumentPreviewCanvas } from "./components/DocumentPreviewCanvas";
 import { FloatingDocumentBubble } from "./components/FloatingDocumentBubble";
 import { DocumentPreviewDebugModal } from "./components/DocumentPreviewDebugModal";
 
+/**
+ * TODO(cleanup): GEÇİCİ V3 SANDBOX — Testler sonrasında bu klasör silinecek.
+ */
 export function DocumentPreviewModalV3Sandbox(
   props: DocumentPreviewModalV3SandboxProps,
 ): React.JSX.Element | null {
@@ -168,6 +171,11 @@ export function DocumentPreviewModalV3Sandbox(
         : "absolute inset-0 z-40 w-full h-full max-w-none max-h-none rounded-none border-none shadow-none flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden animate-in fade-in duration-150"}
       onClick={(e) => (isModal || isFullScreen) && e.stopPropagation()}
     >
+      {/* Geçici Sandbox Uyarı Şeridi */}
+      <div className="shrink-0 bg-amber-500/15 border-b border-amber-500/30 px-3 py-1 text-[11px] font-medium text-amber-800 dark:text-amber-200 flex items-center justify-between">
+        <span>GEÇİCİ V3 SANDBOX — Testler sonrasında silinecek</span>
+        <span className="text-[10px] opacity-80">DocumentPreviewModalV3Sandbox</span>
+      </div>
       {/* 1. Belge Sekmeleri Çubuğu (En Üstte) */}
       {tabs && tabs.length > 0 && onSwitchTab && onCloseTab && (
         <DocumentPreviewTabBar

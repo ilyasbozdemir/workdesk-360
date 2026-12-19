@@ -1,8 +1,10 @@
-/** Tek satırla V3 / V3 Sandbox / V4 / V4 Sandbox önizleme bileşeni seçimi */
+/** Tek satırla V3 / V3 Sandbox (geçici) / V4 / V4 Sandbox (geçici) önizleme bileşeni seçimi */
 export enum DocumentPreviewVersion {
   V3 = 'v3',
+  /** @deprecated GEÇİCİ SANDBOX — Testler sonrasında kaldırılacak (DocumentPreviewModalV3Sandbox) */
   V3_SANDBOX = 'v3-sandbox',
   V4 = 'v4',
+  /** @deprecated GEÇİCİ SANDBOX — Testler sonrasında kaldırılacak (DocumentPreviewModalV4Sandbox) */
   V4_SANDBOX = 'v4-sandbox'
 }
 
