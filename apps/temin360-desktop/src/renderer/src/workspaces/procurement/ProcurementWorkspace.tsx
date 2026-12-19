@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react";
 import { ActiveFileShortcuts } from "@renderer/components/layout/ActiveFileShortcuts";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
 import { useSettingsStore } from "@renderer/store/settingsStore";
-import { routeComponents } from "@renderer/components/layout/routeComponents";
+import { routeComponents } from "@renderer/routes";
 import { normalizePath, useTabStore } from "@renderer/store/tabStore";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
 import { formatActiveDosyaLabel } from "@renderer/utils/formatDosyaNo";

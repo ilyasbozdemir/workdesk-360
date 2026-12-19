@@ -6,6 +6,115 @@ import type { Plugin } from 'vite'
 import JavaScriptObfuscator from 'javascript-obfuscator'
 import type { ObfuscatorOptions } from 'javascript-obfuscator'
 
+function collectRouteExports(source: string): { named: string[]; hasDefault: boolean } {
+  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  const named: string[] = []
+  const namedRegex = /\bexport\s+const\s+(routes|[A-Za-z_$][\w$]*Routes)\s*=/g
+  let match: RegExpExecArray | null
+  while ((match = namedRegex.exec(stripped)) !== null) {
+    named.push(match[1])
+  }
+  const hasDefault = /\bexport\s+default\b/.test(stripped)
+  return { named, hasDefault }
+}
+
+function syncRendererRoutes(routesDir: string): boolean {
+  if (!fs.existsSync(routesDir)) return false
+
+  const files = fs
+    .readdirSync(routesDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.routes\.tsx?$/.test(entry.name))
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b, 'en'))
+
+  const imports: string[] = []
+  const spreads: string[] = []
+  let groupIndex = 0
+
+  for (const fileName of files) {
+    const filePath = path.join(routesDir, fileName)
+    const source = fs.readFileSync(filePath, 'utf8')
+    const { named, hasDefault } = collectRouteExports(source)
+    const importPath = `./${fileName.replace(/\.tsx?$/, '')}`
+
+    if (named.length > 0) {
+      const specifiers = named.map((name) => {
+        const alias = `routeGroup${groupIndex++}`
+        spreads.push(`  ...${alias}`)
+        return `${name} as ${alias}`
+      })
+      imports.push(`import { ${specifiers.join(', ')} } from '${importPath}'`)
+    }
+
+    if (hasDefault) {
+      const alias = `routeGroup${groupIndex++}`
+      imports.push(`import ${alias} from '${importPath}'`)
+      spreads.push(`  ...${alias}`)
+    }
+  }
+
+  const formattedSpreads = spreads.map((item, idx) =>
+    idx < spreads.length - 1 ? `${item},` : item
+  )
+
+  const nextContent = [
+    '// Bu dosya electron-vite (dev/build) tarafından src/renderer/src/routes/*.routes.ts(x) dosyalarından otomatik üretilir.',
+    '// Yeni bir *.routes.ts dosyası eklediğinizde elle düzenlemeniz gerekmez.',
+    '',
+    ...imports,
+    '',
+    'export const allTanstackRoutes = [',
+    ...formattedSpreads,
+    '] as const',
+    ''
+  ].join('\n')
+
+  const outFile = path.join(routesDir, 'generatedRoutes.ts')
+  const prevContent = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : null
+  if (prevContent === nextContent) return false
+
+  fs.writeFileSync(outFile, nextContent, 'utf8')
+  return true
+}
+
+function autoRendererRoutesPlugin(routesDir: string): Plugin {
+  const isRouteModule = (filePath: string): boolean => {
+    const resolved = path.resolve(filePath)
+    return path.dirname(resolved) === routesDir && /\.routes\.tsx?$/.test(resolved)
+  }
+
+  const runSync = (reason: string): void => {
+    try {
+      const changed = syncRendererRoutes(routesDir)
+      if (changed) {
+        console.info(`[auto-routes] ${reason}: generatedRoutes.ts güncellendi.`)
+      }
+    } catch (error) {
+      console.error('[auto-routes] Rota senkronizasyonu başarısız oldu:', error)
+    }
+  }
+
+  return {
+    name: 'vite-plugin-auto-renderer-routes',
+    buildStart() {
+      runSync('buildStart')
+    },
+    configureServer(server) {
+      runSync('devServer')
+      server.watcher.add(routesDir)
+
+      const onFsEvent = (filePath: string): void => {
+        if (!isRouteModule(filePath)) return
+        runSync(path.basename(filePath))
+      }
+
+      server.watcher.on('add', onFsEvent)
+      server.watcher.on('change', onFsEvent)
+      server.watcher.on('unlink', onFsEvent)
+    }
+  }
+}
+
 function controlledRendererObfuscator(shouldObfuscate: boolean): Plugin | null {
   if (!shouldObfuscate) return null
 
@@ -145,7 +254,11 @@ export default defineConfig(({ mode, command }) => {
       build: {
         sourcemap: false
       },
-      plugins: [react(), ...(obfuscator ? [obfuscator] : [])]
+      plugins: [
+        autoRendererRoutesPlugin(resolve('src/renderer/src/routes')),
+        react(),
+        ...(obfuscator ? [obfuscator] : [])
+      ]
     }
   }
 })
