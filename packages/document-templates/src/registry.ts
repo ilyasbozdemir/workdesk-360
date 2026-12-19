@@ -15,10 +15,22 @@ import { KomisyonGorevlendirmeOnayi } from "./templates/komisyon-gorevlendirme-o
 import { KomisyonGorevlendirmeOnayiEki } from "./templates/komisyon-gorevlendirme-onayi-eki";
 import { PiyasaFiyatArastirmaGorevlendirmesi } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi";
 import { SonAlimFiyatCetveli } from "./templates/son-alim-fiyat-cetveli";
-import { FiyatArastirmaMektubu, fiyatArastirmaMektubuRoute } from "./templates/fiyat-arastirma-mektubu";
-import { BirimFiyatTeklifMektubu, birimFiyatTeklifCetveliRoute } from "./templates/birim-fiyat-teklif-mektubu";
-import { BirimFiyatCetveli, birimFiyatCetveliRoute } from "./templates/birim-fiyat-teklif-cetveli";
-import { ArastirmaMektubu, arastirmaMektubuRoute } from "./templates/arastirma-mektubu";
+import {
+  FiyatArastirmaMektubu,
+  fiyatArastirmaMektubuRoute,
+} from "./templates/fiyat-arastirma-mektubu";
+import {
+  birimFiyatTeklifCetveliRoute,
+  BirimFiyatTeklifMektubu,
+} from "./templates/birim-fiyat-teklif-mektubu";
+import {
+  BirimFiyatCetveli,
+  birimFiyatCetveliRoute,
+} from "./templates/birim-fiyat-teklif-cetveli";
+import {
+  ArastirmaMektubu,
+  arastirmaMektubuRoute,
+} from "./templates/arastirma-mektubu";
 import { YaklasikMaliyetCetveli } from "./templates/yaklasik-maliyet-cetveli";
 import { PiyasaFiyatArastirmaTutanagi } from "./templates/piyasa-fiyat-arastirma-tutanagi";
 import { KabulEdilenTeklif } from "./templates/kabul-edilen-teklif";
