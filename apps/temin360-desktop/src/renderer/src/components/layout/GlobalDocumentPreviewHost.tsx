@@ -1,21 +1,42 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useGlobalDocumentPreviewStore } from '../../store/globalDocumentPreviewStore'
 import { DocumentPreviewModalV3 } from '../../screens/dosya/components/DocumentPreviewModalV3'
+import { DocumentPreviewModalV3Sandbox } from '../../screens/dosya/components/DocumentPreviewModalV3Sandbox'
 import { DocumentPreviewModalV4 } from '../../screens/dosya/components/DocumentPreviewModalV4'
 import type { DocumentSource } from '../../screens/dosya/components/DocumentPreviewModalV3/types'
 import {
-  DOCUMENT_PREVIEW_VERSION,
-  DocumentPreviewVersion
+  DocumentPreviewVersion,
+  PREVIEW_VERSION_EVENT,
+  getStoredDocumentPreviewVersion,
+  parseDocumentPreviewVersion
 } from '../../constants/documentPreviewVersion'
 
 const PREVIEW_MODAL_BY_VERSION = {
   [DocumentPreviewVersion.V3]: DocumentPreviewModalV3,
+  [DocumentPreviewVersion.V3_SANDBOX]: DocumentPreviewModalV3Sandbox,
   [DocumentPreviewVersion.V4]: DocumentPreviewModalV4
 } as const
 
-const ActiveDocumentPreviewModal = PREVIEW_MODAL_BY_VERSION[DOCUMENT_PREVIEW_VERSION]
-
 export function GlobalDocumentPreviewHost(): React.JSX.Element | null {
+  const [previewVersion, setPreviewVersion] = useState<DocumentPreviewVersion>(
+    getStoredDocumentPreviewVersion
+  )
+
+  useEffect(() => {
+    const onVersionChange = (event: Event): void => {
+      const detail = (event as CustomEvent<string>).detail
+      const parsed = parseDocumentPreviewVersion(detail)
+      if (parsed) {
+        setPreviewVersion(parsed)
+      }
+    }
+    window.addEventListener(PREVIEW_VERSION_EVENT, onVersionChange)
+    return () => {
+      window.removeEventListener(PREVIEW_VERSION_EVENT, onVersionChange)
+    }
+  }, [])
+
+  const ActiveDocumentPreviewModal = PREVIEW_MODAL_BY_VERSION[previewVersion]
   const {
     isOpen,
     isBalloon,

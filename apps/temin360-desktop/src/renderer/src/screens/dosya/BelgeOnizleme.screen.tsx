@@ -4,31 +4,40 @@ import { useGlobalDocumentPreviewStore } from "../../store/globalDocumentPreview
 import { useTabStore } from "../../store/tabStore";
 import { useWorkspaceStore } from "../../store/workspaceStore";
 import { DocumentPreviewModalV3 } from "./components/DocumentPreviewModalV3";
+import { DocumentPreviewModalV3Sandbox } from "./components/DocumentPreviewModalV3Sandbox";
 import { DocumentPreviewModalV4 } from "./components/DocumentPreviewModalV4";
-import { DOCUMENT_PREVIEW_VERSION } from "../../constants/documentPreviewVersion";
+import {
+  DocumentPreviewVersion,
+  PREVIEW_VERSION_EVENT,
+  getStoredDocumentPreviewVersion,
+  parseDocumentPreviewVersion,
+  setStoredDocumentPreviewVersion,
+} from "../../constants/documentPreviewVersion";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
 import type { DocumentSource } from "./components/DocumentPreviewModalV3/types";
 
-const PREVIEW_VERSION_STORAGE_KEY = "temin360_preview_modal_version";
-
 export function BelgeOnizlemeScreen(): React.JSX.Element | null {
-  const [previewVersion, setPreviewVersion] = useState<"v3" | "v4">(() => {
-    try {
-      const saved = localStorage.getItem(PREVIEW_VERSION_STORAGE_KEY);
-      if (saved === "v4" || saved === "v3") return saved;
-    } catch {
-      // ignore
-    }
-    return DOCUMENT_PREVIEW_VERSION;
-  });
+  const [previewVersion, setPreviewVersion] = useState<DocumentPreviewVersion>(
+    getStoredDocumentPreviewVersion,
+  );
 
-  const handleChangePreviewVersion = (next: "v3" | "v4"): void => {
+  useEffect(() => {
+    const onVersionChange = (event: Event): void => {
+      const detail = (event as CustomEvent<string>).detail;
+      const parsed = parseDocumentPreviewVersion(detail);
+      if (parsed) {
+        setPreviewVersion(parsed);
+      }
+    };
+    window.addEventListener(PREVIEW_VERSION_EVENT, onVersionChange);
+    return () => {
+      window.removeEventListener(PREVIEW_VERSION_EVENT, onVersionChange);
+    };
+  }, []);
+
+  const handleChangePreviewVersion = (next: DocumentPreviewVersion): void => {
     setPreviewVersion(next);
-    try {
-      localStorage.setItem(PREVIEW_VERSION_STORAGE_KEY, next);
-    } catch {
-      // ignore
-    }
+    setStoredDocumentPreviewVersion(next);
   };
 
   const {
@@ -196,24 +205,22 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
   }
 
   const urlVersion = searchParams.get("v");
-  const effectiveVersion: "v3" | "v4" =
-    urlVersion === "4" || urlVersion === "v4"
-      ? "v4"
-      : urlVersion === "3" || urlVersion === "v3"
-      ? "v3"
-      : previewVersion;
+  const effectiveVersion: DocumentPreviewVersion =
+    parseDocumentPreviewVersion(urlVersion) ?? previewVersion;
 
-  const ActivePreviewModal = effectiveVersion === "v4"
+  const ActivePreviewModal = effectiveVersion === DocumentPreviewVersion.V4
     ? DocumentPreviewModalV4
+    : effectiveVersion === DocumentPreviewVersion.V3_SANDBOX
+    ? DocumentPreviewModalV3Sandbox
     : DocumentPreviewModalV3;
 
   const versionSwitcher = (
     <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-1 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-md p-0.5 text-[11px] font-semibold opacity-85 hover:opacity-100 transition-opacity">
       <button
         type="button"
-        onClick={() => handleChangePreviewVersion("v3")}
+        onClick={() => handleChangePreviewVersion(DocumentPreviewVersion.V3)}
         className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
-          effectiveVersion === "v3"
+          effectiveVersion === DocumentPreviewVersion.V3
             ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900"
             : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
         }`}
@@ -222,9 +229,20 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
       </button>
       <button
         type="button"
-        onClick={() => handleChangePreviewVersion("v4")}
+        onClick={() => handleChangePreviewVersion(DocumentPreviewVersion.V3_SANDBOX)}
         className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
-          effectiveVersion === "v4"
+          effectiveVersion === DocumentPreviewVersion.V3_SANDBOX
+            ? "bg-amber-600 text-white"
+            : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+        }`}
+      >
+        V3 Sandbox
+      </button>
+      <button
+        type="button"
+        onClick={() => handleChangePreviewVersion(DocumentPreviewVersion.V4)}
+        className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
+          effectiveVersion === DocumentPreviewVersion.V4
             ? "bg-indigo-600 text-white"
             : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
         }`}
