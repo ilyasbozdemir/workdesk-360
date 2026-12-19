@@ -255,6 +255,10 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
         /AKTİF GELİŞTİRME ŞEMA MANİFESTİ \([^)]+\)/,
         `RC SÜRÜM ŞEMA MANİFESTİ (${version})`
       )
+      tsContent = tsContent.replace(
+        /Bu dosya [^\n]+ dosyasından otomatik derlenir\./,
+        `Bu dosya yaml/rc/${newYamlName} dosyasından otomatik derlenir.`
+      )
     }
     fs.writeFileSync(targetTsPath, tsContent, 'utf-8')
 
