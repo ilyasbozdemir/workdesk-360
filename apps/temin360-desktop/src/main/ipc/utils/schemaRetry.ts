@@ -2,15 +2,34 @@
  * Utility higher-order function to wrap SQLite database queries/executions.
  * If a "no such column" or missing table error is encountered, it triggers schema auto-repair and retries.
  */
-import { schema } from '@dt/database'
+import { IHALE_SPECIFIC_TABLE_NAMES, schema } from '@dt/database'
 
 let repairInFlight: Promise<void> | null = null
 
 const knownColumns = new Set<string>()
+const knownTables = new Set<string>([
+  'settings',
+  'schema_migrations',
+  'sys_kurulumtakip',
+  'tanim_butceodenek',
+  'data_ihtiyacraporu',
+  'data_ihtiyacraporukalem',
+  'fts_dosya',
+  'view_teminfirma_uyumluluk',
+  'data_teminbelgerevizyon',
+  'sys_audit_logs',
+  'sys_session_context'
+])
+const ihaleOnlyTables = new Set<string>(
+  Array.from(IHALE_SPECIFIC_TABLE_NAMES || []).map((t) => String(t).toLowerCase())
+)
 
-function refreshKnownColumns(): void {
+function refreshKnownSchemaMeta(): void {
   try {
     schema.tables.forEach((t: any) => {
+      if (t && t.name) {
+        knownTables.add(String(t.name).toLowerCase())
+      }
       t.columns.forEach((c: any) => {
         if (c && c.name) {
           knownColumns.add(String(c.name).toLowerCase())
@@ -26,7 +45,7 @@ function refreshKnownColumns(): void {
   knownColumns.add('antet_birim_gosterilsin')
 }
 
-refreshKnownColumns()
+refreshKnownSchemaMeta()
 
 function extractMissingColumn(error: any): string | null {
   const msg = String(error?.message || error || '')
@@ -35,6 +54,12 @@ function extractMissingColumn(error: any): string | null {
   if (m) return m[1]
   // "table X has no column named Y"  ->  Y
   m = msg.match(/has no column named\s+(\w+)/i)
+  return m ? m[1] : null
+}
+
+function extractMissingTable(error: any): string | null {
+  const msg = String(error?.message || error || '')
+  const m = msg.match(/no such table:\s*(?:\w+\.)?["`[]?([a-zA-Z0-9_]+)["`\]]?/i)
   return m ? m[1] : null
 }
 
@@ -64,10 +89,21 @@ export async function withSchemaRetry<T>(
       throw error
     }
 
+    const missingTable = extractMissingTable(error)
+    const lowerTable = missingTable ? missingTable.toLowerCase() : null
+    if (lowerTable && !knownTables.has(lowerTable)) {
+      refreshKnownSchemaMeta()
+    }
+    if (lowerTable && (ihaleOnlyTables.has(lowerTable) || !knownTables.has(lowerTable))) {
+      // İhale 360'a özgü (DATA_IhaleFirma vb.) veya Temin 360 şemasında bulunmayan tablolarda
+      // gereksiz schema auto-repair ve kırmızı uyarı tetikleme.
+      throw error
+    }
+
     const col = extractMissingColumn(error)
     const lowerCol = col ? col.toLowerCase() : null
     if (lowerCol && !knownColumns.has(lowerCol)) {
-      refreshKnownColumns()
+      refreshKnownSchemaMeta()
     }
     if (lowerCol && knownColumns && !knownColumns.has(lowerCol)) {
       console.error(

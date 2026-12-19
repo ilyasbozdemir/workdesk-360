@@ -1,9 +1,4 @@
 import {
-  normalizeIban,
-  validateEmail,
-  validateFirmaInput,
-  validateTurkishIban,
-  tlToKurus,
   type Firma,
   type FirmaBankaHesabi,
   type FirmaIletisimNotu,
@@ -11,8 +6,13 @@ import {
   type FirmaKisi,
   type FirmaKisiRolu,
   type FirmaTipi,
+  normalizeIban,
   type TeklifDurumu,
   type TeknikUygunluk,
+  tlToKurus,
+  validateEmail,
+  validateFirmaInput,
+  validateTurkishIban,
   type YasaklilikDurumu
 } from '@temin360/direct-procurement-core'
 
@@ -51,7 +51,9 @@ async function runExec(sql: string, params: unknown[] = []): Promise<any> {
 
 async function runTx(queries: Array<{ sql: string; params?: unknown[] }>): Promise<void> {
   const res = await ipc().invoke('db:transaction', queries)
-  if (!res?.success) throw new Error(res?.error || 'Veritabanı transaction hatası')
+  if (!res?.success) {
+    throw new Error(res?.error || 'Veritabanı transaction hatası')
+  }
 }
 
 // ============================================================================
@@ -142,13 +144,17 @@ export async function createFirma(payload: CreateOrUpdateFirmaPayload): Promise<
       checkParams
     )
     if (existing.length > 0) {
-      throw new Error(`Bu vergi/TC kimlik numarasına sahip firma zaten kayıtlı: ${existing[0].unvan}`)
+      throw new Error(
+        `Bu vergi/TC kimlik numarasına sahip firma zaten kayıtlı: ${existing[0].unvan}`
+      )
     }
   }
 
   let firmaKodu = cleanNull(payload.firma_kodu)
   if (!firmaKodu) {
-    const [cnt] = await runQuery<{ max_id: number }>('SELECT COALESCE(MAX(id), 0) AS max_id FROM TANIM_Firma')
+    const [cnt] = await runQuery<{ max_id: number }>(
+      'SELECT COALESCE(MAX(id), 0) AS max_id FROM TANIM_Firma'
+    )
     firmaKodu = String((cnt?.max_id ?? 0) + 1).padStart(4, '0')
   }
 
@@ -261,7 +267,9 @@ export async function updateFirma(
       dupParams
     )
     if (existing.length > 0) {
-      throw new Error(`Bu kimlik/vergi numarasına sahip başka bir firma zaten kayıtlı: ${existing[0].unvan}`)
+      throw new Error(
+        `Bu kimlik/vergi numarasına sahip başka bir firma zaten kayıtlı: ${existing[0].unvan}`
+      )
     }
   }
 
@@ -379,9 +387,15 @@ export function getFirmaEngelleyiciIliskiSayisi(ozet: FirmaIliskiOzeti): number 
 
 export function describeFirmaEngelleyiciIliskiler(ozet: FirmaIliskiOzeti): string[] {
   const parts: string[] = []
-  if (ozet.teminTeklifSayisi > 0) parts.push(`${ozet.teminTeklifSayisi} temin dosyası teklif/davet kaydı`)
-  if (ozet.kazanilanDosyaSayisi > 0) parts.push(`${ozet.kazanilanDosyaSayisi} dosyada kazanan firma kaydı`)
-  if (ozet.ihaleKayitSayisi > 0) parts.push(`${ozet.ihaleKayitSayisi} ihale kaydı`)
+  if (ozet.teminTeklifSayisi > 0) {
+    parts.push(`${ozet.teminTeklifSayisi} temin dosyası teklif/davet kaydı`)
+  }
+  if (ozet.kazanilanDosyaSayisi > 0) {
+    parts.push(`${ozet.kazanilanDosyaSayisi} dosyada kazanan firma kaydı`)
+  }
+  if (ozet.ihaleKayitSayisi > 0) {
+    parts.push(`${ozet.ihaleKayitSayisi} ihale kaydı`)
+  }
   if (ozet.faturaSayisi > 0) parts.push(`${ozet.faturaSayisi} fatura kaydı`)
   return parts
 }
@@ -397,6 +411,27 @@ async function safeCount(sql: string, params: unknown[]): Promise<number> {
   }
 }
 
+async function hasPhysicalTable(tableName: string): Promise<boolean> {
+  try {
+    const [row] = await runQuery<{ name?: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+      [tableName]
+    )
+    return Boolean(row?.name)
+  } catch {
+    return false
+  }
+}
+
+async function safeCountOptionalTable(
+  tableName: string,
+  sql: string,
+  params: unknown[]
+): Promise<number> {
+  if (!(await hasPhysicalTable(tableName))) return 0
+  return safeCount(sql, params)
+}
+
 export async function getFirmaIliskiOzeti(id: number): Promise<FirmaIliskiOzeti> {
   const [
     teminTeklifSayisi,
@@ -410,10 +445,19 @@ export async function getFirmaIliskiOzeti(id: number): Promise<FirmaIliskiOzeti>
     safeCount('SELECT COUNT(*) AS cnt FROM DATA_TeminFirma WHERE firma_id = ?', [id]),
     // is_deleted = 1 olan dosyalar da dahildir; geri yükleme halinde yetim firma_id oluşmasını önler.
     safeCount('SELECT COUNT(*) AS cnt FROM DATA_TeminDosyasi WHERE firma_id = ?', [id]),
-    safeCount('SELECT COUNT(*) AS cnt FROM DATA_IhaleFirma WHERE firma_id = ?', [id]),
+    safeCountOptionalTable(
+      'DATA_IhaleFirma',
+      'SELECT COUNT(*) AS cnt FROM DATA_IhaleFirma WHERE firma_id = ?',
+      [id]
+    ),
     safeCount('SELECT COUNT(*) AS cnt FROM faturalar WHERE firma_id = ?', [id]),
-    safeCount('SELECT COUNT(*) AS cnt FROM TANIM_FirmaKisi WHERE firma_id = ? AND aktif_mi = 1', [id]),
-    safeCount('SELECT COUNT(*) AS cnt FROM TANIM_FirmaBankaHesabi WHERE firma_id = ? AND aktif_mi = 1', [id]),
+    safeCount('SELECT COUNT(*) AS cnt FROM TANIM_FirmaKisi WHERE firma_id = ? AND aktif_mi = 1', [
+      id
+    ]),
+    safeCount(
+      'SELECT COUNT(*) AS cnt FROM TANIM_FirmaBankaHesabi WHERE firma_id = ? AND aktif_mi = 1',
+      [id]
+    ),
     safeCount('SELECT COUNT(*) AS cnt FROM TANIM_FirmaIletisimNotu WHERE firma_id = ?', [id])
   ])
   return {
@@ -537,25 +581,47 @@ export async function updateFirmaKisi(
   }
 
   const fields: Array<[string, unknown]> = []
-  if (patch.ad_soyad !== undefined) fields.push(['ad_soyad', patch.ad_soyad.trim()])
+  if (patch.ad_soyad !== undefined) {
+    fields.push(['ad_soyad', patch.ad_soyad.trim()])
+  }
   if (patch.gorev !== undefined) fields.push(['gorev', cleanNull(patch.gorev)])
-  if (patch.departman !== undefined) fields.push(['departman', cleanNull(patch.departman)])
-  if (patch.kisi_rolu !== undefined) fields.push(['kisi_rolu', patch.kisi_rolu])
-  if (patch.imza_yetkilisi_mi !== undefined) fields.push(['imza_yetkilisi_mi', patch.imza_yetkilisi_mi ? 1 : 0])
+  if (patch.departman !== undefined) {
+    fields.push(['departman', cleanNull(patch.departman)])
+  }
+  if (patch.kisi_rolu !== undefined) {
+    fields.push(['kisi_rolu', patch.kisi_rolu])
+  }
+  if (patch.imza_yetkilisi_mi !== undefined) {
+    fields.push(['imza_yetkilisi_mi', patch.imza_yetkilisi_mi ? 1 : 0])
+  }
   if (patch.imza_sirkuleri_bitis_tarihi !== undefined) {
     fields.push(['imza_sirkuleri_bitis_tarihi', cleanNull(patch.imza_sirkuleri_bitis_tarihi)])
   }
-  if (patch.birincil_mi !== undefined) fields.push(['birincil_mi', patch.birincil_mi ? 1 : 0])
-  if (patch.telefon !== undefined) fields.push(['telefon', cleanNull(patch.telefon)])
-  if (patch.dahili !== undefined) fields.push(['dahili', cleanNull(patch.dahili)])
-  if (patch.cep_telefonu !== undefined) fields.push(['cep_telefonu', cleanNull(patch.cep_telefonu)])
+  if (patch.birincil_mi !== undefined) {
+    fields.push(['birincil_mi', patch.birincil_mi ? 1 : 0])
+  }
+  if (patch.telefon !== undefined) {
+    fields.push(['telefon', cleanNull(patch.telefon)])
+  }
+  if (patch.dahili !== undefined) {
+    fields.push(['dahili', cleanNull(patch.dahili)])
+  }
+  if (patch.cep_telefonu !== undefined) {
+    fields.push(['cep_telefonu', cleanNull(patch.cep_telefonu)])
+  }
   if (patch.email !== undefined) fields.push(['email', cleanNull(patch.email)])
-  if (patch.notlar !== undefined) fields.push(['notlar', cleanNull(patch.notlar)])
-  if (patch.aktif_mi !== undefined) fields.push(['aktif_mi', patch.aktif_mi ? 1 : 0])
+  if (patch.notlar !== undefined) {
+    fields.push(['notlar', cleanNull(patch.notlar)])
+  }
+  if (patch.aktif_mi !== undefined) {
+    fields.push(['aktif_mi', patch.aktif_mi ? 1 : 0])
+  }
 
   if (fields.length === 0) return
   queries.push({
-    sql: `UPDATE TANIM_FirmaKisi SET ${fields.map(([k]) => `${k} = ?`).join(', ')} WHERE id = ? AND firma_id = ?`,
+    sql: `UPDATE TANIM_FirmaKisi SET ${fields
+      .map(([k]) => `${k} = ?`)
+      .join(', ')} WHERE id = ? AND firma_id = ?`,
     params: [...fields.map(([, v]) => v), id, firmaId]
   })
   await runTx(queries)
@@ -616,7 +682,9 @@ export async function addFirmaBankaHesabi(input: FirmaBankaHesabiInput): Promise
 
   const cleanIban = normalizeIban(input.iban)
   if (!validateTurkishIban(cleanIban)) {
-    throw new Error('Geçersiz IBAN. TR ile başlayan 26 karakterlik geçerli bir Türkiye IBAN giriniz.')
+    throw new Error(
+      'Geçersiz IBAN. TR ile başlayan 26 karakterlik geçerli bir Türkiye IBAN giriniz.'
+    )
   }
 
   const paraBirimi = (input.para_birimi || 'TRY').trim().toUpperCase()
@@ -664,7 +732,9 @@ export async function updateFirmaBankaHesabi(
   if (patch.iban !== undefined) {
     cleanIban = normalizeIban(patch.iban)
     if (!validateTurkishIban(cleanIban)) {
-      throw new Error('Geçersiz IBAN. TR ile başlayan 26 karakterlik geçerli bir Türkiye IBAN giriniz.')
+      throw new Error(
+        'Geçersiz IBAN. TR ile başlayan 26 karakterlik geçerli bir Türkiye IBAN giriniz.'
+      )
     }
   }
 
@@ -677,19 +747,37 @@ export async function updateFirmaBankaHesabi(
   }
 
   const fields: Array<[string, unknown]> = []
-  if (patch.banka_adi !== undefined) fields.push(['banka_adi', patch.banka_adi.trim()])
-  if (patch.sube_kodu_adi !== undefined) fields.push(['sube_kodu_adi', cleanNull(patch.sube_kodu_adi)])
-  if (patch.hesap_no !== undefined) fields.push(['hesap_no', cleanNull(patch.hesap_no)])
+  if (patch.banka_adi !== undefined) {
+    fields.push(['banka_adi', patch.banka_adi.trim()])
+  }
+  if (patch.sube_kodu_adi !== undefined) {
+    fields.push(['sube_kodu_adi', cleanNull(patch.sube_kodu_adi)])
+  }
+  if (patch.hesap_no !== undefined) {
+    fields.push(['hesap_no', cleanNull(patch.hesap_no)])
+  }
   if (cleanIban !== undefined) fields.push(['iban', cleanIban])
-  if (patch.para_birimi !== undefined) fields.push(['para_birimi', targetCurrency])
-  if (patch.hesap_sahibi !== undefined) fields.push(['hesap_sahibi', cleanNull(patch.hesap_sahibi)])
-  if (patch.varsayilan_mi !== undefined) fields.push(['varsayilan_mi', patch.varsayilan_mi ? 1 : 0])
-  if (patch.notlar !== undefined) fields.push(['notlar', cleanNull(patch.notlar)])
-  if (patch.aktif_mi !== undefined) fields.push(['aktif_mi', patch.aktif_mi ? 1 : 0])
+  if (patch.para_birimi !== undefined) {
+    fields.push(['para_birimi', targetCurrency])
+  }
+  if (patch.hesap_sahibi !== undefined) {
+    fields.push(['hesap_sahibi', cleanNull(patch.hesap_sahibi)])
+  }
+  if (patch.varsayilan_mi !== undefined) {
+    fields.push(['varsayilan_mi', patch.varsayilan_mi ? 1 : 0])
+  }
+  if (patch.notlar !== undefined) {
+    fields.push(['notlar', cleanNull(patch.notlar)])
+  }
+  if (patch.aktif_mi !== undefined) {
+    fields.push(['aktif_mi', patch.aktif_mi ? 1 : 0])
+  }
 
   if (fields.length === 0) return
   queries.push({
-    sql: `UPDATE TANIM_FirmaBankaHesabi SET ${fields.map(([k]) => `${k} = ?`).join(', ')} WHERE id = ? AND firma_id = ?`,
+    sql: `UPDATE TANIM_FirmaBankaHesabi SET ${fields
+      .map(([k]) => `${k} = ?`)
+      .join(', ')} WHERE id = ? AND firma_id = ?`,
     params: [...fields.map(([, v]) => v), id, firmaId]
   })
   await runTx(queries)
@@ -858,7 +946,7 @@ export async function recalculateDossierOfferRankings(dosyaId: number): Promise<
       return { id: r.id, tryKurus }
     })
     .filter((r) => r.tryKurus !== null && r.tryKurus > 0)
-    .sort((a, b) => (a.tryKurus! - b.tryKurus!) || (a.id - b.id))
+    .sort((a, b) => a.tryKurus! - b.tryKurus! || a.id - b.id)
 
   const rankById = new Map<number, number>()
   priced.forEach((item, idx) => rankById.set(item.id, idx + 1))

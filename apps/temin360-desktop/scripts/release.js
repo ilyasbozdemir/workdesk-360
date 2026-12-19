@@ -243,10 +243,14 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
 
     let tsContent = fs.readFileSync(currentTsPath, 'utf-8')
     tsContent = tsContent.replace(
-      /app:\s*["']1\.0\.0-(?:beta|rc)\.current["']/,
+      /app:\s*["']1\.0\.0-(?:(?:beta|rc)\.)?current["']/,
       `app: "${version}"`
     )
     if (isRc) {
+      tsContent = tsContent.replace(
+        /"temin360-desktop":\s*["'][^"']+["']/,
+        `"temin360-desktop": "${version}"`
+      )
       tsContent = tsContent.replace(
         /AKTİF GELİŞTİRME ŞEMA MANİFESTİ \([^)]+\)/,
         `RC SÜRÜM ŞEMA MANİFESTİ (${version})`
@@ -260,7 +264,16 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
 
     if (fs.existsSync(currentYamlPath)) {
       let yamlContent = fs.readFileSync(currentYamlPath, 'utf-8')
-      yamlContent = yamlContent.replace(/app:\s*1\.0\.0-(?:beta|rc)\.current/, `app: ${version}`)
+      yamlContent = yamlContent.replace(
+        /app:\s*["']?1\.0\.0-(?:(?:beta|rc)\.)?current["']?/,
+        `app: ${version}`
+      )
+      if (isRc) {
+        yamlContent = yamlContent.replace(
+          /temin360-desktop:\s*[^\n]+/,
+          `temin360-desktop: ${version}`
+        )
+      }
       fs.writeFileSync(targetYamlPath, yamlContent, 'utf-8')
     } else {
       const defaultYaml = `app: ${version}\nschema_min: 1\nschema_max: ${currentMaxSchema}\nrelease_date: "${todayStr}"\nchanges: []\n`
@@ -306,7 +319,7 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
       }
     }
 
-    // apps/temin360/manifest.ts ve manifest.yaml güncelle (app alanı korunur, version güncellenir)
+    // apps/temin360/manifest.ts ve manifest.yaml güncelle (app alanı korunur, version ve tarih güncellenir)
     const appManifestPath = path.join(
       GIT_ROOT,
       'packages/database/src/schema-manifest/apps/temin360/manifest.ts'
@@ -315,6 +328,7 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
       let content = fs.readFileSync(appManifestPath, 'utf-8')
       content = content.replace(/app:\s*["'][^"']+["']/, `app: "temin360-desktop"`)
       content = content.replace(/version:\s*["'][^"']+["']/, `version: "${version}"`)
+      content = content.replace(/release_date:\s*["'][^"']+["']/, `release_date: "${todayStr}"`)
       fs.writeFileSync(appManifestPath, content, 'utf-8')
     }
     const appManifestYaml = path.join(
@@ -325,6 +339,7 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
       let content = fs.readFileSync(appManifestYaml, 'utf-8')
       content = content.replace(/app:\s*[^\n]+/, `app: temin360-desktop`)
       content = content.replace(/version:\s*[^\n]+/, `version: ${version}`)
+      content = content.replace(/release_date:\s*[^\n]+/, `release_date: "${todayStr}"`)
       fs.writeFileSync(appManifestYaml, content, 'utf-8')
     }
   }

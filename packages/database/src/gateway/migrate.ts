@@ -358,6 +358,16 @@ export async function migrateToLatest(
               if (msg.includes("duplicate column") || msg.includes("already exists")) {
                 continue;
               }
+              // v53 şeması üzerinde (taze DB) eski v1..v52 göçleri kaldırılan legacy kolonlara dokunursa atla
+              if (
+                change.schema < 53 &&
+                msg.includes("no such column:") &&
+                /kazandi_mi|kazanan_mi|teklif_verdi_mi|davet_edildi_mi|teklif_toplami|iletisim_notlari|dosya_id/.test(
+                  msg
+                )
+              ) {
+                continue;
+              }
               throw err;
             }
           }
