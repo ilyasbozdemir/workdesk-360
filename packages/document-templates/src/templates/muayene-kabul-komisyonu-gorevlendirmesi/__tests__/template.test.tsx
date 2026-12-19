@@ -28,7 +28,9 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
       ],
     };
 
-    const html = renderToStaticMarkup(<MuayeneKabulKomisyonu data={mockData} />);
+    const html = renderToStaticMarkup(
+      <MuayeneKabulKomisyonu data={mockData} />,
+    );
 
     // Başlık ve iş adı kontrolü
     expect(html).toContain("Bilgisayar Donanımı Alımı");
@@ -71,7 +73,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
         data={{
           isinAdi: "Kırtasiye Alımı",
         }}
-      />
+      />,
     );
     expect(html).toContain("Kırtasiye Alımı");
   });
@@ -92,20 +94,22 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
   it("5. Dosyadan seçilen ihale/temin şekli (kanunMaddesi) metne otomatik ve temiz formatta yansıtılır", () => {
     // 22/a testi
     const htmlA = renderToStaticMarkup(
-      <MuayeneKabulKomisyonu data={{ kanunMaddesi: "22/a" }} />
+      <MuayeneKabulKomisyonu data={{ kanunMaddesi: "22/a" }} />,
     );
     expect(htmlA).toContain("4734 Sayılı Kanunun");
     expect(htmlA).toContain("22/a");
 
     // 22/d* yıldızlı seçimi temizleyip 22/d olarak basma testi
     const htmlD = renderToStaticMarkup(
-      <MuayeneKabulKomisyonu data={{ ihaleSekli: "22/d*" }} />
+      <MuayeneKabulKomisyonu data={{ ihaleSekli: "22/d*" }} />,
     );
     expect(htmlD).toContain("22/d");
 
     // 4734 Sayılı KİK Md. 22/c seçiminden madde ayıklama testi
     const htmlC = renderToStaticMarkup(
-      <MuayeneKabulKomisyonu data={{ teminSekli: "4734 Sayılı KİK Md. 22/c (Mevcut Uyumluluk)" }} />
+      <MuayeneKabulKomisyonu
+        data={{ teminSekli: "4734 Sayılı KİK Md. 22/c (Mevcut Uyumluluk)" }}
+      />,
     );
     expect(htmlC).toContain("22/c");
   });
@@ -117,7 +121,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
         data={{
           dagitimListesi: [{ adSoyad: "Ali Veli", unvan: "Mühendis" }],
         }}
-      />
+      />,
     );
     expect(html1).toContain("DAĞITIM YERLERİNE");
     expect(html1).toContain("DAĞITIM:");
@@ -130,7 +134,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
           hitapMetni: "DESTEK HİZMETLERİ MÜDÜRLÜĞÜNE",
           dagitimListesi: [{ adSoyad: "Ali Veli", unvan: "Mühendis" }],
         }}
-      />
+      />,
     );
     expect(html2).toContain("DESTEK HİZMETLERİ MÜDÜRLÜĞÜNE");
 
@@ -142,7 +146,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
           dagitimListesi: [],
           gorevlendirilenler: [],
         }}
-      />
+      />,
     );
     expect(html3).toContain("BAŞKANLIK MAKAMINA");
     expect(html3).not.toContain("DAĞITIM:");
@@ -152,21 +156,23 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
     const mockData = {
       isinAdi: "Laboratuvar Malzemesi Alımı",
       muayeneKomisyonu: [
-        { adSoyad: "Mustafa ÇALIŞKAN", unvan: "Komisyon Başkanı" },
+        { adSoyad: "Mert DEMİR", unvan: "Komisyon Başkanı" },
         { adSoyad: "Muhammet GÜNEŞ", unvan: "Memur" },
-        { adSoyad: "Mehmet MUTLU", unvan: "Üye" },
+        { adSoyad: "Mehmet TEZCAN", unvan: "Üye" },
       ],
       personelListesi: [
-        { ad_soyad: "Mustafa ÇALIŞKAN", unvan: "Tekniker" },
+        { ad_soyad: "Mert DEMİR", unvan: "Tekniker" },
         { ad_soyad: "Muhammet GÜNEŞ", unvan: "Memur" },
-        { ad_soyad: "Mehmet MUTLU", unvan: "Fen İşleri Md. Yrd." },
+        { ad_soyad: "Mehmet TEZCAN", unvan: "Fen İşleri Md. Yrd." },
       ],
     };
 
-    const html = renderToStaticMarkup(<MuayeneKabulKomisyonu data={mockData} />);
+    const html = renderToStaticMarkup(
+      <MuayeneKabulKomisyonu data={mockData} />,
+    );
 
-    // Mustafa ÇALIŞKAN 'Komisyon Başkanı' değil 'Tekniker' olarak render edilmeli
-    expect(html).toContain("Mustafa ÇALIŞKAN");
+    // Mert DEMİR 'Komisyon Başkanı' değil 'Tekniker' olarak render edilmeli
+    expect(html).toContain("Mert DEMİR");
     expect(html).toContain("Tekniker");
     expect(html).not.toContain("(Komisyon Başkanı)");
 
@@ -174,8 +180,8 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
     expect(html).toContain("Muhammet GÜNEŞ");
     expect(html).toContain("Memur");
 
-    // Mehmet MUTLU 'Üye' değil 'Fen İşleri Md. Yrd.' olarak render edilmeli
-    expect(html).toContain("Mehmet MUTLU");
+    // Mehmet TEZCAN 'Üye' değil 'Fen İşleri Md. Yrd.' olarak render edilmeli
+    expect(html).toContain("Mehmet TEZCAN");
     expect(html).toContain("Fen İşleri Md. Yrd.");
     expect(html).not.toContain("(Üye)");
   });
@@ -186,16 +192,22 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
       muayeneKomisyonu: [
         { adSoyad: "Mustafa  ÇALIŞKAN", unvan: "Komisyon Başkanı" },
         { adSoyad: "Muhammet GÜNEŞ", unvan: "Memur" },
-        { adSoyad: "Mehmet MUTLU", unvan: "Üye" },
+        { adSoyad: "Mehmet TEZCAN", unvan: "Üye" },
       ],
       // personelListesi boş olsa bile Piyasa Fiyat Komisyonundaki gerçek kadro unvanları bulunmalı
       fiyatKomisyonu: [
         { adSoyad: "Mustafa Çalışkan", unvan: "Tekniker", gorev: "Üye" },
-        { adSoyad: "Mehmet Mutlu", unvan: "Fen İşleri Md. Yrd.", gorev: "Başkan" },
+        {
+          adSoyad: "Mehmet Mutlu",
+          unvan: "Fen İşleri Md. Yrd.",
+          gorev: "Başkan",
+        },
       ],
     };
 
-    const html = renderToStaticMarkup(<MuayeneKabulKomisyonu data={mockData} />);
+    const html = renderToStaticMarkup(
+      <MuayeneKabulKomisyonu data={mockData} />,
+    );
 
     expect(html).toContain("Mustafa  ÇALIŞKAN");
     expect(html).toContain("Tekniker");
@@ -204,7 +216,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
     expect(html).toContain("Muhammet GÜNEŞ");
     expect(html).toContain("Memur");
 
-    expect(html).toContain("Mehmet MUTLU");
+    expect(html).toContain("Mehmet TEZCAN");
     expect(html).toContain("Fen İşleri Md. Yrd.");
     expect(html).not.toContain("(Üye)");
   });
@@ -214,21 +226,23 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
       kurumumuz: "Güneyyurt Belediyesi",
       isinAdi: "Lisans Sözleşmesi",
       muayeneKomisyonu: [
-        { adSoyad: "Mustafa ÇALIŞKAN", unvan: "Komisyon Başkanı" },
+        { adSoyad: "Mert DEMİR", unvan: "Komisyon Başkanı" },
         { adSoyad: "Muhammet GÜNEŞ", unvan: "Memur" },
       ],
       personelListesi: [
-        { ad_soyad: "Mustafa ÇALIŞKAN", unvan: null },
+        { ad_soyad: "Mert DEMİR", unvan: null },
         { ad_soyad: "Muhammet GÜNEŞ", unvan: "Memur" },
         { ad_soyad: "İlyas BOZDEMİR", unvan: "Bld. Personeli" },
       ],
     };
 
-    const html = renderToStaticMarkup(<MuayeneKabulKomisyonu data={mockData} />);
+    const html = renderToStaticMarkup(
+      <MuayeneKabulKomisyonu data={mockData} />,
+    );
 
-    expect(html).toContain("Mustafa ÇALIŞKAN");
+    expect(html).toContain("Mert DEMİR");
     expect(html).toContain("(Bld. Personeli)");
-    expect(html).not.toContain("Mustafa ÇALIŞKAN ,");
+    expect(html).not.toContain("Mert DEMİR ,");
   });
 
   it("7. MuayeneKabulKomisyonuGorevlendirmesi Onay Yazısı formatında çizilir (OLUR bloğu içermez)", () => {
@@ -241,16 +255,18 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
           onaylayanPersonelAdi: "Ahmet YILMAZ",
           onaylayanPersonelUnvan: "Harcama Yetkilisi",
           muayeneKomisyonu: [
-            { adSoyad: "Mustafa ÇALIŞKAN", unvan: "Mühendis" },
+            { adSoyad: "Mert DEMİR", unvan: "Mühendis" },
             { adSoyad: "Muhammet GÜNEŞ", unvan: "Memur" },
           ],
         }}
       />,
     );
 
-    expect(html).toContain("Muayene ve Kabul Komisyonunda görevlendirilmiş olup");
+    expect(html).toContain(
+      "Muayene ve Kabul Komisyonunda görevlendirilmiş olup",
+    );
     expect(html).toContain("Ahmet YILMAZ");
-    expect(html).toContain("Mustafa ÇALIŞKAN");
+    expect(html).toContain("Mert DEMİR");
     expect(html).not.toContain(">OLUR<");
   });
 
@@ -261,11 +277,19 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
           kurumumuz: "Güneyyurt Belediyesi",
           isinAdi: "Sarf Malzeme Alımı",
           gorevlendirilenler: [
-            { name: "Ayşe YILMAZ", title: "Mühendis", role: "Komisyon Başkanı" },
+            {
+              name: "Ayşe YILMAZ",
+              title: "Mühendis",
+              role: "Komisyon Başkanı",
+            },
             { name: "Mehmet KAYA", title: "Memur", role: "Üye" },
           ] as any,
           dagitimListesi: [
-            { name: "Ayşe YILMAZ", title: "Mühendis", role: "Komisyon Başkanı" },
+            {
+              name: "Ayşe YILMAZ",
+              title: "Mühendis",
+              role: "Komisyon Başkanı",
+            },
           ] as any,
         }}
       />,

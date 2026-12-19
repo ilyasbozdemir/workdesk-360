@@ -790,8 +790,8 @@ export function initializeDatabase(
   const targetSchemaVersion = appName
     ? getAppSchemaMax(appName)
     : targetSchema.app_id
-      ? getAppSchemaMax(targetSchema.app_id)
-      : CURRENT_SCHEMA_VERSION;
+    ? getAppSchemaMax(targetSchema.app_id)
+    : CURRENT_SCHEMA_VERSION;
   const targetAppTitle = targetSchema.app_title || schema.app_title;
 
   const safeInstName = (institutionName || "Kurum").replace(/'/g, "''");

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import {
-  trKey,
-  trSortKey,
-  trCollator,
   matchesSearch,
   normalizeInput,
   registerSqliteTextFunctions,
+  trCollator,
+  trKey,
+  trSortKey,
 } from "../index";
 
 const require = createRequire(import.meta.url);
@@ -141,7 +141,7 @@ describe("ADIM 1 — Ortak Türkçe Metin Katmanı (shared/text)", () => {
     });
 
     it("null ve undefined alanlar verildiğinde güvenli çalışır", () => {
-      expect(matchesSearch("calis", null, undefined, "Mustafa ÇALIŞKAN")).toBe(true);
+      expect(matchesSearch("calis", null, undefined, "Mert DEMİR")).toBe(true);
       expect(matchesSearch("bulunamaz", null, undefined)).toBe(false);
     });
   });
@@ -167,7 +167,9 @@ describe("ADIM 1 — Ortak Türkçe Metin Katmanı (shared/text)", () => {
         );
       `);
 
-      const insert = db.prepare("INSERT INTO test_personel (id, ad_soyad) VALUES (?, ?)");
+      const insert = db.prepare(
+        "INSERT INTO test_personel (id, ad_soyad) VALUES (?, ?)",
+      );
       insert.run(1, "Cemal");
       insert.run(2, "Çağla");
       insert.run(3, "ÇALIŞKAN");
@@ -181,13 +183,21 @@ describe("ADIM 1 — Ortak Türkçe Metin Katmanı (shared/text)", () => {
 
       // 6.1: Varsayılan SQLite LIKE'ın Türkçe karakterlerde bozuk olduğunu gösteren karşılaştırma
       // SQLite LIKE ASCII duyarsızdır ama Türkçe 'ç' ile 'ÇALIŞKAN'ı bulamaz
-      const defaultLikeQuery = db.prepare("SELECT * FROM test_personel WHERE ad_soyad LIKE '%çalışkan%'").all();
+      const defaultLikeQuery = db.prepare(
+        "SELECT * FROM test_personel WHERE ad_soyad LIKE '%çalışkan%'",
+      ).all();
       expect(defaultLikeQuery.length).toBe(0); // Varsayılan SQLite LIKE ÇALIŞKAN'ı bulamaz!
 
       // 6.2: tr_key ile arama ("İSMET", "ismet", "ısmet" aynı kaydı bulur)
-      const qIsmetUpper = db.prepare("SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0").all("İSMET") as any[];
-      const qIsmetLower = db.prepare("SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0").all("ismet") as any[];
-      const qIsmetDotless = db.prepare("SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0").all("ısmet") as any[];
+      const qIsmetUpper = db.prepare(
+        "SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0",
+      ).all("İSMET") as any[];
+      const qIsmetLower = db.prepare(
+        "SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0",
+      ).all("ismet") as any[];
+      const qIsmetDotless = db.prepare(
+        "SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0",
+      ).all("ısmet") as any[];
 
       expect(qIsmetUpper.length).toBe(1);
       expect(qIsmetUpper[0].ad_soyad).toBe("İsmet");
@@ -195,18 +205,24 @@ describe("ADIM 1 — Ortak Türkçe Metin Katmanı (shared/text)", () => {
       expect(qIsmetDotless.length).toBe(1);
 
       // 6.3: tr_key ile ÇALIŞKAN araması
-      const qCaliskan = db.prepare("SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0").all("caliskan") as any[];
+      const qCaliskan = db.prepare(
+        "SELECT * FROM test_personel WHERE instr(tr_key(ad_soyad), tr_key(?)) > 0",
+      ).all("caliskan") as any[];
       expect(qCaliskan.length).toBe(1);
       expect(qCaliskan[0].ad_soyad).toBe("ÇALIŞKAN");
 
       // 6.4: Varsayılan ORDER BY ad'ın Türkçe karakterlerde bozuk olduğunu gösteren test
       // SQLite varsayılan sıralamasında Ç, Ö, Ş gibi karakterler Z'den sonra (ASCII 128+) gelir!
-      const defaultOrderRows = db.prepare("SELECT ad_soyad FROM test_personel ORDER BY ad_soyad ASC").all() as any[];
+      const defaultOrderRows = db.prepare(
+        "SELECT ad_soyad FROM test_personel ORDER BY ad_soyad ASC",
+      ).all() as any[];
       const defaultNames = defaultOrderRows.map((r) => r.ad_soyad);
       expect(defaultNames[defaultNames.length - 1]).not.toBe("Zeynep"); // Bozuk: Şener veya Ömer en sona atılır
 
       // 6.5: ORDER BY tr_sort(ad_soyad) ile doğru Türkçe alfabetik sıralama
-      const sortedRows = db.prepare("SELECT ad_soyad FROM test_personel ORDER BY tr_sort(ad_soyad) ASC").all() as any[];
+      const sortedRows = db.prepare(
+        "SELECT ad_soyad FROM test_personel ORDER BY tr_sort(ad_soyad) ASC",
+      ).all() as any[];
       const sortedNames = sortedRows.map((r) => r.ad_soyad);
 
       expect(sortedNames).toEqual([

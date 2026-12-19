@@ -107,11 +107,11 @@ describe("smartMerge — bilinçli alan silme (_clearedFields) koruması", () =>
     const merged = smartMergeDocumentData(
       {
         _clearedFields: ["harcamaYetkilisiUnvan"],
-        harcamaYetkilisiAdi: "Ahmet ARI",
+        harcamaYetkilisiAdi: "Baskan Adı Soyadı",
         harcamaYetkilisiUnvan: "",
       },
       {
-        harcamaYetkilisiAdi: "Ahmet ARI",
+        harcamaYetkilisiAdi: "Baskan Adı Soyadı",
         harcamaYetkilisiUnvan: "Mali Hizmetler Müdürü",
         harcamaYetkilisiUnvani: "Mali Hizmetler Müdürü",
       },
@@ -158,7 +158,11 @@ describe("smartMerge — bilinçli alan silme (_clearedFields) koruması", () =>
 
   it("kilitli snapshot hiçbir alanı değiştirmez", () => {
     const merged = smartMergeDocumentData(
-      { snapshot: { locked: true }, konu: "Kilitli", _clearedFields: ["yaklasikMaliyet"] },
+      {
+        snapshot: { locked: true },
+        konu: "Kilitli",
+        _clearedFields: ["yaklasikMaliyet"],
+      },
       { konu: "DB", yaklasikMaliyet: 999 },
     );
 
