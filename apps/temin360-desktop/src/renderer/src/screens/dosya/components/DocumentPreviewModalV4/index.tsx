@@ -1,60 +1,64 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { RefreshCw, X } from 'lucide-react'
-import { DocumentEngine } from '@worksuite-360/document-engine'
+import React, { useEffect, useMemo, useState } from "react";
+import { RefreshCw, X } from "lucide-react";
+import { DocumentEngine } from "@worksuite-360/document-engine";
 import {
   getAllTemplateDefinitions,
   getTemplateDefinition,
-  resolveTemplateKey
-} from '@temin360/document-templates'
+  resolveTemplateKey,
+} from "@temin360/document-templates";
 
 export interface DocumentPreviewTabV4 {
-  tabId: string
-  documentId: string
-  documentTitle?: string | null
-  dosyaId?: number | null
+  tabId: string;
+  documentId: string;
+  documentTitle?: string | null;
+  dosyaId?: number | null;
   editorState?: {
-    isDirty?: boolean
-  }
+    isDirty?: boolean;
+  };
 }
 
 export interface DocumentPreviewModalV4Props {
-  isOpen: boolean
-  documentId?: string | null
-  persistentDocumentId?: string | null
-  scopeType?: 'general' | 'firm' | 'custom'
-  scopeId?: string | number | null
-  scopeKey?: string | null
-  dosyaId?: number | null
-  initialTemplateId?: string
-  source?: unknown
-  currentStage?: number | string
-  invitedFirms?: unknown[]
-  selectedFirma?: unknown
-  initialData?: Record<string, unknown>
-  onClose: () => void
-  isModal?: boolean
-  tabs?: DocumentPreviewTabV4[]
-  activeTabId?: string | null
-  onSwitchTab?: (tabId: string) => void
-  onCloseTab?: (tabId: string) => void
-  [extraProp: string]: unknown
+  isOpen: boolean;
+  documentId?: string | null;
+  persistentDocumentId?: string | null;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | number | null;
+  scopeKey?: string | null;
+  dosyaId?: number | null;
+  initialTemplateId?: string;
+  source?: unknown;
+  currentStage?: number | string;
+  invitedFirms?: unknown[];
+  selectedFirma?: unknown;
+  initialData?: Record<string, unknown>;
+  onClose: () => void;
+  isModal?: boolean;
+  tabs?: DocumentPreviewTabV4[];
+  activeTabId?: string | null;
+  onSwitchTab?: (tabId: string) => void;
+  onCloseTab?: (tabId: string) => void;
+  [extraProp: string]: unknown;
 }
 
 function safeJson(value: unknown): string {
   try {
-    return JSON.stringify(value, null, 2) ?? 'null'
+    return JSON.stringify(value, null, 2) ?? "null";
   } catch (err) {
-    return `<<JSON stringify error: ${err instanceof Error ? err.message : String(err)}>>`
+    return `<<JSON stringify error: ${
+      err instanceof Error ? err.message : String(err)
+    }>>`;
   }
 }
 
 interface JsonCodeViewProps {
-  value: unknown
-  maxHeightClass: string
+  value: unknown;
+  maxHeightClass: string;
 }
 
-function JsonCodeView({ value, maxHeightClass }: JsonCodeViewProps): React.JSX.Element {
-  const lines = useMemo(() => safeJson(value).split('\n'), [value])
+function JsonCodeView(
+  { value, maxHeightClass }: JsonCodeViewProps,
+): React.JSX.Element {
+  const lines = useMemo(() => safeJson(value).split("\n"), [value]);
 
   return (
     <div
@@ -74,7 +78,7 @@ function JsonCodeView({ value, maxHeightClass }: JsonCodeViewProps): React.JSX.E
         ))}
       </div>
     </div>
-  )
+  );
 }
 
 /**
@@ -85,7 +89,7 @@ function JsonCodeView({ value, maxHeightClass }: JsonCodeViewProps): React.JSX.E
  * DocumentEngine.loadOrCreateDocument() çıktısını ham JSON olarak gösterir.
  */
 export function DocumentPreviewModalV4(
-  props: DocumentPreviewModalV4Props
+  props: DocumentPreviewModalV4Props,
 ): React.JSX.Element | null {
   const {
     isOpen,
@@ -106,41 +110,49 @@ export function DocumentPreviewModalV4(
     tabs,
     activeTabId,
     onSwitchTab,
-    onCloseTab
-  } = props
+    onCloseTab,
+  } = props;
 
-  const [overrideTemplateKey, setOverrideTemplateKey] = useState<string | null>(null)
-  const [reloadTick, setReloadTick] = useState<number>(0)
+  const [overrideTemplateKey, setOverrideTemplateKey] = useState<string | null>(
+    null,
+  );
+  const [reloadTick, setReloadTick] = useState<number>(0);
   const [loadState, setLoadState] = useState<{
-    key: string
-    record: Record<string, unknown> | null
-    error: string | null
+    key: string;
+    record: Record<string, unknown> | null;
+    error: string | null;
   }>({
-    key: '',
+    key: "",
     record: null,
-    error: null
-  })
+    error: null,
+  });
 
   const templateOptions = useMemo(
     () =>
       getAllTemplateDefinitions().map((def) => ({
         id: def.id,
-        title: def.title || def.name || def.id
+        title: def.title || def.name || def.id,
       })),
-    []
-  )
+    [],
+  );
 
   const initialKey =
-    resolveTemplateKey(initialTemplateId || documentId || 'ihtiyac-listesi') || 'ihtiyac_listesi'
-  const effectiveTemplateKey = overrideTemplateKey ?? initialKey
-  const canonicalKey = resolveTemplateKey(effectiveTemplateKey) || 'ihtiyac_listesi'
-  const templateDef = getTemplateDefinition(effectiveTemplateKey)
+    resolveTemplateKey(initialTemplateId || documentId || "ihtiyac-listesi") ||
+    "ihtiyac_listesi";
+  const effectiveTemplateKey = overrideTemplateKey ?? initialKey;
+  const canonicalKey = resolveTemplateKey(effectiveTemplateKey) ||
+    "ihtiyac_listesi";
+  const templateDef = getTemplateDefinition(effectiveTemplateKey);
 
-  const requestKey = `${canonicalKey}::${dosyaId ?? 0}::${persistentDocumentId ?? ''}::${scopeType ?? ''}::${String(scopeId ?? '')}::${scopeKey ?? ''}::${reloadTick}`
+  const requestKey = `${canonicalKey}::${dosyaId ?? 0}::${
+    persistentDocumentId ?? ""
+  }::${scopeType ?? ""}::${String(scopeId ?? "")}::${
+    scopeKey ?? ""
+  }::${reloadTick}`;
 
   useEffect(() => {
-    if (!isOpen) return
-    let cancelled = false
+    if (!isOpen) return;
+    let cancelled = false;
 
     DocumentEngine.loadOrCreateDocument<Record<string, unknown>>({
       dosyaId: dosyaId || 0,
@@ -151,16 +163,16 @@ export function DocumentPreviewModalV4(
       scopeKey,
       context: {
         invitedFirms,
-        selectedFirma
-      }
+        selectedFirma,
+      },
     })
       .then((record) => {
         if (!cancelled) {
           setLoadState({
             key: requestKey,
             record: record as unknown as Record<string, unknown>,
-            error: null
-          })
+            error: null,
+          });
         }
       })
       .catch((err) => {
@@ -168,14 +180,14 @@ export function DocumentPreviewModalV4(
           setLoadState({
             key: requestKey,
             record: null,
-            error: err instanceof Error ? err.message : String(err)
-          })
+            error: err instanceof Error ? err.message : String(err),
+          });
         }
-      })
+      });
 
     return () => {
-      cancelled = true
-    }
+      cancelled = true;
+    };
   }, [
     isOpen,
     requestKey,
@@ -186,14 +198,14 @@ export function DocumentPreviewModalV4(
     scopeId,
     scopeKey,
     invitedFirms,
-    selectedFirma
-  ])
+    selectedFirma,
+  ]);
 
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
-  const isLoading = loadState.key !== requestKey
-  const loadedRecord = loadState.key === requestKey ? loadState.record : null
-  const loadError = loadState.key === requestKey ? loadState.error : null
+  const isLoading = loadState.key !== requestKey;
+  const loadedRecord = loadState.key === requestKey ? loadState.record : null;
+  const loadError = loadState.key === requestKey ? loadState.error : null;
 
   const incomingPropsSummary = {
     dosyaId,
@@ -210,47 +222,47 @@ export function DocumentPreviewModalV4(
     source,
     currentStage,
     activeTabId,
-    tabCount: tabs?.length ?? 0
-  }
+    tabCount: tabs?.length ?? 0,
+  };
 
   const templateMetaSummary = templateDef
     ? {
-        id: templateDef.id,
-        name: templateDef.name,
-        title: templateDef.title,
-        category: templateDef.category,
-        orientation: templateDef.orientation,
-        kikKodu: templateDef.kikKodu,
-        standartFormKodu: templateDef.standartFormKodu,
-        capabilities: templateDef.capabilities,
-        mappingKeys: templateDef.dataMapping ? Object.keys(templateDef.dataMapping) : []
-      }
-    : null
+      id: templateDef.id,
+      name: templateDef.name,
+      title: templateDef.title,
+      category: templateDef.category,
+      orientation: templateDef.orientation,
+      kikKodu: templateDef.kikKodu,
+      standartFormKodu: templateDef.standartFormKodu,
+      capabilities: templateDef.capabilities,
+      mappingKeys: templateDef.dataMapping
+        ? Object.keys(templateDef.dataMapping)
+        : [],
+    }
+    : null;
 
   const shell = (
     <div
-      className={
-        isModal
-          ? 'bg-white dark:bg-slate-900 w-full max-w-[95vw] h-[95vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden'
-          : 'absolute inset-0 z-40 w-full h-full flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden'
-      }
+      className={isModal
+        ? "bg-white dark:bg-slate-900 w-full max-w-[95vw] h-[95vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden"
+        : "absolute inset-0 z-40 w-full h-full flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden"}
       onClick={(e) => isModal && e.stopPropagation()}
     >
       {tabs && tabs.length > 0 && onSwitchTab && onCloseTab && (
         <div className="h-9 shrink-0 bg-slate-100 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-3 flex items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
-            const isActive = tab.tabId === activeTabId
+            const isActive = tab.tabId === activeTabId;
             return (
               <div
                 key={tab.tabId}
                 onClick={() => {
-                  setOverrideTemplateKey(null)
-                  onSwitchTab(tab.tabId)
+                  setOverrideTemplateKey(null);
+                  onSwitchTab(tab.tabId);
                 }}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border cursor-pointer shrink-0 ${
                   isActive
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-700 font-semibold'
-                    : 'bg-transparent text-slate-600 dark:text-slate-400 border-transparent hover:bg-white/60 dark:hover:bg-slate-900/60'
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-700 font-semibold"
+                    : "bg-transparent text-slate-600 dark:text-slate-400 border-transparent hover:bg-white/60 dark:hover:bg-slate-900/60"
                 }`}
               >
                 <span className="truncate max-w-[180px]">
@@ -259,8 +271,8 @@ export function DocumentPreviewModalV4(
                 <button
                   type="button"
                   onClick={(e) => {
-                    e.stopPropagation()
-                    onCloseTab(tab.tabId)
+                    e.stopPropagation();
+                    onCloseTab(tab.tabId);
                   }}
                   className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700"
                   title="Sekmeyi kapat"
@@ -268,7 +280,7 @@ export function DocumentPreviewModalV4(
                   <X className="w-3 h-3" />
                 </button>
               </div>
-            )
+            );
           })}
         </div>
       )}
@@ -334,39 +346,46 @@ export function DocumentPreviewModalV4(
             <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 font-sans font-semibold text-slate-700 dark:text-slate-200">
               1. Gelen Props (V4 Parametreleri)
             </div>
-            <JsonCodeView value={incomingPropsSummary} maxHeightClass="max-h-[360px]" />
+            <JsonCodeView
+              value={incomingPropsSummary}
+              maxHeightClass="max-h-[360px]"
+            />
           </section>
 
           <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
             <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 font-sans font-semibold text-slate-700 dark:text-slate-200">
               2. Şablon Tanımı (getTemplateDefinition)
             </div>
-            <JsonCodeView value={templateMetaSummary} maxHeightClass="max-h-[360px]" />
+            <JsonCodeView
+              value={templateMetaSummary}
+              maxHeightClass="max-h-[360px]"
+            />
           </section>
         </div>
 
         <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
           <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 font-sans font-semibold text-slate-700 dark:text-slate-200">
-            3. DocumentEngine.loadOrCreateDocument() Ham Çıktısı (headerData, data, listeler)
+            3. DocumentEngine.loadOrCreateDocument() Ham Çıktısı (headerData,
+            data, listeler)
           </div>
           <JsonCodeView value={loadedRecord} maxHeightClass="max-h-[600px]" />
         </section>
       </div>
     </div>
-  )
+  );
 
   if (isModal) {
     return (
       <div
         className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
       >
         {shell}
       </div>
-    )
+    );
   }
 
-  return shell
+  return shell;
 }
 
-export default DocumentPreviewModalV4
+export default DocumentPreviewModalV4;
