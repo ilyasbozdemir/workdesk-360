@@ -1,13 +1,36 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Layers, Maximize2 } from "lucide-react";
 import { useGlobalDocumentPreviewStore } from "../../store/globalDocumentPreviewStore";
 import { useTabStore } from "../../store/tabStore";
 import { useWorkspaceStore } from "../../store/workspaceStore";
 import { DocumentPreviewModalV3 } from "./components/DocumentPreviewModalV3";
+import { DocumentPreviewModalV4 } from "./components/DocumentPreviewModalV4";
+import { DOCUMENT_PREVIEW_VERSION } from "../../constants/documentPreviewVersion";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
 import type { DocumentSource } from "./components/DocumentPreviewModalV3/types";
 
+const PREVIEW_VERSION_STORAGE_KEY = "temin360_preview_modal_version";
+
 export function BelgeOnizlemeScreen(): React.JSX.Element | null {
+  const [previewVersion, setPreviewVersion] = useState<"v3" | "v4">(() => {
+    try {
+      const saved = localStorage.getItem(PREVIEW_VERSION_STORAGE_KEY);
+      if (saved === "v4" || saved === "v3") return saved;
+    } catch {
+      // ignore
+    }
+    return DOCUMENT_PREVIEW_VERSION;
+  });
+
+  const handleChangePreviewVersion = (next: "v3" | "v4"): void => {
+    setPreviewVersion(next);
+    try {
+      localStorage.setItem(PREVIEW_VERSION_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
+
   const {
     tabs,
     activeTabId,
@@ -172,6 +195,45 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
     );
   }
 
+  const urlVersion = searchParams.get("v");
+  const effectiveVersion: "v3" | "v4" =
+    urlVersion === "4" || urlVersion === "v4"
+      ? "v4"
+      : urlVersion === "3" || urlVersion === "v3"
+      ? "v3"
+      : previewVersion;
+
+  const ActivePreviewModal = effectiveVersion === "v4"
+    ? DocumentPreviewModalV4
+    : DocumentPreviewModalV3;
+
+  const versionSwitcher = (
+    <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-1 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-md p-0.5 text-[11px] font-semibold opacity-85 hover:opacity-100 transition-opacity">
+      <button
+        type="button"
+        onClick={() => handleChangePreviewVersion("v3")}
+        className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
+          effectiveVersion === "v3"
+            ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900"
+            : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+        }`}
+      >
+        V3
+      </button>
+      <button
+        type="button"
+        onClick={() => handleChangePreviewVersion("v4")}
+        className={`px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
+          effectiveVersion === "v4"
+            ? "bg-indigo-600 text-white"
+            : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+        }`}
+      >
+        V4 (YENİ)
+      </button>
+    </div>
+  );
+
   // Henüz sekme yüklenmemişse URL parametreleriyle tekil render et
   if (!activeTab) {
     if (!urlDocId) {
@@ -182,21 +244,24 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
       );
     }
     return (
-      <DocumentPreviewModalV3
-        isOpen={true}
-        documentId={urlDocId}
-        dosyaId={urlDosyaId}
-        source={urlSource}
-        isModal={false}
-        onClose={handleClose}
-        tabs={tabs}
-        activeTabId={activeTabId}
-        onSwitchTab={handleSwitchTab}
-        onCloseTab={handleCloseInnerTab}
-        onAddTab={openDocument}
-        isBalloon={false}
-        onToggleBalloon={() => setIsBalloon(true)}
-      />
+      <>
+        <ActivePreviewModal
+          isOpen={true}
+          documentId={urlDocId}
+          dosyaId={urlDosyaId}
+          source={urlSource}
+          isModal={false}
+          onClose={handleClose}
+          tabs={tabs}
+          activeTabId={activeTabId}
+          onSwitchTab={handleSwitchTab}
+          onCloseTab={handleCloseInnerTab}
+          onAddTab={openDocument}
+          isBalloon={false}
+          onToggleBalloon={() => setIsBalloon(true)}
+        />
+        {versionSwitcher}
+      </>
     );
   }
 
@@ -208,33 +273,36 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
       : undefined);
 
   return (
-    <DocumentPreviewModalV3
-      key={`${activeTab.tabId}::${activeTab.dosyaId ?? "none"}`}
-      isOpen={true}
-      documentId={activeTab.documentId}
-      persistentDocumentId={activeTab.persistentDocumentId}
-      scopeType={activeTab.scopeType}
-      scopeId={activeTab.scopeId}
-      scopeKey={activeTab.scopeKey}
-      allowDuplicateCopy={activeTab.allowDuplicateCopy}
-      copyId={activeTab.copyId}
-      dosyaId={activeTab.dosyaId}
-      source={effectiveSource}
-      initialTemplateId={activeTab.initialTemplateId || activeTab.documentId}
-      currentStage={activeTab.stage || undefined}
-      invitedFirms={activeTab.invitedFirms}
-      selectedFirma={activeTab.selectedFirma}
-      initialData={activeTab.initialData || undefined}
-      isModal={false}
-      onClose={handleClose}
-      tabs={tabs}
-      activeTabId={activeTab.tabId}
-      onSwitchTab={handleSwitchTab}
-      onCloseTab={handleCloseInnerTab}
-      onAddTab={openDocument}
-      isBalloon={false}
-      onToggleBalloon={() => setIsBalloon(true)}
-    />
+    <>
+      <ActivePreviewModal
+        key={`${activeTab.tabId}::${activeTab.dosyaId ?? "none"}`}
+        isOpen={true}
+        documentId={activeTab.documentId}
+        persistentDocumentId={activeTab.persistentDocumentId}
+        scopeType={activeTab.scopeType}
+        scopeId={activeTab.scopeId}
+        scopeKey={activeTab.scopeKey}
+        allowDuplicateCopy={activeTab.allowDuplicateCopy}
+        copyId={activeTab.copyId}
+        dosyaId={activeTab.dosyaId}
+        source={effectiveSource}
+        initialTemplateId={activeTab.initialTemplateId || activeTab.documentId}
+        currentStage={activeTab.stage || undefined}
+        invitedFirms={activeTab.invitedFirms}
+        selectedFirma={activeTab.selectedFirma}
+        initialData={activeTab.initialData || undefined}
+        isModal={false}
+        onClose={handleClose}
+        tabs={tabs}
+        activeTabId={activeTab.tabId}
+        onSwitchTab={handleSwitchTab}
+        onCloseTab={handleCloseInnerTab}
+        onAddTab={openDocument}
+        isBalloon={false}
+        onToggleBalloon={() => setIsBalloon(true)}
+      />
+      {versionSwitcher}
+    </>
   );
 }
 

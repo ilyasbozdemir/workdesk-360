@@ -1,7 +1,19 @@
 import React from 'react'
 import { useGlobalDocumentPreviewStore } from '../../store/globalDocumentPreviewStore'
 import { DocumentPreviewModalV3 } from '../../screens/dosya/components/DocumentPreviewModalV3'
+import { DocumentPreviewModalV4 } from '../../screens/dosya/components/DocumentPreviewModalV4'
 import type { DocumentSource } from '../../screens/dosya/components/DocumentPreviewModalV3/types'
+import {
+  DOCUMENT_PREVIEW_VERSION,
+  DocumentPreviewVersion
+} from '../../constants/documentPreviewVersion'
+
+const PREVIEW_MODAL_BY_VERSION = {
+  [DocumentPreviewVersion.V3]: DocumentPreviewModalV3,
+  [DocumentPreviewVersion.V4]: DocumentPreviewModalV4
+} as const
+
+const ActiveDocumentPreviewModal = PREVIEW_MODAL_BY_VERSION[DOCUMENT_PREVIEW_VERSION]
 
 export function GlobalDocumentPreviewHost(): React.JSX.Element | null {
   const {
@@ -32,7 +44,7 @@ export function GlobalDocumentPreviewHost(): React.JSX.Element | null {
         : undefined)
 
   return (
-    <DocumentPreviewModalV3
+    <ActiveDocumentPreviewModal
       key={`${activeTab.tabId}::${activeTab.dosyaId ?? 'none'}`}
       isOpen={isOpen}
       documentId={activeTab.documentId}
