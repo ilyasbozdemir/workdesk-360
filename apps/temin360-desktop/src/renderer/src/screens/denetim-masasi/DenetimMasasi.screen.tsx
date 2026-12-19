@@ -193,21 +193,22 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
     <div className="p-4 sm:p-6 space-y-5 h-full overflow-y-auto">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">
-            Denetim Masası
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            TEMİN 360 doğrudan temin belge üretimi, paketler, dağıtım, gelen
-            faturalar, kurumsal çıktı profilleri ve toplu yazdırma merkezi
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">
+              Denetim Masası
+            </h1>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase bg-amber-100 text-amber-800 border border-amber-300/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/70">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              BETA
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Bu alan, aktif dosya için gelişmiş ayarları tutan denetim masasıdır;
+            belge üretimi, süreç paketleri, dağıtım, gelen faturalar, kurumsal
+            çıktı profilleri ve toplu yazdırma işlemlerini tek noktadan
+            yönetmenizi sağlar.
           </p>
         </div>
-
-        {activeDosya && (
-          <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-            Aktif Dosya: #{activeDosya.temin_no || activeDosya.id} —{" "}
-            {activeDosya.konu}
-          </div>
-        )}
       </div>
 
       {/* 8 Çalışma Alanı Sekmesi */}
