@@ -14,6 +14,7 @@ import { fetchWithRetry, isNetworkOnline, isOfflineError } from '../../utils/net
 import { isBackupManifest, type BackupManifest } from '../../../shared/types/backupManifest'
 import {
   evaluateUploadConflict,
+  runWithTokenRefresh,
   shouldAdoptRemoteBackup,
   summarizeRemoteBackups,
   type RemoteBackupFile,
@@ -36,15 +37,24 @@ export type { RemoteBackupFile, RemoteBackupSummary } from './gdriveConflict'
 async function fetchRemoteBackupSummary(
   token: string,
   folderId: string,
-  projectId: string
+  projectId: string,
+  options?: {
+    refreshToken?: () => Promise<string | null>
+    onTokenRefreshed?: (newToken: string) => void
+  }
 ): Promise<RemoteBackupSummary | null> {
   try {
     const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`)
     const fields = encodeURIComponent('files(id,name,createdTime,modifiedTime,appProperties)')
-    const res = await fetchWithRetry(
-      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=createdTime desc`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    )
+    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=createdTime desc`
+    const res = await runWithTokenRefresh({
+      token,
+      execute: (activeToken) =>
+        fetchWithRetry(url, { headers: { Authorization: `Bearer ${activeToken}` } }),
+      isUnauthorized: (response) => response.status === 401,
+      refreshToken: options?.refreshToken,
+      onTokenRefreshed: options?.onTokenRefreshed
+    })
     if (!res.ok) {
       console.warn('[Google Drive] Uzak manifest listesi okunamadı:', res.status)
       return null
@@ -57,70 +67,80 @@ async function fetchRemoteBackupSummary(
   }
 }
 
+let inflightRefreshPromise: Promise<string | null> | null = null
+
 // Shared Google Drive Token Refresh Helper (DB'den dinamik okunur, asla hardcoded değil)
 async function tryRefreshToken(db: any): Promise<string | null> {
   if (!isNetworkOnline()) return null
-  try {
-    const refreshRow = db
-      .prepare("SELECT value FROM settings WHERE key = 'gdriveRefreshToken'")
-      .get() as { value?: string }
-    const refreshToken = refreshRow?.value
-    if (!refreshToken) return null
+  if (inflightRefreshPromise) return inflightRefreshPromise
 
-    const clientIdRow = db
-      .prepare("SELECT value FROM settings WHERE key = 'gdriveClientId'")
-      .get() as { value?: string }
-    const clientSecretRow = db
-      .prepare("SELECT value FROM settings WHERE key = 'gdriveClientSecret'")
-      .get() as { value?: string }
+  inflightRefreshPromise = (async () => {
+    try {
+      const refreshRow = db
+        .prepare("SELECT value FROM settings WHERE key = 'gdriveRefreshToken'")
+        .get() as { value?: string }
+      const refreshToken = refreshRow?.value
+      if (!refreshToken) return null
 
-    const clientId = clientIdRow?.value?.trim()
-    const clientSecret = clientSecretRow?.value?.trim()
+      const clientIdRow = db
+        .prepare("SELECT value FROM settings WHERE key = 'gdriveClientId'")
+        .get() as { value?: string }
+      const clientSecretRow = db
+        .prepare("SELECT value FROM settings WHERE key = 'gdriveClientSecret'")
+        .get() as { value?: string }
 
-    if (!clientId || !clientSecret) {
-      console.warn(
-        '[Google Drive] gdriveClientId veya gdriveClientSecret ayarlanmamış. Token otomatik yenilenemiyor.'
-      )
-      return null
-    }
+      const clientId = clientIdRow?.value?.trim()
+      const clientSecret = clientSecretRow?.value?.trim()
 
-    const cleanRefresh = String(refreshToken)
-      .trim()
-      .replace(/^["']|["']$/g, '')
-      .replace(/[\r\n\s]+/g, '')
-
-    const res = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        refresh_token: cleanRefresh,
-        grant_type: 'refresh_token'
-      }).toString()
-    })
-
-    if (res.ok) {
-      const data = (await res.json()) as { access_token?: string }
-      if (data.access_token) {
-        db.prepare(
-          "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveAccessToken', ?)"
-        ).run(data.access_token)
-        console.log('[Google Drive] Access token otomatik yenilendi.')
-        return data.access_token
+      if (!clientId || !clientSecret) {
+        console.warn(
+          '[Google Drive] gdriveClientId veya gdriveClientSecret ayarlanmamış. Token otomatik yenilenemiyor.'
+        )
+        return null
       }
-    } else {
-      const errText = await res.text()
-      console.warn('[Google Drive] Refresh token isteği başarısız:', res.status, errText)
+
+      const cleanRefresh = String(refreshToken)
+        .trim()
+        .replace(/^["']|["']$/g, '')
+        .replace(/[\r\n\s]+/g, '')
+
+      const res = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          refresh_token: cleanRefresh,
+          grant_type: 'refresh_token'
+        }).toString()
+      })
+
+      if (res.ok) {
+        const data = (await res.json()) as { access_token?: string }
+        if (data.access_token) {
+          db.prepare(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveAccessToken', ?)"
+          ).run(data.access_token)
+          console.log('[Google Drive] Access token otomatik yenilendi.')
+          return data.access_token
+        }
+      } else {
+        const errText = await res.text()
+        console.warn('[Google Drive] Refresh token isteği başarısız:', res.status, errText)
+      }
+    } catch (err) {
+      if (isOfflineError(err)) {
+        console.warn('[Google Drive] Çevrimdışı olduğu için token yenilenemedi.')
+      } else {
+        console.error('[Google Drive] Token yenileme hatası:', err)
+      }
     }
-  } catch (err) {
-    if (isOfflineError(err)) {
-      console.warn('[Google Drive] Çevrimdışı olduğu için token yenilenemedi.')
-    } else {
-      console.error('[Google Drive] Token yenileme hatası:', err)
-    }
-  }
-  return null
+    return null
+  })().finally(() => {
+    inflightRefreshPromise = null
+  })
+
+  return inflightRefreshPromise
 }
 
 async function pruneOldBackups(
@@ -784,17 +804,34 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
               adoptToken = (await tryRefreshToken(adoptDb)) || undefined
             }
             if (adoptToken) {
-              const cleanAdoptToken = String(adoptToken)
+              let cleanAdoptToken = String(adoptToken)
                 .trim()
                 .replace(/^["']|["']$/g, '')
                 .replace(/^Bearer\s+/i, '')
                 .replace(/[\r\n\s]+/g, '')
-              const adoptFolderId = await getOrCreateAppFolder(cleanAdoptToken)
+              let adoptFolderId: string
+              try {
+                adoptFolderId = await getOrCreateAppFolder(cleanAdoptToken)
+              } catch (folderErr) {
+                if (folderErr instanceof Error && folderErr.message.includes('GDRIVE_TOKEN_EXPIRED')) {
+                  const newAdoptToken = await tryRefreshToken(adoptDb)
+                  if (!newAdoptToken) throw folderErr
+                  cleanAdoptToken = newAdoptToken
+                  adoptFolderId = await getOrCreateAppFolder(cleanAdoptToken)
+                } else {
+                  throw folderErr
+                }
+              }
               const adoptMeta = workspaceManager.getMeta()
               const adoptProjectId = adoptMeta?.project_id || ''
               const adoptRevision = adoptMeta?.data_revision || 1
               const remote = adoptProjectId
-                ? await fetchRemoteBackupSummary(cleanAdoptToken, adoptFolderId, adoptProjectId)
+                ? await fetchRemoteBackupSummary(cleanAdoptToken, adoptFolderId, adoptProjectId, {
+                    refreshToken: () => tryRefreshToken(adoptDb),
+                    onTokenRefreshed: (newToken) => {
+                      cleanAdoptToken = newToken
+                    }
+                  })
                 : null
               const evaluation = evaluateUploadConflict({
                 remote,
@@ -951,7 +988,12 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           // Kullanıcı açıkça onaylamadıkça (allowConflictOverwrite) eski veri yeni
           // veriyi ezmez; "son yazan kazanır" uygulanmaz.
           if (!args?.allowConflictOverwrite) {
-            const remote = await fetchRemoteBackupSummary(cleanToken, folderId, projectId)
+            const remote = await fetchRemoteBackupSummary(cleanToken, folderId, projectId, {
+              refreshToken: () => tryRefreshToken(db),
+              onTokenRefreshed: (newToken) => {
+                cleanToken = newToken
+              }
+            })
             const evaluation = evaluateUploadConflict({
               remote,
               localRevision,

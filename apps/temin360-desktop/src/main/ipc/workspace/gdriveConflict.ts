@@ -233,3 +233,27 @@ export function shouldAdoptRemoteBackup(input: {
   if (hasUnsavedChanges) return false
   return Boolean(evaluation.remoteFileId && evaluation.remoteFileName)
 }
+
+/**
+ * 401 Unauthorized döndüğünde tek seferlik token yenileme ve yeniden deneme
+ * uygular. Yenileme yapılamazsa veya ikinci deneme de 401 dönerse sonucu olduğu
+ * gibi döndürür (sonsuz döngü oluşturmaz, fail-closed davranış korunur).
+ */
+export async function runWithTokenRefresh<T>(params: {
+  token: string
+  execute: (token: string) => Promise<T>
+  isUnauthorized: (result: T) => boolean
+  refreshToken?: () => Promise<string | null>
+  onTokenRefreshed?: (newToken: string) => void
+}): Promise<T> {
+  const { token, execute, isUnauthorized, refreshToken, onTokenRefreshed } = params
+  const first = await execute(token)
+  if (isUnauthorized(first) && refreshToken) {
+    const nextToken = await refreshToken()
+    if (nextToken) {
+      onTokenRefreshed?.(nextToken)
+      return execute(nextToken)
+    }
+  }
+  return first
+}

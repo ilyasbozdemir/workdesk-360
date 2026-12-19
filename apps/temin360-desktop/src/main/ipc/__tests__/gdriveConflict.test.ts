@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   evaluateUploadConflict,
+  runWithTokenRefresh,
   shouldAdoptRemoteBackup,
   summarizeRemoteBackups,
   type RemoteBackupFile,
@@ -265,5 +266,100 @@ describe('shouldAdoptRemoteBackup (temp DB yerine bulutu al)', () => {
     expect(
       shouldAdoptRemoteBackup({ evaluation: noFile, hasUnsavedChanges: false })
     ).toBe(false)
+  })
+})
+
+describe('runWithTokenRefresh', () => {
+  type FakeResponse = { status: number; ok: boolean }
+
+  it('200 OK durumunda refreshToken veya onTokenRefreshed çağırmaz', async () => {
+    const execute = vi.fn<(token: string) => Promise<FakeResponse>>().mockResolvedValue({
+      status: 200,
+      ok: true
+    })
+    const refreshToken = vi.fn<() => Promise<string | null>>().mockResolvedValue('fresh-token')
+    const onTokenRefreshed = vi.fn()
+
+    const result = await runWithTokenRefresh({
+      token: 'valid-token',
+      execute,
+      isUnauthorized: (res) => res.status === 401,
+      refreshToken,
+      onTokenRefreshed
+    })
+
+    expect(result).toEqual({ status: 200, ok: true })
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(execute).toHaveBeenCalledWith('valid-token')
+    expect(refreshToken).not.toHaveBeenCalled()
+    expect(onTokenRefreshed).not.toHaveBeenCalled()
+  })
+
+  it('401 durumunda token yeniler, onTokenRefreshed çağırır ve tek kez yeni token ile dener', async () => {
+    const execute = vi
+      .fn<(token: string) => Promise<FakeResponse>>()
+      .mockResolvedValueOnce({ status: 401, ok: false })
+      .mockResolvedValueOnce({ status: 200, ok: true })
+    const refreshToken = vi.fn<() => Promise<string | null>>().mockResolvedValue('fresh-token')
+    const onTokenRefreshed = vi.fn()
+
+    const result = await runWithTokenRefresh({
+      token: 'expired-token',
+      execute,
+      isUnauthorized: (res) => res.status === 401,
+      refreshToken,
+      onTokenRefreshed
+    })
+
+    expect(result).toEqual({ status: 200, ok: true })
+    expect(execute).toHaveBeenCalledTimes(2)
+    expect(execute).toHaveBeenNthCalledWith(1, 'expired-token')
+    expect(execute).toHaveBeenNthCalledWith(2, 'fresh-token')
+    expect(refreshToken).toHaveBeenCalledTimes(1)
+    expect(onTokenRefreshed).toHaveBeenCalledWith('fresh-token')
+  })
+
+  it('401 sonrası refreshToken null dönerse tekrar denemez ve 401 sonucunu korur', async () => {
+    const execute = vi.fn<(token: string) => Promise<FakeResponse>>().mockResolvedValue({
+      status: 401,
+      ok: false
+    })
+    const refreshToken = vi.fn<() => Promise<string | null>>().mockResolvedValue(null)
+    const onTokenRefreshed = vi.fn()
+
+    const result = await runWithTokenRefresh({
+      token: 'expired-token',
+      execute,
+      isUnauthorized: (res) => res.status === 401,
+      refreshToken,
+      onTokenRefreshed
+    })
+
+    expect(result).toEqual({ status: 401, ok: false })
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(refreshToken).toHaveBeenCalledTimes(1)
+    expect(onTokenRefreshed).not.toHaveBeenCalled()
+  })
+
+  it('yenilenen token ile de 401 dönerse tek deneme sonunda durur (sonsuz döngü yok)', async () => {
+    const execute = vi.fn<(token: string) => Promise<FakeResponse>>().mockResolvedValue({
+      status: 401,
+      ok: false
+    })
+    const refreshToken = vi.fn<() => Promise<string | null>>().mockResolvedValue('still-bad-token')
+    const onTokenRefreshed = vi.fn()
+
+    const result = await runWithTokenRefresh({
+      token: 'expired-token',
+      execute,
+      isUnauthorized: (res) => res.status === 401,
+      refreshToken,
+      onTokenRefreshed
+    })
+
+    expect(result).toEqual({ status: 401, ok: false })
+    expect(execute).toHaveBeenCalledTimes(2)
+    expect(refreshToken).toHaveBeenCalledTimes(1)
+    expect(onTokenRefreshed).toHaveBeenCalledWith('still-bad-token')
   })
 })
