@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { useState } from 'react'
+import type { DocumentRenderEngineType } from '@worksuite-360/document-engine'
 import { ModalHeader } from './components/ModalHeader'
 import { ModalContent } from './components/ModalContent'
 import { ModalFooter } from './components/ModalFooter'
@@ -42,6 +43,8 @@ export function DocumentPreviewModalV4Sandbox(
     copyEverything
   } = useDocumentPreviewModalV4Sandbox(props)
 
+  const [selectedEngine, setSelectedEngine] = useState<DocumentRenderEngineType>('react')
+
   if (!isOpen) return null
 
   if (isBalloon) {
@@ -68,6 +71,8 @@ export function DocumentPreviewModalV4Sandbox(
         effectiveTemplateKey={effectiveTemplateKey}
         templateOptions={templateOptions}
         onTemplateChange={onTemplateChange}
+        selectedEngine={selectedEngine}
+        onEngineChange={setSelectedEngine}
         onCopyAll={copyEverything}
         onReload={reload}
         isLoading={isLoading}
@@ -85,6 +90,7 @@ export function DocumentPreviewModalV4Sandbox(
         incomingPropsSummary={incomingPropsSummary}
         templateMetaSummary={templateMetaSummary}
         loadedRecord={loadedRecord}
+        selectedEngine={selectedEngine}
         onCopied={handleCopied}
       />
 

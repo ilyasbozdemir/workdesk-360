@@ -4,7 +4,12 @@ import type { IncomingPropsSummary, SandboxTemplateMeta } from '../types'
 import { safeJson, writeClipboard } from '../utils'
 import { buildProjectedDocumentData } from '../../DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
 import { resolveTemplateKey } from '@temin360/document-templates'
-import { projectHbsTemplateData, type HbsTemplateFieldDefinition } from '@worksuite-360/document-engine'
+import {
+  DocumentEngine,
+  projectHbsTemplateData,
+  type DocumentRenderEngineType,
+  type HbsTemplateFieldDefinition
+} from '@worksuite-360/document-engine'
 import { computeSandboxConsoleAudit } from '../../../utils/sandboxConsoleDebug'
 import ihtiyacListesiManifest from '../../../../../../../../../../packages/template-platform/src/templates/ihtiyac-listesi/manifest.json'
 
@@ -234,6 +239,7 @@ export interface ModalContentProps {
   incomingPropsSummary: IncomingPropsSummary
   templateMetaSummary: SandboxTemplateMeta | null
   loadedRecord: Record<string, unknown> | null
+  selectedEngine: DocumentRenderEngineType
   onCopied: (label: string, ok: boolean) => void
 }
 
@@ -243,6 +249,7 @@ export function ModalContent({
   incomingPropsSummary,
   templateMetaSummary,
   loadedRecord,
+  selectedEngine,
   onCopied
 }: ModalContentProps): React.JSX.Element {
   const audit = useMemo(
@@ -256,7 +263,7 @@ export function ModalContent({
     [incomingPropsSummary, templateMetaSummary, loadedRecord]
   )
 
-  const hbsProjection = useMemo(() => {
+  const engineOutput = useMemo(() => {
     if (!loadedRecord) return null
     const rawData =
       loadedRecord.data && typeof loadedRecord.data === 'object'
@@ -266,13 +273,32 @@ export function ModalContent({
       loadedRecord.headerData && typeof loadedRecord.headerData === 'object'
         ? (loadedRecord.headerData as Record<string, unknown>)
         : null
-    const fields = (ihtiyacListesiManifest.fields ?? []) as HbsTemplateFieldDefinition[]
-    return projectHbsTemplateData({
-      data: rawData,
-      headerData,
-      fields
-    })
-  }, [loadedRecord])
+    const templateKey = String(
+      loadedRecord.templateKey || templateMetaSummary?.id || 'ihtiyac_listesi'
+    )
+
+    if (selectedEngine === 'hbs' || selectedEngine === 'mustache') {
+      const fields = (ihtiyacListesiManifest.fields ?? []) as HbsTemplateFieldDefinition[]
+      return {
+        engine: selectedEngine,
+        ...projectHbsTemplateData({ data: rawData, headerData, fields })
+      }
+    }
+
+    try {
+      return DocumentEngine.projectForEngine({
+        templateKey,
+        data: rawData,
+        headerData,
+        engine: 'react'
+      })
+    } catch {
+      return {
+        engine: 'react' as const,
+        projectedData: rawData
+      }
+    }
+  }, [loadedRecord, templateMetaSummary, selectedEngine])
 
   const projectedDebugData = useMemo(() => {
     if (!loadedRecord) return null
@@ -378,35 +404,41 @@ export function ModalContent({
         <InlineJsonDebugSection value={projectedDebugData} onCopied={onCopied} />
       </div>
 
-      {hbsProjection && (
+      {engineOutput && (
         <section className="rounded-xl border border-emerald-300/80 dark:border-emerald-800 bg-white dark:bg-slate-900 overflow-hidden">
           <SectionHeader
-            title={`5. HBS Saf Çıktısı (projectHbsTemplateData) · ${hbsProjection.presentFields.length} dolu, ${hbsProjection.missingRequired.length} eksik zorunlu, ${hbsProjection.missingOptional.length} eksik opsiyonel`}
-            value={hbsProjection}
+            title={`5. Provider Çıktısı (${engineOutput.engine.toUpperCase()})${
+              engineOutput.missingRequired
+                ? ` · ${engineOutput.presentFields?.length ?? 0} dolu, ${engineOutput.missingRequired.length} eksik zorunlu, ${engineOutput.missingOptional?.length ?? 0} eksik opsiyonel`
+                : ''
+            }`}
+            value={engineOutput}
             onCopied={onCopied}
           />
-          <div className="px-3 py-2 border-b border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 font-sans text-[11px] flex flex-wrap gap-3">
-            <span className="text-emerald-800 dark:text-emerald-300">
-              Dolu: <strong>{hbsProjection.presentFields.length}</strong>
-            </span>
-            <span className="text-rose-700 dark:text-rose-300">
-              Eksik Zorunlu:{' '}
-              <strong>
-                {hbsProjection.missingRequired.length > 0
-                  ? hbsProjection.missingRequired.join(', ')
-                  : 'yok'}
-              </strong>
-            </span>
-            <span className="text-amber-700 dark:text-amber-300">
-              Eksik Opsiyonel:{' '}
-              <strong>
-                {hbsProjection.missingOptional.length > 0
-                  ? hbsProjection.missingOptional.join(', ')
-                  : 'yok'}
-              </strong>
-            </span>
-          </div>
-          <JsonCodeView value={hbsProjection.projectedData} maxHeightClass="max-h-[380px]" />
+          {engineOutput.missingRequired && (
+            <div className="px-3 py-2 border-b border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 font-sans text-[11px] flex flex-wrap gap-3">
+              <span className="text-emerald-800 dark:text-emerald-300">
+                Dolu: <strong>{engineOutput.presentFields?.length ?? 0}</strong>
+              </span>
+              <span className="text-rose-700 dark:text-rose-300">
+                Eksik Zorunlu:{' '}
+                <strong>
+                  {engineOutput.missingRequired.length > 0
+                    ? engineOutput.missingRequired.join(', ')
+                    : 'yok'}
+                </strong>
+              </span>
+              <span className="text-amber-700 dark:text-amber-300">
+                Eksik Opsiyonel:{' '}
+                <strong>
+                  {(engineOutput.missingOptional?.length ?? 0) > 0
+                    ? engineOutput.missingOptional?.join(', ')
+                    : 'yok'}
+                </strong>
+              </span>
+            </div>
+          )}
+          <JsonCodeView value={engineOutput.projectedData} maxHeightClass="max-h-[380px]" />
         </section>
       )}
     </div>

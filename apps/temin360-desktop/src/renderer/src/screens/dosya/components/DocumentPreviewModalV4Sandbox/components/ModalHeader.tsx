@@ -1,6 +1,7 @@
 import React from 'react'
 import { Copy, Layers, RefreshCw, X } from 'lucide-react'
 import type { TemplateDefinition } from '@temin360/document-templates'
+import type { DocumentRenderEngineType } from '@worksuite-360/document-engine'
 import type { DocumentPreviewTabV4Sandbox, TemplateOption } from '../types'
 
 export interface ModalHeaderProps {
@@ -8,6 +9,8 @@ export interface ModalHeaderProps {
   effectiveTemplateKey: string
   templateOptions: TemplateOption[]
   onTemplateChange: (key: string | null) => void
+  selectedEngine: DocumentRenderEngineType
+  onEngineChange: (engine: DocumentRenderEngineType) => void
   onCopyAll: () => void
   onReload: () => void
   isLoading: boolean
@@ -24,6 +27,8 @@ export function ModalHeader({
   effectiveTemplateKey,
   templateOptions,
   onTemplateChange,
+  selectedEngine,
+  onEngineChange,
   onCopyAll,
   onReload,
   isLoading,
@@ -91,6 +96,16 @@ export function ModalHeader({
                 {opt.title}
               </option>
             ))}
+          </select>
+          <select
+            value={selectedEngine}
+            onChange={(e) => onEngineChange(e.target.value as DocumentRenderEngineType)}
+            title="DocumentEngine Render Provider"
+            className="h-8 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 px-2 text-xs font-semibold text-indigo-800 dark:text-indigo-200"
+          >
+            <option value="react">Provider: React</option>
+            <option value="hbs">Provider: HBS</option>
+            <option value="mustache">Provider: Mustache</option>
           </select>
         </div>
 

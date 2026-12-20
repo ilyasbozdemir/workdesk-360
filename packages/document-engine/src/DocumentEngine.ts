@@ -8,6 +8,7 @@ import {
   DocumentHeaderContext,
   DocumentHeaderProvider,
   DocumentRecord,
+  DocumentRenderEngineType,
   DocumentResolveContext,
   DocumentStorageAdapter,
   InstitutionalHeaderData,
@@ -27,9 +28,13 @@ import {
   resolveDocument,
 } from "./adapters/documentNormalizer";
 import {
-  projectHbsTemplateData,
   reconcileDataWithHeader,
 } from "./adapters/hbsDataProjector";
+import {
+  createDefaultRenderProviders,
+  type DocumentProjectionSummary,
+  type DocumentRenderProvider,
+} from "./providers/documentRenderProviders";
 
 /** Merkezi şablon snapshot şema sürümü */
 export const DEFAULT_TEMPLATE_SNAPSHOT_VERSION = 1;
@@ -81,6 +86,65 @@ export class DocumentEngine {
   private static headerResolver: HeaderResolverFn<any> | null = null;
   private static validator: DocumentValidatorFn | null = null;
   private static savedListeners: Set<DocumentSavedListener> = new Set();
+  private static renderProviders: Map<
+    DocumentRenderEngineType,
+    DocumentRenderProvider
+  > = createDefaultRenderProviders();
+
+  /**
+   * Render motoru provider'ını kaydeder veya üzerine yazar ('react' | 'hbs' | 'mustache').
+   */
+  static registerRenderProvider(provider: DocumentRenderProvider): void {
+    this.renderProviders.set(provider.engine, provider);
+  }
+
+  /**
+   * Kayıtlı render provider'ı döndürür.
+   */
+  static getRenderProvider(
+    engine: DocumentRenderEngineType = "react",
+  ): DocumentRenderProvider {
+    const provider = this.renderProviders.get(engine);
+    if (!provider) {
+      throw new Error(
+        `Kayıtlı render provider bulunamadı: "${engine}". Mevcut provider'lar: ${Array.from(this.renderProviders.keys()).join(", ")}`,
+      );
+    }
+    return provider;
+  }
+
+  /**
+   * Kayıtlı tüm render provider anahtarlarını döndürür.
+   */
+  static listRenderProviders(): DocumentRenderEngineType[] {
+    return Array.from(this.renderProviders.keys());
+  }
+
+  /**
+   * Seçilen engine/provider'a göre veriyi projekte eder (render etmeden önizleme/debug için).
+   */
+  static projectForEngine(params: {
+    templateKey: string;
+    data: Record<string, unknown>;
+    headerData?: Record<string, unknown> | null;
+    engine?: DocumentRenderEngineType;
+    orientation?: "portrait" | "landscape";
+    skipProjection?: boolean;
+  }): DocumentProjectionSummary {
+    const canonicalKey = this.resolveKey(params.templateKey);
+    const definition = TemplateRegistry.get(canonicalKey);
+    const targetEngine: DocumentRenderEngineType =
+      params.engine ?? definition.engine ?? "react";
+    const provider = this.getRenderProvider(targetEngine);
+    return provider.projectData({
+      canonicalKey,
+      definition,
+      data: params.data,
+      headerData: params.headerData ?? null,
+      orientation: params.orientation ?? definition.orientation ?? "portrait",
+      skipProjection: params.skipProjection,
+    });
+  }
 
   /**
    * Depolama adaptörünü tanımlar (Masaüstü IPC veya Mock)
@@ -1072,6 +1136,8 @@ export class DocumentEngine {
     const {
       templateKey,
       data,
+      engine,
+      headerData = null,
       orientation = "portrait",
       personelListesi = [],
       firmaListesi = [],
@@ -1083,67 +1149,27 @@ export class DocumentEngine {
     const canonicalKey = this.resolveKey(templateKey);
     const definition = TemplateRegistry.get(canonicalKey);
     const isLandscape = orientation === "landscape";
+    const targetEngine: DocumentRenderEngineType =
+      engine ?? definition.engine ?? "react";
+    const provider = this.getRenderProvider(targetEngine);
 
-    if (definition.engine === "hbs") {
-      if (!definition.hbsRenderer) {
-        throw new Error(
-          `HBS şablonu "${canonicalKey}" için hbsRenderer tanımlanmamış.`,
-        );
-      }
-      const rawData =
-        data && typeof data === "object"
-          ? (data as Record<string, unknown>)
-          : {};
-      const projectedForHbs =
-        !skipProjection && definition.hbsFields && definition.hbsFields.length > 0
-          ? projectHbsTemplateData({
-              data: rawData,
-              headerData:
-                rawData.headerData && typeof rawData.headerData === "object"
-                  ? (rawData.headerData as Record<string, unknown>)
-                  : null,
-              fields: definition.hbsFields,
-            }).projectedData
-          : rawData;
-      const hbsHtml = definition.hbsRenderer(projectedForHbs);
-
-      return buildDocumentHtmlShell({
-        title: definition.title || canonicalKey,
-        orientation: isLandscape ? "landscape" : "portrait",
-        bodyHtml: hbsHtml,
-        wrapBody: false,
-      });
-    }
-
-    const SpecificRenderer = definition.renderer;
-    if (!SpecificRenderer) {
-      throw new Error(
-        `React şablonu "${canonicalKey}" için renderer bileşeni tanımlanmamış.`,
-      );
-    }
-    const projectedData =
-      !skipProjection && definition.dataMapping && data && typeof data === "object"
-        ? projectTemplateData(data, definition.dataMapping)
-        : data;
-
-    const renderedBody = renderToString(
-      React.createElement(SpecificRenderer, {
-        data: projectedData,
-        orientation,
-        chrome: "bare",
-        scale: 1,
-        isEditing: false,
-        personelListesi,
-        firmaListesi,
-        birimListesi,
-        firstPageLimit,
-      }),
-    );
+    const rendered = provider.renderHtml({
+      canonicalKey,
+      definition,
+      data: data && typeof data === "object" ? data : {},
+      headerData,
+      orientation,
+      personelListesi,
+      firmaListesi,
+      birimListesi,
+      firstPageLimit,
+      skipProjection,
+    });
 
     return buildDocumentHtmlShell({
       title: definition.title || canonicalKey,
       orientation: isLandscape ? "landscape" : "portrait",
-      bodyHtml: renderedBody,
+      bodyHtml: rendered.bodyHtml,
       wrapBody: false,
     });
   }

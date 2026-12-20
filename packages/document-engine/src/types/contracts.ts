@@ -180,6 +180,11 @@ export interface HbsTemplateFieldDefinition {
 }
 
 /**
+ * Desteklenen belge render motoru / provider türleri
+ */
+export type DocumentRenderEngineType = "react" | "hbs" | "mustache";
+
+/**
  * Belge Tanım Sözleşmesi (Document Definition in Template Registry)
  */
 export interface DocumentDefinition<
@@ -193,13 +198,15 @@ export interface DocumentDefinition<
   categoryLabel: string;
   description?: string;
   orientation: "portrait" | "landscape";
-  /** Şablon çizim motoru: varsayılan 'react', yeni şablonlar için 'hbs' */
-  engine?: "react" | "hbs";
+  /** Şablon çizim motoru: varsayılan 'react', yeni şablonlar için 'hbs' veya 'mustache' */
+  engine?: DocumentRenderEngineType;
   resolver?: DocumentDataResolver<TData, THeader>;
   renderer?: React.ComponentType<DocumentRendererComponentProps<TData>>;
   /** engine === 'hbs' olduğunda temizlenmiş/projekte edilmiş JSON verisinden HTML üreten fonksiyon */
   hbsRenderer?: (data: Record<string, unknown>) => string;
-  /** engine === 'hbs' olduğunda allowlist projeksiyon ve eksik alan denetimi için alan tanımları */
+  /** engine === 'mustache' olduğunda temizlenmiş JSON verisinden HTML üreten fonksiyon */
+  mustacheRenderer?: (data: Record<string, unknown>) => string;
+  /** engine === 'hbs' | 'mustache' olduğunda allowlist projeksiyon ve eksik alan denetimi için alan tanımları */
   hbsFields?: HbsTemplateFieldDefinition[];
   validate?: (data: TData) => ValidationReport;
   /** Şablonun veri projeksiyon sözleşmesi (data.mapping.ts) */
@@ -421,6 +428,10 @@ export interface SyncDocumentParams<T = Record<string, unknown>> {
 export interface CompileHtmlParams {
   templateKey: string;
   data: Record<string, unknown>;
+  /** İsteğe bağlı: kullanılacak render provider ('react' | 'hbs' | 'mustache'). Verilmezse şablonun engine alanı, o da yoksa 'react' kullanılır. */
+  engine?: DocumentRenderEngineType;
+  /** HBS / Mustache provider için ayrı headerData kaynağı */
+  headerData?: Record<string, unknown> | null;
   orientation?: "portrait" | "landscape";
   personelListesi?: unknown[];
   firmaListesi?: unknown[];

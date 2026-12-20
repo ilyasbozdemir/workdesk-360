@@ -1,20 +1,25 @@
 import React from "react";
 import { InvalidTemplateKeyError, TemplateRegistry } from "./TemplateRegistry";
-import { DocumentRendererComponentProps } from "./types/contracts";
+import {
+  DocumentRenderEngineType,
+  DocumentRendererComponentProps,
+} from "./types/contracts";
 import { projectTemplateData } from "./adapters/documentNormalizer";
-import { projectHbsTemplateData } from "./adapters/hbsDataProjector";
+import { DocumentEngine } from "./DocumentEngine";
 
 export interface DocumentRendererProps<K extends string = string>
   extends DocumentRendererComponentProps {
   templateKey: K;
+  /** İsteğe bağlı provider seçimi: 'react' | 'hbs' | 'mustache' */
+  engine?: DocumentRenderEngineType;
   registry?: TemplateRegistry;
 }
 
 /**
  * Belge Çizim Yönlendiricisi (DocumentRenderer)
  * - Verilen templateKey üzerinden TemplateRegistry'deki ilgili belge tanımını bulur.
- * - engine === 'hbs' ise Handlebars çıktısını izole iframe ile çizer;
- *   aksi halde ilgili React şablon bileşenini çalıştırır.
+ * - Seçilen provider ('hbs' | 'mustache') ise ilgili render provider HTML çıktısını
+ *   izole iframe içinde çizer; 'react' ise React şablon bileşenini çalıştırır.
  */
 export function DocumentRenderer(
   props: DocumentRendererProps,
@@ -26,33 +31,29 @@ export function DocumentRenderer(
   }
 
   const definition = registry.get(templateKey);
+  const targetEngine: DocumentRenderEngineType =
+    props.engine ?? definition.engine ?? "react";
 
-  if (definition.engine === "hbs") {
-    if (!definition.hbsRenderer) {
-      throw new Error(
-        `HBS şablonu "${templateKey}" için hbsRenderer tanımlanmamış.`,
-      );
-    }
+  if (targetEngine === "hbs" || targetEngine === "mustache") {
     const rawData =
       props.data && typeof props.data === "object"
         ? (props.data as Record<string, unknown>)
         : {};
-    const projectedForHbs =
-      definition.hbsFields && definition.hbsFields.length > 0
-        ? projectHbsTemplateData({
-            data: rawData,
-            headerData:
-              rawData.headerData && typeof rawData.headerData === "object"
-                ? (rawData.headerData as Record<string, unknown>)
-                : null,
-            fields: definition.hbsFields,
-          }).projectedData
-        : rawData;
-    const html = definition.hbsRenderer(projectedForHbs);
+    const provider = DocumentEngine.getRenderProvider(targetEngine);
+    const rendered = provider.renderHtml({
+      canonicalKey: TemplateRegistry.normalizeKey(templateKey),
+      definition,
+      data: rawData,
+      headerData:
+        rawData.headerData && typeof rawData.headerData === "object"
+          ? (rawData.headerData as Record<string, unknown>)
+          : null,
+      orientation: props.orientation ?? definition.orientation ?? "portrait",
+    });
 
     return React.createElement("iframe", {
       title: definition.title || templateKey,
-      srcDoc: html,
+      srcDoc: rendered.bodyHtml,
       sandbox: "allow-same-origin",
       className: props.className,
       style: {

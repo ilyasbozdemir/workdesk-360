@@ -4,7 +4,14 @@ import type { IncomingPropsSummary, SandboxTemplateMeta } from '../types'
 import { safeJson, writeClipboard } from '../utils'
 import { buildProjectedDocumentData } from '../../DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
 import { resolveTemplateKey } from '@temin360/document-templates'
+import {
+  DocumentEngine,
+  projectHbsTemplateData,
+  type DocumentRenderEngineType,
+  type HbsTemplateFieldDefinition
+} from '@worksuite-360/document-engine'
 import { computeSandboxConsoleAudit } from '../../../utils/sandboxConsoleDebug'
+import ihtiyacListesiManifest from '../../../../../../../../../../packages/template-platform/src/templates/ihtiyac-listesi/manifest.json'
 
 function escapeDebugRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -232,6 +239,7 @@ export interface ModalContentProps {
   incomingPropsSummary: IncomingPropsSummary
   templateMetaSummary: SandboxTemplateMeta | null
   loadedRecord: Record<string, unknown> | null
+  selectedEngine: DocumentRenderEngineType
   onCopied: (label: string, ok: boolean) => void
 }
 
@@ -241,6 +249,7 @@ export function ModalContent({
   incomingPropsSummary,
   templateMetaSummary,
   loadedRecord,
+  selectedEngine,
   onCopied
 }: ModalContentProps): React.JSX.Element {
   const audit = useMemo(
@@ -253,6 +262,43 @@ export function ModalContent({
       }),
     [incomingPropsSummary, templateMetaSummary, loadedRecord]
   )
+
+  const engineOutput = useMemo(() => {
+    if (!loadedRecord) return null
+    const rawData =
+      loadedRecord.data && typeof loadedRecord.data === 'object'
+        ? (loadedRecord.data as Record<string, unknown>)
+        : loadedRecord
+    const headerData =
+      loadedRecord.headerData && typeof loadedRecord.headerData === 'object'
+        ? (loadedRecord.headerData as Record<string, unknown>)
+        : null
+    const templateKey = String(
+      loadedRecord.templateKey || templateMetaSummary?.id || 'ihtiyac_listesi'
+    )
+
+    if (selectedEngine === 'hbs' || selectedEngine === 'mustache') {
+      const fields = (ihtiyacListesiManifest.fields ?? []) as HbsTemplateFieldDefinition[]
+      return {
+        engine: selectedEngine,
+        ...projectHbsTemplateData({ data: rawData, headerData, fields })
+      }
+    }
+
+    try {
+      return DocumentEngine.projectForEngine({
+        templateKey,
+        data: rawData,
+        headerData,
+        engine: 'react'
+      })
+    } catch {
+      return {
+        engine: 'react' as const,
+        projectedData: rawData
+      }
+    }
+  }, [loadedRecord, templateMetaSummary, selectedEngine])
 
   const projectedDebugData = useMemo(() => {
     if (!loadedRecord) return null
@@ -357,6 +403,44 @@ export function ModalContent({
 
         <InlineJsonDebugSection value={projectedDebugData} onCopied={onCopied} />
       </div>
+
+      {engineOutput && (
+        <section className="rounded-xl border border-indigo-300/80 dark:border-indigo-800 bg-white dark:bg-slate-900 overflow-hidden">
+          <SectionHeader
+            title={`5. Provider Çıktısı (${engineOutput.engine.toUpperCase()})${
+              engineOutput.missingRequired
+                ? ` · ${engineOutput.presentFields?.length ?? 0} dolu, ${engineOutput.missingRequired.length} eksik zorunlu, ${engineOutput.missingOptional?.length ?? 0} eksik opsiyonel`
+                : ''
+            }`}
+            value={engineOutput}
+            onCopied={onCopied}
+          />
+          {engineOutput.missingRequired && (
+            <div className="px-3 py-2 border-b border-indigo-200/70 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/20 font-sans text-[11px] flex flex-wrap gap-3">
+              <span className="text-emerald-800 dark:text-emerald-300">
+                Dolu: <strong>{engineOutput.presentFields?.length ?? 0}</strong>
+              </span>
+              <span className="text-rose-700 dark:text-rose-300">
+                Eksik Zorunlu:{' '}
+                <strong>
+                  {engineOutput.missingRequired.length > 0
+                    ? engineOutput.missingRequired.join(', ')
+                    : 'yok'}
+                </strong>
+              </span>
+              <span className="text-amber-700 dark:text-amber-300">
+                Eksik Opsiyonel:{' '}
+                <strong>
+                  {(engineOutput.missingOptional?.length ?? 0) > 0
+                    ? engineOutput.missingOptional?.join(', ')
+                    : 'yok'}
+                </strong>
+              </span>
+            </div>
+          )}
+          <JsonCodeView value={engineOutput.projectedData} maxHeightClass="max-h-[380px]" />
+        </section>
+      )}
     </div>
   )
 }
