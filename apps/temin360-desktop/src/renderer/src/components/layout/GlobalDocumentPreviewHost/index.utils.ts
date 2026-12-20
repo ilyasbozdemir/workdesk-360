@@ -13,14 +13,8 @@ export interface PreviewVersionOption {
 
 export const PREVIEW_VERSION_OPTIONS: readonly PreviewVersionOption[] = [
   {
-    version: DocumentPreviewVersion.V3_SANDBOX,
-    label: "V3 Sandbox · Geçici",
-    activeClassName: "bg-amber-600 text-white",
-    title: "GEÇİCİ SANDBOX: Testler sonrasında silinecek (V3 kopyası)",
-  },
-  {
     version: DocumentPreviewVersion.V3,
-    label: "V3",
+    label: "V3 - Mevcut Sürüm",
     activeClassName:
       "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900",
   },
@@ -28,6 +22,12 @@ export const PREVIEW_VERSION_OPTIONS: readonly PreviewVersionOption[] = [
     version: DocumentPreviewVersion.V4,
     label: "V4 (YENİ)",
     activeClassName: "bg-indigo-600 text-white",
+  },
+  {
+    version: DocumentPreviewVersion.V3_SANDBOX,
+    label: "V3 Sandbox · Geçici",
+    activeClassName: "bg-amber-600 text-white",
+    title: "GEÇİCİ SANDBOX: Testler sonrasında silinecek (V3 kopyası)",
   },
   {
     version: DocumentPreviewVersion.V4_SANDBOX,
