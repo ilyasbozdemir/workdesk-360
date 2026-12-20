@@ -169,6 +169,17 @@ export interface DocumentRendererComponentProps<
 }
 
 /**
+ * HBS / deklaratif şablon alan tanımı (manifest.json fields[] ile birebir uyumlu)
+ */
+export interface HbsTemplateFieldDefinition {
+  key: string;
+  label?: string;
+  type?: "string" | "number" | "boolean" | "date" | "array" | "object";
+  required?: boolean;
+  defaultValue?: unknown;
+}
+
+/**
  * Belge Tanım Sözleşmesi (Document Definition in Template Registry)
  */
 export interface DocumentDefinition<
@@ -182,8 +193,14 @@ export interface DocumentDefinition<
   categoryLabel: string;
   description?: string;
   orientation: "portrait" | "landscape";
+  /** Şablon çizim motoru: varsayılan 'react', yeni şablonlar için 'hbs' */
+  engine?: "react" | "hbs";
   resolver?: DocumentDataResolver<TData, THeader>;
-  renderer: React.ComponentType<DocumentRendererComponentProps<TData>>;
+  renderer?: React.ComponentType<DocumentRendererComponentProps<TData>>;
+  /** engine === 'hbs' olduğunda temizlenmiş/projekte edilmiş JSON verisinden HTML üreten fonksiyon */
+  hbsRenderer?: (data: Record<string, unknown>) => string;
+  /** engine === 'hbs' olduğunda allowlist projeksiyon ve eksik alan denetimi için alan tanımları */
+  hbsFields?: HbsTemplateFieldDefinition[];
   validate?: (data: TData) => ValidationReport;
   /** Şablonun veri projeksiyon sözleşmesi (data.mapping.ts) */
   dataMapping?: Record<string, { altEslestirme?: Record<string, string> } | unknown>;

@@ -26,6 +26,10 @@ import {
   projectTemplateData,
   resolveDocument,
 } from "./adapters/documentNormalizer";
+import {
+  projectHbsTemplateData,
+  reconcileDataWithHeader,
+} from "./adapters/hbsDataProjector";
 
 /** Merkezi şablon snapshot şema sürümü */
 export const DEFAULT_TEMPLATE_SNAPSHOT_VERSION = 1;
@@ -505,6 +509,10 @@ export class DocumentEngine {
           (finalData || {}) as Record<string, unknown>,
           masterBundle,
         ) as T;
+        const reconciled = reconcileDataWithHeader(
+          hydratedData as Record<string, unknown>,
+          headerData as Record<string, unknown> | undefined,
+        );
 
         return {
           id: storageRes.record.id,
@@ -517,12 +525,12 @@ export class DocumentEngine {
           title: storageRes.record.title,
           version: storageRes.record.version ?? 1,
           isLocked: isLockedSnapshot,
-          data: hydratedData,
+          data: reconciled.data as T,
           sablonVersiyon: storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
           createdAt: storageRes.record.createdAt,
           updatedAt: storageRes.record.updatedAt,
           isExisting: true,
-          headerData,
+          headerData: (reconciled.headerData ?? headerData) as THeader,
         };
       }
     }
@@ -1074,7 +1082,45 @@ export class DocumentEngine {
 
     const canonicalKey = this.resolveKey(templateKey);
     const definition = TemplateRegistry.get(canonicalKey);
+    const isLandscape = orientation === "landscape";
+
+    if (definition.engine === "hbs") {
+      if (!definition.hbsRenderer) {
+        throw new Error(
+          `HBS şablonu "${canonicalKey}" için hbsRenderer tanımlanmamış.`,
+        );
+      }
+      const rawData =
+        data && typeof data === "object"
+          ? (data as Record<string, unknown>)
+          : {};
+      const projectedForHbs =
+        !skipProjection && definition.hbsFields && definition.hbsFields.length > 0
+          ? projectHbsTemplateData({
+              data: rawData,
+              headerData:
+                rawData.headerData && typeof rawData.headerData === "object"
+                  ? (rawData.headerData as Record<string, unknown>)
+                  : null,
+              fields: definition.hbsFields,
+            }).projectedData
+          : rawData;
+      const hbsHtml = definition.hbsRenderer(projectedForHbs);
+
+      return buildDocumentHtmlShell({
+        title: definition.title || canonicalKey,
+        orientation: isLandscape ? "landscape" : "portrait",
+        bodyHtml: hbsHtml,
+        wrapBody: false,
+      });
+    }
+
     const SpecificRenderer = definition.renderer;
+    if (!SpecificRenderer) {
+      throw new Error(
+        `React şablonu "${canonicalKey}" için renderer bileşeni tanımlanmamış.`,
+      );
+    }
     const projectedData =
       !skipProjection && definition.dataMapping && data && typeof data === "object"
         ? projectTemplateData(data, definition.dataMapping)
@@ -1093,8 +1139,6 @@ export class DocumentEngine {
         firstPageLimit,
       }),
     );
-
-    const isLandscape = orientation === "landscape";
 
     return buildDocumentHtmlShell({
       title: definition.title || canonicalKey,

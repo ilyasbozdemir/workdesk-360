@@ -4,7 +4,9 @@ import type { IncomingPropsSummary, SandboxTemplateMeta } from '../types'
 import { safeJson, writeClipboard } from '../utils'
 import { buildProjectedDocumentData } from '../../DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
 import { resolveTemplateKey } from '@temin360/document-templates'
+import { projectHbsTemplateData, type HbsTemplateFieldDefinition } from '@worksuite-360/document-engine'
 import { computeSandboxConsoleAudit } from '../../../utils/sandboxConsoleDebug'
+import ihtiyacListesiManifest from '../../../../../../../../../../packages/template-platform/src/templates/ihtiyac-listesi/manifest.json'
 
 function escapeDebugRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -254,6 +256,24 @@ export function ModalContent({
     [incomingPropsSummary, templateMetaSummary, loadedRecord]
   )
 
+  const hbsProjection = useMemo(() => {
+    if (!loadedRecord) return null
+    const rawData =
+      loadedRecord.data && typeof loadedRecord.data === 'object'
+        ? (loadedRecord.data as Record<string, unknown>)
+        : loadedRecord
+    const headerData =
+      loadedRecord.headerData && typeof loadedRecord.headerData === 'object'
+        ? (loadedRecord.headerData as Record<string, unknown>)
+        : null
+    const fields = (ihtiyacListesiManifest.fields ?? []) as HbsTemplateFieldDefinition[]
+    return projectHbsTemplateData({
+      data: rawData,
+      headerData,
+      fields
+    })
+  }, [loadedRecord])
+
   const projectedDebugData = useMemo(() => {
     if (!loadedRecord) return null
     const rawFormData =
@@ -357,6 +377,38 @@ export function ModalContent({
 
         <InlineJsonDebugSection value={projectedDebugData} onCopied={onCopied} />
       </div>
+
+      {hbsProjection && (
+        <section className="rounded-xl border border-emerald-300/80 dark:border-emerald-800 bg-white dark:bg-slate-900 overflow-hidden">
+          <SectionHeader
+            title={`5. HBS Saf Çıktısı (projectHbsTemplateData) · ${hbsProjection.presentFields.length} dolu, ${hbsProjection.missingRequired.length} eksik zorunlu, ${hbsProjection.missingOptional.length} eksik opsiyonel`}
+            value={hbsProjection}
+            onCopied={onCopied}
+          />
+          <div className="px-3 py-2 border-b border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 font-sans text-[11px] flex flex-wrap gap-3">
+            <span className="text-emerald-800 dark:text-emerald-300">
+              Dolu: <strong>{hbsProjection.presentFields.length}</strong>
+            </span>
+            <span className="text-rose-700 dark:text-rose-300">
+              Eksik Zorunlu:{' '}
+              <strong>
+                {hbsProjection.missingRequired.length > 0
+                  ? hbsProjection.missingRequired.join(', ')
+                  : 'yok'}
+              </strong>
+            </span>
+            <span className="text-amber-700 dark:text-amber-300">
+              Eksik Opsiyonel:{' '}
+              <strong>
+                {hbsProjection.missingOptional.length > 0
+                  ? hbsProjection.missingOptional.join(', ')
+                  : 'yok'}
+              </strong>
+            </span>
+          </div>
+          <JsonCodeView value={hbsProjection.projectedData} maxHeightClass="max-h-[380px]" />
+        </section>
+      )}
     </div>
   )
 }

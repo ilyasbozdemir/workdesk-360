@@ -2,6 +2,7 @@ import React from "react";
 import { InvalidTemplateKeyError, TemplateRegistry } from "./TemplateRegistry";
 import { DocumentRendererComponentProps } from "./types/contracts";
 import { projectTemplateData } from "./adapters/documentNormalizer";
+import { projectHbsTemplateData } from "./adapters/hbsDataProjector";
 
 export interface DocumentRendererProps<K extends string = string>
   extends DocumentRendererComponentProps {
@@ -12,9 +13,8 @@ export interface DocumentRendererProps<K extends string = string>
 /**
  * Belge Çizim Yönlendiricisi (DocumentRenderer)
  * - Verilen templateKey üzerinden TemplateRegistry'deki ilgili belge tanımını bulur.
- * - İlgili şablonun kendine ait renderer bileşenini çalıştırır.
- * - Bilinmeyen şablon kimlikleri için sessizce başka belgeye yönlendirmez; açık hata fırlatır.
- * - İsteğe bağlı olarak instance tabanlı özel bir TemplateRegistry örneği kabul eder.
+ * - engine === 'hbs' ise Handlebars çıktısını izole iframe ile çizer;
+ *   aksi halde ilgili React şablon bileşenini çalıştırır.
  */
 export function DocumentRenderer(
   props: DocumentRendererProps,
@@ -26,7 +26,56 @@ export function DocumentRenderer(
   }
 
   const definition = registry.get(templateKey);
+
+  if (definition.engine === "hbs") {
+    if (!definition.hbsRenderer) {
+      throw new Error(
+        `HBS şablonu "${templateKey}" için hbsRenderer tanımlanmamış.`,
+      );
+    }
+    const rawData =
+      props.data && typeof props.data === "object"
+        ? (props.data as Record<string, unknown>)
+        : {};
+    const projectedForHbs =
+      definition.hbsFields && definition.hbsFields.length > 0
+        ? projectHbsTemplateData({
+            data: rawData,
+            headerData:
+              rawData.headerData && typeof rawData.headerData === "object"
+                ? (rawData.headerData as Record<string, unknown>)
+                : null,
+            fields: definition.hbsFields,
+          }).projectedData
+        : rawData;
+    const html = definition.hbsRenderer(projectedForHbs);
+
+    return React.createElement("iframe", {
+      title: definition.title || templateKey,
+      srcDoc: html,
+      sandbox: "allow-same-origin",
+      className: props.className,
+      style: {
+        width: "100%",
+        minHeight: "297mm",
+        border: 0,
+        backgroundColor: "#ffffff",
+        transform:
+          props.scale && props.scale !== 1
+            ? `scale(${props.scale})`
+            : undefined,
+        transformOrigin: "top center",
+        ...props.style,
+      },
+    });
+  }
+
   const SpecificRenderer = definition.renderer;
+  if (!SpecificRenderer) {
+    throw new Error(
+      `React şablonu "${templateKey}" için renderer bileşeni tanımlanmamış.`,
+    );
+  }
   const projectedData =
     definition.dataMapping && props.data && typeof props.data === "object"
       ? projectTemplateData(
