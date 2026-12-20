@@ -52,6 +52,21 @@ declare global {
         isTampered: boolean
         tamperReason?: string
       }>
+      templatePlatform: {
+        render: (request: {
+          templateId: string
+          data?: Record<string, unknown>
+          orientation?: 'portrait' | 'landscape'
+          margins?: { top?: number; right?: number; bottom?: number; left?: number }
+        }) => Promise<{
+          success: boolean
+          html?: string
+          error?: string
+          templateId?: string
+          title?: string
+          orientation?: 'portrait' | 'landscape'
+        }>
+      }
       finance?: {
         getIncomingProcurements: () => Promise<any[]>
         getBudgetSummary: () => Promise<any[]>

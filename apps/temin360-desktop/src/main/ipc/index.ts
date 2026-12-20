@@ -3,6 +3,7 @@ import { registerWorkspaceIpcHandlers } from './workspace.ipc'
 import { registerNetworkIpcHandlers } from './network.ipc'
 import { registerDocumentIpcHandlers } from './document.ipc'
 import { registerTemplateIpcHandlers } from './template.ipc'
+import { registerTemplatePlatformIpcHandlers } from './templatePlatform.ipc'
 import { registerAppIpcHandlers } from './app.ipc'
 import { registerDialogIpcHandlers } from './dialog.ipc'
 import { registerAiIpcHandlers } from './ai.ipc'
@@ -41,6 +42,7 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Network', () => registerNetworkIpcHandlers())
   safeRegister('Document', () => registerDocumentIpcHandlers())
   safeRegister('Template', () => registerTemplateIpcHandlers())
+  safeRegister('TemplatePlatform', () => registerTemplatePlatformIpcHandlers())
   safeRegister('App', () =>
     registerAppIpcHandlers(options.setForceQuit, options.initialFilePath, options.safeExitApp)
   )

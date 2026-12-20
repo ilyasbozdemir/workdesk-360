@@ -115,6 +115,30 @@ function autoRendererRoutesPlugin(routesDir: string): Plugin {
   }
 }
 
+function copyTemplatePlatformTemplateAssetsPlugin(): Plugin {
+  const sourceDir = resolve(
+    '../../packages/template-platform/src/templates/ihtiyac-listesi/sablonlar'
+  )
+
+  const copy = (outDir: string): void => {
+    if (!fs.existsSync(sourceDir)) return
+    const targetDir = path.join(outDir, 'sablonlar')
+    fs.mkdirSync(targetDir, { recursive: true })
+    for (const entry of fs.readdirSync(sourceDir)) {
+      if (!entry.endsWith('.hbs')) continue
+      fs.copyFileSync(path.join(sourceDir, entry), path.join(targetDir, entry))
+    }
+  }
+
+  return {
+    name: 'vite-plugin-copy-template-platform-template-assets',
+    writeBundle(options) {
+      if (!options.dir) return
+      copy(path.resolve(options.dir))
+    }
+  }
+}
+
 function controlledRendererObfuscator(shouldObfuscate: boolean): Plugin | null {
   if (!shouldObfuscate) return null
 
@@ -202,6 +226,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     main: {
       define,
+      plugins: [copyTemplatePlatformTemplateAssetsPlugin()],
       build: {
         bytecode: isBytecode,
         sourcemap: false,
@@ -212,7 +237,8 @@ export default defineConfig(({ mode, command }) => {
             '@workdesk-360/workflow-engine',
             '@worksuite-360/core',
             '@worksuite-360/export',
-            '@temin360/direct-procurement-core'
+            '@temin360/direct-procurement-core',
+            '@temin360/template-platform'
           ]
         }
       }

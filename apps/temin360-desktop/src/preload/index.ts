@@ -167,6 +167,7 @@ const allowedChannels = new Set([
   'template:import',
   'template:read-system',
   'template:write-system',
+  'template-platform:render',
   // App
   'app:get-version',
   'app:isPackaged',
@@ -378,6 +379,14 @@ const api = {
     ipcRenderer.invoke('audit:get-history', filter),
   verifyAuditChain: () => ipcRenderer.invoke('audit:verify-chain'),
   getActiveSessionStatus: () => ipcRenderer.invoke('get-active-session-status'),
+  templatePlatform: {
+    render: (request: {
+      templateId: string
+      data?: Record<string, unknown>
+      orientation?: 'portrait' | 'landscape'
+      margins?: { top?: number; right?: number; bottom?: number; left?: number }
+    }) => ipcRenderer.invoke('template-platform:render', request)
+  },
   finance: {
     getIncomingProcurements: () => ipcRenderer.invoke('finance:get-incoming-procurements'),
     getBudgetSummary: () => ipcRenderer.invoke('finance:get-budget-summary'),
