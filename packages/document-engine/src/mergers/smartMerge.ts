@@ -26,6 +26,8 @@ export interface SmartMergeOptions {
 
 const DEFAULT_ITEM_MATCH_KEYS = ['id', 'tasinirKodu', 'tasinir_kodu', 'siraNo', 'sira_no']
 const DEFAULT_SOURCE_PRIORITY_FIELDS = [
+  'siraNo',
+  'sira_no',
   'malzemeAdi',
   'kalemAdi',
   'kalem_adi',
@@ -141,6 +143,7 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     'harcamaBirimi',
     'birimAdi',
     'dosyaNo',
+    'dosyaTarihi',
     'detsisNo',
     'solLogo',
     'sagLogo'

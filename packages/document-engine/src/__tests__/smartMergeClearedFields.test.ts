@@ -169,4 +169,38 @@ describe("smartMerge — bilinçli alan silme (_clearedFields) koruması", () =>
     expect(merged.konu).toBe("Kilitli");
     expect(merged.yaklasikMaliyet).toBeUndefined();
   });
+
+  it("kalem sıra numarası (siraNo) canlı kaynaktan güncellenir", () => {
+    const merged = smartMergeDocumentData(
+      {
+        ihtiyacKalemleri: [
+          { id: 10, siraNo: 2, sira_no: 2, malzemeAdi: "Test Kalem", ozelligi: "Özel Not" },
+        ],
+      },
+      {
+        ihtiyacKalemleri: [
+          { id: 10, siraNo: 1, sira_no: 1, malzemeAdi: "Test Kalem" },
+        ],
+      },
+    );
+
+    const items = merged.ihtiyacKalemleri as Array<Record<string, unknown>>;
+    expect(items[0].siraNo).toBe(1);
+    expect(items[0].sira_no).toBe(1);
+    expect(items[0].ozelligi).toBe("Özel Not");
+  });
+
+  it("dosyaTarihi kilitsiz snapshot'ta canlı kaynaktan güncellenir, temizlendiyse korunur", () => {
+    const updated = smartMergeDocumentData(
+      { dosyaTarihi: "2024-01-01" },
+      { dosyaTarihi: "2024-01-02" },
+    );
+    expect(updated.dosyaTarihi).toBe("2024-01-02");
+
+    const cleared = smartMergeDocumentData(
+      { _clearedFields: ["dosyaTarihi"], dosyaTarihi: "" },
+      { dosyaTarihi: "2024-01-02" },
+    );
+    expect(cleared.dosyaTarihi).toBe("");
+  });
 });

@@ -65,43 +65,6 @@ export function GlobalDocumentPreviewHost({
     onCloseTabOverride,
   });
 
-  console.debug("[GlobalDocumentPreviewHost] debug", {
-    mode,
-    urlDocId,
-    urlDosyaId,
-    urlSource,
-    urlVersion,
-    hidden,
-    effectiveVersion,
-    effectiveSource,
-    isOpen,
-    activeTabId,
-    activeTab: activeTab
-      ? {
-        tabId: activeTab.tabId,
-        documentId: activeTab.documentId,
-        persistentDocumentId: activeTab.persistentDocumentId,
-        dosyaId: activeTab.dosyaId,
-        scopeType: activeTab.scopeType,
-        scopeId: activeTab.scopeId,
-        scopeKey: activeTab.scopeKey,
-        copyId: activeTab.copyId,
-        allowDuplicateCopy: activeTab.allowDuplicateCopy,
-        initialTemplateId: activeTab.initialTemplateId,
-        stage: activeTab.stage,
-        invitedFirms: activeTab.invitedFirms,
-        selectedFirma: activeTab.selectedFirma,
-        hasInitialData: Boolean(activeTab.initialData),
-      }
-      : null,
-    tabs: tabs.map((tab) => ({
-      tabId: tab.tabId,
-      documentId: tab.documentId,
-      dosyaId: tab.dosyaId,
-    })),
-    versionComponent: PREVIEW_MODAL_BY_VERSION[effectiveVersion]?.name ?? null,
-  });
-
   if (hidden) return null;
 
   const ActiveDocumentPreviewModal = PREVIEW_MODAL_BY_VERSION[effectiveVersion];

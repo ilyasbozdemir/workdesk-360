@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DocumentPreviewVersion,
   PREVIEW_VERSION_EVENT,
@@ -16,6 +16,25 @@ import {
   resolveHostEffectiveSource,
   shouldHideBalloonHost
 } from './index.utils'
+
+/** editorState ve auto-resolved persistentDocumentId'yi dışarıda bırakıp
+ *  sekme kimliği / görünüm alanlarından parmak izi üretir. */
+function selectHostFingerprint(
+  tabs: DocumentPreviewTab[],
+  activeTabId: string | null,
+  isOpen: boolean,
+  isBalloon: boolean
+): string {
+  return (
+    tabs
+      .map(
+        (t) =>
+          `${t.tabId}|${t.documentId}|${t.dosyaId}|${t.documentTitle ?? ''}|${t.scopeType ?? ''}|${t.scopeId ?? ''}|${t.scopeKey ?? ''}|${t.copyId ?? ''}|${t.allowDuplicateCopy ? 1 : 0}|${t.initialTemplateId ?? ''}|${t.stage ?? ''}`
+      )
+      .join(',') +
+    `::${activeTabId}::${isOpen}::${isBalloon}`
+  )
+}
 
 export interface UseGlobalDocumentPreviewHostParams {
   mode: 'balloon' | 'inline'
@@ -68,17 +87,30 @@ export function useGlobalDocumentPreviewHost({
     }
   }, [])
 
-  const {
-    isOpen,
-    isBalloon,
-    setIsBalloon,
-    tabs,
-    activeTabId,
-    switchTab,
-    closeTab,
-    openDocument,
-    closeDocument
-  } = useGlobalDocumentPreviewStore()
+  // Selector'sız useGlobalDocumentPreviewStore() yerine granüler selector'lar.
+  // tabs dizisi editorState her değiştiğinde yeni referans alır;
+  // fingerprint sadece sekme kimliği/açık-kapalı durumu değişince güncellenir.
+  const hostFingerprint = useGlobalDocumentPreviewStore(
+    (s) => selectHostFingerprint(s.tabs, s.activeTabId, s.isOpen, s.isBalloon)
+  )
+  const isOpen = useGlobalDocumentPreviewStore((s) => s.isOpen)
+  const isBalloon = useGlobalDocumentPreviewStore((s) => s.isBalloon)
+  const setIsBalloon = useGlobalDocumentPreviewStore((s) => s.setIsBalloon)
+  const activeTabId = useGlobalDocumentPreviewStore((s) => s.activeTabId)
+  const switchTab = useGlobalDocumentPreviewStore((s) => s.switchTab)
+  const closeTab = useGlobalDocumentPreviewStore((s) => s.closeTab)
+  const openDocument = useGlobalDocumentPreviewStore((s) => s.openDocument)
+  const closeDocument = useGlobalDocumentPreviewStore((s) => s.closeDocument)
+
+  // tabs referansını fingerprint değişince store'dan anlık oku ve sabit tut —
+  // editorState güncellemelerinde ne abonelik tetiklenir ne yeni dizi referansı gelir.
+  const tabsRef = useRef<DocumentPreviewTab[]>(useGlobalDocumentPreviewStore.getState().tabs)
+  const prevHostFingerprintRef = useRef(hostFingerprint)
+  if (prevHostFingerprintRef.current !== hostFingerprint) {
+    prevHostFingerprintRef.current = hostFingerprint
+    tabsRef.current = useGlobalDocumentPreviewStore.getState().tabs
+  }
+  const tabs = tabsRef.current
 
   const hidden = shouldHideBalloonHost(mode, isOpen, tabs.length, isBalloon)
   const effectiveVersion = parseDocumentPreviewVersion(urlVersion) ?? previewVersion

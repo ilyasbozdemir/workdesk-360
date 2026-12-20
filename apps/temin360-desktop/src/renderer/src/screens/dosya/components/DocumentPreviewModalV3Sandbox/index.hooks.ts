@@ -2,6 +2,7 @@ import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DocumentPreviewModalV3SandboxProps } from './types'
 import { useDocumentPreviewModal } from './hooks/useDocumentPreviewModal'
+import { logSandboxConsoleAudit } from '../../utils/sandboxConsoleDebug'
 import {
   clampSidebarPercent,
   loadStoredSidebarPercent,
@@ -100,6 +101,33 @@ export function useDocumentPreviewModalV3Sandbox(
   const modal = useDocumentPreviewModal(props)
   const resize = useSidebarResize()
   const { setFormData, setIsBalloon, setSidebarOpen, setShowDebugPanel } = modal
+
+  useEffect(() => {
+    if (!props.isOpen || modal.isLoading) return
+    const fd = modal.formData as Record<string, unknown> | undefined
+    if (!fd || Object.keys(fd).length === 0) return
+    logSandboxConsoleAudit({
+      label: 'V3 SANDBOX',
+      props: {
+        dosyaId: props.dosyaId,
+        documentId: props.documentId,
+        initialTemplateId: props.initialTemplateId,
+        persistentDocumentId: props.persistentDocumentId,
+        scopeType: props.scopeType,
+        scopeId: props.scopeId,
+        scopeKey: props.scopeKey,
+        activeTabId: props.activeTabId
+      },
+      template: {
+        id: modal.selectedDocId
+      },
+      record: {
+        dosyaId: props.dosyaId,
+        templateKey: modal.selectedDocId,
+        data: fd
+      }
+    })
+  }, [props.isOpen, modal.isLoading, modal.selectedDocId, props.dosyaId, props.activeTabId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kurumIci = resolveKurumIciValue(modal.formData as Record<string, unknown>)
 

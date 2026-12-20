@@ -1,6 +1,6 @@
-import React from 'react'
-import { useBelgeOnizlemeScreen } from './index.hooks'
-import { BalloonView, InlineView } from './views'
+import React from "react";
+import { useBelgeOnizlemeScreen } from "./index.hooks";
+import { BalloonView, InlineView } from "./views";
 
 export function BelgeOnizlemeScreen(): React.JSX.Element | null {
   const {
@@ -13,8 +13,8 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
     expandFromBalloon,
     handleClose,
     handleSwitchTab,
-    handleCloseInnerTab
-  } = useBelgeOnizlemeScreen()
+    handleCloseInnerTab,
+  } = useBelgeOnizlemeScreen();
 
   // Yüzen balon modundaysa, iki host'un aynı anda render edilmesini engelle
   if (isBalloon) {
@@ -23,7 +23,7 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
         documentLabel={activeTab?.documentTitle || activeTab?.documentId}
         onExpand={expandFromBalloon}
       />
-    )
+    );
   }
 
   return (
@@ -36,7 +36,7 @@ export function BelgeOnizlemeScreen(): React.JSX.Element | null {
       onSwitchTab={handleSwitchTab}
       onCloseTab={handleCloseInnerTab}
     />
-  )
+  );
 }
 
-export default BelgeOnizlemeScreen
+export default BelgeOnizlemeScreen;

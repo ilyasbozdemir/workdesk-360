@@ -1,5 +1,6 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DocumentEngine } from '@worksuite-360/document-engine'
+import { logSandboxConsoleAudit } from '../../utils/sandboxConsoleDebug'
 import {
   getAllTemplateDefinitions,
   getTemplateDefinition,
@@ -171,6 +172,16 @@ export function useDocumentPreviewModalV5Sandbox(
 
   const incomingPropsSummary = buildIncomingPropsSummary(props, canonicalKey)
   const templateMetaSummary = buildTemplateMetaSummary(templateDef)
+
+  useEffect(() => {
+    if (!isOpen || !loadedRecord) return
+    logSandboxConsoleAudit({
+      label: 'V5 SANDBOX',
+      props: incomingPropsSummary as unknown as Record<string, unknown>,
+      template: templateMetaSummary,
+      record: loadedRecord
+    })
+  }, [isOpen, requestKey, loadedRecord]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (msg: string): void => {
     setToast(msg)

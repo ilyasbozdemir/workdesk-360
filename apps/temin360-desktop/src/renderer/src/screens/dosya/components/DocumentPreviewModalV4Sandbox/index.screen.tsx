@@ -1,11 +1,9 @@
-import React, { useMemo, useState } from 'react'
-import { DocumentPreviewDebugModal } from '../DocumentPreviewModalV3/components/DocumentPreviewDebugModal'
+import React from 'react'
 import { ModalHeader } from './components/ModalHeader'
 import { ModalContent } from './components/ModalContent'
 import { ModalFooter } from './components/ModalFooter'
 import { InlineView, ModalView, BalloonView } from './views'
 import { useDocumentPreviewModalV4Sandbox } from './index.hooks'
-import { safeJson } from './utils'
 import type { DocumentPreviewModalV4SandboxProps } from './types'
 
 /**
@@ -44,19 +42,6 @@ export function DocumentPreviewModalV4Sandbox(
     copyEverything
   } = useDocumentPreviewModalV4Sandbox(props)
 
-  const [debugOpen, setDebugOpen] = useState<boolean>(false)
-  const [debugSearch, setDebugSearch] = useState<string>('')
-
-  const debugJson = useMemo(
-    () =>
-      safeJson({
-        documentData: loadedRecord,
-        props: incomingPropsSummary,
-        template: templateMetaSummary
-      }),
-    [loadedRecord, incomingPropsSummary, templateMetaSummary]
-  )
-
   if (!isOpen) return null
 
   if (isBalloon) {
@@ -73,7 +58,7 @@ export function DocumentPreviewModalV4Sandbox(
     <div
       className={
         isModal
-          ? 'relative bg-white dark:bg-slate-900 w-full max-w-[95vw] h-[95vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden'
+          ? 'bg-white dark:bg-slate-900 w-full max-w-[95vw] h-[95vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden'
           : 'absolute inset-0 z-40 w-full h-full flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden'
       }
       onClick={(e) => isModal && e.stopPropagation()}
@@ -83,7 +68,6 @@ export function DocumentPreviewModalV4Sandbox(
         effectiveTemplateKey={effectiveTemplateKey}
         templateOptions={templateOptions}
         onTemplateChange={onTemplateChange}
-        onOpenDebug={() => setDebugOpen(true)}
         onCopyAll={copyEverything}
         onReload={reload}
         isLoading={isLoading}
@@ -105,14 +89,6 @@ export function DocumentPreviewModalV4Sandbox(
       />
 
       <ModalFooter toast={toast} />
-
-      <DocumentPreviewDebugModal
-        isOpen={debugOpen}
-        onClose={() => setDebugOpen(false)}
-        debugJson={debugJson}
-        debugSearch={debugSearch}
-        setDebugSearch={setDebugSearch}
-      />
     </div>
   )
 

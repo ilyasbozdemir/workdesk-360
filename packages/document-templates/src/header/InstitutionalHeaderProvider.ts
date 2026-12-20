@@ -1039,9 +1039,28 @@ export class InstitutionalHeaderProvider
     const cleanMudurluk = cleanText(effectiveMudurluk)
     const cleanSunulacakMakam = cleanText(effectiveSunulacakMakam)
 
+    const cleanKurumUstText = (val: unknown): string => {
+      const s = cleanText(val)
+      if (!s) return ''
+      if (s.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(s)
+          if (Array.isArray(parsed)) {
+            return parsed
+              .map((item) => cleanText(item))
+              .filter(Boolean)
+              .join('\n')
+          }
+        } catch {
+          // geçerli düz metin olarak bırak
+        }
+      }
+      return s
+    }
+
     const result: InstitutionalHeaderData & Record<string, any> = {
       antetSatirlari,
-      kurumUst: cleanText(kurumRow?.ust_kurum_adi),
+      kurumUst: cleanKurumUstText(kurumRow?.ust_kurum_adi),
       kurumAdi: cleanKurumAdi,
       mudurluk: cleanMudurluk,
       harcamaBirimi: cleanMudurluk,

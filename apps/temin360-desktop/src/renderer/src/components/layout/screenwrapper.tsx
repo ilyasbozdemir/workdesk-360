@@ -87,20 +87,27 @@ export function screenwrapper(): React.ReactNode {
   } = useSayiyiYaziyaCevirModal();
   const { isHesapModalOpen, setIsHesapModalOpen } = useHesapAraclariModal();
 
-  const {
-    activeFilePath,
-    isAuthenticated,
-    loadActiveMeta,
-    activeDosyaId,
-    setActiveDosyaId,
-    closeWorkspace,
-    fileName,
-  } = useWorkspaceStore();
-  const { unifiedStepperMode, alwaysShowQuickMenu, loadSettings, layoutMode } =
-    useSettingsStore();
-  const { activeWorkspace } = useWorkspaceContextStore();
+  const activeFilePath = useWorkspaceStore((s) => s.activeFilePath);
+  const isAuthenticated = useWorkspaceStore((s) => s.isAuthenticated);
+  const loadActiveMeta = useWorkspaceStore((s) => s.loadActiveMeta);
+  const activeDosyaId = useWorkspaceStore((s) => s.activeDosyaId);
+  const setActiveDosyaId = useWorkspaceStore((s) => s.setActiveDosyaId);
+  const closeWorkspace = useWorkspaceStore((s) => s.closeWorkspace);
+  const fileName = useWorkspaceStore((s) => s.fileName);
 
-  const { tabs, activeTabPath, addTab, clearTabs, clearDosyaTabs } = useTabStore();
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
+  const layoutMode = useSettingsStore((s) => s.layoutMode);
+  const activeWorkspace = useWorkspaceContextStore((s) => s.activeWorkspace);
+
+  const tabs = useTabStore((s) => s.tabs);
+  const activeTabPath = useTabStore((s) => s.activeTabPath);
+  const addTab = useTabStore((s) => s.addTab);
+  const clearTabs = useTabStore((s) => s.clearTabs);
+  const clearDosyaTabs = useTabStore((s) => s.clearDosyaTabs);
+
+  const isBelgeOnizlemeRoute = routerState.location.pathname.startsWith(
+    APP_ROUTES.BELGE_ONIZLEME,
+  );
 
   useDocumentTitle(routerState.location.pathname);
   useGlobalInteractivityGuard(
@@ -231,7 +238,7 @@ export function screenwrapper(): React.ReactNode {
           onOpenSayiYaziModal={() => setIsSayiModalOpen(true)}
         />
         <FindInPage />
-        <GlobalDocumentPreviewHost />
+        {!isBelgeOnizlemeRoute && <GlobalDocumentPreviewHost />}
         <div className="flex flex-col flex-1 min-w-0 min-h-0 h-full overflow-hidden">
           <SimpleLayout />
         </div>
@@ -272,7 +279,7 @@ export function screenwrapper(): React.ReactNode {
         onOpenSayiYaziModal={() => setIsSayiModalOpen(true)}
       />
       <FindInPage />
-      <GlobalDocumentPreviewHost />
+      {!isBelgeOnizlemeRoute && <GlobalDocumentPreviewHost />}
       <div className="flex flex-col flex-1 min-w-0 min-h-0 h-full overflow-hidden">
         <Header />
         <TamperAlertBanner />

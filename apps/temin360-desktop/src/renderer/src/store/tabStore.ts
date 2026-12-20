@@ -461,9 +461,13 @@ export const useTabStore = create<TabState>((set, get) => ({
   },
 
   updateTabLabel: (path, label) => {
-    set((state) => ({
-      tabs: state.tabs.map((t) => (t.path === path ? { ...t, label } : t))
-    }))
+    set((state) => {
+      const target = state.tabs.find((t) => t.path === path)
+      if (!target || target.label === label) return state
+      return {
+        tabs: state.tabs.map((t) => (t.path === path ? { ...t, label } : t))
+      }
+    })
   },
 
   clearTabs: () => {

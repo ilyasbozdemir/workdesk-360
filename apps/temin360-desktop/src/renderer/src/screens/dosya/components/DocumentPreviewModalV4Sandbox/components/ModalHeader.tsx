@@ -1,5 +1,5 @@
 import React from 'react'
-import { Bug, Copy, Layers, RefreshCw, X } from 'lucide-react'
+import { Copy, Layers, RefreshCw, X } from 'lucide-react'
 import type { TemplateDefinition } from '@temin360/document-templates'
 import type { DocumentPreviewTabV4Sandbox, TemplateOption } from '../types'
 
@@ -8,7 +8,6 @@ export interface ModalHeaderProps {
   effectiveTemplateKey: string
   templateOptions: TemplateOption[]
   onTemplateChange: (key: string | null) => void
-  onOpenDebug?: () => void
   onCopyAll: () => void
   onReload: () => void
   isLoading: boolean
@@ -25,7 +24,6 @@ export function ModalHeader({
   effectiveTemplateKey,
   templateOptions,
   onTemplateChange,
-  onOpenDebug,
   onCopyAll,
   onReload,
   isLoading,
@@ -106,18 +104,6 @@ export function ModalHeader({
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Balon</span>
-            </button>
-          )}
-
-          {onOpenDebug && (
-            <button
-              type="button"
-              onClick={onOpenDebug}
-              title="DocumentPreviewCanvas · JSON Debug penceresini aç"
-              className="h-8 px-2.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-medium text-indigo-700 dark:text-indigo-300 inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Bug className="w-3.5 h-3.5" />
-              <span>JSON Debug</span>
             </button>
           )}
 
