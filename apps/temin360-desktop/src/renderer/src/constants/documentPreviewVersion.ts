@@ -1,11 +1,13 @@
-/** Tek satırla V3 / V3 Sandbox (geçici) / V4 / V4 Sandbox (geçici) önizleme bileşeni seçimi */
+/** Tek satırla V3 / V3 Sandbox (geçici) / V4 / V4 Sandbox (geçici) / V5 Sandbox (geçici) önizleme bileşeni seçimi */
 export enum DocumentPreviewVersion {
   V3 = 'v3',
   /** @deprecated GEÇİCİ SANDBOX — Testler sonrasında kaldırılacak (DocumentPreviewModalV3Sandbox) */
   V3_SANDBOX = 'v3-sandbox',
   V4 = 'v4',
   /** @deprecated GEÇİCİ SANDBOX — Testler sonrasında kaldırılacak (DocumentPreviewModalV4Sandbox) */
-  V4_SANDBOX = 'v4-sandbox'
+  V4_SANDBOX = 'v4-sandbox',
+  /** @deprecated GEÇİCİ SANDBOX — Testler sonrasında kaldırılacak (DocumentPreviewModalV5Sandbox) */
+  V5_SANDBOX = 'v5-sandbox'
 }
 
 export const DOCUMENT_PREVIEW_VERSION: DocumentPreviewVersion = DocumentPreviewVersion.V4
@@ -27,6 +29,9 @@ export function parseDocumentPreviewVersion(
   }
   if (raw === DocumentPreviewVersion.V4_SANDBOX || raw === '4-sandbox') {
     return DocumentPreviewVersion.V4_SANDBOX
+  }
+  if (raw === DocumentPreviewVersion.V5_SANDBOX || raw === '5-sandbox') {
+    return DocumentPreviewVersion.V5_SANDBOX
   }
   return null
 }

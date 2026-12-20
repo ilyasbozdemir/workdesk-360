@@ -2,7 +2,7 @@ import React, { useRef, useState, useMemo, useCallback, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Compass, Copy, FileText, Layers, Plus, Search, X } from 'lucide-react'
 import { DocumentPreviewTab } from '../../../../../store/globalDocumentPreviewStore'
-import { TemplateOptionItem } from '../templateResolver'
+import { TemplateOptionItem } from '../utils'
 import { copyToClipboard } from '../../../../../utils/copyToClipboard'
 import { cn } from '../../../../../utils/cn'
 import {
@@ -10,7 +10,7 @@ import {
   IHTIYAC_RAPORU_STAGE,
   DocumentStageInfo,
   filterTemplatesByStage
-} from '../stages'
+} from '../utils'
 
 export interface DocumentPreviewTabBarProps {
   tabs: DocumentPreviewTab[]

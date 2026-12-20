@@ -35,6 +35,12 @@ export const PREVIEW_VERSION_OPTIONS: readonly PreviewVersionOption[] = [
     activeClassName: "bg-emerald-600 text-white",
     title: "GEÇİCİ SANDBOX: Testler sonrasında silinecek (V4 kopyası)",
   },
+  {
+    version: DocumentPreviewVersion.V5_SANDBOX,
+    label: "V5 Sandbox · Geçici",
+    activeClassName: "bg-violet-600 text-white",
+    title: "GEÇİCİ SANDBOX: Testler sonrasında silinecek (V5 kopyası)",
+  },
 ];
 
 /** Balon modundayken aktif/görünür bir sekme yoksa render atlanır. */

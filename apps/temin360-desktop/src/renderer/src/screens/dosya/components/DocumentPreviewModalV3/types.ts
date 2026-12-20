@@ -1,5 +1,5 @@
 import { DocumentPreviewTab } from '../../../../store/globalDocumentPreviewStore'
-import { TemplateOptionItem } from './templateResolver'
+import { TemplateOptionItem } from './utils/templateResolver'
 
 export type DocumentSource =
   | { kind: 'ihtiyacRaporu'; raporId: number }

@@ -1,36 +1,38 @@
-import React from 'react'
-import { DocumentPreviewVersion } from '../../../constants/documentPreviewVersion'
-import { DocumentPreviewModalV3 } from '../../../screens/dosya/components/DocumentPreviewModalV3'
-import { DocumentPreviewModalV3Sandbox } from '../../../screens/dosya/components/DocumentPreviewModalV3Sandbox'
-import { DocumentPreviewModalV4Sandbox } from '../../../screens/dosya/components/DocumentPreviewModalV4Sandbox'
-import type { DocumentSource } from '../../../store/globalDocumentPreviewStore'
-import { DocumentEditorHostAdapter } from './components/DocumentEditorHostAdapter'
-import { EmptyPreviewState } from './components/EmptyPreviewState'
-import { PreviewVersionSwitcher } from './components/PreviewVersionSwitcher'
-import { useGlobalDocumentPreviewHost } from './index.hooks'
+import React from "react";
+import { DocumentPreviewVersion } from "../../../constants/documentPreviewVersion";
+import { DocumentPreviewModalV3 } from "../../../screens/dosya/components/DocumentPreviewModalV3/index.screen";
+import { DocumentPreviewModalV3Sandbox } from "../../../screens/dosya/components/DocumentPreviewModalV3Sandbox/index.screen";
+import { DocumentPreviewModalV4Sandbox } from "../../../screens/dosya/components/DocumentPreviewModalV4Sandbox/index.screen";
+import { DocumentPreviewModalV5Sandbox } from "../../../screens/dosya/components/DocumentPreviewModalV5Sandbox/index.screen";
+import type { DocumentSource } from "../../../store/globalDocumentPreviewStore";
+import { DocumentEditorHostAdapter } from "./components/DocumentEditorHostAdapter";
+import { EmptyPreviewState } from "./components/EmptyPreviewState";
+import { PreviewVersionSwitcher } from "./components/PreviewVersionSwitcher";
+import { useGlobalDocumentPreviewHost } from "./index.hooks";
 
 const PREVIEW_MODAL_BY_VERSION = {
   [DocumentPreviewVersion.V3]: DocumentPreviewModalV3,
   [DocumentPreviewVersion.V3_SANDBOX]: DocumentPreviewModalV3Sandbox,
   [DocumentPreviewVersion.V4]: DocumentEditorHostAdapter,
-  [DocumentPreviewVersion.V4_SANDBOX]: DocumentPreviewModalV4Sandbox
-} as const
+  [DocumentPreviewVersion.V4_SANDBOX]: DocumentPreviewModalV4Sandbox,
+  [DocumentPreviewVersion.V5_SANDBOX]: DocumentPreviewModalV5Sandbox,
+} as const;
 
 export interface GlobalDocumentPreviewHostProps {
   /** 'balloon': screenwrapper içinde yüzen balon modu; 'inline': BelgeOnizlemeScreen içi tam ekran modu */
-  mode?: 'balloon' | 'inline'
-  urlDocId?: string | null
-  urlDosyaId?: number | null
-  urlSource?: DocumentSource
-  urlVersion?: string | null
-  onCloseOverride?: () => void
-  onSwitchTabOverride?: (tabId: string) => void
-  onCloseTabOverride?: (tabId: string) => void
-  showVersionSwitcher?: boolean
+  mode?: "balloon" | "inline";
+  urlDocId?: string | null;
+  urlDosyaId?: number | null;
+  urlSource?: DocumentSource;
+  urlVersion?: string | null;
+  onCloseOverride?: () => void;
+  onSwitchTabOverride?: (tabId: string) => void;
+  onCloseTabOverride?: (tabId: string) => void;
+  showVersionSwitcher?: boolean;
 }
 
 export function GlobalDocumentPreviewHost({
-  mode = 'balloon',
+  mode = "balloon",
   urlDocId = null,
   urlDosyaId = null,
   urlSource,
@@ -38,7 +40,7 @@ export function GlobalDocumentPreviewHost({
   onCloseOverride,
   onSwitchTabOverride,
   onCloseTabOverride,
-  showVersionSwitcher = false
+  showVersionSwitcher = false,
 }: GlobalDocumentPreviewHostProps): React.JSX.Element | null {
   const {
     hidden,
@@ -53,28 +55,67 @@ export function GlobalDocumentPreviewHost({
     handleSwitchTab,
     handleCloseTab,
     handleToggleBalloon,
-    openDocument
+    openDocument,
   } = useGlobalDocumentPreviewHost({
     mode,
     urlDocId,
     urlVersion,
     onCloseOverride,
     onSwitchTabOverride,
-    onCloseTabOverride
-  })
+    onCloseTabOverride,
+  });
 
-  if (hidden) return null
+  console.debug("[GlobalDocumentPreviewHost] debug", {
+    mode,
+    urlDocId,
+    urlDosyaId,
+    urlSource,
+    urlVersion,
+    hidden,
+    effectiveVersion,
+    effectiveSource,
+    isOpen,
+    activeTabId,
+    activeTab: activeTab
+      ? {
+        tabId: activeTab.tabId,
+        documentId: activeTab.documentId,
+        persistentDocumentId: activeTab.persistentDocumentId,
+        dosyaId: activeTab.dosyaId,
+        scopeType: activeTab.scopeType,
+        scopeId: activeTab.scopeId,
+        scopeKey: activeTab.scopeKey,
+        copyId: activeTab.copyId,
+        allowDuplicateCopy: activeTab.allowDuplicateCopy,
+        initialTemplateId: activeTab.initialTemplateId,
+        stage: activeTab.stage,
+        invitedFirms: activeTab.invitedFirms,
+        selectedFirma: activeTab.selectedFirma,
+        hasInitialData: Boolean(activeTab.initialData),
+      }
+      : null,
+    tabs: tabs.map((tab) => ({
+      tabId: tab.tabId,
+      documentId: tab.documentId,
+      dosyaId: tab.dosyaId,
+    })),
+    versionComponent: PREVIEW_MODAL_BY_VERSION[effectiveVersion]?.name ?? null,
+  });
 
-  const ActiveDocumentPreviewModal = PREVIEW_MODAL_BY_VERSION[effectiveVersion]
-  const versionSwitcher = showVersionSwitcher ? (
-    <PreviewVersionSwitcher
-      effectiveVersion={effectiveVersion}
-      onChangeVersion={handleChangePreviewVersion}
-    />
-  ) : null
+  if (hidden) return null;
+
+  const ActiveDocumentPreviewModal = PREVIEW_MODAL_BY_VERSION[effectiveVersion];
+  const versionSwitcher = showVersionSwitcher
+    ? (
+      <PreviewVersionSwitcher
+        effectiveVersion={effectiveVersion}
+        onChangeVersion={handleChangePreviewVersion}
+      />
+    )
+    : null;
 
   if (!activeTab) {
-    if (mode === 'inline' && urlDocId) {
+    if (mode === "inline" && urlDocId) {
       return (
         <>
           <ActiveDocumentPreviewModal
@@ -94,17 +135,17 @@ export function GlobalDocumentPreviewHost({
           />
           {versionSwitcher}
         </>
-      )
+      );
     }
 
-    return mode === 'inline' ? <EmptyPreviewState /> : null
+    return mode === "inline" ? <EmptyPreviewState /> : null;
   }
 
   return (
     <>
       <ActiveDocumentPreviewModal
-        key={`${activeTab.tabId}::${activeTab.dosyaId ?? 'none'}`}
-        isOpen={mode === 'inline' ? true : isOpen}
+        key={`${activeTab.tabId}::${activeTab.dosyaId ?? "none"}`}
+        isOpen={mode === "inline" ? true : isOpen}
         documentId={activeTab.documentId}
         persistentDocumentId={activeTab.persistentDocumentId}
         scopeType={activeTab.scopeType}
@@ -126,10 +167,10 @@ export function GlobalDocumentPreviewHost({
         onSwitchTab={handleSwitchTab}
         onCloseTab={handleCloseTab}
         onAddTab={openDocument}
-        isBalloon={mode === 'balloon'}
+        isBalloon={mode === "balloon"}
         onToggleBalloon={handleToggleBalloon}
       />
       {versionSwitcher}
     </>
-  )
+  );
 }

@@ -12,7 +12,7 @@ import {
   DocumentRenderer,
 } from "@worksuite-360/document-engine";
 import { Personel } from "../types";
-import { TemplateOptionItem } from "../templateResolver";
+import { TemplateOptionItem } from "../utils/templateResolver";
 import { useDocumentMasterLookups } from "../hooks/useDocumentMasterLookups";
 import { buildProjectedDocumentData } from "../hooks/helpers/previewExportUtils";
 import { withClearedFieldTracking } from "../hooks/helpers/clearedFields";

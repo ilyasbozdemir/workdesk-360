@@ -18,7 +18,7 @@ import {
   detectAlimTuru,
   AlimTuru
 } from '@temin360/document-templates'
-import { TemplateOptionItem } from '../templateResolver'
+import { TemplateOptionItem } from '../utils'
 import { DocumentPreviewRotaSection } from './DocumentPreviewRotaSection'
 import { DocumentPreviewFormBuilder } from './DocumentPreviewFormBuilder'
 import { useSettingsStore } from '../../../../../store/settingsStore'
@@ -27,7 +27,7 @@ import {
   IHTIYAC_RAPORU_STAGE,
   DocumentStageInfo,
   filterTemplatesByStage
-} from '../stages'
+} from '../utils'
 
 export type SidebarTab = 'belgeler' | 'alanlar' | 'rota' | 'duzen' | 'asamalar' | 'ayarlar'
 

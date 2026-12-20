@@ -24,7 +24,7 @@ import {
   resolveTemplateConfig,
   TEMPLATE_OPTIONS,
   TemplateOptionItem,
-} from "../templateResolver";
+} from "../utils";
 import { documentPreloadService } from "../../../../../services/documentPreloadService";
 import { ihtiyacRaporuService } from "../../../../../services/ihtiyacRaporuService";
 import {

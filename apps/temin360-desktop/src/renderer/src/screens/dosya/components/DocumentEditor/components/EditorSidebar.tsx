@@ -21,7 +21,7 @@ import {
   type TemplateCapabilities,
   detectAlimTuru
 } from '@temin360/document-templates'
-import type { TemplateOptionItem } from '../../DocumentPreviewModalV3/templateResolver'
+import type { TemplateOptionItem } from '../../DocumentPreviewModalV3/utils'
 import { DocumentPreviewRotaSection } from '../../DocumentPreviewModalV3/components/DocumentPreviewRotaSection'
 import { DocumentPreviewFormBuilder } from '../../DocumentPreviewModalV3/components/DocumentPreviewFormBuilder'
 import {
@@ -29,7 +29,7 @@ import {
   type DocumentStageInfo,
   IHTIYAC_RAPORU_STAGE,
   filterTemplatesByStage
-} from '../../DocumentPreviewModalV3/stages'
+} from '../../DocumentPreviewModalV3/utils'
 import { useSettingsStore } from '../../../../../store/settingsStore'
 import type { DocumentEditorState, EditorPageMargins } from '../types/editor.types'
 import { isIhtiyacListesiHbsSupported } from '../utils/hbsTemplateSupport'

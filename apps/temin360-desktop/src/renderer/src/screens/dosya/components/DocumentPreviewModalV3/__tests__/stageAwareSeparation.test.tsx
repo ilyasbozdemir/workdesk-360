@@ -6,10 +6,10 @@ import {
   getStageForTemplate,
   getAdjacentStageTemplate,
   filterTemplatesByStage
-} from '../stages'
+} from '../utils/stages'
 import { DocumentPreviewHeader } from '../components/DocumentPreviewHeader'
 import { DocumentPreviewSidebar } from '../components/DocumentPreviewSidebar'
-import { TemplateOptionItem } from '../templateResolver'
+import { TemplateOptionItem } from '../utils/templateResolver'
 
 describe('DocumentPreviewModalV3 Stage-Aware Separation & Guidance Mode', () => {
   const mockTemplates: TemplateOptionItem[] = [

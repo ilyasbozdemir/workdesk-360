@@ -38,13 +38,13 @@ import {
 } from '@worksuite-360/document-engine'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useSettingsStore } from '../../store/settingsStore'
-import { TEMPLATE_OPTIONS } from '../dosya/components/DocumentPreviewModalV3/templateResolver'
 import {
   DOCUMENT_STAGES,
-  filterTemplatesByStage
-} from '../dosya/components/DocumentPreviewModalV3/stages'
+  filterTemplatesByStage,
+  TEMPLATE_OPTIONS
+} from '../dosya/components/DocumentPreviewModalV3/utils'
 import { DocumentPreviewRotaSection } from '../dosya/components/DocumentPreviewModalV3/components/DocumentPreviewRotaSection'
-import { TemplateErrorBoundary } from '../dosya/components/DocumentPreviewModalV3/TemplateErrorBoundary'
+import { TemplateErrorBoundary } from '../dosya/components/DocumentPreviewModalV3/components/TemplateErrorBoundary'
 import {
   GLOBAL_ROTA_KEY,
   applyRotaConfigToAllTemplates,

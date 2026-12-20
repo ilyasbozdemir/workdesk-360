@@ -4,7 +4,7 @@ import { useSettingsStore } from '@renderer/store/settingsStore'
 import { EvrakItem, DosyaSummaryInfo } from './types'
 import { loadDocumentPreviewData } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewDataLoader'
 import { compileDocumentHtmlViaEngine } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
-import { resolveTemplateConfig } from '../../components/DocumentPreviewModalV3/templateResolver'
+import { resolveTemplateConfig } from '../../components/DocumentPreviewModalV3/utils'
 import {
   resolveTemplateRouteForDocument,
   getRotaConfigForTemplate

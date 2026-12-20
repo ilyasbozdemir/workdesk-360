@@ -3,6 +3,8 @@ export interface EditorToolbarDocumentBridge {
   sidebarOpen?: boolean
   onToggleSidebar?: () => void
   onClose?: () => void
+  isBalloon?: boolean
+  onToggleBalloon?: () => void
   isEditingMode?: boolean
   onToggleEditingMode?: () => void
   orientation?: 'portrait' | 'landscape'

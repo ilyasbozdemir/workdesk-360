@@ -11,7 +11,7 @@ import {
 } from '../hooks/helpers/previewExportUtils'
 import { DocumentEngine, splitDocumentIntoLayers } from '@worksuite-360/document-engine'
 import { registerTeminTemplates } from '@temin360/document-templates'
-import { resolveTemplateConfig } from '../templateResolver'
+import { resolveTemplateConfig } from '../utils/templateResolver'
 import fs from 'node:fs'
 import path from 'node:path'
 

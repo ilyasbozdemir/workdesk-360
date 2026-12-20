@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ChevronDown, ChevronUp, FileText, Menu, Redo2, Save, Undo2, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, FileText, Layers, Menu, Redo2, Save, Undo2, X } from 'lucide-react'
 import type { DocumentEditorState, EditorRibbonTabId } from '../types/editor.types'
 import { EditorRibbonPanels, type EditorToolbarDocumentBridge } from './EditorRibbonPanels'
 
@@ -208,6 +208,19 @@ export function EditorToolbar({
             <Save className="h-3.5 w-3.5" />
             <span>Kaydet</span>
           </button>
+
+          {bridge?.onToggleBalloon && (
+            <button
+              type="button"
+              data-action-id="ribbon.header.balloon"
+              onClick={bridge.onToggleBalloon}
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+              title="Yüzen Balon Moduna Al (Ekranın köşesine küçült)"
+              aria-label="Yüzen Balon Moduna Al"
+            >
+              <Layers className="h-3.5 w-3.5" />
+            </button>
+          )}
 
           <button
             type="button"

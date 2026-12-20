@@ -12,6 +12,7 @@ import { useEditorState } from './hooks/useEditorState'
 import { useEditorResponsive } from './hooks/useEditorResponsive'
 import { isIhtiyacListesiHbsSupported } from './utils/hbsTemplateSupport'
 import { useDocumentPreviewModal } from '../../hooks/useDocumentPreviewModal'
+import { FloatingDocumentBubble } from '../DocumentPreviewModalV3/components/FloatingDocumentBubble'
 import type { DocumentSource } from '../DocumentPreviewModalV3/types'
 
 export interface DocumentEditorProps {
@@ -33,6 +34,8 @@ export interface DocumentEditorProps {
   invitedFirms?: unknown[]
   selectedFirma?: unknown
   currentStage?: number | string
+  isBalloon?: boolean
+  onToggleBalloon?: () => void
   onClose?: () => void
   onSave?: () => Promise<void>
 }
@@ -69,10 +72,11 @@ export function DocumentEditor({
   invitedFirms,
   selectedFirma,
   currentStage,
+  isBalloon,
+  onToggleBalloon,
   onClose,
   onSave
 }: DocumentEditorProps): React.JSX.Element {
-  // V3 ile aynı merkezi veri yükleme, şablon listesi, rota ve snapshot hattı
   const preview = useDocumentPreviewModal({
     isOpen: true,
     documentId,
@@ -101,6 +105,15 @@ export function DocumentEditor({
   })
 
   const responsive = useEditorResponsive()
+  const [internalBalloon, setInternalBalloon] = useState(false)
+  const balloonActive = isBalloon !== undefined ? isBalloon : internalBalloon
+  const handleToggleBalloon = (): void => {
+    if (onToggleBalloon) {
+      onToggleBalloon()
+    } else {
+      setInternalBalloon((prev) => !prev)
+    }
+  }
 
   const [sidebarPercent, setSidebarPercent] = useState<number>(loadSidebarPercent)
   const bodyContainerRef = useRef<HTMLDivElement>(null)
@@ -204,6 +217,8 @@ export function DocumentEditor({
     sidebarOpen: responsive.showSidebar,
     onToggleSidebar: responsive.toggleSidebar,
     onClose,
+    isBalloon: balloonActive,
+    onToggleBalloon: handleToggleBalloon,
     isEditingMode: preview.isEditingMode,
     onToggleEditingMode: () => preview.setIsEditingMode((prev) => !prev),
     orientation: preview.orientation,
@@ -240,6 +255,23 @@ export function DocumentEditor({
     onPrint: () => preview.handlePrint(),
     onToggleLock: preview.handleToggleLock,
     onCreateCopy: preview.handleCreateIndependentCopy
+  }
+
+  if (balloonActive) {
+    return (
+      <FloatingDocumentBubble
+        documentTitle={preview.docTitle || templateId || documentId}
+        onExpand={handleToggleBalloon}
+        onClose={onClose ?? (() => undefined)}
+        onPrint={() => {
+          void preview.handlePrint()
+        }}
+        onPdf={() => {
+          void preview.handlePdf()
+        }}
+        isPrinting={preview.isPrinting}
+      />
+    )
   }
 
   return (

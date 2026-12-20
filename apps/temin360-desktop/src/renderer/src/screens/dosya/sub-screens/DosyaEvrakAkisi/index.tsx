@@ -7,7 +7,7 @@ import { DosyaEvrakListesiSidebar } from './components/DosyaEvrakListesiSidebar'
 import { DosyaEvrakGoruntuleyici } from './components/DosyaEvrakGoruntuleyici'
 import { ImzaliBelgeYukleModal } from './components/ImzaliBelgeYukleModal'
 import { ImzaliBelgelerYonetimModal } from './components/ImzaliBelgelerYonetimModal'
-import { DocumentPreviewModalV3 } from '../../components/DocumentPreviewModalV3'
+import { DocumentPreviewModalV3 } from '../../components/DocumentPreviewModalV3/index.screen'
 import { ExcelStylePrintModal } from '@renderer/components/ui/ExcelStylePrintModal'
 import { Loader2 } from 'lucide-react'
 

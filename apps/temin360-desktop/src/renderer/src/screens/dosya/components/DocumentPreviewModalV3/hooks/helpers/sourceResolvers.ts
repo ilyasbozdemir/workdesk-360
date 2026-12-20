@@ -17,7 +17,7 @@ import {
   DocumentResolveContext,
   DocumentResolveResult
 } from '../../types'
-import { TEMPLATE_OPTIONS, TemplateOptionItem } from '../../templateResolver'
+import { TEMPLATE_OPTIONS, TemplateOptionItem } from '../../utils'
 import { ihtiyacRaporuService } from '../../../../../../services/ihtiyacRaporuService'
 import { mapRaporToLuzumMuzekkeresiData } from '../../../../../../services/ihtiyacRaporuAdapter'
 import { kurumService } from '../../../../../../services/kurumService'

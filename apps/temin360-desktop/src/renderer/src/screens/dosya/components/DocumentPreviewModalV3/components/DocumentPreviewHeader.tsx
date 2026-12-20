@@ -67,9 +67,9 @@ interface DocumentPreviewHeaderProps {
   dosyaId?: number | null;
   docKey?: string | null;
   orientation?: "portrait" | "landscape";
-  stageInfo?: import("../stages").DocumentStageInfo;
+  stageInfo?: import("../utils").DocumentStageInfo;
   disableDocumentGuidance?: boolean;
-  nextTemplate?: import("../templateResolver").TemplateOptionItem;
+  nextTemplate?: import("../utils").TemplateOptionItem;
   onSelectTemplate?: (id: string) => void;
   isEditingMode?: boolean;
   setIsEditingMode?: (editing: boolean | ((prev: boolean) => boolean)) => void;

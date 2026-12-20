@@ -1,6 +1,6 @@
 import { TemplateResolver, resolveTemplateKey, InstitutionalHeaderProvider } from '@temin360/document-templates'
 import { getDefaultMappingForProcess } from '../constants/mappings'
-import { resolveTemplateConfig } from '../screens/dosya/components/DocumentPreviewModalV3/templateResolver'
+import { resolveTemplateConfig } from '../screens/dosya/components/DocumentPreviewModalV3/utils'
 import { TemplateRegistry } from '@worksuite-360/document-engine'
 import { onAppEvent, type AppEventMessage } from '../utils/appEvents'
 

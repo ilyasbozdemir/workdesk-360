@@ -1,7 +1,7 @@
 import React from 'react'
 import { DocumentEditor } from '../../../../screens/dosya/components/DocumentEditor'
 import type { DocumentSource } from '../../../../screens/dosya/components/DocumentPreviewModalV3/types'
-import type { DocumentPreviewModalV4SandboxProps } from '../../../../screens/dosya/components/DocumentPreviewModalV4Sandbox'
+import type { DocumentPreviewModalV4SandboxProps } from '../../../../screens/dosya/components/DocumentPreviewModalV4Sandbox/types'
 
 export function DocumentEditorHostAdapter(
   props: DocumentPreviewModalV4SandboxProps
@@ -26,6 +26,8 @@ export function DocumentEditorHostAdapter(
       selectedFirma={props.selectedFirma}
       currentStage={props.currentStage}
       onClose={props.onClose}
+      isBalloon={Boolean(props.isBalloon)}
+      onToggleBalloon={props.onToggleBalloon}
     />
   )
 }

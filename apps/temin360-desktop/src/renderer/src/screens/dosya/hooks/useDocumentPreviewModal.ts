@@ -8,7 +8,7 @@ import {
   getStageById,
   getStageForTemplate,
   IHTIYAC_RAPORU_STAGE,
-} from "../components/DocumentPreviewModalV3/stages";
+} from "../components/DocumentPreviewModalV3/utils";
 
 export function useDocumentPreviewModal(props: DocumentPreviewModalV3Props) {
   const {

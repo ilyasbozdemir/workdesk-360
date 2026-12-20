@@ -67,7 +67,7 @@ workdesk-360/
 - **GlobalDocumentPreviewHost**: Uygulama genelinde belge önizleme modalını/host'unu yöneten tek merkez. Dosya: `apps/temin360-desktop/src/renderer/src/components/layout/GlobalDocumentPreviewHost/index.tsx`.
 - **DocumentPreviewModalV3**: Ana belge önizleme modalı; veriyi `loadDocumentPreviewData` üzerinden `DocumentEngine` ile yükler. Dosyalar: `apps/temin360-desktop/src/renderer/src/screens/dosya/components/DocumentPreviewModalV3/index.tsx`, `.../hooks/helpers/previewDataLoader.ts`.
 - **DocumentEditor**: Ribbon araç çubuklu, kenar çubuklu ve resmi sayfa kenar boşluklu belge düzenleyici (V3 loader + HBS IPC bağlı). Dosya: `apps/temin360-desktop/src/renderer/src/screens/dosya/components/DocumentEditor/index.tsx`.
-- **DocumentPreviewModalV3Sandbox / V4Sandbox**: Geçici test amaçlı sandbox önizleme modalları (test sonrası temizlenecek işaretli). Dizinler: `apps/temin360-desktop/src/renderer/src/screens/dosya/components/DocumentPreviewModalV3Sandbox/`, `.../DocumentPreviewModalV4Sandbox/`.
+- **DocumentPreviewModalV3Sandbox / V4Sandbox / V5Sandbox**: Geçici test amaçlı sandbox önizleme modalları (test sonrası temizlenecek işaretli). Dizinler: `apps/temin360-desktop/src/renderer/src/screens/dosya/components/DocumentPreviewModalV3Sandbox/`, `.../DocumentPreviewModalV4Sandbox/`, `.../DocumentPreviewModalV5Sandbox/`.
 - **Belge Önizleme Ekranı (InlineView / BalloonView)**: Tam ekran/satır içi ve balon görünümlü belge önizleme ekranı. Dosyalar: `apps/temin360-desktop/src/renderer/src/screens/belge-onizleme/index.screen.tsx`, `.../views/InlineView.tsx`, `.../views/BalloonView.tsx`.
 - **Çıktı Merkezi (`CiktiMerkezi`)**: Dosyaya ait tüm belgelerin toplu listelenmesi, önizlenmesi ve tek tıkla yazdırılması. Dosya: `apps/temin360-desktop/src/renderer/src/screens/dosya/CiktiMerkezi.screen.tsx`.
 - **Tek Tık Yazdır**: Seçili belge paketini toplu yazdırma/PDF alma akışı. Dizin: `apps/temin360-desktop/src/renderer/src/screens/dosya/components/tek-tik-yazdir/`.
@@ -135,7 +135,7 @@ workdesk-360/
 - **Bilinen Teknik Borçlar (`docs/git-open-architecture-decisions.md`):**
   - `@temin360/direct-procurement-core` içinde çift domain modeli (`DirectProcurementFile` vs `ProcurementFile`), 3 paralel SQLite repository ve `InProcessEventBus` çakışması (`TS2345` riski) + 2 presentation circular dependency.
   - `@temin360/change-impact-core` henüz masaüstüne bağlanmadı; UI'da `itemChangeGuard.ts` ve core'da `FileReactionManager` paralel duruyor.
-  - `DocumentPreviewModalV3Sandbox` ve `DocumentPreviewModalV4Sandbox` geçici test modalları temizlenmeyi bekliyor.
+  - `DocumentPreviewModalV3Sandbox`, `DocumentPreviewModalV4Sandbox` ve `DocumentPreviewModalV5Sandbox` geçici test modalları temizlenmeyi bekliyor.
 - **Açık Sorular (`BELİRSİZ: bana sor`):**
   - `packages/template-platform` (Handlebars) uzun vadede `@temin360/document-templates` (React) yerine mi geçecek, yoksa hibrit/deneysel mi kalacak?
   - `apps/temin360-tauri` devam edecek mi, arşivlenecek mi?

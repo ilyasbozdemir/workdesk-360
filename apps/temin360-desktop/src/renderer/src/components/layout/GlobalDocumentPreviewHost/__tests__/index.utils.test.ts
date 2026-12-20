@@ -17,12 +17,13 @@ function createTab(overrides: Partial<DocumentPreviewTab> = {}): DocumentPreview
 }
 
 describe('GlobalDocumentPreviewHost index.utils', () => {
-  it('PREVIEW_VERSION_OPTIONS dört önizleme sürümünü içerir', () => {
+  it('PREVIEW_VERSION_OPTIONS beş önizleme sürümünü içerir', () => {
     expect(PREVIEW_VERSION_OPTIONS.map((o) => o.version)).toEqual([
-      'v3-sandbox',
       'v3',
       'v4',
-      'v4-sandbox'
+      'v3-sandbox',
+      'v4-sandbox',
+      'v5-sandbox'
     ])
   })
 
