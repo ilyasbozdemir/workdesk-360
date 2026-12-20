@@ -145,6 +145,31 @@ export function useDocumentPreviewData({
   const prevStoreDosyaIdRef = useRef<number | null>(storeDosyaId);
   const [reloadNonce, setReloadNonce] = useState(0);
   const isSelfSavingRef = useRef<boolean>(false);
+  const autoResolvedDocIdRef = useRef<string | null>(null);
+
+  // propInvitedFirms her render'da yeni dizi referansı gelebilir (parent'ta [] literal).
+  // useEffect bağımlılığından çıkarıp ref üzerinden okuyoruz — içerik değişince de güncellenir.
+  const propInvitedFirmsRef = useRef(propInvitedFirms);
+  propInvitedFirmsRef.current = propInvitedFirms;
+
+  // Birden fazla live event aynı anda ateşlendiğinde reloadNonce tek seferlik artar.
+  const reloadDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleReload = useCallback(() => {
+    if (reloadDebounceRef.current) return; // zaten bekliyor
+    reloadDebounceRef.current = setTimeout(() => {
+      reloadDebounceRef.current = null;
+      setReloadNonce((n) => n + 1);
+    }, 50);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (reloadDebounceRef.current) {
+        clearTimeout(reloadDebounceRef.current);
+        reloadDebounceRef.current = null;
+      }
+    };
+  }, []);
 
   const firmScopeCandidateId = useMemo(() => {
     if (!selectedFirma || typeof selectedFirma !== "object") return null;
@@ -187,7 +212,7 @@ export function useDocumentPreviewData({
       propSource?.kind !== "ihtiyacRaporu"
     ) {
       setSyncedStoreDosyaId(storeDosyaId);
-      setReloadNonce((n) => n + 1);
+      scheduleReload();
     }
     prevStoreDosyaIdRef.current = storeDosyaId;
   }, [isOpen, storeDosyaId, propDosyaId, propSource?.kind, syncedStoreDosyaId]);
@@ -199,7 +224,7 @@ export function useDocumentPreviewData({
         ?.dosyaId;
       if (nextId) {
         setSyncedStoreDosyaId(nextId);
-        setReloadNonce((n) => n + 1);
+        scheduleReload();
       }
     };
     window.addEventListener(
@@ -229,7 +254,7 @@ export function useDocumentPreviewData({
         Number(changedDosyaId) === Number(propDosyaId) ||
         Number(changedDosyaId) === Number(syncedStoreDosyaId)
       ) {
-        setReloadNonce((n) => n + 1);
+        scheduleReload();
       }
     };
     const liveEvents = [
@@ -247,7 +272,7 @@ export function useDocumentPreviewData({
         window.removeEventListener(evt, handleLiveDataChanged);
       }
     };
-  }, [isOpen, propSource?.kind, storeDosyaId, propDosyaId, syncedStoreDosyaId]);
+  }, [isOpen, propSource?.kind, storeDosyaId, propDosyaId, syncedStoreDosyaId, scheduleReload]);
 
   const activeDosyaId = syncedStoreDosyaId ||
     (propSource?.kind === "dosya" ? propSource.dosyaId : null) ||
@@ -698,9 +723,17 @@ export function useDocumentPreviewData({
     previewContainerRef,
   });
 
-  // Load preview data via Resolver
+  // Load preview data via Resolver.
+  // initTabEditorState() resolved persistentDocumentId değerini store'a geri yazdığında
+  // parent aynı kimliği prop olarak geri geçirir; bu durumda sourceDependencyKey değişip
+  // gereksiz ikinci/üçüncü yükleme tetiklememelidir.
+  const effectivePropIdentityKey =
+    propPersistentDocumentId &&
+      propPersistentDocumentId === autoResolvedDocIdRef.current
+      ? copyId || ""
+      : propPersistentDocumentId || copyId || "";
   const sourceDependencyKey = resolvedSource.kind === "dosya"
-    ? `dosya_${resolvedSource.dosyaId}::${resolvedId}::${effectiveScopeKey}::${propPersistentDocumentId || copyId || ""}`
+    ? `dosya_${resolvedSource.dosyaId}::${resolvedId}::${effectiveScopeKey}::${effectivePropIdentityKey}`
     : `ihtiyac_${resolvedSource.raporId}::${resolvedId}`;
 
   const prevSourceDepRef = useRef<string>(sourceDependencyKey);
@@ -717,6 +750,7 @@ export function useDocumentPreviewData({
       : null;
 
     if (isSourceChanged) {
+      autoResolvedDocIdRef.current = null;
       // Dosya/kapsam/şablon gerçekten değiştiğinde, ilgili sekmenin bekleyen taslağı yoksa temiz başlangıç yap
       if (!currentStoreEditor?.isDirty) {
         setFormDataState({});
@@ -757,7 +791,7 @@ export function useDocumentPreviewData({
         }
 
         const result = await resolver.resolve(resolvedSource, resolvedId, {
-          invitedFirms: syncedStoreDosyaId ? undefined : propInvitedFirms,
+          invitedFirms: syncedStoreDosyaId ? undefined : propInvitedFirmsRef.current,
           selectedFirma,
           persistentDocumentId:
             persistentDocumentId || propPersistentDocumentId || null,
@@ -818,6 +852,9 @@ export function useDocumentPreviewData({
               | undefined)?.locked,
         );
 
+        if (!propPersistentDocumentId && resolvedDocId) {
+          autoResolvedDocIdRef.current = resolvedDocId;
+        }
         setPersistentDocumentId(resolvedDocId);
         setBaseVersion(resolvedVersion);
         setIsLocked(resolvedLocked);
@@ -896,7 +933,8 @@ export function useDocumentPreviewData({
     sourceDependencyKey,
     selectedDocId,
     resolvedId,
-    propInvitedFirms,
+    // propInvitedFirms ref'e taşındı — parent'taki [] literal her render'da yeni referans
+    // oluşturduğu için buradan çıkarıldı; resolver içinde propInvitedFirmsRef.current ile okunuyor
     reloadNonce,
     syncedStoreDosyaId,
   ]);
