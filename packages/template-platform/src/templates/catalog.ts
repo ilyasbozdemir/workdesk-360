@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { TemplateMetadata, TemplatePackageDefinition, TemplateStatus } from "../shared/types.js";
+import type {
+  TemplateMetadata,
+  TemplatePackageDefinition,
+  TemplateStatus,
+} from "../shared/types.js";
 import { renderHandlebarsTemplate } from "../handlebars-runtime/renderer.js";
 import { normalizeIhtiyacListesiData } from "./ihtiyac-listesi/schema.js";
-import { normalizeArastirmaMektubuData } from "./arastirma-mektubu/schema.js";
-import { normalizeBirimFiyatTeklifCetveliData } from "./birim-fiyat-teklif-cetveli/schema.js";
-import { normalizeFiyatArastirmaMektubuData } from "./fiyat-arastirma-mektubu/schema.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,17 +26,15 @@ type NormalizerFn = (data: Record<string, unknown>) => Record<string, unknown>;
 
 const BUILTIN_NORMALIZERS: Record<string, NormalizerFn> = {
   "ihtiyac-listesi": (data) => normalizeIhtiyacListesiData(data),
-  "arastirma-mektubu": (data) => normalizeArastirmaMektubuData(data),
-  "birim-fiyat-teklif-cetveli": (data) => normalizeBirimFiyatTeklifCetveliData(data),
-  "birim-fiyat-teklif-mektubu": (data) => normalizeBirimFiyatTeklifCetveliData(data),
-  "fiyat-arastirma-mektubu": (data) => normalizeFiyatArastirmaMektubuData(data),
 };
 
 const TEMPLATE_ID_ALIASES: Record<string, string> = {
   "birim-fiyat-teklif-mektubu": "birim-fiyat-teklif-cetveli",
 };
 
-function parseVersionNumber(rawVersion: unknown): { version: number; semver?: string } {
+function parseVersionNumber(
+  rawVersion: unknown,
+): { version: number; semver?: string } {
   if (typeof rawVersion === "number" && Number.isFinite(rawVersion)) {
     return { version: rawVersion };
   }
@@ -49,7 +48,10 @@ function parseVersionNumber(rawVersion: unknown): { version: number; semver?: st
   return { version: 1 };
 }
 
-function normalizeManifest(raw: Record<string, unknown>, fallbackId: string): TemplateMetadata {
+function normalizeManifest(
+  raw: Record<string, unknown>,
+  fallbackId: string,
+): TemplateMetadata {
   const { version, semver } = parseVersionNumber(raw.version);
   const now = new Date().toISOString();
   const id = String(raw.id || fallbackId);
@@ -68,11 +70,12 @@ function normalizeManifest(raw: Record<string, unknown>, fallbackId: string): Te
     author: raw.author ? String(raw.author) : undefined,
     orientation: (raw.orientation as "portrait" | "landscape") || "portrait",
     layout: raw.layout ? String(raw.layout) : "official-document",
-    fields: Array.isArray(raw.fields) ? (raw.fields as TemplateMetadata["fields"]) : undefined,
-    variants:
-      raw.variants && typeof raw.variants === "object"
-        ? (raw.variants as TemplateMetadata["variants"])
-        : undefined,
+    fields: Array.isArray(raw.fields)
+      ? (raw.fields as TemplateMetadata["fields"])
+      : undefined,
+    variants: raw.variants && typeof raw.variants === "object"
+      ? (raw.variants as TemplateMetadata["variants"])
+      : undefined,
     createdAt: raw.createdAt ? String(raw.createdAt) : now,
     updatedAt: raw.updatedAt ? String(raw.updatedAt) : now,
   };
@@ -98,7 +101,9 @@ export class BuiltInTemplateCatalog {
 
       if (!fs.existsSync(manifestPath) || !fs.existsSync(hbsPath)) continue;
 
-      const rawManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+      const rawManifest = JSON.parse(
+        fs.readFileSync(manifestPath, "utf8"),
+      ) as Record<string, unknown>;
       const manifest = normalizeManifest(rawManifest, entry.name);
       const source = fs.readFileSync(hbsPath, "utf8");
 
@@ -117,11 +122,18 @@ export class BuiltInTemplateCatalog {
 
     return this.loadAllEntries()
       .filter((pkg) => {
-        if (category && (pkg.manifest.category || "").toLocaleLowerCase("tr-TR") !== category) {
+        if (
+          category &&
+          (pkg.manifest.category || "").toLocaleLowerCase("tr-TR") !== category
+        ) {
           return false;
         }
         if (query) {
-          const hay = [pkg.manifest.id, pkg.manifest.title, pkg.manifest.description]
+          const hay = [
+            pkg.manifest.id,
+            pkg.manifest.title,
+            pkg.manifest.description,
+          ]
             .filter(Boolean)
             .join(" ")
             .toLocaleLowerCase("tr-TR");
@@ -140,11 +152,16 @@ export class BuiltInTemplateCatalog {
       }));
   }
 
-  async download(templateId: string, version?: number): Promise<TemplatePackageDefinition | null> {
+  async download(
+    templateId: string,
+    version?: number,
+  ): Promise<TemplatePackageDefinition | null> {
     const resolvedId = TEMPLATE_ID_ALIASES[templateId] ?? templateId;
     const found = this.loadAllEntries().find((pkg) => {
       if (pkg.manifest.id !== resolvedId) return false;
-      if (version !== undefined && pkg.manifest.version !== version) return false;
+      if (version !== undefined && pkg.manifest.version !== version) {
+        return false;
+      }
       return true;
     });
     return found ?? null;
@@ -157,7 +174,9 @@ export class TemplatePlatformRenderer {
     data: Record<string, unknown>,
     options?: { templateId?: string; strict?: boolean; inlineStyles?: boolean },
   ): string {
-    const normalizer = options?.templateId ? BUILTIN_NORMALIZERS[options.templateId] : undefined;
+    const normalizer = options?.templateId
+      ? BUILTIN_NORMALIZERS[options.templateId]
+      : undefined;
     const normalizedData = normalizer ? normalizer(data) : data;
     return renderHandlebarsTemplate(source, normalizedData, {
       strict: options?.strict,

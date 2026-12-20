@@ -5,10 +5,10 @@ import {
   InMemoryTemplateStorage,
   TemplatePlatformRenderer,
   loadIhtiyacListesiPackage,
-  renderArastirmaMektubuHbs,
-  renderBirimFiyatTeklifCetveliHbs,
-  renderFiyatArastirmaMektubuHbs,
+  normalizeSablonVeri,
   renderIhtiyacListesiHbs,
+  renderIhtiyacListesiSablon,
+  renderIhtiyacListesiSablonDocument,
   validateIhtiyacListesiData,
 } from "../index.js";
 
@@ -112,6 +112,117 @@ test("BuiltInTemplateCatalog ve TemplatePlatformRenderer üzerinden indir-kur-re
   assert.ok(validation.warnings.length > 0);
 });
 
+test("parçalı hbs şablonları kilitli veri alanlarıyla render edilir", () => {
+  const veri = {
+    kurum: "Örnek Belediye Başkanlığı",
+    birim: "Bilgi İşlem Müdürlüğü",
+    sayi: "2026/125",
+    tarih: "19.12.2026",
+    konu: "Bilgisayar alımı",
+    kalemler: [
+      {
+        ad: "Masaüstü Bilgisayar",
+        ozellik: "Intel Core i7, 16 GB RAM",
+        birim: "Adet",
+        miktar: "5",
+      },
+    ],
+    firma: { ad: "XYZ Teknoloji Ltd. Şti.", adres: "Ulus / Ankara" },
+    komisyon: [
+      { gorev: "Başkan", ad: "Ahmet Yılmaz", unvan: "Bilgi İşlem Şefi" },
+    ],
+  };
+
+  const fiyatHtml = renderIhtiyacListesiSablon(
+    "fiyat-mektup",
+    veri,
+    "Fiyat Araştırma Mektubu",
+  );
+  assert.ok(fiyatHtml.includes('data-alan="kurum"'));
+  assert.ok(fiyatHtml.includes("Örnek Belediye Başkanlığı"));
+  assert.ok(fiyatHtml.includes('data-alan="firma_ad"'));
+  assert.ok(fiyatHtml.includes("XYZ Teknoloji Ltd. Şti."));
+  assert.ok(fiyatHtml.includes('data-alan="kgorev0"'));
+  assert.ok(fiyatHtml.includes("Ahmet Yılmaz"));
+  assert.ok(fiyatHtml.includes('data-alan="ad0"'));
+  assert.ok(fiyatHtml.includes("Masaüstü Bilgisayar"));
+  assert.ok(fiyatHtml.includes("Toplam"));
+
+  const mektupHtml = renderIhtiyacListesiSablon("mektup", veri);
+  assert.ok(mektupHtml.includes("İhtiyaç Listesi"));
+  assert.ok(mektupHtml.includes("Hazırlayan"));
+  assert.ok(mektupHtml.includes('data-alan="sayi"'));
+
+  const cetvelHtml = renderIhtiyacListesiSablon(
+    "cetvel",
+    veri,
+    "Birim Fiyat Teklif Cetveli",
+  );
+  assert.ok(cetvelHtml.includes("Birim Fiyat Teklif Cetveli"));
+  assert.ok(cetvelHtml.includes("XYZ Teknoloji Ltd. Şti."));
+
+  const onayHtml = renderIhtiyacListesiSablon("onay", veri, "Onay Belgesi");
+  assert.ok(onayHtml.includes("OLUR"));
+  assert.ok(onayHtml.includes('data-alan="onay_tarih"'));
+  assert.ok(onayHtml.includes('data-alan="kad0"'));
+});
+
+test("legacy ihtiyaç listesi verisi parçalı hbs şablonlarına dönüştürülür", () => {
+  const legacyVeri = {
+    kurumAdi: "Örnek Belediye Başkanlığı",
+    birimAdi: "Bilgi İşlem Müdürlüğü",
+    dosyaNo: "2026/125",
+    belgeTarihi: "2026-12-19",
+    konu: "Bilgisayar alımı",
+    kalemler: [
+      {
+        malzemeAdi: "Masaüstü Bilgisayar",
+        teknikOzellik: "Intel Core i7, 16 GB RAM",
+        olcuBirimi: "Adet",
+        miktar: 5,
+      },
+    ],
+    selectedFirma: {
+      unvan: "XYZ Teknoloji Ltd. Şti.",
+      adres: "İnönü Cad. No:5",
+      ilce: "Konak",
+      il: "İzmir",
+    },
+    fiyatKomisyonu: [
+      { komisyonGorevi: "Başkan", adSoyad: "Ahmet Yılmaz", unvan: "Bilgi İşlem Şefi" },
+    ],
+  };
+
+  const normalize = normalizeSablonVeri(legacyVeri);
+  assert.equal(normalize.kurum, "Örnek Belediye Başkanlığı");
+  assert.equal(normalize.birim, "Bilgi İşlem Müdürlüğü");
+  assert.equal(normalize.sayi, "2026/125");
+  assert.equal(normalize.tarih, "19.12.2026");
+  assert.equal(normalize.konu, "Bilgisayar alımı");
+  assert.equal(normalize.kalemler[0]?.ad, "Masaüstü Bilgisayar");
+  assert.equal(normalize.kalemler[0]?.ozellik, "Intel Core i7, 16 GB RAM");
+  assert.equal(normalize.kalemler[0]?.miktar, "5");
+  assert.equal(normalize.firma?.ad, "XYZ Teknoloji Ltd. Şti.");
+  assert.equal(normalize.firma?.adres, "İnönü Cad. No:5");
+  assert.equal(normalize.komisyon?.[0]?.gorev, "Başkan");
+  assert.equal(normalize.komisyon?.[0]?.ad, "Ahmet Yılmaz");
+
+  const html = renderIhtiyacListesiSablon("fiyat-mektup", legacyVeri, "Fiyat Araştırma Mektubu");
+  assert.ok(html.includes('data-alan="kurum"'));
+  assert.ok(html.includes("Örnek Belediye Başkanlığı"));
+  assert.ok(html.includes('data-alan="tarih"'));
+  assert.ok(html.includes("19.12.2026"));
+  assert.ok(html.includes("Masaüstü Bilgisayar"));
+  assert.ok(html.includes('data-alan="kgorev0"'));
+  assert.ok(html.includes("Ahmet Yılmaz"));
+
+  const doc = renderIhtiyacListesiSablonDocument("mektup", legacyVeri, "İhtiyaç Listesi");
+  assert.ok(doc.includes("<!DOCTYPE html>"));
+  assert.ok(doc.includes('<article class="kagit">'));
+  assert.ok(doc.includes("İhtiyaç Listesi"));
+  assert.ok(doc.includes("Masaüstü Bilgisayar"));
+});
+
 test("InMemoryTemplateStorage yayınlanmış sürümü korur ve sürüm geçişine izin verir", async () => {
   const storage = new InMemoryTemplateStorage<{ source: string }>();
   const pkg = loadIhtiyacListesiPackage();
@@ -140,97 +251,8 @@ test("InMemoryTemplateStorage yayınlanmış sürümü korur ve sürüm geçişi
   assert.equal((await storage.getActiveVersion("ihtiyac-listesi"))?.metadata.version, 1);
 });
 
-test("ihtiyac-oluru şablonu layout blok helper ile tam HTML gövdesini render eder", async () => {
-  const catalog = new BuiltInTemplateCatalog();
-  const pkg = await catalog.download("ihtiyac-oluru");
-  assert.ok(pkg);
-
-  const renderer = new TemplatePlatformRenderer();
-  const html = renderer.render(pkg.source, {
-    institution: { name: "Örnek Kurum", unit: "Destek Hizmetleri" },
-    document: { number: "2026/01", date: "2026-12-17" },
-    procurementMeta: {
-      fileNumber: "2026/DT-1",
-      budgetYear: "2026",
-      procurementMethod: "22/d",
-      creator: "Ali Kaya",
-    },
-    justificationText: "Birim fotokopi kağıdı ihtiyacı.",
-    items: [{ name: "A4 Kağıt", quantity: 10, unit: "Paket" }],
-    harcamaYetkilisi: { name: "Veli Demir", title: "Müdür" },
-  });
-
-  assert.ok(html.includes("<title>İhtiyaç ve Harcama Onay Belgesi</title>"));
-  assert.ok(html.includes("Birim fotokopi kağıdı ihtiyacı."));
-  assert.ok(html.includes("A4 Kağıt"));
-  assert.ok(html.includes("Veli Demir"));
-});
-
-test("arastirma-mektubu firmalı ve firmasız hitap ile komisyon üyelerini render eder", () => {
-  const genericHtml = renderArastirmaMektubuHbs({
-    antetSatirlari: ["T.C.", "ÖRNEK İDARE"],
-    fiyatKomisyonu: [
-      { komisyonGorevi: "Başkan", adSoyad: "Ayşe Yılmaz", unvan: "Mühendis" },
-    ],
-    ihtiyacKalemleri: [{ malzemeAdi: "Yazıcı Toneri", birimi: "Adet", miktar: 5 }],
-  });
-
-  assert.ok(genericHtml.includes('class="hitap-left"'));
-  assert.ok(genericHtml.includes("Sayın İlgili;"));
-  assert.ok(genericHtml.includes("Ayşe Yılmaz"));
-  assert.ok(genericHtml.includes("Yazıcı Toneri"));
-
-  const firmHtml = renderArastirmaMektubuHbs({
-    selectedFirma: {
-      unvan: "XYZ Teknoloji Ltd. Şti.",
-      adres: "İnönü Cad. No:5",
-      ilce: "Konak",
-      il: "İzmir",
-    },
-    ihtiyacKalemleri: [{ malzemeAdi: "Yazıcı Toneri", birimi: "Adet", miktar: 5 }],
-  });
-
-  assert.ok(firmHtml.includes('class="hitap-centered"'));
-  assert.ok(firmHtml.includes("Sayın XYZ Teknoloji Ltd. Şti."));
-  assert.ok(firmHtml.includes("İnönü Cad. No:5"));
-  assert.ok(firmHtml.includes("Konak / İzmir"));
-});
-
-test("birim-fiyat-teklif-cetveli ve fiyat-arastirma-mektubu katalogdan indirilip render edilir", async () => {
-  const cetvelHtml = renderBirimFiyatTeklifCetveliHbs({
-    isinAdi: "Lisans Sözleşmesi",
-    idareAdi: "Örnek Belediye Başkanlığı",
-    dogrudanTeminNo: "1",
-    sonTeklifVermeTarihi: "22/10/2025",
-    sonTeklifVermeSaati: "14:00",
-    selectedFirma: { unvan: "Beta Ticaret", vergi_no: "1234567890" },
-    aciklama: "KDV hariç tekliftir.",
-    ihtiyacKalemleri: [{ malzemeAdi: "Yazılım Lisansı", birimi: "Adet", miktar: 1 }],
-    toplamTutar: "1.200,00",
-  });
-  assert.ok(cetvelHtml.includes("BİRİM FİYAT TEKLİF CETVELİ"));
-  assert.ok(cetvelHtml.includes("Lisans Sözleşmesi"));
-  assert.ok(cetvelHtml.includes("14:00"));
-  assert.ok(cetvelHtml.includes("Beta Ticaret"));
-  assert.ok(cetvelHtml.includes("1.200,00"));
-  assert.ok(cetvelHtml.includes("Firma veya Kişinin"));
-
-  const fiyatHtml = renderFiyatArastirmaMektubuHbs({
-    isinAdi: "Bakım Hizmeti",
-    gunSayisi: "5",
-    gunSayisiYazi: "beş",
-    komisyonUyeleri: [{ gorev: "Üye", adSoyad: "Caner Ak", unvan: "Memur" }],
-    ihtiyacKalemleri: [{ hizmetAdi: "Klima Bakımı", birimi: "Adet", miktar: 4 }],
-  });
-  assert.ok(fiyatHtml.includes("FİYAT ARAŞTIRMA MEKTUBU"));
-  assert.ok(fiyatHtml.includes("Caner Ak"));
-  assert.ok(fiyatHtml.includes("Klima Bakımı"));
-
+test("katalog şu an yalnızca ihtiyac-listesi şablonunu listeler", async () => {
   const catalog = new BuiltInTemplateCatalog();
   const list = await catalog.listAvailable();
-  const ids = list.map((x) => x.id);
-  assert.ok(ids.includes("ihtiyac-listesi"));
-  assert.ok(ids.includes("arastirma-mektubu"));
-  assert.ok(ids.includes("birim-fiyat-teklif-cetveli"));
-  assert.ok(ids.includes("fiyat-arastirma-mektubu"));
+  assert.deepEqual(list.map((x) => x.id), ["ihtiyac-listesi"]);
 });
