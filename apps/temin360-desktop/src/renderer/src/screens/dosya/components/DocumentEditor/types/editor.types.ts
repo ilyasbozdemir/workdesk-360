@@ -1,4 +1,7 @@
-import type { Editor } from "@tiptap/react";
+import type { Editor } from '@tiptap/react'
+import type { EditorMarginPresetId, EditorPageMargins } from '../utils/pageMargins'
+
+export type { EditorMarginPresetId, EditorPageMargins }
 
 /**
  * Editörün temel belge bilgileri.
@@ -24,9 +27,10 @@ export type EditorSaveStatus =
  * Editörün sayfa bilgileri.
  */
 export interface EditorPageInfo {
-    currentPage: number;
-    totalPages: number;
-    zoom: number;
+  currentPage: number
+  totalPages: number
+  zoom: number
+  margins: EditorPageMargins
 }
 
 /**
@@ -64,8 +68,11 @@ export type EditorTextAlignment =
  * Sayfa ve zoom işlemleri.
  */
 export interface EditorPageActions {
-    setZoom: (zoom: number) => void;
-    goToPage: (page: number) => void;
+  setZoom: (zoom: number) => void
+  goToPage: (page: number) => void
+  setMargins: (margins: EditorPageMargins) => void
+  setMarginSide: (side: keyof EditorPageMargins, valueMm: number) => void
+  applyMarginPreset: (presetId: Exclude<EditorMarginPresetId, 'custom'>) => void
 }
 
 /**
@@ -109,6 +116,8 @@ export interface DocumentEditorProps {
     documentId: string;
     dosyaId?: number;
     readOnly?: boolean;
+    templateId?: string;
+    data?: Record<string, unknown>;
     onClose?: () => void;
     onSave?: () => Promise<void>;
 }

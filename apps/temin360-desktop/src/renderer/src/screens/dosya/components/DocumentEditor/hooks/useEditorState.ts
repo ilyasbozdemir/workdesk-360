@@ -4,11 +4,18 @@ import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 
 import type {
-    DocumentEditorState,
-    EditorSaveStatus,
-    EditorTextAlignment,
-    UseEditorStateOptions,
-} from "../types/editor.types";
+  DocumentEditorState,
+  EditorMarginPresetId,
+  EditorPageMargins,
+  EditorSaveStatus,
+  EditorTextAlignment,
+  UseEditorStateOptions
+} from '../types/editor.types'
+import {
+  EDITOR_MARGIN_PRESETS,
+  OFFICIAL_PAGE_MARGINS,
+  clampMarginMm
+} from '../utils/pageMargins'
 
 export function useEditorState({
     documentId,
@@ -22,7 +29,10 @@ export function useEditorState({
     const [isDirty, setIsDirty] = useState(false);
     const [zoom, setZoom] = useState(100);
     const [currentPage, setCurrentPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
+    const [totalPages] = useState(1);
+    const [margins, setMarginsState] = useState<EditorPageMargins>(
+        OFFICIAL_PAGE_MARGINS,
+    );
 
     const editor = useEditor({
         extensions: [
@@ -44,13 +54,24 @@ export function useEditorState({
         editor?.setEditable(!readOnly);
     }, [editor, readOnly]);
 
-    useEffect(() => {
-        if (!editor) return;
+    // Belge bağlamı değiştiğinde kayıt durumunu render sırasında sıfırla.
+    // (Effect içinde senkron setState kaçınılması gereken bir desendir.)
+    const [resetContext, setResetContext] = useState({
+        documentId,
+        dosyaId,
+        editor,
+    });
 
+    if (
+        resetContext.documentId !== documentId ||
+        resetContext.dosyaId !== dosyaId ||
+        resetContext.editor !== editor
+    ) {
+        setResetContext({ documentId, dosyaId, editor });
         setIsDirty(false);
         setSaveStatus("idle");
         setError(null);
-    }, [documentId, dosyaId, editor]);
+    }
 
     const toggleBold = useCallback((): void => {
         editor?.chain().focus().toggleBold().run();
@@ -113,6 +134,35 @@ export function useEditorState({
         setZoom(Math.max(50, Math.min(value, 200)));
     }, []);
 
+    const updateMargins = useCallback((next: EditorPageMargins): void => {
+        setMarginsState({
+            top: clampMarginMm(next.top),
+            right: clampMarginMm(next.right),
+            bottom: clampMarginMm(next.bottom),
+            left: clampMarginMm(next.left),
+        });
+    }, []);
+
+    const updateMarginSide = useCallback(
+        (side: keyof EditorPageMargins, valueMm: number): void => {
+            setMarginsState((prev) => ({
+                ...prev,
+                [side]: clampMarginMm(valueMm),
+            }));
+        },
+        [],
+    );
+
+    const applyMarginPreset = useCallback(
+        (presetId: Exclude<EditorMarginPresetId, "custom">): void => {
+            const preset = EDITOR_MARGIN_PRESETS.find((p) => p.id === presetId);
+            if (preset) {
+                setMarginsState({ ...preset.margins });
+            }
+        },
+        [],
+    );
+
     const documentState = useMemo<DocumentEditorState>(
         () => ({
             editor,
@@ -125,6 +175,7 @@ export function useEditorState({
                 currentPage,
                 totalPages,
                 zoom,
+                margins,
             },
             formatting: {
                 toggleBold,
@@ -137,6 +188,9 @@ export function useEditorState({
             pageActions: {
                 setZoom: updateZoom,
                 goToPage,
+                setMargins: updateMargins,
+                setMarginSide: updateMarginSide,
+                applyMarginPreset,
             },
             saveActions: {
                 save,
@@ -155,6 +209,7 @@ export function useEditorState({
             currentPage,
             totalPages,
             zoom,
+            margins,
             toggleBold,
             toggleItalic,
             toggleUnderline,
@@ -163,6 +218,9 @@ export function useEditorState({
             redo,
             updateZoom,
             goToPage,
+            updateMargins,
+            updateMarginSide,
+            applyMarginPreset,
             save,
             isDirty,
             saveStatus,
