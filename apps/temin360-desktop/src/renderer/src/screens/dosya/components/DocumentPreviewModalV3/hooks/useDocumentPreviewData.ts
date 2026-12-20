@@ -144,6 +144,7 @@ export function useDocumentPreviewData({
   );
   const prevStoreDosyaIdRef = useRef<number | null>(storeDosyaId);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const isSelfSavingRef = useRef<boolean>(false);
 
   const firmScopeCandidateId = useMemo(() => {
     if (!selectedFirma || typeof selectedFirma !== "object") return null;
@@ -217,6 +218,9 @@ export function useDocumentPreviewData({
   useEffect(() => {
     const handleLiveDataChanged = (e: Event): void => {
       if (!isOpen || propSource?.kind === "ihtiyacRaporu") return;
+      if (e.type === "dossier:updated" && isSelfSavingRef.current) {
+        return;
+      }
       const changedDosyaId = (e as CustomEvent<{ dosyaId?: number | null }>)
         ?.detail?.dosyaId;
       if (
@@ -898,24 +902,27 @@ export function useDocumentPreviewData({
   ]);
 
   // Kurum Ayarları'ndaki varsayılan Kurum İçi / Kurum Dışı tercihi yüklendiğinde veya değiştiğinde,
-  // kayıtlı snapshot'ı ve manuel seçimi olmayan açık belgeyi anında senkronize et
+  // kayıtlı snapshot'ı ve manuel seçimi olmayan açık belgeyi anında senkronize et (sahte dirty üretmeden)
   useEffect(() => {
     if (!isOpen) return;
-    setFormData((prev: any) => {
-      if (!prev || Object.keys(prev).length === 0) return prev;
-      if (prev._hasSavedSnapshot || prev._kurumIciManualOverride) return prev;
-      if (prev.kurumIci === defaultKurumIci) return prev;
-      const next = { ...prev, kurumIci: defaultKurumIci };
-      if (!isDirty) {
-        initialSnapshotRef.current = buildComparableSnapshot(
-          next,
-          localShowLogoLeft,
-          localShowLogoRight,
-          orientation,
-        );
-      }
-      return next;
-    });
+    const prev = formDataRef.current as Record<string, any>;
+    if (!prev || Object.keys(prev).length === 0) return;
+    if (prev._hasSavedSnapshot || prev._kurumIciManualOverride) return;
+    if (prev.kurumIci === defaultKurumIci) return;
+    const next = { ...prev, kurumIci: defaultKurumIci };
+    if (!isDirty) {
+      formDataRef.current = next;
+      setFormDataState(next);
+      setBaseDataSnapshot((prevBase) => ({ ...prevBase, kurumIci: defaultKurumIci }));
+      initialSnapshotRef.current = buildComparableSnapshot(
+        next,
+        localShowLogoLeft,
+        localShowLogoRight,
+        orientation,
+      );
+      return;
+    }
+    setFormData(next);
   }, [defaultKurumIci, isOpen]);
 
   // Rota varsayılanları değiştiğinde açık olan belgenin rotasını ve antetini senkronize et
@@ -1036,6 +1043,7 @@ export function useDocumentPreviewData({
   const performSave = useCallback(
     async (
       mode: "MANUAL_SAVE" | "AUTOSAVE",
+      triggerSource = mode === "AUTOSAVE" ? "autosave:debounced" : "manual:save-button",
     ): Promise<boolean> => {
       if (isLocked) {
         if (mode === "MANUAL_SAVE") {
@@ -1069,6 +1077,17 @@ export function useDocumentPreviewData({
           return false;
         }
 
+        console.info("[DOC-SAVE-TRACE]", {
+          mode,
+          triggerSource,
+          dosyaId: activeDosyaId,
+          templateId: resolvedId,
+          documentId: persistentDocumentId,
+          baseVersion,
+          dirtyFields: currentDiff.dirtyFields,
+          removedKeys: currentDiff.removedKeys,
+        });
+
         const usePatchApi =
           mode === "AUTOSAVE" &&
           Boolean(persistentDocumentId) &&
@@ -1076,6 +1095,7 @@ export function useDocumentPreviewData({
           (savedPatchKeys.length > 0 || currentDiff.removedKeys.length > 0);
 
         setIsSaving(true);
+        isSelfSavingRef.current = true;
         if (activeTabId) {
           useGlobalDocumentPreviewStore
             .getState()
@@ -1191,14 +1211,15 @@ export function useDocumentPreviewData({
           const nowIso = new Date().toISOString();
           setLastSavedAt(nowIso);
           const noInflightEdits = formDataRef.current === currentForm;
-          const alignedBase: Record<string, unknown> = {
+          const cleanCurrentBase: Record<string, unknown> = {
             ...((currentForm as Record<string, unknown>) || {}),
-            ...savedPayload,
           };
           for (const rk of currentDiff.removedKeys) {
-            delete alignedBase[rk];
+            delete cleanCurrentBase[rk];
           }
-          const nextBaseForDiff = noInflightEdits ? alignedBase : savedPayload;
+          // Kayıt sırasında yeni kullanıcı düzenlemesi olmadıysa baseline doğrudan mevcut formData ile
+          // birebir hizalanır; böylece savedPayload içindeki ek/normalize alanlar sahte dirty döngüsü yaratmaz.
+          const nextBaseForDiff = noInflightEdits ? cleanCurrentBase : savedPayload;
           setBaseDataSnapshot(nextBaseForDiff);
           clearDraftBackupFromStorage(nextDocId || activeTabId);
 
@@ -1209,8 +1230,7 @@ export function useDocumentPreviewData({
               savedData: nextBaseForDiff,
               savedAt: nowIso,
               isLocked: nextLocked,
-              clearAllDirty:
-                mode === "MANUAL_SAVE" || (!usePatchApi && noInflightEdits),
+              clearAllDirty: mode === "MANUAL_SAVE" || noInflightEdits,
               savedPatchKeys,
             });
           }
@@ -1294,6 +1314,9 @@ export function useDocumentPreviewData({
           return false;
         } finally {
           setIsSaving(false);
+          setTimeout(() => {
+            isSelfSavingRef.current = false;
+          }, 300);
         }
       } else {
         setIsSaving(true);
@@ -1365,6 +1388,9 @@ export function useDocumentPreviewData({
           return false;
         } finally {
           setIsSaving(false);
+          setTimeout(() => {
+            isSelfSavingRef.current = false;
+          }, 300);
         }
       }
     },
@@ -1393,12 +1419,12 @@ export function useDocumentPreviewData({
     ],
   );
 
-  const handleSaveToDb = async (): Promise<void> => {
+  const handleSaveToDb = async (triggerSource = "ui:save-button"): Promise<void> => {
     if (autosaveTimerRef.current) {
       clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;
     }
-    await performSave("MANUAL_SAVE");
+    await performSave("MANUAL_SAVE", triggerSource);
   };
 
   // Debounced Autosave (900ms): yalnızca gerçek dirty alan değişikliği varken çalışır, kilit/çakışma varsa durur.
@@ -1431,7 +1457,7 @@ export function useDocumentPreviewData({
     }
     autosaveTimerRef.current = setTimeout(() => {
       lastAutoSaveSignatureRef.current = autoSaveSig;
-      void performSave("AUTOSAVE");
+      void performSave("AUTOSAVE", "autosave:debounced-900ms");
     }, 900);
     return () => {
       if (autosaveTimerRef.current) {

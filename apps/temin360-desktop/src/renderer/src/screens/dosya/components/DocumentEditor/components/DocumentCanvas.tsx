@@ -9,12 +9,14 @@ interface DocumentCanvasProps {
   editor: DocumentEditorState
   previewHtml?: string | null
   unsupportedTemplateId?: string | null
+  orientation?: 'portrait' | 'landscape'
 }
 
 export function DocumentCanvas({
   editor,
   previewHtml = null,
-  unsupportedTemplateId = null
+  unsupportedTemplateId = null,
+  orientation = 'portrait'
 }: DocumentCanvasProps): React.JSX.Element {
   const { page } = editor
 
@@ -32,7 +34,7 @@ export function DocumentCanvas({
             A4
           </span>
           <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            Dikey
+            {orientation === 'landscape' ? 'Yatay' : 'Dikey'}
           </span>
           <span
             className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"

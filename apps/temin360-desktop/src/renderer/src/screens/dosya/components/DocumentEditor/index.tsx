@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight, Layers, Menu, X } from 'lucide-react'
+import { ChevronRight, Layers } from 'lucide-react'
 
-import { EditorToolbar } from './components/EditorToolbar'
+import { EditorToolbar, type EditorToolbarDocumentBridge } from './components/EditorToolbar'
 import { EditorSidebar } from './components/EditorSidebar'
 import { DocumentCanvas } from './components/DocumentCanvas'
 import { EditorStatusBar } from './components/EditorStatusBar'
@@ -195,36 +195,57 @@ export function DocumentEditor({
     })
   }
 
+  const supportsLogos = preview.activeTemplateConf?.category !== '5-klasor-ve-kapaklar'
+  const supportsOlur = Boolean(preview.activeTemplateConf?.capabilities?.supportsOlur)
+  const formRecord = (preview.formData ?? {}) as Record<string, unknown>
+
+  const toolbarBridge: EditorToolbarDocumentBridge = {
+    docTitle: preview.docTitle,
+    sidebarOpen: responsive.showSidebar,
+    onToggleSidebar: responsive.toggleSidebar,
+    onClose,
+    isEditingMode: preview.isEditingMode,
+    onToggleEditingMode: () => preview.setIsEditingMode((prev) => !prev),
+    orientation: preview.orientation,
+    onChangeOrientation: preview.setOrientation,
+    supportsLogos,
+    showLogoLeft: preview.localShowLogoLeft,
+    onToggleLogoLeft: () => preview.setLocalShowLogoLeft((prev) => !prev),
+    showLogoRight: preview.localShowLogoRight,
+    onToggleLogoRight: () => preview.setLocalShowLogoRight((prev) => !prev),
+    supportsOlur,
+    showOlur: formRecord.olurYazisi !== false,
+    onToggleOlur: () =>
+      preview.setFormData((prev) => ({
+        ...(prev || {}),
+        olurYazisi: (prev as Record<string, unknown> | undefined)?.olurYazisi === false
+      })),
+    kurumIci: formRecord.kurumIci !== false,
+    onChangeKurumIci: (val) =>
+      preview.setFormData((prev) => ({
+        ...(prev || {}),
+        kurumIci: val,
+        _kurumIciManualOverride: true
+      })),
+    isDirty: preview.isDirty,
+    isSaving: preview.isSaving,
+    isPrinting: preview.isPrinting,
+    isLocked: preview.isLocked,
+    baseVersion: preview.baseVersion,
+    onSave: onSave ?? preview.handleSaveToDb,
+    onRefreshFromDb: preview.handleRefreshFromDb,
+    onExportPdf: preview.handlePdf,
+    onExportDocx: preview.handleDocx,
+    onOpenPdfInNewTab: preview.handleOpenPdfInNewTab,
+    onPrint: () => preview.handlePrint(),
+    onToggleLock: preview.handleToggleLock,
+    onCreateCopy: preview.handleCreateIndependentCopy
+  }
+
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-slate-100 dark:bg-slate-950">
-      {/* Üst araç çubuğu */}
-      <div className="flex shrink-0 items-center border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-        <button
-          type="button"
-          onClick={responsive.toggleSidebar}
-          className="ml-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-          title="Belge panelini aç/kapat"
-          aria-label="Belge panelini aç/kapat"
-        >
-          <Menu className="h-4 w-4" />
-        </button>
-
-        <div className="min-w-0 flex-1">
-          <EditorToolbar editor={editor} readOnly={readOnly} />
-        </div>
-
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="mr-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            title="Editörü kapat"
-            aria-label="Editörü kapat"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      {/* Üst araç çubuğu: Excel Şerit (Ribbon) Sekmeleri & Araç Grupları */}
+      <EditorToolbar editor={editor} readOnly={readOnly} bridge={toolbarBridge} />
 
       {/* Ana çalışma alanı: V3 tarzı boyutlandırılabilir sidebar + belge tuvali */}
       <div ref={bodyContainerRef} className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -311,6 +332,7 @@ export function DocumentEditor({
             editor={editor}
             previewHtml={previewHtml}
             unsupportedTemplateId={unsupportedTemplateId}
+            orientation={preview.orientation}
           />
           <PageNavigator editor={editor} />
 

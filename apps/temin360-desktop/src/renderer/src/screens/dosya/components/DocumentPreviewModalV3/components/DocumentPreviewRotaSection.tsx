@@ -201,25 +201,28 @@ export function DocumentPreviewRotaSection({
     return () => window.removeEventListener('temin360:rota-defaults-updated', onUpdated)
   }, [])
 
-  // Kurum adı veya üst idare boşsa TANIM_Kurum üzerinden güvenli bir şekilde doldur
+  // Kurum adı veya üst idare boşsa (ve belge verisi gerçekten yüklenmişse) TANIM_Kurum üzerinden doldur.
+  // Yükleme tamamlanmadan (formData boşken) setFormData çağrılması belgeyi sahte dirty + autosave döngüsüne sokar.
+  const hasLoadedFormData = Boolean(formData && Object.keys(formData).length > 0)
   React.useEffect(() => {
-    if (!formData?.kurumAdi) {
-      kurumService
-        .getKurumInfo()
-        .then((kInfo) => {
-          if (kInfo?.kurum_adi) {
-            setFormData((prev: any) => ({
+    if (!hasLoadedFormData || formData?.kurumAdi) return
+    kurumService
+      .getKurumInfo()
+      .then((kInfo) => {
+        if (kInfo?.kurum_adi) {
+          setFormData((prev: any) => {
+            if (!prev || Object.keys(prev).length === 0 || prev.kurumAdi) return prev
+            return {
               ...prev,
-              kurumAdi: prev?.kurumAdi || kInfo.kurum_adi,
-              kurum_adi: prev?.kurum_adi || kInfo.kurum_adi,
-              kurumUst: prev?.kurumUst || (kInfo as any).ust_kurum_adi || undefined,
-              kurum: prev?.kurum || kInfo
-            }))
-          }
-        })
-        .catch(() => {})
-    }
-  }, [formData?.kurumAdi])
+              kurumAdi: kInfo.kurum_adi,
+              kurum_adi: prev.kurum_adi || kInfo.kurum_adi,
+              kurumUst: prev.kurumUst || (kInfo as any).ust_kurum_adi || undefined
+            }
+          })
+        }
+      })
+      .catch(() => {})
+  }, [hasLoadedFormData, formData?.kurumAdi])
 
   const definition = React.useMemo(
     () => getTemplateRouteDefinition(templateId || GLOBAL_ROTA_KEY),
