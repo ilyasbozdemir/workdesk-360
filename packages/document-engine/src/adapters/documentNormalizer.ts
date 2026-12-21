@@ -630,6 +630,7 @@ export function resolveDocument(
     birimAdi: resolvedBirimAdi,
     makam: resolvedMakam,
     vmakamina: resolvedMakam,
+    fiyatKomisyonu: resolvedFiyatKomisyonu,
     komisyonUyeleri: resolvedFiyatKomisyonu,
     gorevlendirilenler: resolvedFiyatKomisyonu,
     fiyatArastirmaGorevlileri: resolvedFiyatKomisyonu,
