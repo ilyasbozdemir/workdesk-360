@@ -99,7 +99,7 @@ describe('D — Read-path SQL sözleşmesi: önizleme/çözümleme zinciri DB ya
 
       const resolved = await InstitutionalHeaderProvider.resolve(dosyaId, queryExecutor)
 
-      expect(resolved.evrakSayisi).toBe(preservedValues[i])
+      expect(resolved.evrakSayisi).toBe(preservedValues[i].replace(/^Z-/i, ''))
       expect(executed.filter((sql) => WRITE_SQL_RE.test(sql))).toEqual([])
     }
   })

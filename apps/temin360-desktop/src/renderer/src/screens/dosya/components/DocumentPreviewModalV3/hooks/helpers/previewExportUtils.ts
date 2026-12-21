@@ -652,14 +652,18 @@ export async function refreshDocumentFromDb({
       : freshData
 
   // Eski otomatik evrak sayısı formatı (örn: 56383307-934.01-0001 veya 2025/1) varsa
-  // yenileme sırasında yeni standart formata (Z-56383307-934.01-2026/1) yükselt
-  const currentEvrak = String(mergedData?.evrakSayisi || '').trim()
-  const freshEvrak = String(freshData?.evrakSayisi || '').trim()
+  // yenileme sırasında yeni standart formata (56383307-934.01-2026/1, Z- öneksiz) yükselt
+  const currentEvrak = String(mergedData?.evrakSayisi || '').trim().replace(/^Z-/i, '')
+  const freshEvrak = String(freshData?.evrakSayisi || '').trim().replace(/^Z-/i, '')
+  if (currentEvrak) mergedData.evrakSayisi = currentEvrak
+  if (mergedData?.evrakNo) {
+    mergedData.evrakNo = String(mergedData.evrakNo).trim().replace(/^Z-/i, '')
+  }
   const isLegacyAutoFormat =
     !currentEvrak ||
     /^(?:[EZ]-)?\d+-\d+\.\d+-\d+$/i.test(currentEvrak) ||
     /^\d{4}\/\d+$/.test(currentEvrak)
-  if (isLegacyAutoFormat && /^[EZ]-\d+-\d+\.\d+-\d{4}\/\d+$/i.test(freshEvrak)) {
+  if (isLegacyAutoFormat && /^(?:E-)?\d+-\d+\.\d+-\d{4}\/\d+$/i.test(freshEvrak)) {
     mergedData.evrakSayisi = freshEvrak
     mergedData.evrakNo = freshEvrak
   }

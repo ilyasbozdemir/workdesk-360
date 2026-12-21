@@ -979,11 +979,14 @@ export class InstitutionalHeaderProvider
     // girdiği değer read-path'te yeniden üretilerek ezilmez.
     const isLegacyAutoEvrakCopy = /^\d{4}\/\d+$/.test(currentEvrak)
     if (currentEvrak && !isLegacyAutoEvrakCopy) {
-      // Dosyada zaten resmi/geçerli bir evrak sayısı varsa doğrudan miras/kalıtım al!
-      detsisEvrakSayisi = currentEvrak
+      // Dosyada zaten resmi/geçerli bir evrak sayısı varsa doğrudan miras/kalıtım al (Z- öneki kaldırılır)
+      detsisEvrakSayisi = currentEvrak.replace(/^Z-/i, '')
     } else if (dosyaId && this.evrakSayisiResolver) {
       try {
-        detsisEvrakSayisi = await this.evrakSayisiResolver(dosyaId, execQuery)
+        const resolvedEvrak = await this.evrakSayisiResolver(dosyaId, execQuery)
+        detsisEvrakSayisi = typeof resolvedEvrak === 'string'
+          ? resolvedEvrak.replace(/^Z-/i, '')
+          : resolvedEvrak
         // NOT: Evrak sayısını kalıcı DB'ye yazmak InstitutionalHeaderProvider'ın (read-path) sorumluluğu değildir.
         // Salt-okunur execQuery üzerinden UPDATE yapmak MainSqlExecutor.assertReadOnlyQuery'yi ihlal eder.
         // Kalıcı yazma saveDocumentToDb → db:transaction (write-path) üzerinden yapılır.

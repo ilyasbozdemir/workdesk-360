@@ -7,7 +7,7 @@ import {
 } from "../evrakSayisiGenerator";
 
 describe("evrakSayisiGenerator (Onay Belgesi Sayı / İşlem No)", () => {
-  it("varsayılan olarak Z-[DETSIS]-[SDP]-[YIL]/[SIRA_NO] formatını üretir", () => {
+  it("varsayılan olarak Z- öneki olmadan [DETSIS]-[SDP]-[YIL]/[SIRA_NO] formatını üretir", () => {
     const result = generateOnayEvrakSayisi({
       detsisNo: "56383307",
       alimTuru: "Mal Alımı",
@@ -15,7 +15,7 @@ describe("evrakSayisiGenerator (Onay Belgesi Sayı / İşlem No)", () => {
       existingEvrakSayilariForYear: [],
     });
 
-    expect(result).toBe("Z-56383307-934.01-2026/1");
+    expect(result).toBe("56383307-934.01-2026/1");
   });
 
   it("ayarlardan E veya Z belge türü seçilebilmesini destekler", () => {
@@ -55,7 +55,7 @@ describe("evrakSayisiGenerator (Onay Belgesi Sayı / İşlem No)", () => {
       activeYear: 2026,
       existingEvrakSayilariForYear: existing,
     });
-    expect(next).toBe("Z-56383307-934.03-2026/5");
+    expect(next).toBe("56383307-934.03-2026/5");
   });
 
   it("yeni yıla geçildiğinde (örneğin 2027) sayaç otomatik olarak 1'den başlar", () => {
@@ -70,10 +70,10 @@ describe("evrakSayisiGenerator (Onay Belgesi Sayı / İşlem No)", () => {
       existingEvrakSayilariForYear: existing,
     });
 
-    expect(next2027).toBe("Z-56383307-934.01-2027/1");
+    expect(next2027).toBe("56383307-934.01-2027/1");
   });
 
-  it("dosyada geçerli formatta evrak_sayisi zaten varsa korur", () => {
+  it("dosyada geçerli formatta evrak_sayisi zaten varsa Z- önekini temizleyerek korur", () => {
     const result = generateOnayEvrakSayisi({
       detsisNo: "56383307",
       alimTuru: "Mal Alımı",
@@ -82,6 +82,6 @@ describe("evrakSayisiGenerator (Onay Belgesi Sayı / İşlem No)", () => {
       currentDosyaEvrakSayisi: "Z-56383307-934.01-2026/2",
     });
 
-    expect(result).toBe("Z-56383307-934.01-2026/2");
+    expect(result).toBe("56383307-934.01-2026/2");
   });
 });
