@@ -9,7 +9,13 @@ export function formatOfficialEvrakSayisi(options: {
   teminNo?: string | null;
   yil?: number | string | null;
 }): string {
-  const current = String(options.evrakSayisi || '')
+  const raw = String(options.evrakSayisi || '').trim();
+  const strippedZ = raw.replace(/^Z-/i, '').trim();
+  if (strippedZ && /^(?:E-)?\d+-\d+\.\d+-\d{4}\/\d+$/i.test(strippedZ)) {
+    return strippedZ;
+  }
+
+  const current = strippedZ
     .replace(/^E-/i, '')
     .replace(/^-+/, '')
     .trim();
@@ -26,6 +32,12 @@ export function formatOfficialEvrakSayisi(options: {
     sdpAltKodu = '03';
   }
   const sdpKodu = `934.${sdpAltKodu}`;
+
+  const cleanTeminNo = String(options.teminNo || '').trim();
+  const teminMatch = cleanTeminNo.match(/^(\d{4})\/(\d+)$/);
+  if (teminMatch) {
+    return `${detsis}-${sdpKodu}-${teminMatch[1]}/${parseInt(teminMatch[2], 10)}`;
+  }
 
   let seqNumber = 1;
   const numSource = String(options.sayisi || options.teminNo || current || '');
@@ -46,19 +58,21 @@ export function formatOfficialEvrakSayisi(options: {
 
 /**
  * Şablon verisinden resmi EBYS/DETSIS evrak sayısını tek merkezden çözer.
- * Eğer `evrakSayisi` zaten `E-...` formatında (ve `/` içermeden) geliyorsa aynen korur;
- * aksi halde `formatOfficialEvrakSayisi` ile üretir.
+ * Dosya tablosundan gelen `evrakSayisi` / `evrakNo` değerini (Z- önekini temizleyerek)
+ * olduğu gibi korur; yalnızca boşsa `formatOfficialEvrakSayisi` ile üretir.
  */
 export function resolveFormattedEvrakNo(data: Record<string, any> = {}): string {
-  if (
-    data.evrakSayisi &&
-    String(data.evrakSayisi).startsWith('E-') &&
-    !String(data.evrakSayisi).includes('/')
-  ) {
-    return String(data.evrakSayisi);
+  const rawEvrak = String(data.evrakSayisi || data.evrakNo || '').trim().replace(/^Z-/i, '');
+  if (rawEvrak) {
+    if (
+      /^(?:E-)?\d+-\d+\.\d+-\d{4}\/\d+$/i.test(rawEvrak) ||
+      (rawEvrak.startsWith('E-') && !rawEvrak.includes('/'))
+    ) {
+      return rawEvrak;
+    }
   }
   return formatOfficialEvrakSayisi({
-    evrakSayisi: data.evrakSayisi,
+    evrakSayisi: rawEvrak || data.evrakSayisi,
     detsisNo: data.detsisNo,
     tur: data.tur ?? data.alimTuru,
     sayisi: data.sayisi ?? data.siraNo,
@@ -224,8 +238,20 @@ export async function resolveEvrakSayisi(
     }
 
     // Eğer dosyadaki evrak sayısı resmi formattaysa koru; resmi belgeye verilen sayı esastır
-    if (existingEvrak && !existingEvrak.includes('/') && /^\d+-\d+\.\d+-\d+$/.test(existingEvrak)) {
-      return existingEvrak;
+    const cleanedExistingEvrak = existingEvrak.replace(/^Z-/i, '').trim();
+    const teminMatch = dosyaSayisi.match(/^(\d{4})\/(\d+)$/);
+    if (cleanedExistingEvrak && /^(?:E-)?\d+-\d+\.\d+-\d{4}\/\d+$/i.test(cleanedExistingEvrak)) {
+      if (!teminMatch) {
+        return cleanedExistingEvrak;
+      }
+      const normalizedTeminSuffix = `${teminMatch[1]}/${parseInt(teminMatch[2], 10)}`;
+      const existingSuffixMatch = cleanedExistingEvrak.match(/-(\d{4}\/\d+)$/);
+      if (existingSuffixMatch && existingSuffixMatch[1] === normalizedTeminSuffix) {
+        return cleanedExistingEvrak;
+      }
+    }
+    if (cleanedExistingEvrak && !cleanedExistingEvrak.includes('/') && /^\d+-\d+\.\d+-\d+$/.test(cleanedExistingEvrak)) {
+      return cleanedExistingEvrak;
     }
 
     // SDP Standart Dosya Planı Kodu: 934.01 (Mal Alımı), 934.02 (Hizmet/Danışmanlık), 934.03 (Yapım İşi)
@@ -238,6 +264,11 @@ export async function resolveEvrakSayisi(
       sdpAltKodu = '01';
     }
     const sdpKodu = `934.${sdpAltKodu}`;
+
+    // Dosyanın temin_no değeri (örn. 2025/1) varsa resmi sayı doğrudan bununla hizalanır
+    if (teminMatch) {
+      return `${detsisNo}-${sdpKodu}-${teminMatch[1]}/${parseInt(teminMatch[2], 10)}`;
+    }
 
     let seqNumber: number | null = teminSeq;
 

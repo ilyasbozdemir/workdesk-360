@@ -197,7 +197,7 @@ const TEMPLATE_META_MAP: Record<string, TemplateStageMeta> = {
   },
   "kabul-edilen-teklif": {
     shortTitle: "Sipariş Mektubu",
-    fullTitle: "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+    fullTitle: "Kabul Edilen Teklif Mektubu",
     stage: "sozlesme_kabul",
     order: 41,
   },

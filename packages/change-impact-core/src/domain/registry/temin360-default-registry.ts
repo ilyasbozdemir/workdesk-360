@@ -195,7 +195,11 @@ const RAW_TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] = [
     "birim-fiyat-teklif-mektubu",
     "Birim Fiyat Teklif Cetveli",
     {
-      aliases: ["birim_fiyat_teklif_mektubu", "birim-fiyat-teklif-cetveli", "teklif_cetveli"],
+      aliases: [
+        "birim_fiyat_teklif_mektubu",
+        "birim-fiyat-teklif-cetveli",
+        "teklif_cetveli",
+      ],
     },
   ),
   createStandardItemListTemplate(
@@ -230,7 +234,7 @@ const RAW_TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] = [
   ),
   createStandardItemListTemplate(
     "kabul-edilen-teklif",
-    "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+    "Kabul Edilen Teklif Mektubu",
     { aliases: ["kabul_edilen_teklif"], includesCostChain: true },
   ),
   createStandardItemListTemplate(

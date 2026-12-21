@@ -138,7 +138,7 @@ describe("P1 N+1 IPC/SQL Optimizasyonu ve Mapping Çözümleme Benchmark", () =>
     expect(
       executedSqls.some((s) => s.includes("SELECT id, temin_no, evrak_sayisi")),
     ).toBe(false);
-    expect(result.evrakSayisi).toBe("96904102-934.01-0042");
+    expect(result.evrakSayisi).toBe("96904102-934.01-2026/42");
     expect(elapsedMs).toBeLessThan(100);
   });
 });

@@ -144,8 +144,8 @@ describe('DocumentPreviewModalV3 - previewData modular helpers', () => {
     // SOURCE fields take fresh source data when present
     expect(merged.ihtiyacKalemleri[0].malzemeAdi).toBe('Orijinal Kaynak Malzeme')
     expect(merged.ozelGerekce).toBe('Acil ihtiyaç nedeniyle')
-    // Preserve fields are preserved from snapshot when filled
-    expect(merged.evrakSayisi).toBe('2026/001-Revize')
+    // evrakSayisi is always sourced from the dossier table (never preserved from stale snapshot)
+    expect(merged.evrakSayisi).toBe('2026/001')
     // Source data not present in snapshot remains intact
     expect(merged.harcamaYetkilisiAdi).toBe('Ali Veli')
 

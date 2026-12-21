@@ -766,7 +766,7 @@
     {
       "templateKey": "kabul-edilen-teklif",
       "registryKey": "kabul_edilen_teklif",
-      "ad": "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+      "ad": "Kabul Edilen Teklif Mektubu",
       "category": "Sipariş & Sözleşme",
       "mappingFile": "packages/document-templates/src/templates/kabul-edilen-teklif/data.mapping.ts",
       "mappingExportName": "dataMapping",

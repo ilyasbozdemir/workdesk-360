@@ -99,7 +99,12 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
 ): T {
   if (!existingSnapshot) return { ...freshSourceData }
   if (!freshSourceData) return { ...existingSnapshot }
-  if ((existingSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+  if (
+    (existingSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true ||
+    existingSnapshot.isLocked === true ||
+    existingSnapshot.is_locked === true ||
+    existingSnapshot.is_locked === 1
+  ) {
     return { ...existingSnapshot }
   }
 
@@ -158,14 +163,12 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
     }
   }
 
-  // 1.1 Evrak sayısı PRESERVE alanıdır: dosyaya/kullanıcıya ait resmî numara esastır.
-  // Taze kaynaktan yalnızca snapshot'ta hiç değer yokken doldurulur; aksi halde
-  // kullanıcının/dosyanın numarası otomatik üretilen değerle ezilmez.
-  if (!isCleared('evrakSayisi')) {
-    const existingEvrak = String(existingSnapshot.evrakSayisi ?? '').trim()
-    const freshEvrak = freshSourceData.evrakSayisi
-    if (!existingEvrak && isNonEmptyValue(freshEvrak)) {
-      merged.evrakSayisi = freshEvrak
+  // 1.1 Evrak sayısı (tek otorite: dosya tablosu / freshSourceData)
+  // Snapshot'ta preserve edilmez; _clearedFields'te olsa bile taze kaynaktan alınır.
+  for (const ek of ['evrakSayisi', 'evrakNo'] as const) {
+    const freshVal = String(freshSourceData[ek] ?? '').trim().replace(/^Z-/i, '')
+    if (freshVal) {
+      merged[ek] = freshVal
     }
   }
 

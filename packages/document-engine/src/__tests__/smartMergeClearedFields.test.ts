@@ -87,12 +87,12 @@ describe("smartMerge — bilinçli alan silme (_clearedFields) koruması", () =>
     expect(merged.yaklasikMaliyet).toBe(100);
   });
 
-  it("kullanıcının/dosyanın evrak sayısı otomatik üretilen değerle ezilmez", () => {
+  it("evrak sayısı snapshot'ta preserve edilmez; dosya tablosundan (taze kaynak) gelen değer kullanılır", () => {
     const merged = smartMergeDocumentData(
       { evrakSayisi: "E-999888" },
       { evrakSayisi: "10234521-934.01-0001" },
     );
-    expect(merged.evrakSayisi).toBe("E-999888");
+    expect(merged.evrakSayisi).toBe("10234521-934.01-0001");
   });
 
   it("snapshot'ta evrak sayısı yoksa taze kaynaktan doldurulur", () => {
@@ -101,6 +101,29 @@ describe("smartMerge — bilinçli alan silme (_clearedFields) koruması", () =>
       { evrakSayisi: "10234521-934.01-0001" },
     );
     expect(merged.evrakSayisi).toBe("10234521-934.01-0001");
+  });
+
+  it("snapshot'ta dosyayla uyuşmayan eski otomatik evrak sayısı (2026/4) varsa dosya tablosundan gelen sayıyla (2025/1) ezilir", () => {
+    const merged = smartMergeDocumentData(
+      { evrakSayisi: "50672572-934.01-2026/4", evrakNo: "50672572-934.01-2026/4" },
+      { evrakSayisi: "50672572-934.01-2025/1", evrakNo: "50672572-934.01-2025/1" },
+    );
+    expect(merged.evrakSayisi).toBe("50672572-934.01-2025/1");
+    expect(merged.evrakNo).toBe("50672572-934.01-2025/1");
+  });
+
+  it("snapshot'ta eski formatsız/yıl-sırasız otomatik evrak sayısı varsa dosya tablosundaki standart formatla ezilir", () => {
+    const mergedLegacy = smartMergeDocumentData(
+      { evrakSayisi: "50672572-934.01-0001" },
+      { evrakSayisi: "50672572-934.01-2025/1" },
+    );
+    expect(mergedLegacy.evrakSayisi).toBe("50672572-934.01-2025/1");
+
+    const mergedTemin = smartMergeDocumentData(
+      { evrakSayisi: "2025/1" },
+      { evrakSayisi: "50672572-934.01-2025/1" },
+    );
+    expect(mergedTemin.evrakSayisi).toBe("50672572-934.01-2025/1");
   });
 
   it("temizlenen unvan alanı titles-and-commissions modunda aynı kişi olsa bile geri doldurulmaz", () => {

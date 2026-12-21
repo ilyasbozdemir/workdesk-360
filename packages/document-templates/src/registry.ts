@@ -602,7 +602,7 @@ export const templateRegistry = {
   kabul_edilen_teklif: {
     id: "kabul-edilen-teklif",
     name: "KabulEdilenTeklif",
-    title: "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+    title: "Kabul Edilen Teklif Mektubu",
     category: "3-siparis-ve-sozlesme",
     categoryLabel: "Sipariş & Sözleşme",
     description:
@@ -620,7 +620,7 @@ export const templateRegistry = {
       supportsLogos: true,
     },
     standartFormKodu: "KİK Tebliği m.22",
-    standartFormAdi: "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+    standartFormAdi: "Kabul Edilen Teklif Mektubu",
   },
   dogrudan_temin_onay_belgesi: {
     id: "dogrudan-temin-onay-belgesi",

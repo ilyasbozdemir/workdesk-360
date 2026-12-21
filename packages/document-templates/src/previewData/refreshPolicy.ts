@@ -10,8 +10,6 @@
  */
 
 export const PRESERVE_FIELDS = new Set([
-  'evrakSayisi',
-  'evrakNo',
   'dosyaNo',
   'teminNo',
   'kurumUst',
@@ -88,6 +86,8 @@ export const COMMISSION_PERSONNEL_FIELDS = new Set([
 ])
 
 export const SOURCE_FIELDS = new Set([
+  'evrakSayisi',
+  'evrakNo',
   'items',
   'bids',
   'fileFirms',
@@ -146,7 +146,12 @@ export function applyRefreshPolicy(
   if (!savedSnapshot || typeof savedSnapshot !== 'object') {
     return merged
   }
-  if ((savedSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+  if (
+    (savedSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true ||
+    savedSnapshot.isLocked === true ||
+    savedSnapshot.is_locked === true ||
+    savedSnapshot.is_locked === 1
+  ) {
     return { ...savedSnapshot }
   }
 
@@ -159,7 +164,10 @@ export function applyRefreshPolicy(
   )
 
   // Snapshot'ta tamamen silinmiş (undefined/null) temizlenmiş alanlar da kaynaktan doldurulmaz.
+  // İstisna: evrakSayisi / evrakNo dosya tablosunun tek otoritesidir; yenilemede her zaman taze kaynaktan alınır.
+  const ALWAYS_SOURCE_FIELDS = new Set(['evrakSayisi', 'evrakNo'])
   for (const clearedKey of clearedFields) {
+    if (ALWAYS_SOURCE_FIELDS.has(clearedKey)) continue
     const savedVal = savedSnapshot[clearedKey]
     if (savedVal === undefined || savedVal === null) {
       merged[clearedKey] = ''
@@ -170,7 +178,18 @@ export function applyRefreshPolicy(
     if (val === undefined || val === null) continue
 
     if (key === '_clearedFields') {
-      merged[key] = val
+      merged[key] = Array.isArray(val)
+        ? val.filter((k: unknown) => typeof k !== 'string' || !ALWAYS_SOURCE_FIELDS.has(k))
+        : val
+      continue
+    }
+
+    if (ALWAYS_SOURCE_FIELDS.has(key)) {
+      if (isNonEmptyValue(sourceData[key])) {
+        merged[key] = String(sourceData[key]).trim().replace(/^Z-/i, '')
+      } else if (isNonEmptyValue(val)) {
+        merged[key] = String(val).trim().replace(/^Z-/i, '')
+      }
       continue
     }
 

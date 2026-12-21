@@ -10,28 +10,81 @@ interface SozlesmeyeDavetProps {
   orientation?: "portrait" | "landscape";
 }
 
+function parseNumericValue(raw: unknown): number {
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : 0;
+  const str = String(raw || "").trim();
+  if (!str) return 0;
+  const normalized = str.includes(",")
+    ? str.replace(/\./g, "").replace(",", ".").replace(/[^0-9.-]/g, "")
+    : str.replace(/[^0-9.-]/g, "");
+  const n = parseFloat(normalized);
+  return Number.isFinite(n) ? n : 0;
+}
+
 export function SozlesmeyeDavet({
   data = {},
   pageSize = "A4",
   orientation = "portrait",
 }: SozlesmeyeDavetProps) {
-  const yuklenici = data.yukleniciFirma || data.firmaUnvan || "YÜKLENİCİ FİRMA";
+  const winnerFirm =
+    data.winnerFirm && typeof data.winnerFirm === "object"
+      ? data.winnerFirm
+      : null;
+  const yuklenici =
+    data.yukleniciFirma ||
+    data.kazananFirma ||
+    data.firmaUnvani ||
+    data.firmaUnvan ||
+    winnerFirm?.unvan ||
+    "";
+  const yukleniciAdresi =
+    data.yukleniciAdresi ||
+    data.firmaAdresi ||
+    winnerFirm?.adres ||
+    "";
+  const yukleniciIlce =
+    data.yukleniciIlce ||
+    data.firmaIlce ||
+    winnerFirm?.ilce ||
+    "";
+  const yukleniciIl =
+    data.yukleniciIl ||
+    data.firmaIl ||
+    winnerFirm?.il ||
+    "";
+
   const items = data.ihtiyacKalemleri || [];
-  const genelToplamNum = typeof data.genelToplam === "number"
-    ? data.genelToplam
-    : parseFloat(
-      String(data.genelToplam || "0").replace(/[^0-9,.-]/g, "").replace(
-        ",",
-        ".",
-      ),
-    ) || 0;
-  const pulBedeli = data.pulBedeli ||
+  const rawGenelToplam = data.genelToplam ?? data.sozlesmeBedeli ?? "";
+  const genelToplamNum = parseNumericValue(rawGenelToplam);
+  const formattedGenelToplam =
+    rawGenelToplam !== ""
+      ? (typeof rawGenelToplam === "number"
+        ? rawGenelToplam.toLocaleString("tr-TR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+        : String(rawGenelToplam))
+      : "";
+  const pulBedeli =
+    data.pulBedeli ||
     (genelToplamNum > 0
       ? (genelToplamNum * 0.00948).toLocaleString("tr-TR", {
         minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+        maximumFractionDigits: 5,
       })
-      : "-");
+      : "");
+
+  const kurumAdi = data.kurumAdi || "";
+  const yetkiliAdi =
+    data.baskanAdi ||
+    data.onaylayanPersonelAdi ||
+    data.harcamaYetkilisiAdi ||
+    "";
+  const yetkiliUnvan =
+    data.baskanUnvan ||
+    data.onaylayanPersonelUnvan ||
+    data.harcamaYetkilisiUnvani ||
+    "";
 
   return (
     <DocumentLayout
@@ -51,158 +104,152 @@ export function SozlesmeyeDavet({
           lineHeight: 1.5,
         }}
       >
-        {/* INFO: SAYI & TARIH */}
         <table
           style={{
             width: "100%",
             borderCollapse: "collapse",
-            marginBottom: "16px",
-            fontSize: "10.5pt",
+            marginBottom: "18px",
+            fontSize: "11pt",
           }}
         >
           <tbody>
             <tr>
-              <td style={{ padding: "3px 0" }}>
-                <strong>Sayı:</strong>{" "}
+              <td style={{ padding: "2px 0" }}>
+                Sayı&nbsp;&nbsp;:{" "}
                 <EditableField
                   name="evrakSayisi"
                   value={data.evrakSayisi}
                   placeholder="Evrak Sayısı"
                 />
               </td>
-              <td style={{ textAlign: "right", padding: "3px 0" }}>
-                <strong>Tarih:</strong>{" "}
+              <td style={{ textAlign: "right", padding: "2px 0" }}>
                 <DateEditableField
                   name="dosyaTarihi"
                   value={data.dosyaTarihi || data.tarih}
-                  placeholder="GG.AA.YYYY"
+                  placeholder="GG/AA/YYYY"
                 />
               </td>
             </tr>
             <tr>
-              <td colSpan={2} style={{ padding: "3px 0" }}>
-                <strong>Konu:</strong> Sözleşmeye Davet
+              <td colSpan={2} style={{ padding: "2px 0" }}>
+                Konu&nbsp;&nbsp;: Sözleşmeye Davet
               </td>
             </tr>
           </tbody>
         </table>
 
-        {/* RECIPIENT */}
         <div
           style={{
             textAlign: "center",
-            margin: "16px 0 20px 0",
-            fontSize: "11.5pt",
+            margin: "32px 0 28px 0",
+            fontSize: "11pt",
             lineHeight: 1.5,
           }}
         >
           Sayın,{" "}
-          <span style={{ fontWeight: "bold" }}>
-            <EditableField
-              name="yukleniciFirma"
-              value={yuklenici}
-              placeholder="Yüklenici Firma"
-            />
-          </span>
-          <br />
-          {data.yukleniciAdresi && (
-            <span>
-              {data.yukleniciAdresi}
-              <br />
-            </span>
+          <EditableField
+            name="yukleniciFirma"
+            value={yuklenici}
+            placeholder="Yüklenici Firma"
+          />
+          {yukleniciAdresi && (
+            <div>
+              <EditableField
+                name="yukleniciAdresi"
+                value={yukleniciAdresi}
+                placeholder="Adres"
+              />
+            </div>
           )}
-          {data.yukleniciIlce && <span>{data.yukleniciIlce}</span>}
-          {data.yukleniciIl && <span>/{data.yukleniciIl}</span>}
+          {(yukleniciIlce || yukleniciIl) && (
+            <div>
+              {yukleniciIlce ? `${yukleniciIlce} ` : ""}
+              {yukleniciIl || ""}
+            </div>
+          )}
         </div>
 
-        {/* INTEREST */}
-        <div style={{ marginBottom: "14px", fontSize: "10.5pt" }}>
-          <strong>İlgi:</strong> Bila tarihli teklifiniz.
+        <div style={{ marginBottom: "18px", fontSize: "11pt" }}>
+          İlgi: Bila tarihli teklifiniz.
         </div>
 
-        {/* BODY */}
         <div
           style={{
             textAlign: "justify",
-            marginBottom: "20px",
-            lineHeight: 1.5,
-            fontSize: "10.5pt",
+            marginBottom: "24px",
+            lineHeight: 1.6,
+            fontSize: "11pt",
           }}
         >
-          <div style={{ textIndent: "1.2cm", marginBottom: "8px" }}>
-            İdaremiz bünyesinde gerçekleştirilen &ldquo;<strong>
-              <EditableField
-                name="dosyaKonusu"
-                value={data.dosyaKonusu ?? data.isinAdi}
-                placeholder="İşin Konusu"
-              />
-            </strong>&rdquo; işi uhdenizde kalmıştır.
+          <div style={{ textIndent: "30px" }}>
+            {kurumAdi ? `${kurumAdi} ` : ""}
+            <EditableField
+              name="dosyaKonusu"
+              value={data.dosyaKonusu ?? data.isinAdi}
+              placeholder="İşin Konusu"
+            />{" "}
+            uhdenizde kalmıştır.
           </div>
-          <div style={{ textIndent: "1.2cm", marginBottom: "8px" }}>
+          <div>
             Yasal yükümlülükleri yerine getirmek suretiyle işe ilişkin
-            sözleşmeyi tebliğden itibaren <strong>10 (on) takvim günü</strong>
-            {" "}
-            içerisinde imzalamanız gerekmektedir.
+            sözleşmeyi imzalamanız gerekmektedir.
           </div>
-          <div style={{ textIndent: "1.2cm" }}>
-            Bilgilerinizi ve gereğini rica ederim.
-          </div>
+          <div>Bilgilerinizi ve gereğini rica ederim.</div>
         </div>
 
-        {/* SIGNATURE */}
         <div
           style={{
             width: "100%",
-            marginBottom: "24px",
+            marginBottom: "40px",
             display: "flex",
             justifyContent: "flex-end",
           }}
         >
-          <div style={{ width: "240px", textAlign: "center", lineHeight: 1.4 }}>
-            <div style={{ fontWeight: "bold", fontSize: "10.5pt" }}>
+          <div style={{ minWidth: "220px", textAlign: "center", lineHeight: 1.4 }}>
+            <div>
               <EditableField
                 name="baskanAdi"
-                value={data.baskanAdi ?? data.onaylayanPersonelAdi}
+                value={yetkiliAdi}
                 placeholder="Ad Soyad"
               />
             </div>
-            <div style={{ fontSize: "9.5pt", color: "#333" }}>
+            <div>
               <EditableField
                 name="baskanUnvan"
-                value={data.baskanUnvan ??
-                  (data.onaylayanPersonelUnvan || "Harcama Yetkilisi")}
+                value={yetkiliUnvan}
                 placeholder="Ünvan"
               />
             </div>
           </div>
         </div>
 
-        {/* ITEMS TABLE */}
         <table
           style={{
             width: "100%",
             borderCollapse: "collapse",
-            marginBottom: "20px",
-            fontSize: "9pt",
+            marginBottom: "48px",
+            fontSize: "10pt",
           }}
         >
           <thead>
-            <tr style={{ backgroundColor: "#f7f7f7" }}>
+            <tr>
               <th
                 style={{
                   border: "1px solid #000",
                   padding: "5px 6px",
                   width: "8%",
                   textAlign: "center",
+                  fontWeight: "normal",
                 }}
               >
-                Sıra No
+                Sıra<br />No
               </th>
               <th
                 style={{
                   border: "1px solid #000",
                   padding: "5px 6px",
-                  textAlign: "left",
+                  textAlign: "center",
+                  fontWeight: "normal",
                 }}
               >
                 Malın / İşin Adı
@@ -211,8 +258,9 @@ export function SozlesmeyeDavet({
                 style={{
                   border: "1px solid #000",
                   padding: "5px 6px",
-                  width: "14%",
-                  textAlign: "right",
+                  width: "12%",
+                  textAlign: "center",
+                  fontWeight: "normal",
                 }}
               >
                 Miktar
@@ -223,6 +271,7 @@ export function SozlesmeyeDavet({
                   padding: "5px 6px",
                   width: "12%",
                   textAlign: "center",
+                  fontWeight: "normal",
                 }}
               >
                 Birim
@@ -231,151 +280,129 @@ export function SozlesmeyeDavet({
                 style={{
                   border: "1px solid #000",
                   padding: "5px 6px",
-                  width: "18%",
-                  textAlign: "right",
+                  width: "16%",
+                  textAlign: "center",
+                  fontWeight: "normal",
                 }}
               >
-                Birim Fiyat (TL)
+                Birim Fiyat
               </th>
               <th
                 style={{
                   border: "1px solid #000",
                   padding: "5px 6px",
-                  width: "18%",
-                  textAlign: "right",
+                  width: "16%",
+                  textAlign: "center",
+                  fontWeight: "normal",
                 }}
               >
-                Tutar (TL)
+                Tutar
               </th>
             </tr>
           </thead>
           <tbody>
-            {items.length > 0
-              ? (
-                items.map((item: any, idx: number) => (
-                  <tr key={idx}>
-                    <td
-                      style={{
-                        border: "1px solid #000",
-                        padding: "4px 6px",
-                        textAlign: "center",
-                      }}
-                    >
-                      {idx + 1}
-                    </td>
-                    <td
-                      style={{ border: "1px solid #000", padding: "4px 6px" }}
-                    >
-                      {item.malzemeAdi || item.aciklama || "-"}
-                    </td>
-                    <td
-                      style={{
-                        border: "1px solid #000",
-                        padding: "4px 6px",
-                        textAlign: "right",
-                      }}
-                    >
-                      {item.miktar || 1}
-                    </td>
-                    <td
-                      style={{
-                        border: "1px solid #000",
-                        padding: "4px 6px",
-                        textAlign: "center",
-                      }}
-                    >
-                      {item.birimi || "Adet"}
-                    </td>
-                    <td
-                      style={{
-                        border: "1px solid #000",
-                        padding: "4px 6px",
-                        textAlign: "right",
-                      }}
-                    >
-                      {item.enDusukFiyat || item.birimFiyat || "-"}
-                    </td>
-                    <td
-                      style={{
-                        border: "1px solid #000",
-                        padding: "4px 6px",
-                        textAlign: "right",
-                        fontWeight: "bold",
-                      }}
-                    >
-                      {item.toplamBedel || "-"}
-                    </td>
-                  </tr>
-                ))
-              )
-              : (
-                <tr>
-                  <td
-                    colSpan={6}
-                    style={{
-                      border: "1px solid #000",
-                      padding: "6px",
-                      textAlign: "center",
-                      color: "#666",
-                    }}
-                  >
-                    Kalem listesi bulunamadı.
-                  </td>
-                </tr>
-              )}
+            {items.map((item: any, idx: number) => (
+              <tr key={idx}>
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "4px 6px",
+                    textAlign: "center",
+                  }}
+                >
+                  {item.siraNo || idx + 1}
+                </td>
+                <td style={{ border: "1px solid #000", padding: "4px 6px" }}>
+                  {item.malzemeAdi || item.kalem_adi || item.aciklama || ""}
+                </td>
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "4px 6px",
+                    textAlign: "right",
+                  }}
+                >
+                  {item.miktar ?? ""}
+                </td>
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "4px 6px",
+                    textAlign: "center",
+                  }}
+                >
+                  {item.birimi || item.birim || ""}
+                </td>
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "4px 6px",
+                    textAlign: "right",
+                  }}
+                >
+                  {item.enDusukFiyat || item.birimFiyat || ""}
+                </td>
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "4px 6px",
+                    textAlign: "right",
+                  }}
+                >
+                  {item.toplamBedel || item.toplamTutar || ""}
+                </td>
+              </tr>
+            ))}
             <tr>
               <td
                 colSpan={5}
                 style={{
                   border: "1px solid #000",
-                  padding: "5px 6px",
+                  padding: "4px 6px",
                   textAlign: "right",
-                  fontWeight: "bold",
                 }}
               >
-                Genel Toplam (KDV Hariç)
+                Genel Toplam(KDV Hariç)
               </td>
               <td
                 style={{
                   border: "1px solid #000",
-                  padding: "5px 6px",
+                  padding: "4px 6px",
                   textAlign: "right",
-                  fontWeight: "bold",
                 }}
               >
                 <EditableField
                   name="genelToplam"
-                  value={data.genelToplam ? `${data.genelToplam} TL` : "-"}
-                  placeholder="0,00 TL"
+                  value={formattedGenelToplam}
+                  placeholder=""
                 />
               </td>
             </tr>
           </tbody>
         </table>
 
-        {/* CONTRACT SUMMARY */}
         <table
           style={{
             width: "100%",
             borderCollapse: "collapse",
-            fontSize: "10pt",
+            fontSize: "11pt",
           }}
         >
           <tbody>
             <tr>
-              <td style={{ width: "260px", padding: "3px 0" }}>
-                <strong>Sözleşme Bedeli:</strong>
-              </td>
-              <td style={{ padding: "3px 0", fontWeight: "bold" }}>
-                {data.genelToplam || data.sozlesmeBedeli || "-"} TL
+              <td style={{ padding: "3px 0" }}>
+                Sözleşme Bedeli: &nbsp;
+                <span style={{ paddingLeft: "100px" }}>
+                  {formattedGenelToplam ? `${formattedGenelToplam} TL` : ""}
+                </span>
               </td>
             </tr>
             <tr>
               <td style={{ padding: "3px 0" }}>
-                <strong>Sözleşme Pul Bedeli (%0,948):</strong>
-              </td>
-              <td style={{ padding: "3px 0", fontWeight: "bold" }}>
-                {pulBedeli} TL
+                Sözleşme Pul Bedeli %0,948 &nbsp; :{" "}
+                <span style={{ paddingLeft: "20px" }}>
+                  {pulBedeli ? `${pulBedeli} TL` : ""}
+                </span>
               </td>
             </tr>
           </tbody>

@@ -614,7 +614,12 @@ export async function refreshDocumentFromDb({
   if (!activeDosyaId || !resolvedId) return null
 
   // Kilitli (onaylı) snapshot kesinlikle taze veri ile ezilemez
-  if ((currentFormData?.snapshot as { locked?: boolean } | undefined)?.locked === true) {
+  if (
+    (currentFormData?.snapshot as { locked?: boolean } | undefined)?.locked === true ||
+    currentFormData?.isLocked === true ||
+    currentFormData?.is_locked === true ||
+    currentFormData?.is_locked === 1
+  ) {
     return currentFormData ?? null
   }
 

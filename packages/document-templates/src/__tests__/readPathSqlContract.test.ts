@@ -53,8 +53,8 @@ describe('D — Read-path SQL sözleşmesi: önizleme/çözümleme zinciri DB ya
       queryExecutor,
     )
 
-    expect(baseData.evrakSayisi).toBe('96904102-934.01-0012')
-    expect(baseData.evrakNo).toBe('96904102-934.01-0012')
+    expect(baseData.evrakSayisi).toBe('96904102-934.01-2026/12')
+    expect(baseData.evrakNo).toBe('96904102-934.01-2026/12')
     expect(executed.length).toBeGreaterThan(0)
     expect(executed.filter((sql) => WRITE_SQL_RE.test(sql))).toEqual([])
     expect(executed.some((sql) => /UPDATE\s+DATA_TeminDosyasi/i.test(sql))).toBe(false)

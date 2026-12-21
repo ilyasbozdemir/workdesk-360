@@ -1036,10 +1036,14 @@ export class DocumentEngine {
     const canonicalKey = this.resolveKey(templateKey);
 
     // Kilitli (onaylı) snapshot kaynak veri ile birleştirilemez; mevcut kayıt aynen korunur
-    const existingSnap = (
-      (existingData || {}) as Record<string, unknown>
-    ).snapshot as { locked?: boolean } | undefined;
-    if (existingSnap?.locked === true) {
+    const existingObj = (existingData || {}) as Record<string, unknown>;
+    const existingSnap = existingObj.snapshot as { locked?: boolean } | undefined;
+    if (
+      existingSnap?.locked === true ||
+      existingObj.isLocked === true ||
+      existingObj.is_locked === true ||
+      existingObj.is_locked === 1
+    ) {
       return {
         dosyaId,
         templateKey: canonicalKey,

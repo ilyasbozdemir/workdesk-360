@@ -81,16 +81,19 @@ export async function resolveSnapshotOverlay(
 
   // DB Snapshot Data merged with Smart Refresh Policy (preserve + source + manual)
   if (snapshotData && typeof snapshotData === "object") {
-    finalData._hasSavedSnapshot = true;
-    finalData._isBaseDefaultAntet = false;
-    try {
-      const mergedByPolicy = applyRefreshPolicy(finalData, snapshotData);
-      for (const [key, val] of Object.entries(mergedByPolicy)) {
-        if (val !== undefined && val !== null) {
-          finalData[key] = val;
-        }
+    const isLockedSnapshot = Boolean(
+      snapshotData.isLocked === true ||
+        snapshotData.is_locked === true ||
+        snapshotData.is_locked === 1 ||
+        snapshotData.snapshot?.locked === true,
+    );
+    if (isLockedSnapshot) {
+      for (const k of Object.keys(finalData)) {
+        delete finalData[k];
       }
-
+      Object.assign(finalData, snapshotData);
+      finalData._hasSavedSnapshot = true;
+      finalData._isBaseDefaultAntet = false;
       if (snapshotData.showLogoLeft !== undefined) {
         activeLogoLeft = Boolean(snapshotData.showLogoLeft);
       }
@@ -103,8 +106,32 @@ export async function resolveSnapshotOverlay(
       if (snapshotData.kurumIci !== undefined) {
         finalData.kurumIci = Boolean(snapshotData.kurumIci);
       }
-    } catch (e) {
-      console.error("Failed to merge saved snapshot with refresh policy", e);
+    } else {
+      finalData._hasSavedSnapshot = true;
+      finalData._isBaseDefaultAntet = false;
+      try {
+        const mergedByPolicy = applyRefreshPolicy(finalData, snapshotData);
+        for (const [key, val] of Object.entries(mergedByPolicy)) {
+          if (val !== undefined && val !== null) {
+            finalData[key] = val;
+          }
+        }
+
+        if (snapshotData.showLogoLeft !== undefined) {
+          activeLogoLeft = Boolean(snapshotData.showLogoLeft);
+        }
+        if (snapshotData.showLogoRight !== undefined) {
+          activeLogoRight = Boolean(snapshotData.showLogoRight);
+        }
+        if (snapshotData.orientation) {
+          activeOrientation = snapshotData.orientation;
+        }
+        if (snapshotData.kurumIci !== undefined) {
+          finalData.kurumIci = Boolean(snapshotData.kurumIci);
+        }
+      } catch (e) {
+        console.error("Failed to merge saved snapshot with refresh policy", e);
+      }
     }
   } else {
     finalData._isBaseDefaultAntet = true;

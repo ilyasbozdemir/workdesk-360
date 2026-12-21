@@ -26,7 +26,7 @@ describe('Document Templates - mappingResolver Modular Helpers', () => {
     };
 
     const evrakSayisi = await resolveEvrakSayisi(5, mockExecutor);
-    expect(evrakSayisi).toBe('0000000-934.02-0042');
+    expect(evrakSayisi).toBe('0000000-934.02-2026/42');
   });
 
   it('resolveEvrakSayisi preserves existing official evrak_sayisi given to the document', async () => {

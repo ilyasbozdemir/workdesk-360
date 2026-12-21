@@ -974,13 +974,21 @@ export class InstitutionalHeaderProvider
       }
     }
 
-    // Eski otomatik "yyyy/n" (temin_no kopyası) dışındaki her dolu değer esastır:
-    // A formatı (DETSİS-SDP-SIRA), B formatı (Z-DETSİS-SDP-YIL/SIRA) veya kullanıcının
-    // girdiği değer read-path'te yeniden üretilerek ezilmez.
+    // Eski otomatik "yyyy/n" (temin_no kopyası) veya dosya temin_no'su ile uyuşmayan
+    // eski otomatik "DETSİS-SDP-YYYY/SIRA" (örn: temin_no 2025/1 iken 50672572-934.01-2026/4)
+    // dışındaki değerler doğrudan korunur; uyuşmazlıkta evrakSayisiResolver ile hizalanır.
     const isLegacyAutoEvrakCopy = /^\d{4}\/\d+$/.test(currentEvrak)
-    if (currentEvrak && !isLegacyAutoEvrakCopy) {
+    const teminNoMatch = dosyaTeminNo.match(/^(\d{4})\/(\d+)$/)
+    const cleanedEvrakNoZ = currentEvrak.replace(/^Z-/i, '')
+    const existingAutoMatch = cleanedEvrakNoZ.match(/^(?:E-)?\d+-\d+\.\d+-(\d{4}\/\d+)$/i)
+    const isMismatchedAutoEvrak = Boolean(
+      teminNoMatch &&
+        existingAutoMatch &&
+        existingAutoMatch[1] !== `${teminNoMatch[1]}/${parseInt(teminNoMatch[2], 10)}`,
+    )
+    if (currentEvrak && !isLegacyAutoEvrakCopy && !isMismatchedAutoEvrak) {
       // Dosyada zaten resmi/geçerli bir evrak sayısı varsa doğrudan miras/kalıtım al (Z- öneki kaldırılır)
-      detsisEvrakSayisi = currentEvrak.replace(/^Z-/i, '')
+      detsisEvrakSayisi = cleanedEvrakNoZ
     } else if (dosyaId && this.evrakSayisiResolver) {
       try {
         const resolvedEvrak = await this.evrakSayisiResolver(dosyaId, execQuery)
