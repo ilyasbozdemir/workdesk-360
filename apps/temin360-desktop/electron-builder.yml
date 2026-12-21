@@ -26,6 +26,7 @@ directories:
 files:
   - out/**/*
   - package.json
+  - CHANGELOG.md
   - '!**/.vscode/*'
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'

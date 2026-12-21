@@ -4,6 +4,67 @@ Bu dosyada TEMİN 360 (Doğrudan Temin ve İhale Yönetim Sistemi) uygulamasın�
 
 ---
 
+## [1.0.0-rc.98] - 2026-12-21
+
+### Eklenenler (Added)
+
+- **Belge Önizleme Motor Seçicisi & Sandbox İyileştirmeleri**: `DocumentEngine` için takılabilir `react` / `hbs` / `mustache` render sağlayıcıları ve V4/V5 Sandbox seçici desteği eklendi (`7e630331`).
+- **HBS Şablon Desteği & Header Mutabakatı**: Allowlist veri projeksiyonu (`hbsDataProjector`), header reconciliation ve V5 Sandbox paneli eklendi (`d2fc0398`).
+- **DocumentEditor Şerit Araç Çubuğu & Şablon Köprüsü**: `DocumentEditor` V3 yükleyicisine ve resmî sayfa kenar boşluklarına bağlandı; `template-platform` IPC köprüsü kuruldu (`afd4b710`, `b944827c`, `3df63052`).
+- **Bulut & Google Drive İyileştirmeleri**: Google Drive paneli inline hâle getirildi; bulut entegrasyonu sekme düzeni ve durum bildirimleri iyileştirildi (`ea429358`, `f59f7b54`).
+
+### Düzeltilenler (Fixed)
+
+- **Evrak Sayısı Ön Ek Düzeltmesi**: Üretilen ve çözümlenen evrak sayılarındaki (`evrakSayisi` / `evrakNo`) `Z-` ön eki kaldırıldı; snapshot verilerinde mutabakat sırasında temizleniyor (`4aadf838`, `815b52e7`).
+- **Fiyat Komisyonu Hidrasyonu**: `resolveDocument` çıktısında `fiyatKomisyonu` alanının dolu döndürülmesi sağlandı (`53b4ef88`).
+- **Sandbox Tip Güvenliği**: `SandboxTemplateMeta.capabilities` tipi `TemplateDefinition['capabilities']` olarak hizalandı (`ffc5227a`).
+- **Kabul Tutanağı / Fatura Senkronizasyonu (Issue #143)**: Kararlı `faturaId` / `tutanakId` sahiplik bağlantısı eklendi; numara temizleme/değiştirme, tekli/toplu silme, paylaşılan ve bağımsız (`mali_giris`) faturaların korunması ve `db:run` / JSON parse hata güvenliği sağlandı.
+- **Sürüm Notları (Changelog) Tutarsızlığı**: `app:get-changelog` IPC çıktısında `changelog` ve `appUpdates` alanları eşitlendi, `CHANGELOG.md` paketleme yapılandırmasına (`electron-builder.yml`) eklendi, sabit `1.0.0-beta.31` fallback kaydı kaldırıldı ve eski sürüm notu uyarı bandı eklendi.
+
+---
+
+## [1.0.0-rc.97] - 2026-12-20
+
+### Eklenenler (Added)
+
+- **Denetim Masası & Inline Belge Önizleme**: Merkezi denetim yönetimi için `DenetimMasasiScreen` ve inline önizleme bileşeni eklendi (`158a55ee`, `55afb7fb`).
+- **GlobalDocumentPreviewHost & V3/V4 Sandbox Modülerleşmesi**: Belge önizleme host'u ve V3/V4 sandbox ekranları modüler hale getirildi (`55e1102c`, `ed061723`, `c1c8df36`).
+- **Şablon Kayıt & Eşleme Güncellemeleri**: Şablon kayıt defteri, veri eşlemeleri ve test kapsama raporu güncellendi (`aab6126b`, `549ac27c`).
+
+### Düzeltilenler (Fixed)
+
+- **Google Drive Token Yenileme**: 401 manifest yanıtlarında token yenileme ve eşzamanlı çağrı tekilleştirmesi düzeltildi (`8e61425d`).
+- **Önizleme Otomatik Kayıt Döngüsü**: `GlobalDocumentPreviewHost` üzerinde autosave/render döngüsü durduruldu (`8b6da9b8`).
+
+---
+
+## [1.0.0-rc.96] - 2026-12-19
+
+### Eklenenler (Added)
+
+- **Schema v54 Belge Örneği Yaşam Döngüsü**: Veritabanında belge örneği yaşam döngüsü, revizyon geçmişi ve IPC/preload köprüsü eklendi (`415bb0b1`, `a4c3833d`).
+- **Firma Kalıcı Silme & Güvenlik Sertleştirmesi**: Firma detay sekmeleri, kalıcı silme akışı, yerel sır kasası ve ağ/veri güvenliği sertleştirmeleri eklendi (`3c3a52e0`, `b248fe81`).
+- **Fiyat Araştırması Rota Tanımları**: Şablonlar için rota tanımları, firma hedef çözümleyici ve rota veri köprüsü normalize edildi (`bdcc9345`, `21fc9a71`).
+
+### Düzeltilenler (Fixed)
+
+- **Şema Auto-Repair & RC Manifest Senkronizasyonu**: Temin dışı tablolarda auto-repair atlanması, v53 migration hizalaması ve arşiv kapanış durumu hesaplaması düzeltildi (`a8b960e9`, `afd85644`).
+
+---
+
+## [1.0.0-rc.95 ... 1.0.0-rc.93] - 2026-12-18
+
+### Eklenenler (Added)
+
+- **Sürümlü Handlebars İhtiyaç Listesi & Dosya Detay Ekranı**: Sürümlü HBS `ihtiyac-listesi`, şablon yöneticisi servisi ve `DosyaDetayScreen` bileşenleri eklendi (`ad83142d`, `18a83409`).
+
+### Düzeltilenler (Fixed)
+
+- **Komisyon Hidrasyonu & Birim Fiyat Cetveli Ayrımı**: Komisyon üyeleri hidrasyonu ve `birim-fiyat-teklif-cetveli` ayrıştırması düzeltildi (`7b0cdc38`).
+- **Temizlenen Alanların Korunması**: Belge çözümleme hattında kullanıcı tarafından temizlenen alanların korunması sağlandı (`b19ae81b`).
+
+---
+
 ## [1.0.0-rc.1] - 2026-10-18 (Sürüm Adayı / Release Candidate)
 
 ### Eklenenler (Added)

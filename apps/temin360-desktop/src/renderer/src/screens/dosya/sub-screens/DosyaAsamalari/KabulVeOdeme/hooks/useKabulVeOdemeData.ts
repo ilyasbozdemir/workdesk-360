@@ -13,7 +13,12 @@ import { resolveCommissionCategory } from '@temin360/document-templates'
 import {
   FaturaKayit
 } from '@renderer/screens/bkmybs-mali-yonetim/components/tabs/DosyalarVeFaturalariTab'
-import { calculateInvoiceFinancials } from '@renderer/screens/bkmybs-mali-yonetim/utils/invoiceFinancials'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import {
+  parseSablonTercihleri,
+  reconcileDeleteTutanaklar,
+  reconcileSaveTutanak
+} from './tutanakInvoiceSync'
 import { fetchCanonicalDossierPricing } from '../../../../../../services/dossier/dossierPriceSyncService'
 import { useAppEventListener } from '../../../../../../utils/appEvents'
 
@@ -118,217 +123,152 @@ export function useKabulVeOdemeData() {
   }
 
   const handleSaveTutanak = async (tutanakItem: KabulTutanakItem): Promise<void> => {
-    const exists = tutanaklar.some((t) => t.id === tutanakItem.id)
-    const updated = exists
-      ? tutanaklar.map((t) => (t.id === tutanakItem.id ? tutanakItem : t))
-      : [...tutanaklar, tutanakItem]
-
-    setTutanaklar(updated)
-
-    if (tutanakItem.faturaNo) {
-      setFaturaNo(tutanakItem.faturaNo)
-    }
-    if (tutanakItem.faturaTarihi) {
-      setFaturaTarihi(tutanakItem.faturaTarihi)
+    if (!activeDosyaId || !window.electron) {
+      const exists = tutanaklar.some((t) => t.id === tutanakItem.id)
+      const updated = exists
+        ? tutanaklar.map((t) => (t.id === tutanakItem.id ? tutanakItem : t))
+        : [...tutanaklar, tutanakItem]
+      setTutanaklar(updated)
+      setFaturaNo(tutanakItem.faturaNo?.trim() || '')
+      setFaturaTarihi(tutanakItem.faturaNo?.trim() ? tutanakItem.faturaTarihi || '' : '')
+      return
     }
 
-    if (activeDosyaId && window.electron) {
-      try {
-        const fileRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-          [activeDosyaId]
-        )
-        let existingObj: any = {}
-        if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
-          try {
-            existingObj =
-              typeof fileRes.data[0].sablon_tercihleri === 'string'
-                ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
-                : fileRes.data[0].sablon_tercihleri || {}
-          } catch {}
-        }
-        existingObj.kabulTutanaklari = updated
-
-        // ─── 5018 / BKMYBS Fatura Entegrasyonu ───
-        // Tutanakta fatura bilgisi varsa mali masadaki faturalara otomatik senkronize et
-        if (tutanakItem.faturaNo && tutanakItem.faturaNo.trim()) {
-          const rawFatNo = tutanakItem.faturaNo.trim()
-          const normFatNo = rawFatNo.toLowerCase()
-          const currentFaturalar: FaturaKayit[] = Array.isArray(existingObj.faturalar)
-            ? [...existingObj.faturalar]
-            : []
-
-          const idx = currentFaturalar.findIndex(
-            (f) => f.faturaNo && f.faturaNo.trim().toLowerCase() === normFatNo
-          )
-
-          const hasKalemler = Array.isArray(tutanakItem.kalemler) && tutanakItem.kalemler.length > 0
-          const ozet = hasKalemler
-            ? computeKabulTutanakOzet(tutanakItem.kalemler || [], dosyaKdvDahil)
-            : null
-          const brutTutarNum = ozet ? ozet.kdvDahilToplam : Number(tutanakItem.tutar) || 0
-          const fallbackFin = calculateInvoiceFinancials(brutTutarNum, 20, 'Yok', false)
-          const matrahVal = ozet ? ozet.kdvHaricToplam : fallbackFin.matrah
-          const kdvTutariVal = ozet ? ozet.kdvToplam : fallbackFin.kdvTutari
-          const damgaVergisiVal = Number((matrahVal * 0.00948).toFixed(2))
-          const netOdenecekVal = Number((brutTutarNum - damgaVergisiVal).toFixed(2))
-
-          if (idx !== -1) {
-            const existingFat = currentFaturalar[idx]
-            currentFaturalar[idx] = {
-              ...existingFat,
-              faturaTarihi: tutanakItem.faturaTarihi || existingFat.faturaTarihi,
-              firmaTutar: brutTutarNum > 0 ? brutTutarNum : existingFat.firmaTutar,
-              matrah: brutTutarNum > 0 ? matrahVal : existingFat.matrah,
-              kdvTutari: brutTutarNum > 0 ? kdvTutariVal : existingFat.kdvTutari,
-              damgaVergisi: brutTutarNum > 0 ? damgaVergisiVal : existingFat.damgaVergisi,
-              kararPulu: 0, // Doğrudan teminde ihale karar pulu kesilmez
-              netOdenecek: brutTutarNum > 0 ? netOdenecekVal : existingFat.netOdenecek
-            }
-          } else {
-            const newFat: FaturaKayit = {
-              id: `fat-${Date.now()}`,
-              faturaNo: rawFatNo,
-              faturaTarihi: tutanakItem.faturaTarihi || new Date().toISOString().slice(0, 10),
-              firmaTutar: brutTutarNum,
-              kdvOrani: 20,
-              matrah: matrahVal,
-              kdvTutari: kdvTutariVal,
-              tevkifatOrani: 'Yok',
-              tevkifatTutari: 0,
-              damgaVergisi: damgaVergisiVal,
-              kararPulu: 0,
-              netOdenecek: netOdenecekVal,
-              odemeYontemi: 'Hazine / Muhasebat Ödeme Emri',
-              durum: 'beklemede',
-              aciklama: `${tutanakItem.tutanakNo || 'Kabul Tutanağı'} ile oluşturulan fatura.`,
-              kaynak: 'kabul_tutanagi'
-            }
-            currentFaturalar.push(newFat)
-          }
-
-          existingObj.faturalar = currentFaturalar
-          existingObj.faturaNo = rawFatNo
-          existingObj.faturaTarihi = tutanakItem.faturaTarihi
-          setDosyaFaturalari(currentFaturalar)
-        }
-
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-          [JSON.stringify(existingObj), activeDosyaId]
-        )
-
-        window.dispatchEvent(
-          new CustomEvent('dossier:updated', {
-            detail: { dosyaId: activeDosyaId }
-          })
-        )
-      } catch (e) {
-        console.error('Failed to save kabulTutanaklari:', e)
+    try {
+      const fileRes = await window.electron.ipcRenderer.invoke(
+        'db:query',
+        'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
+        [activeDosyaId]
+      )
+      const parsedPrefs = parseSablonTercihleri(fileRes)
+      if (!parsedPrefs.ok) {
+        console.error('Failed to read sablon_tercihleri:', parsedPrefs.error)
+        await dialogs.alert({
+          title: 'Kayıt Hatası',
+          message: `Tutanak kaydedilemedi: ${parsedPrefs.error}`,
+          variant: 'danger'
+        })
+        return
       }
+
+      const reconciled = reconcileSaveTutanak({
+        existingPrefs: parsedPrefs.data,
+        prevTutanaklar: tutanaklar,
+        tutanakItem,
+        dosyaKdvDahil
+      })
+
+      const updateRes = await window.electron.ipcRenderer.invoke(
+        'db:run',
+        'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
+        [JSON.stringify(reconciled.nextPrefs), activeDosyaId]
+      )
+      if (!updateRes?.success) {
+        console.error('Failed to save kabulTutanaklari:', updateRes?.error)
+        await dialogs.alert({
+          title: 'Kayıt Hatası',
+          message: `Tutanak veritabanına kaydedilemedi: ${updateRes?.error || 'Bilinmeyen hata'}`,
+          variant: 'danger'
+        })
+        return
+      }
+
+      setTutanaklar(reconciled.nextTutanaklar)
+      setDosyaFaturalari(reconciled.nextFaturalar)
+      setFaturaNo(reconciled.faturaNo)
+      setFaturaTarihi(reconciled.faturaTarihi)
+
+      window.dispatchEvent(
+        new CustomEvent('dossier:updated', {
+          detail: { dosyaId: activeDosyaId }
+        })
+      )
+    } catch (e) {
+      console.error('Failed to save kabulTutanaklari:', e)
+      await dialogs.alert({
+        title: 'Kayıt Hatası',
+        message: `Tutanak kaydedilirken beklenmeyen hata oluştu: ${e instanceof Error ? e.message : String(e)}`,
+        variant: 'danger'
+      })
     }
   }
 
   const handleDeleteTutanak = async (id: string): Promise<void> => {
-    const deletedItem = tutanaklar.find((t) => t.id === id)
-    const updated = tutanaklar.filter((t) => t.id !== id)
-    setTutanaklar(updated)
-
-    if (activeDosyaId && window.electron) {
-      try {
-        const fileRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-          [activeDosyaId]
-        )
-        let existingObj: any = {}
-        if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
-          try {
-            existingObj =
-              typeof fileRes.data[0].sablon_tercihleri === 'string'
-                ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
-                : fileRes.data[0].sablon_tercihleri || {}
-          } catch {}
-        }
-        existingObj.kabulTutanaklari = updated
-
-        // İlgili faturayı da mali masadaki fatura listesinden senkronize temizle
-        if (deletedItem?.faturaNo && Array.isArray(existingObj.faturalar)) {
-          const delNorm = deletedItem.faturaNo.trim().toLowerCase()
-          existingObj.faturalar = existingObj.faturalar.filter(
-            (f: any) => !f.faturaNo || f.faturaNo.trim().toLowerCase() !== delNorm
-          )
-          setDosyaFaturalari(existingObj.faturalar)
-        }
-
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-          [JSON.stringify(existingObj), activeDosyaId]
-        )
-
-        window.dispatchEvent(
-          new CustomEvent('dossier:updated', {
-            detail: { dosyaId: activeDosyaId }
-          })
-        )
-      } catch (e) {
-        console.error('Failed to delete kabulTutanaklari:', e)
-      }
-    }
+    await handleBulkDeleteTutanaklar([id])
   }
 
   const handleBulkDeleteTutanaklar = async (ids: string[]): Promise<void> => {
-    const idSet = new Set(ids)
-    const deletedFatNos = new Set(
-      tutanaklar
-        .filter((t) => idSet.has(t.id) && t.faturaNo)
-        .map((t) => t.faturaNo!.trim().toLowerCase())
-    )
-    const updated = tutanaklar.filter((t) => !idSet.has(t.id))
-    setTutanaklar(updated)
+    if (ids.length === 0) return
 
-    if (activeDosyaId && window.electron) {
-      try {
-        const fileRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-          [activeDosyaId]
-        )
-        let existingObj: any = {}
-        if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
-          try {
-            existingObj =
-              typeof fileRes.data[0].sablon_tercihleri === 'string'
-                ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
-                : fileRes.data[0].sablon_tercihleri || {}
-          } catch {}
-        }
-        existingObj.kabulTutanaklari = updated
+    if (!activeDosyaId || !window.electron) {
+      const idSet = new Set(ids)
+      const reconciled = reconcileDeleteTutanaklar({
+        existingPrefs: { kabulTutanaklari: tutanaklar, faturalar: dosyaFaturalari },
+        prevTutanaklar: tutanaklar,
+        deleteIds: Array.from(idSet)
+      })
+      setTutanaklar(reconciled.nextTutanaklar)
+      setDosyaFaturalari(reconciled.nextFaturalar)
+      setFaturaNo(reconciled.faturaNo)
+      setFaturaTarihi(reconciled.faturaTarihi)
+      return
+    }
 
-        if (deletedFatNos.size > 0 && Array.isArray(existingObj.faturalar)) {
-          existingObj.faturalar = existingObj.faturalar.filter(
-            (f: any) => !f.faturaNo || !deletedFatNos.has(f.faturaNo.trim().toLowerCase())
-          )
-          setDosyaFaturalari(existingObj.faturalar)
-        }
-
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-          [JSON.stringify(existingObj), activeDosyaId]
-        )
-
-        window.dispatchEvent(
-          new CustomEvent('dossier:updated', {
-            detail: { dosyaId: activeDosyaId }
-          })
-        )
-      } catch (e) {
-        console.error('Failed to bulk delete kabulTutanaklari:', e)
+    try {
+      const fileRes = await window.electron.ipcRenderer.invoke(
+        'db:query',
+        'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
+        [activeDosyaId]
+      )
+      const parsedPrefs = parseSablonTercihleri(fileRes)
+      if (!parsedPrefs.ok) {
+        console.error('Failed to read sablon_tercihleri:', parsedPrefs.error)
+        await dialogs.alert({
+          title: 'Silme Hatası',
+          message: `Tutanak silinemedi: ${parsedPrefs.error}`,
+          variant: 'danger'
+        })
+        return
       }
+
+      const reconciled = reconcileDeleteTutanaklar({
+        existingPrefs: parsedPrefs.data,
+        prevTutanaklar: tutanaklar,
+        deleteIds: ids
+      })
+
+      const updateRes = await window.electron.ipcRenderer.invoke(
+        'db:run',
+        'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
+        [JSON.stringify(reconciled.nextPrefs), activeDosyaId]
+      )
+      if (!updateRes?.success) {
+        console.error('Failed to delete kabulTutanaklari:', updateRes?.error)
+        await dialogs.alert({
+          title: 'Silme Hatası',
+          message: `Tutanak veritabanından silinemedi: ${updateRes?.error || 'Bilinmeyen hata'}`,
+          variant: 'danger'
+        })
+        return
+      }
+
+      setTutanaklar(reconciled.nextTutanaklar)
+      setDosyaFaturalari(reconciled.nextFaturalar)
+      setFaturaNo(reconciled.faturaNo)
+      setFaturaTarihi(reconciled.faturaTarihi)
+
+      window.dispatchEvent(
+        new CustomEvent('dossier:updated', {
+          detail: { dosyaId: activeDosyaId }
+        })
+      )
+    } catch (e) {
+      console.error('Failed to delete kabulTutanaklari:', e)
+      await dialogs.alert({
+        title: 'Silme Hatası',
+        message: `Tutanak silinirken beklenmeyen hata oluştu: ${e instanceof Error ? e.message : String(e)}`,
+        variant: 'danger'
+      })
     }
   }
 

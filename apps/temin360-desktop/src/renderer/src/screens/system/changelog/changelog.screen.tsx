@@ -14,9 +14,12 @@ import { Link } from '@tanstack/react-router'
 export default function ChangelogScreen(): React.JSX.Element {
   const { activeFilePath, fileName } = useWorkspaceStore()
   const [changelog, setChangelog] = useState<
-    { version: string; notes: string; schema_max: number }[]
+    { version: string; date?: string; notes: string; schema_max: number }[]
   >([])
   const [backlog, setBacklog] = useState<{ title: string; items: string[] }[]>([])
+  const [currentVersion, setCurrentVersion] = useState<string>('')
+  const [latestChangelogVersion, setLatestChangelogVersion] = useState<string | null>(null)
+  const [isOutdated, setIsOutdated] = useState<boolean>(false)
   const [activeTab, setActiveTab] = useState<'changelog' | 'roadmap'>('changelog')
 
   useEffect(() => {
@@ -24,8 +27,11 @@ export default function ChangelogScreen(): React.JSX.Element {
       .invoke('get-changelog')
       .then((res) => {
         if (res && res.success) {
-          setChangelog(res.changelog || [])
+          setChangelog(res.changelog || res.appUpdates || [])
           setBacklog(res.backlog || [])
+          setCurrentVersion(res.currentVersion || '')
+          setLatestChangelogVersion(res.latestChangelogVersion || null)
+          setIsOutdated(Boolean(res.isOutdated))
         } else if (Array.isArray(res)) {
           setChangelog(res)
         }
@@ -104,25 +110,46 @@ export default function ChangelogScreen(): React.JSX.Element {
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm p-6">
         {activeTab === 'changelog' ? (
           <div className="space-y-8">
-            {changelog.map((log, index) => (
-              <div key={index} className="relative pl-8 animate-in fade-in duration-300">
-                <div className="absolute left-0 top-1.5 w-3 h-3 rounded-full bg-indigo-500 ring-4 ring-indigo-50 dark:ring-indigo-950/40"></div>
-                {index !== changelog.length - 1 && (
-                  <div className="absolute left-[5px] top-5 bottom-[-32px] w-0.5 bg-slate-100 dark:bg-slate-800"></div>
-                )}
-                <h4 className="text-lg font-bold text-slate-800 dark:text-slate-200 mb-3 flex items-center gap-3">
-                  Versiyon {log.version}
-                  {index === 0 && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 font-bold uppercase tracking-wider">
-                      En Yeni Sürüm
-                    </span>
-                  )}
-                </h4>
-                <div className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-wrap bg-slate-50 dark:bg-slate-850/30 p-4 rounded-2xl border border-slate-150 dark:border-slate-800/80 shadow-inner">
-                  {log.notes}
-                </div>
+            {isOutdated && currentVersion && (
+              <div className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200">
+                Uygulama sürümü <strong>v{currentVersion.replace(/^v/i, '')}</strong>, ancak kayıtlı
+                en güncel sürüm notu{' '}
+                <strong>
+                  {latestChangelogVersion
+                    ? `v${latestChangelogVersion.replace(/^v/i, '')}`
+                    : 'bulunmuyor'}
+                </strong>
+                . Güncel sürüm değişiklikleri <code>CHANGELOG.md</code> dosyasına henüz işlenmemiş
+                olabilir.
               </div>
-            ))}
+            )}
+            {changelog.map((log, index) => {
+              const isCurrent =
+                Boolean(currentVersion) &&
+                log.version.trim().replace(/^v/i, '') === currentVersion.trim().replace(/^v/i, '')
+              return (
+                <div key={log.version || index} className="relative pl-8 animate-in fade-in duration-300">
+                  <div className="absolute left-0 top-1.5 w-3 h-3 rounded-full bg-indigo-500 ring-4 ring-indigo-50 dark:ring-indigo-950/40"></div>
+                  {index !== changelog.length - 1 && (
+                    <div className="absolute left-[5px] top-5 bottom-[-32px] w-0.5 bg-slate-100 dark:bg-slate-800"></div>
+                  )}
+                  <h4 className="text-lg font-bold text-slate-800 dark:text-slate-200 mb-3 flex items-center gap-3">
+                    Versiyon {log.version}
+                    {log.date && (
+                      <span className="text-xs font-normal text-slate-400">({log.date})</span>
+                    )}
+                    {isCurrent && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 font-bold uppercase tracking-wider">
+                        Güncel Sürüm
+                      </span>
+                    )}
+                  </h4>
+                  <div className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-wrap bg-slate-50 dark:bg-slate-850/30 p-4 rounded-2xl border border-slate-150 dark:border-slate-800/80 shadow-inner">
+                    {log.notes}
+                  </div>
+                </div>
+              )
+            })}
 
             {changelog.length === 0 && (
               <div className="text-center text-slate-500 dark:text-slate-400 py-12 text-sm flex flex-col items-center">

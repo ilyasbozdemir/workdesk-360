@@ -36,6 +36,7 @@ export interface KabulTutanakItem {
   id: string
   tutanakNo: string
   tutanakTarihi: string
+  faturaId?: string | number
   faturaNo?: string
   faturaTarihi?: string
   irsaliyeNo?: string

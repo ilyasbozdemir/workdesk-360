@@ -60,7 +60,7 @@ export function useDosyaScreenData() {
       .invoke('get-changelog')
       .then((res) => {
         if (res && res.success) {
-          setChangelog(res.changelog || [])
+          setChangelog(res.changelog || res.appUpdates || [])
           setBacklog(res.backlog || [])
         } else if (Array.isArray(res)) {
           setChangelog(res)

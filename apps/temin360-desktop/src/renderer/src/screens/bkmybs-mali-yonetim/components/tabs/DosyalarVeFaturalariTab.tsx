@@ -73,6 +73,7 @@ export interface FaturaKayit {
   durum: "beklemede" | "odendi" | "iptal";
   aciklama?: string;
   kaynak?: "sablon" | "kabul_tutanagi" | "mali_giris" | "tahakkuk";
+  tutanakId?: string;
   tutanakNo?: string;
   tutanakTarihi?: string;
   irsaliyeNo?: string;

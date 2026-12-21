@@ -353,12 +353,14 @@ export function KabulTutanakModal({
         ? Number(tutar)
         : null
 
+    const trimmedFaturaNo = faturaNo.trim()
     const item: KabulTutanakItem = {
       id: initialTutanak?.id || `tut_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       tutanakNo: trimmedTutanakNo,
       tutanakTarihi,
-      faturaNo: faturaNo.trim() || undefined,
-      faturaTarihi: faturaTarihi || undefined,
+      faturaId: trimmedFaturaNo ? initialTutanak?.faturaId : undefined,
+      faturaNo: trimmedFaturaNo || undefined,
+      faturaTarihi: trimmedFaturaNo ? faturaTarihi || undefined : undefined,
       irsaliyeNo: irsaliyeDuzenlendiMi ? irsaliyeNo.trim() || undefined : undefined,
       irsaliyeTarihi: irsaliyeDuzenlendiMi ? irsaliyeTarihi || undefined : undefined,
       ambarId,
