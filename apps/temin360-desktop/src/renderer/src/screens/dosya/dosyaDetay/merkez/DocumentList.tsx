@@ -22,6 +22,7 @@ export interface DocumentListProps {
   onPack: () => void;
   onOpen: (d: Doc) => void;
   onUploadSigned?: () => void;
+  onManageDb?: () => void;
   picked: number[];
   setPicked: (ids: number[]) => void;
   onBulk: () => void;
@@ -42,6 +43,7 @@ export function DocumentList(
     onPack,
     onOpen,
     onUploadSigned,
+    onManageDb,
     picked,
     setPicked,
     onBulk,
@@ -144,6 +146,17 @@ export function DocumentList(
           </span>
           <span>{isSigned ? "İmzalı" : "İmzalı Değil"}</span>
         </button>
+        {d.st !== 0 && onSetStatus && (
+          <button
+            type="button"
+            onClick={() => onSetStatus(d.id, 0)}
+            title="Kaydı kaldır ve Üretilmedi durumuna sıfırla"
+            aria-label={`${d.n} kaydını Üretilmedi durumuna sıfırla`}
+            className="inline-flex size-7 items-center justify-center rounded-lg text-slate-400 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200 dark:ring-slate-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 dark:hover:ring-rose-800/70 cursor-pointer"
+          >
+            <Icon name="x" className="size-3.5" />
+          </button>
+        )}
       </div>
     );
   };
@@ -157,6 +170,16 @@ export function DocumentList(
       title="Belgeler & İmza Takibi"
       aside={
         <div className="flex flex-wrap items-center gap-1.5">
+          {onManageDb && (
+            <Btn
+              v="default"
+              icon="file"
+              onClick={onManageDb}
+              title="DATA_TeminBelge kayıtlarını görüntüle, düzenle veya sil"
+            >
+              Kayıtları Yönet
+            </Btn>
+          )}
           {onUploadSigned && (
             <Btn v="default" icon="upload" onClick={onUploadSigned}>
               İmzalı Yükle

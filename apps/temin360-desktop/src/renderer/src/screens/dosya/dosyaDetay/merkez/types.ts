@@ -133,6 +133,8 @@ export interface DosyaMerkeziProps {
   onAksiyon?: (id: string) => void;
   onKaydet?: (vm: DosyaViewModel) => void;
   onOpenStage?: (stageNo: number) => void;
+  onManageBelgeler?: () => void;
+  belgeYonetimSlot?: ReactNode;
   quickTools?: QuickTool[];
   onQuickTool?: (tool: QuickTool) => void;
   renderBelgeOnizleme?: (d: Doc) => ReactNode;

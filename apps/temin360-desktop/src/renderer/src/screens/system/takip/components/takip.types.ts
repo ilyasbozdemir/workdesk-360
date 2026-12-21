@@ -13,6 +13,19 @@ export interface TeminBelgeItem {
   belge_adi: string
   is_signed: number
   temin_dosya_id?: number
+  belge_tarihi?: string | null
+  durum?: string | null
+  bekleme_nedeni?: string | null
+  imzali_dosya_yolu?: string | null
+  created_at?: string | null
+}
+
+export interface TeminBelgeUpdatePatch {
+  belge_adi?: string
+  is_signed?: number
+  belge_tarihi?: string | null
+  durum?: string | null
+  bekleme_nedeni?: string | null
 }
 
 export interface TeminKalemItem {
@@ -74,5 +87,8 @@ export interface UseTakipReturn {
   handleDelete: () => Promise<void>
   handleUpdateDosya: (e: React.FormEvent) => Promise<void>
   handleToggleSign: (belgeId: number, currentState: number) => Promise<void>
+  handleUpsertBelge: (belgeAdi: string, isSigned: boolean, existingId?: number) => Promise<void>
+  handleUpdateBelge: (belgeId: number, patch: TeminBelgeUpdatePatch) => Promise<void>
+  handleDeleteBelge: (belgeId: number) => Promise<void>
   formatCurrency: (value: number) => string
 }

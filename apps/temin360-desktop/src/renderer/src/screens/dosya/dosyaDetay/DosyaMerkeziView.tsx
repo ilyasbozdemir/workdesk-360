@@ -32,6 +32,8 @@ export function DosyaMerkeziView(
     onAksiyon,
     onKaydet,
     onOpenStage,
+    onManageBelgeler,
+    belgeYonetimSlot,
     quickTools,
     onQuickTool,
     renderBelgeOnizleme,
@@ -395,6 +397,7 @@ export function DosyaMerkeziView(
                     onSetStatus={setDocStatus}
                     onFix={setFixKey}
                     onPack={pack}
+                    onManageDb={onManageBelgeler}
                     onUploadSigned={onAksiyon
                       ? () => onAksiyon("imzali-yukle")
                       : undefined}
@@ -410,6 +413,7 @@ export function DosyaMerkeziView(
                       toast(`Açıldı: ${d.n}`);
                     }}
                   />
+                  {belgeYonetimSlot}
                 </div>
               </main>
             </>

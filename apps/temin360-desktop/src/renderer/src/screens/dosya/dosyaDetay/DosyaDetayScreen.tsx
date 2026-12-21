@@ -19,6 +19,7 @@ import {
   STAGES,
 } from "./merkez/types";
 import { InlineBelgeOnizleme } from "./InlineBelgeOnizleme";
+import { BelgeYonetimPanel } from "./merkez/BelgeYonetimPanel";
 import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
 import { DosyaEvrakAkisiScreen } from "../sub-screens/DosyaEvrakAkisi";
 
@@ -161,9 +162,13 @@ export default function DosyaDetayScreen(
     teslimTarihi,
     setTeslimTarihi,
     handleUpdateDosya,
-    handleToggleSign,
+    handleUpsertBelge,
+    handleUpdateBelge,
+    handleDeleteBelge,
     handleEditDosya,
   } = takip;
+
+  const [manageBelgelerOpen, setManageBelgelerOpen] = useState(false);
 
   // Gerçek veriden türetilen temel DosyaViewModel
   const derivedVm = useMemo<DosyaViewModel | null>(() => {
@@ -367,22 +372,33 @@ export default function DosyaDetayScreen(
       setTeslimTarihi(next.tarihler.teslim);
     }
 
-    // DB'de kayıtlı bir belgenin imza durumu (3 <-> !3) değiştiyse DB'ye yansıt
+    // Belge durumu değişikliklerini DATA_TeminBelge tablosuna yansıt (ekle / güncelle / sil)
     next.belgeler.forEach((nextDoc, idx) => {
       const prevDoc = prev.belgeler[idx];
       if (!prevDoc || prevDoc.st === nextDoc.st) return;
-      const wasSigned = prevDoc.st === 3;
-      const isSigned = nextDoc.st === 3;
-      if (wasSigned !== isSigned) {
-        const targetNorm = normalizeText(nextDoc.n);
-        const matched = (dbBelgeler || []).find((db) => {
-          const dbNorm = normalizeText(db.belge_adi);
-          return dbNorm === targetNorm || dbNorm.includes(targetNorm) ||
-            targetNorm.includes(dbNorm);
-        });
+
+      const targetNorm = normalizeText(nextDoc.n);
+      const matched = (dbBelgeler || []).find((db) => {
+        const dbNorm = normalizeText(db.belge_adi);
+        return dbNorm === targetNorm || dbNorm.includes(targetNorm) ||
+          targetNorm.includes(dbNorm);
+      });
+
+      if (nextDoc.st === 0) {
         if (matched) {
-          void handleToggleSign(matched.id, matched.is_signed);
+          void handleDeleteBelge(matched.id);
         }
+        return;
+      }
+
+      const nextSigned = nextDoc.st === 3;
+      if (matched) {
+        const prevSigned = Boolean(matched.is_signed);
+        if (prevSigned !== nextSigned) {
+          void handleUpsertBelge(nextDoc.n, nextSigned, matched.id);
+        }
+      } else {
+        void handleUpsertBelge(nextDoc.n, nextSigned);
       }
     });
   };
@@ -451,6 +467,19 @@ export default function DosyaDetayScreen(
         onAksiyon={handleAksiyon}
         onKaydet={handleKaydet}
         onOpenStage={handleOpenStage}
+        onManageBelgeler={() => setManageBelgelerOpen((v) => !v)}
+        belgeYonetimSlot={manageBelgelerOpen
+          ? (
+            <BelgeYonetimPanel
+              onClose={() => setManageBelgelerOpen(false)}
+              dbBelgeler={dbBelgeler || []}
+              standardDocs={INITIAL_DOCS}
+              onCreate={(name, signed) => handleUpsertBelge(name, signed)}
+              onUpdate={handleUpdateBelge}
+              onDelete={handleDeleteBelge}
+            />
+          )
+          : null}
         quickTools={QUICK_TOOLS}
         onQuickTool={(tool) => navigateToRoute(tool.to)}
         notlarSlot={activeDosyaId
