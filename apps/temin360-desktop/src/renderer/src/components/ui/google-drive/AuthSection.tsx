@@ -19,7 +19,7 @@ function TabButton(p: TabButtonProps): React.JSX.Element {
     <button
       type="button"
       onClick={p.onClick}
-      className={`p-2.5 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+      className={`p-2.5 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer ${
         p.active
           ? 'bg-white dark:bg-slate-900 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
           : 'bg-white/50 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-800/80 opacity-75 hover:opacity-100'
@@ -33,9 +33,9 @@ function TabButton(p: TabButtonProps): React.JSX.Element {
         {p.icon}
       </div>
       <div className="space-y-0.5 min-w-0">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{p.title}</span>
-          <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${p.badgeCls}`}>
+          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${p.badgeCls}`}>
             {p.badge}
           </span>
         </div>
@@ -48,7 +48,7 @@ function TabButton(p: TabButtonProps): React.JSX.Element {
 }
 
 function ActiveModeBadge({ gd }: { gd: GoogleDriveState }): React.JSX.Element {
-  const base = 'text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5'
+  const base = 'text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 shrink-0 whitespace-nowrap'
   if (gd.clientId && gd.clientSecret) {
     return (
       <span
