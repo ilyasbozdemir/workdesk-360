@@ -13,12 +13,34 @@ export interface UseBirimFiyatCetveliResult {
   formatMoney: (val: unknown) => string;
 }
 
+function extractTimeFromValue(raw: unknown): string {
+  if (raw === undefined || raw === null) return "";
+  const clean = String(raw).trim();
+  if (!clean) return "";
+
+  // Doğrudan saat formatı: "10:00" veya "10:00:00"
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(clean)) {
+    const [h, m] = clean.split(":");
+    return `${h.padStart(2, "0")}:${m}`;
+  }
+
+  // Tarih + saat formatı: "2025-10-22T10:00", "2025-10-22 10:00:00", "22.10.2025 10:00"
+  const match = clean.match(/[T ]\s*(\d{1,2}:\d{2})/);
+  if (match) {
+    const [h, m] = match[1].split(":");
+    const normalized = `${h.padStart(2, "0")}:${m}`;
+    return normalized === "00:00" ? "" : normalized;
+  }
+
+  return "";
+}
+
 function parseDateAndTime(
   rawDate: unknown,
   rawTime: unknown,
 ): { dateStr: string; timeStr: string } {
   let dateStr = "";
-  let timeStr = typeof rawTime === "string" ? rawTime.trim() : "";
+  let timeStr = extractTimeFromValue(rawTime);
 
   if (rawDate !== undefined && rawDate !== null) {
     const clean = String(rawDate).trim();
@@ -27,8 +49,14 @@ function parseDateAndTime(
         const parts = clean.split(/[T ]/);
         const dParts = parts[0].split("-");
         dateStr = `${dParts[2]}/${dParts[1]}/${dParts[0]}`;
-        if (!timeStr && parts[1] && !parts[1].startsWith("00:00")) {
-          timeStr = parts[1].substring(0, 5);
+        if (!timeStr) {
+          timeStr = extractTimeFromValue(clean);
+        }
+      } else if (/^\d{2}[./]\d{2}[./]\d{4}/.test(clean)) {
+        const parts = clean.split(/[T ]/);
+        dateStr = parts[0];
+        if (!timeStr) {
+          timeStr = extractTimeFromValue(clean);
         }
       } else {
         dateStr = clean;

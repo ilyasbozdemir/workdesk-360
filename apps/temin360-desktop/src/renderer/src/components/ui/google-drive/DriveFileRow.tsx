@@ -95,7 +95,7 @@ export function DriveFileRow({
             <span className="text-slate-300 dark:text-slate-700">•</span>
             <span className="flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
               <Clock size={11} className="text-slate-400" />
-              {formatDate(file.modifiedTime)}
+              {formatDate(file.modifiedTime, { includeTime: true })}
             </span>
             <span className="text-slate-300 dark:text-slate-700">•</span>
             <span>Boyut: {formatFileSize(file.size)}</span>

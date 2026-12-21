@@ -663,7 +663,10 @@ export async function refreshDocumentFromDb({
     !currentEvrak ||
     /^(?:[EZ]-)?\d+-\d+\.\d+-\d+$/i.test(currentEvrak) ||
     /^\d{4}\/\d+$/.test(currentEvrak)
-  if (isLegacyAutoFormat && /^(?:E-)?\d+-\d+\.\d+-\d{4}\/\d+$/i.test(freshEvrak)) {
+  const isMismatchedAutoFormat =
+    /^(?:E-)?\d+-\d+\.\d+-\d{4}\/\d+$/i.test(currentEvrak) &&
+    currentEvrak !== freshEvrak
+  if ((isLegacyAutoFormat || isMismatchedAutoFormat) && /^(?:E-)?\d+-\d+\.\d+-\d{4}\/\d+$/i.test(freshEvrak)) {
     mergedData.evrakSayisi = freshEvrak
     mergedData.evrakNo = freshEvrak
   }

@@ -1079,14 +1079,14 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
             }
           }
 
-          // Versioned timestamped filename: e.g. Acme_2026-09-06_17-46.temin
+          // Versioned timestamped filename: e.g. Acme_2026-09-06_17-46-12.temin
           const now = new Date()
           const pad = (n: number) => String(n).padStart(2, '0')
           const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-          const timeStr = `${pad(now.getHours())}-${pad(now.getMinutes())}`
+          const timeStr = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`
           const rawBase = fileName
             .replace(/\.temin$/i, '')
-            .replace(/_\d{4}[-_.]\d{2}[-_.]\d{2}(?:[-_.]\d{2}[-_.]\d{2})?$/, '')
+            .replace(/_\d{4}[-_.]\d{2}[-_.]\d{2}(?:[-_.T]\d{2}[-_.]\d{2}(?:[-_.]\d{2})?)?$/, '')
           const backupFileName = `${rawBase}_${dateStr}_${timeStr}.temin`
 
           // 1. Anonim Manifest Nesnesi Oluştur (Gizli/kişisel veri içermez)
@@ -1111,7 +1111,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
 
           const teminMetadata = JSON.stringify({
             name: backupFileName,
-            description: `TEMİN 360 Yedeği (${dateStr} ${timeStr.replace('-', ':')}) [Cihaz: ${devInfo.deviceLabel}] [Kullanıcı: ${devInfo.userFullName || devInfo.username}]`,
+            description: `TEMİN 360 Yedeği (${dateStr} ${timeStr.replace(/-/g, ':')}) [Cihaz: ${devInfo.deviceLabel}] [Kullanıcı: ${devInfo.userFullName || devInfo.username}]`,
             parents: [folderId],
             appProperties: {
               backupId: manifest.backupId,

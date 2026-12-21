@@ -32,7 +32,7 @@ const KURUM_ROW = {
   kurum_adi: "Güzelyurt Belediye Başkanlığı",
   ust_kurum_adi: "T.C.",
   makam_adi: "Güzelyurt Belediye Başkanlık Makamına",
-  kurum_anteti: JSON.stringify(["T.C.", "GÜNEYYURT BELEDİYE BAŞKANLIĞI"]),
+  kurum_anteti: JSON.stringify(["T.C.", "GÜZELYURT BELEDİYE BAŞKANLIĞI"]),
   detsis_no: "96904102",
   detsis_kodu: "96904102",
   dtvt_kodu: "",

@@ -2,7 +2,6 @@ import React from 'react'
 import {
   Building2,
   Edit3,
-  FileCheck2,
   FileSpreadsheet,
   FileText,
   Lock,
@@ -143,18 +142,8 @@ export function PiyasaControlHeader({
           </div>
         </div>
 
-        {/* Sağ: Resmî Belgeler (Tebliğ 40666 Sırası: Onay -> Yaklaşık Maliyet -> Piyasa Tutanağı) + Tablo & Belge İşlemleri */}
+        {/* Sağ: Resmî Belgeler (Yaklaşık Maliyet -> Araştırma Mektubu -> Birim Fiyat Cetveli -> Piyasa Tutanağı) + Tablo & Belge İşlemleri */}
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={(): void => handleOpenSablonByDosyaAdi('dogrudan-temin-onay-belgesi')}
-            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-amber-50/80 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70 transition-colors cursor-pointer"
-            title="1 Şubat 2024 Tebliği gereği fiyat araştırmasından önce düzenlenir"
-          >
-            <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Onay Belgesi</span>
-          </button>
-
           <button
             type="button"
             onClick={(): void => handleOpenSablonByDosyaAdi('yaklasik-maliyet-cetveli')}
@@ -173,6 +162,16 @@ export function PiyasaControlHeader({
           >
             <Mail className="w-3.5 h-3.5 shrink-0" />
             <span>Araştırma Mektubu</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={(): void => handleOpenSablonByDosyaAdi('birim-fiyat-teklif-mektubu')}
+            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-sky-50/80 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/70 transition-colors cursor-pointer"
+            title="Birim Fiyat Teklif Cetveli (Eski Teklif Mektubu)"
+          >
+            <Table className="w-3.5 h-3.5 shrink-0" />
+            <span>Birim Fiyat Cetveli</span>
           </button>
 
           <button

@@ -21,12 +21,12 @@ export interface UseFiyatArastirmaMektubuResult {
 function parseFlexibleDate(dStr?: unknown): Date | null {
   if (!dStr) return null;
   const clean = String(dStr).trim();
-  if (/^\d{2}\.\d{2}\.\d{4}/.test(clean)) {
-    const p = clean.split(" ")[0].split(".");
+  if (/^\d{2}[./]\d{2}[./]\d{4}/.test(clean)) {
+    const p = clean.split(/[T ]/)[0].split(/[./]/);
     return new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0]));
   }
   if (/^\d{4}-\d{2}-\d{2}/.test(clean)) {
-    const p = clean.split(" ")[0].split("-");
+    const p = clean.split(/[T ]/)[0].split("-");
     return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
   }
   const dt = new Date(clean);
@@ -97,37 +97,57 @@ export function useFiyatArastirmaMektubu(
       raw.idareAdi ||
       "";
 
-    const rawGunSayisi = raw.gunSayisi || raw.teslimGun || raw.teslimGunu;
-    let displayGunSayisi: string | undefined =
-      rawGunSayisi !== undefined && rawGunSayisi !== null && String(rawGunSayisi).trim() !== ""
-        ? String(rawGunSayisi)
-        : undefined;
+    const startDateStr =
+      raw.dosyaTarihi || raw.dosya_acilis_tarihi || raw.tarih || raw.teminTarihi;
+    const endDateStr =
+      raw.sonTeklifTarihi ||
+      raw.son_teklif_verme_tarihi ||
+      raw.teklifSonTarihi ||
+      raw.bitisTarihi ||
+      raw.sonTarih ||
+      raw.teklifGecerlilikTarihi;
 
-    if (!displayGunSayisi) {
-      const startDateStr = raw.dosyaTarihi || raw.tarih || raw.teminTarihi;
-      const endDateStr =
-        raw.sonTeklifTarihi ||
-        raw.teklifSonTarihi ||
-        raw.bitisTarihi ||
-        raw.sonTarih ||
-        raw.teklifGecerlilikTarihi;
-
-      const start = parseFlexibleDate(startDateStr) || new Date();
-      const end = parseFlexibleDate(endDateStr);
-      if (end && end > start) {
-        const diffDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDays > 0) {
-          displayGunSayisi = String(diffDays);
-        }
+    let displayGunSayisi: string | undefined;
+    const start = parseFlexibleDate(startDateStr);
+    const end = parseFlexibleDate(endDateStr);
+    if (start && end) {
+      const startDay = new Date(
+        start.getFullYear(),
+        start.getMonth(),
+        start.getDate(),
+      ).getTime();
+      const endDay = new Date(
+        end.getFullYear(),
+        end.getMonth(),
+        end.getDate(),
+      ).getTime();
+      const diffDays = Math.round((endDay - startDay) / (1000 * 60 * 60 * 24));
+      if (diffDays >= 0) {
+        displayGunSayisi = String(diffDays === 0 ? 1 : diffDays);
       }
     }
 
-    let displayGunSayisiYazi: string | undefined = raw.gunSayisiYazi;
-    if (!displayGunSayisiYazi && displayGunSayisi) {
+    // Tarih farkı hesaplanamadıysa mevcut manuel değer varsa fallback olarak kullan
+    if (!displayGunSayisi) {
+      const rawGunSayisi = raw.gunSayisi || raw.teslimGun || raw.teslimGunu;
+      if (
+        rawGunSayisi !== undefined &&
+        rawGunSayisi !== null &&
+        String(rawGunSayisi).trim() !== ""
+      ) {
+        displayGunSayisi = String(rawGunSayisi);
+      }
+    }
+
+    let displayGunSayisiYazi: string | undefined;
+    if (displayGunSayisi) {
       const num = parseInt(String(displayGunSayisi), 10);
       if (!isNaN(num) && num > 0) {
         displayGunSayisiYazi = numberToWords(num).toLocaleLowerCase("tr-TR");
       }
+    }
+    if (!displayGunSayisiYazi && raw.gunSayisiYazi) {
+      displayGunSayisiYazi = raw.gunSayisiYazi;
     }
 
     let displayTeklifGecerlilikTarihi: unknown =

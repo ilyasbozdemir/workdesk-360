@@ -9,7 +9,6 @@ import {
   FileText,
   Lock,
   Settings2,
-  TrendingUp,
   X
 } from 'lucide-react'
 import {
@@ -46,9 +45,19 @@ function getDocumentChipStyle(doc: DossierDocumentSnapshotStatus): string {
   }
 }
 
+const STEP1_EXCLUDED_ONAY_KEYS = new Set(['dogrudan-temin-sonuc-onay-belgesi'])
+
+function isVisibleInStep1Bar(doc: DossierDocumentSnapshotStatus): boolean {
+  if (doc.key === 'teknik-sartname') return false
+  if (doc.stage === 'ihtiyac') return true
+  if (doc.stage === 'onay') {
+    return !STEP1_EXCLUDED_ONAY_KEYS.has(doc.key) && doc.hasSnapshot
+  }
+  return false
+}
+
 export function DocumentImpactStatusBar({
   snapshotDocuments,
-  activeQuoteCount,
   hasLinkedIhtiyacRaporu,
   hasSnapshots,
   recentChangeNotice,
@@ -70,11 +79,10 @@ export function DocumentImpactStatusBar({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [settingsOpen])
 
-  const activeSnapshots = snapshotDocuments.filter((d) => d.hasSnapshot)
+  const visibleDocuments = snapshotDocuments.filter(isVisibleInStep1Bar)
   const shouldRenderBar =
+    visibleDocuments.length > 0 ||
     Boolean(hasSnapshots) ||
-    activeSnapshots.length > 0 ||
-    activeQuoteCount > 0 ||
     Boolean(hasLinkedIhtiyacRaporu)
 
   if (!shouldRenderBar && !recentChangeNotice) {
@@ -105,12 +113,10 @@ export function DocumentImpactStatusBar({
               <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             </span>
 
-            {snapshotDocuments
-              .filter((doc) => doc.key !== 'teknik-sartname' && !(doc.stage === 'onay' && !doc.hasSnapshot))
-              .map((doc) => {
+            {visibleDocuments.map((doc) => {
               const Icon = !doc.hasSnapshot
                 ? FileText
-                : doc.stage === 'onay' || doc.stage === 'sozlesme_kabul' || doc.stage === 'piyasa'
+                : doc.stage === 'onay'
                   ? Lock
                   : FileCheck2
 
@@ -136,16 +142,6 @@ export function DocumentImpactStatusBar({
                 </button>
               )
             })}
-
-            {activeQuoteCount > 0 && (
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-violet-50 dark:bg-violet-950/40 text-violet-800 dark:text-violet-200 border border-violet-200/90 dark:border-violet-800/80"
-                title={`Bu dosyada ${activeQuoteCount} adet girilmiş firma birim fiyat teklifi bulunuyor. Kalem miktarı/birimi değişirse teklifleri kontrol edin.`}
-              >
-                <TrendingUp className="w-3 h-3 shrink-0" />
-                <span>Piyasa Teklifi ({activeQuoteCount})</span>
-              </span>
-            )}
           </div>
 
           {/* Sağ: Değişiklik Uyarısı Ayar Popover'ı */}

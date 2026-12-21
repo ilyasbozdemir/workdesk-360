@@ -24,12 +24,20 @@ import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
 import { DosyaEvrakAkisiScreen } from "../sub-screens/DosyaEvrakAkisi";
 
 const UNIFIED_AKSIYONLAR: Aksiyon[] = [
+  { id: "surec-yonetimi", label: "Süreç Yönetimi", icon: "external", v: "primary" },
   { id: "evrak-akisi", label: "Evrak Akışı", icon: "layers" },
   { id: "duzenle", label: "Dosya Bilgileri", icon: "file" },
   { id: "yazdir", label: "Çıktı Merkezi", icon: "printer" },
 ];
 
 const QUICK_TOOLS: QuickTool[] = [
+  {
+    id: "surec-yonetimi",
+    title: "Süreç Yönetimi (4 Aşama)",
+    subtitle: "İhtiyaç, fiyat, sipariş ve kabul yönetimi",
+    to: APP_ROUTES.HAZIRLIK_VE_IHTIYAC,
+    tone: "blue",
+  },
   {
     id: "evrak-akisi",
     title: "Evrak Akışı & İnceleme",
@@ -418,6 +426,14 @@ export default function DosyaDetayScreen(
   };
 
   const handleAksiyon = (id: string): void => {
+    if (id === "surec-yonetimi") {
+      const currentStage = Math.min(
+        4,
+        Math.max(1, Number(activeDosya.durum_asama_id || 1)),
+      );
+      handleOpenStage(currentStage);
+      return;
+    }
     if (id === "mali") {
       navigateToRoute(
         `${APP_ROUTES.BKMYBS_MALI_YONETIM}?tab=mif&dosyaId=${activeDosya.id}`,
@@ -481,7 +497,13 @@ export default function DosyaDetayScreen(
           )
           : null}
         quickTools={QUICK_TOOLS}
-        onQuickTool={(tool) => navigateToRoute(tool.to)}
+        onQuickTool={(tool) => {
+          if (tool.id === "surec-yonetimi") {
+            handleAksiyon("surec-yonetimi");
+            return;
+          }
+          navigateToRoute(tool.to);
+        }}
         notlarSlot={activeDosyaId
           ? (
             <DosyaNotlariWidget

@@ -84,4 +84,17 @@ describe("evrakSayisiGenerator (Onay Belgesi Sayı / İşlem No)", () => {
 
     expect(result).toBe("56383307-934.01-2026/2");
   });
+
+  it("teminNo (örn. 2025/1) verildiğinde eski otomatik sayı (2026/4) kayıtlı olsa bile üzerine yazar", () => {
+    const result = generateOnayEvrakSayisi({
+      detsisNo: "50672572",
+      alimTuru: "Mal Alımı",
+      activeYear: 2026,
+      teminNo: "2025/1",
+      currentDosyaEvrakSayisi: "50672572-934.01-2026/4",
+      existingEvrakSayilariForYear: ["50672572-934.01-2026/3"],
+    });
+
+    expect(result).toBe("50672572-934.01-2025/1");
+  });
 });

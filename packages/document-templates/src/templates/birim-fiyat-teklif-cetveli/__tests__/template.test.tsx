@@ -27,6 +27,7 @@ describe("BirimFiyatCetveli Şablonu", () => {
     const cetvelMapping = getTemplateMapping("birim-fiyat-teklif-cetveli");
     expect(cetvelMapping.dogrudanTeminNo?.sutun).toBe("temin_no");
     expect(cetvelMapping.sonTeklifVermeTarihi?.sutun).toBe("son_teklif_verme_tarihi");
+    expect(cetvelMapping.sonTeklifVermeSaati?.sutun).toBe("son_teklif_verme_tarihi");
 
     const route = getTemplateRouteDefinition("birim-fiyat-teklif-cetveli");
     expect(route.templateId).toBe("birim-fiyat-teklif-cetveli");
@@ -67,5 +68,20 @@ describe("BirimFiyatCetveli Şablonu", () => {
     expect(html).toContain("Teslim süresi 5 iş günüdür.");
     expect(html).toContain("Firma veya Kişinin");
     expect(html).toContain("Ad Soyad/İmza/Kaşe");
+  });
+
+  it("son_teklif_verme_tarihi tek alanda tarih+saat geldiğinde tarih ve saati ayrı ayrı doldurur", () => {
+    const html = renderToString(
+      <BirimFiyatCetveli
+        data={{
+          sonTeklifVermeTarihi: "2025-10-22T10:00",
+          sonTeklifVermeSaati: "2025-10-22T10:00",
+        }}
+      />,
+    );
+
+    expect(html).toContain("22/10/2025");
+    expect(html).toContain("10:00");
+    expect(html).not.toContain("2025-10-22T10:00");
   });
 });

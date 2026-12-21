@@ -519,7 +519,19 @@ export function resolveDocumentPayload(
         "56383307",
     ).trim();
 
-    const activeYear = new Date().getFullYear();
+    const rawButceYili = Number((dosya as any)?.butce_yili);
+    const acilisTarihiStr = String(
+      (dosya as any)?.dosya_acilis_tarihi || (dosya as any)?.temin_tarihi || "",
+    );
+    const parsedDateYear = acilisTarihiStr
+      ? new Date(acilisTarihiStr).getFullYear()
+      : NaN;
+    const activeYear =
+      Number.isInteger(rawButceYili) && rawButceYili >= 2000 && rawButceYili <= 2100
+        ? rawButceYili
+        : Number.isInteger(parsedDateYear) && parsedDateYear >= 2000 && parsedDateYear <= 2100
+          ? parsedDateYear
+          : new Date().getFullYear();
     let existingEvrakForYear: Array<string | null> = [];
     try {
       const yearRows = db
@@ -547,6 +559,7 @@ export function resolveDocumentPayload(
       detsisNo,
       alimTuru: (dosya as any)?.tur,
       activeYear,
+      teminNo: (dosya as any)?.temin_no,
       existingEvrakSayilariForYear: existingEvrakForYear,
       currentDosyaEvrakSayisi: (dosya as any)?.evrak_sayisi,
     });
@@ -558,8 +571,17 @@ export function resolveDocumentPayload(
     // (workspaceStore dosya aktivasyonu, saveDocumentToDb → db:transaction).
     const existingEvrak = String((dosya as any)?.evrak_sayisi || "").trim();
     const isLegacyTeminCopy = /^\d{4}\/\d+$/.test(existingEvrak);
+    const teminNoMatch = String((dosya as any)?.temin_no || "").trim().match(/^(\d{4})\/(\d+)$/);
+    const existingAutoMatch = existingEvrak.match(/^(?:[EZ]-)?\d+-\d+\.\d+-(\d{4}\/\d+)$/i);
+    const isMismatchedAutoEvrak = Boolean(
+      teminNoMatch &&
+        existingAutoMatch &&
+        existingAutoMatch[1] !== `${teminNoMatch[1]}/${parseInt(teminNoMatch[2], 10)}`,
+    );
     const resolvedEvrakSayisi =
-      !existingEvrak || isLegacyTeminCopy ? generatedEvrakSayisi : existingEvrak;
+      !existingEvrak || isLegacyTeminCopy || isMismatchedAutoEvrak
+        ? generatedEvrakSayisi
+        : existingEvrak;
 
     // Kurum Varsayılan Harcama Yetkilisi
     const kurumHarcamaRaw = (

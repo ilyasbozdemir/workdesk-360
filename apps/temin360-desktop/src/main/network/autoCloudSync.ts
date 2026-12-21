@@ -185,10 +185,10 @@ export async function performAutoCloudSync(): Promise<void> {
             const now = new Date()
             const pad = (n: number): string => String(n).padStart(2, '0')
             const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-            const timeStr = `${pad(now.getHours())}-${pad(now.getMinutes())}`
+            const timeStr = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`
             const rawBase = fileName
               .replace(/\.temin$/i, '')
-              .replace(/_\d{4}[-_.]\d{2}[-_.]\d{2}(?:[-_.]\d{2}[-_.]\d{2})?$/, '')
+              .replace(/_\d{4}[-_.]\d{2}[-_.]\d{2}(?:[-_.T]\d{2}[-_.]\d{2}(?:[-_.]\d{2})?)?$/, '')
             const backupFileName = `${rawBase}_${dateStr}_${timeStr}.temin`
 
             const currentAppVersion = app?.getVersion ? app.getVersion() : '1.0.0'

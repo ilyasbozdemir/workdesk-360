@@ -79,19 +79,14 @@ export function FiyatArastirmaMektubu({
           value={data.isinAdi}
           placeholder="İşin Adı"
         />{" "}
-        için fiyat araştırması yapılmaktadır. Birim fiyatlarını KDV hariç olarak
-        {" "}
-        <EditableField
-          name="gunSayisi"
-          value={displayGunSayisi}
-          placeholder="..."
-        />{" "}
-        (
-        <EditableField
-          name="gunSayisiYazi"
-          value={displayGunSayisiYazi}
-          placeholder="..."
-        />) gün içinde bildirmenizi rica ederim.
+        için fiyat araştırması yapılmaktadır. Birim fiyatlarını KDV hariç olarak{" "}
+        <span
+          title="Dosyanın açılış tarihi ile son teklif verme / bitiş tarihi arasındaki günden otomatik hesaplanır."
+          style={{ fontWeight: "normal" }}
+        >
+          {displayGunSayisi || "..."} ({displayGunSayisiYazi || "..."})
+        </span>{" "}
+        gün içinde bildirmenizi rica ederim.
       </div>
 
       {/* KOMİSYON ÜYELERİ */}
@@ -346,7 +341,10 @@ export function FiyatArastirmaMektubu({
                 Giderleri dahildir.
               </li>
               <li style={{ marginBottom: "2px" }}>
-                Teklifimiz {displayTeklifGecerlilikTarihi}{" "}
+                Teklifimiz{" "}
+                <span title="Dosyanın açılış ve son teklif verme / bitiş tarihinden otomatik alınır.">
+                  {displayTeklifGecerlilikTarihi}
+                </span>{" "}
                 tarihine kadar geçerlidir.
               </li>
               <li style={{ marginBottom: "2px" }}>
@@ -385,11 +383,7 @@ export function FiyatArastirmaMektubu({
                     minWidth: "120px",
                   }}
                 >
-                  <EditableField
-                    name="teklifRakamla"
-                    value={data.teklifRakamla}
-                    placeholder=" "
-                  />
+                  &nbsp;
                 </span>{" "}
                 TL (yazı ile){" "}
                 <span
@@ -399,11 +393,7 @@ export function FiyatArastirmaMektubu({
                     minWidth: "200px",
                   }}
                 >
-                  <EditableField
-                    name="teklifYaziyla"
-                    value={data.teklifYaziyla}
-                    placeholder=" "
-                  />
+                  &nbsp;
                 </span>{" "}
                 TL bedel karşılığında kabul ve taahhüt ederiz.
               </li>

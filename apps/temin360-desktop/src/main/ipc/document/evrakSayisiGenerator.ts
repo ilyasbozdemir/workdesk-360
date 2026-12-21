@@ -5,6 +5,7 @@ export interface GenerateOnayEvrakSayisiParams {
   detsisNo?: string | null;
   alimTuru?: string | null;
   activeYear?: number;
+  teminNo?: string | null;
   existingEvrakSayilariForYear?: Array<string | null | undefined>;
   currentDosyaEvrakSayisi?: string | null;
 }
@@ -65,9 +66,20 @@ export function extractMaxSiraNoForYear(
 export function generateOnayEvrakSayisi(
   params: GenerateOnayEvrakSayisiParams,
 ): string {
+  const cleanTeminNo = String(params.teminNo || "").trim();
+  const teminMatch = cleanTeminNo.match(/^(\d{4})\/(\d+)$/);
   const existing = String(params.currentDosyaEvrakSayisi || "").trim();
+
   if (existing && VALID_ONAY_EVRAK_REGEX.test(existing)) {
-    return stripZEvrakPrefix(existing);
+    const cleanedExisting = stripZEvrakPrefix(existing);
+    if (!teminMatch) {
+      return cleanedExisting;
+    }
+    const normalizedTeminSuffix = `${teminMatch[1]}/${parseInt(teminMatch[2], 10)}`;
+    const existingMatch = cleanedExisting.match(/-(\d{4}\/\d+)$/);
+    if (existingMatch && existingMatch[1] === normalizedTeminSuffix) {
+      return cleanedExisting;
+    }
   }
 
   const belgeTuru = resolveBelgeTuru(params.belgeTuru);
@@ -77,13 +89,19 @@ export function generateOnayEvrakSayisi(
       ? rawDetsis
       : "56383307";
   const sdpKodu = resolveSdpKodu(params.alimTuru);
-  const year = params.activeYear ?? new Date().getFullYear();
-  const maxSeq = extractMaxSiraNoForYear(
-    params.existingEvrakSayilariForYear ?? [],
-    year,
-  );
-  const nextSeq = maxSeq + 1;
 
-  const baseNumber = `${detsisNo}-${sdpKodu}-${year}/${nextSeq}`;
+  let baseNumber: string;
+  if (teminMatch) {
+    baseNumber = `${detsisNo}-${sdpKodu}-${teminMatch[1]}/${parseInt(teminMatch[2], 10)}`;
+  } else {
+    const year = params.activeYear ?? new Date().getFullYear();
+    const maxSeq = extractMaxSiraNoForYear(
+      params.existingEvrakSayilariForYear ?? [],
+      year,
+    );
+    const nextSeq = maxSeq + 1;
+    baseNumber = `${detsisNo}-${sdpKodu}-${year}/${nextSeq}`;
+  }
+
   return belgeTuru === "E" ? `E-${baseNumber}` : baseNumber;
 }

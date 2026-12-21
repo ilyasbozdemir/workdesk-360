@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from "react";
-import { Sparkles } from "lucide-react";
+import { Edit, Eye, Sparkles, X } from "lucide-react";
 import { ActiveFileShortcuts } from "@renderer/components/layout/ActiveFileShortcuts";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
 import { useSettingsStore } from "@renderer/store/settingsStore";
@@ -28,6 +28,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
   const loadActiveDosyaIdentity = useWorkspaceStore((s) =>
     s.loadActiveDosyaIdentity
   );
+  const setActiveDosyaId = useWorkspaceStore((s) => s.setActiveDosyaId);
   const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
 
@@ -239,20 +240,58 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             )}
             {activeDosyaId
               ? (
-                <button
-                  type="button"
-                  onClick={() => addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI)}
-                  title="Aktif dosyanın detay ve denetim merkezini aç"
-                  className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                  Aktif Dosya: {activeDosyaLabel}
-                  {activeDosyaMaliyetLabel && (
-                    <span className="ml-0.5 pl-1.5 border-l border-blue-300/60 dark:border-blue-700/60 font-mono normal-case tracking-normal text-[10px] text-blue-700/90 dark:text-blue-300/90">
-                      {activeDosyaMaliyetLabel}
-                    </span>
-                  )}
-                </button>
+                <div className="group inline-flex items-center rounded border border-blue-200 dark:border-blue-900/60 bg-blue-50 hover:bg-blue-100/80 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 shadow-2xs transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI)}
+                    title="Aktif dosyanın detay ve denetim merkezini aç"
+                    className="px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                    Aktif Dosya: {activeDosyaLabel}
+                    {activeDosyaMaliyetLabel && (
+                      <span className="ml-0.5 pl-1.5 border-l border-blue-300/60 dark:border-blue-700/60 font-mono normal-case tracking-normal text-[10px] text-blue-700/90 dark:text-blue-300/90">
+                        {activeDosyaMaliyetLabel}
+                      </span>
+                    )}
+                  </button>
+                  <div className="flex items-center gap-0.5 overflow-hidden max-w-0 opacity-0 pr-0 group-hover:max-w-[96px] group-hover:opacity-100 group-hover:pr-1 group-focus-within:max-w-[96px] group-focus-within:opacity-100 group-focus-within:pr-1 transition-all duration-150">
+                    <span className="h-3.5 w-px bg-blue-300/70 dark:bg-blue-700/70 mr-0.5" />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI);
+                      }}
+                      title="Dosya Detayına Git"
+                      className="p-0.5 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-blue-500/10 rounded transition-colors cursor-pointer"
+                    >
+                      <Eye className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addTab(`${APP_ROUTES.YENI_DOSYA}?id=${activeDosyaId}`);
+                      }}
+                      title="Dosya Formunu Düzenle"
+                      className="p-0.5 text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400 hover:bg-amber-500/10 rounded transition-colors cursor-pointer"
+                    >
+                      <Edit className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveDosyaId(null);
+                      }}
+                      title="Dosyayı Kapat"
+                      className="p-0.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
               )
               : (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">

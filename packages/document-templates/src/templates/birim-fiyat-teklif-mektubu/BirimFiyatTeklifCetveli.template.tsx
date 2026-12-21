@@ -275,7 +275,10 @@ export function BirimFiyatTeklifCetveli({
               dahildir.
             </li>
             <li style={{ marginBottom: "2px" }}>
-              Teklifimiz {displayTeklifGecerlilikTarihi}{" "}
+              Teklifimiz{" "}
+              <span title="Dosyanın son teklif verme tarih ve saatinden otomatik alınır.">
+                {displayTeklifGecerlilikTarihi}
+              </span>{" "}
               tarihine kadar geçerlidir.
             </li>
             <li style={{ marginBottom: "2px" }}>
@@ -314,11 +317,7 @@ export function BirimFiyatTeklifCetveli({
                   minWidth: "120px",
                 }}
               >
-                <EditableField
-                  name="teklifRakamla"
-                  value={data.teklifRakamla}
-                  placeholder=" "
-                />
+                &nbsp;
               </span>{" "}
               TL (yazı ile){" "}
               <span
@@ -328,11 +327,7 @@ export function BirimFiyatTeklifCetveli({
                   minWidth: "200px",
                 }}
               >
-                <EditableField
-                  name="teklifYaziyla"
-                  value={data.teklifYaziyla}
-                  placeholder=" "
-                />
+                &nbsp;
               </span>{" "}
               TL bedel karşılığında kabul ve taahhüt ederiz.
             </li>

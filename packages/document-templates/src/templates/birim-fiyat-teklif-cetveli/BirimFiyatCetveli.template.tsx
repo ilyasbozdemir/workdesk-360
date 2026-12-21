@@ -132,7 +132,7 @@ export function BirimFiyatCetveli({
       }}
     >
       <thead>
-        <tr style={{ backgroundColor: "#f2f2f2" }}>
+        <tr>
           <th
             style={{
               border: "1px solid #000",
