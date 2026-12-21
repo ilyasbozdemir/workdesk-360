@@ -140,11 +140,11 @@ export function SyncMinioPanel(): React.JSX.Element {
           </label>
         </div>
 
-        <div className="flex items-center justify-between pt-3 border-t border-slate-200/50 dark:border-slate-800/50">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/50 dark:border-slate-800/50">
           <div className="flex items-center gap-2">
             <Button
               onClick={() => saveSettings()}
-              className="text-xs py-1.5 px-4 rounded-lg bg-slate-700 hover:bg-slate-900 text-white gap-1.5"
+              className="text-xs py-1.5 px-4 rounded-lg bg-slate-700 hover:bg-slate-900 text-white gap-1.5 whitespace-nowrap"
             >
               <Save className="w-3.5 h-3.5" />
               Ayarları Kaydet
@@ -152,7 +152,7 @@ export function SyncMinioPanel(): React.JSX.Element {
             <Button
               onClick={() => testMinIO()}
               disabled={syncStatus === 'loading'}
-              className="text-xs py-1.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white gap-1.5"
+              className="text-xs py-1.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white gap-1.5 whitespace-nowrap"
             >
               {syncStatus === 'loading' ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null}
               Sına & Bağlan
@@ -160,7 +160,15 @@ export function SyncMinioPanel(): React.JSX.Element {
           </div>
 
           {syncMessage && (
-            <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <span
+              className={`text-xs font-semibold ${
+                syncStatus === 'ok'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : syncStatus === 'error'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
               {syncMessage}
             </span>
           )}

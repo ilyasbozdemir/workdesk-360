@@ -184,7 +184,7 @@ export function SyncClosePreferencePanel(props: ClosePrefProps): React.JSX.Eleme
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-sm">{item.icon}</span>
-                      <h5 className="text-xs font-bold text-slate-855 dark:text-slate-150 truncate">
+                      <h5 className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                         {item.title}
                       </h5>
                     </div>

@@ -91,7 +91,12 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   setMinioBucket: (minioBucket) => set({ minioBucket }),
   setMinioRegion: (minioRegion) => set({ minioRegion }),
   setMinioUseSSL: (minioUseSSL) => set({ minioUseSSL }),
-  setActiveProvider: (activeProvider) => set({ activeProvider }),
+  setActiveProvider: (activeProvider) =>
+    set((state) =>
+      state.activeProvider === activeProvider
+        ? state
+        : { activeProvider, syncStatus: 'idle', syncMessage: '', syncLastResult: null }
+    ),
 
   setIsOnlineMode: async (checked: boolean) => {
     set({ isOnlineMode: checked })
@@ -173,12 +178,18 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           minio_use_ssl: String(minioUseSSL)
         })
       }
+      const msg = 'Bulut ve depolama ayarları başarıyla kaydedildi ✓'
       set({
-        syncLastResult: { type: 'ok', msg: 'Bulut ve depolama ayarları başarıyla kaydedildi ✓' }
+        syncStatus: 'ok',
+        syncMessage: msg,
+        syncLastResult: { type: 'ok', msg }
       })
     } catch (err: any) {
+      const msg = err?.message || 'Ayarlar kaydedilemedi!'
       set({
-        syncLastResult: { type: 'error', msg: err?.message || 'Ayarlar kaydedilemedi!' }
+        syncStatus: 'error',
+        syncMessage: msg,
+        syncLastResult: { type: 'error', msg }
       })
     }
   },
@@ -477,32 +488,37 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   triggerPush: async () => {
     const { isPushing } = get()
     if (isPushing) return
-    set({ isPushing: true, syncLastResult: null })
+    set({
+      isPushing: true,
+      syncStatus: 'loading',
+      syncMessage: 'Sunucuya gönderiliyor...',
+      syncLastResult: null
+    })
     try {
       if (window.electron?.ipcRenderer) {
         const res = await window.electron.ipcRenderer.invoke('sync:push')
         if (res.success) {
+          const msg = `Yerel veritabanı başarıyla uzak sunucuya gönderildi (Rev #${res.revision || 1}) ✓`
           set({
-            syncLastResult: {
-              type: 'ok',
-              msg: `Yerel veritabanı başarıyla uzak sunucuya gönderildi (Rev #${res.revision || 1}) ✓`
-            }
+            syncStatus: 'ok',
+            syncMessage: msg,
+            syncLastResult: { type: 'ok', msg }
           })
         } else {
+          const msg = res.error || 'Sunucuya gönderme başarısız.'
           set({
-            syncLastResult: {
-              type: 'error',
-              msg: res.error || 'Sunucuya gönderme başarısız.'
-            }
+            syncStatus: 'error',
+            syncMessage: msg,
+            syncLastResult: { type: 'error', msg }
           })
         }
       }
     } catch (err: any) {
+      const msg = 'Hata: ' + (err.message || 'Gönderilemedi')
       set({
-        syncLastResult: {
-          type: 'error',
-          msg: 'Hata: ' + (err.message || 'Gönderilemedi')
-        }
+        syncStatus: 'error',
+        syncMessage: msg,
+        syncLastResult: { type: 'error', msg }
       })
     } finally {
       set({ isPushing: false })
@@ -512,32 +528,37 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   triggerPull: async () => {
     const { isPulling } = get()
     if (isPulling) return
-    set({ isPulling: true, syncLastResult: null })
+    set({
+      isPulling: true,
+      syncStatus: 'loading',
+      syncMessage: 'Sunucudan alınıyor...',
+      syncLastResult: null
+    })
     try {
       if (window.electron?.ipcRenderer) {
         const res = await window.electron.ipcRenderer.invoke('sync:pull')
         if (res.success) {
+          const msg = `Uzak sunucudaki en güncel veritabanı yerel sisteme indirildi ve yüklendi ✓`
           set({
-            syncLastResult: {
-              type: 'ok',
-              msg: `Uzak sunucudaki en güncel veritabanı yerel sisteme indirildi ve yüklendi ✓`
-            }
+            syncStatus: 'ok',
+            syncMessage: msg,
+            syncLastResult: { type: 'ok', msg }
           })
         } else {
+          const msg = res.error || 'Sunucudan veri çekme başarısız.'
           set({
-            syncLastResult: {
-              type: 'error',
-              msg: res.error || 'Sunucudan veri çekme başarısız.'
-            }
+            syncStatus: 'error',
+            syncMessage: msg,
+            syncLastResult: { type: 'error', msg }
           })
         }
       }
     } catch (err: any) {
+      const msg = 'Hata: ' + (err.message || 'Alınamadı')
       set({
-        syncLastResult: {
-          type: 'error',
-          msg: 'Hata: ' + (err.message || 'Alınamadı')
-        }
+        syncStatus: 'error',
+        syncMessage: msg,
+        syncLastResult: { type: 'error', msg }
       })
     } finally {
       set({ isPulling: false })
