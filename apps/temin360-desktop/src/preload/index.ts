@@ -319,7 +319,14 @@ const allowedChannels = new Set([
   'fatura:check-duplicate',
   'fatura:create',
   'fatura:cancel',
-  'fatura:scan-duplicates'
+  'fatura:scan-duplicates',
+  // Observability / Telemetry Channels (PostHog + GlitchTip via Main Process)
+  'telemetry:track-event',
+  'telemetry:capture-error',
+  'telemetry:operation-event',
+  'telemetry:get-status',
+  'telemetry:set-consent',
+  'telemetry:flush'
 ])
 
 // Native Dialogs synchronous bridge for standard alert() and confirm() APIs
@@ -419,6 +426,21 @@ const api = {
       ipcRenderer.invoke('workflow:mark-notification-read', id),
     markAllNotificationsRead: () =>
       ipcRenderer.invoke('workflow:mark-all-notifications-read')
+  },
+  telemetry: {
+    trackEvent: (payload: {
+      event: string
+      properties?: Record<string, unknown>
+      correlation?: Record<string, unknown>
+    }) => ipcRenderer.invoke('telemetry:track-event', payload),
+    captureError: (payload: Record<string, unknown>) =>
+      ipcRenderer.invoke('telemetry:capture-error', payload),
+    reportOperation: (payload: Record<string, unknown>) =>
+      ipcRenderer.invoke('telemetry:operation-event', payload),
+    getStatus: () => ipcRenderer.invoke('telemetry:get-status'),
+    setConsent: (consent: { analyticsEnabled?: boolean; errorReportingEnabled?: boolean }) =>
+      ipcRenderer.invoke('telemetry:set-consent', consent),
+    flush: () => ipcRenderer.invoke('telemetry:flush')
   }
 }
 

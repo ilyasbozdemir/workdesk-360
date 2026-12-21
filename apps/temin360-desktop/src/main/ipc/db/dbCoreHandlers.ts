@@ -7,6 +7,7 @@ import {
 import { validateSqlQuery, assertReadOnlyQuery } from '../utils/sqlGuard'
 import { validateIpcSender } from '../utils/senderGuard'
 import { withSchemaRetry } from '../utils/schemaRetry'
+import { getMainTelemetry } from '../../telemetry'
 
 import { handleDbTransaction, executeDbTransaction } from './dbTransaction'
 import { hardDeleteFirmaAtomic } from './firmaHardDelete'
@@ -74,6 +75,20 @@ export function registerDbCoreHandlers(): void {
         sql
       )
     } catch (error: any) {
+      const meta = typeof sqlOrPayload === 'object' ? sqlOrPayload?._telemetry : undefined
+      try {
+        getMainTelemetry().captureError(error, {
+          code: 'DB_QUERY_ERROR',
+          severity: 'error',
+          processType: 'main',
+          component: 'db:query',
+          operationId: meta?.operationId,
+          correlationId: meta?.correlationId,
+          operationName: meta?.operationName,
+          source: meta?.source,
+          handled: true
+        })
+      } catch {}
       return { success: false, error: error.message }
     }
   })

@@ -19,6 +19,7 @@ import { registerCalendarIpcHandlers } from './calendar/icsExportHandlers'
 import { registerExportIpcHandlers } from '../export/ElectronExportHandlers'
 import { registerFaturaHandlers } from './fatura/faturaHandlers'
 import { registerSearchHandlers } from './search/searchHandlers'
+import { registerTelemetryIpcHandlers, getMainTelemetry } from '../telemetry'
 import { workspaceManager } from '../database/workspace'
 
 export interface IpcRegistrationOptions {
@@ -34,6 +35,17 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
       fn()
     } catch (err: unknown) {
       console.error(`[IPC Register Error] ${name} kaydedilirken hata oluştu:`, err)
+      try {
+        getMainTelemetry().captureError(err, {
+          code: 'IPC_REGISTER_ERROR',
+          severity: 'error',
+          processType: 'main',
+          component: `ipc:${name}`,
+          handled: true
+        })
+      } catch {
+        // ignore telemetry errors during IPC registration
+      }
     }
   }
 
@@ -60,4 +72,5 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Export', () => registerExportIpcHandlers())
   safeRegister('Fatura', () => registerFaturaHandlers(() => workspaceManager.getDb()))
   safeRegister('Search', () => registerSearchHandlers(() => workspaceManager.getDb()))
+  safeRegister('Telemetry', () => registerTelemetryIpcHandlers())
 }

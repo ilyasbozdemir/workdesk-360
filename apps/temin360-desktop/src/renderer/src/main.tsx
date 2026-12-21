@@ -10,6 +10,10 @@ import { useSettingsStore } from './store/settingsStore'
 import { configureTeminEngine } from '@temin360/document-templates'
 import { DocumentEngine } from '@worksuite-360/document-engine'
 import { createElectronStorageAdapter } from './services/electronDocumentStorageAdapter'
+import { initRendererTelemetry } from './services/telemetry'
+
+// 0. Merkezi gözlemlenebilirlik köprüsünü başlat (PostHog + GlitchTip, Main Process üzerinden)
+initRendererTelemetry()
 
 // 1. Desktop SQLite veritabanı sorgulayıcısını ve depolama adaptörünü DocumentEngine'e enjekte et (IoC)
 const electronStorage = createElectronStorageAdapter()

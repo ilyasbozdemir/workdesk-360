@@ -58,6 +58,7 @@ import { DetachedWindowLayout } from "./components/DetachedWindowLayout";
 import { SimpleLayout } from "./simple/SimpleLayout";
 import { TamperAlertBanner } from "../audit/TamperAlertBanner";
 import { GlobalSearchPalette } from "./GlobalSearchPalette";
+import { trackScreenView } from "../../services/telemetry";
 
 /**
  * Ana layout wrapper bileşeni.
@@ -113,6 +114,10 @@ export function screenwrapper(): React.ReactNode {
   useGlobalInteractivityGuard(
     `${routerState.location.href}::${activeTabPath || ""}`,
   );
+
+  useEffect(() => {
+    trackScreenView(routerState.location.pathname);
+  }, [routerState.location.pathname]);
 
   // --- ID parametresi üzerinden dosya açma ---
   useEffect(() => {

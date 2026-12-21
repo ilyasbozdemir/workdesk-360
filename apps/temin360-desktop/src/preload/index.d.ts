@@ -94,6 +94,45 @@ declare global {
         markNotificationRead: (id: string) => Promise<void>
         markAllNotificationsRead: () => Promise<void>
       }
+      telemetry?: {
+        trackEvent: (payload: {
+          event: string
+          properties?: Record<string, unknown>
+          correlation?: Record<string, unknown>
+        }) => Promise<{ ok: boolean }>
+        captureError: (payload: Record<string, unknown>) => Promise<{ ok: boolean }>
+        reportOperation: (payload: Record<string, unknown>) => Promise<{ ok: boolean }>
+        getStatus: () => Promise<{
+          enabled: boolean
+          environment: string
+          release: string
+          appVersion: string
+          posthogConfigured: boolean
+          glitchTipConfigured: boolean
+          analyticsEnabled: boolean
+          errorReportingEnabled: boolean
+          pendingEvents: number
+          pendingErrors: number
+          activeOperations: number
+        }>
+        setConsent: (consent: {
+          analyticsEnabled?: boolean
+          errorReportingEnabled?: boolean
+        }) => Promise<{
+          enabled: boolean
+          environment: string
+          release: string
+          appVersion: string
+          posthogConfigured: boolean
+          glitchTipConfigured: boolean
+          analyticsEnabled: boolean
+          errorReportingEnabled: boolean
+          pendingEvents: number
+          pendingErrors: number
+          activeOperations: number
+        }>
+        flush: () => Promise<{ ok: boolean }>
+      }
     }
   }
 }

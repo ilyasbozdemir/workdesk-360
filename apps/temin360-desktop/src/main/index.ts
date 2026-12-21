@@ -150,6 +150,9 @@ try {
 import { appLogger } from './logger'
 appLogger.init()
 
+import { initMainTelemetry, getMainTelemetry, shutdownMainTelemetry } from './telemetry'
+initMainTelemetry()
+
 const logDir = join(app.getPath('userData'), 'logs')
 try {
   fs.mkdirSync(logDir, { recursive: true })
@@ -178,6 +181,14 @@ process.on('uncaughtException', (error) => {
     message: error?.message,
     stack: error?.stack
   })
+  try {
+    getMainTelemetry().captureError(error, {
+      code: 'MAIN_UNCAUGHT_EXCEPTION',
+      severity: 'fatal',
+      handled: false,
+      processType: 'main'
+    })
+  } catch {}
 })
 
 let tray: Tray | null = null
@@ -230,13 +241,15 @@ function safeExitApp(): void {
     }
   } catch {}
 
-  setTimeout(() => {
-    try {
-      app.exit(0)
-    } catch {
-      process.exit(0)
-    }
-  }, 100)
+  void shutdownMainTelemetry(1200).finally(() => {
+    setTimeout(() => {
+      try {
+        app.exit(0)
+      } catch {
+        process.exit(0)
+      }
+    }, 100)
+  })
 }
 
 // Uygulama tamamen kapanırken (Quit) aktif dosyayı/lock'u temizle
@@ -484,6 +497,18 @@ function createWindow(): void {
   })
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     console.error('Renderer process gone:', details)
+    try {
+      getMainTelemetry().captureError(`Renderer process gone: ${details.reason}`, {
+        code: 'RENDER_PROCESS_GONE',
+        severity: 'fatal',
+        handled: false,
+        processType: 'renderer',
+        extra: {
+          reason: details.reason,
+          exitCode: details.exitCode
+        }
+      })
+    } catch {}
   })
 
   mainWindow.webContents.on(
@@ -494,6 +519,14 @@ function createWindow(): void {
         errorDescription,
         validatedURL
       })
+      try {
+        getMainTelemetry().captureError(`Window did-fail-load: ${errorDescription}`, {
+          code: String(errorCode),
+          severity: 'warning',
+          handled: true,
+          processType: 'renderer'
+        })
+      } catch {}
       if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
         mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
       } else {

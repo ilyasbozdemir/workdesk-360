@@ -7,6 +7,7 @@ import { AccessibilityToolbar } from "./components/layout/AccessibilityToolbar";
 import { SplashScreen } from "./components/splash/SplashScreen";
 import { router } from "./routes";
 import { setGlobalQueryClient } from "./utils/appEvents";
+import { TelemetryErrorBoundary } from "./services/telemetry";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,18 +35,20 @@ function App(): React.JSX.Element {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="system" storageKey="dt-theme">
-        <AlertDialogProvider>
-          {showSplash && (
-            <SplashScreen onComplete={() => setShowSplash(false)} />
-          )}
+    <TelemetryErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider defaultTheme="system" storageKey="dt-theme">
+          <AlertDialogProvider>
+            {showSplash && (
+              <SplashScreen onComplete={() => setShowSplash(false)} />
+            )}
 
-          <RouterProvider router={router} />
-          <AccessibilityToolbar />
-        </AlertDialogProvider>
-      </ThemeProvider>
-    </QueryClientProvider>
+            <RouterProvider router={router} />
+            <AccessibilityToolbar />
+          </AlertDialogProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </TelemetryErrorBoundary>
   );
 }
 
