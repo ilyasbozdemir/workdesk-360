@@ -223,7 +223,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
 
   it("9. Veritabanında unvanı NULL olan personel için belediye ortamında 'Bld. Personeli' tamamlanır ve virgül öncesi boşluk kalmaz", () => {
     const mockData = {
-      kurumumuz: "Güneyyurt Belediyesi",
+      kurumumuz: "xx Belediyesi",
       isinAdi: "Lisans Sözleşmesi",
       muayeneKomisyonu: [
         { adSoyad: "Mert DEMİR", unvan: "Komisyon Başkanı" },
@@ -274,7 +274,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
     const html = renderToStaticMarkup(
       <MuayeneKabulKomisyonu
         data={{
-          kurumumuz: "Güneyyurt Belediyesi",
+          kurumumuz: "Güzelyurt Belediyesi",
           isinAdi: "Sarf Malzeme Alımı",
           gorevlendirilenler: [
             {

@@ -28,14 +28,14 @@ describe("P1 N+1 IPC/SQL Optimizasyonu ve Mapping Çözümleme Benchmark", () =>
       firma_id: 5,
       avans_verilecek_mi: 0,
       yatirim_proje_no: null,
-      sunulacak_makam: "Güneyyurt Belediye Başkanlık Makamına",
+      sunulacak_makam: "Güzelyurt Belediye Başkanlık Makamına",
     };
 
     const kurumRow = {
       id: 1,
-      kurum_adi: "Güneyyurt Belediye Başkanlığı",
+      kurum_adi: "Güzelyurt Belediye Başkanlığı",
       ust_kurum_adi: "T.C.",
-      makam_adi: "Güneyyurt Belediye Başkanlık Makamına",
+      makam_adi: "Güzelyurt Belediye Başkanlık Makamına",
       detsis_no: "96904102",
       logo_sol: "data:image/png;base64,SOL_LOGO_TEST",
       logo_sag: "data:image/png;base64,SAG_LOGO_TEST",
@@ -116,8 +116,8 @@ describe("P1 N+1 IPC/SQL Optimizasyonu ve Mapping Çözümleme Benchmark", () =>
     expect(singleColNPlusOne).toHaveLength(0);
 
     // Tüm çözümlenen alanlar eski doğru davranışla birebir aynı olmalı
-    expect(result.kurumAdi).toBe("Güneyyurt Belediye Başkanlığı");
-    expect(result.mudurluk).toBe("Güneyyurt Belediye Başkanlık Makamına");
+    expect(result.kurumAdi).toBe("Güzelyurt Belediye Başkanlığı");
+    expect(result.mudurluk).toBe("Güzelyurt Belediye Başkanlık Makamına");
     expect(result.isAdi).toBe("Bilgisayar ve Yazılım Alımı");
     expect(result.yaklasikMaliyet).toBe(185000);
     expect(result.butceTertibi).toBe("03.2.1.01");

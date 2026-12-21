@@ -29,16 +29,16 @@ import { YaklasikMaliyetCetveliMapping } from "../templates/yaklasik-maliyet-cet
 
 const KURUM_ROW = {
   id: 1,
-  kurum_adi: "Güneyyurt Belediye Başkanlığı",
+  kurum_adi: "Güzelyurt Belediye Başkanlığı",
   ust_kurum_adi: "T.C.",
-  makam_adi: "Güneyyurt Belediye Başkanlık Makamına",
+  makam_adi: "Güzelyurt Belediye Başkanlık Makamına",
   kurum_anteti: JSON.stringify(["T.C.", "GÜNEYYURT BELEDİYE BAŞKANLIĞI"]),
   detsis_no: "96904102",
   detsis_kodu: "96904102",
   dtvt_kodu: "",
   logo_sol: "data:image/png;base64,SOL_LOGO_TEST",
   logo_sag: "data:image/png;base64,SAG_LOGO_TEST",
-  adres: "Güneyyurt",
+  adres: "Güzelyurt",
   telefon: "0 555 000 00 00",
   faks: "0 555 000 00 01",
   eposta: "test@example.com",
@@ -80,13 +80,13 @@ const DOSYA_ROW = {
   firma_id: 5,
   avans_verilecek_mi: 0,
   yatirim_proje_no: null,
-  sunulacak_makam: "Güneyyurt Belediye Başkanlık Makamına",
+  sunulacak_makam: "Güzelyurt Belediye Başkanlık Makamına",
   ihale_adi: "Bilgisayar Alımı",
   kdv_orani: 20,
   teslim_tarihi: "2026-07-15",
   teslim_gun: 30,
   temin_sekli: "Doğrudan Temin",
-  hizmet_yeri: "Güneyyurt",
+  hizmet_yeri: "Güzelyurt",
   hesaplama_esasi: "ortalama",
   maliyet_cetveli_tarihi: "2026-06-15",
   sozlesme_tarihi: "2026-06-20",
@@ -603,7 +603,7 @@ describe("P1 prefetch regresyonları", () => {
     expect(result.hazirlayanPersonelUnvan).toBe("Fen İşleri Teknisyeni");
     expect(result.hazirlayanTelefon).toBe("111");
     expect(result.hazirlayanEposta).toBe("a@b.c");
-    expect(result.kurumAdres).toBe("Güneyyurt");
+    expect(result.kurumAdres).toBe("Güzelyurt");
     expect(result.kurumWeb).toBe("https://example.com");
   });
 
@@ -1000,7 +1000,7 @@ describe("P1 prefetch regresyonları", () => {
           /AS res_val FROM TANIM_Personel LIMIT 1/i.test(s)
         ),
       ).toEqual([]);
-      expect(onay.result.kurumAdi).toBe("Güneyyurt Belediye Başkanlığı");
+      expect(onay.result.kurumAdi).toBe("Güzelyurt Belediye Başkanlığı");
       expect(onay.result.evrakSayisi).toBe("96904102-934.01-0042");
       expect(onay.result.hazirlayanPersonelAdi).toBe("Ali CAN");
       expect(onay.result.onaylayanPersonelAdi).toBe("Baskan Adı Soyadı");
