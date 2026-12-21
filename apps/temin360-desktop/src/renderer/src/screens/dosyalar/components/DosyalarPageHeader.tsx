@@ -4,6 +4,7 @@ import {
   Calendar,
   ChevronDown,
   ClipboardList,
+  Columns3,
   FileDown,
   FileSpreadsheet,
   FileText,
@@ -23,8 +24,8 @@ export function DosyalarPageHeader({
   onExportOdt,
   onExportOds,
 }: {
-  viewMode: "grid" | "list" | "table";
-  setViewMode: (mode: "grid" | "list" | "table") => void;
+  viewMode: "kanban" | "grid" | "list" | "table";
+  setViewMode: (mode: "kanban" | "grid" | "list" | "table") => void;
   onOpenAI: () => void;
   onOpenWizard?: () => void;
   onOpenCalendarExport?: () => void;
@@ -49,10 +50,12 @@ export function DosyalarPageHeader({
   }, []);
 
   const modes = [
+    { id: "kanban", label: "Kanban", icon: Columns3 },
     { id: "grid", label: "Kart", icon: Grid },
     { id: "list", label: "Liste", icon: List },
     { id: "table", label: "Tablo", icon: FileText },
   ] as const;
+  const activeIdx = Math.max(0, modes.findIndex((m) => m.id === viewMode));
 
   return (
     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
@@ -75,13 +78,7 @@ export function DosyalarPageHeader({
             className="absolute h-8 rounded-xl bg-white dark:bg-slate-900 shadow-3xs border border-slate-200/20 dark:border-slate-800/20 transition-all duration-300 ease-out"
             style={{
               width: "74px",
-              transform: `translateX(${
-                viewMode === "grid"
-                  ? "0px"
-                  : viewMode === "list"
-                  ? "78px"
-                  : "156px"
-              })`,
+              transform: `translateX(${activeIdx * 74}px)`,
             }}
           />
 

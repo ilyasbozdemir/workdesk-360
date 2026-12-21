@@ -13,8 +13,7 @@ const PiyasaFiyatArastirmasiScreen = lazyRoute(() =>
   import("../screens/dashboard/PiyasaFiyatArastirmasiScreen")
 );
 const TakipScreen = lazyRoute(
-  () => import("../screens/system/TakipScreen"),
-  "TakipScreen",
+  () => import("../screens/dosyalar/index.screen"),
 );
 const DenetimMasasiScreen = lazyRoute(() =>
   import("../screens/denetim-masasi/DenetimMasasi.screen")

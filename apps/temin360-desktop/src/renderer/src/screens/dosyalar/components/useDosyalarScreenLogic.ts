@@ -30,7 +30,7 @@ export function useDosyalarScreenLogic() {
   const isWindowMode = searchParams.get('mode') === 'window'
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'table'>('grid')
+  const [viewMode, setViewMode] = useState<'kanban' | 'grid' | 'list' | 'table'>('grid')
   const [filterTur, setFilterTur] = useState<string>('hepsi')
   const [filterYil, setFilterYil] = useState<string>('hepsi')
   const [filterStatus, setFilterStatus] = useState<string>('hepsi')

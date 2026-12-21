@@ -5,8 +5,7 @@ import { DosyaIndexRedirect } from "./DosyaIndexRedirect";
 import { rootRoute } from "./rootRoute";
 
 export const DosyaTakipTabFallback = lazyRoute(
-  () => import("../screens/system/TakipScreen"),
-  "TakipScreen",
+  () => import("../screens/dosyalar/index.screen"),
 );
 const DosyaDataInspectorScreen = lazyRoute(() =>
   import("../screens/dosyalar/DosyaDataInspectorScreen")

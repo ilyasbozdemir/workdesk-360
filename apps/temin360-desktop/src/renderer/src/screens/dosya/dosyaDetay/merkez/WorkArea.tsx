@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Doc, type Firm, FLOW, fmt, type Kalem, type Stage } from "./types";
 import {
   Badge,
@@ -76,10 +77,31 @@ export function WorkArea(
   }: WorkAreaProps,
 ) {
   const [belgeMenuOpen, setBelgeMenuOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({
+    top: 0,
+    left: 0,
+  });
   const menuRef = useRef<HTMLDivElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
   const w = firms[win] ?? firms[0] ?? null;
   const smart = STAGE_SMART_ACTIONS[sel] ?? STAGE_SMART_ACTIONS[1];
   const stageDocs = (docs ?? []).filter((d) => d.s === sel);
+
+  const updateMenuPosition = useCallback(() => {
+    const rect = menuRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const menuWidth = Math.min(304, window.innerWidth - 16);
+    const left = Math.max(
+      8,
+      Math.min(rect.left, window.innerWidth - menuWidth - 8),
+    );
+    const estimatedHeight = Math.min(340, 44 + stageDocs.length * 42);
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const top = spaceBelow >= estimatedHeight || rect.top < estimatedHeight
+      ? rect.bottom + 6
+      : Math.max(8, rect.top - estimatedHeight - 6);
+    setMenuPos({ top, left });
+  }, [stageDocs.length]);
 
   useEffect(() => {
     setBelgeMenuOpen(false);
@@ -87,21 +109,31 @@ export function WorkArea(
 
   useEffect(() => {
     if (!belgeMenuOpen) return;
+    updateMenuPosition();
     const onOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setBelgeMenuOpen(false);
+      const target = e.target as Node;
+      if (
+        menuRef.current?.contains(target) ||
+        portalRef.current?.contains(target)
+      ) {
+        return;
       }
+      setBelgeMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setBelgeMenuOpen(false);
     };
     document.addEventListener("mousedown", onOutside);
     window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
     return () => {
       document.removeEventListener("mousedown", onOutside);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
     };
-  }, [belgeMenuOpen]);
+  }, [belgeMenuOpen, updateMenuPosition]);
 
   return (
     <Card
@@ -129,50 +161,55 @@ export function WorkArea(
                   }`}
                 />
               </Btn>
-              {belgeMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label={`${sel}. aşama belge işlemleri`}
-                  className="absolute right-0 top-full z-30 mt-1.5 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800"
-                >
-                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-3 py-2 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
-                    <span className="truncate">{sel}. Aşama Belgeleri</span>
-                    <span className="tabular-nums">
-                      {stageDocs.filter((d) => d.st === 3).length}/
-                      {stageDocs.length} imzalı
-                    </span>
-                  </div>
-                  <div className="max-h-72 overflow-y-auto py-1">
-                    {stageDocs.map((d) => {
-                      const flow = FLOW[d.st] ?? FLOW[0];
-                      return (
-                        <button
-                          key={d.id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setBelgeMenuOpen(false);
-                            if (onBelgeAc) onBelgeAc(d);
-                            else onOpenDoc?.(d.n);
-                          }}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-blue-50/70 cursor-pointer dark:hover:bg-blue-950/30"
-                        >
-                          <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800 dark:text-slate-100">
-                            <Icon
-                              name="file"
-                              className="size-3.5 shrink-0 text-slate-400"
-                            />
-                            <span className="truncate">{d.n}</span>
-                          </span>
-                          <Badge cls={flow.badge} dot={flow.dot}>
-                            {flow.label}
-                          </Badge>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              {belgeMenuOpen &&
+                typeof document !== "undefined" &&
+                createPortal(
+                  <div
+                    ref={portalRef}
+                    role="menu"
+                    aria-label={`${sel}. aşama belge işlemleri`}
+                    style={{ top: menuPos.top, left: menuPos.left }}
+                    className="fixed z-[9999] w-[min(304px,calc(100vw-16px))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-3 py-2 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
+                      <span className="truncate">{sel}. Aşama Belgeleri</span>
+                      <span className="shrink-0 pl-2 tabular-nums">
+                        {stageDocs.filter((d) => d.st === 3).length}/
+                        {stageDocs.length} imzalı
+                      </span>
+                    </div>
+                    <div className="max-h-72 overflow-y-auto py-1">
+                      {stageDocs.map((d) => {
+                        const flow = FLOW[d.st] ?? FLOW[0];
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setBelgeMenuOpen(false);
+                              if (onBelgeAc) onBelgeAc(d);
+                              else onOpenDoc?.(d.n);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-blue-50/70 cursor-pointer dark:hover:bg-blue-950/30"
+                          >
+                            <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800 dark:text-slate-100">
+                              <Icon
+                                name="file"
+                                className="size-3.5 shrink-0 text-slate-400"
+                              />
+                              <span className="truncate">{d.n}</span>
+                            </span>
+                            <Badge cls={flow.badge} dot={flow.dot}>
+                              {flow.label}
+                            </Badge>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>,
+                  document.body,
+                )}
             </div>
           )}
           {onOpenDoc && (
