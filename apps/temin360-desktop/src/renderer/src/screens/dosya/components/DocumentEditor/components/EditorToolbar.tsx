@@ -106,7 +106,20 @@ export function EditorToolbar({
             <button
               type="button"
               data-action-id="ribbon.quick.undo"
-              disabled={readOnly || !tiptapEditor?.can().undo()}
+              disabled={
+                readOnly ||
+                !tiptapEditor ||
+                tiptapEditor.isDestroyed ||
+                !tiptapEditor.view ||
+                tiptapEditor.view.isDestroyed ||
+                (() => {
+                  try {
+                    return !tiptapEditor.can().undo()
+                  } catch {
+                    return true
+                  }
+                })()
+              }
               onClick={formatting.undo}
               title="Geri al"
               className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-200/80 disabled:cursor-not-allowed disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -116,7 +129,20 @@ export function EditorToolbar({
             <button
               type="button"
               data-action-id="ribbon.quick.redo"
-              disabled={readOnly || !tiptapEditor?.can().redo()}
+              disabled={
+                readOnly ||
+                !tiptapEditor ||
+                tiptapEditor.isDestroyed ||
+                !tiptapEditor.view ||
+                tiptapEditor.view.isDestroyed ||
+                (() => {
+                  try {
+                    return !tiptapEditor.can().redo()
+                  } catch {
+                    return true
+                  }
+                })()
+              }
               onClick={formatting.redo}
               title="Yinele"
               className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-200/80 disabled:cursor-not-allowed disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"

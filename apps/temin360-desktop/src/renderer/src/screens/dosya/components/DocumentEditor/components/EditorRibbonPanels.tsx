@@ -169,6 +169,49 @@ function EkleRibbonPanel({
   )
 }
 
+function isTiptapReady(tiptap: DocumentEditorState['editor']): boolean {
+  return Boolean(
+    tiptap &&
+      !tiptap.isDestroyed &&
+      tiptap.view &&
+      !tiptap.view.isDestroyed &&
+      (tiptap as unknown as { commandManager?: unknown }).commandManager
+  )
+}
+
+function safeCanUndo(tiptap: DocumentEditorState['editor']): boolean {
+  if (!isTiptapReady(tiptap)) return false
+  try {
+    return Boolean(tiptap?.can().undo())
+  } catch {
+    return false
+  }
+}
+
+function safeCanRedo(tiptap: DocumentEditorState['editor']): boolean {
+  if (!isTiptapReady(tiptap)) return false
+  try {
+    return Boolean(tiptap?.can().redo())
+  } catch {
+    return false
+  }
+}
+
+function safeIsActive(
+  tiptap: DocumentEditorState['editor'],
+  nameOrAttrs: string | Record<string, unknown>,
+  attrs?: Record<string, unknown>
+): boolean {
+  if (!isTiptapReady(tiptap)) return false
+  try {
+    return typeof nameOrAttrs === 'string'
+      ? Boolean(tiptap?.isActive(nameOrAttrs, attrs))
+      : Boolean(tiptap?.isActive(nameOrAttrs))
+  } catch {
+    return false
+  }
+}
+
 function GirisRibbonPanel({
   editor,
   readOnly
@@ -177,6 +220,9 @@ function GirisRibbonPanel({
   readOnly: boolean
 }): React.JSX.Element {
   const { formatting, editor: tiptap } = editor
+  const ready = isTiptapReady(tiptap)
+  const canUndo = safeCanUndo(tiptap)
+  const canRedo = safeCanRedo(tiptap)
   const alignments: Array<{
     value: EditorTextAlignment
     label: string
@@ -188,11 +234,11 @@ function GirisRibbonPanel({
     { value: 'justify', label: 'İki yana', icon: <AlignJustify className="h-3.5 w-3.5" /> }
   ]
 
-  const currentStyleValue = tiptap?.isActive('heading', { level: 1 })
+  const currentStyleValue = safeIsActive(tiptap, 'heading', { level: 1 })
     ? 'h1'
-    : tiptap?.isActive('heading', { level: 2 })
+    : safeIsActive(tiptap, 'heading', { level: 2 })
       ? 'h2'
-      : tiptap?.isActive('heading', { level: 3 })
+      : safeIsActive(tiptap, 'heading', { level: 3 })
         ? 'h3'
         : 'p'
 
@@ -212,7 +258,7 @@ function GirisRibbonPanel({
           type="button"
           className={ribbonIconBtn()}
           title="Geri al"
-          disabled={readOnly || !tiptap?.can().undo()}
+          disabled={readOnly || !canUndo}
           onClick={formatting.undo}
         >
           <Undo2 className="h-3.5 w-3.5" />
@@ -221,7 +267,7 @@ function GirisRibbonPanel({
           type="button"
           className={ribbonIconBtn()}
           title="Yinele"
-          disabled={readOnly || !tiptap?.can().redo()}
+          disabled={readOnly || !canRedo}
           onClick={formatting.redo}
         >
           <Redo2 className="h-3.5 w-3.5" />
@@ -231,7 +277,7 @@ function GirisRibbonPanel({
       <RibbonGroup label="Yazı Tipi & Stil">
         <select
           aria-label="Metin stili"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           value={currentStyleValue}
           onChange={(e) => handleStyleChange(e.target.value)}
           className="h-7 rounded-md border border-slate-200/90 bg-slate-50 px-2 text-[11px] font-semibold text-slate-700 outline-none hover:bg-slate-100 disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
@@ -243,36 +289,36 @@ function GirisRibbonPanel({
         </select>
         <button
           type="button"
-          className={ribbonIconBtn(Boolean(tiptap?.isActive('bold')))}
+          className={ribbonIconBtn(safeIsActive(tiptap, 'bold'))}
           title="Kalın"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={formatting.toggleBold}
         >
           <Bold className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          className={ribbonIconBtn(Boolean(tiptap?.isActive('italic')))}
+          className={ribbonIconBtn(safeIsActive(tiptap, 'italic'))}
           title="İtalik"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={formatting.toggleItalic}
         >
           <Italic className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          className={ribbonIconBtn(Boolean(tiptap?.isActive('underline')))}
+          className={ribbonIconBtn(safeIsActive(tiptap, 'underline'))}
           title="Altı çizili"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={formatting.toggleUnderline}
         >
           <Underline className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          className={ribbonIconBtn(Boolean(tiptap?.isActive('strike')))}
+          className={ribbonIconBtn(safeIsActive(tiptap, 'strike'))}
           title="Üstü çizili"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={() => formatting.toggleStrike?.()}
         >
           <Strikethrough className="h-3.5 w-3.5" />
@@ -281,7 +327,7 @@ function GirisRibbonPanel({
           type="button"
           className={ribbonIconBtn()}
           title="Biçimlendirmeyi temizle"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={() => formatting.clearFormatting?.()}
         >
           <Eraser className="h-3.5 w-3.5" />
@@ -293,9 +339,9 @@ function GirisRibbonPanel({
           <button
             key={value}
             type="button"
-            className={ribbonIconBtn(Boolean(tiptap?.isActive({ textAlign: value })))}
+            className={ribbonIconBtn(safeIsActive(tiptap, { textAlign: value }))}
             title={`${label} hizalama`}
-            disabled={readOnly || !tiptap}
+            disabled={readOnly || !ready}
             onClick={() => formatting.setTextAlign(value)}
           >
             {icon}
@@ -306,27 +352,27 @@ function GirisRibbonPanel({
       <RibbonGroup label="Liste & Paragraf">
         <button
           type="button"
-          className={ribbonIconBtn(Boolean(tiptap?.isActive('bulletList')))}
+          className={ribbonIconBtn(safeIsActive(tiptap, 'bulletList'))}
           title="Madde işaretli liste"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={() => formatting.toggleBulletList?.()}
         >
           <List className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          className={ribbonIconBtn(Boolean(tiptap?.isActive('orderedList')))}
+          className={ribbonIconBtn(safeIsActive(tiptap, 'orderedList'))}
           title="Numaralı liste"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={() => formatting.toggleOrderedList?.()}
         >
           <ListOrdered className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          className={ribbonIconBtn(Boolean(tiptap?.isActive('blockquote')))}
+          className={ribbonIconBtn(safeIsActive(tiptap, 'blockquote'))}
           title="Alıntı bloğu"
-          disabled={readOnly || !tiptap}
+          disabled={readOnly || !ready}
           onClick={() => formatting.toggleBlockquote?.()}
         >
           <Quote className="h-3.5 w-3.5" />
