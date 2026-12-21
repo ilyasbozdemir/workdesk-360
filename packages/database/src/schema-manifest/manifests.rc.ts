@@ -1,3 +1,4 @@
+import rc100 from "./versions/rc/rc.100";
 import rc99 from "./versions/rc/rc.99";
 import rc98 from "./versions/rc/rc.98";
 import rc97 from "./versions/rc/rc.97";
@@ -99,6 +100,7 @@ import rc6 from "./versions/rc/rc.6";
 import rc7 from "./versions/rc/rc.7";
 
 export const rcManifests: any[] = [
+  rc100,
   rc99,
   rc98,
   rc97,
