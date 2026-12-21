@@ -1,5 +1,5 @@
 import { ipcMain, app, BrowserWindow } from 'electron'
-import { basename, join, dirname } from 'path'
+import { basename, join, dirname, extname } from 'path'
 import { homedir, tmpdir } from 'os'
 import fs from 'fs'
 import crypto from 'crypto'
@@ -291,6 +291,21 @@ async function getOrCreateAppFolder(token: string): Promise<string> {
   throw new Error(`Google Drive klasör oluşturma hatası (${createRes.status}): ${createErr}`)
 }
 
+/**
+ * Google Drive yedek dosya adındaki tarih-saat ekini temizler.
+ * Örn: "Güneyyurt Belediyesi Doğrudan Temin_2026-12-21_09-42.temin"
+ *   -> "Güneyyurt Belediyesi Doğrudan Temin.temin"
+ */
+export function stripBackupTimestampFromFileName(fileName: string): string {
+  const hasKnownExt = allExtensions.some((ext) => fileName.toLowerCase().endsWith('.' + ext))
+  const ext = hasKnownExt ? extname(fileName) : `.${defaultFormat.ext}`
+  const base = hasKnownExt ? fileName.slice(0, -ext.length) : fileName
+  const cleanedBase = base
+    .replace(/_\d{4}[-_.]\d{2}[-_.]\d{2}(?:[-_.]\d{2}[-_.]\d{2}(?:[-_.]\d{2})?)?$/, '')
+    .trim()
+  return `${cleanedBase || base}${ext}`
+}
+
 export interface BackupRestoreOptions {
   fileName: string
   targetManifest?: BackupManifest | null
@@ -451,13 +466,7 @@ export function verifyAndRestoreBackupBuffer(
   } else {
     const defaultPath =
       options.destinationPath ||
-      join(
-        homedir(),
-        'Desktop',
-        allExtensions.some((ext) => options.fileName.toLowerCase().endsWith('.' + ext))
-          ? options.fileName
-          : `${options.fileName}.${defaultFormat.ext}`
-      )
+      join(homedir(), 'Desktop', stripBackupTimestampFromFileName(options.fileName))
     const tempPath = join(
       dirname(defaultPath),
       `.${basename(defaultPath)}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`
@@ -1768,9 +1777,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           destinationPath: join(
             homedir(),
             'Desktop',
-            allExtensions.some((ext) => args.fileName.toLowerCase().endsWith('.' + ext))
-              ? args.fileName
-              : `${args.fileName}.${defaultFormat.ext}`
+            stripBackupTimestampFromFileName(args.fileName)
           )
         })
 
