@@ -185,5 +185,15 @@ export function reconcileDataWithHeader<T extends Record<string, unknown>>(
     nextData.dosyaTarihi = nextHeader.dosyaTarihi;
   }
 
+  // 4. Mevcut snapshot'lardaki Z- önekini evrakSayisi / evrakNo alanlarından temizle
+  for (const key of ["evrakSayisi", "evrakNo"]) {
+    if (typeof nextHeader[key] === "string") {
+      nextHeader[key] = (nextHeader[key] as string).trim().replace(/^Z-/i, "");
+    }
+    if (typeof nextData[key] === "string") {
+      nextData[key] = (nextData[key] as string).trim().replace(/^Z-/i, "");
+    }
+  }
+
   return { data: nextData as T, headerData: nextHeader };
 }
