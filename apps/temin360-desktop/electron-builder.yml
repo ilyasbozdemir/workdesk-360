@@ -49,6 +49,16 @@ win:
       arch:
         - x64
 nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  language: '1055'
+  installerLanguages:
+    - tr_TR
+  license: build/license.txt
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: TEMİN 360
   uninstallDisplayName: TEMİN 360
