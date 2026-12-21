@@ -2,7 +2,7 @@ import type React from 'react'
 import { createHashHistory, createRouter } from '@tanstack/react-router'
 import { DT_EDITION_BLOCKED_ROUTES, IS_DT_EDITION } from '../../../shared/edition'
 import { rootRoute } from './rootRoute'
-import { DosyaTakipTabFallback } from './dosya.routes'
+import { DosyaDetayScreen } from './dosya.routes'
 import { allTanstackRoutes } from './generatedRoutes'
 
 export type RouteScreenComponent = () => React.ReactElement
@@ -24,7 +24,7 @@ for (const route of allTanstackRoutes) {
 }
 
 if (!blockedRouteSet.has('/dosya')) {
-  routeComponents['/dosya'] = DosyaTakipTabFallback
+  routeComponents['/dosya'] = DosyaDetayScreen
 }
 
 const routeTree = rootRoute.addChildren(allTanstackRoutes)

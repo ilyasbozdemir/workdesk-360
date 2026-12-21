@@ -51,7 +51,7 @@ export const Btn = (
   <button
     type="button"
     {...p}
-    className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+    className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
       BTN[v]
     } ${className}`}
   >
@@ -83,14 +83,16 @@ export const Card = (
     className={`overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-[0_2px_6px_rgba(15,23,42,0.06),0_8px_20px_rgba(15,23,42,0.04)] dark:border-slate-700/70 dark:bg-slate-800/95 dark:shadow-none ${className}`}
   >
     {title && (
-      <header className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-700/70 dark:bg-slate-800/80">
-        <h2 className="flex items-center gap-2 text-[13px] font-bold tracking-tight text-slate-900 dark:text-white">
-          <i className="h-4 w-1 rounded-full bg-gradient-to-b from-blue-500 to-indigo-600" />
-          {title}
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-700/70 dark:bg-slate-800/80">
+        <h2 className="flex min-w-0 items-center gap-2 text-[13px] font-bold tracking-tight text-slate-900 dark:text-white">
+          <i className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-blue-500 to-indigo-600" />
+          <span className="truncate">{title}</span>
         </h2>
-        <div className="text-xs text-slate-500 dark:text-slate-400">
-          {aside}
-        </div>
+        {aside && (
+          <div className="flex max-w-full flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            {aside}
+          </div>
+        )}
       </header>
     )}
     <div className="p-3.5">{children}</div>

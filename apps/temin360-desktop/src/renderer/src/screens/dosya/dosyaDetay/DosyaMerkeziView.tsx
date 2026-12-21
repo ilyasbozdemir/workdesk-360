@@ -35,6 +35,7 @@ export function DosyaMerkeziView(
     quickTools,
     onQuickTool,
     renderBelgeOnizleme,
+    belgelerSlot,
     notlarSlot,
   }: DosyaMerkeziProps,
 ) {
@@ -69,7 +70,9 @@ export function DosyaMerkeziView(
   const setWin = (kazananIndex: number) => patch({ kazananIndex });
   const setTodo = (yapilacaklar: Todo[]) => patch({ yapilacaklar });
 
-  const [sayfa, setSayfa] = useState<"merkez" | "belgeler">("merkez");
+  const [sayfa, setSayfa] = useState<"merkez" | "belgeler" | "analitik">(
+    "merkez",
+  );
   const [sel, setSel] = useState(1);
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
@@ -94,6 +97,7 @@ export function DosyaMerkeziView(
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const isLocked = vm.durum === "tamamlandi";
   const totalDocs = docs.length || 1;
   const pct = Math.round(
     (docs.filter((d) => d.st === 3).length / totalDocs) * 100,
@@ -258,28 +262,65 @@ export function DosyaMerkeziView(
           }
         />
 
+        {/* Durum bazlı dosya kilit uyarısı */}
+        {isLocked && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200/90 bg-emerald-50/90 px-4 py-2.5 text-xs text-emerald-900 shadow-xs dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200">
+            <div className="flex items-center gap-2 font-medium">
+              <Icon name="lock" className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>
+                Bu dosya <b>Tamamlandı</b> durumunda olduğu için salt okunur
+                kilitlidir. Düzenleme yapmak için kilidi açabilirsiniz.
+              </span>
+            </div>
+            <Btn
+              v="default"
+              icon="unlock"
+              onClick={() => {
+                patch({ durum: "devam" });
+                toast("Dosya kilidi açıldı — Devam ediyor");
+              }}
+            >
+              Kilidi Aç
+            </Btn>
+          </div>
+        )}
+
         {/* Sayfa sekmeleri */}
         <div
           role="tablist"
-          className="mb-2.5 inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-800 dark:ring-white/10"
+          aria-label="Dosya görünümleri"
+          className="mb-3 flex w-full gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-900/5 sm:inline-flex sm:w-auto dark:bg-slate-800 dark:ring-white/10"
         >
           {([
-            ["merkez", "Dosya Merkezi"],
-            ["belgeler", `Belgeler (${docs.length})`],
-          ] as const).map(([k, l]) => (
+            ["merkez", "Dosya Merkezi", "layers", undefined],
+            ["belgeler", "Belgeler", "file", `${docs.length}`],
+            ["analitik", "Analitik", "trend", `%${pct}`],
+          ] as const).map(([k, l, icon, badge]) => (
             <button
               key={k}
               type="button"
               role="tab"
               aria-selected={sayfa === k}
               onClick={() => setSayfa(k)}
-              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 sayfa === k
-                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
               }`}
             >
-              {l}
+              <Icon name={icon} className="size-3.5 opacity-85" />
+              <span>{l}</span>
+              {badge && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                    sayfa === k
+                      ? "bg-white/20 text-white dark:bg-slate-900/15 dark:text-slate-900"
+                      : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {badge}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -304,10 +345,11 @@ export function DosyaMerkeziView(
                 onSelect={setSel}
               />
 
-              <main className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] 2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)]">
-                <div className="min-w-0 space-y-3">
+              <main className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+                <div className="min-w-0 space-y-3 lg:col-span-5">
                   <WorkArea
                     stages={vm.asamalar}
+                    docs={docs}
                     firms={vm.firmalar}
                     ym={vm.yaklasikMaliyet}
                     kalemler={vm.kalemler}
@@ -318,6 +360,10 @@ export function DosyaMerkeziView(
                     onOpenStage={onOpenStage}
                     onAksiyon={onAksiyon}
                     onOpenDoc={openDocByName}
+                    onBelgeAc={(d) => {
+                      onBelgeAc?.(d);
+                      toast(`Açıldı: ${d.n}`);
+                    }}
                   />
                   <ManagementPanel
                     docs={docs}
@@ -337,7 +383,7 @@ export function DosyaMerkeziView(
                   {notlarSlot}
                 </div>
 
-                <div className="min-w-0 space-y-3">
+                <div className="min-w-0 space-y-3 lg:col-span-7">
                   <DocumentList
                     stages={vm.asamalar}
                     docs={docs}
@@ -365,20 +411,27 @@ export function DosyaMerkeziView(
                     }}
                   />
                 </div>
-
-                <div className="min-w-0 lg:col-span-2 2xl:col-span-1">
-                  <AnalyticsPanel
-                    firms={vm.firmalar}
-                    ym={vm.yaklasikMaliyet}
-                    docs={docs}
-                    req={req}
-                    win={win}
-                    onOpenStage={onOpenStage}
-                    onOpenDoc={openDocByName}
-                  />
-                </div>
               </main>
             </>
+          )
+          : sayfa === "analitik"
+          ? (
+            <div className="mx-auto w-full">
+              <AnalyticsPanel
+                firms={vm.firmalar}
+                ym={vm.yaklasikMaliyet}
+                docs={docs}
+                req={req}
+                win={win}
+                stages={vm.asamalar}
+                onOpenStage={onOpenStage}
+                onOpenDoc={openDocByName}
+              />
+            </div>
+          )
+          : belgelerSlot
+          ? (
+            <div className="w-full">{belgelerSlot}</div>
           )
           : (
             <BelgelerSayfasi

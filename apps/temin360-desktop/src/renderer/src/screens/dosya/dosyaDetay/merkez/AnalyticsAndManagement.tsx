@@ -7,17 +7,20 @@ import {
   fmt,
   type ReqKey,
   type Requirement,
+  type Stage,
+  STAGE_C,
   type Todo,
 } from "./types";
 import { Btn, Card, Field, Icon, INPUT } from "./uiPrimitives";
 
 export function AnalyticsPanel(
-  { firms, ym, docs, req, win, onOpenStage, onOpenDoc }: {
+  { firms, ym, docs, req, win, stages, onOpenStage, onOpenDoc }: {
     firms: Firm[];
     ym: number;
     docs: Doc[];
     req: Record<ReqKey, Requirement>;
     win: number;
+    stages?: Stage[];
     onOpenStage?: (stageNo: number) => void;
     onOpenDoc?: (docName: string) => void;
   },
@@ -26,204 +29,378 @@ export function AnalyticsPanel(
   const signed = docs.filter((d) => d.st === 3 && !blocked(d)).length;
   const mid =
     docs.filter((d) => (d.st === 1 || d.st === 2) && !blocked(d)).length;
+  const draftNone = docs.filter((d) => d.st === 0 && !blocked(d)).length;
   const wait = docs.filter(blocked).length;
   const max = Math.max(1, ym, ...firms.map((f) => f.t));
   const w = firms[win] ?? firms[0] ?? null;
   const hasSavings = w !== null && ym > 0 && w.t > 0;
   const pct = hasSavings ? ((ym - w.t) / ym) * 100 : 0;
+  const diffAmount = hasSavings ? ym - w.t : 0;
   const totalDocs = docs.length || 1;
+  const signedPct = Math.round((signed / totalDocs) * 100);
 
-  const Bar = (
-    { label, value, cls }: { label: string; value: number; cls: string },
-  ) => (
-    <div className="grid grid-cols-[minmax(0,72px)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,84px)_minmax(0,1fr)_auto] items-center gap-2 text-xs">
-      <span className="truncate text-slate-600 dark:text-slate-300">
-        {label}
-      </span>
-      <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-        <i
-          className={`block h-full rounded-full transition-all ${cls}`}
-          style={{ width: `${(value / max) * 100}%` }}
-        />
-      </div>
-      <b className="w-20 text-right font-semibold sm:w-24 tabular-nums">
-        {fmt(value)}
-      </b>
-    </div>
-  );
-
-  const kpis: [string | number, string, string, string][] = [
-    [
-      `${signed}/${docs.length}`,
-      "İmzalı",
-      "text-emerald-700 dark:text-emerald-300",
-      "bg-emerald-50 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900",
-    ],
-    [
-      mid,
-      "İmzalı Değil",
-      "text-amber-700 dark:text-amber-300",
-      "bg-amber-50 ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-900",
-    ],
-    [
-      wait,
-      "Ön koşul bekliyor",
-      wait ? "text-rose-700 dark:text-rose-300" : "text-slate-400",
-      wait
-        ? "bg-rose-50 ring-rose-200 dark:bg-rose-950/40 dark:ring-rose-900"
-        : "bg-slate-50 ring-slate-200 dark:bg-slate-900/40 dark:ring-slate-700",
-    ],
+  const legend: [(typeof FLOW)[number], number, number][] = [
+    [FLOW[3], signed, Math.round((signed / totalDocs) * 100)],
+    [FLOW[1], mid, Math.round((mid / totalDocs) * 100)],
+    [FLOW[0], draftNone, Math.round((draftNone / totalDocs) * 100)],
   ];
 
-  const legend: [(typeof FLOW)[number], number][] = [
-    [FLOW[3], signed],
-    [FLOW[1], mid],
-    [FLOW[0], docs.filter((d) => d.st === 0 && !blocked(d)).length],
-  ];
+  const stageStats = (stages ?? []).map((st, idx) => {
+    const no = idx + 1;
+    const list = docs.filter((d) => d.s === no);
+    const sDone = list.filter((d) => d.st === 3 && !blocked(d)).length;
+    const sPct = list.length > 0 ? Math.round((sDone / list.length) * 100) : 0;
+    return { no, short: st.short, total: list.length, done: sDone, pct: sPct, c: STAGE_C[idx % STAGE_C.length] };
+  });
 
   return (
-    <Card
-      title="Analiz"
-      aside={
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onOpenDoc && (
-            <Btn
-              v="ghost"
-              icon="file"
-              onClick={() => onOpenDoc("Piyasa Fiyat Tutanağı")}
-              title="Piyasa Fiyat Tutanağını aç"
-            >
-              Fiyat Tutanağı
-            </Btn>
-          )}
-          <span className="tabular-nums">{docs.length} belge</span>
-        </div>
-      }
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-4">
-        <div className="relative size-24 shrink-0">
-          <svg
-            viewBox="0 0 88 88"
-            className="size-full -rotate-90"
-            aria-hidden="true"
-          >
-            <circle
-              cx="44"
-              cy="44"
-              r="36"
-              fill="none"
-              strokeWidth="9"
-              className="stroke-slate-100 dark:stroke-slate-700"
+    <div className="space-y-3">
+      {/* Üst KPI Şeridi */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 to-white p-3.5 shadow-xs dark:border-emerald-900/60 dark:from-emerald-950/40 dark:to-slate-800/90">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+            <span>İmzalı Belgeler</span>
+            <Icon name="check" className="size-4 opacity-80" />
+          </div>
+          <div className="mt-1.5 flex items-baseline gap-2">
+            <span className="text-2xl font-bold tabular-nums text-emerald-800 dark:text-emerald-200">
+              {signed}/{docs.length}
+            </span>
+            <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+              %{signedPct}
+            </span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-emerald-100 dark:bg-emerald-950">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+              style={{ width: `${signedPct}%` }}
             />
-            <circle
-              cx="44"
-              cy="44"
-              r="36"
-              fill="none"
-              strokeWidth="9"
-              strokeLinecap="round"
-              className="stroke-emerald-500 transition-all"
-              strokeDasharray={`${(signed / totalDocs) * 226.2} 226.2`}
-            />
-          </svg>
-          <div className="absolute inset-0 grid place-items-center text-center">
-            <div>
-              <div className="text-xl font-bold tabular-nums">
-                %{Math.round((signed / totalDocs) * 100)}
-              </div>
-              <div className="text-[10px] text-slate-500">imzalı</div>
-            </div>
           </div>
         </div>
-        <div className="space-y-1.5 text-xs">
-          {legend.map(([f, n]) => (
-            <div key={f.label} className="flex items-center gap-2">
-              <i className={`size-2 rounded-full ${f.dot}`} />
-              <span className="text-slate-600 dark:text-slate-300">
-                {f.label}
-              </span>
-              <b className="ml-auto pl-4 tabular-nums">{n}</b>
-            </div>
-          ))}
-        </div>
-      </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        {kpis.map(([v, l, c, bg]) => (
+        <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/90 to-white p-3.5 shadow-xs dark:border-amber-900/60 dark:from-amber-950/40 dark:to-slate-800/90">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+            <span>İmza Bekleyen</span>
+            <Icon name="file" className="size-4 opacity-80" />
+          </div>
+          <div className="mt-1.5 text-2xl font-bold tabular-nums text-amber-800 dark:text-amber-200">
+            {mid}
+          </div>
+          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {draftNone} belge henüz üretilmedi
+          </div>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-3.5 shadow-xs ${
+            wait > 0
+              ? "border-rose-200/80 bg-gradient-to-br from-rose-50/90 to-white dark:border-rose-900/60 dark:from-rose-950/40 dark:to-slate-800/90"
+              : "border-slate-200/80 bg-white dark:border-slate-700/70 dark:bg-slate-800/90"
+          }`}
+        >
           <div
-            key={l}
-            className={`rounded-xl px-2 py-2.5 text-center ring-1 ${bg}`}
+            className={`flex items-center justify-between text-[11px] font-semibold ${
+              wait > 0
+                ? "text-rose-700 dark:text-rose-300"
+                : "text-slate-500 dark:text-slate-400"
+            }`}
           >
-            <div className={`text-lg font-bold tabular-nums ${c}`}>{v}</div>
-            <div className="text-[11px] leading-tight text-slate-500 dark:text-slate-400">
-              {l}
-            </div>
+            <span>Ön Koşul Bekleyen</span>
+            <Icon name="alert" className="size-4 opacity-80" />
           </div>
-        ))}
-      </div>
-
-      <div className="mt-4 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold text-slate-900 dark:text-white">
-            Yaklaşık maliyet ve teklifler
+          <div
+            className={`mt-1.5 text-2xl font-bold tabular-nums ${
+              wait > 0
+                ? "text-rose-700 dark:text-rose-300"
+                : "text-slate-700 dark:text-slate-200"
+            }`}
+          >
+            {wait}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {onOpenDoc && (
-              <Btn
-                v="ghost"
-                icon="file"
-                onClick={() => onOpenDoc("Yaklaşık Maliyet Cetveli")}
-                title="Yaklaşık Maliyet Cetvelini aç"
-              >
-                Maliyet Cetveli
-              </Btn>
-            )}
-            {onOpenStage && (
-              <Btn
-                v="default"
-                icon="external"
-                onClick={() => onOpenStage(2)}
-                title="Piyasa fiyat araştırması ve firma tekliflerini yönet"
-              >
-                Fiyat &amp; Firmaları Yönet
-              </Btn>
-            )}
+          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {wait > 0 ? "Eksik tanım tamamlanmalı" : "Tüm ön koşullar hazır"}
           </div>
         </div>
-        <Bar label="Yaklaşık" value={ym} cls="bg-amber-400" />
-        {firms.map((f, i) => (
-          <Bar
-            key={f.v + i}
-            label={f.n.split(" ").slice(0, 2).join(" ")}
-            value={f.t}
-            cls={i === win
-              ? "bg-emerald-500"
-              : "bg-slate-300 dark:bg-slate-500"}
-          />
-        ))}
+
+        <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 to-white p-3.5 shadow-xs dark:border-blue-900/60 dark:from-blue-950/40 dark:to-slate-800/90">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+            <span>Tasarruf / Fark</span>
+            <Icon name="trend" className="size-4 opacity-80" />
+          </div>
+          {hasSavings && w
+            ? (
+              <>
+                <div
+                  className={`mt-1.5 text-2xl font-bold tabular-nums ${
+                    diffAmount >= 0
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-rose-700 dark:text-rose-300"
+                  }`}
+                >
+                  %{pct.toFixed(1).replace(".", ",")}
+                </div>
+                <div className="mt-1 truncate text-[11px] font-medium tabular-nums text-slate-600 dark:text-slate-300">
+                  {diffAmount >= 0 ? "+" : ""}
+                  {fmt(diffAmount)} ({w.n.split(" ").slice(0, 2).join(" ")})
+                </div>
+              </>
+            )
+            : (
+              <>
+                <div className="mt-1.5 text-lg font-bold text-slate-400">
+                  —
+                </div>
+                <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  Teklif verisi bekleniyor
+                </div>
+              </>
+            )}
+        </div>
       </div>
 
-      <div className="mt-4 flex items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2.5 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900">
-        <Icon name="trend" className="size-5 text-emerald-600" />
-        <div className="text-xs text-slate-600 dark:text-slate-300">
-          Tasarruf
-          <div className="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-            {hasSavings && w
+      {/* Ana 2 Sütun Analitik Alanı */}
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+        {/* Sol: Belge & İmza Dağılımı + Aşama Bazlı İlerleme */}
+        <Card
+          title="Belge & İmza Dağılımı"
+          className="lg:col-span-5"
+          aside={
+            <span className="font-semibold tabular-nums">
+              {docs.length} toplam belge
+            </span>
+          }
+        >
+          <div className="mb-5 flex flex-wrap items-center gap-5">
+            <div className="relative size-28 shrink-0">
+              <svg
+                viewBox="0 0 88 88"
+                className="size-full -rotate-90"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="44"
+                  cy="44"
+                  r="36"
+                  fill="none"
+                  strokeWidth="10"
+                  className="stroke-slate-100 dark:stroke-slate-700"
+                />
+                <circle
+                  cx="44"
+                  cy="44"
+                  r="36"
+                  fill="none"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  className="stroke-emerald-500 transition-all duration-300"
+                  strokeDasharray={`${(signed / totalDocs) * 226.2} 226.2`}
+                />
+              </svg>
+              <div className="absolute inset-0 grid place-items-center text-center">
+                <div>
+                  <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                    %{signedPct}
+                  </div>
+                  <div className="text-[10px] font-medium text-slate-500">
+                    imzalı
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="min-w-[140px] flex-1 space-y-2.5 text-xs">
+              {legend.map(([f, n, p]) => (
+                <div key={f.label} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <i className={`size-2 rounded-full ${f.dot}`} />
+                    <span className="text-slate-600 dark:text-slate-300">
+                      {f.label}
+                    </span>
+                    <b className="ml-auto tabular-nums text-slate-900 dark:text-white">
+                      {n}
+                    </b>
+                    <span className="w-8 text-right text-[11px] tabular-nums text-slate-400">
+                      %{p}
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                    <div
+                      className={`h-full rounded-full ${f.dot}`}
+                      style={{ width: `${p}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {stageStats.length > 0 && (
+            <div className="space-y-2.5 border-t border-slate-100 pt-4 dark:border-slate-700/70">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                Aşama Bazlı İlerleme
+              </div>
+              {stageStats.map((st) => (
+                <button
+                  key={st.no}
+                  type="button"
+                  onClick={() => onOpenStage?.(st.no)}
+                  className="group block w-full rounded-lg p-1.5 text-left transition-colors hover:bg-slate-50 cursor-pointer dark:hover:bg-slate-700/40"
+                >
+                  <div className="mb-1 flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-slate-700 group-hover:text-blue-600 dark:text-slate-200 dark:group-hover:text-blue-400">
+                      {st.no}. {st.short}
+                    </span>
+                    <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                      {st.done}/{st.total} (%{st.pct})
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        st.pct === 100 ? "bg-emerald-500" : st.c.bar
+                      }`}
+                      style={{ width: `${st.pct}%` }}
+                    />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {/* Sağ: Yaklaşık Maliyet & Firma Teklif Karşılaştırması */}
+        <Card
+          title="Yaklaşık Maliyet ve Firma Teklifleri"
+          className="lg:col-span-7"
+          aside={
+            <div className="flex flex-wrap items-center gap-1.5">
+              {onOpenDoc && (
+                <Btn
+                  v="ghost"
+                  icon="file"
+                  onClick={() => onOpenDoc("Yaklaşık Maliyet Cetveli")}
+                  title="Yaklaşık Maliyet Cetvelini aç"
+                >
+                  Maliyet Cetveli
+                </Btn>
+              )}
+              {onOpenDoc && (
+                <Btn
+                  v="ghost"
+                  icon="file"
+                  onClick={() => onOpenDoc("Piyasa Fiyat Tutanağı")}
+                  title="Piyasa Fiyat Tutanağını aç"
+                >
+                  Fiyat Tutanağı
+                </Btn>
+              )}
+              {onOpenStage && (
+                <Btn
+                  v="default"
+                  icon="external"
+                  onClick={() => onOpenStage(2)}
+                  title="Piyasa fiyat araştırması ve firma tekliflerini yönet"
+                >
+                  Fiyat &amp; Firmaları Yönet
+                </Btn>
+              )}
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            {/* Referans: Yaklaşık Maliyet */}
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-amber-900 dark:text-amber-200">
+                  Yaklaşık Maliyet (Referans)
+                </span>
+                <b className="tabular-nums text-amber-900 dark:text-amber-200">
+                  {fmt(ym)}
+                </b>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950">
+                <div
+                  className="h-full rounded-full bg-amber-400 transition-all duration-300"
+                  style={{ width: `${(ym / max) * 100}%` }}
+                />
+              </div>
+            </div>
+
+            {firms.length > 0
               ? (
-                <>
-                  %{pct.toFixed(1).replace(".", ",")}{" "}
-                  <span className="text-xs font-medium">· {fmt(ym - w.t)}</span>
-                </>
+                <div className="space-y-2.5">
+                  {firms.map((f, i) => {
+                    const isWinner = i === win;
+                    const diffPct = ym > 0 && f.t > 0
+                      ? ((f.t - ym) / ym) * 100
+                      : null;
+                    return (
+                      <div
+                        key={f.v + i}
+                        className={`rounded-xl border p-3 transition-colors ${
+                          isWinner
+                            ? "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+                            : "border-slate-200/80 bg-slate-50/50 dark:border-slate-700/70 dark:bg-slate-900/30"
+                        }`}
+                      >
+                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex min-w-0 items-center gap-2">
+                            {isWinner && (
+                              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
+                                <Icon name="trophy" className="size-3" />
+                              </span>
+                            )}
+                            <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                              {f.n}
+                            </span>
+                            {isWinner && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                                Kazanan
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 tabular-nums">
+                            {diffPct !== null && (
+                              <span
+                                className={`text-[11px] font-semibold ${
+                                  diffPct <= 0
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-rose-600 dark:text-rose-400"
+                                }`}
+                              >
+                                {diffPct > 0 ? "+" : ""}
+                                {diffPct.toFixed(1).replace(".", ",")}%
+                              </span>
+                            )}
+                            <b className="text-slate-900 dark:text-white">
+                              {fmt(f.t)}
+                            </b>
+                          </div>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isWinner
+                                ? "bg-emerald-500"
+                                : "bg-slate-400 dark:bg-slate-500"
+                            }`}
+                            style={{ width: `${(f.t / max) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )
               : (
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  Teklif bekleniyor
-                </span>
+                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                  Henüz firma teklifi eklenmedi. Piyasa fiyat araştırması
+                  ekranından teklif ekleyerek karşılaştırmayı görebilirsiniz.
+                </div>
               )}
           </div>
-        </div>
+        </Card>
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -311,7 +488,8 @@ export function ManagementPanel(
         <Field label="Açılış">
           <input
             type="date"
-            className={INPUT}
+            className={`${INPUT} disabled:opacity-60`}
+            disabled={vm.durum === "tamamlandi"}
             value={vm.tarihler.acilis}
             onChange={(e) =>
               patch({ tarihler: { ...vm.tarihler, acilis: e.target.value } })}
@@ -320,7 +498,8 @@ export function ManagementPanel(
         <Field label="Son teklif">
           <input
             type="date"
-            className={INPUT}
+            className={`${INPUT} disabled:opacity-60`}
+            disabled={vm.durum === "tamamlandi"}
             value={vm.tarihler.sonTeklif}
             onChange={(e) =>
               patch({
@@ -331,15 +510,28 @@ export function ManagementPanel(
         <Field label="Teslim">
           <input
             type="date"
-            className={INPUT}
+            className={`${INPUT} disabled:opacity-60`}
+            disabled={vm.durum === "tamamlandi"}
             value={vm.tarihler.teslim}
             onChange={(e) =>
               patch({ tarihler: { ...vm.tarihler, teslim: e.target.value } })}
           />
         </Field>
       </div>
-      <div className="mt-3">
-        <Btn v="primary" onClick={onKaydet}>Kaydet</Btn>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Btn
+          v="primary"
+          onClick={onKaydet}
+          disabled={vm.durum === "tamamlandi"}
+        >
+          Kaydet
+        </Btn>
+        {vm.durum === "tamamlandi" && (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+            <Icon name="lock" className="size-3.5" />
+            Dosya kilitli
+          </span>
+        )}
       </div>
 
       {missing.length > 0 && (

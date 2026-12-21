@@ -1,4 +1,5 @@
-import { type Firm, FLOW, fmt, type Kalem, type Stage } from "./types";
+import { useEffect, useRef, useState } from "react";
+import { type Doc, type Firm, FLOW, fmt, type Kalem, type Stage } from "./types";
 import {
   Badge,
   Btn,
@@ -12,6 +13,7 @@ import {
 
 export interface WorkAreaProps {
   stages: Stage[];
+  docs?: Doc[];
   firms: Firm[];
   ym: number;
   kalemler: Kalem[];
@@ -22,6 +24,7 @@ export interface WorkAreaProps {
   onOpenStage?: (stageNo: number) => void;
   onAksiyon?: (id: string) => void;
   onOpenDoc?: (docName: string) => void;
+  onBelgeAc?: (doc: Doc) => void;
 }
 
 const STAGE_SMART_ACTIONS: Record<
@@ -58,6 +61,7 @@ const STAGE_SMART_ACTIONS: Record<
 export function WorkArea(
   {
     stages,
+    docs,
     firms,
     ym,
     kalemler,
@@ -68,15 +72,109 @@ export function WorkArea(
     onOpenStage,
     onAksiyon,
     onOpenDoc,
+    onBelgeAc,
   }: WorkAreaProps,
 ) {
+  const [belgeMenuOpen, setBelgeMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const w = firms[win] ?? firms[0] ?? null;
   const smart = STAGE_SMART_ACTIONS[sel] ?? STAGE_SMART_ACTIONS[1];
+  const stageDocs = (docs ?? []).filter((d) => d.s === sel);
+
+  useEffect(() => {
+    setBelgeMenuOpen(false);
+  }, [sel]);
+
+  useEffect(() => {
+    if (!belgeMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setBelgeMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBelgeMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [belgeMenuOpen]);
+
   return (
     <Card
       title={`${sel}. ${stages[sel - 1].n}`}
       aside={
         <div className="flex flex-wrap items-center gap-1.5">
+          {stageDocs.length > 0 && (onBelgeAc || onOpenDoc) && (
+            <div ref={menuRef} className="relative">
+              <Btn
+                v={belgeMenuOpen ? "primary" : "default"}
+                icon="layers"
+                onClick={() => setBelgeMenuOpen((o) => !o)}
+                aria-haspopup="menu"
+                aria-expanded={belgeMenuOpen}
+                title={`${sel}. aşama belgelerini aç`}
+              >
+                <span>Belge İşlemleri</span>
+                <span className="ml-0.5 rounded-full bg-slate-900/10 px-1.5 py-0.2 text-[10px] font-bold tabular-nums dark:bg-white/15">
+                  {stageDocs.length}
+                </span>
+                <Icon
+                  name="chevron"
+                  className={`size-3 transition-transform ${
+                    belgeMenuOpen ? "rotate-90" : ""
+                  }`}
+                />
+              </Btn>
+              {belgeMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={`${sel}. aşama belge işlemleri`}
+                  className="absolute right-0 top-full z-30 mt-1.5 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-3 py-2 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+                    <span className="truncate">{sel}. Aşama Belgeleri</span>
+                    <span className="tabular-nums">
+                      {stageDocs.filter((d) => d.st === 3).length}/
+                      {stageDocs.length} imzalı
+                    </span>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto py-1">
+                    {stageDocs.map((d) => {
+                      const flow = FLOW[d.st] ?? FLOW[0];
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setBelgeMenuOpen(false);
+                            if (onBelgeAc) onBelgeAc(d);
+                            else onOpenDoc?.(d.n);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-blue-50/70 cursor-pointer dark:hover:bg-blue-950/30"
+                        >
+                          <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800 dark:text-slate-100">
+                            <Icon
+                              name="file"
+                              className="size-3.5 shrink-0 text-slate-400"
+                            />
+                            <span className="truncate">{d.n}</span>
+                          </span>
+                          <Badge cls={flow.badge} dot={flow.dot}>
+                            {flow.label}
+                          </Badge>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {onOpenDoc && (
             <Btn
               v="ghost"

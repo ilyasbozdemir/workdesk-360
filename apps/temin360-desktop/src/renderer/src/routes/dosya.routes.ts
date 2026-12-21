@@ -11,7 +11,7 @@ export const DosyaTakipTabFallback = lazyRoute(
 const DosyaDataInspectorScreen = lazyRoute(() =>
   import("../screens/dosyalar/DosyaDataInspectorScreen")
 );
-const DosyaDetayScreen = lazyRoute(() =>
+export const DosyaDetayScreen = lazyRoute(() =>
   import("../screens/dosya/dosyaDetay/DosyaDetayScreen")
 );
 const CiktiMerkeziScreen = lazyRoute(

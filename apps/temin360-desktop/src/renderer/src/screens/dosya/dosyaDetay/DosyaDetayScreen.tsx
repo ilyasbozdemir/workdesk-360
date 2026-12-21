@@ -20,6 +20,7 @@ import {
 } from "./merkez/types";
 import { InlineBelgeOnizleme } from "./InlineBelgeOnizleme";
 import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
+import { DosyaEvrakAkisiScreen } from "../sub-screens/DosyaEvrakAkisi";
 
 const UNIFIED_AKSIYONLAR: Aksiyon[] = [
   { id: "evrak-akisi", label: "Evrak Akışı", icon: "layers" },
@@ -460,6 +461,12 @@ export default function DosyaDetayScreen(
             />
           )
           : null}
+        belgelerSlot={
+          <DosyaEvrakAkisiScreen
+            embedded
+            initialDosyaId={activeDosya.id}
+          />
+        }
         renderBelgeOnizleme={(doc) => {
           const templateId = resolveDocTemplateCode(doc);
           return (

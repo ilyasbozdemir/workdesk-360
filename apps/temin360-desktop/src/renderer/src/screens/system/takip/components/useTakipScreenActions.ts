@@ -188,15 +188,13 @@ export function useTakipScreenActions({
     }
   };
 
-  // Ana Görünüm Modu
+  // Ana Görünüm Modu (Dosya Detayı ayrı rota olarak çalışır)
   const [viewMode, setViewModeState] = useState<TakipViewMode>(() => {
     try {
       const saved = localStorage.getItem(
         "temin_takip_view_mode",
       ) as TakipViewMode;
-      if (
-        saved && ["kanban", "grid", "list", "metrik", "detay"].includes(saved)
-      ) {
+      if (saved && ["kanban", "grid", "list", "metrik"].includes(saved)) {
         return saved;
       }
     } catch {
@@ -218,15 +216,9 @@ export function useTakipScreenActions({
   const [showMevzuatGuide, setShowMevzuatGuide] = useState(false);
 
   useEffect(() => {
-    if (viewMode === "detay" && !activeDosyaId && dosyalar.length > 0) {
-      setActiveDosyaId(dosyalar[0].id);
-    }
-  }, [viewMode, activeDosyaId, dosyalar, setActiveDosyaId]);
-
-  useEffect(() => {
     const handleViewModeChanged = (e: Event) => {
       const custom = e as CustomEvent<{
-        mode?: TakipViewMode;
+        mode?: TakipViewMode | "detay";
         dosyaId?: number;
         tab?:
           | "ozet"
@@ -239,7 +231,7 @@ export function useTakipScreenActions({
       if (custom.detail?.dosyaId) {
         setActiveDosyaId(custom.detail.dosyaId);
       }
-      if (custom.detail?.mode) {
+      if (custom.detail?.mode && custom.detail.mode !== "detay") {
         setViewMode(custom.detail.mode);
       }
       if (custom.detail?.tab) {

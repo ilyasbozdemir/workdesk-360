@@ -86,6 +86,8 @@ export const PATHS = {
   bolt: "M13 2 3 14h9l-1 8 10-12h-9z",
   search: "m21 21-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z",
   upload: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12",
+  lock: "M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z",
+  unlock: "M7 11V7a5 5 0 0 1 9.9-1M5 11h14v10H5z",
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -134,6 +136,7 @@ export interface DosyaMerkeziProps {
   quickTools?: QuickTool[];
   onQuickTool?: (tool: QuickTool) => void;
   renderBelgeOnizleme?: (d: Doc) => ReactNode;
+  belgelerSlot?: ReactNode;
   notlarSlot?: ReactNode;
 }
 

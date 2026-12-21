@@ -204,8 +204,8 @@ export function DocumentList(
             />
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
+          <div className="relative min-w-[180px] flex-1">
             <Icon
               name="search"
               className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"

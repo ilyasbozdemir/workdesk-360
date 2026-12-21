@@ -13,7 +13,6 @@ import { TakipKanbanBoard } from "./components/TakipKanbanBoard";
 import { TakipGridView } from "./components/TakipGridView";
 import { TakipListView } from "./components/TakipListView";
 import { TakipScreenModals } from "./components/TakipScreenModals";
-import DosyaDetayScreen from "../../dosya/dosyaDetay/DosyaDetayScreen";
 
 export function TakipScreen(): React.JSX.Element {
   const navigate = useNavigate();
@@ -93,10 +92,6 @@ export function TakipScreen(): React.JSX.Element {
   };
 
   const handleSetViewMode = (mode: TakipViewMode) => {
-    if (mode === "detay") {
-      openDosyaDetayRoute();
-      return;
-    }
     actions.setViewMode(mode);
   };
 
@@ -149,8 +144,6 @@ export function TakipScreen(): React.JSX.Element {
           {...sharedBoardActions}
         />
       )}
-
-      {actions.viewMode === "detay" && <DosyaDetayScreen />}
 
       {actions.viewMode === "metrik" && (
         <TakipGenelMetrikView
