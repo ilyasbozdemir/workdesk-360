@@ -1234,7 +1234,7 @@
     {
       "templateKey": "odeme-yazisi",
       "registryKey": "odeme_yazisi",
-      "ad": "Muhasebe / Malmüdürlüğü Ödeme Gönderme Müzekkeresi",
+      "ad": "Ödeme Yazısı",
       "category": "Muayene & Kabul & Ödeme",
       "mappingFile": "packages/document-templates/src/templates/odeme-yazisi/data.mapping.ts",
       "mappingExportName": "dataMapping",

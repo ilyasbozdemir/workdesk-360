@@ -127,17 +127,50 @@ export function DogrudanTeminDosyasi({
     });
 
     // 6) Yüklenici Firma
-    let firmaUnvan = data?.firmaAdi || (typeof data?.yukleniciFirma === 'string' ? data.yukleniciFirma : (data?.yukleniciFirma as any)?.unvan);
-    if (!firmaUnvan && (data as any)?.kazananFirmaAdi) firmaUnvan = (data as any).kazananFirmaAdi;
-    if (!firmaUnvan && (data as any)?.kazanan_firma_adi) firmaUnvan = (data as any).kazanan_firma_adi;
-    if (!firmaUnvan) firmaUnvan = '—';
+    const winnerFirm =
+      (data as any)?.winnerFirm && typeof (data as any).winnerFirm === 'object'
+        ? (data as any).winnerFirm
+        : null;
+    let firmaUnvan =
+      data?.firmaAdi ||
+      (typeof data?.yukleniciFirma === 'string'
+        ? data.yukleniciFirma
+        : (data?.yukleniciFirma as any)?.unvan) ||
+      (data as any)?.kazananFirma ||
+      (data as any)?.kazananFirmaAdi ||
+      (data as any)?.kazanan_firma_adi ||
+      (data as any)?.firmaUnvani ||
+      (data as any)?.firmaUnvan ||
+      winnerFirm?.unvan ||
+      '—';
 
-    const firmaVkn = data?.firmaVkn || (typeof data?.yukleniciFirma === 'object' && data?.yukleniciFirma !== null ? (data.yukleniciFirma as any).vkn : undefined) || (data as any)?.kazanan_firma_vkn;
-    const firmaAdres = data?.firmaAdres || (typeof data?.yukleniciFirma === 'object' && data?.yukleniciFirma !== null ? (data.yukleniciFirma as any).adres : undefined);
+    const firmaVkn =
+      data?.firmaVkn ||
+      (typeof data?.yukleniciFirma === 'object' && data?.yukleniciFirma !== null
+        ? (data.yukleniciFirma as any).vkn
+        : undefined) ||
+      (data as any)?.kazanan_firma_vkn ||
+      winnerFirm?.vergi_no ||
+      winnerFirm?.vkn;
+    const firmaAdres =
+      data?.firmaAdres ||
+      (data as any)?.yukleniciAdresi ||
+      (data as any)?.firmaAdresi ||
+      (typeof data?.yukleniciFirma === 'object' && data?.yukleniciFirma !== null
+        ? (data.yukleniciFirma as any).adres
+        : undefined) ||
+      winnerFirm?.adres;
+    const firmaIlce = (data as any)?.yukleniciIlce || (data as any)?.firmaIlce || winnerFirm?.ilce;
+    const firmaIl = (data as any)?.yukleniciIl || (data as any)?.firmaIl || winnerFirm?.il;
 
     const firmaLines: string[] = [String(firmaUnvan)];
     if (firmaVkn) firmaLines.push(`VKN / TCKN: ${firmaVkn}`);
-    if (firmaAdres) firmaLines.push(`Adres: ${firmaAdres}`);
+    if (firmaAdres) {
+      const locationSuffix = [firmaIlce, firmaIl].filter(Boolean).join(' / ');
+      firmaLines.push(
+        `Adres: ${firmaAdres}${locationSuffix ? ` ${locationSuffix}` : ''}`,
+      );
+    }
 
     items.push({
       label: 'Yüklenici Firma',
@@ -186,7 +219,10 @@ export function DogrudanTeminDosyasi({
       pageSize={pageSize}
       orientation={orientation}
     >
-      <div className="w-full h-full flex flex-col justify-between text-black font-serif bg-white p-4 sm:p-8 select-text">
+      <div
+        className="w-full h-full flex flex-col justify-between text-black font-serif bg-white p-4 sm:p-8 select-text"
+        style={{ fontFamily: "'Times New Roman', Times, serif" }}
+      >
         <div>
           {/* LOGO & ANTET BÖLÜMÜ */}
           {ustLogo ? (

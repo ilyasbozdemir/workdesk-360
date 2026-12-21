@@ -907,7 +907,7 @@ export const templateRegistry = {
   odeme_yazisi: {
     id: "odeme-yazisi",
     name: "OdemeYazisi",
-    title: "Muhasebe / Malmüdürlüğü Ödeme Gönderme Müzekkeresi",
+    title: "Ödeme Yazısı",
     category: "4-kabul-ve-odeme-islemleri",
     categoryLabel: "Muayene & Kabul & Ödeme",
     description:
@@ -929,7 +929,7 @@ export const templateRegistry = {
       supportsEk: true,
       supportsLogos: true,
     },
-    standartFormAdi: "Muhasebe / Malmüdürlüğü Ödeme Gönderme Müzekkeresi",
+    standartFormAdi: "Ödeme Yazısı",
   },
   // 5. Klasör & Kapaklar
   dogrudan_temin_dosyasi: {

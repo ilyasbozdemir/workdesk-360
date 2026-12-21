@@ -51,10 +51,18 @@ export const dataMapping: ProcessMapping = {
     aciklama: 'Toplam Tutar (kazanan tekliften hesaplanır)',
   },
   firmaAdi: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'firma_id',
+    iliskiliTablo: 'TANIM_Firma',
+    iliskiliSutun: 'unvan',
     varsayilan: '',
     aciklama: 'Yüklenici Firma Adı (kazanan firmadan çözümlenir)',
   },
   firmaVkn: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'firma_id',
+    iliskiliTablo: 'TANIM_Firma',
+    iliskiliSutun: 'vergi_no',
     varsayilan: '',
     aciklama: 'Yüklenici Firma VKN / TCKN (kazanan firmadan çözümlenir)',
   },
@@ -76,7 +84,14 @@ export const dataMapping: ProcessMapping = {
   },
   aciklama: { aciklama: 'Şablon alanı (aciklama)' },
   dosyaKonusu: { aciklama: 'Şablon alanı (dosyaKonusu)' },
-  firmaAdres: { aciklama: 'Şablon alanı (firmaAdres)' },
+  firmaAdres: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'firma_id',
+    iliskiliTablo: 'TANIM_Firma',
+    iliskiliSutun: 'adres',
+    varsayilan: '',
+    aciklama: 'Yüklenici Firma Adresi',
+  },
   gerekce: { aciklama: 'Şablon alanı (gerekce)' },
   isinAdi: { aciklama: 'Şablon alanı (isinAdi)' },
   kapakBasligi: { aciklama: 'Şablon alanı (kapakBasligi)' },
@@ -84,7 +99,14 @@ export const dataMapping: ProcessMapping = {
   tutarYazi: { aciklama: 'Şablon alanı (tutarYazi)' },
   ustLogo: { aciklama: 'Şablon alanı (ustLogo)' },
   usul: { aciklama: 'Şablon alanı (usul)' },
-  yukleniciFirma: { aciklama: 'Şablon alanı (yukleniciFirma)' },
+  yukleniciFirma: {
+    tablo: 'DATA_TeminDosyasi',
+    sutun: 'firma_id',
+    iliskiliTablo: 'TANIM_Firma',
+    iliskiliSutun: 'unvan',
+    varsayilan: '',
+    aciklama: 'Kazanan / Yüklenici Firma Unvanı',
+  },
 };
 
 export const DogrudanTeminDosyasiMapping = dataMapping;

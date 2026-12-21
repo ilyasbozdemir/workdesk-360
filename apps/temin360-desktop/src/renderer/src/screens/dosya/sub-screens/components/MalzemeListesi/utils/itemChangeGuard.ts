@@ -239,7 +239,7 @@ const TEMPLATE_META_MAP: Record<string, TemplateStageMeta> = {
   },
   "odeme-yazisi": {
     shortTitle: "Ödeme Yazısı",
-    fullTitle: "Muhasebe / Malmüdürlüğü Ödeme Gönderme Müzekkeresi",
+    fullTitle: "Ödeme Yazısı",
     stage: "sozlesme_kabul",
     order: 48,
   },

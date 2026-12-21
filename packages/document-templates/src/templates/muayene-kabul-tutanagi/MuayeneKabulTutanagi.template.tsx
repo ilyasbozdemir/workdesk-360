@@ -20,27 +20,94 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
   hideHeader = false,
   hideFooter = false,
 }) => {
-  // Evrak numarası & tarih
+  const parsedPrefs = (() => {
+    const raw = (data as any).sablonTercihleri ?? (data as any).sablon_tercihleri;
+    if (!raw) return null;
+    if (typeof raw === "string") {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+    return typeof raw === "object" ? raw : null;
+  })();
+
+  const kabulTutanaklari = Array.isArray((data as any).kabulTutanaklari)
+    ? (data as any).kabulTutanaklari
+    : Array.isArray(parsedPrefs?.kabulTutanaklari)
+    ? parsedPrefs.kabulTutanaklari
+    : [];
+  const activeTutanak = kabulTutanaklari.length > 0 ? kabulTutanaklari[0] : null;
+
   const evrakNo =
-    data.evrakSayisi || (data as any).tutanakNo || "................";
-  const tarih = toTrDate(data.kabulTarihi || data.dosyaTarihi || data.tarih || "");
+    data.evrakSayisi ||
+    activeTutanak?.tutanakNo ||
+    (data as any).tutanakNo ||
+    "";
+  const tarih = toTrDate(
+    activeTutanak?.tutanakTarihi ||
+      data.kabulTarihi ||
+      (data as any).tutanakTarihi ||
+      data.dosyaTarihi ||
+      data.tarih ||
+      "",
+  );
 
-  // Kalemler
-  const items = data.ihtiyacKalemleri || [];
+  const tutanakKalemleri = Array.isArray(activeTutanak?.kalemler) && activeTutanak.kalemler.length > 0
+    ? activeTutanak.kalemler.map((k: any, idx: number) => {
+        const toplam = Number(k.miktari ?? k.miktar ?? 0);
+        const onceki = Number(k.oncekiTeslimAlinan ?? 0);
+        const bugun = Number(k.kabulMiktari ?? k.bugunKabulEdilenMiktar ?? toplam);
+        const kalan = Math.max(0, toplam - (onceki + bugun));
+        return {
+          siraNo: k.siraNo ?? idx + 1,
+          malzemeAdi: k.malzemeAdi || "",
+          ozelligi: k.ozelligi || "",
+          birimi: k.birimi || "",
+          miktar: toplam,
+          buguneKadarKabulEdilen: onceki,
+          bugunKabulEdilenMiktar: bugun,
+          kalanMiktar: kalan,
+          teslimYeri: k.teslimYeri || activeTutanak?.teslimYeri || "Kurum Ambarı",
+        };
+      })
+    : null;
+  const items: any[] = tutanakKalemleri || data.ihtiyacKalemleri || [];
 
-  // Firma, fatura & irsaliye
-  const firma = data.yukleniciFirma || "................";
-  const faturaNo = data.faturaNo || "";
-  const faturaTarihi = toTrDate(data.faturaTarihi) || "";
-  const irsaliyeNo = data.irsaliyeNo || "";
-  const irsaliyeTarihi = toTrDate(data.irsaliyeTarihi) || "";
-  const kabulTarihi = toTrDate(data.kabulTarihi || tarih) || "..../..../20....";
-  const tutar =
-    data.genelToplam ||
-    data.kdvDahilToplam ||
-    data.tutar ||
+  const winnerFirm =
+    data.winnerFirm && typeof data.winnerFirm === "object"
+      ? data.winnerFirm
+      : null;
+  const firma =
+    data.yukleniciFirma ||
+    data.kazananFirma ||
+    data.enUygunFirmaAdi ||
+    data.firmaUnvani ||
+    data.firmaUnvan ||
+    winnerFirm?.unvan ||
     "................";
-  const tutanakNotu = data.tutanakNotu || (data as any).notlar || "";
+  const faturaNo = activeTutanak?.faturaNo || data.faturaNo || "";
+  const faturaTarihi = toTrDate(activeTutanak?.faturaTarihi || data.faturaTarihi) || "";
+  const irsaliyeNo = activeTutanak?.irsaliyeNo || data.irsaliyeNo || "";
+  const irsaliyeTarihi = toTrDate(activeTutanak?.irsaliyeTarihi || data.irsaliyeTarihi) || "";
+  const kabulTarihi =
+    toTrDate(activeTutanak?.tutanakTarihi || data.kabulTarihi || tarih) || "..../..../20....";
+  const rawTutar =
+    activeTutanak?.tutar ??
+    data.genelToplam ??
+    data.kdvDahilToplam ??
+    data.tutar ??
+    "";
+  const tutar =
+    typeof rawTutar === "number"
+      ? rawTutar.toLocaleString("tr-TR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      : rawTutar || "................";
+  const tutanakNotu =
+    activeTutanak?.notlar || data.tutanakNotu || (data as any).notlar || "";
 
   // Komisyon heyeti
   const komisyon: Array<{ gorevi?: string; adSoyad?: string; unvan?: string }> =
@@ -116,7 +183,6 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
           MUAYENE VE KABUL TUTANAĞI
         </div>
 
-        {/* INFO BLOCK (Tarih / Sayı / İrsaliye) */}
         <table
           style={{
             width: "100%",
@@ -128,33 +194,30 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
         >
           <tbody>
             <tr>
-              <td style={{ width: "50%", verticalAlign: "top" }}>
-                Sayı &nbsp;&nbsp;&nbsp;:{" "}
-                <EditableField name="evrakSayisi" value={evrakNo} />
-              </td>
-              <td
-                style={{
-                  width: "50%",
-                  textAlign: "right",
-                  verticalAlign: "top",
-                }}
-              >
-                <div>
-                  Tarih: <DateEditableField name="kabulTarihi" value={tarih} />
-                </div>
-                {irsaliyeNo && (
-                  <div style={{ fontSize: "10pt", color: "#334155", marginTop: "2px" }}>
-                    <b>İrsaliye:</b>{" "}
-                    <EditableField name="irsaliyeNo" value={irsaliyeNo} />
-                    {irsaliyeTarihi && (
-                      <span>
-                        {" "}(<DateEditableField name="irsaliyeTarihi" value={irsaliyeTarihi} />)
-                      </span>
-                    )}
-                  </div>
-                )}
+              <td style={{ padding: "2px 0" }}>
+                Tarih &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:{" "}
+                <DateEditableField name="kabulTarihi" value={tarih} />
               </td>
             </tr>
+            <tr>
+              <td style={{ padding: "2px 0" }}>
+                Sayı &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:{" "}
+                <EditableField name="evrakSayisi" value={evrakNo} placeholder="Evrak Sayısı" />
+              </td>
+            </tr>
+            {irsaliyeNo && (
+              <tr>
+                <td style={{ padding: "2px 0", fontSize: "10pt", color: "#334155" }}>
+                  İrsaliye &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:{" "}
+                  <EditableField name="irsaliyeNo" value={irsaliyeNo} />
+                  {irsaliyeTarihi && (
+                    <span>
+                      {" "}(<DateEditableField name="irsaliyeTarihi" value={irsaliyeTarihi} />)
+                    </span>
+                  )}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
 
@@ -288,7 +351,7 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
                 </td>
               </tr>
             ) : (
-              items.map((item, idx) => (
+              items.map((item: any, idx: number) => (
                 <tr key={idx}>
                   <td
                     style={{
