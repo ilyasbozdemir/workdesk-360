@@ -1141,9 +1141,15 @@ export function useDosyaEvrakAkisi() {
     }
   }, [selectedEvrak, activeTemplateData, personelListesi, firmaListesi, dosyaInfo])
 
-  // 10. Klavye Kısayolları (Yukarı / Aşağı ok ile belge değiştirme)
+  // 10. Klavye Kısayolları (Esc ile tam ekrandan çıkma, Yukarı / Aşağı ok ile belge değiştirme)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen && !isModalOpen && !isPrintModalOpen && !isUploadModalOpen) {
+        e.preventDefault()
+        setIsFullscreen(false)
+        return
+      }
+
       // Eğer bir input veya textarea üzerinde yazı yazılıyorsa engelleme
       const target = e.target as HTMLElement
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) {
@@ -1171,7 +1177,7 @@ export function useDosyaEvrakAkisi() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [hasPrev, hasNext, selectPrevEvrak, selectNextEvrak])
+  }, [hasPrev, hasNext, selectPrevEvrak, selectNextEvrak, isFullscreen, isModalOpen, isPrintModalOpen, isUploadModalOpen])
 
   return {
     loading,

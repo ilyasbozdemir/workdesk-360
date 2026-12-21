@@ -138,7 +138,7 @@ export const DosyaEvrakGoruntuleyici: React.FC<DosyaEvrakGoruntuleyiciProps> = (
     <main
       className={cn(
         "flex-1 flex flex-col bg-slate-100/90 dark:bg-slate-950 min-w-0 h-full relative transition-all",
-        isFullscreen ? "fixed inset-0 z-50 bg-white dark:bg-slate-950" : "",
+        isFullscreen ? "fixed inset-0 z-[150] bg-white dark:bg-slate-950" : "",
       )}
     >
       {/* ── ÜST ARAÇ ÇUBUĞU (TWO-TIER CLEAN TOOLBAR) ── */}
@@ -205,10 +205,22 @@ export const DosyaEvrakGoruntuleyici: React.FC<DosyaEvrakGoruntuleyiciProps> = (
             <button
               type="button"
               onClick={onToggleFullscreen}
-              className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs shrink-0"
+              className={cn(
+                "h-8 rounded-xl border flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs shrink-0",
+                isFullscreen
+                  ? "px-3 border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-[11px] font-bold"
+                  : "w-8 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800",
+              )}
               title={isFullscreen ? "Tam Ekrandan Çık (Esc)" : "Tam Ekran Belge İnceleme"}
             >
-              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {isFullscreen ? (
+                <>
+                  <Minimize2 size={14} />
+                  <span>Tam Ekrandan Çık</span>
+                </>
+              ) : (
+                <Maximize2 size={14} />
+              )}
             </button>
           </div>
         </div>

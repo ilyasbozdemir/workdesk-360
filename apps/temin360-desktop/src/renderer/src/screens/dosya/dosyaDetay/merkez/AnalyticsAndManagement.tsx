@@ -466,9 +466,9 @@ export function ManagementPanel(
               v="default"
               icon="external"
               onClick={() => onAksiyon("duzenle")}
-              title="Dosya bilgilerini düzenle"
+              title="Genel dosya düzenleme ekranını aç"
             >
-              Düzenle
+              Dosyayı Düzenle
             </Btn>
           )}
         </div>
