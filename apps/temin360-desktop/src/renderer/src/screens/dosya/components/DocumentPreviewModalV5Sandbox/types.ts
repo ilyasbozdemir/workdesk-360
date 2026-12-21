@@ -1,4 +1,4 @@
-﻿export interface DocumentPreviewTabV5Sandbox {
+export interface DocumentPreviewTabV5Sandbox {
   tabId: string
   documentId: string
   documentTitle?: string | null
@@ -7,6 +7,8 @@
     isDirty?: boolean
   }
 }
+
+import type { TemplateDefinition } from '@temin360/document-templates'
 
 export interface DocumentPreviewModalV5SandboxProps {
   isOpen: boolean
@@ -72,6 +74,6 @@ export interface SandboxTemplateMeta {
   orientation: string
   kikKodu?: string
   standartFormKodu?: string
-  capabilities: unknown
+  capabilities: TemplateDefinition['capabilities']
   mappingKeys: string[]
 }
