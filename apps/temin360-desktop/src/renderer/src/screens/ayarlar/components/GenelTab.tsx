@@ -343,7 +343,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
                 Sol Hızlı Erişim Menüsü &amp; Kullanıcı Profili Görünürlüğü
               </label>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
-                Kullanıcı Profili, Belge Rota Yönetimi, Kurum, Birim, Personel ve İhtiyaç Raporları
+                Kullanıcı Profili, Kurum, Birim, Personel ve İhtiyaç Raporları
                 kısayollarının yer aldığı sol hızlı erişim çubuğunun aktif bir dosya seçili değilken de
                 her zaman görünür olup olmayacağını belirleyin.
               </p>
@@ -365,7 +365,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
                 Aktif Dosya Seçili Olmadan da Sol Hızlı Menüyü ve Kullanıcı Profilini Göster (Önerilen)
               </span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                Açık olduğunda, herhangi bir doğrudan temin dosyası seçmeden de sol hızlı menüden Kullanıcı Profili, Belge Rota Yönetimi, Personel ve Birim ekranlarına doğrudan erişebilirsiniz.
+                Açık olduğunda, herhangi bir doğrudan temin dosyası seçmeden de sol hızlı menüden Kullanıcı Profili, Personel ve Birim ekranlarına doğrudan erişebilirsiniz.
               </span>
             </div>
           </label>

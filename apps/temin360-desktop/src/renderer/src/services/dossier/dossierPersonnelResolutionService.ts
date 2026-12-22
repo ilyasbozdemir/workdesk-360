@@ -219,7 +219,7 @@ export function resolveCommissionRoleMappings(
       candidates.onay_personel_id = {
         personelId,
         source: 'komisyon_maliyet',
-        sourceLabel: 'Piyasa Fiyat Araştırma Komisyonu kaydından getirildi'
+        sourceLabel: 'Komisyon Harcama Yetkilisi'
       }
       continue
     }
@@ -234,7 +234,27 @@ export function resolveCommissionRoleMappings(
       candidates.sunan_personel_id = {
         personelId,
         source: 'komisyon_maliyet',
-        sourceLabel: 'Piyasa Fiyat Araştırma Komisyonu kaydından getirildi'
+        sourceLabel: 'Komisyon Gerçekleştirme Görevlisi'
+      }
+      continue
+    }
+
+    // Dosyayı Hazırlayan (yalnızca açık Muhasebe Yetkilisi veya Hazırlayan görev/rol kodundan)
+    if (
+      !candidates.hazirlayan_personel_id &&
+      (rolKoduNorm === 'muhasebe' ||
+        rolKoduNorm === 'hazirlayan' ||
+        gorevNorm === 'muhasebe yetkilisi' ||
+        gorevNorm === 'dosyayı hazırlayan' ||
+        gorevNorm === 'hazırlayan')
+    ) {
+      candidates.hazirlayan_personel_id = {
+        personelId,
+        source: 'komisyon_maliyet',
+        sourceLabel:
+          rolKoduNorm === 'muhasebe' || gorevNorm === 'muhasebe yetkilisi'
+            ? 'Komisyon Muhasebe Yetkilisi'
+            : 'Komisyon Hazırlayan'
       }
       continue
     }

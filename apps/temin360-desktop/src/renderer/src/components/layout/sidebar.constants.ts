@@ -32,7 +32,6 @@ import {
   Sparkles,
   FileSpreadsheet,
   FileDown,
-  GitFork,
   FileCheck
 } from 'lucide-react'
 import { APP_ROUTES } from '../../constants/routeConstants'
@@ -477,12 +476,6 @@ export function getSidebarMenuGroups(
                     path: APP_ROUTES.MEVZUAT,
                     icon: Scale,
                     badge: '4734/5018'
-                  },
-                  {
-                    name: 'Belge Rota & Onay Akışı',
-                    path: APP_ROUTES.ROTA_YONETIMI,
-                    icon: GitFork,
-                    badge: 'ROTA'
                   }
                 ]
               }

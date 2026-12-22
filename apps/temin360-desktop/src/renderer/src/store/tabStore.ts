@@ -20,6 +20,7 @@ interface TabState {
   updateTabLabel: (path: string, label: string) => void
   clearTabs: () => void
   clearDosyaTabs: () => void
+  reorderTabs: (fromPath: string, toPath: string, position?: 'before' | 'after') => void
   goBack: () => void
   goForward: () => void
 }
@@ -510,6 +511,32 @@ export const useTabStore = create<TabState>((set, get) => ({
       tabs: newTabs,
       activeTabPath: isActiveTabCleared ? newTabs[0].path : activeTabPath
     })
+  },
+
+  reorderTabs: (fromPath, toPath, position = 'before') => {
+    if (!fromPath || !toPath || fromPath === toPath) return
+    if (fromPath === APP_ROUTES.DASHBOARD) return
+
+    const { tabs } = get()
+    const fromIndex = tabs.findIndex((t) => t.path === fromPath)
+    const toIndex = tabs.findIndex((t) => t.path === toPath)
+    if (fromIndex === -1 || toIndex === -1) return
+
+    const nextTabs = [...tabs]
+    const [moved] = nextTabs.splice(fromIndex, 1)
+
+    const targetIndexAfterRemoval = nextTabs.findIndex((t) => t.path === toPath)
+    if (targetIndexAfterRemoval === -1) return
+
+    let insertIndex = position === 'after' ? targetIndexAfterRemoval + 1 : targetIndexAfterRemoval
+    // Keep Dashboard pinned at index 0 if present
+    const dashboardIndex = nextTabs.findIndex((t) => t.path === APP_ROUTES.DASHBOARD)
+    if (dashboardIndex === 0 && insertIndex === 0) {
+      insertIndex = 1
+    }
+
+    nextTabs.splice(insertIndex, 0, moved)
+    set({ tabs: nextTabs })
   },
 
   goBack: () => {

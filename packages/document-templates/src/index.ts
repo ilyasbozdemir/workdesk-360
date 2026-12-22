@@ -157,6 +157,10 @@ export * from "./templates/arastirma-mektubu/ArastirmaMektubu.schema";
 export * from "./templates/arastirma-mektubu/ArastirmaMektubu.hook";
 export * from "./templates/arastirma-mektubu/ArastirmaMektubu.template";
 
+export * from "./templates/dagitim-cizelgesi/DagitimCizelgesi.schema";
+export * from "./templates/dagitim-cizelgesi/DagitimCizelgesi.hook";
+export * from "./templates/dagitim-cizelgesi/DagitimCizelgesi.template";
+
 export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaMektubu.schema";
 export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaMektubu.hook";
 export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaMektubu.template";

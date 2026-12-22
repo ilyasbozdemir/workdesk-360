@@ -35,47 +35,74 @@ export function resolveDefaultPersonnelWithSources(
   const sources: ResolvedDefaultPersonnelWithSources['sources'] = {}
 
   // 1. Harcama Yetkilisi (Onaylayan) — yalnızca açık birim/kurum rol kaydından (rastgele personel seçilmez)
-  const onayFromRole = findRoleId('harcama_yetkilisi') || findRoleId('onaylayan')
   const onayFromBirim = selectedBirim?.harcama_yetkilisi_id || null
+  const onayFromHarcamaRole = findRoleId('harcama_yetkilisi')
+  const onayFromOnaylayanRole = findRoleId('onaylayan')
   const onayFromFlag = personeller.find((p) => p.harcama_yetkilisi_mi === 1)?.id || null
-  const onayId = onayFromBirim || onayFromRole || onayFromFlag || null
+  const onayId = onayFromBirim || onayFromHarcamaRole || onayFromOnaylayanRole || onayFromFlag || null
   if (onayFromBirim) {
     sources.onay_personel_id = {
       source: 'birim',
-      sourceLabel: 'Kurum birimindeki harcama yetkilisi kaydından getirildi'
+      sourceLabel: 'Birim Harcama Yetkilisi'
     }
-  } else if (onayId) {
+  } else if (onayFromHarcamaRole) {
     sources.onay_personel_id = {
       source: 'kurum',
-      sourceLabel: 'Kurum görevlendirme kaydından getirildi'
+      sourceLabel: 'Kurum Harcama Yetkilisi'
+    }
+  } else if (onayFromOnaylayanRole) {
+    sources.onay_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Onaylayan Rolü'
+    }
+  } else if (onayFromFlag) {
+    sources.onay_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Harcama Yetkilisi Kartı'
     }
   }
 
   // 2. Gerçekleştirme Görevlisi (Sunan) — yalnızca açık birim/kurum rol kaydından
   const sunanFromBirim = selectedBirim?.gerceklestirme_gorevlisi_id || null
-  const sunanFromRole =
-    findRoleId('gerceklestirme_gorevlisi') ||
-    findRoleId('sunan_personel') ||
-    findRoleId('ihale_yetkilisi')
-  const sunanId = sunanFromBirim || sunanFromRole || null
+  const sunanFromGercekRole = findRoleId('gerceklestirme_gorevlisi')
+  const sunanFromSunanRole = findRoleId('sunan_personel')
+  const sunanFromIhaleRole = findRoleId('ihale_yetkilisi')
+  const sunanId = sunanFromBirim || sunanFromGercekRole || sunanFromSunanRole || sunanFromIhaleRole || null
   if (sunanFromBirim) {
     sources.sunan_personel_id = {
       source: 'birim',
-      sourceLabel: 'Kurum birimindeki gerçekleştirme görevlisi kaydından getirildi'
+      sourceLabel: 'Birim Gerçekleştirme Görevlisi'
     }
-  } else if (sunanId) {
+  } else if (sunanFromGercekRole) {
     sources.sunan_personel_id = {
       source: 'kurum',
-      sourceLabel: 'Kurum görevlendirme kaydından getirildi'
+      sourceLabel: 'Kurum Gerçekleştirme Görevlisi'
+    }
+  } else if (sunanFromSunanRole) {
+    sources.sunan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Sunan Personel Rolü'
+    }
+  } else if (sunanFromIhaleRole) {
+    sources.sunan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum İhale Yetkilisi Rolü'
     }
   }
 
-  // 3. Dosyayı Hazırlayan — yalnızca açık rol kaydından
-  const hazirlayanId = findRoleId('hazirlayan') || null
-  if (hazirlayanId) {
+  // 3. Dosyayı Hazırlayan — önce açık Muhasebe Yetkilisi, yoksa Hazırlayan rol kaydından
+  const hazirlayanFromMuhasebeRole = findRoleId('muhasebe')
+  const hazirlayanFromHazirlayanRole = findRoleId('hazirlayan')
+  const hazirlayanId = hazirlayanFromMuhasebeRole || hazirlayanFromHazirlayanRole || null
+  if (hazirlayanFromMuhasebeRole) {
     sources.hazirlayan_personel_id = {
       source: 'kurum',
-      sourceLabel: 'Kurum görevlendirme kaydından getirildi'
+      sourceLabel: 'Muhasebe Yetkilisi Rolü'
+    }
+  } else if (hazirlayanFromHazirlayanRole) {
+    sources.hazirlayan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Hazırlayan Rolü'
     }
   }
 
@@ -84,7 +111,7 @@ export function resolveDefaultPersonnelWithSources(
   if (talepEdenId) {
     sources.talep_eden_personel_id = {
       source: 'kurum',
-      sourceLabel: 'Kurum görevlendirme kaydından getirildi'
+      sourceLabel: 'Kurum Talep Eden Rolü'
     }
   }
 
@@ -95,12 +122,12 @@ export function resolveDefaultPersonnelWithSources(
   if (irtibatFromBirim) {
     sources.irtibat_yetkilisi_id = {
       source: 'birim',
-      sourceLabel: 'Kurum birimindeki ilgili personel kaydından getirildi'
+      sourceLabel: 'Birim İlgili Personel'
     }
   } else if (irtibatId) {
     sources.irtibat_yetkilisi_id = {
       source: 'kurum',
-      sourceLabel: 'Kurum görevlendirme kaydından getirildi'
+      sourceLabel: 'Kurum İrtibat Rolü'
     }
   }
 

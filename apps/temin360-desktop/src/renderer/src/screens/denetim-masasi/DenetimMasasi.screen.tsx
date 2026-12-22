@@ -37,6 +37,7 @@ import { GelenFaturalarTab } from "./tabs/GelenFaturalarTab";
 import { CiktiProfilleriTab } from "./tabs/CiktiProfilleriTab";
 import { YazdirmaMerkeziTab } from "./tabs/YazdirmaMerkeziTab";
 import { GecmisTab } from "./tabs/GecmisTab";
+import type { DenetimRaporData } from "./components/DenetimRaporOzetSection";
 
 type DenetimTabId =
   | "genel"
@@ -67,6 +68,13 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
   const [faturalar, setFaturalar] = useState<any[]>([]);
   const [attachments, setAttachments] = useState<any[]>([]);
   const [invitedFirms, setInvitedFirms] = useState<any[]>([]);
+  const [auditReport, setAuditReport] = useState<DenetimRaporData>({
+    recurringBidders: [],
+    typeBreakdown: [],
+    lowCompetitionDossiers: [],
+    totalMissingYasaklilikCount: 0,
+    totalZeroSnapshotDossiers: 0,
+  });
   const [dossierStats, setDossierStats] = useState({
     activeDossiersCount: 0,
     pendingDossiersCount: 0,
@@ -97,17 +105,18 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
     if (!ipc) return;
 
     try {
-      const [countsRes, allDossiersRes] = await Promise.all([
-        ipc.invoke(
-          "db:query",
-          `SELECT
+      const [countsRes, allDossiersRes, biddersRes, typeRes, competitionRes] =
+        await Promise.all([
+          ipc.invoke(
+            "db:query",
+            `SELECT
              COUNT(*) as total,
              SUM(CASE WHEN durum_asama_id = 5 OR status = 'tamamlandi' THEN 1 ELSE 0 END) as completed
            FROM DATA_TeminDosyasi WHERE (is_deleted = 0 OR is_deleted IS NULL)`,
-        ),
-        ipc.invoke(
-          "db:query",
-          `SELECT
+          ),
+          ipc.invoke(
+            "db:query",
+            `SELECT
              d.id,
              d.temin_no,
              d.konu,
@@ -122,8 +131,71 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
            WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
            GROUP BY d.id
            ORDER BY d.updated_at DESC, d.id DESC`,
-        ),
-      ]);
+          ),
+          ipc
+            .invoke(
+              "db:query",
+              `SELECT
+               tf.firma_id,
+               COALESCE(NULLIF(MAX(f.unvan), ''), NULLIF(MAX(tf.unvan), ''), 'İsimsiz Firma') AS unvan,
+               COALESCE(NULLIF(MAX(f.vergi_no), ''), '') AS vergi_no,
+               COUNT(DISTINCT tf.temin_dosya_id) AS dosya_sayisi,
+               SUM(CASE WHEN tf.teklif_durumu IN ('Teklif Verdi', 'Kazandı', 'Elendi') THEN 1 ELSE 0 END) AS teklif_sayisi,
+               SUM(CASE WHEN tf.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END) AS kazanma_sayisi,
+               SUM(CASE WHEN COALESCE(tf.yasaklilik_durumu, 'Sorgulanmadı') = 'Sorgulanmadı' THEN 1 ELSE 0 END) AS yasaklilik_eksik_sayisi,
+               ROUND(SUM(CASE WHEN tf.teklif_durumu = 'Kazandı' THEN COALESCE(tf.teklif_toplami_kurus, 0) ELSE 0 END) / 100.0, 2) AS toplam_kazanilan_tutar
+             FROM DATA_TeminFirma tf
+             INNER JOIN DATA_TeminDosyasi d
+               ON d.id = tf.temin_dosya_id AND (d.is_deleted = 0 OR d.is_deleted IS NULL)
+             LEFT JOIN TANIM_Firma f ON tf.firma_id = f.id
+             WHERE COALESCE(tf.aktif_mi, 1) = 1 AND (tf.is_deleted = 0 OR tf.is_deleted IS NULL)
+             GROUP BY COALESCE(tf.firma_id, LOWER(TRIM(tf.unvan)))
+             ORDER BY dosya_sayisi DESC, kazanma_sayisi DESC, toplam_kazanilan_tutar DESC`,
+            )
+            .catch(() => ({ success: false, data: [] })),
+          ipc
+            .invoke(
+              "db:query",
+              `SELECT
+               COALESCE(NULLIF(LOWER(TRIM(d.tur)), ''), 'mal') AS tur,
+               COUNT(DISTINCT d.id) AS dosya_sayisi,
+               ROUND(SUM(COALESCE(w.kazanan_kurus, 0)) / 100.0, 2) AS toplam_tutar
+             FROM DATA_TeminDosyasi d
+             LEFT JOIN (
+               SELECT temin_dosya_id, SUM(COALESCE(teklif_toplami_kurus, 0)) AS kazanan_kurus
+               FROM DATA_TeminFirma
+               WHERE teklif_durumu = 'Kazandı' AND COALESCE(aktif_mi, 1) = 1
+                 AND (is_deleted = 0 OR is_deleted IS NULL)
+               GROUP BY temin_dosya_id
+             ) w ON w.temin_dosya_id = d.id
+             WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
+             GROUP BY COALESCE(NULLIF(LOWER(TRIM(d.tur)), ''), 'mal')
+             ORDER BY dosya_sayisi DESC`,
+            )
+            .catch(() => ({ success: false, data: [] })),
+          ipc
+            .invoke(
+              "db:query",
+              `SELECT
+               d.id,
+               d.temin_no,
+               d.konu,
+               d.status,
+               d.durum_asama_id,
+               COUNT(DISTINCT tf.id) AS istekli_sayisi,
+               SUM(CASE WHEN tf.teklif_durumu IN ('Teklif Verdi', 'Kazandı', 'Elendi') THEN 1 ELSE 0 END) AS teklif_veren_sayisi
+             FROM DATA_TeminDosyasi d
+             LEFT JOIN DATA_TeminFirma tf
+               ON tf.temin_dosya_id = d.id
+               AND COALESCE(tf.aktif_mi, 1) = 1
+               AND (tf.is_deleted = 0 OR tf.is_deleted IS NULL)
+             WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
+             GROUP BY d.id
+             HAVING istekli_sayisi < 3
+             ORDER BY istekli_sayisi ASC, d.updated_at DESC`,
+            )
+            .catch(() => ({ success: false, data: [] })),
+        ]);
       const total = Number(countsRes?.data?.[0]?.total || 0);
       const completed = Number(countsRes?.data?.[0]?.completed || 0);
       setDossierStats({
@@ -131,11 +203,58 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
         pendingDossiersCount: Math.max(0, total - completed),
         completedDossiersCount: completed,
       });
-      setAllDossiers(
+      const loadedDossiers =
         allDossiersRes?.success && Array.isArray(allDossiersRes.data)
           ? allDossiersRes.data
-          : [],
+          : [];
+      setAllDossiers(loadedDossiers);
+      const recurringBidders =
+        biddersRes?.success && Array.isArray(biddersRes.data)
+          ? biddersRes.data.map((r: any) => ({
+              firma_id: r.firma_id ?? null,
+              unvan: String(r.unvan || "İsimsiz Firma"),
+              vergi_no: String(r.vergi_no || ""),
+              dosya_sayisi: Number(r.dosya_sayisi || 0),
+              teklif_sayisi: Number(r.teklif_sayisi || 0),
+              kazanma_sayisi: Number(r.kazanma_sayisi || 0),
+              yasaklilik_eksik_sayisi: Number(r.yasaklilik_eksik_sayisi || 0),
+              toplam_kazanilan_tutar: Number(r.toplam_kazanilan_tutar || 0),
+            }))
+          : [];
+      const typeBreakdown =
+        typeRes?.success && Array.isArray(typeRes.data)
+          ? typeRes.data.map((r: any) => ({
+              tur: String(r.tur || "mal"),
+              dosya_sayisi: Number(r.dosya_sayisi || 0),
+              toplam_tutar: Number(r.toplam_tutar || 0),
+            }))
+          : [];
+      const lowCompetitionDossiers =
+        competitionRes?.success && Array.isArray(competitionRes.data)
+          ? competitionRes.data.map((r: any) => ({
+              id: Number(r.id),
+              temin_no: r.temin_no,
+              konu: r.konu,
+              status: r.status,
+              durum_asama_id: r.durum_asama_id,
+              istekli_sayisi: Number(r.istekli_sayisi || 0),
+              teklif_veren_sayisi: Number(r.teklif_veren_sayisi || 0),
+            }))
+          : [];
+      const totalMissingYasaklilikCount = recurringBidders.reduce(
+        (sum, b) => sum + b.yasaklilik_eksik_sayisi,
+        0,
       );
+      const totalZeroSnapshotDossiers = loadedDossiers.filter(
+        (d: any) => Number(d.ready_count || 0) === 0,
+      ).length;
+      setAuditReport({
+        recurringBidders,
+        typeBreakdown,
+        lowCompetitionDossiers,
+        totalMissingYasaklilikCount,
+        totalZeroSnapshotDossiers,
+      });
 
       if (activeDosyaId) {
         const [dRes, snapRes, fatRes, attRes, firmRes] = await Promise.all([
@@ -351,6 +470,7 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
           }}
           distributions={distributions}
           jobHistory={activeJobHistory}
+          auditReport={auditReport}
           onSelectDosya={(id) => setActiveDosyaId(id)}
           onToggleDosyaCompleted={(d) => void handleToggleDossierCompleted(d)}
           onSelectTab={(tab) => setActiveTab(tab as DenetimTabId)}

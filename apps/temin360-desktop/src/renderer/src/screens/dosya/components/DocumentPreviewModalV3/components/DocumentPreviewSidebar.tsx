@@ -21,6 +21,7 @@ import {
 import { TemplateOptionItem } from '../utils'
 import { DocumentPreviewRotaSection } from './DocumentPreviewRotaSection'
 import { DocumentPreviewFormBuilder } from './DocumentPreviewFormBuilder'
+import { DocumentSpecificControls } from './DocumentSpecificControls'
 import { useSettingsStore } from '../../../../../store/settingsStore'
 import {
   DOCUMENT_STAGES,
@@ -811,6 +812,14 @@ export function DocumentPreviewSidebar({
                 />
               </label>
             )}
+
+            {/* Belgeye Özel Veri Kontrolleri (Onay Belgesi EKLER, Bütçe Sorgusu Muhasebe Birimi vb.) */}
+            <DocumentSpecificControls
+              selectedDocId={selectedDocId}
+              formData={formData as Record<string, any>}
+              setFormData={setFormData}
+              birimListesi={birimListesi}
+            />
 
             {/* Onay Belgesine Özel: Üst Antet & Logo Aç/Kapa */}
             {(selectedDocId === 'dogrudan-temin-onay-belgesi' ||

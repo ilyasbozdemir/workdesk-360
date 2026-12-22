@@ -707,10 +707,7 @@ export const YaklasikMaliyetCetveli: React.FC<Props> = ({
           }}
         >
           Yapılan fiyat araştırmasına göre, firmaların vermiş olduğu{" "}
-          <EditableField
-            name="hesaplamaEsasiText"
-            value={hesaplamaEsasiText}
-          />{" "}
+          <span>{hesaplamaEsasiText}</span>{" "}
           alınarak maliyet KDV hariç (
           <EditableField
             name="genelToplam"

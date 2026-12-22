@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Check, Info, Sparkles, User, Users } from "lucide-react";
+import { AlertTriangle, Check, Info, Sparkles, User, Users } from "lucide-react";
 import { YeniDosyaTabProps } from "../../../types";
 import { resolveDefaultPersonnelWithSources } from "../../../yeni.config";
 import { PersonnelSelectField } from "./PersonnelSelectField";
@@ -39,6 +39,64 @@ export function SorumlularVeSurecTarihleriSection(
     () => parsePersonnelSourceMeta(formData.sablon_tercihleri),
     [formData.sablon_tercihleri],
   );
+
+  const selectedBirim = useMemo(
+    () => birimler.find((b) => b.id === formData.birim_id) || birimler[0] || null,
+    [birimler, formData.birim_id],
+  );
+
+  const recommendedByField = useMemo(() => {
+    const getRoleIds = (...kodlar: string[]): number[] =>
+      roller
+        .filter((r) => kodlar.includes(r.rol_kodu) && r.varsayilan_personel_id)
+        .map((r) => Number(r.varsayilan_personel_id))
+        .filter((id) => id > 0);
+
+    const uniq = (ids: Array<number | null | undefined>): number[] =>
+      Array.from(new Set(ids.filter((id): id is number => Boolean(id && id > 0))));
+
+    return {
+      hazirlayan_personel_id: uniq(getRoleIds("muhasebe", "hazirlayan")),
+      talep_eden_personel_id: uniq(getRoleIds("talep_eden")),
+      irtibat_yetkilisi_id: uniq([
+        selectedBirim?.ilgili_personel_id,
+        ...getRoleIds("irtibat", "ilgili_personel"),
+      ]),
+      onay_personel_id: uniq([
+        selectedBirim?.harcama_yetkilisi_id,
+        ...getRoleIds("harcama_yetkilisi", "onaylayan"),
+      ]),
+      sunan_personel_id: uniq([
+        selectedBirim?.gerceklestirme_gorevlisi_id,
+        ...getRoleIds("gerceklestirme_gorevlisi", "sunan_personel", "ihale_yetkilisi"),
+      ]),
+    };
+  }, [roller, selectedBirim]);
+
+  const roleConflictWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    const onayId = formData.onay_personel_id ? Number(formData.onay_personel_id) : null;
+    const sunanId = formData.sunan_personel_id ? Number(formData.sunan_personel_id) : null;
+    const hazirlayanId = formData.hazirlayan_personel_id
+      ? Number(formData.hazirlayan_personel_id)
+      : null;
+
+    if (onayId && sunanId && onayId === sunanId) {
+      warnings.push(
+        "Harcama Yetkilisi (Onaylayan) ile Gerçekleştirme Görevlisi (Sunan) aynı kişi olarak seçilmiş. 5018 sayılı Kanun ve görev ayrılığı gereği farklı kişiler olması önerilir.",
+      );
+    }
+    if (onayId && hazirlayanId && onayId === hazirlayanId) {
+      warnings.push(
+        "Harcama Yetkilisi (Onaylayan) ile Dosyayı Hazırlayan (Muhasebe Yetkilisi) aynı kişi olarak seçilmiş. Süreç kontrolü için ayrı kişiler seçilmesi önerilir.",
+      );
+    }
+    return warnings;
+  }, [
+    formData.onay_personel_id,
+    formData.sunan_personel_id,
+    formData.hazirlayan_personel_id,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -219,6 +277,20 @@ export function SorumlularVeSurecTarihleriSection(
         </div>
       </div>
 
+      {roleConflictWarnings.length > 0 && (
+        <div className="flex items-start gap-3 bg-amber-50 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 p-3.5 rounded-xl text-xs text-amber-800 dark:text-amber-200">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">Görev Ayrılığı Uyarısı (Tebliğ 40666)</p>
+            {roleConflictWarnings.map((warning, idx) => (
+              <p key={idx} className="leading-relaxed opacity-90">
+                {warning}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 1. DOSYA & İLETİŞİM SORUMLULARI */}
       <div className="space-y-3">
         <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -227,6 +299,7 @@ export function SorumlularVeSurecTarihleriSection(
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <PersonnelSelectField
             label="Dosyayı Hazırlayan Personel"
+            helperText="Eşleşme: Muhasebe Yetkilisi / Hazırlayan"
             selectedPersonelId={formData.hazirlayan_personel_id}
             onSelect={(id) => handleSelectField("hazirlayan_personel_id", id)}
             isOpen={showPersonelSearch === "hazirlayan"}
@@ -239,15 +312,19 @@ export function SorumlularVeSurecTarihleriSection(
             onSearchChange={(q) => setPersonelSearchQuery?.(q)}
             personeller={personeller}
             filteredPersoneller={filteredPersoneller}
-            placeholder="Hazırlayan Seçin..."
+            placeholder="Muhasebe / Hazırlayan Seçin..."
             sourceLabel={sourceMeta.hazirlayan_personel_id?.sourceLabel}
             isManualLocked={Boolean(
               sourceMeta.hazirlayan_personel_id?.lockedByManual,
             )}
+            recommendedPersonelIds={recommendedByField.hazirlayan_personel_id}
+            recommendedBadgeText="Muhasebe / Hazırlayan"
+            recommendedBadgeClass="text-emerald-600 dark:text-emerald-400"
           />
 
           <PersonnelSelectField
             label="Talep Eden Personel"
+            helperText="Eşleşme: Talep Eden Birim Personeli"
             selectedPersonelId={formData.talep_eden_personel_id}
             onSelect={(id) => handleSelectField("talep_eden_personel_id", id)}
             isOpen={showPersonelSearch === "talep_eden"}
@@ -265,10 +342,14 @@ export function SorumlularVeSurecTarihleriSection(
             isManualLocked={Boolean(
               sourceMeta.talep_eden_personel_id?.lockedByManual,
             )}
+            recommendedPersonelIds={recommendedByField.talep_eden_personel_id}
+            recommendedBadgeText="Talep Eden"
+            recommendedBadgeClass="text-sky-600 dark:text-sky-400"
           />
 
           <PersonnelSelectField
             label="İrtibat Yetkilisi"
+            helperText="Eşleşme: Birim İlgili Personeli / İrtibat"
             selectedPersonelId={formData.irtibat_yetkilisi_id}
             onSelect={(id) => handleSelectField("irtibat_yetkilisi_id", id)}
             isOpen={showPersonelSearch === "irtibat"}
@@ -286,6 +367,9 @@ export function SorumlularVeSurecTarihleriSection(
             isManualLocked={Boolean(
               sourceMeta.irtibat_yetkilisi_id?.lockedByManual,
             )}
+            recommendedPersonelIds={recommendedByField.irtibat_yetkilisi_id}
+            recommendedBadgeText="İrtibat"
+            recommendedBadgeClass="text-slate-600 dark:text-slate-400"
           />
         </div>
       </div>
@@ -298,6 +382,7 @@ export function SorumlularVeSurecTarihleriSection(
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <PersonnelSelectField
             label="Harcama Yetkilisi (Onaylayan)"
+            helperText="Eşleşme: Birim/Kurum Harcama Yetkilisi · Onaylayan Makam"
             selectedPersonelId={formData.onay_personel_id}
             onSelect={(id) => handleSelectField("onay_personel_id", id)}
             isOpen={showPersonelSearch === "onay"}
@@ -316,10 +401,14 @@ export function SorumlularVeSurecTarihleriSection(
               sourceMeta.onay_personel_id?.lockedByManual,
             )}
             isHarcamaYetkilisiField
+            recommendedPersonelIds={recommendedByField.onay_personel_id}
+            recommendedBadgeText="Harcama Yetkilisi"
+            recommendedBadgeClass="text-amber-600 dark:text-amber-400"
           />
 
           <PersonnelSelectField
             label="Gerçekleştirme Görevlisi (Sunan)"
+            helperText="Eşleşme: Birim/Kurum Gerçekleştirme Görevlisi · Süreç Sunan"
             selectedPersonelId={formData.sunan_personel_id}
             onSelect={(id) => handleSelectField("sunan_personel_id", id)}
             isOpen={showPersonelSearch === "sunan"}
@@ -339,6 +428,9 @@ export function SorumlularVeSurecTarihleriSection(
             isManualLocked={Boolean(
               sourceMeta.sunan_personel_id?.lockedByManual,
             )}
+            recommendedPersonelIds={recommendedByField.sunan_personel_id}
+            recommendedBadgeText="Gerçekleştirme"
+            recommendedBadgeClass="text-purple-600 dark:text-purple-400"
           />
         </div>
       </div>

@@ -117,4 +117,58 @@ describe('dossierPersonnelResolutionService', () => {
     expect(resolved.ids.talep_eden_personel_id).toBeNull()
     expect(resolved.ids.irtibat_yetkilisi_id).toBeNull()
   })
+
+  it('Dosyayı hazırlayan için öncelikle Muhasebe Yetkilisi rolünü, yoksa Hazırlayan rolünü eşler', () => {
+    const withMuhasebe = resolveDefaultPersonnelWithSources(samplePersoneller as any, null, [
+      { id: 1, rol_adi: 'Muhasebe Yetkilisi', rol_kodu: 'muhasebe', varsayilan_personel_id: 12 },
+      { id: 2, rol_adi: 'Hazırlayan Personel', rol_kodu: 'hazirlayan', varsayilan_personel_id: 11 },
+      { id: 3, rol_adi: 'Harcama Yetkilisi', rol_kodu: 'harcama_yetkilisi', varsayilan_personel_id: 10 },
+      { id: 4, rol_adi: 'Gerçekleştirme Görevlisi', rol_kodu: 'gerceklestirme_gorevlisi', varsayilan_personel_id: 13 }
+    ])
+    expect(withMuhasebe.ids.hazirlayan_personel_id).toBe(12)
+    expect(withMuhasebe.sources.hazirlayan_personel_id?.sourceLabel).toBe('Muhasebe Yetkilisi Rolü')
+    expect(withMuhasebe.ids.onay_personel_id).toBe(10)
+    expect(withMuhasebe.ids.sunan_personel_id).toBe(13)
+
+    const withoutMuhasebe = resolveDefaultPersonnelWithSources(samplePersoneller as any, null, [
+      { id: 2, rol_adi: 'Hazırlayan Personel', rol_kodu: 'hazirlayan', varsayilan_personel_id: 11 }
+    ])
+    expect(withoutMuhasebe.ids.hazirlayan_personel_id).toBe(11)
+    expect(withoutMuhasebe.sources.hazirlayan_personel_id?.sourceLabel).toBe('Kurum Hazırlayan Rolü')
+  })
+
+  it('Komisyonda açık Muhasebe Yetkilisi rolü varsa hazırlayan alanına eşler ve onay/sunan rollerini bozmaz', () => {
+    const komisyonRows = [
+      {
+        komisyon_id: 1,
+        komisyon_turu: 'Yaklaşık Maliyet Tespit Komisyonu',
+        personel_id: 10,
+        ad_soyad: 'Ali Yılmaz',
+        gorev: 'Harcama Yetkilisi',
+        belge_kapsami: 'olur_onay'
+      },
+      {
+        komisyon_id: 1,
+        komisyon_turu: 'Yaklaşık Maliyet Tespit Komisyonu',
+        personel_id: 12,
+        ad_soyad: 'Mehmet Kaya',
+        gorev: 'Muhasebe Yetkilisi',
+        rol_kodu: 'muhasebe',
+        belge_kapsami: 'olur_onay'
+      },
+      {
+        komisyon_id: 1,
+        komisyon_turu: 'Yaklaşık Maliyet Tespit Komisyonu',
+        personel_id: 13,
+        ad_soyad: 'Fatma Şahin',
+        gorev: 'Gerçekleştirme Görevlisi',
+        belge_kapsami: 'olur_onay'
+      }
+    ]
+
+    const result = resolveCommissionRoleMappings(komisyonRows, samplePersoneller)
+    expect(result.candidates.onay_personel_id?.personelId).toBe(10)
+    expect(result.candidates.hazirlayan_personel_id?.personelId).toBe(12)
+    expect(result.candidates.sunan_personel_id?.personelId).toBe(13)
+  })
 })

@@ -31,6 +31,10 @@ import {
   ArastirmaMektubu,
   arastirmaMektubuRoute,
 } from "./templates/arastirma-mektubu";
+import {
+  DagitimCizelgesi,
+  dagitimCizelgesiRoute,
+} from "./templates/dagitim-cizelgesi";
 import { YaklasikMaliyetCetveli } from "./templates/yaklasik-maliyet-cetveli";
 import { PiyasaFiyatArastirmaTutanagi } from "./templates/piyasa-fiyat-arastirma-tutanagi";
 import { KabulEdilenTeklif } from "./templates/kabul-edilen-teklif";
@@ -74,6 +78,7 @@ import { dataMapping as fiyatArastirmaMektubuMapping } from "./templates/fiyat-a
 import { dataMapping as birimFiyatTeklifMektubuMapping } from "./templates/birim-fiyat-teklif-mektubu/data.mapping";
 import { dataMapping as birimFiyatCetveliMapping } from "./templates/birim-fiyat-teklif-cetveli/data.mapping";
 import { dataMapping as arastirmaMektubuMapping } from "./templates/arastirma-mektubu/data.mapping";
+import { dataMapping as dagitimCizelgesiMapping } from "./templates/dagitim-cizelgesi/data.mapping";
 import { dataMapping as yaklasikMaliyetCetveliMapping } from "./templates/yaklasik-maliyet-cetveli/data.mapping";
 import { dataMapping as piyasaFiyatArastirmaTutanagiMapping } from "./templates/piyasa-fiyat-arastirma-tutanagi/data.mapping";
 import { dataMapping as kabulEdilenTeklifMapping } from "./templates/kabul-edilen-teklif/data.mapping";
@@ -545,6 +550,31 @@ export const templateRegistry = {
     kikKodu: "KİK027.0/M",
     kikAdi: "Piyasa Fiyat Araştırma ve Teklif İsteme Mektubu",
   },
+  dagitim_cizelgesi: {
+    id: "dagitim-cizelgesi",
+    name: "DagitimCizelgesi",
+    title: "Piyasa Araştırma ve Teklif Mektubu Dağıtım Çizelgesi",
+    category: "2-piyasa-fiyat-arastirmasi",
+    categoryLabel: "Teklifler & Piyasa",
+    description:
+      "Firmalara teslim edilen piyasa araştırma ve teklif mektubu evraklarının imza, kaşe ve tarih takip çizelgesi",
+    component: DagitimCizelgesi,
+    orientation: "portrait",
+    group: "piyasa_arastirma",
+    workflowProfile: "ic_form",
+    dataMapping: dagitimCizelgesiMapping,
+    mapping: dagitimCizelgesiMapping,
+    routeDefinition: dagitimCizelgesiRoute,
+    version: 1,
+    capabilities: {
+      ...DEFAULT_CAPS,
+      supportsPersonnelList: false,
+      supportsFirmaListesi: true,
+      supportsDagitim: true,
+      supportsLogos: true,
+    },
+    standartFormAdi: "Piyasa Araştırma ve Teklif Mektubu Dağıtım Çizelgesi",
+  },
   yaklasik_maliyet_cetveli: {
     id: "yaklasik-maliyet-cetveli",
     name: "YaklasikMaliyetCetveli",
@@ -985,6 +1015,8 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   birim_fiyat_teklif_mektubu: "birim_fiyat_teklif_mektubu",
   birim_fiyat_teklif_cetveli: "birim_fiyat_teklif_cetveli",
   arastirma_mektubu: "arastirma_mektubu",
+  dagitim_cizelgesi: "dagitim_cizelgesi",
+  teklif_mektubu_dagitim_cizelgesi: "dagitim_cizelgesi",
   yaklasik_maliyet_cetveli: "yaklasik_maliyet_cetveli",
   piyasa_fiyat_arastirma_tutanagi: "piyasa_fiyat_arastirma_tutanagi",
   kabul_edilen_teklif: "kabul_edilen_teklif",
@@ -1029,6 +1061,9 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   "birim-fiyat-teklif-mektubu": "birim_fiyat_teklif_mektubu",
   "birim-fiyat-teklif-cetveli": "birim_fiyat_teklif_cetveli",
   "arastirma-mektubu": "arastirma_mektubu",
+  "dagitim-cizelgesi": "dagitim_cizelgesi",
+  "teklif-mektubu-dagitim": "dagitim_cizelgesi",
+  "teklif-mektubu-dagitim-cizelgesi": "dagitim_cizelgesi",
   "yaklasik-maliyet-cetveli": "yaklasik_maliyet_cetveli",
   "piyasa-fiyat-arastirma-tutanagi": "piyasa_fiyat_arastirma_tutanagi",
   "kabul-edilen-teklif": "kabul_edilen_teklif",

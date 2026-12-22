@@ -16,6 +16,10 @@ import { useTabStore } from '../../../store/tabStore'
 import type { DistributionRecord } from '../../../services/print/DistributionService'
 import type { PrintJobRecord } from '../../../services/print/PrinterPreferenceService'
 import type { QueuedDocument } from '../../../store/printQueueStore'
+import {
+  type DenetimRaporData,
+  DenetimRaporOzetSection
+} from '../components/DenetimRaporOzetSection'
 
 interface DossierSummaryRow {
   id: number
@@ -47,6 +51,7 @@ interface GenelBakisTabProps {
   }
   distributions: DistributionRecord[]
   jobHistory: PrintJobRecord[]
+  auditReport: DenetimRaporData
   onSelectDosya: (dosyaId: number) => void
   onToggleDosyaCompleted: (dosya: DossierSummaryRow) => void
   onSelectTab: (tab: string) => void
@@ -60,6 +65,7 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
   stats,
   distributions,
   jobHistory,
+  auditReport,
   onSelectDosya,
   onToggleDosyaCompleted,
   onSelectTab
@@ -352,6 +358,13 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* Rapor & Denetim Analizi (Tekrar Eden İstekliler, Alım Türü, Rekabet Riskleri) */}
+      <DenetimRaporOzetSection
+        report={auditReport}
+        totalDossiersCount={allDossiers.length}
+        onSelectDosya={onSelectDosya}
+      />
 
       {/* Son Dağıtım ve Yazdırma İşlemleri */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
