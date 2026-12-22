@@ -2,8 +2,8 @@ import React from "react";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
-import { FiyatArastirmaMektubuType } from "./FiyatArastirmaMektubu.schema";
-import { useFiyatArastirmaMektubu } from "./FiyatArastirmaMektubu.hook";
+import { FiyatArastirmaMektubuType } from "./FiyatArastirmaVeBirimFiyatTeklifMektubu.schema";
+import { useFiyatArastirmaMektubu } from "./FiyatArastirmaVeBirimFiyatTeklifMektubu.hook";
 
 interface FiyatArastirmaMektubuProps {
   data?: Partial<FiyatArastirmaMektubuType> & Record<string, any>;
@@ -28,6 +28,27 @@ export function FiyatArastirmaMektubu({
     page1Items,
     page2Items,
   } = useFiyatArastirmaMektubu(data);
+
+  const kdvRates = React.useMemo<number[]>(() => {
+    const defaultRate = Number(data.kdvOrani ?? 20);
+    const ratesSet = new Set<number>();
+
+    for (const item of items as Array<Record<string, any>>) {
+      const raw = item?.kdvOrani ?? item?.kdv_orani ?? item?.kdv;
+      if (raw !== undefined && raw !== null && String(raw).trim() !== "") {
+        const parsed = Number(String(raw).replace("%", "").replace(",", ".").trim());
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          ratesSet.add(parsed);
+        }
+      }
+    }
+
+    if (ratesSet.size === 0) {
+      return [Number.isFinite(defaultRate) ? defaultRate : 20];
+    }
+
+    return Array.from(ratesSet).sort((a, b) => a - b);
+  }, [items, data.kdvOrani]);
 
   const renderHeaderSection = () => (
     <>
@@ -617,26 +638,28 @@ export function FiyatArastirmaMektubu({
                 }}
               />
             </tr>
-            <tr>
-              <td colSpan={5} style={{ border: "none" }} />
-              <td
-                style={{
-                  border: "1px solid #000",
-                  padding: "5px",
-                  textAlign: "center",
-                  fontWeight: "bold",
-                }}
-              >
-                KDV %{data.kdvOrani ?? 20}
-              </td>
-              <td
-                style={{
-                  border: "1px solid #000",
-                  padding: "5px",
-                  height: "24px",
-                }}
-              />
-            </tr>
+            {kdvRates.map((rate) => (
+              <tr key={`kdv-${rate}`}>
+                <td colSpan={5} style={{ border: "none" }} />
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "5px",
+                    textAlign: "center",
+                    fontWeight: "bold",
+                  }}
+                >
+                  KDV %{rate}
+                </td>
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "5px",
+                    height: "24px",
+                  }}
+                />
+              </tr>
+            ))}
             <tr>
               <td colSpan={5} style={{ border: "none" }} />
               <td

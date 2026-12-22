@@ -1,7 +1,7 @@
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
-import { ArastirmaMektubu } from "../ArastirmaMektubu.template";
+import { ArastirmaMektubu } from "../FiyatArastirmasi.template";
 import { getTemplateRouteDefinition } from "../../../route-registry";
 import { templateRegistry } from "../../../registry";
 

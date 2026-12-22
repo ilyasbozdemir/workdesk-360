@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useTemplateEdit } from "../../document/TemplateEditContext";
 import { numberToWords } from "../../document/sayiyiYaziyaCevir";
 import { enrichCommissionMembersFromPersonel } from "../../services/commissionResolver";
-import { FiyatArastirmaMektubuType } from "./FiyatArastirmaMektubu.schema";
+import { FiyatArastirmaMektubuType } from "./FiyatArastirmaVeBirimFiyatTeklifMektubu.schema";
 
 export interface UseFiyatArastirmaMektubuResult {
   items: any[];

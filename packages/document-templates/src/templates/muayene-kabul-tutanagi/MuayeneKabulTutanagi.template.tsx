@@ -21,7 +21,8 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
   hideFooter = false,
 }) => {
   const parsedPrefs = (() => {
-    const raw = (data as any).sablonTercihleri ?? (data as any).sablon_tercihleri;
+    const raw = (data as any).sablonTercihleri ??
+      (data as any).sablon_tercihleri;
     if (!raw) return null;
     if (typeof raw === "string") {
       try {
@@ -38,10 +39,11 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
     : Array.isArray(parsedPrefs?.kabulTutanaklari)
     ? parsedPrefs.kabulTutanaklari
     : [];
-  const activeTutanak = kabulTutanaklari.length > 0 ? kabulTutanaklari[0] : null;
+  const activeTutanak = kabulTutanaklari.length > 0
+    ? kabulTutanaklari[0]
+    : null;
 
-  const evrakNo =
-    data.evrakSayisi ||
+  const evrakNo = data.evrakSayisi ||
     activeTutanak?.tutanakNo ||
     (data as any).tutanakNo ||
     "";
@@ -54,11 +56,14 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
       "",
   );
 
-  const tutanakKalemleri = Array.isArray(activeTutanak?.kalemler) && activeTutanak.kalemler.length > 0
-    ? activeTutanak.kalemler.map((k: any, idx: number) => {
+  const tutanakKalemleri =
+    Array.isArray(activeTutanak?.kalemler) && activeTutanak.kalemler.length > 0
+      ? activeTutanak.kalemler.map((k: any, idx: number) => {
         const toplam = Number(k.miktari ?? k.miktar ?? 0);
         const onceki = Number(k.oncekiTeslimAlinan ?? 0);
-        const bugun = Number(k.kabulMiktari ?? k.bugunKabulEdilenMiktar ?? toplam);
+        const bugun = Number(
+          k.kabulMiktari ?? k.bugunKabulEdilenMiktar ?? toplam,
+        );
         const kalan = Math.max(0, toplam - (onceki + bugun));
         return {
           siraNo: k.siraNo ?? idx + 1,
@@ -69,18 +74,17 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
           buguneKadarKabulEdilen: onceki,
           bugunKabulEdilenMiktar: bugun,
           kalanMiktar: kalan,
-          teslimYeri: k.teslimYeri || activeTutanak?.teslimYeri || "Kurum Ambarı",
+          teslimYeri: k.teslimYeri || activeTutanak?.teslimYeri ||
+            "Kurum Ambarı",
         };
       })
-    : null;
+      : null;
   const items: any[] = tutanakKalemleri || data.ihtiyacKalemleri || [];
 
-  const winnerFirm =
-    data.winnerFirm && typeof data.winnerFirm === "object"
-      ? data.winnerFirm
-      : null;
-  const firma =
-    data.yukleniciFirma ||
+  const winnerFirm = data.winnerFirm && typeof data.winnerFirm === "object"
+    ? data.winnerFirm
+    : null;
+  const firma = data.yukleniciFirma ||
     data.kazananFirma ||
     data.enUygunFirmaAdi ||
     data.firmaUnvani ||
@@ -88,26 +92,27 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
     winnerFirm?.unvan ||
     "................";
   const faturaNo = activeTutanak?.faturaNo || data.faturaNo || "";
-  const faturaTarihi = toTrDate(activeTutanak?.faturaTarihi || data.faturaTarihi) || "";
+  const faturaTarihi =
+    toTrDate(activeTutanak?.faturaTarihi || data.faturaTarihi) || "";
   const irsaliyeNo = activeTutanak?.irsaliyeNo || data.irsaliyeNo || "";
-  const irsaliyeTarihi = toTrDate(activeTutanak?.irsaliyeTarihi || data.irsaliyeTarihi) || "";
+  const irsaliyeTarihi =
+    toTrDate(activeTutanak?.irsaliyeTarihi || data.irsaliyeTarihi) || "";
   const kabulTarihi =
-    toTrDate(activeTutanak?.tutanakTarihi || data.kabulTarihi || tarih) || "..../..../20....";
-  const rawTutar =
-    activeTutanak?.tutar ??
+    toTrDate(activeTutanak?.tutanakTarihi || data.kabulTarihi || tarih) ||
+    "..../..../20....";
+  const rawTutar = activeTutanak?.tutar ??
     data.genelToplam ??
     data.kdvDahilToplam ??
     data.tutar ??
     "";
-  const tutar =
-    typeof rawTutar === "number"
-      ? rawTutar.toLocaleString("tr-TR", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })
-      : rawTutar || "................";
-  const tutanakNotu =
-    activeTutanak?.notlar || data.tutanakNotu || (data as any).notlar || "";
+  const tutar = typeof rawTutar === "number"
+    ? rawTutar.toLocaleString("tr-TR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+    : rawTutar || "................";
+  const tutanakNotu = activeTutanak?.notlar || data.tutanakNotu ||
+    (data as any).notlar || "";
 
   // Komisyon heyeti
   const komisyon: Array<{ gorevi?: string; adSoyad?: string; unvan?: string }> =
@@ -118,18 +123,15 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
         data.muayeneKomisyonu.length > 0
       ) {
         return data.muayeneKomisyonu.map((u: any) => ({
-          gorevi:
-            typeof (u.gorevi || u.gorev || u.role) === "string"
-              ? (u.gorevi || u.gorev || u.role)
-              : "Üye",
-          adSoyad:
-            typeof (u.adSoyad || u.ad_soyad || u.name) === "string"
-              ? (u.adSoyad || u.ad_soyad || u.name)
-              : "",
-          unvan:
-            typeof (u.unvan || u.title) === "string"
-              ? (u.unvan || u.title)
-              : "",
+          gorevi: typeof (u.gorevi || u.gorev || u.role) === "string"
+            ? (u.gorevi || u.gorev || u.role)
+            : "Üye",
+          adSoyad: typeof (u.adSoyad || u.ad_soyad || u.name) === "string"
+            ? (u.adSoyad || u.ad_soyad || u.name)
+            : "",
+          unvan: typeof (u.unvan || u.title) === "string"
+            ? (u.unvan || u.title)
+            : "",
         }));
       }
       if (
@@ -195,24 +197,40 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
           <tbody>
             <tr>
               <td style={{ padding: "2px 0" }}>
-                Tarih &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:{" "}
+                Tarih &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:
+                {" "}
                 <DateEditableField name="kabulTarihi" value={tarih} />
               </td>
             </tr>
             <tr>
               <td style={{ padding: "2px 0" }}>
-                Sayı &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:{" "}
-                <EditableField name="evrakSayisi" value={evrakNo} placeholder="Evrak Sayısı" />
+                Sayı
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:
+                {" "}
+                <EditableField
+                  name="evrakSayisi"
+                  value={evrakNo}
+                  placeholder="Evrak Sayısı"
+                />
               </td>
             </tr>
             {irsaliyeNo && (
               <tr>
-                <td style={{ padding: "2px 0", fontSize: "10pt", color: "#334155" }}>
+                <td
+                  style={{
+                    padding: "2px 0",
+                    fontSize: "10pt",
+                    color: "#334155",
+                  }}
+                >
                   İrsaliye &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:{" "}
                   <EditableField name="irsaliyeNo" value={irsaliyeNo} />
                   {irsaliyeTarihi && (
                     <span>
-                      {" "}(<DateEditableField name="irsaliyeTarihi" value={irsaliyeTarihi} />)
+                      {" "}(<DateEditableField
+                        name="irsaliyeTarihi"
+                        value={irsaliyeTarihi}
+                      />)
                     </span>
                   )}
                 </td>
@@ -335,109 +353,111 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
             </tr>
           </thead>
           <tbody>
-            {items.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={9}
-                  style={{
-                    border: "1px solid #94a3b8",
-                    padding: "10px",
-                    textAlign: "center",
-                    color: "#64748b",
-                    fontStyle: "italic",
-                  }}
-                >
-                  Kayıtlı malzeme kalemi bulunamadı.
-                </td>
-              </tr>
-            ) : (
-              items.map((item: any, idx: number) => (
-                <tr key={idx}>
+            {items.length === 0
+              ? (
+                <tr>
                   <td
+                    colSpan={9}
                     style={{
                       border: "1px solid #94a3b8",
-                      padding: "4px",
+                      padding: "10px",
                       textAlign: "center",
+                      color: "#64748b",
+                      fontStyle: "italic",
                     }}
                   >
-                    {item.siraNo || idx + 1}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px 6px",
-                      textAlign: "left",
-                    }}
-                  >
-                    {item.malzemeAdi || "—"}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px 6px",
-                      textAlign: "left",
-                    }}
-                  >
-                    {item.ozelligi || "—"}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px",
-                      textAlign: "center",
-                    }}
-                  >
-                    {item.birimi || "Adet"}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.miktar ?? 0}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.buguneKadarKabulEdilen ?? 0}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px",
-                      textAlign: "right",
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {item.bugunKabulEdilenMiktar ?? item.miktar ?? 0}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.kalanMiktar ?? 0}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #94a3b8",
-                      padding: "4px 6px",
-                      textAlign: "left",
-                    }}
-                  >
-                    {item.teslimYeri || "Kurum Ambarı"}
+                    Kayıtlı malzeme kalemi bulunamadı.
                   </td>
                 </tr>
-              ))
-            )}
+              )
+              : (
+                items.map((item: any, idx: number) => (
+                  <tr key={idx}>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {item.siraNo || idx + 1}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px 6px",
+                        textAlign: "left",
+                      }}
+                    >
+                      {item.malzemeAdi || "—"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px 6px",
+                        textAlign: "left",
+                      }}
+                    >
+                      {item.ozelligi || "—"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {item.birimi || "Adet"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.miktar ?? 0}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.buguneKadarKabulEdilen ?? 0}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px",
+                        textAlign: "right",
+                        fontWeight: "bold",
+                      }}
+                    >
+                      {item.bugunKabulEdilenMiktar ?? item.miktar ?? 0}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.kalanMiktar ?? 0}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #94a3b8",
+                        padding: "4px 6px",
+                        textAlign: "left",
+                      }}
+                    >
+                      {item.teslimYeri || "Kurum Ambarı"}
+                    </td>
+                  </tr>
+                ))
+              )}
           </tbody>
         </table>
 
@@ -454,7 +474,7 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
               color: "#334155",
             }}
           >
-            <strong>Muayene ve Tespit Notları:</strong>{" "}
+            <strong>Not:</strong>{" "}
             <EditableField name="tutanakNotu" value={tutanakNotu} />
           </div>
         )}
@@ -469,50 +489,30 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
             marginBottom: "24px",
           }}
         >
-          <EditableField name="yukleniciFirma" value={firma} /> tarafından{" "}
-          {faturaNo ? (
-            <>
-              <DateEditableField
-                name="faturaTarihi"
-                value={faturaTarihi}
-                placeholder="GG.AA.YYYY"
-              />{" "}
-              tarih ve <EditableField name="faturaNo" value={faturaNo} /> no’lu
-              faturayla
-              {irsaliyeNo ? (
-                <>
-                  {" "}ve{" "}
-                  <DateEditableField
-                    name="irsaliyeTarihi"
-                    value={irsaliyeTarihi}
-                    placeholder="GG.AA.YYYY"
-                  />{" "}
-                  tarih ve{" "}
-                  <EditableField name="irsaliyeNo" value={irsaliyeNo} /> no’lu
-                  sevk irsaliyesiyle
-                </>
-              ) : null}
-            </>
-          ) : irsaliyeNo ? (
-            <>
-              <DateEditableField
-                name="irsaliyeTarihi"
-                value={irsaliyeTarihi}
-                placeholder="GG.AA.YYYY"
-              />{" "}
-              tarih ve <EditableField name="irsaliyeNo" value={irsaliyeNo} />{" "}
-              no’lu sevk irsaliyesiyle
-            </>
-          ) : (
-            <>..../..../20.... tarihli faturayla</>
-          )}{" "}
-          KDV hariç <EditableField name="genelToplam" value={tutar} /> TL ye
-          doğrudan temin yoluyla alınan,{" "}
-          <DateEditableField name="kabulTarihi" value={kabulTarihi} placeholder="GG.AA.YYYY" /> tarihinde
-          teslim edilen ve yukarıda cins, birim ve miktarı belirtilen
-          mal/hizmet kalemleri, doğrudan temin kapsamında istenilen şartlara
-          göre tarafımızca muayene edilmiştir. Söz konusu mal kalemlerinden
-          niteliklere uygun olanların (kabul edilenlerin) teslim alınmasında ve
+          {[
+            firma,
+            "tarafından",
+            faturaNo
+              ? `${
+                faturaTarihi || "..../..../20...."
+              } tarih ve ${faturaNo} no’lu faturayla` +
+                (irsaliyeNo
+                  ? ` ve ${
+                    irsaliyeTarihi || "..../..../20...."
+                  } tarih ve ${irsaliyeNo} no’lu sevk irsaliyesiyle`
+                  : "")
+              : irsaliyeNo
+              ? `${
+                irsaliyeTarihi || "..../..../20...."
+              } tarih ve ${irsaliyeNo} no’lu sevk irsaliyesiyle`
+              : "..../..../20.... tarihli faturayla",
+            `KDV hariç ${tutar} TL ye doğrudan temin yoluyla alınan,`,
+            `${
+              kabulTarihi || "..../..../20...."
+            } tarihinde teslim edilen ve yukarıda cins, birim ve miktarı belirtilen mal/hizmet kalemleri, doğrudan temin kapsamında istenilen şartlara göre tarafımızca muayene edilmiştir. Söz konusu mal kalemlerinden niteliklere uygun olanların (kabul edilenlerin) teslim alınmasında ve`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
           kullanılmasında herhangi bir sakınca yoktur.
         </div>
 
@@ -539,29 +539,31 @@ export const MuayeneKabulTutanagi: React.FC<Props> = ({
         >
           <tbody>
             <tr>
-              {komisyon.length === 0 ? (
-                <td style={{ padding: "10px", color: "#64748b" }}>
-                  Muayene komisyonu üyesi atanmamış.
-                </td>
-              ) : (
-                komisyon.map((uye, idx) => (
-                  <td
-                    key={idx}
-                    style={{
-                      width: `${Math.floor(100 / komisyon.length)}%`,
-                      padding: "10px 6px",
-                      verticalAlign: "top",
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    <span>{uye.gorevi}</span>
-                    <br />
-                    <span style={{ fontWeight: "bold" }}>{uye.adSoyad}</span>
-                    <br />
-                    <span>{uye.unvan}</span>
+              {komisyon.length === 0
+                ? (
+                  <td style={{ padding: "10px", color: "#64748b" }}>
+                    Muayene komisyonu üyesi atanmamış.
                   </td>
-                ))
-              )}
+                )
+                : (
+                  komisyon.map((uye, idx) => (
+                    <td
+                      key={idx}
+                      style={{
+                        width: `${Math.floor(100 / komisyon.length)}%`,
+                        padding: "10px 6px",
+                        verticalAlign: "top",
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      <span>{uye.gorevi}</span>
+                      <br />
+                      <span style={{ fontWeight: "bold" }}>{uye.adSoyad}</span>
+                      <br />
+                      <span>{uye.unvan}</span>
+                    </td>
+                  ))
+                )}
             </tr>
           </tbody>
         </table>

@@ -6,8 +6,8 @@ import {
   MetadataBlock,
 } from "../../document/ApprovalSignature";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
-import { ArastirmaMektubuType } from "./ArastirmaMektubu.schema";
-import { useArastirmaMektubu } from "./ArastirmaMektubu.hook";
+import { ArastirmaMektubuType } from "./FiyatArastirmasi.schema";
+import { useArastirmaMektubu } from "./FiyatArastirmasi.hook";
 
 interface ArastirmaMektubuProps {
   data?: Partial<ArastirmaMektubuType> & Record<string, any>;
@@ -458,7 +458,7 @@ export function ArastirmaMektubu({
         <div
           style={{ fontWeight: "bold", fontSize: "11pt", marginBottom: "10px" }}
         >
-          Piyasa Fiyat Araştırma Mektubu
+          Fiyat Araştırması
         </div>
 
         {/* 2. SAYFA TABLO */}

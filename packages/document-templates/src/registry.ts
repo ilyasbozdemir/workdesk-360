@@ -527,7 +527,7 @@ export const templateRegistry = {
   arastirma_mektubu: {
     id: "arastirma-mektubu",
     name: "ArastirmaMektubu",
-    title: "Yaklaşık Maliyet Araştırma Mektubu",
+    title: "Fiyat Araştırması",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:

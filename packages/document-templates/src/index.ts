@@ -153,17 +153,17 @@ export * from "./templates/yaklasik-maliyet-cetveli/YaklasikMaliyetCetveli.templ
 export * from "./templates/son-alim-fiyat-cetveli/SonAlimFiyatCetveli.schema";
 export * from "./templates/son-alim-fiyat-cetveli/SonAlimFiyatCetveli.template";
 
-export * from "./templates/arastirma-mektubu/ArastirmaMektubu.schema";
-export * from "./templates/arastirma-mektubu/ArastirmaMektubu.hook";
-export * from "./templates/arastirma-mektubu/ArastirmaMektubu.template";
+export * from "./templates/arastirma-mektubu/FiyatArastirmasi.schema";
+export * from "./templates/arastirma-mektubu/FiyatArastirmasi.hook";
+export * from "./templates/arastirma-mektubu/FiyatArastirmasi.template";
 
 export * from "./templates/dagitim-cizelgesi/DagitimCizelgesi.schema";
 export * from "./templates/dagitim-cizelgesi/DagitimCizelgesi.hook";
 export * from "./templates/dagitim-cizelgesi/DagitimCizelgesi.template";
 
-export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaMektubu.schema";
-export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaMektubu.hook";
-export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaMektubu.template";
+export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaVeBirimFiyatTeklifMektubu.schema";
+export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaVeBirimFiyatTeklifMektubu.hook";
+export * from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/FiyatArastirmaVeBirimFiyatTeklifMektubu.template";
 
 export * from "./templates/birim-fiyat-teklif-mektubu/BirimFiyatTeklifMektubu.schema";
 export * from "./templates/birim-fiyat-teklif-mektubu/BirimFiyatTeklifMektubu.hook";

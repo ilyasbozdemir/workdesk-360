@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTemplateEdit } from "../../document/TemplateEditContext";
 import { enrichCommissionMembersFromPersonel } from "../../services/commissionResolver";
-import { ArastirmaMektubuType } from "./ArastirmaMektubu.schema";
+import { ArastirmaMektubuType } from "./FiyatArastirmasi.schema";
 
 function pickFirstNonEmptyArray(...candidates: unknown[]): any[] {
   for (const candidate of candidates) {
