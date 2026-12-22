@@ -7,11 +7,11 @@ export const temin360Manifest = {
   app: "temin360-desktop",
   target: "temin360-desktop",
   target_scope: "dogrudan-temin",
-  version: "1.0.0-rc.101",
+  version: "1.0.0-rc.102",
   suite: "workdesk-360",
   schema_min: 1,
   schema_max: 54,
-  release_date: "2026-12-21",
+  release_date: "2026-12-22",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
   changes: [
