@@ -20,7 +20,6 @@ export function FiyatArastirmaMektubu({
     items,
     tableFontSize,
     komisyon,
-    mainHeaderTitle,
     displayGunSayisi,
     displayGunSayisiYazi,
     displayTeklifGecerlilikTarihi,
@@ -33,22 +32,6 @@ export function FiyatArastirmaMektubu({
   const renderHeaderSection = () => (
     <>
       {/* BÖLÜM 1: FİYAT ARAŞTIRMA MEKTUBU */}
-      <div
-        style={{
-          textAlign: "center",
-          fontWeight: "bold",
-          fontSize: "12pt",
-          marginBottom: "8px",
-          textTransform: "uppercase",
-        }}
-      >
-        <EditableField
-          name="sunulacakMakam"
-          value={mainHeaderTitle}
-          placeholder="SUNULACAK MAKAM ADI"
-        />
-      </div>
-
       <div
         style={{
           textAlign: "center",
