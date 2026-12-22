@@ -76,7 +76,8 @@ export const DocumentSpecificControls: React.FC<DocumentSpecificControlsProps> =
     setFormData((prev: any) => ({
       ...prev,
       muhasebeBirimAdi: val,
-      muhasebeBirimi: val
+      muhasebeBirimi: val,
+      muhatapBirim: val
     }))
   }
 

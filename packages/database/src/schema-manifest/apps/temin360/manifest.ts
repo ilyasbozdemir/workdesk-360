@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.107",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 54,
+  schema_max: 55,
   release_date: "2026-12-22",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -214,6 +214,12 @@ export const temin360Manifest = {
           column: "is_locked"
         }
       ]
+    },
+    {
+      schema: 55,
+      type: "create",
+      description: "Belge şablonlarının doğruluk testi (tik/durum) ve test yorumlarını saklamak için DATA_SablonDogrulama tablosu eklendi.",
+      tables_added: ["DATA_SablonDogrulama"]
     }
   ]
 };

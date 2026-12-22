@@ -5,6 +5,7 @@ import { useDocumentPreviewModalV3 } from './index.hooks'
 import { resolveShellContainerClassName } from './utils'
 import { BalloonView, ModalView } from './views'
 import { DocumentPreviewHeader } from './components/DocumentPreviewHeader'
+import { DocumentPreviewVerificationBar } from './components/DocumentPreviewVerificationBar'
 import { DocumentPreviewTabBar } from './components/DocumentPreviewTabBar'
 import { DocumentPreviewSidebar } from './components/DocumentPreviewSidebar'
 import { DocumentPreviewCanvas } from './components/DocumentPreviewCanvas'
@@ -188,6 +189,17 @@ export function DocumentPreviewModalV3(
             _kurumIciManualOverride: true
           }))
         }
+      />
+
+      <DocumentPreviewVerificationBar
+        sablonKodu={
+          selectedDocId === 'dogrudan-temin-sozlesmesi' &&
+          (formData as Record<string, unknown>)?.sozlesmeTipi
+            ? `${selectedDocId}:${String((formData as Record<string, unknown>).sozlesmeTipi)}`
+            : selectedDocId
+        }
+        sablonAdi={docTitle}
+        dosyaId={propDosyaId}
       />
 
       {/* 3. Ana Gövde: Sidebar + Boyutlandırma Ayırıcı + Belge Tuvali */}

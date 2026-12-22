@@ -19,6 +19,7 @@ import { registerCalendarIpcHandlers } from './calendar/icsExportHandlers'
 import { registerExportIpcHandlers } from '../export/ElectronExportHandlers'
 import { registerFaturaHandlers } from './fatura/faturaHandlers'
 import { registerSearchHandlers } from './search/searchHandlers'
+import { registerSablonDogrulamaHandlers } from './sablonDogrulama/sablonDogrulamaHandlers'
 import { registerTelemetryIpcHandlers, getMainTelemetry } from '../telemetry'
 import { workspaceManager } from '../database/workspace'
 
@@ -72,5 +73,6 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Export', () => registerExportIpcHandlers())
   safeRegister('Fatura', () => registerFaturaHandlers(() => workspaceManager.getDb()))
   safeRegister('Search', () => registerSearchHandlers(() => workspaceManager.getDb()))
+  safeRegister('SablonDogrulama', () => registerSablonDogrulamaHandlers(() => workspaceManager.getDb()))
   safeRegister('Telemetry', () => registerTelemetryIpcHandlers())
 }

@@ -92,7 +92,9 @@ import { DATA_DosyaSablonVeri } from "./tables/DATA_DosyaSablonVeri";
 import { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
 import { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
 import { DATA_DosyaRevizyon } from "./tables/DATA_DosyaRevizyon";
+import { DATA_SablonDogrulama } from "./tables/DATA_SablonDogrulama";
 import { ensureDocumentInstanceSchemaObjects } from "./migrations/v54DocumentInstance";
+import { ensureSablonDogrulamaSchemaObjects } from "./migrations/v55SablonDogrulama";
 import { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 import { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 import { DATA_IhaleDosyasi } from "./tables/DATA_IhaleDosyasi";
@@ -522,6 +524,7 @@ export const rawTables = [
   DATA_TeminBelgeSnapshot,
 
   DATA_TeminBelgeRevizyon,
+  DATA_SablonDogrulama,
 
   DATA_DosyaSablonVeri,
 
@@ -617,6 +620,7 @@ export const DOGRUDAN_TEMIN_TABLE_NAMES = new Set([
   "DATA_TeminBelge",
   "DATA_TeminBelgeSnapshot",
   "DATA_TeminBelgeRevizyon",
+  "DATA_SablonDogrulama",
   "DATA_DosyaSablonVeri",
   "DATA_DosyaRevizyon",
   "DATA_IhtiyacRaporu",
@@ -918,6 +922,7 @@ export function initializeDatabase(
     }
     try {
       ensureDocumentInstanceSchemaObjects(db);
+      ensureSablonDogrulamaSchemaObjects(db);
     } catch (docObjErr) {
       console.warn(
         "[DocumentInstanceSchema] İndeks/revizyon kurulum uyarısı:",
@@ -1171,6 +1176,11 @@ export { DATA_KutuphaneBelgeSurum } from "./tables/DATA_KutuphaneBelgeSurum";
 export { DATA_KutuphaneYerTutucu } from "./tables/DATA_KutuphaneYerTutucu";
 export { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
 export { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
+export { DATA_SablonDogrulama } from "./tables/DATA_SablonDogrulama";
+export {
+  ensureSablonDogrulamaSchemaObjects,
+  runV55SablonDogrulamaMigration,
+} from "./migrations/v55SablonDogrulama";
 export {
   ensureDocumentInstanceSchemaObjects,
   runV54DocumentInstanceMigration,

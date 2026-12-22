@@ -3,6 +3,7 @@ import Database from 'better-sqlite3'
 import { manifests, appManifests } from './schema-manifest/index'
 import { runV53FirmaExpansionMigration } from './migrations/v53FirmaExpansion'
 import { runV54DocumentInstanceMigration } from './migrations/v54DocumentInstance'
+import { runV55SablonDogrulamaMigration } from './migrations/v55SablonDogrulama'
 
 export interface SchemaChange {
   schema: number
@@ -260,6 +261,18 @@ export function runMigrations(
         }
         if (change.schema === 54) {
           runV54DocumentInstanceMigration(db, fileLabel)
+          db.prepare(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('dbSchemaVersion', ?);"
+          ).run(change.schema.toString())
+          try {
+            db.prepare(
+              "INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'));"
+            ).run(change.schema)
+          } catch {}
+          continue
+        }
+        if (change.schema === 55) {
+          runV55SablonDogrulamaMigration(db, fileLabel)
           db.prepare(
             "INSERT OR REPLACE INTO settings (key, value) VALUES ('dbSchemaVersion', ?);"
           ).run(change.schema.toString())

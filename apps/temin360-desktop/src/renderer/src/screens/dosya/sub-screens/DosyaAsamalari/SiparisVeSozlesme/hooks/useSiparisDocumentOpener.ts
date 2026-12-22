@@ -150,10 +150,16 @@ export function useSiparisDocumentOpener({
     openDoc(
       (sb) => {
         const norm = normalizeForMatch(sb.dosya_adi + sb.ad)
-        return norm.includes('sozlesme') && !norm.includes('alternatif') && !norm.includes('uzun')
+        return (
+          norm.includes('sozlesme') &&
+          !norm.includes('davet') &&
+          !norm.includes('alternatif') &&
+          !norm.includes('uzun')
+        )
       },
       'dogrudan-temin-sozlesmesi',
-      'Doğrudan Temin Sözleşmesi'
+      'Doğrudan Temin Sözleşmesi',
+      { sozlesmeTipi: 'normal' }
     )
   }
 
@@ -163,8 +169,9 @@ export function useSiparisDocumentOpener({
         const norm = normalizeForMatch(sb.dosya_adi + sb.ad)
         return norm.includes('sozlesme') && norm.includes('alternatif')
       },
-      'dogrudan-temin-sozlesmesi-alternatif',
-      'Doğrudan Temin Sözleşmesi (Alternatif)'
+      'dogrudan-temin-sozlesmesi',
+      'Doğrudan Temin Sözleşmesi (Alternatif)',
+      { sozlesmeTipi: 'alternatif' }
     )
   }
 
@@ -174,8 +181,9 @@ export function useSiparisDocumentOpener({
         const norm = normalizeForMatch(sb.dosya_adi + sb.ad)
         return norm.includes('sozlesme') && norm.includes('uzun')
       },
-      'dogrudan-temin-sozlesmesi-uzun',
-      'Doğrudan Temin Sözleşmesi (Kapsamlı)'
+      'dogrudan-temin-sozlesmesi',
+      'Doğrudan Temin Sözleşmesi (Kapsamlı)',
+      { sozlesmeTipi: 'uzun' }
     )
   }
 

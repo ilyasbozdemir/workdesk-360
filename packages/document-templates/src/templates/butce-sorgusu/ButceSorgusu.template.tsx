@@ -128,18 +128,19 @@ export function ButceSorgusu({
             textAlign: "center",
             fontWeight: "bold",
             margin: "35px 0 20px 0",
-            textTransform: "uppercase",
             fontSize: "11.5pt",
             lineHeight: 1.4,
           }}
         >
           <BirimInlineSelect
             nameField="muhatapBirim"
-            value={data.muhatapBirim ||
-              data.muhasebeBirimAdi ||
-              data.muhasebeBirimi ||
-              data.sunumMakami ||
-              "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"}
+            value={String(
+              data.muhatapBirim ||
+                data.muhasebeBirimAdi ||
+                data.muhasebeBirimi ||
+                data.sunumMakami ||
+                "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"
+            ).toLocaleUpperCase("tr-TR")}
             placeholder="Muhatap Birim"
           />
         </div>

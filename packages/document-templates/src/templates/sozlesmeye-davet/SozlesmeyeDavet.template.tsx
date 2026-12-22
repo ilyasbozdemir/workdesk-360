@@ -1,4 +1,5 @@
 import React from "react";
+import { Money } from "@temin360/direct-procurement-core";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
 import { DateEditableField } from "../../document/ApprovalSignature";
@@ -26,29 +27,24 @@ export function SozlesmeyeDavet({
   pageSize = "A4",
   orientation = "portrait",
 }: SozlesmeyeDavetProps) {
-  const winnerFirm =
-    data.winnerFirm && typeof data.winnerFirm === "object"
-      ? data.winnerFirm
-      : null;
-  const yuklenici =
-    data.yukleniciFirma ||
+  const winnerFirm = data.winnerFirm && typeof data.winnerFirm === "object"
+    ? data.winnerFirm
+    : null;
+  const yuklenici = data.yukleniciFirma ||
     data.kazananFirma ||
     data.firmaUnvani ||
     data.firmaUnvan ||
     winnerFirm?.unvan ||
     "";
-  const yukleniciAdresi =
-    data.yukleniciAdresi ||
+  const yukleniciAdresi = data.yukleniciAdresi ||
     data.firmaAdresi ||
     winnerFirm?.adres ||
     "";
-  const yukleniciIlce =
-    data.yukleniciIlce ||
+  const yukleniciIlce = data.yukleniciIlce ||
     data.firmaIlce ||
     winnerFirm?.ilce ||
     "";
-  const yukleniciIl =
-    data.yukleniciIl ||
+  const yukleniciIl = data.yukleniciIl ||
     data.firmaIl ||
     winnerFirm?.il ||
     "";
@@ -56,32 +52,34 @@ export function SozlesmeyeDavet({
   const items = data.ihtiyacKalemleri || [];
   const rawGenelToplam = data.genelToplam ?? data.sozlesmeBedeli ?? "";
   const genelToplamNum = parseNumericValue(rawGenelToplam);
-  const formattedGenelToplam =
-    rawGenelToplam !== ""
-      ? (typeof rawGenelToplam === "number"
-        ? rawGenelToplam.toLocaleString("tr-TR", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })
-        : String(rawGenelToplam))
+
+  let sozlesmeMoney: Money | null = null;
+  if (rawGenelToplam !== "" && genelToplamNum > 0) {
+    try {
+      sozlesmeMoney = Money.fromDecimal(genelToplamNum);
+    } catch {
+      sozlesmeMoney = null;
+    }
+  }
+
+  const formattedGenelToplam = sozlesmeMoney
+    ? sozlesmeMoney.toTLString().replace(/\s*TL$/, "")
+    : rawGenelToplam !== ""
+      ? String(rawGenelToplam)
       : "";
-  const pulBedeli =
-    data.pulBedeli ||
-    (genelToplamNum > 0
-      ? (genelToplamNum * 0.00948).toLocaleString("tr-TR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 5,
-      })
+
+  const pulBedeli: string = data.pulBedeli !== undefined && data.pulBedeli !== null && data.pulBedeli !== ""
+    ? String(data.pulBedeli)
+    : (sozlesmeMoney
+      ? sozlesmeMoney.mulDecimal("0.00948").toTLString().replace(/\s*TL$/, "")
       : "");
 
   const kurumAdi = data.kurumAdi || "";
-  const yetkiliAdi =
-    data.baskanAdi ||
+  const yetkiliAdi = data.baskanAdi ||
     data.onaylayanPersonelAdi ||
     data.harcamaYetkilisiAdi ||
     "";
-  const yetkiliUnvan =
-    data.baskanUnvan ||
+  const yetkiliUnvan = data.baskanUnvan ||
     data.onaylayanPersonelUnvan ||
     data.harcamaYetkilisiUnvani ||
     "";
@@ -205,7 +203,9 @@ export function SozlesmeyeDavet({
             justifyContent: "flex-end",
           }}
         >
-          <div style={{ minWidth: "220px", textAlign: "center", lineHeight: 1.4 }}>
+          <div
+            style={{ minWidth: "220px", textAlign: "center", lineHeight: 1.4 }}
+          >
             <div>
               <EditableField
                 name="baskanAdi"
@@ -393,7 +393,12 @@ export function SozlesmeyeDavet({
               <td style={{ padding: "3px 0" }}>
                 Sözleşme Bedeli: &nbsp;
                 <span style={{ paddingLeft: "100px" }}>
-                  {formattedGenelToplam ? `${formattedGenelToplam} TL` : ""}
+                  <EditableField
+                    name="sozlesmeBedeli"
+                    value={formattedGenelToplam}
+                    placeholder="0,00"
+                  />{" "}
+                  TL
                 </span>
               </td>
             </tr>
@@ -401,7 +406,12 @@ export function SozlesmeyeDavet({
               <td style={{ padding: "3px 0" }}>
                 Sözleşme Pul Bedeli %0,948 &nbsp; :{" "}
                 <span style={{ paddingLeft: "20px" }}>
-                  {pulBedeli ? `${pulBedeli} TL` : ""}
+                  <EditableField
+                    name="pulBedeli"
+                    value={pulBedeli}
+                    placeholder="0,00"
+                  />{" "}
+                  TL
                 </span>
               </td>
             </tr>

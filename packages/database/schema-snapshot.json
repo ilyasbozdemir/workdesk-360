@@ -269,6 +269,18 @@
       "uuid",
       "vade_tarihi"
     ],
+    "DATA_SablonDogrulama": [
+      "created_at",
+      "dosya_id",
+      "durum",
+      "id",
+      "kontrol_eden",
+      "onaylandi_mi",
+      "sablon_adi",
+      "sablon_kodu",
+      "updated_at",
+      "yorum"
+    ],
     "DATA_TeminBelge": [
       "bekleme_nedeni",
       "belge_adi",
