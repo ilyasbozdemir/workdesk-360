@@ -9,6 +9,7 @@ import {
 } from '../../../../components/ui/google-drive/DriveActionCards'
 import { DriveFileList } from '../../../../components/ui/google-drive/DriveFileList'
 import { MultiDeviceAwarenessBanner } from '../../../../components/ui/google-drive/MultiDeviceAwarenessBanner'
+import { CloudConflictDialog } from '../../../../components/ui/google-drive/CloudConflictDialog'
 
 export function SyncGdrivePanel(): React.JSX.Element {
   const { setActiveProvider } = useSyncStore()
@@ -40,13 +41,10 @@ export function SyncGdrivePanel(): React.JSX.Element {
       {/* Çoklu Cihaz Farkındalık Uyarısı */}
       <MultiDeviceAwarenessBanner
         guidance={gd.presenceGuidance}
-        pendingConflict={gd.pendingConflict}
         loading={gd.isLoadingPresence}
         onRefresh={() => void gd.refreshPresence(true)}
         onOpenNetworkSync={() => setActiveProvider('server')}
-        onStayLocal={gd.handleStayLocalOnConflict}
         onAdoptCloudLatest={() => void gd.handleAdoptLatestCloudFile()}
-        onForceUpload={() => void gd.handleForceUploadCurrentFile()}
       />
 
       {/* Durum Bildirimi */}
@@ -57,6 +55,16 @@ export function SyncGdrivePanel(): React.JSX.Element {
 
       {/* Google Drive Yedek Listesi */}
       <DriveFileList gd={gd} />
+
+      <CloudConflictDialog
+        conflict={gd.pendingConflict}
+        guidance={gd.presenceGuidance}
+        isUploading={gd.isUploading}
+        onStayLocal={gd.handleStayLocalOnConflict}
+        onAdoptCloudLatest={() => void gd.handleAdoptLatestCloudFile()}
+        onForceUpload={() => void gd.handleForceUploadCurrentFile()}
+        onOpenNetworkSync={() => setActiveProvider('server')}
+      />
     </div>
   )
 }

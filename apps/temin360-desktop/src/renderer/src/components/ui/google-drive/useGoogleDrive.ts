@@ -53,7 +53,10 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
   }
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) {
+      setPendingConflict(null)
+      return
+    }
     let active = true
     const run = async (): Promise<void> => {
       setPendingConflict(null)
@@ -258,7 +261,7 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
       const payload = { ...tokenPayload(cToken), force: true, allowConflictOverwrite }
       const res = await ipc('workspace:backup-gdrive', payload)
       if (res?.conflict) {
-        // Sert window.confirm dayatması yerine yumuşak, şeffaf seçenek kartı göster
+        // Çakışma seçeneklerini scroll konumundan bağımsız, odaklı diyalogda göster
         setPendingConflict({
           reason: res.reason || 'REMOTE_NEWER',
           localRevision: res.localRevision,
@@ -267,10 +270,7 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
           suggestNetworkShare: Boolean(res.suggestNetworkShare),
           message: res.error
         })
-        notify(
-          'Yerel çalışmanız güvende; devam etmek için yukarıdaki seçeneklerden birini belirleyebilirsiniz.',
-          'info'
-        )
+        setStatusMsg(null)
         void refreshPresence(true)
         return
       }

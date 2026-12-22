@@ -284,7 +284,8 @@ export function DogrudanTeminOnayBelgesi({
                           lineHeight: 1.35,
                         }}
                       >
-                        {yaklasikMaliyetPersoneller.length > 0 && (
+                        {yaklasikMaliyetPersoneller.length > 0 &&
+                          gorevlendirilenPersoneller.length === 0 && (
                           <div style={{ marginBottom: "10px" }}>
                             <p style={{ margin: "0 0 3px 0" }}>
                               Bu işin yaklaşık maliyetinin tespitinde aşağıda
