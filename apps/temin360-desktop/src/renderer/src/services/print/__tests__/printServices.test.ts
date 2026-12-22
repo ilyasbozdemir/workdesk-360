@@ -116,6 +116,40 @@ describe('PrinterPreferenceService', () => {
     expect(failedJob.durum).toBe('failed')
     expect(failedJob.hataAciklamasi).toBe('Spooler offline')
   })
+
+  it('picks primary, secondary fallback, or OS default printer based on environment', () => {
+    const printers = [
+      { name: 'Canon-Yedek', displayName: 'Canon Yedek', isDefault: false },
+      { name: 'Epson-OS', displayName: 'Epson OS', isDefault: true }
+    ]
+
+    // 1. tercih ortamda yoksa 2. tercihe düşer
+    expect(
+      service.pickAvailablePrinter(printers, {
+        deviceName: 'HP-Olmayan',
+        fallbackDeviceName: 'Canon-Yedek'
+      })
+    ).toEqual({ deviceName: 'Canon-Yedek', usedFallback: 'secondary' })
+
+    // 1. tercih de 2. tercih de yoksa OS varsayılanına düşer
+    expect(
+      service.pickAvailablePrinter(printers, {
+        deviceName: 'HP-Olmayan',
+        fallbackDeviceName: 'Brother-Olmayan'
+      })
+    ).toEqual({ deviceName: 'Epson-OS', usedFallback: 'default' })
+
+    // 1. tercih ortamda varsa doğrudan 1. tercih seçilir
+    expect(
+      service.pickAvailablePrinter(
+        [{ name: 'HP-Ana', displayName: 'HP Ana', isDefault: false }, ...printers],
+        {
+          deviceName: 'HP-Ana',
+          fallbackDeviceName: 'Canon-Yedek'
+        }
+      )
+    ).toEqual({ deviceName: 'HP-Ana', usedFallback: 'primary' })
+  })
 })
 
 describe('OutputProfileService', () => {

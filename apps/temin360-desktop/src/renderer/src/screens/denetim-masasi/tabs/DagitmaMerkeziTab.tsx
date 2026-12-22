@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Code2, Eye, Mail, Printer, RotateCcw, Save, Send } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Code2,
+  Eye,
+  Mail,
+  Printer,
+  RotateCcw,
+  Save,
+  Send,
+  X
+} from 'lucide-react'
 import {
   distributionService,
   type DistributionChannel,
@@ -46,6 +57,12 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
   const [ozelNot, setOzelNot] = useState('')
   const [attachPdf, setAttachPdf] = useState(true)
   const [sendingMail, setSendingMail] = useState(false)
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false)
+  const [confirmRows, setConfirmRows] = useState<
+    Array<{ key: string; name: string; aliciAdi: string; email: string; included: boolean }>
+  >([])
+  const [testEmail, setTestEmail] = useState('')
+  const [sendingTest, setSendingTest] = useState(false)
 
   useEffect(() => {
     void loadFirmEmailHbsTemplate().then((tpl) => setHbsTemplate(tpl))
@@ -121,31 +138,122 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
     setCustomRecipient('')
   }
 
-  const handleSendFirmEmails = async () => {
+  const handleOpenSendConfirm = () => {
     if (!activeDosyaId) return
-    const ipc = (window as any).electron?.ipcRenderer
-    if (!ipc) return
-
-    const belgeAdi = selectedSablon?.ad || selectedSablonCode
-    const targets: Array<{ name: string; email: string }> = []
+    const rows: Array<{
+      key: string
+      name: string
+      aliciAdi: string
+      email: string
+      included: boolean
+    }> = []
 
     selectedRecipients.forEach((name) => {
       const matched = invitedFirms.find(
         (f: any) => (f.unvan || f.firma_adi || `Firma #${f.id}`) === name
       )
-      if (matched?.email) {
-        targets.push({ name, email: String(matched.email).trim() })
-      }
+      rows.push({
+        key: `firm_${matched?.id || name}`,
+        name,
+        aliciAdi: matched?.ilgili_kisi ? String(matched.ilgili_kisi).trim() : name,
+        email: matched?.email ? String(matched.email).trim() : '',
+        included: true
+      })
     })
-    if (customRecipient.trim() && customEmail.trim()) {
-      targets.push({ name: customRecipient.trim(), email: customEmail.trim() })
+    if (customRecipient.trim() || customEmail.trim()) {
+      rows.push({
+        key: 'custom_recipient',
+        name: customRecipient.trim() || customEmail.trim(),
+        aliciAdi: customRecipient.trim() || customEmail.trim(),
+        email: customEmail.trim(),
+        included: true
+      })
     }
+
+    if (rows.length === 0) {
+      void dialogs.alert({
+        title: 'Alıcı Seçilmedi',
+        message: 'Önce en az bir istekli firma seçin veya ek alıcı bilgisi girin.',
+        variant: 'warning'
+      })
+      return
+    }
+
+    setConfirmRows(rows)
+    setConfirmModalOpen(true)
+  }
+
+  const handleSendTestEmail = async () => {
+    if (!activeDosyaId) return
+    const targetEmail = testEmail.trim()
+    if (!targetEmail || !targetEmail.includes('@')) {
+      await dialogs.alert({
+        title: 'Geçersiz Test Adresi',
+        message: 'Lütfen geçerli bir kontrol/test e-posta adresi girin.',
+        variant: 'warning'
+      })
+      return
+    }
+    const ipc = (window as any).electron?.ipcRenderer
+    if (!ipc) return
+
+    const belgeAdi = selectedSablon?.ad || selectedSablonCode
+    setSendingTest(true)
+    try {
+      const htmlBody = renderHbsEmailTemplate(hbsTemplate, {
+        kurumAdi: institutionName || 'Kurumumuz',
+        dosyaNo: activeDosya?.temin_no || `DT-${activeDosyaId}`,
+        dosyaKonusu: activeDosya?.konu || 'Doğrudan Temin Alımı',
+        belgeAdi,
+        firmaAdi: confirmRows[0]?.aliciAdi || previewFirmaName,
+        sonTeklifTarihi: activeDosya?.son_teklif_tarihi || '',
+        ozelNot,
+        tarih: new Date().toLocaleDateString('tr-TR')
+      })
+      const pdfHtml = attachPdf ? String(selectedSablon?.icerik || htmlBody) : undefined
+      const res = await ipc.invoke('email:send-firm-distribution', {
+        to: targetEmail,
+        subject: `[TEST] ${activeDosya?.temin_no || `DT-${activeDosyaId}`} — ${belgeAdi}`,
+        html: htmlBody,
+        pdfHtml,
+        pdfFileName: `${selectedSablonCode}-${activeDosyaId}.pdf`
+      })
+      if (res?.success) {
+        await dialogs.alert({
+          title: 'Test E-Postası Gönderildi',
+          message: `Kontrol e-postası ${targetEmail} adresine iletildi. Gerçek gönderim için alıcı listesini onaylayabilirsiniz.`,
+          variant: 'info'
+        })
+      } else {
+        await dialogs.alert({
+          title: 'Test Gönderimi Başarısız',
+          message: res?.error || 'E-posta gönderilemedi.',
+          variant: 'warning'
+        })
+      }
+    } finally {
+      setSendingTest(false)
+    }
+  }
+
+  const handleConfirmAndSendEmails = async () => {
+    if (!activeDosyaId) return
+    const ipc = (window as any).electron?.ipcRenderer
+    if (!ipc) return
+
+    const belgeAdi = selectedSablon?.ad || selectedSablonCode
+    const targets = confirmRows
+      .filter((r) => r.included && r.email.trim().includes('@'))
+      .map((r) => ({
+        name: r.name,
+        aliciAdi: r.aliciAdi.trim() || r.name,
+        email: r.email.trim()
+      }))
 
     if (targets.length === 0) {
       await dialogs.alert({
         title: 'E-Posta Adresi Eksik',
-        message:
-          'Seçili firmalara ait kayıtlı e-posta adresi bulunamadı veya alıcı e-posta adresi girilmedi.',
+        message: 'Seçili satırlarda geçerli e-posta adresi bulunamadı.',
         variant: 'warning'
       })
       return
@@ -172,15 +280,13 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
           dosyaNo: activeDosya?.temin_no || `DT-${activeDosyaId}`,
           dosyaKonusu: activeDosya?.konu || 'Doğrudan Temin Alımı',
           belgeAdi,
-          firmaAdi: target.name,
+          firmaAdi: target.aliciAdi,
           sonTeklifTarihi: activeDosya?.son_teklif_tarihi || '',
           ozelNot,
           tarih: new Date().toLocaleDateString('tr-TR')
         })
 
-        const pdfHtml = attachPdf
-          ? String(selectedSablon?.icerik || htmlBody)
-          : undefined
+        const pdfHtml = attachPdf ? String(selectedSablon?.icerik || htmlBody) : undefined
 
         const res = await ipc.invoke('email:send-firm-distribution', {
           to: target.email,
@@ -196,7 +302,7 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
             templateCode: selectedSablonCode,
             belgeAdi,
             aliciTipi,
-            aliciAdi: target.name,
+            aliciAdi: `${target.name}${target.aliciAdi !== target.name ? ` (${target.aliciAdi})` : ''}`,
             belgeAdedi: Math.max(1, belgeAdedi),
             kanal: 'elektronik',
             durum: 'gonderildi',
@@ -211,6 +317,8 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
         const next = distributionService.createBatch(sentRecords)
         onDistributionsChange(next.filter((r) => r.dosyaId === activeDosyaId))
       }
+
+      setConfirmModalOpen(false)
 
       if (errors.length > 0) {
         await dialogs.alert({
@@ -324,7 +432,14 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
                     }`}
                   >
                     {name}
-                    {f.email ? ` (${f.email})` : ''}
+                    {f.email ? (
+                      ` (${f.email})`
+                    ) : (
+                      <span className={checked ? 'text-amber-200' : 'text-amber-600'}>
+                        {' '}
+                        (e-posta eksik)
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -371,11 +486,11 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
               <button
                 type="button"
                 disabled={!activeDosyaId || sendingMail}
-                onClick={() => void handleSendFirmEmails()}
+                onClick={handleOpenSendConfirm}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>{sendingMail ? 'Gönderiliyor...' : 'E-Posta Gönder (SMTP)'}</span>
+                <span>{sendingMail ? 'Gönderiliyor...' : 'Kontrol Et & Gönder (SMTP)'}</span>
               </button>
             </>
           )}
@@ -505,6 +620,182 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* Gönderim Öncesi Onay, Alıcı Düzenleme ve Test E-Postası Modalı */}
+      {confirmModalOpen && (
+        <div
+          className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !sendingMail && setConfirmModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                  E-Posta Gönderim Onayı &amp; Kontrolü
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Konu: <strong>{activeDosya?.temin_no || `DT-${activeDosyaId}`} — {selectedSablon?.ad || selectedSablonCode}</strong>
+                  {' · '}Ek PDF: <strong>{attachPdf ? 'Eklenecek' : 'Eklenmeyecek'}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmModalOpen(false)}
+                disabled={sendingMail}
+                className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="space-y-2">
+                <div className="font-bold text-slate-700 dark:text-slate-200">
+                  Alıcı Listesi (Alıcı adını ve eksik e-postayı doğrudan burada düzenleyebilirsiniz)
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 font-bold">
+                      <tr>
+                        <th className="p-2.5 w-8">Seç</th>
+                        <th className="p-2.5">Firma / Kurum</th>
+                        <th className="p-2.5">Alıcı Adı (Hitap)</th>
+                        <th className="p-2.5">E-Posta Adresi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {confirmRows.map((row, idx) => {
+                        const missingEmail = !row.email.trim().includes('@')
+                        return (
+                          <tr key={row.key}>
+                            <td className="p-2.5">
+                              <input
+                                type="checkbox"
+                                checked={row.included}
+                                onChange={(e) =>
+                                  setConfirmRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, included: e.target.checked } : r
+                                    )
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="p-2.5 font-semibold text-slate-700 dark:text-slate-200">
+                              {row.name}
+                            </td>
+                            <td className="p-2.5">
+                              <input
+                                type="text"
+                                value={row.aliciAdi}
+                                onChange={(e) =>
+                                  setConfirmRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, aliciAdi: e.target.value } : r
+                                    )
+                                  )
+                                }
+                                placeholder="Alıcı / yetkili adı..."
+                                className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                              />
+                            </td>
+                            <td className="p-2.5">
+                              <input
+                                type="email"
+                                value={row.email}
+                                onChange={(e) =>
+                                  setConfirmRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, email: e.target.value } : r
+                                    )
+                                  )
+                                }
+                                placeholder="firma@ornek.com"
+                                className={`w-full px-2 py-1 rounded border bg-white dark:bg-slate-950 ${
+                                  row.included && missingEmail
+                                    ? 'border-amber-400 focus:ring-amber-400'
+                                    : 'border-slate-200 dark:border-slate-700'
+                                }`}
+                              />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {confirmRows.some((r) => r.included && !r.email.trim().includes('@')) && (
+                  <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      E-posta adresi boş olan satırlar gönderim sırasında atlanacaktır.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Test E-Postası Gönderim Kutusu */}
+              <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/60 flex flex-wrap items-center gap-2">
+                <span className="font-bold text-blue-900 dark:text-blue-200 shrink-0">
+                  Önce Test Maili ile Kontrol Et:
+                </span>
+                <input
+                  type="email"
+                  value={testEmail}
+                  onChange={(e) => setTestEmail(e.target.value)}
+                  placeholder="kendim@kurum.gov.tr"
+                  className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-700 bg-white dark:bg-slate-950 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={sendingTest || !testEmail.trim()}
+                  onClick={() => void handleSendTestEmail()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer disabled:opacity-40"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>{sendingTest ? 'Gönderiliyor...' : 'Test Gönder'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center justify-between">
+              <span className="text-[11px] text-slate-500">
+                Gönderilecek geçerli alıcı:{' '}
+                <strong>
+                  {confirmRows.filter((r) => r.included && r.email.trim().includes('@')).length}
+                </strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={sendingMail}
+                  onClick={() => setConfirmModalOpen(false)}
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  İptal
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    sendingMail ||
+                    confirmRows.filter((r) => r.included && r.email.trim().includes('@')).length ===
+                      0
+                  }
+                  onClick={() => void handleConfirmAndSendEmails()}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{sendingMail ? 'Gönderiliyor...' : 'Onayla ve Gönder'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

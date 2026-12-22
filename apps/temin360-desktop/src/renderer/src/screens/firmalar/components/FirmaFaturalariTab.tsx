@@ -19,6 +19,9 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
   const [newKod, setNewKod] = useState('')
   const [savingSeri, setSavingSeri] = useState(false)
   const [faturalar, setFaturalar] = useState<FaturaRecord[]>([])
+  const [wonDosyaMap, setWonDosyaMap] = useState<Map<number, { temin_no: string; konu: string }>>(
+    () => new Map()
+  )
   const [loadingFaturalar, setLoadingFaturalar] = useState(true)
   const [isFaturaModalOpen, setIsFaturaModalOpen] = useState(false)
 
@@ -27,17 +30,49 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
   const loadFaturalar = async (): Promise<void> => {
     setLoadingFaturalar(true)
     try {
-      const res = (await window.electron.ipcRenderer.invoke('fatura:list')) as {
-        success?: boolean
-        data?: FaturaRecord[]
+      const [res, wonRes] = await Promise.all([
+        window.electron.ipcRenderer.invoke('fatura:list') as Promise<{
+          success?: boolean
+          data?: FaturaRecord[]
+        }>,
+        window.electron.ipcRenderer.invoke(
+          'db:query',
+          `SELECT tf.temin_dosya_id, d.temin_no, d.konu
+           FROM DATA_TeminFirma tf
+           JOIN DATA_TeminDosyasi d ON d.id = tf.temin_dosya_id
+           WHERE tf.firma_id = ? AND tf.teklif_durumu = 'Kazandı'`,
+          [firmaId]
+        ) as Promise<{
+          success?: boolean
+          data?: Array<{ temin_dosya_id: number; temin_no?: string; konu?: string }>
+        }>
+      ])
+
+      const nextWonMap = new Map<number, { temin_no: string; konu: string }>()
+      if (wonRes?.success && Array.isArray(wonRes.data)) {
+        for (const row of wonRes.data) {
+          if (row?.temin_dosya_id) {
+            nextWonMap.set(Number(row.temin_dosya_id), {
+              temin_no: row.temin_no || `DT-${row.temin_dosya_id}`,
+              konu: row.konu || ''
+            })
+          }
+        }
       }
+      setWonDosyaMap(nextWonMap)
+
       if (res?.success && Array.isArray(res.data)) {
         const cleanVkn = String(vergiNo ?? '').trim()
         setFaturalar(
           res.data.filter(
-            (f) => f.firma_id === firmaId || (cleanVkn !== '' && f.tedarikci_vkn === cleanVkn)
+            (f) =>
+              Number(f.firma_id) === Number(firmaId) ||
+              (cleanVkn !== '' && String(f.tedarikci_vkn || '').trim() === cleanVkn) ||
+              (f.temin_dosya_id ? nextWonMap.has(Number(f.temin_dosya_id)) : false)
           )
         )
+      } else {
+        setFaturalar([])
       }
     } catch {
       setFaturalar([])
@@ -75,7 +110,7 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
       cancelled = true
       window.removeEventListener('firma_fatura_serileri_changed', onChanged)
     }
-  }, [firmaId, settingsKey])
+  }, [firmaId, settingsKey, vergiNo])
 
   const persistSeriler = async (next: FirmaFaturaSeri[]): Promise<void> => {
     setSeriler(next)
@@ -242,6 +277,7 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
               <thead className="bg-slate-100/70 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px]">
                 <tr>
                   <th className="py-2 px-3">Fatura No</th>
+                  <th className="py-2 px-3">Dosya</th>
                   <th className="py-2 px-3">Tür</th>
                   <th className="py-2 px-3">Tarih</th>
                   <th className="py-2 px-3 text-right">Genel Toplam</th>
@@ -249,34 +285,55 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {faturalar.map((f) => (
-                  <tr key={f.id}>
-                    <td className="py-2 px-3 font-mono font-bold text-slate-800 dark:text-slate-100">
-                      {f.fatura_no_orijinal}
-                    </td>
-                    <td className="py-2 px-3">{f.fatura_turu}</td>
-                    <td className="py-2 px-3 font-mono">{f.fatura_tarihi}</td>
-                    <td className="py-2 px-3 text-right font-mono font-bold">
-                      {Number(f.genel_toplam).toLocaleString('tr-TR', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
-                      })}{' '}
-                      TL
-                    </td>
-                    <td className="py-2 px-3">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          f.durum === 'AKTIF'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                            : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                        }`}
-                      >
-                        <CheckCircle2 size={10} />
-                        {f.durum}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {faturalar.map((f) => {
+                  const wonInfo = f.temin_dosya_id
+                    ? wonDosyaMap.get(Number(f.temin_dosya_id))
+                    : undefined
+                  return (
+                    <tr key={f.id}>
+                      <td className="py-2 px-3 font-mono font-bold text-slate-800 dark:text-slate-100">
+                        {f.fatura_no_orijinal}
+                      </td>
+                      <td className="py-2 px-3">
+                        {wonInfo ? (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                              {wonInfo.temin_no}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 text-[9px] font-bold">
+                              Kazanan
+                            </span>
+                          </div>
+                        ) : f.temin_dosya_id ? (
+                          <span className="font-mono text-slate-500">#{f.temin_dosya_id}</span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3">{f.fatura_turu}</td>
+                      <td className="py-2 px-3 font-mono">{f.fatura_tarihi}</td>
+                      <td className="py-2 px-3 text-right font-mono font-bold">
+                        {Number(f.genel_toplam).toLocaleString('tr-TR', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2
+                        })}{' '}
+                        TL
+                      </td>
+                      <td className="py-2 px-3">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            f.durum === 'AKTIF'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                          }`}
+                        >
+                          <CheckCircle2 size={10} />
+                          {f.durum}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

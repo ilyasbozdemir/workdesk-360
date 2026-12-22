@@ -22,6 +22,7 @@ export interface OSPrinterInfo {
 
 export interface LocalPrinterSettings {
   deviceName?: string
+  fallbackDeviceName?: string
   color: boolean
   orientation: PageOrientation
   pageSize: PaperSize
@@ -304,6 +305,40 @@ export class PrinterPreferenceService {
     return res?.success && Array.isArray(res.printers) ? res.printers : []
   }
 
+  /**
+   * Ortamdaki mevcut yazıcılara göre 1. tercih -> 2. tercih -> OS varsayılanı
+   * sırasıyla kullanılabilir yazıcıyı seçer.
+   */
+  pickAvailablePrinter(
+    printers: readonly OSPrinterInfo[],
+    settings: Pick<LocalPrinterSettings, 'deviceName' | 'fallbackDeviceName'>
+  ): { deviceName?: string; usedFallback: 'primary' | 'secondary' | 'default' } {
+    if (printers.length === 0) {
+      return {
+        deviceName: settings.deviceName || settings.fallbackDeviceName || undefined,
+        usedFallback: settings.deviceName
+          ? 'primary'
+          : settings.fallbackDeviceName
+            ? 'secondary'
+            : 'default'
+      }
+    }
+    if (
+      settings.deviceName &&
+      printers.some((p) => p.name === settings.deviceName)
+    ) {
+      return { deviceName: settings.deviceName, usedFallback: 'primary' }
+    }
+    if (
+      settings.fallbackDeviceName &&
+      printers.some((p) => p.name === settings.fallbackDeviceName)
+    ) {
+      return { deviceName: settings.fallbackDeviceName, usedFallback: 'secondary' }
+    }
+    const osDefault = printers.find((p) => p.isDefault)
+    return { deviceName: osDefault?.name, usedFallback: 'default' }
+  }
+
   async dispatchPrintJob(params: {
     html: string
     dosyaId: number | null
@@ -311,11 +346,25 @@ export class PrinterPreferenceService {
     belgeAdi: string
     alici: string
     settings: LocalPrinterSettings
+    availablePrinters?: readonly OSPrinterInfo[]
     reprintOfJobId?: string
   }): Promise<PrintJobRecord> {
     const ipc = (window as any).electron?.ipcRenderer
     const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const isReprint = Boolean(params.reprintOfJobId)
+
+    const printers =
+      params.availablePrinters !== undefined
+        ? params.availablePrinters
+        : params.settings.fallbackDeviceName
+          ? await this.listOSPrinters().catch(() => [])
+          : []
+    const picked = this.pickAvailablePrinter(printers, params.settings)
+    const resolvedDeviceName = picked.deviceName
+    const fallbackLabel =
+      picked.usedFallback === 'secondary'
+        ? `${resolvedDeviceName} (2. Tercih)`
+        : resolvedDeviceName || 'Sistem Varsayılanı'
 
     const initialJob: PrintJobRecord = {
       jobId,
@@ -323,9 +372,9 @@ export class PrinterPreferenceService {
       templateCode: params.templateCode,
       belgeAdi: params.belgeAdi,
       alici: params.alici,
-      yazici: params.settings.deviceName || 'Sistem Varsayılanı',
+      yazici: fallbackLabel,
       nusha: Math.max(1, params.settings.copies || 1),
-      ayarlar: params.settings,
+      ayarlar: { ...params.settings, deviceName: resolvedDeviceName },
       islemZamani: new Date().toISOString(),
       durum: 'pending',
       reprintCount: isReprint ? 1 : 0
@@ -342,7 +391,7 @@ export class PrinterPreferenceService {
         html: params.html,
         options: {
           silent: params.settings.silent,
-          deviceName: params.settings.deviceName,
+          deviceName: resolvedDeviceName,
           copies: Math.max(1, params.settings.copies || 1),
           color: params.settings.color,
           orientation: params.settings.orientation,

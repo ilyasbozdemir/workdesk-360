@@ -1,30 +1,52 @@
-import React from 'react'
+import React, { useMemo, useState } from 'react'
 import { AlertTriangle, History, Printer, Send } from 'lucide-react'
 import type { DistributionRecord } from '../../../services/print/DistributionService'
 import type { PrintJobRecord } from '../../../services/print/PrinterPreferenceService'
 import { useDossierDiagnosticsStore } from '../../../services/dossier/dossierDiagnosticsService'
 
 interface GecmisTabProps {
+  activeDosyaId: number | null
   jobHistory: PrintJobRecord[]
   distributions: DistributionRecord[]
 }
 
-export const GecmisTab: React.FC<GecmisTabProps> = ({ jobHistory, distributions }) => {
+export const GecmisTab: React.FC<GecmisTabProps> = ({
+  activeDosyaId,
+  jobHistory,
+  distributions
+}) => {
   const diagnosticEvents = useDossierDiagnosticsStore((s) => s.events)
+  const [onlyActiveDosya, setOnlyActiveDosya] = useState(Boolean(activeDosyaId))
+
+  const visibleJobs = useMemo(() => {
+    if (!onlyActiveDosya || !activeDosyaId) return jobHistory
+    return jobHistory.filter((j) => j.dosyaId === activeDosyaId)
+  }, [jobHistory, onlyActiveDosya, activeDosyaId])
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-        <div className="text-xs font-extrabold flex items-center gap-2">
-          <Printer className="w-4 h-4 text-blue-500" />
-          <span>Yazdırma Kuyruğu &amp; İşlem Geçmişi ({jobHistory.length})</span>
+        <div className="text-xs font-extrabold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Printer className="w-4 h-4 text-blue-500" />
+            <span>Yazdırma Kuyruğu &amp; İşlem Geçmişi ({visibleJobs.length})</span>
+          </div>
+          {activeDosyaId && (
+            <button
+              type="button"
+              onClick={() => setOnlyActiveDosya((v) => !v)}
+              className="px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold cursor-pointer"
+            >
+              {onlyActiveDosya ? 'Aktif Dosya' : 'Tüm Dosyalar'}
+            </button>
+          )}
         </div>
-        {jobHistory.length === 0 ? (
+        {visibleJobs.length === 0 ? (
           <p className="text-xs text-slate-400 italic">Henüz yazdırma kaydı yok.</p>
         ) : (
           <div className="space-y-2 max-h-96 overflow-y-auto">
-            {jobHistory.map((j) => (
+            {visibleJobs.map((j) => (
               <div
                 key={j.jobId}
                 className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 text-xs flex items-center justify-between gap-2"
@@ -32,6 +54,7 @@ export const GecmisTab: React.FC<GecmisTabProps> = ({ jobHistory, distributions 
                 <div className="min-w-0">
                   <div className="font-bold truncate">{j.belgeAdi}</div>
                   <div className="text-[11px] text-slate-500">
+                    {j.dosyaId ? `Dosya #${j.dosyaId} · ` : ''}
                     {j.yazici} · {j.nusha} nüsha ·{' '}
                     {new Date(j.islemZamani).toLocaleString('tr-TR')}
                     {j.reprintCount > 0 && ` · Tekrar: ${j.reprintCount}`}

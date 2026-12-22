@@ -4,6 +4,21 @@ Bu dosyada TEMİN 360 (Doğrudan Temin ve İhale Yönetim Sistemi) uygulamasın�
 
 ---
 
+## [Yayınlanmamış / Unreleased] - 2026-12-22
+
+### Eklenenler (Added)
+
+- **Denetim Masası Dosya Bazlı Takip & Elle Yönetim**: Tüm yazdırma yolları (`YazdirmaMerkeziTab`, `quickPrint`) tek `usePrintQueueStore` + `jobHistory` kaydına bağlandı; `GenelBakisTab` içine dosya bazlı "Nerede Kaldık?" tablosu ve `Bitti İşaretle / Geri Al` butonu, `MerkeziBelgelerTab` içine `Yazdırıldı` rozeti/filtresi ve elle işaretleme kontrolü, `GecmisTab` içine aktif dosya filtresi eklendi.
+- **Denetim Masası Sekme İyileştirmeleri**: `2. Merkezi Belgeler` içine gömülü `DosyaEvrakAkisiScreen` geçişi; `3. Süreç Taslakları & Paketler` içine kurumsal çıktı profilleri ve paket özeti görünümü eklendi.
+- **Dağıtım Merkezi Gönderim Öncesi Onay & Test E-Postası**: `DagitmaMerkeziTab` içinde `Kontrol Et & Gönder (SMTP)` akışı eklendi; gönderim öncesi her firma için alıcı adı (hitap) ve eksik e-posta düzenleme, `[TEST]` kontrol e-postası gönderimi ve onay adımı sağlandı.
+- **Eski Dosyadan Klonlama İzolasyon Testleri**: `workPackagesIntegrity.test.ts` içinde tüm klonlanan alt kayıtların yeni ID aldığı, faturaların (`DATA_Fatura`) ve belge snapshot'larının (`DATA_TeminBelgeSnapshot`) yeni dosyaya taşınmadığı doğrulandı.
+
+### Düzeltilenler (Fixed)
+
+- **Denetim Masası Firma Sorgusu Sütun Hatası**: `TANIM_Firma` tablosunda bulunmayan `yetkili_ad_soyad` sütunu kaldırıldı; gerçek şema sütunları olan `ilgili_adi` ve `imza_yetkilisi` kullanıldı (`DenetimMasasi.screen.tsx`).
+
+---
+
 ## [1.0.0-rc.98] - 2026-12-21
 
 ### Eklenenler (Added)

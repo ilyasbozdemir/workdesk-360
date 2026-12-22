@@ -9,6 +9,8 @@ import { buildExportFileName } from '../../../../utils/exportFileName'
 import { useGlobalDocumentPreviewStore } from '../../../../store/globalDocumentPreviewStore'
 import { documentPreloadService } from '../../../../services/documentPreloadService'
 import { getProcurementClient } from '../../../../services/procurement/procurementClient'
+import { CURRENT_APP_VERSION, usePrintQueueStore } from '../../../../store/printQueueStore'
+import { printerPreferenceService } from '../../../../services/print/PrinterPreferenceService'
 
 // -----------------------------------------------------------------------
 // Sabitler – tüm dosya aşaması ekranları tarafından paylaşılır
@@ -437,8 +439,48 @@ export function useDosyaAsamasiSablons() {
   const quickPrint = async (sablon: any) => {
     const html = await renderHtmlForSablon(sablon)
     if (!html) return
-    await (window as any).electron.ipcRenderer.invoke('print-html', html, {
-      silent: true
+    const docKey = String(sablon?.dosya_adi || sablon?.kod || sablon?.ad || '').replace(/\.html$/, '')
+    const effective = printerPreferenceService.resolveEffectiveSettings(docKey || 'belge')
+    const printers = await printerPreferenceService.listOSPrinters().catch(() => [])
+    const picked = printerPreferenceService.pickAvailablePrinter(printers, effective)
+    const yaziciLabel =
+      picked.usedFallback === 'secondary'
+        ? `${picked.deviceName} (2. Tercih)`
+        : picked.deviceName || 'Sistem Varsayılanı'
+
+    const res = await (window as any).electron.ipcRenderer.invoke('print-html', html, {
+      silent: effective.silent,
+      deviceName: picked.deviceName,
+      copies: Math.max(1, effective.copies || 1),
+      color: effective.color,
+      orientation: effective.orientation,
+      pageSize: effective.pageSize,
+      duplexMode: effective.duplexMode,
+      printBackground: effective.printBackground
+    })
+    const ok = res?.success !== false
+    if (ok && activeDosyaId && docKey) {
+      usePrintQueueStore.getState().markAsPrinted(activeDosyaId, docKey, CURRENT_APP_VERSION, {
+        pageSize: effective.pageSize,
+        orientation: effective.orientation,
+        copies: Math.max(1, effective.copies || 1),
+        printBackground: effective.printBackground,
+        scale: effective.scaleFactor
+      })
+    }
+    printerPreferenceService.recordJob({
+      jobId: `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dosyaId: activeDosyaId ?? null,
+      templateCode: docKey || 'belge',
+      belgeAdi: sablon?.ad || docKey || 'Belge',
+      alici: 'Dosya Arşivi',
+      yazici: yaziciLabel,
+      nusha: Math.max(1, effective.copies || 1),
+      ayarlar: { ...effective, deviceName: picked.deviceName },
+      islemZamani: new Date().toISOString(),
+      durum: ok ? 'spooler_submitted' : 'failed',
+      hataAciklamasi: ok ? undefined : res?.error || 'Yazdırma hatası',
+      reprintCount: 0
     })
     await logDocument(sablon.ad, 'Yazdırıldı')
   }

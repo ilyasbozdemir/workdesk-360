@@ -15,14 +15,30 @@ import { APP_ROUTES } from '../../../constants/routeConstants'
 import { useTabStore } from '../../../store/tabStore'
 import type { DistributionRecord } from '../../../services/print/DistributionService'
 import type { PrintJobRecord } from '../../../services/print/PrinterPreferenceService'
+import type { QueuedDocument } from '../../../store/printQueueStore'
+
+interface DossierSummaryRow {
+  id: number
+  temin_no?: string | number | null
+  konu?: string | null
+  tur?: string | null
+  durum_asama_id?: number | null
+  status?: string | null
+  updated_at?: string | null
+  ready_count?: number
+}
 
 interface GenelBakisTabProps {
   activeDosya: any | null
+  allDossiers: DossierSummaryRow[]
+  queueItems: QueuedDocument[]
+  totalTemplatesCount: number
   stats: {
     activeDossiersCount: number
     pendingDossiersCount: number
     completedDossiersCount: number
     readyDocsCount: number
+    printedDocsCount: number
     missingDocsCount: number
     invoicesCount: number
     distributionsPendingCount: number
@@ -31,14 +47,21 @@ interface GenelBakisTabProps {
   }
   distributions: DistributionRecord[]
   jobHistory: PrintJobRecord[]
+  onSelectDosya: (dosyaId: number) => void
+  onToggleDosyaCompleted: (dosya: DossierSummaryRow) => void
   onSelectTab: (tab: string) => void
 }
 
 export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
   activeDosya,
+  allDossiers,
+  queueItems,
+  totalTemplatesCount,
   stats,
   distributions,
   jobHistory,
+  onSelectDosya,
+  onToggleDosyaCompleted,
   onSelectTab
 }) => {
   const navigate = useNavigate()
@@ -96,8 +119,8 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
       onClick: () => go(APP_ROUTES.DOSYALAR)
     },
     {
-      label: 'Hazır Belge Snapshot',
-      value: stats.readyDocsCount,
+      label: 'Hazır / Yazdırılan Belge',
+      value: `${stats.readyDocsCount} / ${stats.printedDocsCount}`,
       icon: FileCheck2,
       tone: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50',
       onClick: () => onSelectTab('belgeler')
@@ -198,6 +221,136 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
             </button>
           )
         })}
+      </div>
+
+      {/* Dosya Bazlı İlerleme — Nerede Kaldık? */}
+      <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+              Dosya Bazlı Takip — Nerede Kaldık?
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Her dosyanın aşamasını, hazırlanan ve yazıcıya gönderilen belge sayısını tek
+              tablodan görün.
+            </p>
+          </div>
+          <span className="text-[11px] font-bold text-slate-500">
+            Toplam {allDossiers.length} dosya
+          </span>
+        </div>
+
+        {allDossiers.length === 0 ? (
+          <p className="text-xs text-slate-400 italic">Kayıtlı doğrudan temin dosyası yok.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 font-bold">
+                <tr>
+                  <th className="p-2.5">Dosya</th>
+                  <th className="p-2.5">Aşama</th>
+                  <th className="p-2.5">Hazırlanan</th>
+                  <th className="p-2.5">Yazdırılan</th>
+                  <th className="p-2.5">Durum</th>
+                  <th className="p-2.5 text-right">Son Yazdırma</th>
+                  <th className="p-2.5 text-right">Elle Takip</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {allDossiers.map((d) => {
+                  const isCurrent = activeDosya?.id === d.id
+                  const dQueue = queueItems.filter((q) => q.dosyaId === d.id)
+                  const printedDocs = dQueue.filter((q) => q.status === 'printed')
+                  const readyCount = Number(d.ready_count || 0)
+                  const stage = Number(d.durum_asama_id || 1)
+                  const isDone = stage >= 5 || d.status === 'tamamlandi'
+                  const lastPrintedAt = printedDocs
+                    .map((q) => q.lastPrintedAt)
+                    .filter(Boolean)
+                    .sort()
+                    .reverse()[0]
+                  return (
+                    <tr
+                      key={d.id}
+                      onClick={() => onSelectDosya(d.id)}
+                      className={`cursor-pointer transition-colors ${
+                        isCurrent
+                          ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                          : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <td className="p-2.5">
+                        <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                          <span>#{d.temin_no || d.id}</span>
+                          {isCurrent && (
+                            <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-bold">
+                              AKTİF
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate max-w-xs">
+                          {d.konu || 'Konu belirtilmedi'}
+                        </div>
+                      </td>
+                      <td className="p-2.5 font-semibold text-slate-600 dark:text-slate-300">
+                        Aşama {stage}
+                      </td>
+                      <td className="p-2.5 font-mono">
+                        {readyCount}
+                        {totalTemplatesCount > 0 ? ` / ${totalTemplatesCount}` : ''}
+                      </td>
+                      <td className="p-2.5 font-mono text-emerald-700 dark:text-emerald-400 font-bold">
+                        {printedDocs.length}
+                      </td>
+                      <td className="p-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isDone
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : printedDocs.length > 0
+                                ? 'bg-blue-50 text-blue-700'
+                                : readyCount > 0
+                                  ? 'bg-amber-50 text-amber-700'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {isDone
+                            ? 'Tamamlandı'
+                            : printedDocs.length > 0
+                              ? 'Yazdırılıyor'
+                              : readyCount > 0
+                                ? 'Hazırlanıyor'
+                                : 'Başlanmadı'}
+                        </span>
+                      </td>
+                      <td className="p-2.5 text-right text-[11px] text-slate-500">
+                        {lastPrintedAt
+                          ? new Date(lastPrintedAt).toLocaleString('tr-TR')
+                          : '—'}
+                      </td>
+                      <td
+                        className="p-2.5 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onToggleDosyaCompleted(d)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-colors ${
+                            isDone
+                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          }`}
+                        >
+                          {isDone ? 'Geri Al' : 'Bitti İşaretle'}
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Son Dağıtım ve Yazdırma İşlemleri */}

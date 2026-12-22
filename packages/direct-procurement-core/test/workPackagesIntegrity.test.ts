@@ -293,6 +293,94 @@ describe('İş Paketi 1 & 2 — Kapanış/Arşiv Sözleşmesi ve Klonlama Transa
       expect(clonedComms).toHaveLength(1)
       expect(clonedComms[0].kaynak).toBe('klon')
 
+      // Tüm klonlanan alt kayıtlar kaynak kayıtlardan farklı yeni ID almalı
+      const srcItemIds = (
+        db.prepare('SELECT id FROM DATA_TeminKalem WHERE temin_dosya_id = ?').all(sourceId) as Array<{ id: number }>
+      ).map((r) => r.id)
+      const srcFirmIds = (
+        db.prepare('SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ?').all(sourceId) as Array<{ id: number }>
+      ).map((r) => r.id)
+      const srcCommIds = (
+        db.prepare('SELECT id FROM DATA_TeminKomisyon WHERE temin_dosya_id = ?').all(sourceId) as Array<{ id: number }>
+      ).map((r) => r.id)
+
+      expect(clonedItems.map((r) => r.id).some((id) => srcItemIds.includes(id))).toBe(false)
+      expect(clonedFirms.map((r) => r.id).some((id) => srcFirmIds.includes(id))).toBe(false)
+      expect(clonedComms.map((r) => r.id).some((id) => srcCommIds.includes(id))).toBe(false)
+
+      db.close()
+    })
+
+    it('eski dosyadan klonlamada fatura, snapshot ve seçilmeyen alt kapsamlar yeni dosyaya taşınmaz', async () => {
+      const db = createWorkspaceDb(true)
+      const executor = new BetterSqliteExecutor(db as never)
+      const repo = new SqliteDossierCloneRepository(executor)
+
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS DATA_Fatura (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          temin_dosya_id INTEGER NOT NULL,
+          fatura_no_orijinal TEXT,
+          genel_toplam REAL
+        );
+      `)
+
+      const sourceId = Number(
+        db
+          .prepare(
+            `INSERT INTO DATA_TeminDosyasi (temin_no, konu, tur, butce_yili, starred_docs, sablon_tercihleri, status, durum_asama_id)
+             VALUES ('2026/20', 'Eski Dosya', 'mal', 2026, '["harcama"]', '{"a":1}', 'tamamlandi', 5)`
+          )
+          .run().lastInsertRowid
+      )
+
+      db.prepare(
+        `INSERT INTO DATA_TeminKalem (temin_dosya_id, kalem_adi, birim, miktar) VALUES (?, 'Eski Kalem', 'Adet', 5)`
+      ).run(sourceId)
+      db.prepare(
+        `INSERT INTO DATA_Fatura (temin_dosya_id, fatura_no_orijinal, genel_toplam) VALUES (?, 'GIB2026000000001', 15000)`
+      ).run(sourceId)
+      db.prepare(
+        `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, document_id, sablon_kodu, veri_json) VALUES (?, ?, ?, ?)`
+      ).run(sourceId, 'doc_old_1', 'harcama-talimati', '{}')
+
+      const res = await repo.cloneDossier({
+        sourceDossierId: sourceId,
+        options: {
+          cloneItems: false,
+          cloneFirms: false,
+          cloneCommissions: false
+        }
+      })
+
+      expect(res.success).toBe(true)
+      if (!res.success) return
+
+      const newId = res.data.newId!
+      expect(newId).not.toBe(sourceId)
+
+      const clonedDosya = db
+        .prepare('SELECT * FROM DATA_TeminDosyasi WHERE id = ?')
+        .get(newId) as Record<string, any>
+      expect(clonedDosya.status).toBe('devam_ediyor')
+      expect(clonedDosya.durum_asama_id).toBe(1)
+      expect(clonedDosya.starred_docs).toBeNull()
+      expect(clonedDosya.sablon_tercihleri).toBeNull()
+
+      const newItems = db.prepare('SELECT COUNT(*) as c FROM DATA_TeminKalem WHERE temin_dosya_id = ?').get(newId) as { c: number }
+      const newInvoices = db.prepare('SELECT COUNT(*) as c FROM DATA_Fatura WHERE temin_dosya_id = ?').get(newId) as { c: number }
+      const newSnapshots = db.prepare('SELECT COUNT(*) as c FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ?').get(newId) as { c: number }
+
+      expect(newItems.c).toBe(0)
+      expect(newInvoices.c).toBe(0)
+      expect(newSnapshots.c).toBe(0)
+
+      // Kaynak dosyanın kendi kayıtları bozulmadan durmalı
+      const oldInvoices = db.prepare('SELECT COUNT(*) as c FROM DATA_Fatura WHERE temin_dosya_id = ?').get(sourceId) as { c: number }
+      const oldSnapshots = db.prepare('SELECT COUNT(*) as c FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ?').get(sourceId) as { c: number }
+      expect(oldInvoices.c).toBe(1)
+      expect(oldSnapshots.c).toBe(1)
+
       db.close()
     })
 

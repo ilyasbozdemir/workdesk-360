@@ -4,9 +4,11 @@ import {
   ArrowDown,
   ArrowUp,
   Eye,
+  Plus,
   Printer,
   RefreshCw,
-  RotateCcw
+  RotateCcw,
+  Trash2
 } from 'lucide-react'
 import {
   printerPreferenceService,
@@ -15,13 +17,16 @@ import {
   type PrintJobRecord
 } from '../../../services/print/PrinterPreferenceService'
 import type { DocumentPresetV2 } from '../../../services/print/DocumentPackageService'
+import { CURRENT_APP_VERSION, usePrintQueueStore } from '../../../store/printQueueStore'
 
 interface BatchRowItem {
+  rowId: string
   templateCode: string
   belgeAdi: string
   selected: boolean
   alici: string
   belgeAdedi: number
+  isManual?: boolean
   settings: LocalPrinterSettings
 }
 
@@ -51,6 +56,9 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
   const [profiles] = useState(() => printerPreferenceService.getProfiles())
   const [selectedPkgId, setSelectedPkgId] = useState(packages[0]?.id || '')
   const [rows, setRows] = useState<BatchRowItem[]>([])
+  const [manualSablonCode, setManualSablonCode] = useState('')
+  const [manualAlici, setManualAlici] = useState('Dosya Arşivi')
+  const [manualCopies, setManualCopies] = useState(1)
   const [isPrinting, setIsPrinting] = useState(false)
   const [jobResults, setJobResults] = useState<PrintJobRecord[]>([])
 
@@ -72,6 +80,7 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
       const belgeAdedi =
         pkgItem?.docQuantityMode === 'per_firm' ? Math.max(1, invitedFirmsCount || 1) : 1
       return {
+        rowId: `pkg_${code}`,
         templateCode: code,
         belgeAdi: s.ad,
         selected: Boolean(pkgItem?.included),
@@ -98,7 +107,13 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
     [selectedRows]
   )
 
-  const selectedPrinterObj = printers.find((p) => p.name === globalPrefs.deviceName)
+  const resolvedActivePrinter = printerPreferenceService.pickAvailablePrinter(
+    printers,
+    globalPrefs
+  )
+  const selectedPrinterObj = printers.find(
+    (p) => p.name === resolvedActivePrinter.deviceName
+  )
   const caps = selectedPrinterObj?.capabilities
 
   const saveGlobal = (patch: Partial<LocalPrinterSettings>) => {
@@ -128,6 +143,72 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
     })
   }
 
+  const handleAddManualRow = () => {
+    const targetCode =
+      manualSablonCode ||
+      String(sablons[0]?.dosya_adi || '').replace(/\.html$/, '')
+    if (!targetCode) return
+    const sablon = sablons.find(
+      (s) => String(s.dosya_adi || '').replace(/\.html$/, '') === targetCode
+    )
+    const effective = printerPreferenceService.resolveEffectiveSettings(
+      targetCode,
+      selectedPkgId || undefined
+    )
+    setRows((prev) => [
+      {
+        rowId: `man_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        templateCode: targetCode,
+        belgeAdi: sablon?.ad || targetCode,
+        selected: true,
+        alici: manualAlici.trim() || 'Dosya Arşivi',
+        belgeAdedi: 1,
+        isManual: true,
+        settings: {
+          ...effective,
+          copies: Math.max(1, manualCopies || 1)
+        }
+      },
+      ...prev
+    ])
+  }
+
+  const removeRow = (rowId: string) => {
+    setRows((prev) => prev.filter((r) => r.rowId !== rowId))
+  }
+
+  const handlePrintSingleRow = async (row: BatchRowItem) => {
+    setIsPrinting(true)
+    try {
+      const sablon = sablons.find(
+        (s) => String(s.dosya_adi || '').replace(/\.html$/, '') === row.templateCode
+      )
+      const html = sablon ? renderSablonHtml(sablon) : `<h1>${row.belgeAdi}</h1>`
+      const job = await printerPreferenceService.dispatchPrintJob({
+        html,
+        dosyaId: activeDosyaId,
+        templateCode: row.templateCode,
+        belgeAdi: row.belgeAdi,
+        alici: row.alici,
+        settings: row.settings,
+        availablePrinters: printers
+      })
+      if (job.durum === 'spooler_submitted' && activeDosyaId) {
+        usePrintQueueStore.getState().markAsPrinted(activeDosyaId, row.templateCode, CURRENT_APP_VERSION, {
+          pageSize: row.settings.pageSize,
+          orientation: row.settings.orientation,
+          copies: row.settings.copies,
+          printBackground: row.settings.printBackground,
+          scale: row.settings.scaleFactor
+        })
+      }
+      setJobResults((prev) => [job, ...prev])
+      onJobHistoryChange(printerPreferenceService.getJobHistory())
+    } finally {
+      setIsPrinting(false)
+    }
+  }
+
   const handleBatchPrint = async () => {
     if (selectedRows.length === 0) return
     setIsPrinting(true)
@@ -144,8 +225,18 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
           templateCode: row.templateCode,
           belgeAdi: row.belgeAdi,
           alici: row.alici,
-          settings: row.settings
+          settings: row.settings,
+          availablePrinters: printers
         })
+        if (job.durum === 'spooler_submitted' && activeDosyaId) {
+          usePrintQueueStore.getState().markAsPrinted(activeDosyaId, row.templateCode, CURRENT_APP_VERSION, {
+            pageSize: row.settings.pageSize,
+            orientation: row.settings.orientation,
+            copies: row.settings.copies,
+            printBackground: row.settings.printBackground,
+            scale: row.settings.scaleFactor
+          })
+        }
         results.push(job)
       }
       setJobResults(results)
@@ -173,6 +264,15 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
       settings: failedJob.ayarlar,
       reprintOfJobId: failedJob.jobId
     })
+    if (retried.durum === 'spooler_submitted' && failedJob.dosyaId) {
+      usePrintQueueStore.getState().markAsPrinted(failedJob.dosyaId, failedJob.templateCode, CURRENT_APP_VERSION, {
+        pageSize: failedJob.ayarlar.pageSize,
+        orientation: failedJob.ayarlar.orientation,
+        copies: failedJob.ayarlar.copies,
+        printBackground: failedJob.ayarlar.printBackground,
+        scale: failedJob.ayarlar.scaleFactor
+      })
+    }
     setJobResults((prev) => [retried, ...prev])
     onJobHistoryChange(printerPreferenceService.getJobHistory())
   }
@@ -202,8 +302,10 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs">
-          <div className="col-span-2">
-            <label className="block text-slate-500 mb-1">Varsayılan Yazıcı</label>
+          <div className="col-span-2 sm:col-span-3">
+            <label className="block text-slate-500 mb-1">
+              1. Tercih Yazıcı (Birincil)
+            </label>
             <select
               value={globalPrefs.deviceName || ''}
               onChange={(e) => saveGlobal({ deviceName: e.target.value || undefined })}
@@ -216,6 +318,48 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="col-span-2 sm:col-span-3">
+            <label className="block text-slate-500 mb-1">
+              2. Tercih Yazıcı (Yedek — Ortamda 1. Yoksa)
+            </label>
+            <select
+              value={globalPrefs.fallbackDeviceName || ''}
+              onChange={(e) =>
+                saveGlobal({ fallbackDeviceName: e.target.value || undefined })
+              }
+              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            >
+              <option value="">İşletim Sistemi Varsayılanı</option>
+              {printers.map((p) => (
+                <option key={p.name} value={p.name}>
+                  {p.displayName || p.name} {p.isDefault ? '(Varsayılan)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-span-2 sm:col-span-6 text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-2">
+            <span>Bu ortamda aktif kullanılacak yazıcı:</span>
+            <span className="font-bold text-blue-700 dark:text-blue-300">
+              {resolvedActivePrinter.deviceName || 'Sistem Varsayılanı'}
+            </span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                resolvedActivePrinter.usedFallback === 'primary'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : resolvedActivePrinter.usedFallback === 'secondary'
+                    ? 'bg-amber-50 text-amber-700'
+                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              {resolvedActivePrinter.usedFallback === 'primary'
+                ? '1. Tercih'
+                : resolvedActivePrinter.usedFallback === 'secondary'
+                  ? '2. Tercih (Yedek)'
+                  : 'OS Varsayılanı'}
+            </span>
           </div>
 
           <div>
@@ -310,6 +454,51 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
           </div>
         </div>
 
+        {/* Elle Belge Ekle */}
+        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-bold text-slate-600 dark:text-slate-300 shrink-0">
+            Elle Ekle:
+          </span>
+          <select
+            value={manualSablonCode}
+            onChange={(e) => setManualSablonCode(e.target.value)}
+            className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+          >
+            {sablons.map((s) => {
+              const code = String(s.dosya_adi || '').replace(/\.html$/, '')
+              return (
+                <option key={s.id || code} value={code}>
+                  {s.ad || code}
+                </option>
+              )
+            })}
+          </select>
+          <input
+            type="text"
+            value={manualAlici}
+            onChange={(e) => setManualAlici(e.target.value)}
+            placeholder="Alıcı..."
+            className="w-40 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+          />
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={manualCopies}
+            onChange={(e) => setManualCopies(Math.max(1, Number(e.target.value) || 1))}
+            className="w-16 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+            title="Nüsha sayısı"
+          />
+          <button
+            type="button"
+            onClick={handleAddManualRow}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Listeye Ekle</span>
+          </button>
+        </div>
+
         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 font-bold">
@@ -321,12 +510,12 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
                 <th className="p-2.5">Nüsha</th>
                 <th className="p-2.5">Yön / Boyut</th>
                 <th className="p-2.5">Renk</th>
-                <th className="p-2.5 text-right">Önizle</th>
+                <th className="p-2.5 text-right">İşlem</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {rows.map((r, idx) => (
-                <tr key={r.templateCode}>
+                <tr key={r.rowId}>
                   <td className="p-2.5 flex items-center gap-1">
                     <input
                       type="checkbox"
@@ -415,9 +604,19 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
                       <option value="color">Renkli</option>
                     </select>
                   </td>
-                  <td className="p-2.5 text-right">
+                  <td className="p-2.5 text-right whitespace-nowrap space-x-1">
                     <button
                       type="button"
+                      disabled={isPrinting}
+                      title="Bu belgeyi tek başına yazdır (1./2. tercih uyumlu)"
+                      onClick={() => void handlePrintSingleRow(r)}
+                      className="p-1 rounded hover:bg-emerald-50 text-emerald-600 cursor-pointer disabled:opacity-40"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Önizle"
                       onClick={() => {
                         const sablon = sablons.find(
                           (s) =>
@@ -428,6 +627,14 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
                       className="p-1 rounded hover:bg-slate-100 text-blue-600 cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Satırı kaldır"
+                      onClick={() => removeRow(r.rowId)}
+                      className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </td>
                 </tr>
