@@ -101,7 +101,15 @@ export interface UseYeniDosyaScreenReturn {
   setValidationError: React.Dispatch<React.SetStateAction<string | null>>
 }
 
-export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
+export interface UseYeniDosyaScreenOptions {
+  overrideEditId?: number | null
+  stayOnSave?: boolean
+  onSaved?: () => void
+}
+
+export function useYeniDosyaScreen(
+  options?: UseYeniDosyaScreenOptions
+): UseYeniDosyaScreenReturn {
   const navigate = useNavigate()
   const routerState = useRouterState()
   const search: any = (routerState?.location?.search as any) || {}
@@ -117,7 +125,7 @@ export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
 
   // Get query params
   const searchParams = new URLSearchParams(window.location.search)
-  const editIdRaw = search?.id || searchParams.get('id')
+  const editIdRaw = options?.overrideEditId ?? (search?.id || searchParams.get('id'))
   const editId = editIdRaw ? parseInt(String(editIdRaw), 10) : null
   const isEdit = editId !== null && !isNaN(editId)
   const initialHrefRef = useRef(routerState.location.href)
@@ -872,7 +880,10 @@ export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
         )
         alert('Yeni doğrudan temin dosyası başarıyla eklendi.')
       }
-      navigate({ to: APP_ROUTES.DOSYALAR })
+      options?.onSaved?.()
+      if (!options?.stayOnSave) {
+        navigate({ to: APP_ROUTES.DOSYALAR })
+      }
     } catch (error) {
       console.error(error)
       alert('Kaydetme sırasında bir hata oluştu: ' + (error as Error).message)

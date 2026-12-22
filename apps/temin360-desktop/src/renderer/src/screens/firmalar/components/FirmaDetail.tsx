@@ -683,8 +683,8 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
 
       {/* SEKMELER */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs">
-        <div className="px-3 sm:px-4 pt-3 border-b border-slate-100 dark:border-slate-800 overflow-x-auto">
-          <div role="tablist" className="flex items-center gap-1 min-w-max">
+        <div className="px-3 sm:px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 rounded-t-2xl overflow-x-auto">
+          <div role="tablist" className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 min-w-max">
             {tabs.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -693,10 +693,10 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
                 type="button"
                 onClick={() => setActiveTab(id)}
                 className={cn(
-                  'flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap bg-transparent',
+                  'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
                   activeTab === id
-                    ? 'border-blue-600 text-blue-700 dark:text-blue-300 dark:border-blue-400'
-                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 shadow-xs border border-slate-200/90 dark:border-slate-700'
+                    : 'border border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-white/50 dark:hover:bg-slate-800/50'
                 )}
               >
                 <Icon className="w-3.5 h-3.5" />

@@ -9,7 +9,7 @@ import {
   FiyatIstenenFirmalarınSecilmesiProps,
   MAX_FIRMS
 } from './FiyatIstenenFirmalari'
-import { FirmaModal } from '../../../../firmalar/components/FirmaModal'
+import { FirmaFormScreen } from '../../../../firmalar/components/FirmaFormScreen'
 import type { FirmaInput } from '../../../../firmalar/firmalar.hooks'
 
 const EMPTY_FIRMA_FORM: FirmaInput = {
@@ -135,7 +135,7 @@ export function FiyatIstenenFirmalarınSecilmesi({
         />
       )}
 
-      <FirmaModal
+      <FirmaFormScreen
         isOpen={isNewFirmModalOpen}
         onClose={() => setIsNewFirmModalOpen(false)}
         editingId={null}

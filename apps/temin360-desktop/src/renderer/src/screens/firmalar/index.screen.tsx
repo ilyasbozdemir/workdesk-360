@@ -35,7 +35,7 @@ import {
 import { FirmaDetail, type FirmaDetailTab } from "./components/FirmaDetail";
 import { FirmaGrid } from "./components/FirmaGrid";
 import { FirmaList } from "./components/FirmaList";
-import { FirmaModal } from "./components/FirmaModal";
+import { FirmaFormScreen } from "./components/FirmaFormScreen";
 import { FirmaEslestirmeModal } from "./components/FirmaEslestirmeModal";
 import { FirmaExportViewModal } from "./components/FirmaExportViewModal";
 import { ExcelActions } from "../../components/ui/ExcelActions";
@@ -421,7 +421,7 @@ export default function FirmalarScreen(): React.JSX.Element {
   if (viewingFirmaId !== null) {
     if (isModalOpen) {
       return (
-        <FirmaModal
+        <FirmaFormScreen
           isOpen={isModalOpen}
           inline
           onClose={() => setIsModalOpen(false)}
@@ -852,7 +852,7 @@ export default function FirmalarScreen(): React.JSX.Element {
         </div>
       </div>
 
-      <FirmaModal
+      <FirmaFormScreen
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         editingId={editingId}

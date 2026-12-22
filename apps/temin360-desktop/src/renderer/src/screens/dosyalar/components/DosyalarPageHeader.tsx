@@ -58,11 +58,11 @@ export function DosyalarPageHeader({
   const activeIdx = Math.max(0, modes.findIndex((m) => m.id === viewMode));
 
   return (
-    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-      <div>
+    <div className="flex flex-col 2xl:flex-row justify-between items-start 2xl:items-center gap-3">
+      <div className="min-w-0">
         <h1 className="text-xl md:text-2xl font-bold text-slate-855 dark:text-white flex items-center gap-2">
-          <FileText className="text-blue-600" size={24} />
-          Doğrudan Temin Dosyaları
+          <FileText className="text-blue-600 shrink-0" size={24} />
+          <span className="truncate">Doğrudan Temin Dosyaları</span>
         </h1>
         <p className="text-xs text-slate-550 dark:text-slate-400 mt-0.5">
           Dosya süreçlerinizi başlatın, tekliflerinizi ve yaklaşık
@@ -70,9 +70,9 @@ export function DosyalarPageHeader({
         </p>
       </div>
 
-      <div className="flex items-center gap-2 w-full md:w-auto flex-wrap md:flex-nowrap">
+      <div className="flex items-center gap-2 w-full 2xl:w-auto flex-wrap">
         {/* VIEW SWITCHER */}
-        <div className="flex bg-slate-100/80 dark:bg-slate-955 border border-slate-200/50 dark:border-slate-850 p-1 rounded-2xl h-10 items-center relative">
+        <div className="flex bg-slate-100/80 dark:bg-slate-955 border border-slate-200/50 dark:border-slate-850 p-1 rounded-2xl h-10 items-center relative shrink-0">
           {/* Active indicator sliding background */}
           <div
             className="absolute h-8 rounded-xl bg-white dark:bg-slate-900 shadow-3xs border border-slate-200/20 dark:border-slate-800/20 transition-all duration-300 ease-out"
@@ -109,7 +109,7 @@ export function DosyalarPageHeader({
           <button
             type="button"
             onClick={onExportOdt}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10"
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 whitespace-nowrap"
             title="Listelenen dosyaları OpenDocument Text (.odt) formatında dışa aktar"
           >
             <FileText size={15} className="text-indigo-600 dark:text-indigo-400" />
@@ -121,7 +121,7 @@ export function DosyalarPageHeader({
           <button
             type="button"
             onClick={onExportOds}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10"
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 whitespace-nowrap"
             title="Listelenen dosyaları OpenDocument Spreadsheet (.ods) formatında dışa aktar"
           >
             <FileSpreadsheet size={15} className="text-emerald-600 dark:text-emerald-400" />
@@ -134,7 +134,7 @@ export function DosyalarPageHeader({
           <button
             type="button"
             onClick={onOpenCalendarExport}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10"
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 whitespace-nowrap"
             title="Doğrudan temin dosyalarını .ics takvim formatında dışa aktar"
           >
             <Calendar size={15} className="text-blue-600 dark:text-blue-400" />
@@ -145,7 +145,7 @@ export function DosyalarPageHeader({
         {/* GENEL YAPAY ZEKA BUTONU */}
         <button
           onClick={onOpenAI}
-          className="px-3.5 py-2 bg-linear-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-violet-500/20 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 border-0"
+          className="px-3.5 py-2 bg-linear-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-violet-500/20 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 border-0 whitespace-nowrap"
           title="Mevzuat ve Genel Süreçler Hakkında AI'a Danışın"
         >
           <Sparkles size={15} />
@@ -153,11 +153,11 @@ export function DosyalarPageHeader({
         </button>
 
         {/* İÇE AKTAR & TOPLU İŞLEMLER DROPDOWN */}
-        <div className="relative" ref={importMenuRef}>
+        <div className="relative shrink-0" ref={importMenuRef}>
           <button
             type="button"
             onClick={() => setImportMenuOpen(!importMenuOpen)}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10"
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 whitespace-nowrap"
             title="Toplu dosya ekleme ve JSON içe aktarma araçları"
             aria-expanded={importMenuOpen}
           >
@@ -221,7 +221,7 @@ export function DosyalarPageHeader({
         {/* YENİ DOSYA */}
         <button
           onClick={() => navigate({ to: APP_ROUTES.YENI_DOSYA })}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/10 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 border-0"
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/10 flex items-center gap-1.5 cursor-pointer shrink-0 h-10 border-0 whitespace-nowrap"
         >
           <Plus size={16} />
           Yeni Dosya
