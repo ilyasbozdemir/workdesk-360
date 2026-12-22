@@ -11,9 +11,9 @@ import {
 } from 'lucide-react'
 import { cn } from '@renderer/utils/cn'
 import { FirmaStats, IslemlerData } from './types'
-import { Step2SonucOnay } from './Step2SonucOnay'
-import { Step5SozlesmeVeDavet } from './Step5SozlesmeVeDavet'
-import { Step4KabulVeSiparis } from './Step4KabulVeSiparis'
+import { Step1SonucOnay } from './Step1SonucOnay'
+import { Step3SozlesmeVeDavet } from './Step3SozlesmeVeDavet'
+import { Step2KabulVeSiparis } from './Step2KabulVeSiparis'
 
 interface SiparisVeSozlesmeStepsProps {
   kazananFirmaUnvan: string
@@ -228,12 +228,13 @@ export function SiparisVeSozlesmeSteps({
         {/* Adım 1: Karar & Sonuç Onayı ve Ekler */}
         {effectiveStep === 1 && (
           <div className="animate-in fade-in duration-200">
-            <Step2SonucOnay
+            <Step1SonucOnay
               kazananFirmaUnvan={kazananFirmaUnvan}
               firmaStats={firmaStats}
               formatCurrency={formatCurrency}
               onOpenResultApproval={handleOpenSonucOnay}
               onOpenButceSorgusu={handleOpenButceSorgusu}
+              onOpenKabulMektubu={handleOpenKabulMektubu}
               ekler={sonucOnayEkler}
               onUpdateEkler={handleUpdateEkler}
               activeDosyaId={activeDosyaId}
@@ -244,7 +245,7 @@ export function SiparisVeSozlesmeSteps({
         {/* Adım 2: Kabul & Sipariş Formu (Teslimat Ayarları + Şartlar + Belge Açma & Yazdırma) */}
         {effectiveStep === 2 && (
           <div className="animate-in fade-in duration-200">
-            <Step4KabulVeSiparis
+            <Step2KabulVeSiparis
               islemlerData={islemlerData}
               firmaStats={firmaStats}
               savedFeedback={savedFeedback}
@@ -259,7 +260,7 @@ export function SiparisVeSozlesmeSteps({
         {/* Adım 3: Sözleşme & Davet (Sözleşme Yapılacaksa) */}
         {effectiveStep === 3 && hasSozlesme && (
           <div className="animate-in fade-in duration-200">
-            <Step5SozlesmeVeDavet
+            <Step3SozlesmeVeDavet
               sozlesmeYapilacakMi={firmaStats.sozlesmeYapilacakMi}
               onOpenDavetMektubu={handleOpenDavetMektubu}
               onOpenStandartSozlesme={handleOpenStandartSozlesme}

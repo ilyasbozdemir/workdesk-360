@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Building2, CheckCircle2, FileText, Layers, Plus, X } from 'lucide-react'
-import { STANDART_SUREC_BELGELERI } from '../../../sub-screens/DosyaAsamalari/SiparisVeSozlesme/components/Step2SonucOnay'
+import { STANDART_SUREC_BELGELERI } from '../../../sub-screens/DosyaAsamalari/SiparisVeSozlesme/components/Step1SonucOnay'
 
 interface DocumentSpecificControlsProps {
   selectedDocId?: string

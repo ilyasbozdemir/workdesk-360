@@ -1,6 +1,6 @@
 import React from 'react'
 
-interface Step5SozlesmeVeDavetProps {
+interface Step3SozlesmeVeDavetProps {
   sozlesmeYapilacakMi?: boolean | number
   onOpenDavetMektubu: () => void
   onOpenStandartSozlesme: () => void
@@ -8,12 +8,12 @@ interface Step5SozlesmeVeDavetProps {
   onOpenUzunFormSozlesme: () => void
 }
 
-export function Step5SozlesmeVeDavet({
+export function Step3SozlesmeVeDavet({
   onOpenDavetMektubu,
   onOpenStandartSozlesme,
   onOpenAlternatifSozlesme,
   onOpenUzunFormSozlesme
-}: Step5SozlesmeVeDavetProps): React.JSX.Element {
+}: Step3SozlesmeVeDavetProps): React.JSX.Element {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

@@ -148,6 +148,7 @@ export function SiparisVeSozlesme(): React.JSX.Element {
       {kazananFirmaId && (
         <div className="flex flex-col gap-4 animate-in fade-in duration-300">
           <SiparisKazananFirmaCard
+            kazananFirmaId={kazananFirmaId}
             kazananFirmaUnvan={kazananFirmaUnvan}
             firmaStats={firmaStats}
             islemlerData={islemlerData}

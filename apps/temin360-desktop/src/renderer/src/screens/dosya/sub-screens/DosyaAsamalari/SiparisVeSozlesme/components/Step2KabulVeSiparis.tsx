@@ -3,7 +3,7 @@ import { FileCheck2, Clock, Calendar, Sparkles, Check, Printer, ExternalLink } f
 import { cn } from '@renderer/utils/cn'
 import { FirmaStats, IslemlerData } from './types'
 
-interface Step4KabulVeSiparisProps {
+interface Step2KabulVeSiparisProps {
   islemlerData: IslemlerData
   firmaStats: FirmaStats
   savedFeedback: boolean
@@ -13,7 +13,7 @@ interface Step4KabulVeSiparisProps {
   onOpenKabulMektubu: () => void
 }
 
-export function Step4KabulVeSiparis({
+export function Step2KabulVeSiparis({
   islemlerData,
   firmaStats,
   savedFeedback,
@@ -21,7 +21,7 @@ export function Step4KabulVeSiparis({
   handleUpdateTeslimTarihi,
   handleToggleSozlesme,
   onOpenKabulMektubu
-}: Step4KabulVeSiparisProps): React.JSX.Element {
+}: Step2KabulVeSiparisProps): React.JSX.Element {
   const presetDays = [
     { gun: 3, label: '3 Gün', badge: 'Acil' },
     { gun: 7, label: '7 Gün', badge: 'Standart' },

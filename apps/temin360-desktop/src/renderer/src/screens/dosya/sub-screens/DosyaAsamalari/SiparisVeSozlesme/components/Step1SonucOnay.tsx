@@ -1,6 +1,10 @@
 import React, { useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import {
+  ArrowRight,
   FileCheck,
+  FileCheck2,
+  Info,
   ReceiptText,
   Sparkles,
   Paperclip,
@@ -10,9 +14,9 @@ import {
   FileText,
   Layers
 } from 'lucide-react'
+import { APP_ROUTES } from '../../../../../../constants/routeConstants'
 import { FirmaStats } from './types'
 import { cn } from '@renderer/utils/cn'
-import { ButceVeOdenekCard } from './ButceVeOdenekCard'
 
 interface Props {
   kazananFirmaUnvan: string
@@ -20,6 +24,7 @@ interface Props {
   formatCurrency: (val: number | null) => string
   onOpenResultApproval: () => void
   onOpenButceSorgusu?: () => void
+  onOpenKabulMektubu?: () => void
   ekler?: string[]
   onUpdateEkler?: (ekler: string[]) => void
   activeDosyaId?: number | null
@@ -41,12 +46,13 @@ export const STANDART_SUREC_BELGELERI = [
   { label: 'Ödenek / Bütçe Uygunluk Belgesi', desc: 'Mali hizmetler ödenek teyit belgesi' }
 ]
 
-export const Step2SonucOnay: React.FC<Props> = ({
+export const Step1SonucOnay: React.FC<Props> = ({
   kazananFirmaUnvan,
   firmaStats,
   formatCurrency,
   onOpenResultApproval,
   onOpenButceSorgusu,
+  onOpenKabulMektubu,
   ekler = [
     'Piyasa Fiyat Araştırması Tutanağı',
     'Teklif Mektupları',
@@ -54,9 +60,9 @@ export const Step2SonucOnay: React.FC<Props> = ({
     'Harcama Talimatı',
     'Yaklaşık Maliyet Hesap Cetveli'
   ],
-  onUpdateEkler,
-  activeDosyaId
+  onUpdateEkler
 }) => {
+  const navigate = useNavigate()
   const [newEkInput, setNewEkInput] = useState('')
 
   const handleToggleDoc = (label: string): void => {
@@ -130,11 +136,29 @@ export const Step2SonucOnay: React.FC<Props> = ({
             </p>
           </div>
 
-          {/* ═══ Bütçe & Ödenek Tertibi Yönetimi Paneli ═══ */}
-          <ButceVeOdenekCard
-            activeDosyaId={activeDosyaId}
-            onOpenButceSorgusu={onOpenButceSorgusu}
-          />
+          {/* ═══ Bütçe & Onay Belgesi 1. Adım Yönlendirmesi (4734) ═══ */}
+          <div className="p-3.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/50 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-200 block">
+                  Bütçe, Ödenek &amp; Onay Belgesi 1. Adımda Yönetilir
+                </span>
+                <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-snug">
+                  4734 sayılı Kanun gereği bütçesi/ödeneği bulunmayan iş için alıma çıkılmaz.
+                  Ödenek tertibi ve onay belgelerini 1. aşamadan düzenleyip açabilirsiniz.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void navigate({ to: APP_ROUTES.HAZIRLIK_VE_IHTIYAC })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 text-xs font-bold cursor-pointer transition-colors shrink-0"
+            >
+              <span>1. Adıma Git</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
           {/* Süreç Belgeleri ve EKLER Seçimi */}
           <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col gap-3 shadow-xs">
@@ -308,6 +332,17 @@ export const Step2SonucOnay: React.FC<Props> = ({
             </div>
 
             <div className="flex flex-col gap-2 pt-2">
+              {onOpenKabulMektubu && (
+                <button
+                  type="button"
+                  onClick={onOpenKabulMektubu}
+                  className="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer active:scale-95 transition-all"
+                >
+                  <FileCheck2 className="w-4 h-4" />
+                  Sipariş Formu / Kabul Mektubunu Aç
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onOpenResultApproval}
