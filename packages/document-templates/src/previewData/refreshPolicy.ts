@@ -244,6 +244,17 @@ export function applyRefreshPolicy(
       ) {
         continue
       }
+      if (
+        key.toLowerCase().includes('saat') &&
+        typeof val === 'string' &&
+        (/^\d{2}[./]\d{2}[./]\d{4}$/.test(val.trim()) ||
+          /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) &&
+        isNonEmptyValue(merged[key])
+      ) {
+        // Eski mappingResolver hatası nedeniyle snapshot'ta tarih formatında ("22.10.2025")
+        // kalmış saat alanları taze kaynaktan gelen saat değerini ezmemelidir.
+        continue
+      }
       merged[key] = val
     }
   }

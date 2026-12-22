@@ -18,6 +18,10 @@ import { registerWindowsFileAssociations } from './platform/fileAssociations'
 import { createSystemTray } from './platform/tray'
 import { registerWindowIpcHandlers } from './ipc/window.ipc'
 
+console.info(
+  `[TEMİN 360][MAIN] Çalışma Modu: ${app.isPackaged ? 'PAKETLENMİŞ (PRODUCTION)' : 'DEV (GELİŞTİRME)'} | v${app.getVersion()} | isPackaged=${app.isPackaged}`
+)
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'dta-res',

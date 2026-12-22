@@ -377,16 +377,39 @@ export async function resolveTemplateData(
   }
 
   for (const key of Object.keys(resolvedPayload)) {
-    let val = resolvedPayload[key];
+    const keyLower = key.toLowerCase();
+    const val = resolvedPayload[key];
+    if (keyLower.includes("saat")) {
+      if (typeof val === "string") {
+        const clean = val.trim();
+        if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(clean)) {
+          const [h, m] = clean.split(":");
+          resolvedPayload[key] = `${h.padStart(2, "0")}:${m}`;
+        } else {
+          const timeMatch = clean.match(/[T ]\s*(\d{1,2}:\d{2})/);
+          if (timeMatch) {
+            const [h, m] = timeMatch[1].split(":");
+            const normalized = `${h.padStart(2, "0")}:${m}`;
+            resolvedPayload[key] = normalized === "00:00" ? "" : normalized;
+          } else if (
+            /^\d{4}-\d{2}-\d{2}$/.test(clean) ||
+            /^\d{2}[./]\d{2}[./]\d{4}$/.test(clean)
+          ) {
+            resolvedPayload[key] = "";
+          }
+        }
+      }
+      continue;
+    }
     if (
-      key.toLowerCase().includes("tarih") &&
+      keyLower.includes("tarih") &&
       (!val || String(val).trim() === "" ||
         String(val).startsWith("[Belirtilmedi"))
     ) {
       resolvedPayload[key] = defaultFileDate || formatDateTR(new Date());
     } else if (
       typeof val === "string" &&
-      (/^\d{4}-\d{2}-\d{2}/.test(val) || key.toLowerCase().includes("tarih"))
+      (/^\d{4}-\d{2}-\d{2}/.test(val) || keyLower.includes("tarih"))
     ) {
       resolvedPayload[key] = formatDateTR(val);
     }

@@ -141,6 +141,27 @@ describe('@worksuite-360/document-engine', () => {
       expect(merged.onaylayanPersonelAdi).toBe('Yeni Yetkili')
       expect(merged.onaylayanPersonelUnvan).toBe('Harcama Yetkilisi')
     })
+
+    it('eski snapshot icinde tarih formatinda kalmis saat alanini taze saat degeriyle onarir', () => {
+      const existingSnapshot: Record<string, any> = {
+        sonTeklifVermeTarihi: '22.10.2025',
+        sonTeklifVermeSaati: '22.10.2025'
+      }
+      const freshSource: Record<string, any> = {
+        sonTeklifVermeTarihi: '22.10.2025',
+        sonTeklifVermeSaati: '10:00'
+      }
+
+      const merged = smartMergeDocumentData(existingSnapshot, freshSource)
+      expect(merged.sonTeklifVermeSaati).toBe('10:00')
+
+      // Kullanicinin elle girdigi saat korunur
+      const manualMerged = smartMergeDocumentData(
+        { sonTeklifVermeSaati: '14:30' },
+        freshSource
+      )
+      expect(manualMerged.sonTeklifVermeSaati).toBe('14:30')
+    })
   })
 
   describe('3. DocumentEngine Yaşam Döngüsü (Aç, Kaydet, Sıfırla, Güncel Verileri Al)', () => {

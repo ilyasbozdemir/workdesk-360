@@ -984,6 +984,27 @@ export function resolveDocumentPayload(
           return true;
         });
       })(),
+      komisyonUyeleri: (() => {
+        const eligible = komisyonlar.filter((k: any) =>
+          isMemberVisibleInDocument(k, documentId)
+        );
+        const mapped = eligible.map((k: any) => ({
+          adSoyad: cleanPersonelName(k.resolved_ad_soyad || k.ad_soyad),
+          unvan: k.resolved_unvan || k.unvan || "",
+          gorev: k.gorev || k.gorevi || "Üye",
+          gorevi: k.gorev || k.gorevi || "Üye",
+          pozisyonu: k.resolved_unvan || k.unvan || "",
+        }));
+        const seen = new Set<string>();
+        return mapped.filter((item: any) => {
+          const name = cleanPersonelName(item.adSoyad).toLowerCase();
+          if (!name || seen.has(name)) {
+            return false;
+          }
+          seen.add(name);
+          return true;
+        });
+      })(),
       fiyatKomisyonu: (() => {
         const eligible = komisyonlar.filter(
           (k: any) =>

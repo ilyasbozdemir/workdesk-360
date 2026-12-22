@@ -63,9 +63,11 @@ export function useFiyatArastirmaMektubu(
               ? raw.fiyatArastirmaGorevlileri
               : Array.isArray(raw.gorevlendirilenler) && raw.gorevlendirilenler.length > 0
                 ? raw.gorevlendirilenler
-                : Array.isArray(raw.dagitimListesi) && raw.dagitimListesi.length > 0
-                  ? raw.dagitimListesi
-                  : [];
+                : Array.isArray(raw.gorevliler) && raw.gorevliler.length > 0
+                  ? raw.gorevliler
+                  : Array.isArray(raw.dagitimListesi) && raw.dagitimListesi.length > 0
+                    ? raw.dagitimListesi
+                    : [];
 
     const enrichedCommission = enrichCommissionMembersFromPersonel(
       komisyonRaw,

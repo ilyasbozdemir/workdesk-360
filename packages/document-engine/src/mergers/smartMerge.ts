@@ -472,6 +472,16 @@ export function smartMergeDocumentData<T extends Record<string, unknown> = Recor
       merged[key] = value
     } else if (typeof current === 'string' && current.trim() === '' && isNonEmptyValue(value)) {
       merged[key] = value
+    } else if (
+      key.toLowerCase().includes('saat') &&
+      typeof current === 'string' &&
+      (/^\d{2}[./]\d{2}[./]\d{4}$/.test(current.trim()) ||
+        /^\d{4}-\d{2}-\d{2}$/.test(current.trim())) &&
+      isNonEmptyValue(value)
+    ) {
+      // Eski mappingResolver hatası nedeniyle snapshot'ta tarih formatında ("22.10.2025")
+      // kalmış saat alanlarını taze kaynaktan gelen saat değeriyle onar.
+      merged[key] = value
     } else if (Array.isArray(current) && current.length === 0 && Array.isArray(value) && value.length > 0) {
       merged[key] = value
     }

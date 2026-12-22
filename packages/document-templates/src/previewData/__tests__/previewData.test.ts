@@ -154,6 +154,24 @@ describe('DocumentPreviewModalV3 - previewData modular helpers', () => {
     expect(mergedFallback.ihtiyacKalemleri[0].malzemeAdi).toBe('Kullanıcının Belgede Düzenlediği Özel Malzeme')
   })
 
+  it('applyRefreshPolicy repairs bare-date stale saat fields while keeping manual time edits', () => {
+    const sourceData = {
+      sonTeklifVermeTarihi: '22.10.2025',
+      sonTeklifVermeSaati: '10:00'
+    }
+    const staleSnapshot = {
+      sonTeklifVermeTarihi: '22.10.2025',
+      sonTeklifVermeSaati: '22.10.2025'
+    }
+    expect(applyRefreshPolicy(sourceData, staleSnapshot).sonTeklifVermeSaati).toBe('10:00')
+
+    const manualSnapshot = {
+      sonTeklifVermeTarihi: '22.10.2025',
+      sonTeklifVermeSaati: '14:30'
+    }
+    expect(applyRefreshPolicy(sourceData, manualSnapshot).sonTeklifVermeSaati).toBe('14:30')
+  })
+
   it('applyRolePolicy can be invoked without error', () => {
     const data: any = { hazirlayanPersonelAdi: 'Test' }
     expect(() => applyRolePolicy(data, 'doc-1')).not.toThrow()

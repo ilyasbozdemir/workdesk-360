@@ -444,4 +444,43 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
     expect(result.kalemler).toBeDefined();
     expect(result.kalemler).toHaveLength(1);
   });
+
+  it("25. son_teklif_verme_tarihi tarih ve saat alanlarına doğru ayrıştırılır (saat formatDateTR ile silinmez)", async () => {
+    const mapping: ProcessMapping = {
+      sonTeklifVermeTarihi: {
+        tablo: "DATA_TeminDosyasi",
+        sutun: "son_teklif_verme_tarihi",
+      },
+      sonTeklifVermeSaati: {
+        tablo: "DATA_TeminDosyasi",
+        sutun: "son_teklif_verme_tarihi",
+      },
+    };
+
+    const runWith = async (sonTeklifValue: string) => {
+      const mockQuery = vi.fn().mockImplementation((sql: string) => {
+        if (sql.includes("FROM DATA_TeminDosyasi")) {
+          return Promise.resolve([{ id: 1, son_teklif_verme_tarihi: sonTeklifValue }]);
+        }
+        return Promise.resolve([]);
+      });
+      return resolveTemplateData(mapping, 1, mockQuery);
+    };
+
+    const isoRes = await runWith("2025-10-22T14:30");
+    expect(isoRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(isoRes.sonTeklifVermeSaati).toBe("14:30");
+
+    const spaceRes = await runWith("2025-10-22 09:45:00");
+    expect(spaceRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(spaceRes.sonTeklifVermeSaati).toBe("09:45");
+
+    const dateOnlyRes = await runWith("2025-10-22");
+    expect(dateOnlyRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(dateOnlyRes.sonTeklifVermeSaati).toBe("");
+
+    const midnightRes = await runWith("2025-10-22T00:00");
+    expect(midnightRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(midnightRes.sonTeklifVermeSaati).toBe("");
+  });
 });
