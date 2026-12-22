@@ -458,10 +458,10 @@ export function ArastirmaMektubu({
         <div
           style={{ fontWeight: "bold", fontSize: "11pt", marginBottom: "10px" }}
         >
-          Piyasa Fiyat Araştırma Mektubu (Devamı)
+          Piyasa Fiyat Araştırma Mektubu
         </div>
 
-        {/* TABLO DEVAMI */}
+        {/* 2. SAYFA TABLO */}
         <table
           style={{
             width: "100%",

@@ -6,6 +6,7 @@ import {
 } from "@worksuite-360/core";
 import type { ProcurementFileDto } from "../dto/procurement-file/ProcurementFileDto";
 import type { PriceOfferDto } from "../dto/price-research/PriceResearchDto";
+import { Money } from "../../domain/money";
 
 export interface EkapRecordFormPayload {
     ihaleKayitNo?: string;
@@ -86,7 +87,7 @@ export class DocumentExportService {
         const formattedTeklifler = Array.from(supplierTotals.entries()).map(([supplierId, val]) => ({
             istekliId: supplierId,
             istekliUnvan: val.title || `İstekli #${supplierId}`,
-            toplamTeklifTutari: Math.round(val.total * 100) / 100,
+            toplamTeklifTutari: Money.fromDecimal(val.total, "yariYukari").toDecimal().toNumber(),
             kazandiMi: val.isWinner,
         }));
 

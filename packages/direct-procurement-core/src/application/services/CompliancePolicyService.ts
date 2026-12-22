@@ -17,6 +17,7 @@ import {
     md22dLimiti,
     type IdareTipi,
 } from "../../domain/kik/limits";
+import { Money } from "../../domain/money";
 
 export interface LimitCheckResult {
     isWithinLimit: boolean;
@@ -89,7 +90,10 @@ export class CompliancePolicyService {
 
         const currentLimit = this.resolveMd22dLimit(isMetropolitan, budgetYear);
 
-        const utilizationRate = Math.round((estimatedCost / currentLimit) * 10000) / 100;
+        const utilizationBasisPuan = Money.fromDecimal(estimatedCost, "yariYukari").oranBasisPuan(
+            Money.fromDecimal(currentLimit, "yariYukari"),
+        );
+        const utilizationRate = Number(utilizationBasisPuan) / 100;
         const isWithinLimit = estimatedCost <= currentLimit;
         const isWarningThresholdExceeded = utilizationRate >= 90;
 

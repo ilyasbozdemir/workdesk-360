@@ -466,17 +466,6 @@ export function BirimFiyatCetveli({
         >
           {renderHeaderAndMeta()}
           {renderTable(page1Items, 0, false)}
-          <div
-            style={{
-              textAlign: "right",
-              fontSize: "8.5pt",
-              fontStyle: "italic",
-              marginTop: "6px",
-              color: "#555",
-            }}
-          >
-            Tablo devamı 2. sayfadadır...
-          </div>
         </div>
       </DocumentLayout>
 
@@ -507,7 +496,7 @@ export function BirimFiyatCetveli({
               textTransform: "uppercase",
             }}
           >
-            BİRİM FİYAT TEKLİF CETVELİ (DEVAMI)
+            BİRİM FİYAT TEKLİF CETVELİ
           </div>
           {renderTable(page2Items, firstPageLimit ?? 0, true)}
           {renderFooterAndSignature()}

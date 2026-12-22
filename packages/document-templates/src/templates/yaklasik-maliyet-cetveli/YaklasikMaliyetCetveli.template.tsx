@@ -207,7 +207,7 @@ export const YaklasikMaliyetCetveli: React.FC<Props> = ({
           paddingBottom: "4px",
         }}
       >
-        YAKLAŞIK MALİYET HESAP CETVELİ (DEVAMI)
+        YAKLAŞIK MALİYET HESAP CETVELİ
       </div>
 
       <table
@@ -795,17 +795,6 @@ export const YaklasikMaliyetCetveli: React.FC<Props> = ({
         >
           {renderAntetAndHeader()}
           {renderTable(page1Kalemler, 0, false)}
-          <div
-            style={{
-              textAlign: "right",
-              fontSize: "8.5pt",
-              fontStyle: "italic",
-              marginTop: "10px",
-              color: "#555",
-            }}
-          >
-            Tablo devamı ve onaylar 2. sayfadadır...
-          </div>
         </div>
       </DocumentLayout>
 

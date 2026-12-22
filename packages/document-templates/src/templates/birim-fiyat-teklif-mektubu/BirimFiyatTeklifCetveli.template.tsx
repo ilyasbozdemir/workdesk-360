@@ -664,17 +664,6 @@ export function BirimFiyatTeklifCetveli({
           {renderTaahhutMetni()}
           {renderKaseImza()}
           {renderTable(page1Items, 0, false)}
-          <div
-            style={{
-              textAlign: "right",
-              fontSize: "8.5pt",
-              fontStyle: "italic",
-              marginTop: "8px",
-              color: "#555",
-            }}
-          >
-            Tablo devamı ve genel toplam 2. sayfadadır...
-          </div>
         </div>
       </DocumentLayout>
 
@@ -707,7 +696,7 @@ export function BirimFiyatTeklifCetveli({
               letterSpacing: "0.5px",
             }}
           >
-            BİRİM FİYAT TEKLİF CETVELİ (DEVAMI)
+            BİRİM FİYAT TEKLİF CETVELİ
           </div>
           {renderTable(page2Items, firstPageLimit, true)}
           <div style={{ marginTop: "24px" }}>

@@ -737,17 +737,6 @@ export function FiyatArastirmaMektubu({
           {renderHeaderSection()}
           {renderFormBolum2()}
           {renderTable(page1Items, 0, false)}
-          <div
-            style={{
-              textAlign: "right",
-              fontSize: "8.5pt",
-              fontStyle: "italic",
-              marginTop: "8px",
-              color: "#555",
-            }}
-          >
-            Tablo devamı ve genel toplam 2. sayfadadır...
-          </div>
         </div>
       </DocumentLayout>
 
