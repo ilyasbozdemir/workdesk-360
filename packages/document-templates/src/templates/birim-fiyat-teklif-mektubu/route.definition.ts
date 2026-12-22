@@ -1,9 +1,9 @@
 /**
- * BİRİM FİYAT TEKLİF CETVELİ ROTA TANIMI
+ * BİRİM FİYAT TEKLİF MEKTUBU ROTA TANIMI
  */
 import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 
-export const birimFiyatTeklifCetveliRoute = {
+export const birimFiyatTeklifMektubuRoute = {
   templateId: "birim-fiyat-teklif-mektubu",
   version: 1,
   slots: [
@@ -27,7 +27,7 @@ export const birimFiyatTeklifCetveliRoute = {
       titleFieldKey: "hazirlayanPersonelUnvan",
       sourceFieldKeys: ["hazirlayanPersonelAdi"],
       sourceTitleFieldKeys: ["hazirlayanPersonelUnvan"],
-      description: "Birim fiyat teklif cetvelini hazırlayan personel",
+      description: "Birim fiyat teklif mektubunu hazırlayan personel",
     },
   ],
 } satisfies TemplateRouteDefinition;

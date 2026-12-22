@@ -20,7 +20,7 @@ import { harcamaPusulasiRoute } from "./templates/harcama-pusulasi/route.definit
 import { piyasaFiyatGorevlendirmeRoute } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/route.definition";
 import { arastirmaMektubuRoute } from "./templates/arastirma-mektubu/route.definition";
 import { fiyatArastirmaMektubuRoute } from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/route.definition";
-import { birimFiyatTeklifCetveliRoute } from "./templates/birim-fiyat-teklif-mektubu/route.definition";
+import { birimFiyatTeklifMektubuRoute } from "./templates/birim-fiyat-teklif-mektubu/route.definition";
 import { birimFiyatCetveliRoute } from "./templates/birim-fiyat-teklif-cetveli/route.definition";
 import { toCanonicalDocId } from "./constants/template-constants";
 import { resolveTemplateKey } from "./registry";
@@ -40,7 +40,7 @@ export {
   luzumMuzekkeresiTeslimTesellumRoute,
   arastirmaMektubuRoute,
   fiyatArastirmaMektubuRoute,
-  birimFiyatTeklifCetveliRoute,
+  birimFiyatTeklifMektubuRoute,
   birimFiyatCetveliRoute,
 };
 
@@ -111,8 +111,8 @@ const BASE_ROUTE_DEFINITIONS: ReadonlyArray<TemplateRouteDefinition> = [
   { ...arastirmaMektubuRoute, templateId: "arastirma_mektubu" },
   fiyatArastirmaMektubuRoute,
   { ...fiyatArastirmaMektubuRoute, templateId: "fiyat_arastirma_mektubu" },
-  birimFiyatTeklifCetveliRoute,
-  { ...birimFiyatTeklifCetveliRoute, templateId: "birim_fiyat_teklif_mektubu" },
+  birimFiyatTeklifMektubuRoute,
+  { ...birimFiyatTeklifMektubuRoute, templateId: "birim_fiyat_teklif_mektubu" },
   birimFiyatCetveliRoute,
   { ...birimFiyatCetveliRoute, templateId: "birim_fiyat_teklif_cetveli" },
   onayBelgesiRoute,

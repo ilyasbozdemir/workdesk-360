@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifCetveli.schema";
+import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifMektubu.schema";
 
-export interface UseBirimFiyatTeklifCetveliResult {
+export interface UseBirimFiyatTeklifMektubuResult {
   items: any[];
   tableFontSize: string;
   displayTeklifGecerlilikTarihi: string;
@@ -11,9 +11,9 @@ export interface UseBirimFiyatTeklifCetveliResult {
   page2Items: any[];
 }
 
-export function useBirimFiyatTeklifCetveli(
+export function useBirimFiyatTeklifMektubu(
   data: Partial<BirimFiyatTeklifMektubuType> & Record<string, any> = {},
-): UseBirimFiyatTeklifCetveliResult {
+): UseBirimFiyatTeklifMektubuResult {
   return useMemo(() => {
     const raw = data || {};
     const items = Array.isArray(raw.ihtiyacKalemleri) ? raw.ihtiyacKalemleri : [];
@@ -59,6 +59,4 @@ export function useBirimFiyatTeklifCetveli(
     };
   }, [data]);
 }
-
-export const useBirimFiyatTeklifMektubu = useBirimFiyatTeklifCetveli;
 

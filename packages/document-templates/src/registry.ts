@@ -20,7 +20,7 @@ import {
   fiyatArastirmaMektubuRoute,
 } from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu";
 import {
-  birimFiyatTeklifCetveliRoute,
+  birimFiyatTeklifMektubuRoute,
   BirimFiyatTeklifMektubu,
 } from "./templates/birim-fiyat-teklif-mektubu";
 import {
@@ -473,7 +473,7 @@ export const templateRegistry = {
     workflowProfile: "firma_belgesi",
     dataMapping: birimFiyatTeklifMektubuMapping,
     mapping: birimFiyatTeklifMektubuMapping,
-    routeDefinition: birimFiyatTeklifCetveliRoute,
+    routeDefinition: birimFiyatTeklifMektubuRoute,
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,

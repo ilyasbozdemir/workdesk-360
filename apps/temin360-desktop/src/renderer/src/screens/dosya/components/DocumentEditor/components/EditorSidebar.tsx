@@ -116,13 +116,7 @@ export function EditorSidebar({
 
   const [activeSidebarTab, setActiveSidebarTab] = useState<EditorSidebarTab>('belgeler')
   const [selectedStageId, setSelectedStageId] = useState<number>(() => stageInfo?.id ?? 1)
-  const [prevStageInfoId, setPrevStageInfoId] = useState<number | undefined>(stageInfo?.id)
   const [onlyCompatibleAlimTuru, setOnlyCompatibleAlimTuru] = useState(true)
-
-  if (stageInfo?.id !== prevStageInfoId) {
-    setPrevStageInfoId(stageInfo?.id)
-    setSelectedStageId(stageInfo?.id ?? 1)
-  }
 
   const activeAlimTuru: AlimTuru = useMemo(() => detectAlimTuru(formData), [formData])
 

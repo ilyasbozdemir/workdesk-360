@@ -91,12 +91,6 @@ export function DocumentPreviewSidebar({
 }: DocumentPreviewSidebarProps): React.JSX.Element {
   const [activeSidebarTab, setActiveSidebarTab] = useState<SidebarTab>('belgeler')
   const [selectedStageId, setSelectedStageId] = useState<number>(() => stageInfo?.id ?? 1)
-  const [prevStageInfoId, setPrevStageInfoId] = useState<number | undefined>(stageInfo?.id)
-
-  if (stageInfo?.id !== prevStageInfoId) {
-    setPrevStageInfoId(stageInfo?.id)
-    setSelectedStageId(stageInfo?.id ?? 1)
-  }
 
   const [onlyCompatibleAlimTuru, setOnlyCompatibleAlimTuru] = useState(true)
 

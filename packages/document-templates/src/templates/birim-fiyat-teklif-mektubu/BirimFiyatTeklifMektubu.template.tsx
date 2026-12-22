@@ -2,20 +2,20 @@ import React from "react";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
-import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifCetveli.schema";
-import { useBirimFiyatTeklifCetveli } from "./BirimFiyatTeklifCetveli.hook";
+import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifMektubu.schema";
+import { useBirimFiyatTeklifMektubu } from "./BirimFiyatTeklifMektubu.hook";
 
-interface BirimFiyatTeklifCetveliProps {
+interface BirimFiyatTeklifMektubuProps {
   data?: Partial<BirimFiyatTeklifMektubuType> & Record<string, any>;
   pageSize?: "A4" | "A3";
   orientation?: "portrait" | "landscape";
 }
 
-export function BirimFiyatTeklifCetveli({
+export function BirimFiyatTeklifMektubu({
   data = {},
   pageSize = "A4",
   orientation = "portrait",
-}: BirimFiyatTeklifCetveliProps) {
+}: BirimFiyatTeklifMektubuProps) {
   const {
     items,
     tableFontSize,
@@ -24,7 +24,7 @@ export function BirimFiyatTeklifCetveli({
     isMultiPage,
     page1Items,
     page2Items,
-  } = useBirimFiyatTeklifCetveli(data);
+  } = useBirimFiyatTeklifMektubu(data);
 
   const renderHeaderAndHitap = () => (
     <>
@@ -698,6 +698,3 @@ export function BirimFiyatTeklifCetveli({
     </>
   );
 }
-
-/** Geriye dönük uyumluluk için eski dışa aktarma adı korunur. */
-export const BirimFiyatTeklifMektubu = BirimFiyatTeklifCetveli;

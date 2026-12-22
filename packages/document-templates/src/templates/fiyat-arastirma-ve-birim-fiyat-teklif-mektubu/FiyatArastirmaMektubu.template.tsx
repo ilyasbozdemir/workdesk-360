@@ -334,7 +334,7 @@ export function FiyatArastirmaMektubu({
                 tarihine kadar geçerlidir.
               </li>
               <li style={{ marginBottom: "2px" }}>
-                İhale konusu iş için sermayesinin %50 sinden fazlasına sahip
+                Alım konusu iş için sermayesinin %50 sinden fazlasına sahip
                 olduğumuz başka bir tüzel kişinin bu işe ayrı bir teklif
                 vermediğini beyan ediyoruz.
               </li>
@@ -343,7 +343,7 @@ export function FiyatArastirmaMektubu({
                 zorunda olmadığınızı kabul ediyoruz.
               </li>
               <li style={{ marginBottom: "2px" }}>
-                İhale konusu işle ilgili olmak üzere idarenizce
+                Alım konusu işle ilgili olmak üzere idarenizce
                 yapılacak/yaptırılacak diğer işlerde idarenizin çıkarlarına
                 aykırı düşecek hiçbir eylem ve oluşum içerisinde olmayacağımızı
                 taahhüt ediyoruz.
@@ -353,7 +353,7 @@ export function FiyatArastirmaMektubu({
                 tanımı gereğince yerli istekli durumundayız.
               </li>
               <li>
-                İhale konusu işin tamamını Teklif Mektubumuzun ekindeki Birim
+                Alım konusu işin tamamını Teklif Mektubumuzun ekindeki Birim
                 Fiyat Teklif Cetvelinde belirtilen her bir iş kalemi için teklif
                 ettiğimiz birim fiyatları üzerinden <strong>KDV HARİÇ</strong>
                 {" "}

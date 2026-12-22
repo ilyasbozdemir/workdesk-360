@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const BirimFiyatTeklifCetveliSchema = z.object({
+export const BirimFiyatTeklifMektubuSchema = z.object({
   idareAdi: z.string().optional(),
   isinAdi: z.string().optional(),
 
@@ -33,10 +33,6 @@ export const BirimFiyatTeklifCetveliSchema = z.object({
   })).optional(),
 });
 
-export type BirimFiyatTeklifCetveliType = z.infer<
-  typeof BirimFiyatTeklifCetveliSchema
+export type BirimFiyatTeklifMektubuType = z.infer<
+  typeof BirimFiyatTeklifMektubuSchema
 >;
-
-/** Geriye dönük uyumluluk için eski dışa aktarma adları korunur. */
-export const BirimFiyatTeklifMektubuSchema = BirimFiyatTeklifCetveliSchema;
-export type BirimFiyatTeklifMektubuType = BirimFiyatTeklifCetveliType;
