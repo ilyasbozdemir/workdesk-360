@@ -200,7 +200,7 @@ describe('FirmaDetail bileşeni', () => {
     expect(screen.getByText('Firma Yetkilileri')).toBeTruthy()
     // Doğrudan temin mevzuat & uyarılar bölümü
     expect(screen.getByText(/Doğrudan Temin Mevzuat & Uyarılar/i)).toBeTruthy()
-    expect(screen.getByText('%20 İş Artışı Uygulanamaz')).toBeTruthy()
+    expect(screen.getByText('%20 İş Artışı / İş Eksilişi Yoktur')).toBeTruthy()
     expect(screen.getByText('Kısımlara Bölme Yasağı')).toBeTruthy()
     // İmza sirküleri süresi dolmuş uyarısı
     expect(screen.getAllByText(/İmza sirküleri süresi dolmuş/i).length).toBeGreaterThan(0)

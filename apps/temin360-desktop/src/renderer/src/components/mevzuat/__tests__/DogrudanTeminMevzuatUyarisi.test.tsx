@@ -12,7 +12,7 @@ describe('DogrudanTeminMevzuatUyarisi', () => {
     render(<DogrudanTeminMevzuatUyarisi variant="compact" />)
 
     expect(screen.getByRole('note', { name: /Doğrudan temin mevzuat uyarısı/i })).toBeTruthy()
-    expect(screen.getByText(/%20 iş artışı uygulanamaz/i)).toBeTruthy()
+    expect(screen.getByText(/%20 iş artışı \/ eksilişi yoktur/i)).toBeTruthy()
     expect(screen.queryByText('Kısımlara Bölme Yasağı')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Detay/i }))
@@ -34,7 +34,7 @@ describe('DogrudanTeminMevzuatUyarisi', () => {
       />
     )
 
-    expect(screen.getByText('%20 İş Artışı Uygulanamaz')).toBeTruthy()
+    expect(screen.getByText('%20 İş Artışı / İş Eksilişi Yoktur')).toBeTruthy()
     expect(screen.getByText('Vergi ve SGK Borcu Teyidi')).toBeTruthy()
     expect(screen.getByText('EKAP Bildirim Zorunluluğu')).toBeTruthy()
     expect(screen.getByText('Alım Türüne Göre Teslim ve Kabul')).toBeTruthy()

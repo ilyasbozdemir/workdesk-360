@@ -28,11 +28,11 @@ export interface MevzuatMaddesi {
 export const DOGRUDAN_TEMIN_FIRMA_MEVZUAT_MADDELERI: readonly MevzuatMaddesi[] = [
   {
     id: 'is-artisi-yok',
-    baslik: '%20 İş Artışı Uygulanamaz',
+    baslik: '%20 İş Artışı / İş Eksilişi Yoktur',
     dayanak: '4735 s. KİSK m. 24 · 4734 s. KİK m. 22',
-    ozet: 'Doğrudan temin alımlarında %20 iş artışı (ve %10 götürü bedel artışı) kural olarak uygulanamaz.',
+    ozet: 'Doğrudan teminde limit altında kalsa bile iş artışı ve iş eksilişi yoktur.',
     detay:
-      '4735 sayılı Kamu İhale Sözleşmeleri Kanununun 24 üncü maddesindeki %20 iş artışı yalnızca ihale usulleriyle yapılan sözleşmelere özgüdür. Doğrudan teminde ek ihtiyaç doğarsa ve toplam bedel 22/d parasal limitini aşıyorsa ek alım doğrudan teminle sürdürülemez; yeni bir alım veya açık ihale usulü değerlendirilmelidir.',
+      '4735 sayılı Kamu İhale Sözleşmeleri Kanununun 24 üncü maddesindeki %20 iş artışı (ve götürü bedel yapım işlerindeki %10 sınırı) yalnızca ihale usulleriyle yapılan sözleşmelere özgüdür. Doğrudan temin bir ihale usulü olmadığından, 22/d parasal limiti altında kalsa bile mevcut dosya üzerinden iş artışı veya eksilişi yapılamaz. Ek ihtiyaç doğarsa ayrı bir alım olarak değerlendirilmeli; bölme yasağına dikkat edilmeli ve toplam ihtiyaç limiti aşıyorsa ihale usulüne geçilmelidir.',
     onem: 'kritik',
     icon: AlertTriangle
   },
@@ -130,7 +130,7 @@ export const DogrudanTeminMevzuatUyarisi: React.FC<DogrudanTeminMevzuatUyarisiPr
             <Scale className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <p className="leading-snug">
               <strong className="font-bold">Mevzuat Hatırlatması (4734 m.22):</strong>{' '}
-              Doğrudan teminde <strong>%20 iş artışı uygulanamaz</strong> (4735 m.24). Eklerken{' '}
+              Doğrudan teminde <strong>%20 iş artışı / eksilişi yoktur</strong> (4735 m.24). Eklerken{' '}
               <strong>EKAP yasaklılık</strong>, <strong>bölerek alım yasağı</strong> ve ödeme öncesi{' '}
               <strong>vergi/SGK borcu</strong> kontrolüne dikkat edin.
             </p>
