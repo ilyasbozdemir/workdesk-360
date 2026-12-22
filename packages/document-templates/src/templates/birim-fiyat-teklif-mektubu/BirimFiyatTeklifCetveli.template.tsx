@@ -38,7 +38,7 @@ export function BirimFiyatTeklifCetveli({
           letterSpacing: "0.5px",
         }}
       >
-        BİRİM FİYAT TEKLİF CETVELİ
+        BİRİM FİYAT TEKLİF MEKTUBU
       </div>
 
       <div
@@ -82,7 +82,7 @@ export function BirimFiyatTeklifCetveli({
               width: "35%",
             }}
           >
-            İhalenin Adı
+            İşin Adı
           </td>
           <td
             style={{
@@ -94,7 +94,7 @@ export function BirimFiyatTeklifCetveli({
             <EditableField
               name="isinAdi"
               value={data.isinAdi || data.dosyaKonusu}
-              placeholder="İhalenin Adı / Konusu"
+              placeholder="İşin Adı / Konusu"
             />
           </td>
         </tr>
@@ -281,7 +281,7 @@ export function BirimFiyatTeklifCetveli({
               tarihine kadar geçerlidir.
             </li>
             <li style={{ marginBottom: "2px" }}>
-              İhale konusu iş için sermayesinin %50 sinden fazlasına sahip
+              Alım konusu iş için sermayesinin %50 sinden fazlasına sahip
               olduğumuz başka bir tüzel kişinin bu işe ayrı bir teklif
               vermediğini beyan ediyoruz.
             </li>
@@ -290,7 +290,7 @@ export function BirimFiyatTeklifCetveli({
               zorunda olmadığınızı kabul ediyoruz.
             </li>
             <li style={{ marginBottom: "2px" }}>
-              İhale konusu işle ilgili olmak üzere idarenizce
+              Alım konusu işle ilgili olmak üzere idarenizce
               yapılacak/yaptırılacak diğer işlerde idarenizin çıkarlarına aykırı
               düşecek hiçbir eylem ve oluşum içerisinde olmayacağımızı taahhüt
               ediyoruz.
@@ -300,8 +300,8 @@ export function BirimFiyatTeklifCetveli({
               tanımı gereğince yerli istekli durumundayız.
             </li>
             <li>
-              İhale konusu işin tamamını Teklif Mektubumuzun ekindeki Birim
-              Fiyat Teklif Cetvelinde belirtilen her bir iş kalemi için teklif
+              Alım konusu işin tamamını Teklif Mektubumuzun ekindeki Birim Fiyat
+              Teklif Cetvelinde belirtilen her bir iş kalemi için teklif
               ettiğimiz birim fiyatları üzerinden <strong>KDV HARİÇ</strong>
               {" "}
               toplam (rakamla){" "}
@@ -687,7 +687,7 @@ export function BirimFiyatTeklifCetveli({
               letterSpacing: "0.5px",
             }}
           >
-            BİRİM FİYAT TEKLİF CETVELİ
+            BİRİM FİYAT TEKLİF MEKTUBU
           </div>
           {renderTable(page2Items, firstPageLimit, true)}
           <div style={{ marginTop: "24px" }}>

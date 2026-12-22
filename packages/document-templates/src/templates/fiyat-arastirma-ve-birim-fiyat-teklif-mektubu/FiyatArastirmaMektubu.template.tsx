@@ -61,7 +61,8 @@ export function FiyatArastirmaMektubu({
           value={data.isinAdi}
           placeholder="İşin Adı"
         />{" "}
-        için fiyat araştırması yapılmaktadır. Birim fiyatlarını KDV hariç olarak{" "}
+        için fiyat araştırması yapılmaktadır. Birim fiyatlarını KDV hariç olarak
+        {" "}
         <span
           title="Dosyanın açılış tarihi ile son teklif verme / bitiş tarihi arasındaki günden otomatik hesaplanır."
           style={{ fontWeight: "normal" }}
@@ -214,7 +215,8 @@ export function FiyatArastirmaMektubu({
             >
               <EditableField
                 name="teklifSahibi"
-                value={data.teklifSahibi || data.firmaUnvani || data.selectedFirma?.unvan}
+                value={data.teklifSahibi || data.firmaUnvani ||
+                  data.selectedFirma?.unvan}
                 placeholder="Firma Ünvanı"
               />
             </td>
@@ -232,7 +234,8 @@ export function FiyatArastirmaMektubu({
             <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
               <EditableField
                 name="tebligatAdresi"
-                value={data.tebligatAdresi || data.firmaAdresi || data.selectedFirma?.adres}
+                value={data.tebligatAdresi || data.firmaAdresi ||
+                  data.selectedFirma?.adres}
                 placeholder="Adres"
               />
             </td>
@@ -250,7 +253,8 @@ export function FiyatArastirmaMektubu({
             <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
               <EditableField
                 name="vergiNo"
-                value={data.vergiNo || data.firmaVergiNo || data.selectedFirma?.vergi_no}
+                value={data.vergiNo || data.firmaVergiNo ||
+                  data.selectedFirma?.vergi_no}
                 placeholder="Vergi Dairesi / No"
               />
             </td>
@@ -663,7 +667,6 @@ export function FiyatArastirmaMektubu({
     return (
       <DocumentLayout
         data={data as any}
-        hideHeader={true}
         hideFooter={false}
         pageSize={pageSize}
         orientation={orientation}
@@ -692,7 +695,6 @@ export function FiyatArastirmaMektubu({
       {/* 1. SAYFA */}
       <DocumentLayout
         data={data as any}
-        hideHeader={true}
         hideFooter={false}
         pageSize={pageSize}
         orientation={orientation}

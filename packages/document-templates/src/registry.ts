@@ -462,7 +462,7 @@ export const templateRegistry = {
   birim_fiyat_teklif_mektubu: {
     id: "birim-fiyat-teklif-mektubu",
     name: "BirimFiyatTeklifMektubu",
-    title: "Birim Fiyat Teklif Cetveli",
+    title: "Birim Fiyat Teklif Mektubu",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
@@ -487,7 +487,7 @@ export const templateRegistry = {
       },
     },
     kikKodu: "KİK015.1/M",
-    kikAdi: "Birim Fiyat Teklif Cetveli",
+    kikAdi: "Birim Fiyat Teklif Mektubu",
   },
   birim_fiyat_teklif_cetveli: {
     id: "birim-fiyat-teklif-cetveli",
