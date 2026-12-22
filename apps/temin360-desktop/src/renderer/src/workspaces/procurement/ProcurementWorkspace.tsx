@@ -29,7 +29,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
     s.loadActiveDosyaIdentity
   );
   const setActiveDosyaId = useWorkspaceStore((s) => s.setActiveDosyaId);
-  const { alwaysShowQuickMenu, isDisclaimerAccepted } = useSettingsStore();
+  const { alwaysShowQuickMenu } = useSettingsStore();
   const { tabs, activeTabPath, addTab } = useTabStore();
 
   // "Dosya Detayı" butonu (takip üst çubuğu) birleşik ekranı normal sekme olarak açar.
@@ -338,7 +338,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
       </div>
 
       <KurulumModal
-        isOpen={isModalOpen && isDisclaimerAccepted}
+        isOpen={isModalOpen}
         onClose={closeSetupModal}
         onSuccess={() => {
           recheckSetup();

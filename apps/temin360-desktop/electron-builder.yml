@@ -49,6 +49,7 @@ win:
       arch:
         - x64
 nsis:
+  unicode: true
   oneClick: false
   perMachine: false
   allowElevation: true

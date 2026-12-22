@@ -30,7 +30,6 @@ import { GlobalDocumentPreviewHost } from "./GlobalDocumentPreviewHost";
 import { ProcurementWorkspace } from "../../workspaces/procurement/ProcurementWorkspace";
 import { FinanceWorkspace } from "../../workspaces/finance/FinanceWorkspace";
 
-import { DisclaimerModal } from "../modals/DisclaimerModal";
 const GoogleDriveModal = React.lazy(() =>
   import("../ui/GoogleDriveModal").then((m) => ({
     default: m.GoogleDriveModal,
@@ -231,7 +230,6 @@ export function screenwrapper(): React.ReactNode {
     return (
       <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
         <GlobalSearchPalette />
-        <DisclaimerModal />
         <SayiyiYaziyaCevirModal
           isOpen={isSayiModalOpen}
           onClose={() => setIsSayiModalOpen(false)}
@@ -272,7 +270,6 @@ export function screenwrapper(): React.ReactNode {
   return (
     <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
       <GlobalSearchPalette />
-      <DisclaimerModal />
       <SayiyiYaziyaCevirModal
         isOpen={isSayiModalOpen}
         onClose={() => setIsSayiModalOpen(false)}

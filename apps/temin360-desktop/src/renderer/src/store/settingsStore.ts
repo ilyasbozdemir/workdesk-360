@@ -273,7 +273,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   harcamaBirimKodu: "",
   harcamaBirimAdi: "",
   ekapDonemKurali: "",
-  isDisclaimerAccepted: false,
+  isDisclaimerAccepted: true,
   disableDocumentGuidance: true,
   unifiedStepperMode: true,
   disclaimerHistory: "[]",
@@ -431,7 +431,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
               ? localStorage.getItem(ITEM_CHANGE_ALERT_STORAGE_KEY)
               : null),
         ),
-        // isDisclaimerAccepted is intentionally not loaded from DB to show it on every app launch
+        // Sorumluluk/kullanım koşulları NSIS kurulum aşamasında onaylanır
+        isDisclaimerAccepted: true,
       });
     } catch (error) {
       console.error("Ayarlar yüklenemedi:", error);
@@ -468,7 +469,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         ekapDonemKurali: "",
         disableDocumentGuidance: true,
         disclaimerHistory: "[]",
-        isDisclaimerAccepted: false,
+        isDisclaimerAccepted: true,
         isAiConfigured: false,
         aiProvider: "gemini",
       });
