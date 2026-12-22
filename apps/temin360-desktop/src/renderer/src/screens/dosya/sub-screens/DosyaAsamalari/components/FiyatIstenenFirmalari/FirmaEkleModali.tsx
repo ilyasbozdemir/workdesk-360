@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Firma, FirmaEkleModaliProps, MAX_FIRMS } from "./types";
 import { useModalOverlay } from "../../../../../../services/overlay/useModalOverlay";
+import { DogrudanTeminMevzuatUyarisi } from "../../../../../../components/mevzuat/DogrudanTeminMevzuatUyarisi";
 
 export function FirmaEkleModali({
   availableFirms,
@@ -141,7 +142,8 @@ export function FirmaEkleModali({
           </div>
         )}
 
-        <div className="p-4 pb-0">
+        <div className="p-4 pb-0 space-y-3">
+          <DogrudanTeminMevzuatUyarisi variant="compact" />
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input

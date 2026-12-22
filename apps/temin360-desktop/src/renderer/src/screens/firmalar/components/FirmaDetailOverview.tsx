@@ -20,6 +20,7 @@ import {
   getImzaSirkuleriDurumu,
   normalizeSqliteTimestamp
 } from '../firmalar.utils'
+import { DogrudanTeminMevzuatUyarisi } from '../../../components/mevzuat/DogrudanTeminMevzuatUyarisi'
 
 // ---------------------------------------------------------------------------
 // Ortak sunum bileşenleri
@@ -159,6 +160,7 @@ export const FirmaDetailOverview: React.FC<FirmaDetailOverviewProps> = ({
   const isGercek = firma.firma_tipi === 'GERCEK'
   const kimlik = getFirmaKimlik(firma)
   const konum = formatFirmaKonum(firma)
+  const imzaDurumu = getImzaSirkuleriDurumu(firma.imza_sirkuleri_bitis_tarihi)
   const yetkililer = [...kisiler]
     .sort(
       (a, b) =>
@@ -338,6 +340,14 @@ export const FirmaDetailOverview: React.FC<FirmaDetailOverviewProps> = ({
           )}
         </dl>
       </SectionCard>
+
+      {/* DOĞRUDAN TEMİN MEVZUAT & UYARILAR */}
+      <DogrudanTeminMevzuatUyarisi
+        variant="detail"
+        karaListe={firma.kara_liste === 1}
+        imzaSirkuleriDurumu={imzaDurumu.durum}
+        className="col-span-full"
+      />
     </div>
   )
 }

@@ -198,8 +198,12 @@ describe('FirmaDetail bileşeni', () => {
     expect(screen.getByText('İletişim Bilgileri')).toBeTruthy()
     expect(screen.getByText('Adres ve Vergi Bilgileri')).toBeTruthy()
     expect(screen.getByText('Firma Yetkilileri')).toBeTruthy()
+    // Doğrudan temin mevzuat & uyarılar bölümü
+    expect(screen.getByText(/Doğrudan Temin Mevzuat & Uyarılar/i)).toBeTruthy()
+    expect(screen.getByText('%20 İş Artışı Uygulanamaz')).toBeTruthy()
+    expect(screen.getByText('Kısımlara Bölme Yasağı')).toBeTruthy()
     // İmza sirküleri süresi dolmuş uyarısı
-    expect(screen.getByText(/İmza sirküleri süresi dolmuş/i)).toBeTruthy()
+    expect(screen.getAllByText(/İmza sirküleri süresi dolmuş/i).length).toBeGreaterThan(0)
 
     // Araç çubuğu aksiyonları
     fireEvent.click(screen.getByText('Düzenle'))
