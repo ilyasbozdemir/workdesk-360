@@ -166,6 +166,39 @@ export function DocumentPreviewHeader({
     setPrintModalOpen(false);
   };
 
+  const handleZoomOut = React.useCallback(() => {
+    setZoomMode("manual");
+    setManualZoom((prev) => Math.max(0.4, Number((prev - 0.1).toFixed(1))));
+  }, [setZoomMode, setManualZoom]);
+
+  const handleZoomIn = React.useCallback(() => {
+    setZoomMode("manual");
+    setManualZoom((prev) => Math.min(2.0, Number((prev + 0.1).toFixed(1))));
+  }, [setZoomMode, setManualZoom]);
+
+  const handleZoomReset = React.useCallback(() => {
+    setZoomMode("auto");
+    setManualZoom(1.0);
+  }, [setZoomMode, setManualZoom]);
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") {
+        e.preventDefault();
+        handleZoomIn();
+      } else if (e.key === "-" || e.key === "_" || e.code === "NumpadSubtract") {
+        e.preventDefault();
+        handleZoomOut();
+      } else if (e.key === "0" || e.code === "Numpad0") {
+        e.preventDefault();
+        handleZoomReset();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [handleZoomIn, handleZoomOut, handleZoomReset]);
+
   return (
     <header className="relative z-[100] flex flex-col border-b border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xs shrink-0 select-none min-w-0">
       <div className="flex items-center justify-between px-2.5 sm:px-4 py-1.5 gap-2 shrink-0 select-none min-w-0">
@@ -274,26 +307,18 @@ export function DocumentPreviewHeader({
           <div className="flex items-center bg-slate-100 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/60 rounded-xl p-0.5 shrink-0 h-8">
             <button
               type="button"
-              onClick={() => {
-                setZoomMode("manual");
-                setManualZoom((prev) =>
-                  Math.max(0.4, Number((prev - 0.1).toFixed(1)))
-                );
-              }}
+              onClick={handleZoomOut}
               className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
-              title="Uzaklaştır (%10)"
+              title="Uzaklaştır (%10) — Ctrl + -"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                setZoomMode("auto");
-                setManualZoom(1.0);
-              }}
+              onClick={handleZoomReset}
               className="px-1 sm:px-1.5 h-7 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer min-w-9 sm:min-w-11 text-center"
-              title="Otomatik Sığdır (Sıfırla)"
+              title="Otomatik Sığdır (Sıfırla) — Ctrl + 0"
             >
               %{Math.round(
                 (zoomMode === "auto" ? previewScale : manualZoom) * 100,
@@ -302,14 +327,9 @@ export function DocumentPreviewHeader({
 
             <button
               type="button"
-              onClick={() => {
-                setZoomMode("manual");
-                setManualZoom((prev) =>
-                  Math.min(2.0, Number((prev + 0.1).toFixed(1)))
-                );
-              }}
+              onClick={handleZoomIn}
               className="w-6 sm:w-7 h-7 flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
-              title="Yakınlaştır (%10)"
+              title="Yakınlaştır (%10) — Ctrl + +"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>

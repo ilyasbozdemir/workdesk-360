@@ -1,7 +1,6 @@
 import React from "react";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
-import { DateEditableField } from "../../document/ApprovalSignature";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
 import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifCetveli.schema";
 import { useBirimFiyatTeklifCetveli } from "./BirimFiyatTeklifCetveli.hook";
@@ -297,10 +296,6 @@ export function BirimFiyatTeklifCetveli({
               ediyoruz.
             </li>
             <li style={{ marginBottom: "2px" }}>
-              Bu alıma ilişkin malzeme kalemlerine kısmi
-              teklif{"    ............"}
-            </li>
-            <li style={{ marginBottom: "2px" }}>
               4734 Sayılı Kamu İhale Kanununun 4.maddesindeki "Yerli İstekli"
               tanımı gereğince yerli istekli durumundayız.
             </li>
@@ -354,12 +349,8 @@ export function BirimFiyatTeklifCetveli({
           backgroundColor: "#fff",
         }}
       >
-        <div style={{ padding: "4px", minHeight: "18px" }}>
-          <DateEditableField
-            name="tarih"
-            value={data.tarih || data.dosyaTarihi}
-            placeholder="GG.AA.YYYY"
-          />
+        <div style={{ padding: "4px", minHeight: "20px" }}>
+          …… / …… / 20……
         </div>
         <div
           style={{

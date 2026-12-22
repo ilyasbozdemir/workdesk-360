@@ -97,7 +97,6 @@ export const dataMapping: ProcessMapping = {
   telefonFaks: { aciklama: "Telefon / Faks" },
   eposta: { aciklama: "E-Posta" },
   selectedFirma: { aciklama: "Seçili Firma" },
-  sonTeklifTarihi: { aciklama: "Son Teklif Tarihi" },
   teklifSahibi: { aciklama: "Teklif Sahibi" },
   toplamTutar: { aciklama: "Toplam Tutar" },
 };

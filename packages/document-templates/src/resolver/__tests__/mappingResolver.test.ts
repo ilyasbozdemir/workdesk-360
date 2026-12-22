@@ -447,6 +447,10 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
 
   it("25. son_teklif_verme_tarihi tarih ve saat alanlarına doğru ayrıştırılır (saat formatDateTR ile silinmez)", async () => {
     const mapping: ProcessMapping = {
+      son_teklif_verme_tarihi: {
+        tablo: "DATA_TeminDosyasi",
+        sutun: "son_teklif_verme_tarihi",
+      },
       sonTeklifVermeTarihi: {
         tablo: "DATA_TeminDosyasi",
         sutun: "son_teklif_verme_tarihi",
@@ -468,18 +472,22 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
     };
 
     const isoRes = await runWith("2025-10-22T14:30");
+    expect(isoRes.son_teklif_verme_tarihi).toBe("22.10.2025 14:30");
     expect(isoRes.sonTeklifVermeTarihi).toBe("22.10.2025");
     expect(isoRes.sonTeklifVermeSaati).toBe("14:30");
 
     const spaceRes = await runWith("2025-10-22 09:45:00");
+    expect(spaceRes.son_teklif_verme_tarihi).toBe("22.10.2025 09:45");
     expect(spaceRes.sonTeklifVermeTarihi).toBe("22.10.2025");
     expect(spaceRes.sonTeklifVermeSaati).toBe("09:45");
 
     const dateOnlyRes = await runWith("2025-10-22");
+    expect(dateOnlyRes.son_teklif_verme_tarihi).toBe("22.10.2025");
     expect(dateOnlyRes.sonTeklifVermeTarihi).toBe("22.10.2025");
     expect(dateOnlyRes.sonTeklifVermeSaati).toBe("");
 
     const midnightRes = await runWith("2025-10-22T00:00");
+    expect(midnightRes.son_teklif_verme_tarihi).toBe("22.10.2025");
     expect(midnightRes.sonTeklifVermeTarihi).toBe("22.10.2025");
     expect(midnightRes.sonTeklifVermeSaati).toBe("");
   });

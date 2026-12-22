@@ -3,6 +3,7 @@ import { Check, Info, Sparkles, User, Users } from "lucide-react";
 import { YeniDosyaTabProps } from "../../../types";
 import { resolveDefaultPersonnelWithSources } from "../../../yeni.config";
 import { PersonnelSelectField } from "./PersonnelSelectField";
+import { SonTeklifDateTimeField } from "./components/SonTeklifDateTimeField";
 import {
   applyAutoPersonnelAssignments,
   DossierCommissionPersonnelContext,
@@ -12,31 +13,6 @@ import {
   parsePersonnelSourceMeta,
   PersonnelSourceMetaMap,
 } from "../../../../../services/dossier/dossierPersonnelResolutionService";
-
-function formatDateTimeLocal(raw?: string | null): string {
-  if (!raw) return "";
-  const str = String(raw).trim().replace(" ", "T");
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    return `${str}T10:00`;
-  }
-  const standardMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-  if (standardMatch) {
-    return `${standardMatch[1]}-${standardMatch[2]}-${standardMatch[3]}T${
-      standardMatch[4]
-    }:${standardMatch[5]}`;
-  }
-  const malformedMatch = str.match(
-    /^(\d{4})\d+-(\d{2})-(\d{2})(?:T(\d{1,2})(?::(\d{1,2}))?)?/,
-  );
-  if (malformedMatch) {
-    const hh = (malformedMatch[4] || "10").padStart(2, "0");
-    const mm = (malformedMatch[5] || "00").padStart(2, "0");
-    return `${malformedMatch[1]}-${malformedMatch[2]}-${
-      malformedMatch[3]
-    }T${hh}:${mm}`;
-  }
-  return "";
-}
 
 export function SorumlularVeSurecTarihleriSection(
   props: YeniDosyaTabProps,
@@ -417,21 +393,16 @@ export function SorumlularVeSurecTarihleriSection(
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">
-              Son Teklif Verme Tarih &amp; Saati
-            </label>
-            <input
-              type="datetime-local"
-              value={formatDateTimeLocal(formData.son_teklif_verme_tarihi)}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  son_teklif_verme_tarihi: e.target.value,
-                })}
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200 font-semibold"
-            />
-          </div>
+          <SonTeklifDateTimeField
+            value={formData.son_teklif_verme_tarihi}
+            onChange={(nextVal) =>
+              setFormData((prev) => ({
+                ...prev,
+                son_teklif_verme_tarihi: nextVal,
+              }))
+            }
+            inputClassName="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200 font-semibold"
+          />
 
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">

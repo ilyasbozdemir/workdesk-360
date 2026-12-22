@@ -5,7 +5,7 @@ export const MEKTUP_MENU_ITEMS = {
     templateKey: 'arastirma-mektubu'
   },
   IDARE_FIYAT_ARASTIRMA: {
-    title: 'Fiyat Araştırma Mektubu (Bütünleşik)',
+    title: 'Fiyat Araştırma ve Birim Fiyat Teklif Mektubu',
     description: 'İdare üst yazısı, teklif mektubu ve teklif cetveli bir arada',
     templateKey: 'fiyat-arastirma-mektubu'
   },
@@ -46,7 +46,7 @@ export const DAGITIM_BELGELERI_KARTLARI: DagitimKartItem[] = [
   },
   {
     id: 'fiyat-arastirma-mektubu',
-    title: 'Fiyat Araştırma Mektubu (Bütünleşik)',
+    title: 'Fiyat Araştırma ve Birim Fiyat Teklif Mektubu',
     description:
       'İdare üst yazısı, teklif mektubu ve teklif cetveli bir arada genel dağıtım formu.',
     buttonText: 'Bütünleşik Mektubu Aç',

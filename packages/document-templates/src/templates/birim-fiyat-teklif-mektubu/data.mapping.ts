@@ -68,11 +68,6 @@ export const dataMapping: ProcessMapping = {
   ortaklar: { aciklama: 'Şablon alanı (ortaklar)' },
   selectedFirma: { aciklama: 'Şablon alanı (selectedFirma)' },
   sonTarih: { aciklama: 'Şablon alanı (sonTarih)' },
-  sonTeklifTarihi: {
-    tablo: "DATA_TeminDosyasi",
-    sutun: "son_teklif_verme_tarihi",
-    aciklama: "Son Teklif Verme Tarihi",
-  },
   son_teklif_verme_tarihi: {
     tablo: "DATA_TeminDosyasi",
     sutun: "son_teklif_verme_tarihi",

@@ -105,6 +105,7 @@ export const CANONICAL_TEMPLATE_ALIASES: Record<string, string> = {
 
   // Teklif & Mektuplar
   'fiyat-arastirma-mektubu': 'fiyat-arastirma-mektubu',
+  'fiyat-arastirma-ve-birim-fiyat-teklif-mektubu': 'fiyat-arastirma-mektubu',
   'fiyatarastirmamektubu': 'fiyat-arastirma-mektubu',
   'fiyat-arastirma': 'fiyat-arastirma-mektubu',
   'fiyat-arastirmasi': 'fiyat-arastirma-mektubu',

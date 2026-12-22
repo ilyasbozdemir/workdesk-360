@@ -24,7 +24,7 @@ import {
 import { SonAlimFiyatCetveliMapping } from "../templates/son-alim-fiyat-cetveli/data.mapping";
 import { DogrudanTeminOnayBelgesiMapping } from "../templates/dogrudan-temin-onay-belgesi/data.mapping";
 import { LuzumTeslimTesellumMapping } from "../templates/luzum-muzekkeresi-teslim-tesellum/data.mapping";
-import { FiyatArastirmasiMapping } from "../templates/fiyat-arastirma-mektubu/data.mapping";
+import { FiyatArastirmasiMapping } from "../templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/data.mapping";
 import { YaklasikMaliyetCetveliMapping } from "../templates/yaklasik-maliyet-cetveli/data.mapping";
 
 const KURUM_ROW = {

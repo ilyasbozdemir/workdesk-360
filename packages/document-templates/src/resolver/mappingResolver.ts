@@ -13,8 +13,8 @@ import { resolveFormula } from "./helpers/resolveFormula";
 import { resolveTableArray } from "./helpers/resolveTableArray";
 import { resolveCommissionMembers } from "./helpers/resolveCommissionMembers";
 import {
-  resolveSingleColumn,
   type PrefetchedTableContext,
+  resolveSingleColumn,
 } from "./helpers/resolveSingleColumn";
 import { templateLogger } from "../utils/logger";
 
@@ -85,8 +85,8 @@ export async function resolveTemplateData(
   if (activeDosyaId) {
     const personelFirstRowPromise = needsPersonelFirstRow
       ? queryExecutor("SELECT * FROM TANIM_Personel LIMIT 1", [])
-          .then((rows) => ({ loaded: true, row: rows?.[0] || null }))
-          .catch(() => ({ loaded: false, row: null }))
+        .then((rows) => ({ loaded: true, row: rows?.[0] || null }))
+        .catch(() => ({ loaded: false, row: null }))
       : Promise.resolve({ loaded: false, row: null });
 
     const [dosyaRes, kurumResult, personelFirstRes] = await Promise.all([
@@ -107,7 +107,7 @@ export async function resolveTemplateData(
               const row = rows?.[0] || null;
               return { loaded: Boolean(row), completed: true, row };
             })
-            .catch(() => ({ loaded: false, completed: false, row: null })),
+            .catch(() => ({ loaded: false, completed: false, row: null }))
         ),
       personelFirstRowPromise,
     ]);
@@ -124,16 +124,18 @@ export async function resolveTemplateData(
     if (prefetched.dosyaRow) {
       const d = prefetched.dosyaRow;
       const personelIdSet = new Set<number>();
-      for (const col of [
-        "onay_personel_id",
-        "hazirlayan_personel_id",
-        "talep_eden_personel_id",
-        "sunan_personel_id",
-        "irtibat_yetkilisi_id",
-        "gerceklestirme_gorevlisi_id",
-        "muhasebe_yetkilisi_id",
-        "mutemet_id",
-      ]) {
+      for (
+        const col of [
+          "onay_personel_id",
+          "hazirlayan_personel_id",
+          "talep_eden_personel_id",
+          "sunan_personel_id",
+          "irtibat_yetkilisi_id",
+          "gerceklestirme_gorevlisi_id",
+          "muhasebe_yetkilisi_id",
+          "mutemet_id",
+        ]
+      ) {
         const val = Number(d[col]);
         if (Number.isInteger(val) && val > 0) personelIdSet.add(val);
       }
@@ -200,7 +202,7 @@ export async function resolveTemplateData(
       resolvedPayload["evrakSayisi"] = await resolveEvrakSayisi(
         activeDosyaId,
         queryExecutor,
-        prefetched
+        prefetched,
       );
       evrakSayisiResolved = true;
       continue;
@@ -297,16 +299,13 @@ export async function resolveTemplateData(
   // Automatic solLogo and sagLogo fallback: Önce prefetched TANIM_Kurum satırından oku, yoksa tek sorgu at
   if (!resolvedPayload["solLogo"] || !resolvedPayload["sagLogo"]) {
     try {
-      const row =
-        prefetched.kurumRow ??
-        (prefetched.kurumRowLoaded
-          ? null
-          : (
-              await queryExecutor(
-                "SELECT logo_sol, logo_sag FROM TANIM_Kurum LIMIT 1",
-                [],
-              )
-            )?.[0]);
+      const row = prefetched.kurumRow ??
+        (prefetched.kurumRowLoaded ? null : (
+          await queryExecutor(
+            "SELECT logo_sol, logo_sag FROM TANIM_Kurum LIMIT 1",
+            [],
+          )
+        )?.[0]);
       if (row) {
         if (!resolvedPayload["solLogo"] && row.logo_sol) {
           const clean = String(row.logo_sol).replace(/['"]+/g, "").trim();
@@ -318,7 +317,11 @@ export async function resolveTemplateData(
         }
       }
     } catch (err) {
-      templateLogger.warnFallback("resolveTemplateData", "Kurum logoları çekilemedi", err);
+      templateLogger.warnFallback(
+        "resolveTemplateData",
+        "Kurum logoları çekilemedi",
+        err,
+      );
     }
 
     // Fallback: settings table for both left & right logos in a single query
@@ -359,8 +362,7 @@ export async function resolveTemplateData(
   // Format all date variables into Turkish GG.AA.YYYY format & fallback to file date
   let defaultFileDate = "";
   try {
-    const dRow =
-      prefetched.dosyaRow ??
+    const dRow = prefetched.dosyaRow ??
       (
         await queryExecutor(
           "SELECT dosya_acilis_tarihi, temin_tarihi, created_at FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
@@ -373,7 +375,11 @@ export async function resolveTemplateData(
       );
     }
   } catch (err) {
-    templateLogger.warnFallback("resolveTemplateData", "Dosya tarihi çekilemedi", err);
+    templateLogger.warnFallback(
+      "resolveTemplateData",
+      "Dosya tarihi çekilemedi",
+      err,
+    );
   }
 
   for (const key of Object.keys(resolvedPayload)) {
@@ -401,6 +407,29 @@ export async function resolveTemplateData(
       }
       continue;
     }
+    if (key === "son_teklif_verme_tarihi") {
+      if (typeof val === "string") {
+        const clean = val.trim();
+        if (!clean || clean.startsWith("[Belirtilmedi")) {
+          resolvedPayload[key] = defaultFileDate || formatDateTR(new Date());
+        } else {
+          const datePart = formatDateTR(clean);
+          const timeMatch = clean.match(/[T ]\s*(\d{1,2}:\d{2})/);
+          if (timeMatch) {
+            const [h, m] = timeMatch[1].split(":");
+            const normalizedTime = `${h.padStart(2, "0")}:${m}`;
+            resolvedPayload[key] = normalizedTime === "00:00"
+              ? datePart
+              : `${datePart} ${normalizedTime}`;
+          } else {
+            resolvedPayload[key] = datePart;
+          }
+        }
+      } else if (!val) {
+        resolvedPayload[key] = defaultFileDate || formatDateTR(new Date());
+      }
+      continue;
+    }
     if (
       keyLower.includes("tarih") &&
       (!val || String(val).trim() === "" ||
@@ -425,11 +454,25 @@ export async function resolveTemplateData(
     resolvedPayload["evrakSayisi"] = await resolveEvrakSayisi(
       activeDosyaId,
       queryExecutor,
-      prefetched
+      prefetched,
     );
   }
   if (!resolvedPayload["evrakNo"]) {
     resolvedPayload["evrakNo"] = resolvedPayload["evrakSayisi"];
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(
+      resolvedPayload,
+      "son_teklif_verme_tarihi",
+    )
+  ) {
+    console.log("[mappingResolver] sonTeklif debug:", {
+      templateId,
+      dosyaId: activeDosyaId,
+      dbRaw: prefetched.dosyaRow?.son_teklif_verme_tarihi,
+      son_teklif_verme_tarihi: resolvedPayload["son_teklif_verme_tarihi"],
+    });
   }
 
   return resolvedPayload;

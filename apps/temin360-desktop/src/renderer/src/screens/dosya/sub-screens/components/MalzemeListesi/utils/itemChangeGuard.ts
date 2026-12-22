@@ -148,8 +148,8 @@ const TEMPLATE_META_MAP: Record<string, TemplateStageMeta> = {
     order: 31,
   },
   "fiyat-arastirma-mektubu": {
-    shortTitle: "Fiyat Araştırma Mektubu",
-    fullTitle: "Fiyat Araştırma Mektubu",
+    shortTitle: "Fiyat Araştırma ve Birim Fiyat Teklif Mektubu",
+    fullTitle: "Fiyat Araştırma ve Birim Fiyat Teklif Mektubu",
     stage: "piyasa",
     order: 32,
   },

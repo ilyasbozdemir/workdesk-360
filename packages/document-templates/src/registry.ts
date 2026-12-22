@@ -18,7 +18,7 @@ import { SonAlimFiyatCetveli } from "./templates/son-alim-fiyat-cetveli";
 import {
   FiyatArastirmaMektubu,
   fiyatArastirmaMektubuRoute,
-} from "./templates/fiyat-arastirma-mektubu";
+} from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu";
 import {
   birimFiyatTeklifCetveliRoute,
   BirimFiyatTeklifMektubu,
@@ -70,7 +70,7 @@ import { dataMapping as komisyonGorevlendirmeOnayiMapping } from "./templates/ko
 import { dataMapping as komisyonGorevlendirmeOnayiEkiMapping } from "./templates/komisyon-gorevlendirme-onayi-eki/data.mapping";
 import { dataMapping as piyasaFiyatArastirmaGorevlendirmesiMapping } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/data.mapping";
 import { dataMapping as sonAlimFiyatCetveliMapping } from "./templates/son-alim-fiyat-cetveli/data.mapping";
-import { dataMapping as fiyatArastirmaMektubuMapping } from "./templates/fiyat-arastirma-mektubu/data.mapping";
+import { dataMapping as fiyatArastirmaMektubuMapping } from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/data.mapping";
 import { dataMapping as birimFiyatTeklifMektubuMapping } from "./templates/birim-fiyat-teklif-mektubu/data.mapping";
 import { dataMapping as birimFiyatCetveliMapping } from "./templates/birim-fiyat-teklif-cetveli/data.mapping";
 import { dataMapping as arastirmaMektubuMapping } from "./templates/arastirma-mektubu/data.mapping";
@@ -436,7 +436,7 @@ export const templateRegistry = {
   fiyat_arastirma_mektubu: {
     id: "fiyat-arastirma-mektubu",
     name: "FiyatArastirmaMektubu",
-    title: "Fiyat Araştırma Mektubu",
+    title: "Fiyat Araştırma ve Birim Fiyat Teklif Mektubu",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
@@ -457,12 +457,12 @@ export const templateRegistry = {
       supportsLogos: true,
     },
     kikKodu: "KİK027.0/M",
-    kikAdi: "Fiyat Araştırma ve Birim Fiyat Teklif Cetveli",
+    kikAdi: "Fiyat Araştırma ve Birim Fiyat Teklif Mektubu",
   },
   birim_fiyat_teklif_mektubu: {
     id: "birim-fiyat-teklif-mektubu",
     name: "BirimFiyatTeklifMektubu",
-    title: "Birim Fiyat Teklif Mektubu",
+    title: "Birim Fiyat Teklif Cetveli",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
@@ -487,7 +487,7 @@ export const templateRegistry = {
       },
     },
     kikKodu: "KİK015.1/M",
-    kikAdi: "Birim Fiyat Teklif Mektubu",
+    kikAdi: "Birim Fiyat Teklif Cetveli",
   },
   birim_fiyat_teklif_cetveli: {
     id: "birim-fiyat-teklif-cetveli",
@@ -1024,6 +1024,8 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   "fiyat-arastirma-komisyonu": "piyasa_fiyat_arastirma_gorevlendirmesi",
   "son-alim-fiyat-cetveli": "son_alim_fiyat_cetveli",
   "fiyat-arastirma-mektubu": "fiyat_arastirma_mektubu",
+  "fiyat-arastirma-ve-birim-fiyat-teklif-mektubu": "fiyat_arastirma_mektubu",
+  "fiyat_arastirma_ve_birim_fiyat_teklif_mektubu": "fiyat_arastirma_mektubu",
   "birim-fiyat-teklif-mektubu": "birim_fiyat_teklif_mektubu",
   "birim-fiyat-teklif-cetveli": "birim_fiyat_teklif_cetveli",
   "arastirma-mektubu": "arastirma_mektubu",

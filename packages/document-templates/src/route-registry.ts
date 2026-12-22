@@ -19,7 +19,7 @@ import { harcamaTalimatiRoute } from "./templates/harcama-talimati/route.definit
 import { harcamaPusulasiRoute } from "./templates/harcama-pusulasi/route.definition";
 import { piyasaFiyatGorevlendirmeRoute } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/route.definition";
 import { arastirmaMektubuRoute } from "./templates/arastirma-mektubu/route.definition";
-import { fiyatArastirmaMektubuRoute } from "./templates/fiyat-arastirma-mektubu/route.definition";
+import { fiyatArastirmaMektubuRoute } from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/route.definition";
 import { birimFiyatTeklifCetveliRoute } from "./templates/birim-fiyat-teklif-mektubu/route.definition";
 import { birimFiyatCetveliRoute } from "./templates/birim-fiyat-teklif-cetveli/route.definition";
 import { toCanonicalDocId } from "./constants/template-constants";

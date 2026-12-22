@@ -94,6 +94,18 @@ export function useBirimFiyatCetveli(
       raw.sonTeklifVermeSaati || raw.teklifSaati,
     );
 
+    console.log("[BirimFiyatCetveli] sonTeklif debug:", {
+      raw: {
+        son_teklif_verme_tarihi: raw.son_teklif_verme_tarihi,
+        sonTeklifVermeTarihi: raw.sonTeklifVermeTarihi,
+        sonTeklifVermeSaati: raw.sonTeklifVermeSaati,
+        sonTeklifTarihi: raw.sonTeklifTarihi,
+        teklifSaati: raw.teklifSaati,
+      },
+      resolvedDate,
+      resolvedTime,
+    });
+
     const firstPageLimit = raw.firstPageLimit ? Number(raw.firstPageLimit) : null;
     const isMultiPage = firstPageLimit !== null && items.length > firstPageLimit;
     const page1Items = isMultiPage ? items.slice(0, firstPageLimit!) : items;
