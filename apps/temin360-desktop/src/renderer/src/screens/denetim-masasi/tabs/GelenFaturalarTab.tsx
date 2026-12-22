@@ -61,15 +61,25 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
   )
   const visibleInvoices = onlyWinner && kazananFirma ? winnerInvoices : faturalar
 
-  const openFirmaDetail = (firmaId: number | null | undefined, tab?: 'info' | 'faturalar'): void => {
+  const openFirmaDetail = (
+    firmaId: number | null | undefined,
+    tab?: 'info' | 'faturalar',
+    firmaUnvan?: string | null
+  ): void => {
     const id = Number(firmaId)
     if (!Number.isFinite(id) || id <= 0) return
-    addTab(APP_ROUTES.FIRMALAR)
+    const cleanUnvan = (firmaUnvan ?? '').trim()
+    const params = new URLSearchParams()
+    params.set('firmaId', String(id))
+    if (tab) params.set('tab', tab)
+    if (cleanUnvan) params.set('firmaAdi', cleanUnvan)
+    addTab(`${APP_ROUTES.FIRMALAR}?${params.toString()}`)
     navigate({
       to: APP_ROUTES.FIRMALAR as any,
       search: {
         firmaId: id,
-        ...(tab ? { tab } : {})
+        ...(tab ? { tab } : {}),
+        ...(cleanUnvan ? { firmaAdi: cleanUnvan } : {})
       } as any
     })
   }
@@ -139,7 +149,9 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
                   {kazananFirma.firma_id ? (
                     <button
                       type="button"
-                      onClick={() => openFirmaDetail(kazananFirma.firma_id, 'info')}
+                      onClick={() =>
+                        openFirmaDetail(kazananFirma.firma_id, 'info', kazananFirma.unvan)
+                      }
                       title="Firma detay kartını aç"
                       className="group inline-flex items-center gap-1 text-left text-xs font-extrabold text-slate-900 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer min-w-0"
                     >
@@ -153,9 +165,25 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
                       {kazananFirma.unvan}
                     </span>
                   )}
-                  {kazananFirma.vergi_no && (
+                  {kazananFirma.vergi_no ? (
                     <span className="font-mono text-[11px] font-normal text-slate-500">
                       VKN: {kazananFirma.vergi_no}
+                    </span>
+                  ) : kazananFirma.firma_id ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openFirmaDetail(kazananFirma.firma_id, 'info', kazananFirma.unvan)
+                      }
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 text-[10px] font-bold hover:bg-amber-200/80 dark:hover:bg-amber-800/60 transition-colors cursor-pointer"
+                      title="Firma kartını açıp vergi numarasını ekleyin"
+                    >
+                      <span>VKN Eksik — Ekle</span>
+                      <ArrowUpRight className="w-2.5 h-2.5" />
+                    </button>
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 text-[10px] font-bold">
+                      VKN Eksik
                     </span>
                   )}
                 </div>
@@ -172,7 +200,9 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={() => openFirmaDetail(kazananFirma.firma_id, 'info')}
+                    onClick={() =>
+                      openFirmaDetail(kazananFirma.firma_id, 'info', kazananFirma.unvan)
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-white/80 dark:bg-slate-900/80 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 transition-colors cursor-pointer"
                   >
                     <span>Firma Detayı</span>
@@ -180,7 +210,9 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => openFirmaDetail(kazananFirma.firma_id, 'faturalar')}
+                    onClick={() =>
+                      openFirmaDetail(kazananFirma.firma_id, 'faturalar', kazananFirma.unvan)
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-white/80 dark:bg-slate-900/80 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 transition-colors cursor-pointer"
                   >
                     <Receipt className="w-3 h-3" />
@@ -252,7 +284,9 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
                         {f.firma_id ? (
                           <button
                             type="button"
-                            onClick={() => openFirmaDetail(f.firma_id, 'faturalar')}
+                            onClick={() =>
+                              openFirmaDetail(f.firma_id, 'faturalar', f.tedarikci_unvan)
+                            }
                             title="Bu firmanın fatura geçmişini aç"
                             className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-blue-400 hover:underline underline-offset-2 cursor-pointer"
                           >

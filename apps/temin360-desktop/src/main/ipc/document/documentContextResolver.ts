@@ -821,13 +821,31 @@ export function resolveDocumentPayload(
         (isKurumLevelOnlyAntet ? effectiveHarcamaYetkilisiUnvan : ""),
       harcamaYetkilisiAdi: effectiveHarcamaYetkilisiAdi,
       harcamaYetkilisiUnvan: effectiveHarcamaYetkilisiUnvan,
-      muhatapBirim: (birimListesi as any[]).find((b: any) =>
-        b.id === (dosya as any)?.birim_id
-      )?.sunum_makami ||
-        (birimListesi as any[]).find((b: any) =>
-          b.id === (dosya as any)?.birim_id
-        )?.birim_adi ||
-        "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA",
+      muhatapBirim: (() => {
+        const cleanDocId = String(documentId || "")
+          .replace(/\.html$/i, "")
+          .trim();
+        const canonicalDocKey = (resolveTemplateKey(cleanDocId) || cleanDocId)
+          .replace(/_/g, "-");
+        const isButceSorgusu = canonicalDocKey === "butce-sorgusu";
+        if (isButceSorgusu) {
+          return (
+            String((kurum as any)?.muhasebe_birim_adi || "").trim() ||
+            String(settingsMap.muhasebeBirimAdi || "").trim() ||
+            String((dosya as any)?.muhasebe_birimi || "").trim() ||
+            "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"
+          );
+        }
+        return (
+          (birimListesi as any[]).find((b: any) =>
+            b.id === (dosya as any)?.birim_id
+          )?.sunum_makami ||
+          (birimListesi as any[]).find((b: any) =>
+            b.id === (dosya as any)?.birim_id
+          )?.birim_adi ||
+          "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"
+        );
+      })(),
       sunumMakami: (birimListesi as any[]).find((b: any) =>
         b.id === (dosya as any)?.birim_id
       )?.sunum_makami ||

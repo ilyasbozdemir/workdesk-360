@@ -5,6 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AlertDialogProvider } from '../../../components/ui/AlertDialogProvider'
 import FirmalarScreen from '../index.screen'
 
+vi.mock('@tanstack/react-router', () => ({
+  useSearch: () => ({})
+}))
+
 /**
  * Gerçek iş akışı testi:
  * FirmalarScreen + FirmaDetail + FirmaModal + useFirmaAksiyonlari + firmaService

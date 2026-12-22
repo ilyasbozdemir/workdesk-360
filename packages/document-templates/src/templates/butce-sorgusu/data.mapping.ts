@@ -68,7 +68,21 @@ export const dataMapping: ProcessMapping = {
   idareAdi: { aciklama: 'Şablon alanı (idareAdi)' },
   konu: { aciklama: 'Şablon alanı (konu)' },
   kullanilabilirOdenek: { aciklama: 'Şablon alanı (kullanilabilirOdenek)' },
-  muhatapBirim: { aciklama: 'Şablon alanı (muhatapBirim)' },
+  muhatapBirim: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Muhatap / Muhasebe Birimi (Kurum Genel Ayarı)",
+  },
+  muhasebeBirimAdi: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Kurum Genel Muhasebe Birimi Adı",
+  },
+  muhasebeBirimi: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Muhasebe Birimi",
+  },
   odenekTertibi: { aciklama: 'Şablon alanı (odenekTertibi)' },
   odenekTutari: { aciklama: 'Şablon alanı (odenekTutari)' },
   sunumMakami: { aciklama: 'Şablon alanı (sunumMakami)' },

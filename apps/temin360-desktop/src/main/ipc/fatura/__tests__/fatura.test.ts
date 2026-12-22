@@ -327,4 +327,61 @@ describe('Fatura Modülü (#104)', () => {
     const secondList = repo.list({ temin_dosya_id: 10 })
     expect(secondList).toHaveLength(1)
   })
+
+  it('VKN eksik olan firmanın faturasını geçici anahtarla senkronize eder ve VKN girildiğinde günceller', () => {
+    db = openMemorySqlite()
+    createFaturaSchema(db)
+    db.exec(`
+      CREATE TABLE TANIM_Firma (
+        id INTEGER PRIMARY KEY,
+        vergi_no TEXT,
+        unvan TEXT
+      );
+      CREATE TABLE DATA_TeminDosyasi (
+        id INTEGER PRIMARY KEY,
+        firma_id INTEGER,
+        sablon_tercihleri TEXT,
+        is_deleted INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT '2026-01-10'
+      );
+      CREATE TABLE DATA_TeminFirma (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        temin_dosya_id INTEGER,
+        firma_id INTEGER,
+        unvan TEXT,
+        teklif_durumu TEXT
+      );
+    `)
+    db.prepare(`INSERT INTO TANIM_Firma (id, vergi_no, unvan) VALUES (85, NULL, 'Teknik Ayar')`).run()
+    db.prepare(
+      `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, teklif_durumu)
+       VALUES (277, 85, 'Teknik Ayar', 'Kazandı')`
+    ).run()
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (id, firma_id, sablon_tercihleri) VALUES (277, 85, ?)`
+    ).run(
+      JSON.stringify({
+        faturalar: [
+          {
+            id: 'fat-277',
+            faturaNo: 'TEK2026000000001',
+            faturaTarihi: '2026-01-10',
+            firmaTutar: 1500
+          }
+        ]
+      })
+    )
+
+    const repo = new FaturaRepository(db)
+    const initial = repo.list({ temin_dosya_id: 277 })
+    expect(initial).toHaveLength(1)
+    expect(initial[0].tedarikci_vkn).toBe('FIRMA-85')
+    expect(initial[0].firma_id).toBe(85)
+
+    // Kullanıcı firma kartına gerçek VKN eklediğinde otomatik yükseltilmeli
+    db.prepare(`UPDATE TANIM_Firma SET vergi_no = '1234567890' WHERE id = 85`).run()
+    const upgraded = repo.list({ temin_dosya_id: 277 })
+    expect(upgraded).toHaveLength(1)
+    expect(upgraded[0].tedarikci_vkn).toBe('1234567890')
+  })
 })

@@ -204,11 +204,19 @@ export class FaturaRepository {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`
     )
 
+    const upgradePlaceholderStmt = this.db.prepare(
+      `UPDATE OR IGNORE faturalar
+       SET tedarikci_vkn = ?, updated_at = datetime('now')
+       WHERE firma_id = ? AND tedarikci_vkn = ?`
+    )
+
     let inserted = 0
     const stats = {
       dossiersScanned: dossiers.length,
       dossiersWithPrefs: 0,
       skippedNoWinnerVkn: 0,
+      usedPlaceholderVkn: 0,
+      upgradedPlaceholderVkn: 0,
       skippedInvalidVkn: 0,
       skippedNoDate: 0,
       skippedInvalidNo: 0,
@@ -243,23 +251,43 @@ export class FaturaRepository {
                 | undefined)
             : undefined)
 
-        if (!winner?.vergi_no) {
-          stats.skippedNoWinnerVkn++
-          console.info(
-            `[FaturaSync] ATLANDI dosyaId=${d.id}: kazanan/firma vergi_no bulunamadı (prefs.faturalar=${prefsFaturalar.length}, prefs.kabulTutanaklari=${prefsTutanaklar.length}, dossier.firma_id=${d.firma_id ?? 'null'}, winner=${JSON.stringify(winner ?? null)})`
-          )
-          continue
-        }
+        const resolvedFirmaId = winner?.firma_id ?? d.firma_id ?? null
         let vkn: string
-        try {
-          vkn = normalizeVkn(winner.vergi_no)
-        } catch (err) {
-          stats.skippedInvalidVkn++
-          console.warn(
-            `[FaturaSync] ATLANDI dosyaId=${d.id}: geçersiz VKN "${winner.vergi_no}" ->`,
-            err instanceof Error ? err.message : String(err)
-          )
-          continue
+        if (!winner?.vergi_no) {
+          if (resolvedFirmaId) {
+            vkn = `FIRMA-${resolvedFirmaId}`
+            stats.usedPlaceholderVkn++
+          } else {
+            stats.skippedNoWinnerVkn++
+            console.info(
+              `[FaturaSync] ATLANDI dosyaId=${d.id}: kazanan firma ve vergi_no bulunamadı (prefs.faturalar=${prefsFaturalar.length}, prefs.kabulTutanaklari=${prefsTutanaklar.length})`
+            )
+            continue
+          }
+        } else {
+          try {
+            vkn = normalizeVkn(winner.vergi_no)
+            if (resolvedFirmaId) {
+              const upd = upgradePlaceholderStmt.run(
+                vkn,
+                resolvedFirmaId,
+                `FIRMA-${resolvedFirmaId}`
+              )
+              if (upd.changes > 0) {
+                stats.upgradedPlaceholderVkn += upd.changes
+                console.info(
+                  `[FaturaSync] VKN GÜNCELLENDİ firmaId=${resolvedFirmaId} -> ${vkn} (${upd.changes} kayıt)`
+                )
+              }
+            }
+          } catch (err) {
+            stats.skippedInvalidVkn++
+            console.warn(
+              `[FaturaSync] ATLANDI dosyaId=${d.id}: geçersiz VKN "${winner.vergi_no}" ->`,
+              err instanceof Error ? err.message : String(err)
+            )
+            continue
+          }
         }
 
         const seenNorm = new Set<string>()
@@ -369,9 +397,9 @@ export class FaturaRepository {
 
           const info = insertStmt.run(
             d.id,
-            winner.firma_id ?? d.firma_id ?? null,
+            resolvedFirmaId,
             vkn,
-            winner.unvan?.trim() || null,
+            winner?.unvan?.trim() || null,
             faturaTuru,
             built.seriKodu,
             built.faturaYili,

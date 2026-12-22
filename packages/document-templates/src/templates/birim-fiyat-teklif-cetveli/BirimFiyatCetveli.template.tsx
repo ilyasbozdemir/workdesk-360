@@ -54,7 +54,9 @@ export function BirimFiyatCetveli({
       >
         <tbody>
           <tr>
-            <td style={{ width: "185px", fontWeight: "bold", padding: "3px 4px" }}>
+            <td
+              style={{ width: "185px", fontWeight: "bold", padding: "3px 4px" }}
+            >
               İdarenin Adı
             </td>
             <td style={{ width: "10px", padding: "3px 2px" }}>:</td>
@@ -74,7 +76,8 @@ export function BirimFiyatCetveli({
             <td style={{ padding: "3px 4px" }}>
               <EditableField
                 name="dogrudanTeminNo"
-                value={data.dogrudanTeminNo || data.teminNo || data.dosyaNo || ""}
+                value={data.dogrudanTeminNo || data.teminNo || data.dosyaNo ||
+                  ""}
                 placeholder="Doğrudan Temin No"
               />
             </td>
@@ -121,7 +124,11 @@ export function BirimFiyatCetveli({
     </>
   );
 
-  const renderTable = (tableItems: typeof items, startIndex = 0, showTotals = true) => (
+  const renderTable = (
+    tableItems: typeof items,
+    startIndex = 0,
+    showTotals = true,
+  ) => (
     <table
       style={{
         width: "100%",
@@ -213,102 +220,104 @@ export function BirimFiyatCetveli({
         </tr>
       </thead>
       <tbody>
-        {tableItems.length > 0 ? (
-          tableItems.map((item, idx) => {
-            const rowNum = startIndex + idx + 1;
-            const birimFiyatText = formatMoney(item.birimFiyat);
-            const tutarText = formatMoney(item.tutar);
-            return (
-              <React.Fragment key={idx}>
-                <tr>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "5px 6px",
-                      textAlign: "center",
-                    }}
-                  >
-                    {rowNum}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "5px 6px",
-                      textAlign: "left",
-                    }}
-                  >
-                    {item.malzemeAdi}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "5px 6px",
-                      textAlign: "left",
-                    }}
-                  >
-                    {item.ozelligi || ""}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "5px 6px",
-                      textAlign: "center",
-                    }}
-                  >
-                    {item.birimi || "Adet"}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "5px 6px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.miktar}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "5px 6px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {birimFiyatText}
-                  </td>
-                  <td
-                    style={{
-                      border: "1px solid #000",
-                      padding: "5px 6px",
-                      height: "28px",
-                      textAlign: "right",
-                    }}
-                  >
-                    {tutarText}
-                  </td>
-                </tr>
-                <TableRowSplitDivider
-                  rowIndex={rowNum}
-                  colSpan={7}
-                  currentSplitIndex={firstPageLimit}
-                />
-              </React.Fragment>
-            );
-          })
-        ) : (
-          <tr>
-            <td
-              colSpan={7}
-              style={{
-                border: "1px solid #000",
-                padding: "8px",
-                textAlign: "center",
-                fontStyle: "italic",
-              }}
-            >
-              Kalem bulunamadı
-            </td>
-          </tr>
-        )}
+        {tableItems.length > 0
+          ? (
+            tableItems.map((item, idx) => {
+              const rowNum = startIndex + idx + 1;
+              const birimFiyatText = formatMoney(item.birimFiyat);
+              const tutarText = formatMoney(item.tutar);
+              return (
+                <React.Fragment key={idx}>
+                  <tr>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px 6px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {rowNum}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px 6px",
+                        textAlign: "left",
+                      }}
+                    >
+                      {item.malzemeAdi}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px 6px",
+                        textAlign: "left",
+                      }}
+                    >
+                      {item.ozelligi || ""}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px 6px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {item.birimi || "Adet"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px 6px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.miktar}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px 6px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {birimFiyatText}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px 6px",
+                        height: "28px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {tutarText}
+                    </td>
+                  </tr>
+                  <TableRowSplitDivider
+                    rowIndex={rowNum}
+                    colSpan={7}
+                    currentSplitIndex={firstPageLimit}
+                  />
+                </React.Fragment>
+              );
+            })
+          )
+          : (
+            <tr>
+              <td
+                colSpan={7}
+                style={{
+                  border: "1px solid #000",
+                  padding: "8px",
+                  textAlign: "center",
+                  fontStyle: "italic",
+                }}
+              >
+                Kalem bulunamadı
+              </td>
+            </tr>
+          )}
 
         {showTotals && (
           <tr>
@@ -390,7 +399,9 @@ export function BirimFiyatCetveli({
             marginTop: "16px",
           }}
         >
-          <div style={{ fontStyle: "italic", fontSize: "9.5pt", color: "#333" }}>
+          <div
+            style={{ fontStyle: "italic", fontSize: "9.5pt", color: "#333" }}
+          >
             Para Birimi: Türk Lirası (TL)
           </div>
           <div
@@ -404,7 +415,13 @@ export function BirimFiyatCetveli({
             <div>Firma veya Kişinin</div>
             <div>Ad Soyad/İmza/Kaşe</div>
             {(data.teklifSahibi || data.selectedFirma?.unvan) && (
-              <div style={{ marginTop: "6px", fontWeight: "bold", fontSize: "9.5pt" }}>
+              <div
+                style={{
+                  marginTop: "6px",
+                  fontWeight: "bold",
+                  fontSize: "9.5pt",
+                }}
+              >
                 <EditableField
                   name="teklifSahibi"
                   value={data.teklifSahibi || data.selectedFirma?.unvan || ""}

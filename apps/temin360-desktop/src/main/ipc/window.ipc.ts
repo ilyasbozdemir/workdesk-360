@@ -40,15 +40,22 @@ export function registerWindowIpcHandlers(options: WindowIpcOptions): void {
   })
 
   // Shell / URL Handlers
+  const ALLOWED_EXTERNAL_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:']
+
   const handleOpenExternal = (url: unknown): void => {
     if (url && typeof url === 'string') {
       try {
         const parsed = new URL(url)
-        if (['http:', 'https:', 'mailto:'].includes(parsed.protocol)) {
-          shell.openExternal(url)
+        if (ALLOWED_EXTERNAL_PROTOCOLS.includes(parsed.protocol)) {
+          console.info(`[shell:openExternal] Açılıyor: ${parsed.protocol} -> ${url}`)
+          shell.openExternal(url).catch((err) => {
+            console.warn(`[shell:openExternal] Açılamadı (${url}):`, err)
+          })
+        } else {
+          console.warn(`[shell:openExternal] İzin verilmeyen protokol: ${parsed.protocol} (${url})`)
         }
-      } catch {
-        // Invalid URL
+      } catch (err) {
+        console.warn(`[shell:openExternal] Geçersiz URL (${url}):`, err)
       }
     }
   }
@@ -65,11 +72,13 @@ export function registerWindowIpcHandlers(options: WindowIpcOptions): void {
     if (url && typeof url === 'string') {
       try {
         const parsed = new URL(url)
-        if (['http:', 'https:', 'mailto:'].includes(parsed.protocol)) {
-          return shell.openExternal(url)
+        if (ALLOWED_EXTERNAL_PROTOCOLS.includes(parsed.protocol)) {
+          console.info(`[shell:openExternal] Açılıyor: ${parsed.protocol} -> ${url}`)
+          return await shell.openExternal(url)
         }
-      } catch {
-        // Invalid URL
+        console.warn(`[shell:openExternal] İzin verilmeyen protokol: ${parsed.protocol} (${url})`)
+      } catch (err) {
+        console.warn(`[shell:openExternal] Geçersiz URL (${url}):`, err)
       }
     }
     return Promise.resolve()

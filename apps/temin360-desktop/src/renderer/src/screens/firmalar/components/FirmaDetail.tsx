@@ -10,7 +10,9 @@ import {
   ChevronRight,
   ClipboardList,
   CreditCard,
+  Download,
   Edit2,
+  ExternalLink,
   FileText,
   Info,
   Mail,
@@ -20,6 +22,7 @@ import {
   Power,
   PowerOff,
   RefreshCw,
+  Send,
   ShieldAlert,
   Trash2,
   Trophy,
@@ -32,7 +35,10 @@ import { FirmaFaturalariTab } from './FirmaFaturalariTab'
 import { FirmaKisilerTab } from './FirmaKisilerTab'
 import { FirmaBankaHesaplariTab } from './FirmaBankaHesaplariTab'
 import { FirmaIletisimNotlariTab } from './FirmaIletisimNotlariTab'
+import { FirmaMailModal } from './FirmaMailModal'
 import { CopyButton, FirmaDetailOverview, ImzaSirkuleriBadge } from './FirmaDetailOverview'
+import { exportService } from '../../../services/export/exportPlatform'
+import { firmVCardMapper } from '../../../services/export/mappers/TeminExportMappers'
 import {
   useFirmaIliskiOzeti,
   useFirmaKisileriHooks,
@@ -140,6 +146,36 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
   isBusy
 }) => {
   const [activeTab, setActiveTab] = useState<DetailTab>(initialTab ?? 'info')
+  const [isMailModalOpen, setIsMailModalOpen] = useState(false)
+  const [firmaLogo, setFirmaLogo] = useState<string | null>(null)
+
+  React.useEffect(() => {
+    if (!firmaId || !window.electron?.ipcRenderer) {
+      setFirmaLogo(null)
+      return
+    }
+    let cancelled = false
+    const key = `firma_logo_${firmaId}`
+    const loadLogo = (): void => {
+      window.electron.ipcRenderer
+        .invoke('db:get-settings')
+        .then((res: { success?: boolean; data?: Record<string, string> }) => {
+          if (cancelled || !res?.success || !res.data) return
+          setFirmaLogo(res.data[key] || null)
+        })
+        .catch(() => {})
+    }
+    loadLogo()
+    const onLogoChanged = (ev: Event): void => {
+      const detail = (ev as CustomEvent<{ firmaId?: number }>).detail
+      if (!detail?.firmaId || detail.firmaId === firmaId) loadLogo()
+    }
+    window.addEventListener('firma_logo_changed', onLogoChanged)
+    return () => {
+      cancelled = true
+      window.removeEventListener('firma_logo_changed', onLogoChanged)
+    }
+  }, [firmaId])
 
   React.useEffect(() => {
     if (initialTab) {
@@ -191,6 +227,31 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
           >
             {isPasif ? <Power className="w-3.5 h-3.5" /> : <PowerOff className="w-3.5 h-3.5" />}
             <span className="hidden md:inline">{isPasif ? 'Aktifleştir' : 'Pasife Al'}</span>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const safeSlug = String(firma.unvan || `firma-${firma.id}`)
+                .toLowerCase()
+                .replace(/[^a-z0-9ğüşöçıİĞÜŞÖÇ]+/gi, '-')
+                .replace(/^-+|-+$/g, '')
+                .slice(0, 60)
+              void exportService.export({
+                format: 'vcard',
+                data: [firmVCardMapper.map(firma as any)],
+                options: {
+                  version: '4.0',
+                  fileNameBase: safeSlug || `firma-${firma.id}`,
+                  sourceModule: 'temin360.firmalar.detail'
+                }
+              })
+            }}
+            disabled={isBusy}
+            title="Bu firmanın rehber dosyasını (.vcf) indir"
+            className="h-8 px-2.5 text-xs font-semibold rounded-xl gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Rehber (.vcf)</span>
           </Button>
           <Button
             variant="outline"
@@ -293,17 +354,96 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
     { id: 'faturalar', label: `Faturalar${countSuffix(ozet?.faturaSayisi)}`, icon: FileText }
   ]
 
+  const phoneValue = firma.telefon || firma.birincil_kisi_telefon || null
+  const emailValue = firma.email || firma.kep_adresi || null
+  const fullAddress = [firma.adres, konum, firma.posta_kodu].filter(Boolean).join(', ') || null
+  const cleanTelHref = phoneValue ? `tel:${phoneValue.replace(/[^\d+]/g, '')}` : null
+
+  const openExternalLink = (href: string, label: string): void => {
+    console.info(`[FirmaDetail] ${label} tetiklendi:`, href)
+    const shellApi = (window as any).electron?.openExternal
+    if (typeof shellApi === 'function') {
+      Promise.resolve(shellApi(href)).catch((err) => {
+        console.warn(`[FirmaDetail] ${label} openExternal hatası:`, err)
+      })
+      return
+    }
+    if (window.electron?.ipcRenderer) {
+      window.electron.ipcRenderer
+        .invoke('shell:openExternal', href)
+        .catch((err) => {
+          console.warn(`[FirmaDetail] ${label} shell:openExternal hatası:`, err)
+        })
+      return
+    }
+    window.open(href, '_self')
+  }
+
   const quickFacts: Array<{
     icon: React.ElementType
     label: string
     value: string | null
+    copyValue?: string | null
     sub?: string | null
     mono?: boolean
+    actions?: React.ReactNode
   }> = [
     { icon: ShieldAlert, label: kimlik.etiket === 'VKN' ? 'Vergi No' : 'T.C. Kimlik No', value: kimlik.deger, sub: firma.vergi_dairesi ? `${firma.vergi_dairesi} V.D.` : null, mono: true },
-    { icon: Phone, label: 'Telefon', value: firma.telefon || firma.birincil_kisi_telefon || null, sub: !firma.telefon && firma.birincil_kisi_telefon ? 'Birincil kişi' : null, mono: true },
-    { icon: Mail, label: 'E-posta', value: firma.email || firma.kep_adresi || null, sub: !firma.email && firma.kep_adresi ? 'KEP adresi' : null },
-    { icon: MapPin, label: 'Konum', value: konum || null, sub: firma.adres || null }
+    {
+      icon: Phone,
+      label: 'Telefon',
+      value: phoneValue,
+      sub: !firma.telefon && firma.birincil_kisi_telefon ? 'Birincil kişi' : null,
+      mono: true,
+      actions: cleanTelHref ? (
+        <button
+          type="button"
+          onClick={() => openExternalLink(cleanTelHref, 'Ara (tel:)')}
+          title={`Telefonla ara (${cleanTelHref})`}
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:text-emerald-300 text-[10px] font-semibold transition-colors cursor-pointer"
+        >
+          <Phone className="w-2.5 h-2.5" />
+          Ara
+        </button>
+      ) : null
+    },
+    {
+      icon: Mail,
+      label: 'E-posta',
+      value: emailValue,
+      sub: !firma.email && firma.kep_adresi ? 'KEP adresi' : null,
+      actions: emailValue ? (
+        <div className="flex flex-wrap items-center gap-1 mt-1">
+          <button
+            type="button"
+            onClick={() => setIsMailModalOpen(true)}
+            title="E-posta gönderme ekranını aç (Kayıtlı SMTP veya farklı hesap)"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 dark:text-blue-300 text-[10px] font-semibold transition-colors cursor-pointer"
+          >
+            <Send className="w-2.5 h-2.5" />
+            E-posta Gönder
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              openExternalLink(`mailto:${encodeURIComponent(emailValue.trim())}`, 'Mailto')
+            }
+            title="Varsayılan mail uygulamasında (farklı hesapla) aç"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-[10px] font-semibold transition-colors cursor-pointer"
+          >
+            <ExternalLink className="w-2.5 h-2.5" />
+            Mailto
+          </button>
+        </div>
+      ) : null
+    },
+    {
+      icon: MapPin,
+      label: 'Konum',
+      value: konum || null,
+      copyValue: fullAddress,
+      sub: firma.adres || null
+    }
   ]
 
   return wrapper(
@@ -375,15 +515,23 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-start gap-4 p-4 sm:p-5">
           <div
             className={cn(
-              'w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border',
-              firma.kara_liste === 1
-                ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 border-rose-200/60 dark:border-rose-900/60'
-                : isPasif
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
-                  : 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/60'
+              'w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border overflow-hidden',
+              firmaLogo
+                ? 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700'
+                : firma.kara_liste === 1
+                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 border-rose-200/60 dark:border-rose-900/60'
+                  : isPasif
+                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
+                    : 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/60'
             )}
           >
-            {isGercek ? <User className="w-7 h-7" /> : <Building2 className="w-7 h-7" />}
+            {firmaLogo ? (
+              <img src={firmaLogo} alt={firma.unvan} className="w-full h-full object-contain p-1.5" />
+            ) : isGercek ? (
+              <User className="w-7 h-7" />
+            ) : (
+              <Building2 className="w-7 h-7" />
+            )}
           </div>
 
           <div className="flex-1 min-w-0">
@@ -437,29 +585,36 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
 
         {/* Hızlı bilgi şeridi */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border-t border-slate-100 dark:border-slate-800 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-slate-800">
-          {quickFacts.map(({ icon: Icon, label, value, sub, mono }) => (
+          {quickFacts.map(({ icon: Icon, label, value, copyValue, sub, mono, actions }) => (
             <div key={label} className="group/row px-4 py-3 flex items-start gap-2.5 min-w-0">
               <Icon className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</div>
-                <div className="flex items-center gap-1 min-w-0">
+                <div className="flex items-center gap-1 min-w-0 flex-wrap">
                   <span
                     className={cn(
                       'text-xs font-semibold truncate',
                       value ? 'text-slate-800 dark:text-slate-100' : 'text-slate-300 dark:text-slate-600',
                       mono && value && 'font-mono'
                     )}
-                    title={value ?? undefined}
+                    title={(copyValue || value) ?? undefined}
                   >
                     {value || 'Belirtilmemiş'}
                   </span>
-                  {value && <CopyButton value={value} label={label} />}
+                  {(copyValue || value) && (
+                    <CopyButton
+                      value={copyValue || value || ''}
+                      label={label === 'Konum' ? 'Tam Adres' : label}
+                    />
+                  )}
+                  {label === 'Telefon' && actions}
                 </div>
                 {sub && (
                   <div className="text-[11px] text-slate-500 truncate" title={sub}>
                     {sub}
                   </div>
                 )}
+                {label !== 'Telefon' && actions}
               </div>
             </div>
           ))}
@@ -580,6 +735,14 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
           )}
         </div>
       </div>
+      {emailValue && (
+        <FirmaMailModal
+          isOpen={isMailModalOpen}
+          onClose={() => setIsMailModalOpen(false)}
+          firmaUnvan={firma.unvan}
+          toEmail={emailValue}
+        />
+      )}
     </>
   )
 }

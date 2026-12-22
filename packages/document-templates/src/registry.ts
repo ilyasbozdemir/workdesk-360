@@ -20,8 +20,8 @@ import {
   fiyatArastirmaMektubuRoute,
 } from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu";
 import {
-  birimFiyatTeklifMektubuRoute,
   BirimFiyatTeklifMektubu,
+  birimFiyatTeklifMektubuRoute,
 } from "./templates/birim-fiyat-teklif-mektubu";
 import {
   BirimFiyatCetveli,
@@ -648,7 +648,7 @@ export const templateRegistry = {
   butce_sorgusu: {
     id: "butce-sorgusu",
     name: "ButceSorgusu",
-    title: "Bütçe Ödenek Kontrol ve Bloke Belgesi",
+    title: "Bütçe Sorgusu",
     category: "3-siparis-ve-sozlesme",
     categoryLabel: "Sipariş & Sözleşme",
     description:
@@ -661,7 +661,7 @@ export const templateRegistry = {
     mapping: butceSorgusuMapping,
     version: 1,
     capabilities: { ...DEFAULT_CAPS, supportsOlur: false, supportsLogos: true },
-    standartFormAdi: "Bütçe Ödenek Kontrol ve Bloke Belgesi",
+    standartFormAdi: "Bütçe Sorgusu",
   },
   dogrudan_temin_sozlesmesi: {
     id: "dogrudan-temin-sozlesmesi",

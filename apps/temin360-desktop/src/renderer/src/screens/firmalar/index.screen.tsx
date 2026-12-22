@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { matchesTurkishSearch } from "../../../../shared/utils/turkishSearch";
+import { useTabStore } from "../../store/tabStore";
 import { FirmaInput, useFirmalarHooks } from "./firmalar.hooks";
 import { useFirmaAksiyonlari } from "./useFirmaAksiyonlari";
 import { Button } from "../../components/ui/Button";
@@ -129,12 +131,37 @@ export default function FirmalarScreen(): React.JSX.Element {
   const [selectedExportFormat, setSelectedExportFormat] = useState<"vcard" | "csv" | "json" | "ods">("vcard");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dataViewMode, setDataViewMode] = useState<DataViewMode>("grid");
+  const routeSearch = useSearch({ strict: false }) as {
+    firmaId?: number | string;
+    tab?: string;
+    firmaAdi?: string;
+  };
+  const parsedRouteFirmaId = useMemo(() => {
+    const raw = routeSearch?.firmaId;
+    const n = raw !== undefined && raw !== null && raw !== "" ? Number(raw) : NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, [routeSearch?.firmaId]);
+  const parsedRouteTab: FirmaDetailTab = useMemo(() => {
+    const raw = typeof routeSearch?.tab === "string" ? routeSearch.tab : "";
+    return VALID_DETAIL_TABS.has(raw) ? (raw as FirmaDetailTab) : "info";
+  }, [routeSearch?.tab]);
+
   const [viewingFirmaId, setViewingFirmaId] = useState<number | null>(
-    () => readFirmaDeepLinkFromLocation().firmaId,
+    () => parsedRouteFirmaId ?? readFirmaDeepLinkFromLocation().firmaId,
   );
   const [detailInitialTab, setDetailInitialTab] = useState<FirmaDetailTab>(
-    () => readFirmaDeepLinkFromLocation().tab,
+    () =>
+      parsedRouteFirmaId !== null
+        ? parsedRouteTab
+        : readFirmaDeepLinkFromLocation().tab,
   );
+
+  useEffect(() => {
+    if (parsedRouteFirmaId !== null) {
+      setViewingFirmaId(parsedRouteFirmaId);
+      setDetailInitialTab(parsedRouteTab);
+    }
+  }, [parsedRouteFirmaId, parsedRouteTab]);
 
   useEffect(() => {
     const syncFromUrl = (): void => {
@@ -156,6 +183,14 @@ export default function FirmalarScreen(): React.JSX.Element {
     () => (viewingFirmaId != null ? firmalar.find((f: any) => f.id === viewingFirmaId) ?? null : null),
     [firmalar, viewingFirmaId],
   );
+
+  useEffect(() => {
+    if (!viewingFirma?.id || !viewingFirma?.unvan) return;
+    const { activeTabPath, updateTabLabel } = useTabStore.getState();
+    if (activeTabPath.includes(`firmaId=${viewingFirma.id}`)) {
+      updateTabLabel(activeTabPath, viewingFirma.unvan);
+    }
+  }, [viewingFirma?.id, viewingFirma?.unvan]);
 
   const candidateCount = firmalar.filter(
     (f: any) =>
@@ -384,29 +419,11 @@ export default function FirmalarScreen(): React.JSX.Element {
   });
 
   if (viewingFirmaId !== null) {
-    return (
-      <>
-        <FirmaDetail
-          firmaId={viewingFirmaId}
-          firma={viewingFirma as any}
-          initialTab={detailInitialTab}
-          isLoading={isLoadingFirmalar}
-          isError={isFirmalarError}
-          errorMessage={firmalarError instanceof Error ? firmalarError.message : null}
-          onRetry={() => {
-            void refetchFirmalar();
-          }}
-          onBack={() => {
-            setViewingFirmaId(null);
-            setDetailInitialTab("info");
-          }}
-          onEdit={openEditForFirma}
-          onDelete={handleDetailDelete}
-          onToggleAktiflik={handleDetailToggleAktiflik}
-          isBusy={busyFirmaId === viewingFirmaId}
-        />
+    if (isModalOpen) {
+      return (
         <FirmaModal
           isOpen={isModalOpen}
+          inline
           onClose={() => setIsModalOpen(false)}
           editingId={editingId}
           form={form}
@@ -415,7 +432,28 @@ export default function FirmalarScreen(): React.JSX.Element {
           showExtraFields={showExtraFields}
           setShowExtraFields={setShowExtraFields}
         />
-      </>
+      );
+    }
+    return (
+      <FirmaDetail
+        firmaId={viewingFirmaId}
+        firma={viewingFirma as any}
+        initialTab={detailInitialTab}
+        isLoading={isLoadingFirmalar}
+        isError={isFirmalarError}
+        errorMessage={firmalarError instanceof Error ? firmalarError.message : null}
+        onRetry={() => {
+          void refetchFirmalar();
+        }}
+        onBack={() => {
+          setViewingFirmaId(null);
+          setDetailInitialTab("info");
+        }}
+        onEdit={openEditForFirma}
+        onDelete={handleDetailDelete}
+        onToggleAktiflik={handleDetailToggleAktiflik}
+        isBusy={busyFirmaId === viewingFirmaId}
+      />
     );
   }
 

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Building2, CheckCircle2, ChevronDown, ChevronUp, User, XCircle } from 'lucide-react'
+import { ArrowLeft, Building2, CheckCircle2, ChevronDown, ChevronUp, User, XCircle } from 'lucide-react'
 import {
   sanitizeNumericInput,
   validateTckn,
@@ -8,6 +8,7 @@ import {
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
+import { LogoUploadCard } from '../../kurum/components/LogolarTab'
 import { FirmaInput } from '../firmalar.hooks'
 import { cn } from '../../../utils/cn'
 
@@ -72,6 +73,7 @@ interface FirmaModalProps {
   handleSubmit: (e: React.FormEvent) => Promise<void>
   showExtraFields: boolean
   setShowExtraFields: (val: boolean) => void
+  inline?: boolean
 }
 
 export const FirmaModal: React.FC<FirmaModalProps> = ({
@@ -82,7 +84,8 @@ export const FirmaModal: React.FC<FirmaModalProps> = ({
   handleChange,
   handleSubmit,
   showExtraFields,
-  setShowExtraFields
+  setShowExtraFields,
+  inline = false
 }) => {
   const isGercek = form.firma_tipi === 'GERCEK'
   const tcknStr = (form.tc_kimlik_no || '').trim()
@@ -90,18 +93,48 @@ export const FirmaModal: React.FC<FirmaModalProps> = ({
   const tcknValid = tcknStr.length > 0 && validateTckn(tcknStr)
   const vknValid = vknStr.length > 0 && validateVergiNo(vknStr)
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={editingId ? 'Firma Bilgilerini Düzenle' : 'Yeni Tedarikçi Firma Ekle'}
-      description={
-        editingId
-          ? 'Firma bilgilerini güncelleyerek kaydedin.'
-          : 'Tedarikçi firma bilgilerini sisteme kaydedin. Kişiler ve banka hesapları detay ekranından yönetilir.'
-      }
-      className="max-w-2xl"
-    >
+  const [firmaLogo, setFirmaLogo] = React.useState<string | null>(null)
+  const [logoStatus, setLogoStatus] = React.useState<{ type: 'success' | 'error'; msg: string } | null>(null)
+  const logoSettingsKey = editingId ? `firma_logo_${editingId}` : null
+
+  React.useEffect(() => {
+    if (!isOpen || !logoSettingsKey || !window.electron?.ipcRenderer) {
+      setFirmaLogo(null)
+      setLogoStatus(null)
+      return
+    }
+    let cancelled = false
+    window.electron.ipcRenderer
+      .invoke('db:get-settings')
+      .then((res: { success?: boolean; data?: Record<string, string> }) => {
+        if (cancelled || !res?.success || !res.data) return
+        setFirmaLogo(res.data[logoSettingsKey] || null)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, logoSettingsKey])
+
+  const handleLogoChange = (val: string | null): void => {
+    setFirmaLogo(val)
+    if (!logoSettingsKey || !editingId || !window.electron?.ipcRenderer) return
+    void window.electron.ipcRenderer
+      .invoke('db:save-settings', { [logoSettingsKey]: val || '' })
+      .then(() => {
+        window.dispatchEvent(new CustomEvent('firma_logo_changed', { detail: { firmaId: editingId } }))
+      })
+      .catch(() => {
+        setLogoStatus({ type: 'error', msg: 'Logo kaydedilemedi.' })
+      })
+  }
+
+  const titleText = editingId ? 'Firma Bilgilerini Düzenle' : 'Yeni Tedarikçi Firma Ekle'
+  const descText = editingId
+    ? 'Firma bilgilerini güncelleyerek kaydedin.'
+    : 'Tedarikçi firma bilgilerini sisteme kaydedin. Kişiler ve banka hesapları detay ekranından yönetilir.'
+
+  const formContent = (
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Gerçek / Tüzel Kişi Seçimi */}
         <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
@@ -457,6 +490,34 @@ export const FirmaModal: React.FC<FirmaModalProps> = ({
           </div>
         )}
 
+        {/* Kurumsal Firma Logosu (düzenleme modunda) */}
+        {editingId && (
+          <div className="space-y-2">
+            <LogoUploadCard
+              title="Kurumsal Firma Logosu"
+              description="Firma kartında ve iletişim çıktılarında gösterilir. Şeffaf PNG veya SVG önerilir (Kare 1:1 → 512×512 px, Yatay 2:1 → 300×150 px)."
+              value={firmaLogo}
+              onChange={handleLogoChange}
+              recommendedSize="512×512 px (1:1) · Yatay: 300×150 px"
+              maxDimension={512}
+              onError={(msg) => setLogoStatus({ type: 'error', msg })}
+              onSuccess={(msg) => setLogoStatus({ type: 'success', msg })}
+            />
+            {logoStatus && (
+              <p
+                className={cn(
+                  'text-[11px] font-medium px-1',
+                  logoStatus.type === 'success'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                )}
+              >
+                {logoStatus.msg}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800 mt-6">
           <Button type="button" variant="outline" onClick={onClose}>
             İptal
@@ -466,6 +527,49 @@ export const FirmaModal: React.FC<FirmaModalProps> = ({
           </Button>
         </div>
       </form>
+  )
+
+  if (inline) {
+    if (!isOpen) return null
+    return (
+      <div className="p-4 sm:p-6 flex flex-col gap-4 w-full h-full overflow-y-auto max-h-full animate-in fade-in duration-200">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-4 py-3 shadow-2xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="h-8 px-2.5 text-xs font-semibold rounded-xl gap-1.5 shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Geri
+            </Button>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                {titleText}
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {descText}
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xs max-w-4xl w-full">
+          {formContent}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={titleText}
+      description={descText}
+      className="max-w-2xl"
+    >
+      {formContent}
     </Modal>
   )
 }
