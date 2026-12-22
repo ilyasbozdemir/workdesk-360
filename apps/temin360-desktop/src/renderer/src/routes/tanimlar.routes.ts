@@ -63,6 +63,12 @@ export const tanimlarRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.FIRMALAR,
+    validateSearch: (
+      search: Record<string, unknown>
+    ): { firmaId?: number; tab?: string } => ({
+      firmaId: search.firmaId ? Number(search.firmaId) || undefined : undefined,
+      tab: typeof search.tab === "string" ? search.tab : undefined,
+    }),
     component: FirmalarScreen,
   }),
   createRoute({

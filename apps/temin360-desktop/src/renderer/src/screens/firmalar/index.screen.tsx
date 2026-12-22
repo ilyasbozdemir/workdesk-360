@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { matchesTurkishSearch } from "../../../../shared/utils/turkishSearch";
 import { FirmaInput, useFirmalarHooks } from "./firmalar.hooks";
 import { useFirmaAksiyonlari } from "./useFirmaAksiyonlari";
@@ -30,7 +30,7 @@ import {
 } from "../../components/ui/DropdownMenu";
 
 // Sub-components
-import { FirmaDetail } from "./components/FirmaDetail";
+import { FirmaDetail, type FirmaDetailTab } from "./components/FirmaDetail";
 import { FirmaGrid } from "./components/FirmaGrid";
 import { FirmaList } from "./components/FirmaList";
 import { FirmaModal } from "./components/FirmaModal";
@@ -77,6 +77,35 @@ const emptyFirma: FirmaInput = {
   sorumlu_personel_id: null,
 };
 
+const VALID_DETAIL_TABS: ReadonlySet<string> = new Set<FirmaDetailTab>([
+  "info",
+  "kisiler",
+  "banka",
+  "notlar",
+  "teminler",
+  "faturalar",
+]);
+
+function readFirmaDeepLinkFromLocation(): { firmaId: number | null; tab: FirmaDetailTab } {
+  if (typeof window === "undefined") return { firmaId: null, tab: "info" };
+  try {
+    const hashQuery = window.location.hash.includes("?")
+      ? window.location.hash.split("?").slice(1).join("?")
+      : "";
+    const params = new URLSearchParams(hashQuery || window.location.search);
+    const rawId = params.get("firmaId");
+    const parsedId = rawId ? Number(rawId) : NaN;
+    const rawTab = params.get("tab") || "";
+    const tab = VALID_DETAIL_TABS.has(rawTab) ? (rawTab as FirmaDetailTab) : "info";
+    return {
+      firmaId: Number.isFinite(parsedId) && parsedId > 0 ? parsedId : null,
+      tab,
+    };
+  } catch {
+    return { firmaId: null, tab: "info" };
+  }
+}
+
 export default function FirmalarScreen(): React.JSX.Element {
   const queryClient = useQueryClient();
   const alert = useAlert();
@@ -100,7 +129,28 @@ export default function FirmalarScreen(): React.JSX.Element {
   const [selectedExportFormat, setSelectedExportFormat] = useState<"vcard" | "csv" | "json" | "ods">("vcard");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dataViewMode, setDataViewMode] = useState<DataViewMode>("grid");
-  const [viewingFirmaId, setViewingFirmaId] = useState<number | null>(null);
+  const [viewingFirmaId, setViewingFirmaId] = useState<number | null>(
+    () => readFirmaDeepLinkFromLocation().firmaId,
+  );
+  const [detailInitialTab, setDetailInitialTab] = useState<FirmaDetailTab>(
+    () => readFirmaDeepLinkFromLocation().tab,
+  );
+
+  useEffect(() => {
+    const syncFromUrl = (): void => {
+      const link = readFirmaDeepLinkFromLocation();
+      if (link.firmaId !== null) {
+        setViewingFirmaId(link.firmaId);
+        setDetailInitialTab(link.tab);
+      }
+    };
+    window.addEventListener("popstate", syncFromUrl);
+    window.addEventListener("hashchange", syncFromUrl);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener("hashchange", syncFromUrl);
+    };
+  }, []);
 
   const viewingFirma = useMemo(
     () => (viewingFirmaId != null ? firmalar.find((f: any) => f.id === viewingFirmaId) ?? null : null),
@@ -143,6 +193,7 @@ export default function FirmalarScreen(): React.JSX.Element {
   };
 
   const handleViewClick = (firma: any) => {
+    setDetailInitialTab("info");
     setViewingFirmaId(firma.id);
   };
 
@@ -338,13 +389,17 @@ export default function FirmalarScreen(): React.JSX.Element {
         <FirmaDetail
           firmaId={viewingFirmaId}
           firma={viewingFirma as any}
+          initialTab={detailInitialTab}
           isLoading={isLoadingFirmalar}
           isError={isFirmalarError}
           errorMessage={firmalarError instanceof Error ? firmalarError.message : null}
           onRetry={() => {
             void refetchFirmalar();
           }}
-          onBack={() => setViewingFirmaId(null)}
+          onBack={() => {
+            setViewingFirmaId(null);
+            setDetailInitialTab("info");
+          }}
           onEdit={openEditForFirma}
           onDelete={handleDetailDelete}
           onToggleAktiflik={handleDetailToggleAktiflik}

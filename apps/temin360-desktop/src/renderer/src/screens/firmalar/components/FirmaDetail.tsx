@@ -50,10 +50,13 @@ import { cn } from '../../../utils/cn'
 
 export type FirmaDetailRecord = Firma & Record<string, any>
 
+export type FirmaDetailTab = 'info' | 'kisiler' | 'banka' | 'notlar' | 'teminler' | 'faturalar'
+
 interface FirmaDetailProps {
   firmaId: number
   /** react-query `firmalar` önbelleğinden türetilen GÜNCEL kayıt (snapshot değil). */
   firma: FirmaDetailRecord | null
+  initialTab?: FirmaDetailTab
   isLoading: boolean
   isError: boolean
   errorMessage?: string | null
@@ -65,7 +68,7 @@ interface FirmaDetailProps {
   isBusy?: boolean
 }
 
-type DetailTab = 'info' | 'kisiler' | 'banka' | 'notlar' | 'teminler' | 'faturalar'
+type DetailTab = FirmaDetailTab
 
 // ---------------------------------------------------------------------------
 // Durum ekranları (loading / error / not-found)
@@ -125,6 +128,7 @@ const StateMessage: React.FC<{
 export const FirmaDetail: React.FC<FirmaDetailProps> = ({
   firmaId,
   firma,
+  initialTab,
   isLoading,
   isError,
   errorMessage,
@@ -135,7 +139,13 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
   onToggleAktiflik,
   isBusy
 }) => {
-  const [activeTab, setActiveTab] = useState<DetailTab>('info')
+  const [activeTab, setActiveTab] = useState<DetailTab>(initialTab ?? 'info')
+
+  React.useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab)
+    }
+  }, [firmaId, initialTab])
   const { kisiler, isLoadingKisiler } = useFirmaKisileriHooks(firmaId, false)
   const { iliskiOzeti, isLoadingIliskiOzeti, isIliskiOzetiError, refetchIliskiOzeti } =
     useFirmaIliskiOzeti(firmaId)

@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Award, ExternalLink, Plus, Receipt } from 'lucide-react'
+import { ArrowUpRight, Award, ExternalLink, Plus, Receipt } from 'lucide-react'
 import { FaturaKayitModal } from '../../../components/fatura/FaturaKayitModal'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 import { useTabStore } from '../../../store/tabStore'
@@ -61,6 +61,38 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
   )
   const visibleInvoices = onlyWinner && kazananFirma ? winnerInvoices : faturalar
 
+  const openFirmaDetail = (firmaId: number | null | undefined, tab?: 'info' | 'faturalar'): void => {
+    const id = Number(firmaId)
+    if (!Number.isFinite(id) || id <= 0) return
+    addTab(APP_ROUTES.FIRMALAR)
+    navigate({
+      to: APP_ROUTES.FIRMALAR as any,
+      search: {
+        firmaId: id,
+        ...(tab ? { tab } : {})
+      } as any
+    })
+  }
+
+  useEffect(() => {
+    console.info('[GelenFaturalarTab] Eşleşme durumu', {
+      activeDosyaId: activeDosya?.id ?? null,
+      kazananFirma: kazananFirma
+        ? { firma_id: kazananFirma.firma_id, unvan: kazananFirma.unvan, vergi_no: kazananFirma.vergi_no }
+        : null,
+      totalFaturalar: faturalar.length,
+      winnerMatchedCount: winnerInvoices.length,
+      sampleFaturalar: faturalar.slice(0, 5).map((f) => ({
+        id: f?.id,
+        temin_dosya_id: f?.temin_dosya_id,
+        firma_id: f?.firma_id,
+        tedarikci_vkn: f?.tedarikci_vkn,
+        fatura_no_orijinal: f?.fatura_no_orijinal,
+        durum: f?.durum
+      }))
+    })
+  }, [activeDosya?.id, kazananFirma, faturalar, winnerInvoices.length])
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -103,10 +135,26 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
                 Kazanan Firma (Yüklenici)
               </div>
               {kazananFirma ? (
-                <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                  {kazananFirma.unvan}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  {kazananFirma.firma_id ? (
+                    <button
+                      type="button"
+                      onClick={() => openFirmaDetail(kazananFirma.firma_id, 'info')}
+                      title="Firma detay kartını aç"
+                      className="group inline-flex items-center gap-1 text-left text-xs font-extrabold text-slate-900 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer min-w-0"
+                    >
+                      <span className="truncate underline decoration-transparent group-hover:decoration-current underline-offset-2">
+                        {kazananFirma.unvan}
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-emerald-600/80 dark:text-emerald-400/80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    </button>
+                  ) : (
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                      {kazananFirma.unvan}
+                    </span>
+                  )}
                   {kazananFirma.vergi_no && (
-                    <span className="ml-2 font-mono font-normal text-slate-500">
+                    <span className="font-mono text-[11px] font-normal text-slate-500">
                       VKN: {kazananFirma.vergi_no}
                     </span>
                   )}
@@ -119,8 +167,30 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
             </div>
           </div>
           {kazananFirma && (
-            <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
-              Eşleşen Fatura: <span className="font-mono">{winnerInvoices.length}</span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {kazananFirma.firma_id && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openFirmaDetail(kazananFirma.firma_id, 'info')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-white/80 dark:bg-slate-900/80 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 transition-colors cursor-pointer"
+                  >
+                    <span>Firma Detayı</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openFirmaDetail(kazananFirma.firma_id, 'faturalar')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300/80 dark:border-emerald-700/70 bg-white/80 dark:bg-slate-900/80 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 transition-colors cursor-pointer"
+                  >
+                    <Receipt className="w-3 h-3" />
+                    <span>Firma Faturaları</span>
+                  </button>
+                </>
+              )}
+              <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200 pl-1">
+                Eşleşen Fatura: <span className="font-mono">{winnerInvoices.length}</span>
+              </div>
             </div>
           )}
         </div>
@@ -179,7 +249,19 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
                     <td className="p-3 font-mono font-bold">{f.fatura_no_orijinal}</td>
                     <td className="p-3">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span>{f.tedarikci_unvan || f.tedarikci_vkn}</span>
+                        {f.firma_id ? (
+                          <button
+                            type="button"
+                            onClick={() => openFirmaDetail(f.firma_id, 'faturalar')}
+                            title="Bu firmanın fatura geçmişini aç"
+                            className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-blue-400 hover:underline underline-offset-2 cursor-pointer"
+                          >
+                            <span>{f.tedarikci_unvan || f.tedarikci_vkn}</span>
+                            <ArrowUpRight className="w-3 h-3 opacity-60" />
+                          </button>
+                        ) : (
+                          <span>{f.tedarikci_unvan || f.tedarikci_vkn}</span>
+                        )}
                         {winnerMatch && (
                           <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 text-[9px] font-bold">
                             Kazanan

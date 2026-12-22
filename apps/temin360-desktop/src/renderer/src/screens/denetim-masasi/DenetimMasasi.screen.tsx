@@ -174,6 +174,13 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
         setFaturalar(
           fatRes?.success && Array.isArray(fatRes.data) ? fatRes.data : [],
         );
+        console.info("[DenetimMasasi] fatura:list yüklendi", {
+          activeDosyaId,
+          success: fatRes?.success,
+          count: Array.isArray(fatRes?.data) ? fatRes.data.length : -1,
+          error: fatRes?.error,
+          invitedFirmsCount: Array.isArray(firmRes?.data) ? firmRes.data.length : -1,
+        });
         setAttachments(
           attRes?.success && Array.isArray(attRes.data) ? attRes.data : [],
         );
@@ -187,6 +194,12 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
         setFaturalar(
           fatRes?.success && Array.isArray(fatRes.data) ? fatRes.data : [],
         );
+        console.info("[DenetimMasasi] fatura:list (tüm dosyalar) yüklendi", {
+          activeDosyaId: null,
+          success: fatRes?.success,
+          count: Array.isArray(fatRes?.data) ? fatRes.data.length : -1,
+          error: fatRes?.error,
+        });
         setAttachments([]);
         setInvitedFirms([]);
       }

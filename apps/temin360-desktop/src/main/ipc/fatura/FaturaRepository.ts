@@ -190,7 +190,7 @@ export class FaturaRepository {
     )
 
     const existsStmt = this.db.prepare(
-      `SELECT id FROM faturalar
+      `SELECT id, temin_dosya_id, durum FROM faturalar
        WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
        LIMIT 1`
     )
@@ -205,6 +205,15 @@ export class FaturaRepository {
     )
 
     let inserted = 0
+    const stats = {
+      dossiersScanned: dossiers.length,
+      dossiersWithPrefs: 0,
+      skippedNoWinnerVkn: 0,
+      skippedInvalidVkn: 0,
+      skippedNoDate: 0,
+      skippedInvalidNo: 0,
+      skippedAlreadyExists: 0
+    }
     const tx = this.db.transaction(() => {
       for (const d of dossiers) {
         let prefs: Record<string, any> | null = null
@@ -213,7 +222,8 @@ export class FaturaRepository {
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
             prefs = parsed
           }
-        } catch {
+        } catch (err) {
+          console.warn(`[FaturaSync] dosyaId=${d.id} sablon_tercihleri JSON parse hatası:`, err)
           continue
         }
         if (!prefs) continue
@@ -221,6 +231,7 @@ export class FaturaRepository {
         const prefsFaturalar = Array.isArray(prefs.faturalar) ? prefs.faturalar : []
         const prefsTutanaklar = Array.isArray(prefs.kabulTutanaklari) ? prefs.kabulTutanaklari : []
         if (prefsFaturalar.length === 0 && prefsTutanaklar.length === 0) continue
+        stats.dossiersWithPrefs++
 
         const winner =
           (getWinnerStmt?.get(d.id) as
@@ -232,11 +243,22 @@ export class FaturaRepository {
                 | undefined)
             : undefined)
 
-        if (!winner?.vergi_no) continue
+        if (!winner?.vergi_no) {
+          stats.skippedNoWinnerVkn++
+          console.info(
+            `[FaturaSync] ATLANDI dosyaId=${d.id}: kazanan/firma vergi_no bulunamadı (prefs.faturalar=${prefsFaturalar.length}, prefs.kabulTutanaklari=${prefsTutanaklar.length}, dossier.firma_id=${d.firma_id ?? 'null'}, winner=${JSON.stringify(winner ?? null)})`
+          )
+          continue
+        }
         let vkn: string
         try {
           vkn = normalizeVkn(winner.vergi_no)
-        } catch {
+        } catch (err) {
+          stats.skippedInvalidVkn++
+          console.warn(
+            `[FaturaSync] ATLANDI dosyaId=${d.id}: geçersiz VKN "${winner.vergi_no}" ->`,
+            err instanceof Error ? err.message : String(err)
+          )
           continue
         }
 
@@ -287,7 +309,13 @@ export class FaturaRepository {
 
         for (const c of candidates) {
           const fatTarihi = c.faturaTarihi || toIsoDate(d.created_at)
-          if (!fatTarihi) continue
+          if (!fatTarihi) {
+            stats.skippedNoDate++
+            console.info(
+              `[FaturaSync] ATLANDI dosyaId=${d.id} faturaNo="${c.faturaNo}": fatura tarihi çözümlenemedi`
+            )
+            continue
+          }
 
           const cleanedNo = c.faturaNo.replace(/[\s\-/.\\_]+/g, '').toUpperCase()
           const isEInvoice = /^[A-Z0-9]{3}\d{4}\d{1,9}$/.test(cleanedNo)
@@ -304,11 +332,27 @@ export class FaturaRepository {
               faturaTarihi: fatTarihi,
               faturaNoOrijinal: c.faturaNo
             })
-          } catch {
+          } catch (err) {
+            stats.skippedInvalidNo++
+            console.warn(
+              `[FaturaSync] ATLANDI dosyaId=${d.id} faturaNo="${c.faturaNo}" tur=${faturaTuru} tarih=${fatTarihi}:`,
+              err instanceof Error ? err.message : String(err)
+            )
             continue
           }
 
-          if (existsStmt.get(vkn, built.faturaYili, built.normalize)) continue
+          const existing = existsStmt.get(vkn, built.faturaYili, built.normalize) as
+            | { id: number; temin_dosya_id: number | null; durum: string }
+            | undefined
+          if (existing) {
+            stats.skippedAlreadyExists++
+            if (existing.temin_dosya_id !== d.id) {
+              console.info(
+                `[FaturaSync] MEVCUT (FARKLI DOSYA) dosyaId=${d.id} vkn=${vkn} yil=${built.faturaYili} no=${built.normalize} -> faturalar.id=${existing.id} (temin_dosya_id=${existing.temin_dosya_id ?? 'null'})`
+              )
+            }
+            continue
+          }
 
           let araToplam = '0.00'
           let kdvToplam = '0.00'
@@ -342,18 +386,33 @@ export class FaturaRepository {
             kdvOrani,
             c.aciklama
           )
-          if (info.changes > 0) inserted++
+          if (info.changes > 0) {
+            inserted++
+            console.info(
+              `[FaturaSync] EKLENDİ dosyaId=${d.id} vkn=${vkn} yil=${built.faturaYili} no=${built.normalize} tutar=${genelToplam}`
+            )
+          }
         }
       }
     })
 
     tx()
+    if (
+      inserted > 0 ||
+      stats.skippedNoWinnerVkn > 0 ||
+      stats.skippedInvalidVkn > 0 ||
+      stats.skippedNoDate > 0 ||
+      stats.skippedInvalidNo > 0 ||
+      stats.skippedAlreadyExists > 0
+    ) {
+      console.info('[FaturaSync] Özet:', { ...stats, inserted })
+    }
     return inserted
   }
 
   list(filter?: { temin_dosya_id?: number; durum?: 'AKTIF' | 'IPTAL' }): FaturaRecord[] {
     this.ensureKdvColumnsAndBackfill()
-    this.syncFromDosyaSablonTercihleri()
+    const synced = this.syncFromDosyaSablonTercihleri()
     this.backfillSeriAndSira()
     const conditions: string[] = []
     const params: unknown[] = []
@@ -368,9 +427,28 @@ export class FaturaRepository {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    return this.db
+    const rows = this.db
       .prepare(`SELECT * FROM faturalar ${whereClause} ORDER BY fatura_tarihi DESC, id DESC`)
       .all(...params) as FaturaRecord[]
+
+    if (rows.length === 0) {
+      const totalRow = this.db
+        .prepare(`SELECT COUNT(*) AS total FROM faturalar`)
+        .get() as { total: number } | undefined
+      console.info('[FaturaRepository.list] 0 kayıt döndü', {
+        filter: filter ?? {},
+        syncedFromPrefs: synced,
+        totalInFaturalarTable: totalRow?.total ?? 0
+      })
+    } else {
+      console.info('[FaturaRepository.list] Sonuç:', {
+        filter: filter ?? {},
+        syncedFromPrefs: synced,
+        count: rows.length
+      })
+    }
+
+    return rows
   }
 
   checkDuplicate(input: CheckFaturaDuplicateInput): FaturaDuplicateCheckResult {
