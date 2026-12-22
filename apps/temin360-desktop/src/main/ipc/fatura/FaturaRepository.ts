@@ -125,8 +125,235 @@ export class FaturaRepository {
     tx()
   }
 
+  /**
+   * Mevcut çalışma alanlarında yalnızca DATA_TeminDosyasi.sablon_tercihleri
+   * (kabulTutanaklari / faturalar) içine kaydedilmiş faturaları, mükerrer kayıt
+   * oluşturmadan merkezi `faturalar` tablosuna senkronize eder.
+   */
+  syncFromDosyaSablonTercihleri(): number {
+    const hasTable = (name: string): boolean => {
+      try {
+        const row = this.db
+          .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1`)
+          .get(name) as { name?: string } | undefined
+        return Boolean(row?.name)
+      } catch {
+        return false
+      }
+    }
+
+    if (!hasTable('DATA_TeminDosyasi') || !hasTable('TANIM_Firma')) {
+      return 0
+    }
+
+    const hasTeminFirma = hasTable('DATA_TeminFirma')
+
+    const toIsoDate = (raw: unknown): string | null => {
+      const s = String(raw ?? '').trim()
+      if (!s) return null
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
+      const tr = s.match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/)
+      if (tr) return `${tr[3]}-${tr[2]}-${tr[1]}`
+      return null
+    }
+
+    const dossiers = this.db
+      .prepare(
+        `SELECT id, firma_id, sablon_tercihleri, created_at
+         FROM DATA_TeminDosyasi
+         WHERE (is_deleted = 0 OR is_deleted IS NULL)
+           AND sablon_tercihleri IS NOT NULL
+           AND sablon_tercihleri != ''`
+      )
+      .all() as Array<{
+      id: number
+      firma_id: number | null
+      sablon_tercihleri: string
+      created_at: string | null
+    }>
+
+    if (dossiers.length === 0) return 0
+
+    const getWinnerStmt = hasTeminFirma
+      ? this.db.prepare(
+          `SELECT tf.firma_id, f.vergi_no, COALESCE(NULLIF(tf.unvan, ''), f.unvan) AS unvan
+           FROM DATA_TeminFirma tf
+           LEFT JOIN TANIM_Firma f ON f.id = tf.firma_id
+           WHERE tf.temin_dosya_id = ? AND tf.teklif_durumu = 'Kazandı'
+           ORDER BY tf.id DESC
+           LIMIT 1`
+        )
+      : null
+
+    const getFirmaByIdStmt = this.db.prepare(
+      `SELECT id AS firma_id, vergi_no, unvan FROM TANIM_Firma WHERE id = ? LIMIT 1`
+    )
+
+    const existsStmt = this.db.prepare(
+      `SELECT id FROM faturalar
+       WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
+       LIMIT 1`
+    )
+
+    const insertStmt = this.db.prepare(
+      `INSERT OR IGNORE INTO faturalar (
+        temin_dosya_id, firma_id, tedarikci_vkn, tedarikci_unvan,
+        fatura_turu, seri_kodu, fatura_yili, sira_no,
+        fatura_no_orijinal, fatura_no_normalize, fatura_tarihi,
+        ara_toplam, kdv_toplam, genel_toplam, kdv_durumu, kdv_orani, aciklama, durum
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`
+    )
+
+    let inserted = 0
+    const tx = this.db.transaction(() => {
+      for (const d of dossiers) {
+        let prefs: Record<string, any> | null = null
+        try {
+          const parsed = JSON.parse(d.sablon_tercihleri)
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            prefs = parsed
+          }
+        } catch {
+          continue
+        }
+        if (!prefs) continue
+
+        const prefsFaturalar = Array.isArray(prefs.faturalar) ? prefs.faturalar : []
+        const prefsTutanaklar = Array.isArray(prefs.kabulTutanaklari) ? prefs.kabulTutanaklari : []
+        if (prefsFaturalar.length === 0 && prefsTutanaklar.length === 0) continue
+
+        const winner =
+          (getWinnerStmt?.get(d.id) as
+            | { firma_id?: number | null; vergi_no?: string | null; unvan?: string | null }
+            | undefined) ||
+          (d.firma_id
+            ? (getFirmaByIdStmt.get(d.firma_id) as
+                | { firma_id?: number | null; vergi_no?: string | null; unvan?: string | null }
+                | undefined)
+            : undefined)
+
+        if (!winner?.vergi_no) continue
+        let vkn: string
+        try {
+          vkn = normalizeVkn(winner.vergi_no)
+        } catch {
+          continue
+        }
+
+        const seenNorm = new Set<string>()
+        const candidates: Array<{
+          faturaNo: string
+          faturaTarihi: string | null
+          araToplam: unknown
+          kdvToplam: unknown
+          genelToplam: unknown
+          kdvOrani: unknown
+          aciklama: string
+        }> = []
+
+        for (const f of prefsFaturalar) {
+          const fatNo = String(f?.faturaNo ?? '').trim()
+          if (!fatNo) continue
+          const key = fatNo.replace(/[\s\-/.\\_]+/g, '').toUpperCase()
+          if (seenNorm.has(key)) continue
+          seenNorm.add(key)
+          candidates.push({
+            faturaNo: fatNo,
+            faturaTarihi: toIsoDate(f?.faturaTarihi),
+            araToplam: f?.matrah ?? 0,
+            kdvToplam: f?.kdvTutari ?? 0,
+            genelToplam: f?.firmaTutar ?? f?.toplam ?? 0,
+            kdvOrani: f?.kdvOrani ?? 20,
+            aciklama: 'Dosya fatura kaydından otomatik senkronize edildi'
+          })
+        }
+
+        for (const t of prefsTutanaklar) {
+          const fatNo = String(t?.faturaNo ?? '').trim()
+          if (!fatNo) continue
+          const key = fatNo.replace(/[\s\-/.\\_]+/g, '').toUpperCase()
+          if (seenNorm.has(key)) continue
+          seenNorm.add(key)
+          candidates.push({
+            faturaNo: fatNo,
+            faturaTarihi: toIsoDate(t?.faturaTarihi || t?.tarih),
+            araToplam: t?.matrah ?? 0,
+            kdvToplam: t?.kdvTutari ?? 0,
+            genelToplam: t?.tutar ?? 0,
+            kdvOrani: 20,
+            aciklama: 'Kabul tutanağından otomatik senkronize edildi'
+          })
+        }
+
+        for (const c of candidates) {
+          const fatTarihi = c.faturaTarihi || toIsoDate(d.created_at)
+          if (!fatTarihi) continue
+
+          const cleanedNo = c.faturaNo.replace(/[\s\-/.\\_]+/g, '').toUpperCase()
+          const isEInvoice = /^[A-Z0-9]{3}\d{4}\d{1,9}$/.test(cleanedNo)
+          const faturaTuru = isEInvoice
+            ? cleanedNo.startsWith('EAR')
+              ? 'E_ARSIV'
+              : 'E_FATURA'
+            : 'KAGIT'
+
+          let built: ReturnType<typeof buildAndNormalizeFaturaNo>
+          try {
+            built = buildAndNormalizeFaturaNo({
+              faturaTuru,
+              faturaTarihi: fatTarihi,
+              faturaNoOrijinal: c.faturaNo
+            })
+          } catch {
+            continue
+          }
+
+          if (existsStmt.get(vkn, built.faturaYili, built.normalize)) continue
+
+          let araToplam = '0.00'
+          let kdvToplam = '0.00'
+          let genelToplam = '0.00'
+          try {
+            araToplam = normalizeDecimalAmount(c.araToplam as any, 'Ara toplam')
+            kdvToplam = normalizeDecimalAmount(c.kdvToplam as any, 'KDV toplamı')
+            genelToplam = normalizeDecimalAmount(c.genelToplam as any, 'Genel toplam')
+          } catch {
+            // default 0.00
+          }
+
+          const kdvOrani = Number.isFinite(Number(c.kdvOrani)) ? Number(c.kdvOrani) : 20
+
+          const info = insertStmt.run(
+            d.id,
+            winner.firma_id ?? d.firma_id ?? null,
+            vkn,
+            winner.unvan?.trim() || null,
+            faturaTuru,
+            built.seriKodu,
+            built.faturaYili,
+            built.siraNo,
+            built.orijinal,
+            built.normalize,
+            fatTarihi,
+            araToplam,
+            kdvToplam,
+            genelToplam,
+            'HARIC',
+            kdvOrani,
+            c.aciklama
+          )
+          if (info.changes > 0) inserted++
+        }
+      }
+    })
+
+    tx()
+    return inserted
+  }
+
   list(filter?: { temin_dosya_id?: number; durum?: 'AKTIF' | 'IPTAL' }): FaturaRecord[] {
     this.ensureKdvColumnsAndBackfill()
+    this.syncFromDosyaSablonTercihleri()
     this.backfillSeriAndSira()
     const conditions: string[] = []
     const params: unknown[] = []

@@ -257,4 +257,74 @@ describe('Fatura Modülü (#104)', () => {
     expect(res.kdv.toFixed(2)).toBe('6.20')
     expect(res.genelToplam.toFixed(2)).toBe('37.20')
   })
+
+  it('kabul tutanağındaki faturaları DATA_TeminDosyasi.sablon_tercihleri içinden mükerrer olmadan senkronize eder', () => {
+    db = openMemorySqlite()
+    createFaturaSchema(db)
+    db.exec(`
+      CREATE TABLE TANIM_Firma (
+        id INTEGER PRIMARY KEY,
+        vergi_no TEXT,
+        unvan TEXT
+      );
+      CREATE TABLE DATA_TeminDosyasi (
+        id INTEGER PRIMARY KEY,
+        firma_id INTEGER,
+        sablon_tercihleri TEXT,
+        is_deleted INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT '2025-10-22'
+      );
+      CREATE TABLE DATA_TeminFirma (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        temin_dosya_id INTEGER,
+        firma_id INTEGER,
+        unvan TEXT,
+        teklif_durumu TEXT
+      );
+    `)
+    db.prepare(`INSERT INTO TANIM_Firma (id, vergi_no, unvan) VALUES (52, '1231025356', 'Yazılım Donanım A.Ş.')`).run()
+    db.prepare(
+      `INSERT INTO DATA_TeminFirma (temin_dosya_id, firma_id, unvan, teklif_durumu)
+       VALUES (10, 52, 'Yazılım Donanım A.Ş.', 'Kazandı')`
+    ).run()
+    const prefs = {
+      kabulTutanaklari: [
+        {
+          id: 'tut-1',
+          faturaNo: 'EAR2025000000156',
+          faturaTarihi: '22.10.2025',
+          tutar: 8333
+        }
+      ],
+      faturalar: [
+        {
+          id: 'fat-1',
+          faturaNo: 'EAR2025000000156',
+          faturaTarihi: '2025-10-22',
+          matrah: 6944.17,
+          kdvTutari: 1388.83,
+          firmaTutar: 8333,
+          kdvOrani: 20
+        }
+      ]
+    }
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (id, firma_id, sablon_tercihleri) VALUES (10, 52, ?)`
+    ).run(JSON.stringify(prefs))
+
+    const repo = new FaturaRepository(db)
+    const firstList = repo.list({ temin_dosya_id: 10 })
+    expect(firstList).toHaveLength(1)
+    expect(firstList[0].fatura_no_orijinal).toBe('EAR2025000000156')
+    expect(firstList[0].fatura_no_normalize).toBe('EAR2025000000156')
+    expect(firstList[0].fatura_turu).toBe('E_ARSIV')
+    expect(firstList[0].fatura_tarihi).toBe('2025-10-22')
+    expect(firstList[0].tedarikci_vkn).toBe('1231025356')
+    expect(firstList[0].firma_id).toBe(52)
+    expect(firstList[0].genel_toplam).toBe('8333.00')
+
+    // İkinci çağrı mükerrer kayıt oluşturmamalı
+    const secondList = repo.list({ temin_dosya_id: 10 })
+    expect(secondList).toHaveLength(1)
+  })
 })

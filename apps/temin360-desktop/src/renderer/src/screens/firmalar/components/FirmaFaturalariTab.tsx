@@ -8,12 +8,14 @@ interface FirmaFaturalariTabProps {
   firmaId: number
   firmaUnvan: string
   vergiNo?: string | null
+  onFaturalarLoaded?: () => void
 }
 
 export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
   firmaId,
   firmaUnvan,
-  vergiNo
+  vergiNo,
+  onFaturalarLoaded
 }) => {
   const [seriler, setSeriler] = useState<FirmaFaturaSeri[]>([])
   const [newKod, setNewKod] = useState('')
@@ -74,6 +76,7 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
       } else {
         setFaturalar([])
       }
+      onFaturalarLoaded?.()
     } catch {
       setFaturalar([])
     } finally {

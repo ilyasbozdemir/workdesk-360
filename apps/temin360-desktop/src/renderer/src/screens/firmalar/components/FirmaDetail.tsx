@@ -561,7 +561,12 @@ export const FirmaDetail: React.FC<FirmaDetailProps> = ({
             <FirmaGecmisTeminler firmaId={firma.id} firmaUnvan={firma.unvan} />
           )}
           {activeTab === 'faturalar' && (
-            <FirmaFaturalariTab firmaId={firma.id} firmaUnvan={firma.unvan} />
+            <FirmaFaturalariTab
+              firmaId={firma.id}
+              firmaUnvan={firma.unvan}
+              vergiNo={firma.vergi_no}
+              onFaturalarLoaded={() => void refetchIliskiOzeti()}
+            />
           )}
         </div>
       </div>
