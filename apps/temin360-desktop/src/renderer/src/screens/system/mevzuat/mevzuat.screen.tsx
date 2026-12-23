@@ -44,6 +44,15 @@ export interface MevzuatScreenProps {
   isBkmybsEmbed?: boolean
 }
 
+export const KIK_MEVZUAT_TABS: MevzuatTabType[] = ['kutuphane', 'limitler', 'bentler', 'asamalar']
+export const MALI_MEVZUAT_TABS: MevzuatTabType[] = [
+  'oranlar',
+  'butcekodlari',
+  'mali',
+  'fiyatfarki',
+  'yi-ufe'
+]
+
 export function MevzuatScreen({
   defaultTab,
   initialCategory,
@@ -124,6 +133,15 @@ export function MevzuatScreen({
     useTabStore.getState().addTab(APP_ROUTES.MEVZUAT)
     useTabStore.getState().setActiveTab(APP_ROUTES.MEVZUAT)
     navigate({ to: APP_ROUTES.MEVZUAT })
+  }
+
+  const handleCategoryChange = (category: 'all' | 'kik' | 'mali'): void => {
+    setSelectedCategory(category)
+    if (category === 'kik' && !KIK_MEVZUAT_TABS.includes(activeTab)) {
+      handleTabChange('kutuphane')
+    } else if (category === 'mali' && !MALI_MEVZUAT_TABS.includes(activeTab)) {
+      handleTabChange('oranlar')
+    }
   }
 
   // Menü Elemanları Tanımı
@@ -218,11 +236,24 @@ export function MevzuatScreen({
       }
     ]
 
-    if (!isFinanceMode) return kikGroup
-    if (selectedCategory === 'kik') return kikGroup
-    if (selectedCategory === 'mali') return maliGroup
-    return [...kikGroup, { id: 'div-separator', label: '', icon: null, isDivider: true }, ...maliGroup]
-  }, [selectedCategory, isFinanceMode])
+    const activeIsMali = MALI_MEVZUAT_TABS.includes(activeTab)
+    const bothGroups: InnerMenuItem[] = [
+      ...kikGroup,
+      { id: 'div-separator', label: '', icon: null, isDivider: true },
+      ...maliGroup
+    ]
+
+    if (!isFinanceMode) {
+      return activeIsMali ? bothGroups : kikGroup
+    }
+    if (selectedCategory === 'kik') {
+      return activeIsMali ? bothGroups : kikGroup
+    }
+    if (selectedCategory === 'mali') {
+      return !activeIsMali ? bothGroups : maliGroup
+    }
+    return bothGroups
+  }, [selectedCategory, isFinanceMode, activeTab])
 
   return (
     <div className="flex flex-col h-full space-y-5">
@@ -280,7 +311,7 @@ export function MevzuatScreen({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setSelectedCategory('all')}
+              onClick={() => handleCategoryChange('all')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 selectedCategory === 'all'
                   ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-xs border border-slate-200 dark:border-slate-700'
@@ -293,7 +324,7 @@ export function MevzuatScreen({
 
             <button
               type="button"
-              onClick={() => setSelectedCategory('kik')}
+              onClick={() => handleCategoryChange('kik')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 selectedCategory === 'kik'
                   ? 'bg-blue-600 text-white shadow-xs'
@@ -306,7 +337,7 @@ export function MevzuatScreen({
 
             <button
               type="button"
-              onClick={() => setSelectedCategory('mali')}
+              onClick={() => handleCategoryChange('mali')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 selectedCategory === 'mali'
                   ? 'bg-emerald-600 text-white shadow-xs'

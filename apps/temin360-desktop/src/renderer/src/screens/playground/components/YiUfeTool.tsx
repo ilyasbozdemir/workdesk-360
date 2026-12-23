@@ -1,9 +1,7 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { TrendingUp, Copy, Check } from 'lucide-react'
-import {
-  calculateFiyatFarki,
-  SAMPLE_YIUFE_INDEXES
-} from '../../../utils/turkishCalculationUtils'
+import { calculateFiyatFarki } from '../../../utils/turkishCalculationUtils'
+import { yiUfeService, MonthlyEndeksRecord } from '../../../services/yiUfeService'
 import { formatTL as formatCurrency } from '@renderer/utils/formatters'
 
 interface YiUfeToolProps {
@@ -11,24 +9,54 @@ interface YiUfeToolProps {
   copiedKey: string | null
 }
 
+function getSortedIndexList(): MonthlyEndeksRecord[] {
+  return [...yiUfeService.getMonthlyList()].sort(
+    (a, b) => a.yil * 100 + a.ay - (b.yil * 100 + b.ay)
+  )
+}
+
 export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Element {
+  const [indexList, setIndexList] = useState<MonthlyEndeksRecord[]>(() => getSortedIndexList())
   const [hakedisTutari, setHakedisTutari] = useState<string>('500000')
-  const [temelEndeksIndex, setTemelEndeksIndex] = useState<number>(0) // 2024 Ocak
-  const [guncelEndeksIndex, setGuncelEndeksIndex] = useState<number>(
-    SAMPLE_YIUFE_INDEXES.length - 1
+  const [temelEndeksIndex, setTemelEndeksIndex] = useState<number>(() => {
+    const list = getSortedIndexList()
+    const idx2024Jan = list.findIndex((item) => item.yil === 2024 && item.ay === 1)
+    return idx2024Jan >= 0 ? idx2024Jan : 0
+  }) // 2024 Ocak
+  const [guncelEndeksIndex, setGuncelEndeksIndex] = useState<number>(() =>
+    Math.max(0, getSortedIndexList().length - 1)
   ) // En güncel
   const [customTemel, setCustomTemel] = useState<string>('')
   const [customGuncel, setCustomGuncel] = useState<string>('')
   const [sabitKatsayiB, setSabitKatsayiB] = useState<number>(0.9)
 
+  useEffect(() => {
+    let active = true
+    const syncList = (): void => {
+      const updated = getSortedIndexList()
+      if (!active || updated.length === 0) return
+      setIndexList(updated)
+      setGuncelEndeksIndex((prev) =>
+        prev >= updated.length ? updated.length - 1 : prev
+      )
+    }
+
+    void yiUfeService.loadFromDatabase().then(syncList)
+    window.addEventListener('yi-ufe-updated', syncList)
+    return () => {
+      active = false
+      window.removeEventListener('yi-ufe-updated', syncList)
+    }
+  }, [])
+
   const yiUfeSonuc = useMemo(() => {
     const tutar = parseFloat(hakedisTutari.replace(',', '.')) || 0
     const temel = customTemel
       ? parseFloat(customTemel.replace(',', '.'))
-      : SAMPLE_YIUFE_INDEXES[temelEndeksIndex]?.endeks || 0
+      : indexList[temelEndeksIndex]?.endeks || 0
     const guncel = customGuncel
       ? parseFloat(customGuncel.replace(',', '.'))
-      : SAMPLE_YIUFE_INDEXES[guncelEndeksIndex]?.endeks || 0
+      : indexList[guncelEndeksIndex]?.endeks || 0
 
     return calculateFiyatFarki({
       hakedisTutari: tutar,
@@ -36,7 +64,15 @@ export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Elem
       guncelEndeks: guncel,
       sabitKatsayiB
     })
-  }, [hakedisTutari, temelEndeksIndex, guncelEndeksIndex, customTemel, customGuncel, sabitKatsayiB])
+  }, [
+    hakedisTutari,
+    indexList,
+    temelEndeksIndex,
+    guncelEndeksIndex,
+    customTemel,
+    customGuncel,
+    sabitKatsayiB
+  ])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -81,9 +117,9 @@ export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Elem
             }}
             className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
           >
-            {SAMPLE_YIUFE_INDEXES.map((item, idx) => (
-              <option key={idx} value={idx}>
-                {item.yil} {item.ay} — {item.endeks.toFixed(2)}
+            {indexList.map((item, idx) => (
+              <option key={`${item.yil}-${item.ay}`} value={idx}>
+                {item.yil} {item.ay_adi} — {item.endeks.toFixed(2)}
               </option>
             ))}
           </select>
@@ -114,9 +150,9 @@ export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Elem
             }}
             className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
           >
-            {SAMPLE_YIUFE_INDEXES.map((item, idx) => (
-              <option key={idx} value={idx}>
-                {item.yil} {item.ay} — {item.endeks.toFixed(2)}
+            {indexList.map((item, idx) => (
+              <option key={`${item.yil}-${item.ay}`} value={idx}>
+                {item.yil} {item.ay_adi} — {item.endeks.toFixed(2)}
               </option>
             ))}
           </select>
@@ -177,7 +213,7 @@ export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Elem
             <button
               type="button"
               onClick={() => {
-                const report = `FİYAT FARKI HESAPLAMA RAPORU\nHakediş Tutarı: ${formatCurrency(parseFloat(hakedisTutari) || 0)}\nTemel Endeks (Yo): ${customTemel || SAMPLE_YIUFE_INDEXES[temelEndeksIndex]?.endeks}\nGüncel Endeks (Yn): ${customGuncel || SAMPLE_YIUFE_INDEXES[guncelEndeksIndex]?.endeks}\nArtış Oranı: %${yiUfeSonuc.artisOrani.toFixed(2)}\nHesaplanan Fiyat Farkı: ${formatCurrency(yiUfeSonuc.fiyatFarkiTutari)}\nToplam Ödenecek: ${formatCurrency(yiUfeSonuc.guncelToplamTutar)}`
+                const report = `FİYAT FARKI HESAPLAMA RAPORU\nHakediş Tutarı: ${formatCurrency(parseFloat(hakedisTutari) || 0)}\nTemel Endeks (Yo): ${customTemel || indexList[temelEndeksIndex]?.endeks}\nGüncel Endeks (Yn): ${customGuncel || indexList[guncelEndeksIndex]?.endeks}\nArtış Oranı: %${yiUfeSonuc.artisOrani.toFixed(2)}\nHesaplanan Fiyat Farkı: ${formatCurrency(yiUfeSonuc.fiyatFarkiTutari)}\nToplam Ödenecek: ${formatCurrency(yiUfeSonuc.guncelToplamTutar)}`
                 onCopy(report, 'yi_ufe_report')
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold cursor-pointer transition-all"
@@ -243,7 +279,7 @@ export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Elem
                     Temel Endeks (Y₀)
                   </td>
                   <td className="p-2.5 font-semibold text-slate-800 dark:text-slate-200">
-                    {customTemel || SAMPLE_YIUFE_INDEXES[temelEndeksIndex]?.endeks.toFixed(2)}
+                    {customTemel || indexList[temelEndeksIndex]?.endeks.toFixed(2)}
                   </td>
                 </tr>
                 <tr>
@@ -251,7 +287,7 @@ export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Elem
                     Güncel Endeks (Yₙ)
                   </td>
                   <td className="p-2.5 font-semibold text-slate-800 dark:text-slate-200">
-                    {customGuncel || SAMPLE_YIUFE_INDEXES[guncelEndeksIndex]?.endeks.toFixed(2)}
+                    {customGuncel || indexList[guncelEndeksIndex]?.endeks.toFixed(2)}
                   </td>
                 </tr>
                 <tr>
@@ -273,6 +309,12 @@ export function YiUfeTool({ onCopy, copiedKey }: YiUfeToolProps): React.JSX.Elem
               </tbody>
             </table>
           </div>
+
+          <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl px-3 py-2">
+            Uyarı: Hesaplamalar Decimal.js ile yapılsa da hata payı veya eksik/güncel olmayan veri
+            olabilir. Resmî işlemlerde kullanmadan önce TÜİK ve mevzuat kaynaklarından teyit
+            ediniz.
+          </p>
         </div>
       </div>
     </div>

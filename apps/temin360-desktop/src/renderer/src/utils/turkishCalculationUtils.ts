@@ -1,3 +1,5 @@
+import Decimal from 'decimal.js'
+
 /**
  * Turkish Number and Tender Calculation Utilities
  * TEMİN 360 - İhale ve Doğrudan Temin Hesaplama Araçları
@@ -128,37 +130,44 @@ function formatCase(text: string, caseType: 'UPPER' | 'LOWER' | 'TITLE'): string
 }
 
 /**
- * Örnek TÜİK Yİ-ÜFE Endeksleri (2024-2026)
+ * Güncel TÜİK Yİ-ÜFE Endeksleri (2024-2026 Kasım)
  */
 export const SAMPLE_YIUFE_INDEXES = [
-  { yil: 2024, ay: 'Ocak', endeks: 3120.45 },
-  { yil: 2024, ay: 'Şubat', endeks: 3237.15 },
-  { yil: 2024, ay: 'Mart', endeks: 3343.82 },
-  { yil: 2024, ay: 'Nisan', endeks: 3464.2 },
-  { yil: 2024, ay: 'Mayıs', endeks: 3532.11 },
-  { yil: 2024, ay: 'Haziran', endeks: 3534.62 },
-  { yil: 2024, ay: 'Temmuz', endeks: 3603.2 },
-  { yil: 2024, ay: 'Ağustos', endeks: 3663.95 },
-  { yil: 2024, ay: 'Eylül', endeks: 3714.5 },
-  { yil: 2024, ay: 'Ekim', endeks: 3762.4 },
-  { yil: 2024, ay: 'Kasım', endeks: 3821.15 },
-  { yil: 2024, ay: 'Aralık', endeks: 3878.8 },
-  { yil: 2025, ay: 'Ocak', endeks: 3995.2 },
-  { yil: 2025, ay: 'Şubat', endeks: 4085.6 },
-  { yil: 2025, ay: 'Mart', endeks: 4180.1 },
-  { yil: 2025, ay: 'Nisan', endeks: 4290.4 },
-  { yil: 2025, ay: 'Mayıs', endeks: 4385.0 },
-  { yil: 2025, ay: 'Haziran', endeks: 4470.2 },
-  { yil: 2025, ay: 'Temmuz', endeks: 4575.8 },
-  { yil: 2025, ay: 'Ağustos', endeks: 4660.1 },
-  { yil: 2025, ay: 'Eylül', endeks: 4745.3 },
-  { yil: 2025, ay: 'Ekim', endeks: 4830.0 },
-  { yil: 2025, ay: 'Kasım', endeks: 4910.5 },
-  { yil: 2025, ay: 'Aralık', endeks: 4995.0 },
-  { yil: 2026, ay: 'Ocak', endeks: 5120.0 },
-  { yil: 2026, ay: 'Şubat', endeks: 5210.0 },
-  { yil: 2026, ay: 'Mart', endeks: 5315.0 },
-  { yil: 2026, ay: 'Nisan', endeks: 5420.0 }
+  { yil: 2024, ay: 'Ocak', endeks: 3035.59 },
+  { yil: 2024, ay: 'Şubat', endeks: 3149.03 },
+  { yil: 2024, ay: 'Mart', endeks: 3252.79 },
+  { yil: 2024, ay: 'Nisan', endeks: 3369.98 },
+  { yil: 2024, ay: 'Mayıs', endeks: 3435.96 },
+  { yil: 2024, ay: 'Haziran', endeks: 3483.25 },
+  { yil: 2024, ay: 'Temmuz', endeks: 3550.88 },
+  { yil: 2024, ay: 'Ağustos', endeks: 3610.51 },
+  { yil: 2024, ay: 'Eylül', endeks: 3659.84 },
+  { yil: 2024, ay: 'Ekim', endeks: 3707.1 },
+  { yil: 2024, ay: 'Kasım', endeks: 3731.43 },
+  { yil: 2024, ay: 'Aralık', endeks: 3746.52 },
+  { yil: 2025, ay: 'Ocak', endeks: 3861.33 },
+  { yil: 2025, ay: 'Şubat', endeks: 3943.01 },
+  { yil: 2025, ay: 'Mart', endeks: 4017.3 },
+  { yil: 2025, ay: 'Nisan', endeks: 4128.19 },
+  { yil: 2025, ay: 'Mayıs', endeks: 4230.69 },
+  { yil: 2025, ay: 'Haziran', endeks: 4334.94 },
+  { yil: 2025, ay: 'Temmuz', endeks: 4409.73 },
+  { yil: 2025, ay: 'Ağustos', endeks: 4518.89 },
+  { yil: 2025, ay: 'Eylül', endeks: 4632.89 },
+  { yil: 2025, ay: 'Ekim', endeks: 4708.2 },
+  { yil: 2025, ay: 'Kasım', endeks: 4747.63 },
+  { yil: 2025, ay: 'Aralık', endeks: 4783.04 },
+  { yil: 2026, ay: 'Ocak', endeks: 4910.53 },
+  { yil: 2026, ay: 'Şubat', endeks: 5029.76 },
+  { yil: 2026, ay: 'Mart', endeks: 5145.36 },
+  { yil: 2026, ay: 'Nisan', endeks: 5308.46 },
+  { yil: 2026, ay: 'Mayıs', endeks: 5454.58 },
+  { yil: 2026, ay: 'Haziran', endeks: 5552.52 },
+  { yil: 2026, ay: 'Temmuz', endeks: 5637.14 },
+  { yil: 2026, ay: 'Ağustos', endeks: 5781.74 },
+  { yil: 2026, ay: 'Eylül', endeks: 5901.26 },
+  { yil: 2026, ay: 'Ekim', endeks: 5998.51 },
+  { yil: 2026, ay: 'Kasım', endeks: 6076.82 }
 ]
 
 /**
@@ -190,17 +199,22 @@ export function calculateFiyatFarki(params: FiyatFarkiHesaplaParams): FiyatFarki
     }
   }
 
-  const fiyatEndeksKatsayisi = guncelEndeks / temelEndeks
-  const artisOrani = ((guncelEndeks - temelEndeks) / temelEndeks) * 100
-  // F = An * B * (Pn/Po - 1)
-  const fiyatFarkiTutari = hakedisTutari * sabitKatsayiB * (fiyatEndeksKatsayisi - 1)
-  const guncelToplamTutar = hakedisTutari + fiyatFarkiTutari
+  const dTutar = new Decimal(hakedisTutari)
+  const dTemel = new Decimal(temelEndeks)
+  const dGuncel = new Decimal(guncelEndeks)
+  const dB = new Decimal(sabitKatsayiB)
+
+  const dFiyatEndeksKatsayisi = dGuncel.div(dTemel)
+  const dArtisOrani = dGuncel.minus(dTemel).div(dTemel).mul(100)
+  // F = An * B * (Pn/Po - 1)  (Decimal.js ile yüksek hassasiyetli hesaplama)
+  const dFiyatFarkiTutari = dTutar.mul(dB).mul(dFiyatEndeksKatsayisi.minus(1))
+  const dGuncelToplamTutar = dTutar.plus(dFiyatFarkiTutari)
 
   return {
-    fiyatFarkiTutari,
-    guncelToplamTutar,
-    artisOrani,
-    fiyatEndeksKatsayisi
+    fiyatFarkiTutari: dFiyatFarkiTutari.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber(),
+    guncelToplamTutar: dGuncelToplamTutar.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber(),
+    artisOrani: dArtisOrani.toNumber(),
+    fiyatEndeksKatsayisi: dFiyatEndeksKatsayisi.toNumber()
   }
 }
 

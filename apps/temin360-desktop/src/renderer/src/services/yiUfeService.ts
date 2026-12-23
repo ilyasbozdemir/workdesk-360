@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import defaultYiUfeData from "../screens/system/data/yi_ufe_endeksleri.json";
 
 export interface MonthlyEndeksRecord {
@@ -97,6 +98,141 @@ class YiUfeService {
     return this.inMemoryMonthly;
   }
 
+  public getDefaultMonthlyList(): MonthlyEndeksRecord[] {
+    if (!defaultYiUfeData || !Array.isArray(defaultYiUfeData.monthly)) {
+      return [];
+    }
+    return (defaultYiUfeData.monthly as any[]).map((m) => ({
+      yil: m.yil,
+      ay: m.ay,
+      ay_adi: m.ay_adi || AY_ISIMLERI[m.ay - 1],
+      endeks: m.endeks,
+      kaynak: "TÜİK / hakedis.org",
+    }));
+  }
+
+  public getDiffWithDefault(): {
+    missingCount: number;
+    changedCount: number;
+    totalDiffCount: number;
+    latestDefault: MonthlyEndeksRecord | null;
+    items: Array<{
+      yil: number;
+      ay: number;
+      ay_adi: string;
+      dbEndeks: number | null;
+      defaultEndeks: number;
+    }>;
+  } {
+    const defaults = this.getDefaultMonthlyList();
+    const currentMap = new Map<string, number>();
+    for (const m of this.inMemoryMonthly) {
+      currentMap.set(`${m.yil}-${m.ay}`, m.endeks);
+    }
+
+    let missingCount = 0;
+    let changedCount = 0;
+    const items: Array<{
+      yil: number;
+      ay: number;
+      ay_adi: string;
+      dbEndeks: number | null;
+      defaultEndeks: number;
+    }> = [];
+
+    for (const d of defaults) {
+      const key = `${d.yil}-${d.ay}`;
+      if (!currentMap.has(key)) {
+        missingCount++;
+        items.push({
+          yil: d.yil,
+          ay: d.ay,
+          ay_adi: d.ay_adi,
+          dbEndeks: null,
+          defaultEndeks: d.endeks,
+        });
+      } else {
+        const dbVal = currentMap.get(key)!;
+        if (Math.abs(dbVal - d.endeks) > 0.001) {
+          changedCount++;
+          items.push({
+            yil: d.yil,
+            ay: d.ay,
+            ay_adi: d.ay_adi,
+            dbEndeks: dbVal,
+            defaultEndeks: d.endeks,
+          });
+        }
+      }
+    }
+
+    const latestDefault = defaults.length > 0
+      ? [...defaults].sort((a, b) => b.yil * 100 + b.ay - (a.yil * 100 + a.ay))[0]
+      : null;
+
+    return {
+      missingCount,
+      changedCount,
+      totalDiffCount: items.length,
+      latestDefault,
+      items,
+    };
+  }
+
+  public async syncFromDefaultList(): Promise<number> {
+    const diff = this.getDiffWithDefault();
+    if (diff.totalDiffCount === 0) return 0;
+
+    for (const item of diff.items) {
+      const existingIdx = this.inMemoryMonthly.findIndex(
+        (m) => m.yil === item.yil && m.ay === item.ay,
+      );
+      if (existingIdx >= 0) {
+        this.inMemoryMonthly[existingIdx].endeks = item.defaultEndeks;
+        this.inMemoryMonthly[existingIdx].kaynak = "TÜİK / hakedis.org";
+      } else {
+        this.inMemoryMonthly.push({
+          yil: item.yil,
+          ay: item.ay,
+          ay_adi: item.ay_adi,
+          endeks: item.defaultEndeks,
+          kaynak: "TÜİK / hakedis.org",
+        });
+      }
+
+      try {
+        if (typeof window !== "undefined" && window.electron?.ipcRenderer) {
+          await window.electron.ipcRenderer.invoke(
+            "db:execute",
+            `INSERT INTO TANIM_YiUfeEndeks (yil, ay, ay_adi, endeks, kaynak, guncellenme_tarihi)
+             VALUES (?, ?, ?, ?, 'TÜİK / hakedis.org', CURRENT_TIMESTAMP)
+             ON CONFLICT(yil, ay) DO UPDATE SET
+               endeks = excluded.endeks,
+               kaynak = excluded.kaynak,
+               guncellenme_tarihi = CURRENT_TIMESTAMP`,
+            [item.yil, item.ay, item.ay_adi, item.defaultEndeks],
+          );
+        }
+      } catch (e) {
+        console.error("[YiUfeService] Error syncing default endeks to DB:", e);
+      }
+    }
+
+    this.inMemoryMonthly.sort(
+      (a, b) => b.yil * 100 + b.ay - (a.yil * 100 + a.ay),
+    );
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("yi-ufe-updated", {
+          detail: { syncedCount: diff.totalDiffCount },
+        }),
+      );
+    }
+
+    return diff.totalDiffCount;
+  }
+
   public getLatest(): MonthlyEndeksRecord {
     if (this.inMemoryMonthly.length === 0) {
       return { yil: 2026, ay: 11, ay_adi: "Kasım", endeks: 6076.82 };
@@ -115,11 +251,14 @@ class YiUfeService {
       return match ? match.endeks : null;
     }
 
-    // Yıl ortalaması
+    // Yıl ortalaması (Decimal.js ile hassas hesap)
     const yearMonths = this.inMemoryMonthly.filter((m) => m.yil === yil);
     if (yearMonths.length === 0) return null;
-    const sum = yearMonths.reduce((acc, m) => acc + m.endeks, 0);
-    return sum / yearMonths.length;
+    const sum = yearMonths.reduce(
+      (acc, m) => acc.plus(new Decimal(m.endeks)),
+      new Decimal(0),
+    );
+    return sum.div(yearMonths.length).toNumber();
   }
 
   public getGroupedByYears(): YearEndeksGroup[] {
@@ -152,7 +291,10 @@ class YiUfeService {
         v !== null
       );
       const ortalama = validVals.length > 0
-        ? validVals.reduce((a, b) => a + b, 0) / validVals.length
+        ? validVals
+          .reduce((acc, v) => acc.plus(new Decimal(v)), new Decimal(0))
+          .div(validVals.length)
+          .toNumber()
         : null;
       const minEndeks = validVals.length > 0 ? Math.min(...validVals) : null;
       const maxEndeks = validVals.length > 0 ? Math.max(...validVals) : null;
@@ -213,10 +355,22 @@ class YiUfeService {
     );
     const targetIndex = targetMatch ? targetMatch.endeks : latest.endeks;
 
-    const factor = baseIndex > 0 ? targetIndex / baseIndex : 1;
-    const adjustedPrice = params.basePrice * factor;
-    const percentChange = ((targetIndex - baseIndex) / (baseIndex || 1)) * 100;
-    const fark = adjustedPrice - params.basePrice;
+    const dBasePrice = new Decimal(params.basePrice || 0);
+    const dBaseIndex = new Decimal(baseIndex > 0 ? baseIndex : 1);
+    const dTargetIndex = new Decimal(targetIndex > 0 ? targetIndex : 0);
+    const dFactor = dBaseIndex.gt(0)
+      ? dTargetIndex.div(dBaseIndex)
+      : new Decimal(1);
+    const dAdjustedPrice = dBasePrice.mul(dFactor);
+    const dPercentChange = dBaseIndex.gt(0)
+      ? dTargetIndex.minus(dBaseIndex).div(dBaseIndex).mul(100)
+      : new Decimal(0);
+    const dFark = dAdjustedPrice.minus(dBasePrice);
+
+    const factor = dFactor.toNumber();
+    const adjustedPrice = dAdjustedPrice.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+    const percentChange = dPercentChange.toNumber();
+    const fark = dFark.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
 
     return {
       basePrice: params.basePrice,
