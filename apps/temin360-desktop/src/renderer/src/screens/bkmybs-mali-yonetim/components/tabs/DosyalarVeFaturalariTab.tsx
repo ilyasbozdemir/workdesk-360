@@ -43,6 +43,10 @@ import { useWorkspaceStore } from "@renderer/store/workspaceStore";
 import { useWorkspaceContextStore } from "@renderer/store/workspaceContextStore";
 import { useTabStore } from "@renderer/store/tabStore";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
+import {
+  parseSablonTercihleri,
+  reconcileSaveInvoiceFromMali,
+} from "@renderer/screens/dosya/sub-screens/DosyaAsamalari/KabulVeOdeme/hooks/tutanakInvoiceSync";
 import { useNavigate } from "@tanstack/react-router";
 import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import { cn } from "@renderer/utils/cn";
@@ -795,20 +799,18 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
         [seciliDosya.id],
       );
 
-      let prefs: any = {};
-      if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
-        try {
-          prefs = typeof fileRes.data[0].sablon_tercihleri === "string"
-            ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
-            : fileRes.data[0].sablon_tercihleri || {};
-        } catch {
-          prefs = {};
-        }
+      const parsed = parseSablonTercihleri(fileRes);
+      if (!parsed.ok) {
+        await dialogs.alert({
+          title: "Veri Okuma Hatası",
+          message:
+            "Dosya tercihleri güvenli şekilde okunamadığı için kayıt durduruldu: " +
+            parsed.error,
+          variant: "danger",
+        });
+        setIsSaving(false);
+        return;
       }
-
-      const existingInvoices: FaturaKayit[] = Array.isArray(prefs.faturalar)
-        ? [...prefs.faturalar]
-        : [];
 
       const kdvVal = Number.isFinite(Number(formKdvOrani))
         ? Number(formKdvOrani)
@@ -843,7 +845,8 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
         odemeYontemi: formOdemeYontemi,
         durum: formDurum,
         aciklama: formAciklama.trim(),
-        kaynak: "mali_giris",
+        kaynak: duzenlenenFatura?.kaynak || "mali_giris",
+        tutanakId: duzenlenenFatura?.tutanakId,
         tutanakNo: formTutanakNo.trim(),
         tutanakTarihi: formTutanakTarihi,
         irsaliyeNo: formIrsaliyeNo.trim(),
@@ -852,116 +855,23 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
         pdfAdi: formPdfAdi.trim() || undefined,
       };
 
-      // Aynı fatura numarasının mükerrer eklenmesini önle
-      const normalizedNo = formFaturaNo.trim().toLowerCase();
-      const isDuplicate = existingInvoices.some(
-        (item) =>
-          item.faturaNo.trim().toLowerCase() === normalizedNo &&
-          item.id !== duzenlenenFatura?.id,
-      );
-      if (isDuplicate) {
+      const reconciled = reconcileSaveInvoiceFromMali({
+        existingPrefs: parsed.data,
+        invoice: updatedInvoice,
+        prevInvoice: duzenlenenFatura,
+      });
+
+      if (!reconciled.ok) {
         await dialogs.alert({
           title: "Mükerrer Fatura",
-          message:
-            `Hata: "${formFaturaNo.trim()}" numaralı fatura bu dosyada zaten kayıtlıdır.`,
+          message: reconciled.error,
           variant: "warning",
         });
         setIsSaving(false);
         return;
       }
 
-      if (duzenlenenFatura) {
-        const idx = existingInvoices.findIndex((item) =>
-          item.id === duzenlenenFatura.id
-        );
-        if (idx !== -1) {
-          existingInvoices[idx] = updatedInvoice;
-        } else {
-          existingInvoices.push(updatedInvoice);
-        }
-      } else {
-        existingInvoices.push(updatedInvoice);
-      }
-
-      prefs.faturalar = existingInvoices;
-      prefs.faturaNo = updatedInvoice.faturaNo;
-      prefs.faturaTarihi = updatedInvoice.faturaTarihi;
-
-      const silinenListe: string[] = Array.isArray(prefs.silinenFaturaNolari)
-        ? prefs.silinenFaturaNolari.map((x: any) =>
-          String(x || "").trim().toLowerCase()
-        ).filter(Boolean)
-        : [];
-      const nextSilinen = new Set(silinenListe);
-      nextSilinen.delete(normalizedNo);
-      if (duzenlenenFatura?.faturaNo) {
-        const oldNormalizedNo = duzenlenenFatura.faturaNo.trim().toLowerCase();
-        if (oldNormalizedNo && oldNormalizedNo !== normalizedNo) {
-          nextSilinen.add(oldNormalizedNo);
-        }
-      }
-      prefs.silinenFaturaNolari = Array.from(nextSilinen);
-
-      // ─── Muayene ve Kabul Tutanakları ile %100 Senkronize Et ───
-      const currentTutanaklar: any[] = Array.isArray(prefs.kabulTutanaklari)
-        ? [...prefs.kabulTutanaklari]
-        : [];
-
-      const tutIdx = currentTutanaklar.findIndex(
-        (t) =>
-          (t.faturaNo && t.faturaNo.trim().toLowerCase() === normalizedNo) ||
-          (t.id && duzenlenenFatura?.id && t.id === duzenlenenFatura.id),
-      );
-
-      const tutanakPayload = {
-        id: tutIdx !== -1 ? currentTutanaklar[tutIdx].id : `tut_${Date.now()}`,
-        tutanakNo: formTutanakNo.trim() || `KT-${new Date().getFullYear()}-001`,
-        tutanakTarihi: formTutanakTarihi || formFaturaTarihi,
-        faturaNo: formFaturaNo.trim(),
-        faturaTarihi: formFaturaTarihi,
-        irsaliyeNo: formIrsaliyeNo.trim() || undefined,
-        teslimYeri: formTeslimYeri.trim() || undefined,
-        durum: formDurum === "odendi"
-          ? "kabul"
-          : formDurum === "iptal"
-          ? "red"
-          : "kabul",
-        tutar: Number(formFaturaTutar) || 0,
-        notlar: formAciklama.trim() ||
-          `${formFaturaNo.trim()} faturasına ait muayene kabul kaydı.`,
-        created_at: tutIdx !== -1
-          ? currentTutanaklar[tutIdx].created_at
-          : new Date().toISOString(),
-      };
-
-      if (tutIdx !== -1) {
-        currentTutanaklar[tutIdx] = {
-          ...currentTutanaklar[tutIdx],
-          ...tutanakPayload,
-        };
-      } else {
-        currentTutanaklar.push(tutanakPayload);
-      }
-
-      prefs.kabulTutanaklari = currentTutanaklar;
-
-      // Muayene ve Kabul Tutanakları ile senkronize et
-      if (Array.isArray(prefs.kabulTutanaklari)) {
-        prefs.kabulTutanaklari = prefs.kabulTutanaklari.map((t: any) => {
-          if (
-            (t.faturaNo && t.faturaNo.trim().toLowerCase() === normalizedNo) ||
-            (!t.faturaNo && prefs.kabulTutanaklari.length === 1)
-          ) {
-            return {
-              ...t,
-              faturaNo: updatedInvoice.faturaNo,
-              faturaTarihi: updatedInvoice.faturaTarihi || t.faturaTarihi,
-              tutar: updatedInvoice.firmaTutar || t.tutar,
-            };
-          }
-          return t;
-        });
-      }
+      const prefs = reconciled.nextPrefs;
 
       const updateRes = await window.electron.ipcRenderer.invoke(
         "db:run",

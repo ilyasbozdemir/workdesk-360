@@ -361,3 +361,185 @@ export function reconcileDeleteTutanaklar({
     faturaTarihi: summary.faturaTarihi
   }
 }
+
+export interface ReconcileSaveInvoiceFromMaliParams {
+  existingPrefs: Record<string, any>
+  invoice: FaturaKayit
+  prevInvoice?: FaturaKayit | null
+  now?: () => number
+}
+
+export type ReconcileSaveInvoiceFromMaliResult =
+  | {
+      ok: false
+      reason: 'duplicate'
+      error: string
+    }
+  | {
+      ok: true
+      nextPrefs: Record<string, any>
+      nextFaturalar: FaturaKayit[]
+      nextTutanaklar: KabulTutanakItem[]
+      savedInvoice: FaturaKayit
+      faturaNo: string
+      faturaTarihi: string
+    }
+
+/**
+ * Mali Hizmetler (`DosyalarVeFaturalariTab`) üzerinden fatura ekleme/güncelleme
+ * akışını `kabulTutanaklari` ile kararlı `faturaId` / `tutanakId` sahipliği
+ * üzerinden senkronize eder.
+ */
+export function reconcileSaveInvoiceFromMali({
+  existingPrefs,
+  invoice,
+  prevInvoice,
+  now = () => Date.now()
+}: ReconcileSaveInvoiceFromMaliParams): ReconcileSaveInvoiceFromMaliResult {
+  const existingInvoices: FaturaKayit[] = Array.isArray(existingPrefs.faturalar)
+    ? [...existingPrefs.faturalar]
+    : []
+
+  const trimmedNo = (invoice.faturaNo ?? '').trim()
+  const normNo = normalizeInvoiceNo(trimmedNo)
+  const targetId = prevInvoice?.id ?? invoice.id
+
+  const isDuplicate = existingInvoices.some(
+    (item) => normalizeInvoiceNo(item.faturaNo) === normNo && String(item.id) !== String(targetId)
+  )
+  if (isDuplicate) {
+    return {
+      ok: false,
+      reason: 'duplicate',
+      error: `Hata: "${trimmedNo}" numaralı fatura bu dosyada zaten kayıtlıdır.`
+    }
+  }
+
+  const existingIdx = existingInvoices.findIndex((item) => String(item.id) === String(targetId))
+  const currentRecord = existingIdx !== -1 ? existingInvoices[existingIdx] : prevInvoice || undefined
+
+  const savedInvoice: FaturaKayit = {
+    ...invoice,
+    id: currentRecord?.id ?? invoice.id,
+    faturaNo: trimmedNo,
+    // Mevcut kaynağını koru (kabul_tutanagi faturası mali_giris'e ezilmesin)
+    kaynak: currentRecord?.kaynak ?? invoice.kaynak ?? 'mali_giris',
+    tutanakId: currentRecord?.tutanakId ?? invoice.tutanakId
+  }
+
+  if (existingIdx !== -1) {
+    existingInvoices[existingIdx] = savedInvoice
+  } else {
+    existingInvoices.push(savedInvoice)
+  }
+
+  const currentTutanaklar: KabulTutanakItem[] = Array.isArray(existingPrefs.kabulTutanaklari)
+    ? [...existingPrefs.kabulTutanaklari]
+    : []
+
+  const oldNormNo = normalizeInvoiceNo(currentRecord?.faturaNo)
+  let tutIdx = -1
+
+  if (savedInvoice.tutanakId) {
+    tutIdx = currentTutanaklar.findIndex((t) => String(t.id) === String(savedInvoice.tutanakId))
+  }
+  if (tutIdx === -1) {
+    tutIdx = currentTutanaklar.findIndex(
+      (t) =>
+        t.faturaId !== undefined &&
+        t.faturaId !== null &&
+        String(t.faturaId) === String(savedInvoice.id)
+    )
+  }
+  if (tutIdx === -1 && oldNormNo) {
+    tutIdx = currentTutanaklar.findIndex((t) => normalizeInvoiceNo(t.faturaNo) === oldNormNo)
+  }
+  if (tutIdx === -1 && normNo) {
+    tutIdx = currentTutanaklar.findIndex((t) => normalizeInvoiceNo(t.faturaNo) === normNo)
+  }
+
+  const ts = now()
+  if (tutIdx !== -1) {
+    const existingTut = currentTutanaklar[tutIdx]
+    const updatedTut: KabulTutanakItem = {
+      ...existingTut,
+      tutanakNo: (savedInvoice.tutanakNo ?? '').trim() || existingTut.tutanakNo,
+      tutanakTarihi: savedInvoice.tutanakTarihi || existingTut.tutanakTarihi || savedInvoice.faturaTarihi,
+      faturaId: savedInvoice.id,
+      faturaNo: savedInvoice.faturaNo,
+      faturaTarihi: savedInvoice.faturaTarihi || existingTut.faturaTarihi,
+      irsaliyeNo: (savedInvoice.irsaliyeNo ?? '').trim() || existingTut.irsaliyeNo,
+      teslimYeri: (savedInvoice.teslimYeri ?? '').trim() || existingTut.teslimYeri,
+      durum: savedInvoice.durum === 'iptal' ? 'red' : 'kabul',
+      tutar: Number(savedInvoice.firmaTutar) || existingTut.tutar
+    }
+    currentTutanaklar[tutIdx] = updatedTut
+    savedInvoice.tutanakId = updatedTut.id
+    savedInvoice.tutanakNo = updatedTut.tutanakNo || savedInvoice.tutanakNo
+  } else {
+    const newTutId = `tut_${ts}`
+    const newTutNo =
+      (savedInvoice.tutanakNo ?? '').trim() || `KT-${new Date(ts).getFullYear()}-001`
+    const newTut: KabulTutanakItem = {
+      id: newTutId,
+      tutanakNo: newTutNo,
+      tutanakTarihi: savedInvoice.tutanakTarihi || savedInvoice.faturaTarihi,
+      faturaId: savedInvoice.id,
+      faturaNo: savedInvoice.faturaNo,
+      faturaTarihi: savedInvoice.faturaTarihi,
+      irsaliyeNo: (savedInvoice.irsaliyeNo ?? '').trim() || undefined,
+      teslimYeri: (savedInvoice.teslimYeri ?? '').trim() || undefined,
+      durum: savedInvoice.durum === 'iptal' ? 'red' : 'kabul',
+      tutar: Number(savedInvoice.firmaTutar) || 0,
+      notlar:
+        (savedInvoice.aciklama ?? '').trim() ||
+        `${savedInvoice.faturaNo} faturasına ait muayene kabul kaydı.`,
+      created_at: new Date(ts).toISOString()
+    }
+    currentTutanaklar.push(newTut)
+    savedInvoice.tutanakId = newTutId
+    savedInvoice.tutanakNo = newTutNo
+  }
+
+  // Güncellenmiş fatura bağlantısını diziye geri yaz
+  const finalInvIdx = existingInvoices.findIndex((item) => String(item.id) === String(savedInvoice.id))
+  if (finalInvIdx !== -1) {
+    existingInvoices[finalInvIdx] = savedInvoice
+  }
+
+  const silinenListe: string[] = Array.isArray(existingPrefs.silinenFaturaNolari)
+    ? existingPrefs.silinenFaturaNolari
+        .map((x: any) => normalizeInvoiceNo(String(x || '')))
+        .filter(Boolean)
+    : []
+  const nextSilinen = new Set(silinenListe)
+  if (normNo) nextSilinen.delete(normNo)
+  if (oldNormNo && oldNormNo !== normNo) {
+    nextSilinen.add(oldNormNo)
+  }
+
+  const summary = resolveTopLevelFaturaSummary(existingInvoices)
+  const nextPrefs: Record<string, any> = {
+    ...existingPrefs,
+    faturalar: existingInvoices,
+    kabulTutanaklari: currentTutanaklar,
+    silinenFaturaNolari: Array.from(nextSilinen)
+  }
+  if (summary.faturaNo) {
+    nextPrefs.faturaNo = summary.faturaNo
+    nextPrefs.faturaTarihi = summary.faturaTarihi || undefined
+  } else {
+    delete nextPrefs.faturaNo
+    delete nextPrefs.faturaTarihi
+  }
+
+  return {
+    ok: true,
+    nextPrefs,
+    nextFaturalar: existingInvoices,
+    nextTutanaklar: currentTutanaklar,
+    savedInvoice,
+    faturaNo: summary.faturaNo,
+    faturaTarihi: summary.faturaTarihi
+  }
+}

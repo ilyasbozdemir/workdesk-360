@@ -3,6 +3,7 @@ import {
   normalizeInvoiceNo,
   parseSablonTercihleri,
   reconcileDeleteTutanaklar,
+  reconcileSaveInvoiceFromMali,
   reconcileSaveTutanak
 } from '../hooks/tutanakInvoiceSync'
 import type { KabulTutanakItem } from '../components/types'
@@ -214,5 +215,127 @@ describe('tutanakInvoiceSync (Issue #143)', () => {
     expect(res.nextFaturalar).toHaveLength(1)
     expect(res.nextFaturalar[0].id).toBe('fat-mali-1')
     expect(res.faturaNo).toBe('MALI-01')
+  })
+
+  it('rejects duplicate invoice numbers (trim/case) from Mali Hizmetler save', () => {
+    const res = reconcileSaveInvoiceFromMali({
+      existingPrefs: {
+        faturalar: [
+          {
+            id: 'fat-1',
+            faturaNo: 'FAT-100',
+            faturaTarihi: '2026-12-01',
+            firmaTutar: 1000,
+            kdvOrani: 20,
+            durum: 'beklemede',
+            kaynak: 'mali_giris'
+          }
+        ]
+      },
+      invoice: {
+        id: 'fat-2',
+        faturaNo: '  fat-100  ',
+        faturaTarihi: '2026-12-02',
+        firmaTutar: 2000,
+        kdvOrani: 20,
+        durum: 'beklemede',
+        kaynak: 'mali_giris'
+      }
+    })
+
+    expect(res.ok).toBe(false)
+    if (!res.ok) {
+      expect(res.reason).toBe('duplicate')
+    }
+  })
+
+  it('preserves kaynak and updates only linked tutanak via faturaId/tutanakId when editing from Mali Hizmetler', () => {
+    const existingPrefs = {
+      baskaAlan: 'korunmali',
+      faturalar: [
+        {
+          id: 'fat-1',
+          faturaNo: 'F-100',
+          faturaTarihi: '2026-12-01',
+          firmaTutar: 1200,
+          kdvOrani: 20,
+          durum: 'beklemede',
+          kaynak: 'kabul_tutanagi',
+          tutanakId: 'tut-1',
+          tutanakNo: 'KT-1'
+        }
+      ],
+      kabulTutanaklari: [
+        {
+          id: 'tut-1',
+          tutanakNo: 'KT-1',
+          tutanakTarihi: '2026-12-01',
+          faturaId: 'fat-1',
+          faturaNo: 'F-100',
+          durum: 'kabul',
+          tutar: 1200
+        },
+        {
+          id: 'tut-2',
+          tutanakNo: 'KT-2',
+          tutanakTarihi: '2026-12-02',
+          durum: 'kabul',
+          tutar: 500
+        }
+      ]
+    }
+
+    const res = reconcileSaveInvoiceFromMali({
+      existingPrefs,
+      prevInvoice: existingPrefs.faturalar[0] as any,
+      invoice: {
+        id: 'fat-1',
+        faturaNo: 'F-101',
+        faturaTarihi: '2026-12-05',
+        firmaTutar: 1500,
+        kdvOrani: 20,
+        durum: 'odendi',
+        kaynak: 'mali_giris'
+      }
+    })
+
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+    expect(res.nextPrefs.baskaAlan).toBe('korunmali')
+    expect(res.savedInvoice.kaynak).toBe('kabul_tutanagi')
+    expect(res.savedInvoice.tutanakId).toBe('tut-1')
+    expect(res.nextPrefs.silinenFaturaNolari).toContain('f-100')
+
+    const t1 = res.nextTutanaklar.find((t) => t.id === 'tut-1')
+    const t2 = res.nextTutanaklar.find((t) => t.id === 'tut-2')
+    expect(t1?.faturaNo).toBe('F-101')
+    expect(t1?.faturaId).toBe('fat-1')
+    expect(t1?.tutar).toBe(1500)
+    expect(t2?.faturaNo).toBeUndefined()
+    expect(t2?.tutar).toBe(500)
+  })
+
+  it('creates bidirectionally linked tutanak when saving a new invoice without existing tutanak', () => {
+    const res = reconcileSaveInvoiceFromMali({
+      existingPrefs: {},
+      now: () => 1700000000999,
+      invoice: {
+        id: 'fat-new',
+        faturaNo: 'MALI-99',
+        faturaTarihi: '2026-12-10',
+        firmaTutar: 3000,
+        kdvOrani: 20,
+        durum: 'beklemede',
+        kaynak: 'mali_giris'
+      }
+    })
+
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+    expect(res.nextFaturalar).toHaveLength(1)
+    expect(res.nextTutanaklar).toHaveLength(1)
+    expect(res.nextFaturalar[0].tutanakId).toBe(res.nextTutanaklar[0].id)
+    expect(res.nextTutanaklar[0].faturaId).toBe('fat-new')
+    expect(res.nextPrefs.faturaNo).toBe('MALI-99')
   })
 })
