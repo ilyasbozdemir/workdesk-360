@@ -59,14 +59,20 @@ export const SimpleDocumentPreview: React.FC<SimpleDocumentPreviewProps> = ({
         <body>${innerHtml}</body>
         </html>
       `;
-      await window.electron.ipcRenderer.invoke("app:print-html", {
+      const res = await window.electron.ipcRenderer.invoke("app:print-html", {
         html: printHtml,
         deviceName: settings.printerName,
         copies: settings.copies,
         silent: settings.silent,
         landscape: settings.orientation === "landscape",
         color: settings.color,
+        pageSize: settings.pageSize,
+        duplexMode: settings.duplexMode,
+        forceCopyLoop: settings.forceCopyLoop,
       });
+      if (res && res.success === false) {
+        throw new Error(res.error || "Yazdırma işlemi başarısız oldu.");
+      }
       setPrintModalOpen(false);
     } catch (err: any) {
       console.error("Yazdırma hatası:", err);

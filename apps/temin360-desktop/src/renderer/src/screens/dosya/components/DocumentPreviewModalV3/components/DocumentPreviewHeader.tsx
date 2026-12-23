@@ -153,16 +153,19 @@ export function DocumentPreviewHeader({
   };
 
   const handleExecutePrint = async (settings: PrintSettings): Promise<void> => {
-    if (targetDosyaId && docKey) {
-      markAsPrinted(targetDosyaId, docKey);
-    }
     await handlePrint({
       deviceName: settings.printerName,
       copies: settings.copies,
       silent: settings.silent,
       orientation: settings.orientation,
       color: settings.color,
+      pageSize: settings.pageSize,
+      duplexMode: settings.duplexMode,
+      forceCopyLoop: settings.forceCopyLoop,
     });
+    if (targetDosyaId && docKey) {
+      markAsPrinted(targetDosyaId, docKey);
+    }
     setPrintModalOpen(false);
   };
 

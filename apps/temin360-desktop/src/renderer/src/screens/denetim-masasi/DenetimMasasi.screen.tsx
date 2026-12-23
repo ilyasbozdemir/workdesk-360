@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useWorkspaceStore } from "../../store/workspaceStore";
+import { useTabStore } from "../../store/tabStore";
 import { useDosyaAsamasiSablons } from "../dosya/sub-screens/DosyaAsamalari/useDosyaAsamasiSablons";
 import { useGlobalDocumentPreviewStore } from "../../store/globalDocumentPreviewStore";
 import {
@@ -48,8 +49,35 @@ type DenetimTabId =
   | "yazdirma"
   | "gecmis";
 
+const VALID_DENETIM_TABS: readonly DenetimTabId[] = [
+  "genel",
+  "belgeler",
+  "profiller",
+  "dagitim",
+  "faturalar",
+  "yazdirma",
+  "gecmis",
+];
+
+function readInitialDenetimTab(activeTabPath: string): DenetimTabId {
+  const sources = [
+    activeTabPath.split("?")[1] || "",
+    typeof window !== "undefined" ? window.location.hash.split("?")[1] || "" : "",
+    typeof window !== "undefined" ? window.location.search.replace(/^\?/, "") : "",
+  ];
+  for (const query of sources) {
+    if (!query) continue;
+    const raw = new URLSearchParams(query).get("tab");
+    if (raw && (VALID_DENETIM_TABS as readonly string[]).includes(raw)) {
+      return raw as DenetimTabId;
+    }
+  }
+  return "genel";
+}
+
 export default function DenetimMasasiScreen(): React.JSX.Element {
   const { activeDosyaId, setActiveDosyaId } = useWorkspaceStore();
+  const activeTabPath = useTabStore((s) => s.activeTabPath);
   const { sablons, handleOpenPreviewForSablon, quickPrint } =
     useDosyaAsamasiSablons();
   const openGlobalPreview = useGlobalDocumentPreviewStore((s) =>
@@ -57,7 +85,16 @@ export default function DenetimMasasiScreen(): React.JSX.Element {
   );
   const queueItems = usePrintQueueStore((s) => s.items);
 
-  const [activeTab, setActiveTab] = useState<DenetimTabId>("genel");
+  const [activeTab, setActiveTab] = useState<DenetimTabId>(() =>
+    readInitialDenetimTab(activeTabPath)
+  );
+
+  useEffect(() => {
+    const requested = readInitialDenetimTab(activeTabPath);
+    if (requested !== "genel") {
+      setActiveTab(requested);
+    }
+  }, [activeTabPath]);
   const [belgelerView, setBelgelerView] = useState<"tablo" | "akis">("tablo");
   const [paketlerView, setPaketlerView] = useState<
     "duzenle" | "profiller" | "taslaklar"

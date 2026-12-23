@@ -1661,13 +1661,19 @@ export function useDocumentPreviewData({
     setIsPrinting(true);
     try {
       const htmlContent = await getCompiledHtml();
-      await window.electron.ipcRenderer.invoke("app:print-html", {
+      const res = await window.electron.ipcRenderer.invoke("app:print-html", {
         html: htmlContent,
         orientation: options?.orientation || orientation,
         ...options,
       });
+      if (res && res.success === false) {
+        const msg = res.error || "Yazdırma işlemi başarısız oldu.";
+        console.error("Yazdırma hatası:", msg, res);
+        throw new Error(msg);
+      }
     } catch (e) {
       console.error("Yazdırma hatası:", e);
+      throw e;
     } finally {
       setIsPrinting(false);
     }

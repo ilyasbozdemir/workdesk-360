@@ -1092,14 +1092,21 @@ export function useDosyaEvrakAkisi() {
           })
 
           const count = Math.max(1, settings.copies || 1)
-          for (let i = 0; i < count; i++) {
-            await window.electron.ipcRenderer.invoke('belge:print-html', {
-              html,
-              deviceName: settings.printerName,
-              silent: settings.silent,
-              color: settings.color,
-              orientation
-            })
+          const res = await window.electron.ipcRenderer.invoke('belge:print-html', {
+            html,
+            deviceName: settings.printerName,
+            copies: count,
+            silent: settings.silent,
+            color: settings.color,
+            orientation,
+            pageSize: settings.pageSize,
+            duplexMode: settings.duplexMode,
+            forceCopyLoop: settings.forceCopyLoop
+          })
+          if (res && res.success === false) {
+            const msg = res.error || 'Yazdırma işlemi başarısız oldu.'
+            console.error('[DosyaEvrakAkisi] Yazdırma hatası:', msg, res)
+            throw new Error(msg)
           }
         } else if (selectedEvrak?.filePath) {
           await window.electron.ipcRenderer.invoke('workspace:open-file', selectedEvrak.filePath)
@@ -1107,6 +1114,7 @@ export function useDosyaEvrakAkisi() {
         setIsPrintModalOpen(false)
       } catch (e) {
         console.error('[DosyaEvrakAkisi] Yazdırma hatası:', e)
+        throw e
       } finally {
         setIsPrinting(false)
       }

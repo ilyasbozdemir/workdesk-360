@@ -145,9 +145,36 @@ export async function printHtmlHandler(
   submissionStatus?: 'spooler_submitted' | 'failed'
   error?: string
 }> {
+  let win: BrowserWindow | null = null
+  let tempHtmlPath: string | null = null
+  const cleanup = (): void => {
+    if (win && !win.isDestroyed()) {
+      win.destroy()
+    }
+    win = null
+    if (tempHtmlPath) {
+      try {
+        if (fs.existsSync(tempHtmlPath)) {
+          fs.unlinkSync(tempHtmlPath)
+        }
+      } catch {
+        // ignore temp cleanup errors
+      }
+      tempHtmlPath = null
+    }
+  }
+
   try {
     const htmlContent =
       typeof payload === 'string' ? payload : payload?.html || payload?.htmlContent || ''
+    if (!htmlContent || !String(htmlContent).trim()) {
+      return {
+        success: false,
+        submissionStatus: 'failed',
+        error: 'Yazdırılacak belge içeriği boş.'
+      }
+    }
+
     const rawOptions =
       (typeof payload === 'object' && (payload?.options || payload?.printOptions)) ||
       legacyOptions ||
@@ -160,8 +187,18 @@ export async function printHtmlHandler(
 
     if (rawOptions.silent !== undefined) printOptions.silent = Boolean(rawOptions.silent)
     const targetDevice = rawOptions.deviceName || rawOptions.printerName
-    if (targetDevice) printOptions.deviceName = String(targetDevice)
-    if (rawOptions.copies) printOptions.copies = Math.max(1, Number(rawOptions.copies))
+    if (targetDevice && String(targetDevice).trim()) {
+      printOptions.deviceName = String(targetDevice).trim()
+    }
+    const requestedCopies = rawOptions.copies ? Math.max(1, Number(rawOptions.copies)) : 1
+    if (requestedCopies > 1) {
+      printOptions.copies = requestedCopies
+      if (rawOptions.collate === undefined) {
+        printOptions.collate = true
+      }
+    } else if (rawOptions.copies) {
+      printOptions.copies = 1
+    }
     if (rawOptions.color !== undefined) printOptions.color = Boolean(rawOptions.color)
     if (rawOptions.landscape !== undefined) {
       printOptions.landscape = Boolean(rawOptions.landscape)
@@ -171,7 +208,9 @@ export async function printHtmlHandler(
       printOptions.landscape = false
     }
     if (rawOptions.margins) printOptions.margins = rawOptions.margins
-    if (rawOptions.pageSize) printOptions.pageSize = rawOptions.pageSize
+    if (rawOptions.pageSize) {
+      printOptions.pageSize = rawOptions.pageSize
+    }
     if (rawOptions.pageRanges) printOptions.pageRanges = rawOptions.pageRanges
     if (rawOptions.collate !== undefined) printOptions.collate = Boolean(rawOptions.collate)
     if (
@@ -189,39 +228,112 @@ export async function printHtmlHandler(
       printOptions.scaleFactor = rawOptions.scaleFactor
     }
 
-    const win = new BrowserWindow({
+    // data: URL yerine geçici dosya kullanarak Chromium ~2MB URL sınırını aş (base64 logo/imza vb.)
+    tempHtmlPath = join(
+      app.getPath('temp'),
+      `temin360_print_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.html`
+    )
+    fs.writeFileSync(tempHtmlPath, htmlContent, 'utf-8')
+
+    win = new BrowserWindow({
       show: false,
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true
       }
     })
-    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`)
+    await win.loadFile(tempHtmlPath)
 
-    // DOM ve fontların yerleşmesini bekle
+    // DOM, fontlar ve görsellerin yerleşmesini bekle
     await win.webContents
-      .executeJavaScript('document.fonts ? document.fonts.ready : Promise.resolve()')
+      .executeJavaScript(`
+        (async () => {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+          const imgs = Array.from(document.querySelectorAll('img'));
+          await Promise.all(
+            imgs.map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise((resolve) => {
+                    img.addEventListener('load', resolve, { once: true });
+                    img.addEventListener('error', resolve, { once: true });
+                    setTimeout(resolve, 2000);
+                  })
+            )
+          );
+        })()
+      `)
       .catch(() => {})
     await new Promise((resolve) => setTimeout(resolve, 150))
 
-    return await new Promise((resolve) => {
-      win.webContents.print(printOptions, (success, failureReason) => {
-        if (!win.isDestroyed()) {
-          win.destroy()
-        }
-        if (success) {
-          resolve({ success: true, submissionStatus: 'spooler_submitted' })
-        } else {
+    const currentWin = win
+    const deviceLower = String(printOptions.deviceName || '').toLowerCase()
+    const isVirtualPrinter =
+      deviceLower.includes('pdf') ||
+      deviceLower.includes('xps') ||
+      deviceLower.includes('onenote') ||
+      deviceLower.includes('fax')
+    const shouldLoopCopies =
+      printOptions.silent === true &&
+      requestedCopies > 1 &&
+      (Boolean(rawOptions.forceCopyLoop) || isVirtualPrinter)
+
+    const sendSinglePrint = (opts: Record<string, any>) =>
+      new Promise<{ success: boolean; error?: string }>((resolve) => {
+        if (!currentWin || currentWin.isDestroyed()) {
           resolve({
             success: false,
-            submissionStatus: 'failed',
-            error: failureReason || 'Yazdırma işlemi iptal edildi veya başarısız oldu'
+            error: 'Yazdırma penceresi beklenmedik şekilde kapandı.'
           })
+          return
         }
+        currentWin.webContents.print(opts, (success, failureReason) => {
+          if (success) {
+            resolve({ success: true })
+          } else {
+            resolve({
+              success: false,
+              error: failureReason || 'Yazdırma işlemi iptal edildi veya başarısız oldu'
+            })
+          }
+        })
       })
-    })
+
+    const totalIterations = shouldLoopCopies ? requestedCopies : 1
+    const effectiveOptions = shouldLoopCopies
+      ? { ...printOptions, copies: 1 }
+      : printOptions
+
+    for (let i = 0; i < totalIterations; i++) {
+      const res = await sendSinglePrint(effectiveOptions)
+      if (!res.success) {
+        const reason = res.error || 'Yazdırma işlemi iptal edildi veya başarısız oldu'
+        console.error('[printHtmlHandler] Yazdırma başarısız:', reason, {
+          deviceName: printOptions.deviceName,
+          silent: printOptions.silent,
+          copies: requestedCopies,
+          copyIndex: i + 1,
+          shouldLoopCopies,
+          pageSize: printOptions.pageSize,
+          landscape: printOptions.landscape
+        })
+        cleanup()
+        return {
+          success: false,
+          submissionStatus: 'failed',
+          error: reason
+        }
+      }
+    }
+
+    cleanup()
+    return { success: true, submissionStatus: 'spooler_submitted' }
   } catch (err: any) {
-    return { success: false, submissionStatus: 'failed', error: err.message }
+    console.error('[printHtmlHandler] Hata:', err)
+    cleanup()
+    return { success: false, submissionStatus: 'failed', error: err?.message || String(err) }
   }
 }
 

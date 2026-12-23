@@ -66,6 +66,7 @@ interface LocalDevicePrinterStorage {
   packageDocDefaults: Record<string, Partial<LocalPrinterSettings>>
   profiles: PrintProfile[]
   jobHistory: PrintJobRecord[]
+  forceCopyLoopPrinters?: Record<string, boolean>
 }
 
 const STORAGE_KEY = 'temin_device_printer_prefs_v2'
@@ -160,7 +161,8 @@ function readStorage(): LocalDevicePrinterStorage {
           Array.isArray(parsed.profiles) && parsed.profiles.length > 0
             ? parsed.profiles
             : [...BUILT_IN_PRINT_PROFILES],
-        jobHistory: Array.isArray(parsed.jobHistory) ? parsed.jobHistory : []
+        jobHistory: Array.isArray(parsed.jobHistory) ? parsed.jobHistory : [],
+        forceCopyLoopPrinters: parsed.forceCopyLoopPrinters || {}
       }
     }
   } catch {
@@ -263,6 +265,25 @@ export class PrinterPreferenceService {
     }
     writeStorage(state)
     return state.profiles
+  }
+
+  getForceCopyLoop(deviceName?: string): boolean {
+    if (!deviceName) return false
+    const map = readStorage().forceCopyLoopPrinters || {}
+    return Boolean(map[deviceName])
+  }
+
+  setForceCopyLoop(deviceName: string, enabled: boolean): void {
+    if (!deviceName) return
+    const state = readStorage()
+    const nextMap = { ...(state.forceCopyLoopPrinters || {}) }
+    if (enabled) {
+      nextMap[deviceName] = true
+    } else {
+      delete nextMap[deviceName]
+    }
+    state.forceCopyLoopPrinters = nextMap
+    writeStorage(state)
   }
 
   getJobHistory(): PrintJobRecord[] {
