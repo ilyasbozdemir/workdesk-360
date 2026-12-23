@@ -2,6 +2,7 @@ import React from "react";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
+import { appendTL } from "../../utils/textHelpers";
 import { FiyatArastirmaMektubuType } from "./FiyatArastirmaVeBirimFiyatTeklifMektubu.schema";
 import { useFiyatArastirmaMektubu } from "./FiyatArastirmaVeBirimFiyatTeklifMektubu.hook";
 
@@ -577,7 +578,7 @@ export function FiyatArastirmaMektubu({
                         textAlign: "right",
                       }}
                     >
-                      {item.birimFiyat ? `${item.birimFiyat} TL` : ""}
+                      {appendTL(item.birimFiyat)}
                     </td>
                     <td
                       style={{
@@ -586,7 +587,7 @@ export function FiyatArastirmaMektubu({
                         textAlign: "right",
                       }}
                     >
-                      {item.tutar ? `${item.tutar} TL` : ""}
+                      {appendTL(item.tutar)}
                     </td>
                   </tr>
                   <TableRowSplitDivider

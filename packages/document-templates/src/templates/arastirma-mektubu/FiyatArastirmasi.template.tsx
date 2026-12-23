@@ -6,6 +6,7 @@ import {
   MetadataBlock,
 } from "../../document/ApprovalSignature";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
+import { appendTL } from "../../utils/textHelpers";
 import { ArastirmaMektubuType } from "./FiyatArastirmasi.schema";
 import { useArastirmaMektubu } from "./FiyatArastirmasi.hook";
 
@@ -168,7 +169,7 @@ export function ArastirmaMektubu({
                       textAlign: "right",
                     }}
                   >
-                    {item.birimFiyat ? `${item.birimFiyat} TL` : ""}
+                    {appendTL(item.birimFiyat)}
                   </td>
                   <td
                     style={{
@@ -177,7 +178,7 @@ export function ArastirmaMektubu({
                       textAlign: "right",
                     }}
                   >
-                    {item.tutar ? `${item.tutar} TL` : ""}
+                    {appendTL(item.tutar)}
                   </td>
                 </tr>
                 {/* On-Hover & Active Split Row Divider */}

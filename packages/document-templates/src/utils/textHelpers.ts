@@ -16,6 +16,16 @@ export {
 } from "@temin360/direct-procurement-core";
 
 /**
+ * Tutara `TL` birimini yalnızca henüz `TL` / `₺` / `TRY` içermiyorsa ekler.
+ */
+export function appendTL(val: unknown): string {
+  const s = String(val ?? "").trim();
+  if (!s) return "";
+  if (/(?:₺|\b(?:TL|TRY)\b)/i.test(s)) return s;
+  return `${s} TL`;
+}
+
+/**
  * KDV oranını veri veya görünüm formatına göre normalize eder ("20" veya "%20").
  */
 export function normalizeKdvOrani(

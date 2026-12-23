@@ -2,6 +2,7 @@ import React from "react";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
 import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
+import { appendTL } from "../../utils/textHelpers";
 import { BirimFiyatTeklifMektubuType } from "./BirimFiyatTeklifMektubu.schema";
 import { useBirimFiyatTeklifMektubu } from "./BirimFiyatTeklifMektubu.hook";
 
@@ -528,7 +529,7 @@ export function BirimFiyatTeklifMektubu({
                         textAlign: "right",
                       }}
                     >
-                      {item.birimFiyat ? `${item.birimFiyat} TL` : ""}
+                      {appendTL(item.birimFiyat)}
                     </td>
                     <td
                       style={{
@@ -537,7 +538,7 @@ export function BirimFiyatTeklifMektubu({
                         textAlign: "right",
                       }}
                     >
-                      {item.tutar ? `${item.tutar} TL` : ""}
+                      {appendTL(item.tutar)}
                     </td>
                   </tr>
                   <TableRowSplitDivider
@@ -591,7 +592,7 @@ export function BirimFiyatTeklifMektubu({
             >
               <EditableField
                 name="toplamTutar"
-                value={data.toplamTutar ? `${data.toplamTutar} TL` : ""}
+                value={appendTL(data.toplamTutar)}
                 placeholder=" "
               />
             </td>
