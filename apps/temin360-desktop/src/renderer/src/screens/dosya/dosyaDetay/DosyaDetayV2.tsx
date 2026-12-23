@@ -18,6 +18,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderOpen,
+  Hammer,
   History,
   Layers,
   MessageSquare,
@@ -36,6 +37,7 @@ import { openGlobalModal } from "../../../store/globalModalStore";
 import { cn } from "../../../utils/cn";
 import { type Doc, fmt } from "./merkez/types";
 import { DosyaDetayV2FormPanel } from "./DosyaDetayV2FormPanel";
+import { DosyaHakedisPanel } from "./DosyaHakedisPanel";
 
 export interface DosyaDetayV2Firma {
   id?: number | null;
@@ -97,6 +99,7 @@ type V2Tab =
   | "malzeme"
   | "belgeler"
   | "tutanaklar"
+  | "hakedis"
   | "fatura"
   | "notlar"
   | "detay";
@@ -365,6 +368,7 @@ export function DosyaDetayV2({
     { id: "malzeme", label: "Malzeme Listesi", icon: Package },
     { id: "belgeler", label: "Belgeler", icon: FileText },
     { id: "tutanaklar", label: "Tutanaklar", icon: FileCheck2 },
+    { id: "hakedis", label: "Hakediş", icon: Hammer },
     { id: "fatura", label: "Fatura ve Ödeme", icon: CreditCard },
     { id: "notlar", label: "Notlar", icon: MessageSquare },
     { id: "detay", label: "Dosya Detayı", icon: SlidersHorizontal },
@@ -694,6 +698,16 @@ export function DosyaDetayV2({
                     {winnerFirma?.id && (
                       <button
                         type="button"
+                        onClick={() => setActiveTab("hakedis")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 cursor-pointer transition-colors"
+                      >
+                        <Hammer className="h-3 w-3" />
+                        <span>Hakediş</span>
+                      </button>
+                    )}
+                    {winnerFirma?.id && (
+                      <button
+                        type="button"
                         onClick={handleOpenFirmaDetay}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
                       >
@@ -817,6 +831,13 @@ export function DosyaDetayV2({
                       icon: ShieldCheck,
                       color: "bg-indigo-600 text-white",
                       onClick: () => onOpenStage(4),
+                    },
+                    {
+                      label: "Hakediş Ekle",
+                      sub: "Kazanan firmaya hakediş (2024)",
+                      icon: Hammer,
+                      color: "bg-teal-600 text-white",
+                      onClick: () => setActiveTab("hakedis"),
                     },
                     {
                       label: "Fatura Ekle",
@@ -1114,6 +1135,18 @@ export function DosyaDetayV2({
               </button>
             ))}
           </div>
+        )}
+
+        {/* ═══ 4b. Hakediş Sekmesi (2024 Mevzuat Uyumlu) ═══ */}
+        {activeTab === "hakedis" && (
+          <DosyaHakedisPanel
+            dosyaId={dosyaId}
+            dosyaNo={dosyaNo}
+            tur={tur}
+            winnerFirma={winnerFirma}
+            firmalar={firmalar}
+            kalemler={kalemler}
+          />
         )}
 
         {/* ═══ 5. Fatura ve Ödeme Sekmesi ═══ */}

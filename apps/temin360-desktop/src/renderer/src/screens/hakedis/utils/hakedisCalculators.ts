@@ -1,4 +1,9 @@
-import { HakedisKalem, FiyatFarkiParametreleri, KesintiParametreleri } from '../types'
+import {
+  HakedisKalem,
+  FiyatFarkiParametreleri,
+  KesintiParametreleri,
+  HAKEDIS_2024_MEVZUAT
+} from '../types'
 
 export interface MetrajCalculationResult {
   buHakedisImalatTutari: number
@@ -20,6 +25,8 @@ export interface FiyatFarkiCalculationResult {
   endeksKatsayisiPn: number
   agirlikliOran: number
   endeksArtisOrani: number
+  bKatsayisi: number
+  modLabel: string
 }
 
 export interface KesintiVeNetCalculationResult {
@@ -34,6 +41,8 @@ export interface KesintiVeNetCalculationResult {
   toplamKesintiler: number
   netOdenecekTutar: number
   odenecekKdv: number
+  tevkifatAltSinirNedeniyleAtlandi: boolean
+  damgaTavaniUygulandi: boolean
 }
 
 /**
@@ -88,29 +97,54 @@ export function calculateFiyatFarki(
   buHakedisImalatTutari: number,
   params: FiyatFarkiParametreleri
 ): FiyatFarkiCalculationResult {
+  const effectiveB =
+    params.mod === '2024_artirimli_b100'
+      ? HAKEDIS_2024_MEVZUAT.B_KATSAYISI_2024_ARTIRIMLI
+      : params.mod === '2024_toki_b115'
+        ? HAKEDIS_2024_MEVZUAT.B_KATSAYISI_2024_TOKI
+        : params.bKatsayisi ?? 1
+
+  const modLabel =
+    params.mod === '2024_artirimli_b100'
+      ? '2024 Artırımlı (Geçici Md. 7, B=1,00)'
+      : params.mod === '2024_toki_b115'
+        ? '2024 TOKİ Artırımlı (Geçici Md. 7, B=1,15)'
+        : params.mod === '2024_hukumsuz_ek15'
+          ? '2024 Hüküm Yok (Yİ-ÜFE × %15)'
+          : 'Standart Formül'
+
   if (!params.aktifMi || params.temelEndeksI0 <= 0 || buHakedisImalatTutari <= 0) {
     return {
       fiyatFarkiTutari: 0,
       endeksKatsayisiPn: 1,
       agirlikliOran: 0,
-      endeksArtisOrani: 0
+      endeksArtisOrani: 0,
+      bKatsayisi: effectiveB,
+      modLabel
     }
   }
 
   const endeksArtisOrani = params.guncelEndeksIn / params.temelEndeksI0 - 1
   const agirlikliOran =
-    (Number(params.iscilikKatsayisiA1) || 0) +
-    (Number(params.malzemeKatsayisiA2) || 0) +
-    (Number(params.akaryakitKatsayisiB1) || 0) +
-    (Number(params.makineKatsayisiB2) || 0)
+    params.mod === '2024_hukumsuz_ek15'
+      ? HAKEDIS_2024_MEVZUAT.HUKUMSUZ_EK_ORAN
+      : (Number(params.iscilikKatsayisiA1) || 0) +
+        (Number(params.malzemeKatsayisiA2) || 0) +
+        (Number(params.akaryakitKatsayisiB1) || 0) +
+        (Number(params.makineKatsayisiB2) || 0)
 
-  const fiyatFarkiTutari = Math.max(0, buHakedisImalatTutari * endeksArtisOrani * agirlikliOran)
+  const fiyatFarkiTutari = Math.max(
+    0,
+    buHakedisImalatTutari * endeksArtisOrani * agirlikliOran * effectiveB
+  )
 
   return {
     fiyatFarkiTutari,
     endeksKatsayisiPn: params.guncelEndeksIn / params.temelEndeksI0,
     agirlikliOran,
-    endeksArtisOrani
+    endeksArtisOrani,
+    bKatsayisi: effectiveB,
+    modLabel
   }
 }
 
@@ -134,12 +168,29 @@ export function calculateKesintilerVeNet(
   const cezaKesintisi = Number(params.cezaVeDigerKesintiler) || 0
 
   const hesaplananStopaj = brut * stopajOrani
-  const hesaplananDamga = brut * damgaOrani
-  const hesaplananKararPulu = brut * kararPuluOrani
+  const rawDamga = brut * damgaOrani
+  const rawKararPulu = brut * kararPuluOrani
+  const damgaUstSinir =
+    params.damgaVergisiUstSiniri !== undefined && params.damgaVergisiUstSiniri > 0
+      ? params.damgaVergisiUstSiniri
+      : null
+  const hesaplananDamga = damgaUstSinir !== null ? Math.min(rawDamga, damgaUstSinir) : rawDamga
+  const hesaplananKararPulu =
+    damgaUstSinir !== null ? Math.min(rawKararPulu, damgaUstSinir) : rawKararPulu
+  const damgaTavaniUygulandi =
+    damgaUstSinir !== null && (rawDamga > damgaUstSinir || rawKararPulu > damgaUstSinir)
   const hesaplananTeminatKesintisi = brut * teminatOrani
 
   const hesaplananKdv = brut * kdvOrani
-  const hesaplananKdvTevkifat = payda > 0 ? (hesaplananKdv * pay) / payda : 0
+  const kdvDahilTutar = brut + hesaplananKdv
+  const tevkifatAltSinir =
+    params.tevkifatAltSiniri !== undefined && params.tevkifatAltSiniri > 0
+      ? params.tevkifatAltSiniri
+      : null
+  const tevkifatAltSinirNedeniyleAtlandi =
+    pay > 0 && tevkifatAltSinir !== null && kdvDahilTutar <= tevkifatAltSinir
+  const hesaplananKdvTevkifat =
+    tevkifatAltSinirNedeniyleAtlandi || payda <= 0 ? 0 : (hesaplananKdv * pay) / payda
   const odenecekKdv = Math.max(0, hesaplananKdv - hesaplananKdvTevkifat)
 
   const toplamYasalKesintiler =
@@ -165,7 +216,9 @@ export function calculateKesintilerVeNet(
     toplamYasalKesintiler,
     toplamKesintiler,
     netOdenecekTutar,
-    odenecekKdv
+    odenecekKdv,
+    tevkifatAltSinirNedeniyleAtlandi,
+    damgaTavaniUygulandi
   }
 }
 
