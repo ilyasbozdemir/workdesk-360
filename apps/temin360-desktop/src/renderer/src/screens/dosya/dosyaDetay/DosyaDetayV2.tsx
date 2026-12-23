@@ -28,8 +28,10 @@ import {
   ShieldCheck,
   Trophy,
   Truck,
+  Users,
 } from "lucide-react";
 import { APP_ROUTES } from "../../../constants/routeConstants";
+import { openGlobalModal } from "../../../store/globalModalStore";
 import { cn } from "../../../utils/cn";
 import { type Doc, fmt } from "./merkez/types";
 import { DosyaDetayV2FormPanel } from "./DosyaDetayV2FormPanel";
@@ -72,10 +74,12 @@ export interface DosyaDetayV2Props {
   teslimTarihi?: string | null;
   currentStageNo: number;
   winnerFirma: DosyaDetayV2Firma | null;
+  firmalar?: DosyaDetayV2Firma[];
   docs: Doc[];
   kalemler: DosyaDetayV2Kalem[];
   onOpenDoc: (doc: Doc) => void;
   onOpenStage: (stageNo: number) => void;
+  onAddKalem?: () => void;
   onEditDosya: () => void;
   onOpenCiktiMerkezi: () => void;
   onOpenEvrakAkisi: () => void;
@@ -133,10 +137,12 @@ export function DosyaDetayV2({
   teslimTarihi,
   currentStageNo,
   winnerFirma,
+  firmalar = [],
   docs,
   kalemler,
   onOpenDoc,
   onOpenStage,
+  onAddKalem,
   onEditDosya,
   onOpenCiktiMerkezi,
   onOpenEvrakAkisi,
@@ -150,6 +156,17 @@ export function DosyaDetayV2({
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<V2Tab>("surec");
   const [isEditingGenel, setIsEditingGenel] = useState(false);
+
+  const handleOpenIstekliFirmalar = (): void => {
+    openGlobalModal("istekli-firmalar", {
+      dosyaId: dosyaId ?? null,
+      firmalar,
+      docs,
+      onOpenDoc,
+      onOpenStage,
+      onOpenCiktiMerkezi,
+    });
+  };
 
   const isCompleted = durum === "tamamlandi";
   const alimBedeli = winnerFirma?.teklifToplami || 0;
@@ -664,16 +681,29 @@ export function DosyaDetayV2({
                     <Building2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                     Kazanan Firma Detayı
                   </h2>
-                  {winnerFirma?.id && (
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={handleOpenFirmaDetay}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+                      onClick={handleOpenIstekliFirmalar}
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/50 dark:text-blue-300 cursor-pointer transition-colors"
                     >
-                      <span>Firma Detayı</span>
-                      <ArrowRight className="h-3 w-3" />
+                      <Users className="h-3 w-3" />
+                      <span>
+                        İstekli Firmalar
+                        {firmalar.length > 0 ? ` (${firmalar.length})` : ""}
+                      </span>
                     </button>
-                  )}
+                    {winnerFirma?.id && (
+                      <button
+                        type="button"
+                        onClick={handleOpenFirmaDetay}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+                      >
+                        <span>Firma Detayı</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {winnerFirma
@@ -761,6 +791,15 @@ export function DosyaDetayV2({
                 <div className="flex flex-col gap-2">
                   {[
                     {
+                      label: firmalar.length > 0
+                        ? `İstekli Firmalar (${firmalar.length})`
+                        : "İstekli Firmalar",
+                      sub: "Araştırma formu yazdır, fiyat gir",
+                      icon: Users,
+                      color: "bg-amber-500 text-white",
+                      onClick: handleOpenIstekliFirmalar,
+                    },
+                    {
                       label: "Sipariş Formu Oluştur",
                       sub: "Sipariş belgesi üretin",
                       icon: FileCheck2,
@@ -841,7 +880,7 @@ export function DosyaDetayV2({
                   </h2>
                   <button
                     type="button"
-                    onClick={() => onOpenStage(1)}
+                    onClick={() => (onAddKalem ? onAddKalem() : onOpenStage(1))}
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />

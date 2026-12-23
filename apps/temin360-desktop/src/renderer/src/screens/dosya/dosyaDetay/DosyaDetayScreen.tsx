@@ -28,6 +28,7 @@ import { InlineBelgeOnizleme } from "./InlineBelgeOnizleme";
 import { BelgeYonetimPanel } from "./merkez/BelgeYonetimPanel";
 import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
 import { DosyaEvrakAkisiScreen } from "../sub-screens/DosyaEvrakAkisi";
+import { openGlobalModal } from "../../../store/globalModalStore";
 
 const UNIFIED_AKSIYONLAR: Aksiyon[] = [
   {
@@ -590,6 +591,62 @@ export default function DosyaDetayScreen(
       }
       : null;
 
+    const mappedFirmalarV2: DosyaDetayV2Firma[] = (firmalar || []).map(
+      (f, idx) => {
+        const raw = f as unknown as {
+          id?: number;
+          firma_id?: number;
+          master_firma_id?: number;
+          unvan?: string;
+          resolved_unvan?: string;
+          vergi_no?: string;
+          resolved_vergi_no?: string;
+          yetkili_ad_soyad?: string;
+          yetkili_kisi?: string;
+          resolved_yetkili?: string;
+          eposta?: string;
+          email?: string;
+          resolved_email?: string;
+          telefon?: string;
+          resolved_telefon?: string;
+          faks?: string;
+          fax?: string;
+          adres?: string;
+          teklif_toplami?: number;
+          toplam_teklif_tutari?: number;
+          calculated_teklif?: number;
+          teklif_tutari?: number;
+        };
+        const contact = parseCombinedContact(
+          raw.resolved_telefon || raw.telefon,
+          raw.faks || raw.fax,
+          raw.resolved_email || raw.eposta || raw.email,
+        );
+        return {
+          id: raw.master_firma_id || raw.firma_id || raw.id || null,
+          unvan: raw.resolved_unvan || raw.unvan || vm.firmalar[idx]?.n ||
+            "Firma",
+          vergiNo: raw.resolved_vergi_no || raw.vergi_no ||
+            vm.firmalar[idx]?.v || null,
+          yetkiliKisi: raw.resolved_yetkili || raw.yetkili_ad_soyad ||
+            raw.yetkili_kisi || null,
+          eposta: contact?.eposta || null,
+          telefon: contact?.telefon || null,
+          faks: contact?.faks || null,
+          adres: raw.adres || null,
+          teklifToplami: Number(
+            raw.teklif_toplami ||
+              raw.toplam_teklif_tutari ||
+              raw.calculated_teklif ||
+              raw.teklif_tutari ||
+              vm.firmalar[idx]?.t ||
+              0,
+          ),
+          isWinner: idx === vm.kazananIndex,
+        };
+      },
+    );
+
     const mappedKalemlerV2: DosyaDetayV2Kalem[] = (kalemler || []).map((k) => {
       const raw = k as unknown as {
         id?: number;
@@ -655,10 +712,16 @@ export default function DosyaDetayScreen(
             Math.max(1, Number(activeDosya.durum_asama_id || 1)),
           )}
           winnerFirma={winnerFirma}
+          firmalar={mappedFirmalarV2}
           docs={vm.belgeler}
           kalemler={mappedKalemlerV2}
           onOpenDoc={openBelge}
           onOpenStage={handleOpenStage}
+          onAddKalem={() =>
+            openGlobalModal("malzeme-ekle", {
+              dosyaId: activeDosyaId,
+              activeDosya,
+            })}
           onEditDosya={handleEditDosya}
           onOpenCiktiMerkezi={() => handleAksiyon("yazdir")}
           onOpenEvrakAkisi={() => handleAksiyon("evrak-akisi")}
