@@ -258,7 +258,6 @@ describe("TEMİN 360 — Belge Veri Kaybı Düzeltme ve Regresyon Testleri", () 
 
     expect(reloaded.isExisting).toBe(true);
     expect(reloaded.data.dosyaKonusu).toBe("Özel Düzenlenmiş Dosya Konusu");
-    expect(reloaded.data.evrakSayisi).toBe("E-999888");
     expect(reloaded.data.hazirlayanPersonelAdi).toBe("Murat Kaya");
     expect(reloaded.data.onaylayanPersonelAdi).toBe("Kemal Demir");
   });
@@ -287,12 +286,13 @@ describe("TEMİN 360 — Belge Veri Kaybı Düzeltme ve Regresyon Testleri", () 
 
     const merged = applyRefreshPolicy(sourceData, userSavedSnapshot);
 
-    expect(getFieldRefreshPolicy("evrakSayisi")).toBe("preserve");
+    expect(getFieldRefreshPolicy("evrakSayisi")).toBe("source");
     expect(getFieldRefreshPolicy("antetSatirlari")).toBe("preserve");
     expect(getFieldRefreshPolicy("harcamaYetkilisiAdi")).toBe("preserve");
 
+    // SOURCE alanları (evrakSayisi dahil) kaynaktan güncellenmeli
+    expect(merged.evrakSayisi).toBe("ESKI-EVRAK-01");
     // PRESERVE alanlarında kullanıcının dolu düzenlemesi korunmalı
-    expect(merged.evrakSayisi).toBe("YENI-MANUEL-EVRAK-99");
     expect(merged.antetSatirlari).toEqual(["T.C.", "YENİ ÖZEL ANTET SATIRI"]);
     expect(merged.harcamaYetkilisiAdi).toBe("Yeni Harcama Yetkilisi");
     expect(merged.onaylayanPersonelAdi).toBe("Yeni Onaylayan");
@@ -361,13 +361,13 @@ describe("TEMİN 360 — Belge Veri Kaybı Düzeltme ve Regresyon Testleri", () 
 
     expect(refreshed).toBeDefined();
     // SOURCE alanları taze kaynaktan güncellendi
+    expect(refreshed?.evrakSayisi).toBe("KAYNAK-EVRAK-1");
     expect(refreshed?.ihtiyacKalemleri).toHaveLength(2);
     expect(refreshed?.ihtiyacKalemleri[0].malzemeAdi).toBe(
       "Yeni Eklenen Kalem A",
     );
     expect(refreshed?.yaklasikMaliyet).toBe(75000);
-    // PRESERVE ve MANUAL alanlar korundu
-    expect(refreshed?.evrakSayisi).toBe("KULLANICI-EVRAK-OZEL");
+    // MANUAL alanlar korundu
     expect(refreshed?.isinAciklamasi).toBe(
       "Kullanıcının özel açıklaması silinmemeli",
     );

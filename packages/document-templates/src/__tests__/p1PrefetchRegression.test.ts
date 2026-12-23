@@ -337,7 +337,7 @@ describe("P1 prefetch regresyonları", () => {
     expect(optimized).toEqual(legacy);
     expect(optimized).toEqual([
       "T.C.",
-      "GÜNEYYURT BELEDİYE BAŞKANLIĞI",
+      "GÜZELYURT BELEDİYE BAŞKANLIĞI",
       "Fen İşleri Müdürlüğü",
     ]);
     expect(prefetchExecutor).not.toHaveBeenCalled();
@@ -353,7 +353,7 @@ describe("P1 prefetch regresyonları", () => {
       birimById: new Map([[3, BIRIM_ROW]]),
     });
 
-    expect(lines).toEqual(["T.C.", "GÜNEYYURT BELEDİYE BAŞKANLIĞI"]);
+    expect(lines).toEqual(["T.C.", "GÜZELYURT BELEDİYE BAŞKANLIĞI"]);
     expect(executor).not.toHaveBeenCalled();
   });
 
@@ -393,7 +393,7 @@ describe("P1 prefetch regresyonları", () => {
 
     expect(lines).toEqual([
       "T.C.",
-      "GÜNEYYURT BELEDİYE BAŞKANLIĞI",
+      "GÜZELYURT BELEDİYE BAŞKANLIĞI",
       "Fen İşleri Müdürlüğü",
     ]);
     expect(
@@ -688,7 +688,7 @@ describe("P1 prefetch regresyonları", () => {
     expect(result.kurumFaks).toBe("");
     expect(result.kurumKep).toBe("");
     expect(result.sunulacakMakamAdi).toBe(DOSYA_ROW.sunulacak_makam);
-    expect(result.evrakSayisi).toBe("96904102-934.01-0042");
+    expect(result.evrakSayisi).toBe("96904102-934.01-2026/42");
     expect(baseExecuted.length).toBeGreaterThan(0);
   });
 
@@ -767,7 +767,7 @@ describe("P1 prefetch regresyonları", () => {
     expect(result.kurumEposta).toBe(KURUM_ROW.eposta);
     expect(result.kurumFaks).toBe(KURUM_ROW.faks);
     expect(result.kurumKep).toBe(KURUM_ROW.kep_adresi);
-    expect(result.evrakSayisi).toBe("96904102-934.01-0042");
+    expect(result.evrakSayisi).toBe("96904102-934.01-2026/42");
     expect(
       executed.filter((s) => /SELECT .+ AS res_val FROM TANIM_Kurum/i.test(s)),
     ).toEqual([]);
@@ -835,7 +835,7 @@ describe("P1 prefetch regresyonları", () => {
       },
       "dogrudan-temin-onay-belgesi",
     );
-    expect(fallbackWithEmptyKurum.evrakSayisi).toBe("96904102-934.01-0042");
+    expect(fallbackWithEmptyKurum.evrakSayisi).toBe("96904102-934.01-2026/42");
     expect(fallbackWithEmptyKurum.kurumAdi).toBe("");
 
     // Kurum ve birim DETSİS kodu da yoksa standart varsayılan kod kullanılır
@@ -851,7 +851,7 @@ describe("P1 prefetch regresyonları", () => {
       },
       "dogrudan-temin-onay-belgesi",
     );
-    expect(fallbackWithoutAnyDetsis.evrakSayisi).toBe("10234521-934.01-0042");
+    expect(fallbackWithoutAnyDetsis.evrakSayisi).toBe("10234521-934.01-2026/42");
   });
 
   it("gerçek SQLite (node:sqlite) üzerinde onay belgesi ve son alım fiyat cetveli <= 10 sorguda çözülür", async () => {
@@ -1001,7 +1001,7 @@ describe("P1 prefetch regresyonları", () => {
         ),
       ).toEqual([]);
       expect(onay.result.kurumAdi).toBe("Güzelyurt Belediye Başkanlığı");
-      expect(onay.result.evrakSayisi).toBe("96904102-934.01-0042");
+      expect(onay.result.evrakSayisi).toBe("96904102-934.01-2026/42");
       expect(onay.result.hazirlayanPersonelAdi).toBe("Ali CAN");
       expect(onay.result.onaylayanPersonelAdi).toBe("Baskan Adı Soyadı");
       expect(onay.result.solLogo).toBe("data:image/png;base64,SOL_LOGO_TEST");
@@ -1058,7 +1058,7 @@ describe("P1 prefetch regresyonları", () => {
       expect(fiyat.result.kurumFaks).toBe("");
       expect(fiyat.result.kurumKep).toBe("");
       expect(fiyat.result.sunulacakMakamAdi).toBe(DOSYA_ROW.sunulacak_makam);
-      expect(fiyat.result.evrakSayisi).toBe("96904102-934.01-0042");
+      expect(fiyat.result.evrakSayisi).toBe("96904102-934.01-2026/42");
     } finally {
       db.close();
     }

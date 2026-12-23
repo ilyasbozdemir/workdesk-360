@@ -236,7 +236,7 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
   });
 
   // 14. Old-format evrakSayisi replacement
-  it("14. Eski Biçim Düzeltme: Bölü çizgili (/) eski evrak numaraları resmi standarda yükseltilir", async () => {
+  it("14. Eski Biçim Düzeltme: Kısa (2026/99) evrak numaraları resmi standarda yükseltilir", async () => {
     const mapping: ProcessMapping = {
       evrakSayisi: { deger: "2026/99" }, // Eski usul numara
     };
@@ -252,8 +252,7 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
 
     const result = await resolveTemplateData(mapping, 1, mockQuery);
 
-    expect(result.evrakSayisi).not.toContain("/");
-    expect(result.evrakSayisi).toMatch(/^\d+-\d+\.\d+-\d+$/);
+    expect(result.evrakSayisi).toMatch(/^\d+-\d+\.\d+-\d{4}\/\d+$/);
   });
 
   // 15. Automatic antetSatirlari resolution

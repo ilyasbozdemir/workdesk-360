@@ -18,10 +18,14 @@ describe('Visibility Flags Backward Compatibility & Snapshot', () => {
     expect(htmlOriginal).toBeDefined()
     expect(htmlOriginal).toContain('Test İdaresi')
 
-    // olurGoster açıkken Olur bloğu eklenmeli
+    // olurGoster tanımsızken varsayılan olarak true ile aynı olmalı (eski davranış korunur)
     const htmlWithOlur = renderToString(React.createElement(OdemeYazisi, { data: { ...baseData, olurGoster: true } as any }))
     expect(htmlWithOlur).toContain('OLUR')
-    expect(htmlWithOlur).not.toEqual(htmlOriginal)
+    expect(htmlOriginal).toEqual(htmlWithOlur)
+
+    // olurGoster: false olduğunda Olur bloğu gizlenmeli
+    const htmlWithoutOlur = renderToString(React.createElement(OdemeYazisi, { data: { ...baseData, olurGoster: false } as any }))
+    expect(htmlOriginal).not.toEqual(htmlWithoutOlur)
   })
 
   it('luzum-muzekkeresi: olurYazisi tanımsız olduğunda onay metni varsayılan olarak basılır (eski davranış korunur)', () => {

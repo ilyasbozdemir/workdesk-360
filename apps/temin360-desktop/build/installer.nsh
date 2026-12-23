@@ -10,7 +10,6 @@
   Var TeminRespState
   Var TeminAssocCheckbox
   Var TeminAssociateFiles
-  Var TeminAcceptedVersion
 !endif
 
 !macro customPageAfterChangeDir

@@ -155,8 +155,8 @@ describe("Türkçe Büyük/Küçük Harf Duyarsız Arama (#105)", () => {
     expect(malzemeRes.total).toBe(1);
     expect(malzemeRes.items[0].title).toBe("SÜT TOZU 25 KG");
 
-    // Personel: caliskan -> Mert DEMİR
-    const personelRes = repo.search({ entity: "personel", query: "caliskan" });
+    // Personel: demir -> Mert DEMİR
+    const personelRes = repo.search({ entity: "personel", query: "demir" });
     expect(personelRes.total).toBe(1);
     expect(personelRes.items[0].title).toBe("Mert DEMİR");
 

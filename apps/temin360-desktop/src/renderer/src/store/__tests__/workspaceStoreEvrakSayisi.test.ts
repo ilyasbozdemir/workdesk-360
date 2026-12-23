@@ -106,6 +106,6 @@ describe('D — workspaceStore.setActiveDosyaId evrak_sayisi yazma sınırı', (
     const updateCall = invoke.mock.calls.find(
       ([ch, sql]) => ch === 'db:run' && /UPDATE DATA_TeminDosyasi SET evrak_sayisi/i.test(String(sql))
     )
-    expect(updateCall?.[2]).toEqual(['96904102-934.01-0042', 42])
+    expect(updateCall?.[2]).toEqual(['96904102-934.01-2026/42', 42])
   })
 })

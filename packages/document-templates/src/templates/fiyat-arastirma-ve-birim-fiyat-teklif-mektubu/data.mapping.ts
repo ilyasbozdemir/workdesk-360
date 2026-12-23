@@ -111,6 +111,11 @@ export const dataMapping: ProcessMapping = {
     sutun: "son_teklif_verme_tarihi",
     aciklama: "Son Teklif Verme Tarih ve Saati",
   },
+  sonTeklifTarihi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "son_teklif_verme_tarihi",
+    aciklama: "Son Teklif Tarihi",
+  },
   bitisTarihi: {
     tablo: "DATA_TeminDosyasi",
     sutun: "teslim_tarihi",

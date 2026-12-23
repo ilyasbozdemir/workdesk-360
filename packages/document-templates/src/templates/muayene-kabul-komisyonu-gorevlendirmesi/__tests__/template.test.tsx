@@ -198,7 +198,7 @@ describe("MuayeneKabulKomisyonu — Şablon Bileşen ve Data Mapping Testleri", 
       fiyatKomisyonu: [
         { adSoyad: "Mustafa Çalışkan", unvan: "Tekniker", gorev: "Üye" },
         {
-          adSoyad: "Mehmet Mutlu",
+          adSoyad: "Mehmet TEZCAN",
           unvan: "Fen İşleri Md. Yrd.",
           gorev: "Başkan",
         },
