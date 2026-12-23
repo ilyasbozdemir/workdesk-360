@@ -11,6 +11,7 @@ import {
   Settings2,
   X
 } from 'lucide-react'
+import { getStageToolbarItems } from '@temin360/direct-procurement-core'
 import {
   useSettingsStore,
   type ItemChangeAlertSettings
@@ -47,13 +48,29 @@ function getDocumentChipStyle(doc: DossierDocumentSnapshotStatus): string {
 
 const STEP1_EXCLUDED_ONAY_KEYS = new Set(['dogrudan-temin-sonuc-onay-belgesi'])
 
+const STEP1_TOOLBAR_ITEMS = getStageToolbarItems(1)
+const STEP1_TOOLBAR_ORDER = new Map<string, number>(
+  STEP1_TOOLBAR_ITEMS.map((item, idx) => [item.id.replace(/_/g, '-').toLowerCase(), idx])
+)
+const STEP1_TOOLBAR_LABELS = new Map<string, string>(
+  STEP1_TOOLBAR_ITEMS.filter((item) => item.label).map((item) => [
+    item.id.replace(/_/g, '-').toLowerCase(),
+    item.label!
+  ])
+)
+
+function normalizeDocKey(key: string): string {
+  return key.replace(/_/g, '-').toLowerCase()
+}
+
 function isVisibleInStep1Bar(doc: DossierDocumentSnapshotStatus): boolean {
   if (doc.key === 'teknik-sartname') return false
-  if (doc.stage === 'ihtiyac') return true
+  const nid = normalizeDocKey(doc.key)
+  if (!STEP1_TOOLBAR_ORDER.has(nid)) return false
   if (doc.stage === 'onay') {
     return !STEP1_EXCLUDED_ONAY_KEYS.has(doc.key) && doc.hasSnapshot
   }
-  return false
+  return true
 }
 
 export function DocumentImpactStatusBar({
@@ -79,7 +96,13 @@ export function DocumentImpactStatusBar({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [settingsOpen])
 
-  const visibleDocuments = snapshotDocuments.filter(isVisibleInStep1Bar)
+  const visibleDocuments = snapshotDocuments
+    .filter(isVisibleInStep1Bar)
+    .sort((a, b) => {
+      const idxA = STEP1_TOOLBAR_ORDER.get(normalizeDocKey(a.key)) ?? Number.MAX_SAFE_INTEGER
+      const idxB = STEP1_TOOLBAR_ORDER.get(normalizeDocKey(b.key)) ?? Number.MAX_SAFE_INTEGER
+      return idxA - idxB
+    })
   const shouldRenderBar =
     visibleDocuments.length > 0 ||
     Boolean(hasSnapshots) ||
@@ -133,7 +156,7 @@ export function DocumentImpactStatusBar({
                   title={titleText}
                 >
                   <Icon className="w-3 h-3 shrink-0" />
-                  <span>{doc.shortTitle}</span>
+                  <span>{STEP1_TOOLBAR_LABELS.get(normalizeDocKey(doc.key)) ?? doc.shortTitle}</span>
                   {doc.hasSnapshot && (
                     <span className="text-[10px] opacity-80 font-bold">
                       {doc.snapshotCount > 1 ? `(${doc.snapshotCount})` : '✓'}

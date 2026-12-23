@@ -16,8 +16,51 @@ import {
   Unlock,
   X
 } from 'lucide-react'
+import { getStageToolbarItems } from '@temin360/direct-procurement-core'
 import { cn } from '@renderer/utils/cn'
 import { MalzemeTabloPopover } from '../../../components/MalzemeListesi/components/MalzemeTabloPopover'
+
+const STAGE2_TOOLBAR_STYLES: Record<
+  string,
+  { className: string; icon: React.ComponentType<{ className?: string }>; title?: string }
+> = {
+  'yaklasik-maliyet-cetveli': {
+    className:
+      'bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70',
+    icon: FileSpreadsheet,
+    title: 'Yaklaşık Maliyet Hesap Cetveli'
+  },
+  'arastirma-mektubu': {
+    className:
+      'bg-purple-50/80 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/70',
+    icon: Mail,
+    title: 'Yaklaşık Maliyet Tespiti İçin Piyasa Araştırma Mektubu'
+  },
+  'birim-fiyat-teklif-cetveli': {
+    className:
+      'bg-sky-50/80 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/70',
+    icon: Table,
+    title: 'Birim Fiyat Teklif Cetveli'
+  },
+  'birim-fiyat-teklif-mektubu': {
+    className:
+      'bg-sky-50/80 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/70',
+    icon: Table,
+    title: 'Birim Fiyat Teklif Mektubu'
+  },
+  'piyasa-fiyat-arastirma-tutanagi': {
+    className:
+      'bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70',
+    icon: FileText,
+    title: 'Piyasa Fiyat Araştırma Tutanağı (Onay Belgesinden sonra tarihlenir)'
+  }
+}
+
+const DEFAULT_TOOLBAR_STYLE = {
+  className:
+    'bg-slate-50/80 hover:bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/70',
+  icon: FileText
+}
 
 interface PiyasaControlHeaderProps {
   activeWinnerFirma: any
@@ -142,47 +185,28 @@ export function PiyasaControlHeader({
           </div>
         </div>
 
-        {/* Sağ: Resmî Belgeler (Yaklaşık Maliyet -> Araştırma Mektubu -> Birim Fiyat Cetveli -> Piyasa Tutanağı) + Tablo & Belge İşlemleri */}
+        {/* Sağ: Resmî Belgeler (ProcurementStages.ts -> STAGE_DOCUMENT_ITEMS[2] toolbar) + Tablo & Belge İşlemleri */}
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={(): void => handleOpenSablonByDosyaAdi('yaklasik-maliyet-cetveli')}
-            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70 transition-colors cursor-pointer"
-            title="Yaklaşık Maliyet Hesap Cetveli"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-            <span>Yaklaşık Maliyet</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(): void => handleOpenSablonByDosyaAdi('arastirma-mektubu')}
-            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-purple-50/80 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/70 transition-colors cursor-pointer"
-            title="Yaklaşık Maliyet Tespiti İçin Piyasa Araştırma Mektubu"
-          >
-            <Mail className="w-3.5 h-3.5 shrink-0" />
-            <span>Araştırma Mektubu</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(): void => handleOpenSablonByDosyaAdi('birim-fiyat-teklif-mektubu')}
-            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-sky-50/80 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/70 transition-colors cursor-pointer"
-            title="Birim Fiyat Teklif Cetveli (Eski Teklif Mektubu)"
-          >
-            <Table className="w-3.5 h-3.5 shrink-0" />
-            <span>Birim Fiyat Cetveli</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(): void => handleOpenSablonByDosyaAdi('piyasa-fiyat-arastirma-tutanagi')}
-            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 transition-colors cursor-pointer"
-            title="Piyasa Fiyat Araştırma Tutanağı (Onay Belgesinden sonra tarihlenir)"
-          >
-            <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>Piyasa Tutanağı</span>
-          </button>
+          {getStageToolbarItems(2).map((item) => {
+            const meta = STAGE2_TOOLBAR_STYLES[item.id] ?? DEFAULT_TOOLBAR_STYLE
+            const Icon = meta.icon
+            const label = item.label ?? item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={(): void => handleOpenSablonByDosyaAdi(item.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
+                  meta.className
+                )}
+                title={meta.title ?? label}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            )
+          })}
 
           <MalzemeTabloPopover
             step={2}
