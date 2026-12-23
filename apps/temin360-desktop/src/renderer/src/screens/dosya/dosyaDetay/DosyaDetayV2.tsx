@@ -26,6 +26,7 @@ import {
   Plus,
   Printer,
   ShieldCheck,
+  SlidersHorizontal,
   Trophy,
   Truck,
   Users,
@@ -97,7 +98,8 @@ type V2Tab =
   | "belgeler"
   | "tutanaklar"
   | "fatura"
-  | "notlar";
+  | "notlar"
+  | "detay";
 
 function formatDateTR(raw?: string | null): string {
   if (!raw) return "—";
@@ -155,7 +157,6 @@ export function DosyaDetayV2({
 }: DosyaDetayV2Props): React.JSX.Element {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<V2Tab>("surec");
-  const [isEditingGenel, setIsEditingGenel] = useState(false);
 
   const handleOpenIstekliFirmalar = (): void => {
     openGlobalModal("istekli-firmalar", {
@@ -366,6 +367,7 @@ export function DosyaDetayV2({
     { id: "tutanaklar", label: "Tutanaklar", icon: FileCheck2 },
     { id: "fatura", label: "Fatura ve Ödeme", icon: CreditCard },
     { id: "notlar", label: "Notlar", icon: MessageSquare },
+    { id: "detay", label: "Dosya Detayı", icon: SlidersHorizontal },
   ];
 
   return (
@@ -437,9 +439,14 @@ export function DosyaDetayV2({
               <button
                 type="button"
                 onClick={() => (dosyaId
-                  ? setIsEditingGenel((v) => !v)
+                  ? setActiveTab("detay")
                   : onEditDosya())}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer transition-colors",
+                  activeTab === "detay"
+                    ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200",
+                )}
               >
                 <Pencil className="h-3.5 w-3.5" />
                 Düzenle
@@ -559,15 +566,6 @@ export function DosyaDetayV2({
             </div>
           </div>
         </section>
-
-        {/* Inline Tek-Kaynak Düzenleme Paneli (Açıldığında) */}
-        {isEditingGenel && dosyaId && (
-          <DosyaDetayV2FormPanel
-            dosyaId={dosyaId}
-            mode="genel"
-            onClose={() => setIsEditingGenel(false)}
-          />
-        )}
 
         {/* ═══ Sekme Çubuğu ═══ */}
         <nav className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
@@ -1180,6 +1178,19 @@ export function DosyaDetayV2({
               <p className="text-xs text-slate-500">
                 Notlar bileşeni yüklenemedi.
               </p>
+            )}
+          </div>
+        )}
+
+        {/* ═══ 7. Dosya Detayı (Genel Ayarlar & Güncelleme) Sekmesi ═══ */}
+        {activeTab === "detay" && (
+          <div>
+            {dosyaId ? (
+              <DosyaDetayV2FormPanel dosyaId={dosyaId} mode="all" />
+            ) : (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                Dosya bilgileri yüklenemedi.
+              </div>
             )}
           </div>
         )}

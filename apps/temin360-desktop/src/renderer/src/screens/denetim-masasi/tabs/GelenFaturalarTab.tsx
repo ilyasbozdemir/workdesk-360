@@ -24,6 +24,50 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
   const addTab = useTabStore((s) => s.addTab)
   const [modalOpen, setModalOpen] = useState(false)
   const [onlyWinner, setOnlyWinner] = useState(false)
+  const [attachmentFilter, setAttachmentFilter] = useState<'all' | 'invoice'>('all')
+
+  const isInvoiceAttachment = (a: any): boolean => {
+    const label = String(a?.dosya_adi || a?.sablon_kodu || '').toLocaleLowerCase('tr-TR')
+    return (
+      label.includes('fatura') ||
+      label.includes('irsaliye') ||
+      label.includes('e-arsiv') ||
+      label.includes('e-arşiv') ||
+      label.includes('makbuz') ||
+      label.includes('fiş') ||
+      label.includes('fis')
+    )
+  }
+
+  const invoiceAttachments = useMemo(
+    () => attachments.filter(isInvoiceAttachment),
+    [attachments]
+  )
+
+  const displayedAttachments =
+    attachmentFilter === 'invoice' ? invoiceAttachments : attachments
+
+  const handleOpenAttachment = async (filePath?: string | null): Promise<void> => {
+    if (!filePath || !window.electron?.ipcRenderer) return
+    try {
+      await window.electron.ipcRenderer.invoke('workspace:open-file', filePath)
+    } catch (e) {
+      console.error('[GelenFaturalarTab] Ek dosya açılamadı:', e)
+    }
+  }
+
+  const formatAttachmentDate = (raw?: string | null): string => {
+    if (!raw) return '—'
+    const d = new Date(raw)
+    if (Number.isNaN(d.getTime())) return String(raw)
+    return d.toLocaleString('tr-TR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
 
   const kazananFirma = useMemo(() => {
     if (!invitedFirms.length) return null
@@ -318,21 +362,85 @@ export const GelenFaturalarTab: React.FC<GelenFaturalarTabProps> = ({
         )}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
-        <div className="text-xs font-extrabold">Ekli Gelen Belgeler ({attachments.length})</div>
-        {attachments.length === 0 ? (
-          <p className="text-xs text-slate-400 italic">Ekli belge kaydı bulunamadı.</p>
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-extrabold">
+              Dosyaya Ekli Belgeler ({displayedAttachments.length}
+              {attachmentFilter === 'invoice' ? ` / ${attachments.length}` : ''})
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Aktif dosyaya ait <span className="font-mono">DATA_TeminBelge</span> kayıtları
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5">
+            <button
+              type="button"
+              onClick={() => setAttachmentFilter('invoice')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                attachmentFilter === 'invoice'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              }`}
+            >
+              Fatura / İrsaliye ({invoiceAttachments.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAttachmentFilter('all')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                attachmentFilter === 'all'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              }`}
+            >
+              Tümü ({attachments.length})
+            </button>
+          </div>
+        </div>
+        {displayedAttachments.length === 0 ? (
+          <p className="text-xs text-slate-400 italic">
+            {attachmentFilter === 'invoice'
+              ? 'Adında fatura/irsaliye geçen ek belge bulunamadı.'
+              : 'Ekli belge kaydı bulunamadı.'}
+          </p>
         ) : (
-          <div className="space-y-1">
-            {attachments.map((a: any) => (
-              <div
-                key={a.id}
-                className="text-xs flex justify-between py-1 border-b border-slate-100 dark:border-slate-800 last:border-0"
-              >
-                <span className="font-semibold">{a.dosya_adi || a.sablon_kodu}</span>
-                <span className="text-slate-400">{a.created_at}</span>
-              </div>
-            ))}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {displayedAttachments.map((a: any) => {
+              const isInvoice = isInvoiceAttachment(a)
+              return (
+                <div
+                  key={a.id}
+                  className="text-xs flex items-center justify-between gap-3 py-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold truncate">
+                      {a.dosya_adi || a.sablon_kodu || `Belge #${a.id}`}
+                    </span>
+                    {isInvoice && (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+                        Fatura / İrsaliye
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-[11px] text-slate-400">
+                      {formatAttachmentDate(a.created_at)}
+                    </span>
+                    {a.dosya_yolu ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenAttachment(a.dosya_yolu)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300 cursor-pointer transition-colors"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        Aç
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
       </div>

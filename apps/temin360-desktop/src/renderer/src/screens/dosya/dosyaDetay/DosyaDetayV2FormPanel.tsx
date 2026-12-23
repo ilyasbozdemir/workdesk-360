@@ -7,7 +7,7 @@ import { MaliAnalizVeButceSection } from '../../dosyalar/tabs/components/genel-b
 import { IhaleVeTeklifFinansalSection } from '../../dosyalar/tabs/components/genel-bilgiler/IhaleVeTeklifFinansalSection'
 import { SorumlularVeSurecTarihleriSection } from '../../dosyalar/tabs/components/genel-bilgiler/SorumlularVeSurecTarihleriSection'
 
-export type DosyaDetayV2FormMode = 'genel' | 'finans' | 'sorumlular'
+export type DosyaDetayV2FormMode = 'genel' | 'finans' | 'sorumlular' | 'all'
 
 export interface DosyaDetayV2FormPanelProps {
   dosyaId: number
@@ -34,6 +34,9 @@ export function DosyaDetayV2FormPanel({
 }: DosyaDetayV2FormPanelProps): React.JSX.Element {
   const [savedToast, setSavedToast] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [activeSection, setActiveSection] = useState<
+    'tumu' | 'genel' | 'mali' | 'ihale' | 'sorumlular'
+  >('tumu')
 
   const formHook = useYeniDosyaScreen({
     overrideEditId: dosyaId,
@@ -112,14 +115,16 @@ export function DosyaDetayV2FormPanel({
         <div>
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
             {title ||
-              (mode === 'genel'
-                ? 'Genel Bilgiler & İdari Antet'
-                : mode === 'finans'
-                  ? 'Bütçe, Ödenek & Finansal Bilgiler'
-                  : 'Sorumlular & Süreç Tarihleri')}
+              (mode === 'all'
+                ? 'Dosya Detayı & Genel Ayarlar'
+                : mode === 'genel'
+                  ? 'Genel Bilgiler & İdari Antet'
+                  : mode === 'finans'
+                    ? 'Bütçe, Ödenek & Finansal Bilgiler'
+                    : 'Sorumlular & Süreç Tarihleri')}
           </h3>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Dosya düzenleme formuyla aynı tek kaynak (hook ve bölümler) üzerinden kaydedilir.
+            Dosya düzenleme formuyla aynı tek kaynak (hook ve bölümler) üzerinden kaydedilir; yapılan değişiklikler belgeler ve formlara otomatik yansır.
           </p>
         </div>
 
@@ -162,14 +167,52 @@ export function DosyaDetayV2FormPanel({
         </div>
       )}
 
-      {mode === 'genel' && <GenelBilgilerVeIdariAntetSection {...sectionProps} />}
-      {mode === 'finans' && (
-        <div className="flex flex-col gap-5">
-          <MaliAnalizVeButceSection {...sectionProps} />
-          <IhaleVeTeklifFinansalSection {...sectionProps} />
+      {mode === 'all' && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100/90 p-1 dark:bg-slate-800/70">
+          {(
+            [
+              { id: 'tumu', label: 'Tüm Alanlar' },
+              { id: 'genel', label: 'Genel Bilgiler & İdari Antet' },
+              { id: 'mali', label: 'Mali Analiz & Bütçe' },
+              { id: 'ihale', label: 'İhale & Teklif Finansal' },
+              { id: 'sorumlular', label: 'Sorumlular & Süreç Tarihleri' }
+            ] as const
+          ).map((sec) => {
+            const isActive = activeSection === sec.id
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => setActiveSection(sec.id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                }`}
+              >
+                {sec.label}
+              </button>
+            )
+          })}
         </div>
       )}
-      {mode === 'sorumlular' && <SorumlularVeSurecTarihleriSection {...sectionProps} />}
+
+      {(mode === 'genel' ||
+        (mode === 'all' && (activeSection === 'tumu' || activeSection === 'genel'))) && (
+        <GenelBilgilerVeIdariAntetSection {...sectionProps} />
+      )}
+      {(mode === 'finans' ||
+        (mode === 'all' && (activeSection === 'tumu' || activeSection === 'mali'))) && (
+        <MaliAnalizVeButceSection {...sectionProps} />
+      )}
+      {(mode === 'finans' ||
+        (mode === 'all' && (activeSection === 'tumu' || activeSection === 'ihale'))) && (
+        <IhaleVeTeklifFinansalSection {...sectionProps} />
+      )}
+      {(mode === 'sorumlular' ||
+        (mode === 'all' && (activeSection === 'tumu' || activeSection === 'sorumlular'))) && (
+        <SorumlularVeSurecTarihleriSection {...sectionProps} />
+      )}
     </form>
   )
 }
