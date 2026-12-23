@@ -161,13 +161,36 @@ const coreRenderer = composeDirectProcurement(
   new IpcSqlExecutor(window.electron.ipcRenderer.invoke),
 );
 
+// Birim teklif girişi (QuoteChanged olayı üretir)
 await core.enterQuote.execute({
   fileId: 348, itemId: 1, bidderId: 10,
   unitPriceTL: '1550.00', at: '2026-11-21',
 });
+
+// Kazanan seçimi (LowestTotalStrategy)
 const winner = await core.selectWinner.execute({ fileId: 348, at: '2026-11-21' });
+console.log(winner.bidderId, winner.total.toTLString(), winner.tiedWith);
+
+// Sonuç onayı (dosyayı yuklenici aşamasına ilerletir ve kilitler)
 await core.approveResult.execute({ fileId: 348, at: '2026-11-21' });
+
+// Muayene ve kabul tutanağı oluştur + onayla
+const seqNo = await core.recordAcceptance.execute({
+  fileId: 348,
+  date: '2026-11-25',
+  lines: [{ itemId: 1, quantity: 10 }],
+});
+await core.approveAcceptance.execute({ fileId: 348, seqNo, at: '2026-11-26' });
+
+// Yasal kesinti hesabı (salt okuma)
+const kesintiler = await core.calculateDeductions.execute({
+  fileId: 348,
+  date: '2026-11-21',
+});
+console.log(kesintiler.map((k) => ({ label: k.label, tutar: k.amount.toTLString() })));
 ```
+
+> `OpenFileUseCase`, `InMemoryFileRepository`, `DomainError` yakalama ve `createDirectProcurementContainer` dahil tüm örnekler için [`docs/USAGE-EXAMPLES.md`](docs/USAGE-EXAMPLES.md) dosyasına bakın.
 
 ### 5.3 Olay → Tepki (`FileReactionManager`)
 
@@ -202,16 +225,4 @@ Yazma işlemi SQLite yerel `json_set` ile yalnızca bu iki anahtara yapılır; `
 | Belge | İçerik |
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Katmanlar, bağımlılık akışı, kompozisyon kökü, mekanizmalar |
-| [`docs/API-INVENTORY.md`](docs/API-INVENTORY.md) | Tüm public API envanteri + dokümantasyon durumu |
-| [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md) | API'lerin ayrıntılı referansı |
-| [`docs/USAGE-GUIDE.md`](docs/USAGE-GUIDE.md) | Yeni geliştirmede core nasıl kullanılır (adım adım) |
-| [`docs/DOMAIN-EXAMPLES.md`](docs/DOMAIN-EXAMPLES.md) | Domain örnekleri (Money, aggregate, kurallar, olaylar) |
-| [`docs/APPLICATION-EXAMPLES.md`](docs/APPLICATION-EXAMPLES.md) | Use case / servis örnekleri |
-| [`docs/REPOSITORY-EXAMPLES.md`](docs/REPOSITORY-EXAMPLES.md) | Repository contract + SQLite/in-memory implementasyon |
-| [`docs/INTEGRATION-EXAMPLES.md`](docs/INTEGRATION-EXAMPLES.md) | TEMİN 360 desktop entegrasyonu (React → IPC → core) |
-| [`docs/TESTING-EXAMPLES.md`](docs/TESTING-EXAMPLES.md) | Test altyapısı ve örnekleri |
-| [`docs/ERROR-HANDLING.md`](docs/ERROR-HANDLING.md) | Hata tipleri ve ele alma stratejileri |
-| [`docs/RECIPES.md`](docs/RECIPES.md) | Pratik tarifler (yeni use case, VO, event, adapter...) |
-| [`docs/IMPLEMENTATION-GAPS.md`](docs/IMPLEMENTATION-GAPS.md) | Kod değişikliği gerektiren bulgular |
-
-Çalıştırılabilir örnek dosyaları: [`examples/`](examples/) (`domain/`, `application/`, `repository/`, `integration/`, `testing/`).
+| [`docs/USAGE-EXAMPLES.md`](docs/USAGE-EXAMPLES.md) | Tüm public API örnekleri: `composeDirectProcurement`, use-case'ler, `OpenFileUseCase`, `CloneDossierUseCase`, `DirectProcurementFacade`, DI konteyner, fiyatlama, aşama kuralları, firma doğrulama, arşiv, takvim, sözleşmeler, `/hooks`, `/text` ve IPC köprüsü |

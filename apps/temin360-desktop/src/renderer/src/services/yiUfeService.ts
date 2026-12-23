@@ -95,11 +95,19 @@ class YiUfeService {
   }
 
   public getLatest(): MonthlyEndeksRecord {
-    if (this.inMemoryMonthly.length === 0) {
-      return { yil: 2026, ay: 8, ay_adi: 'Ağustos', endeks: 5781.74 }
+    const source =
+      this.inMemoryMonthly.length > 0
+        ? this.inMemoryMonthly
+        : ((defaultYiUfeData?.monthly ?? []) as MonthlyEndeksRecord[])
+
+    const latest = [...source].sort((a, b) => b.yil * 100 + b.ay - (a.yil * 100 + a.ay))[0]
+    if (!latest) {
+      throw new Error('[YiUfeService] Yİ-ÜFE endeks verisi bulunamadı.')
     }
-    // List is ordered DESC, or find highest (yil * 100 + ay)
-    return [...this.inMemoryMonthly].sort((a, b) => b.yil * 100 + b.ay - (a.yil * 100 + a.ay))[0]
+    return {
+      ...latest,
+      ay_adi: latest.ay_adi || AY_ISIMLERI[latest.ay - 1]
+    }
   }
 
   public getIndex(yil: number, ay?: number): number | null {
