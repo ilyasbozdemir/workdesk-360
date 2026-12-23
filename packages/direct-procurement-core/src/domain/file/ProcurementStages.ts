@@ -1,3 +1,20 @@
+/**
+ * Doğrudan Temin Aşama ve Belge Listesi — TEK DÜZENLEME DOSYASI
+ *
+ * Aşamalarda (1..5) ve Sidebar'da görünecek belgeleri değiştirmek, taşımak veya
+ * sıralamak için aşağıdaki `STAGE_DOCUMENT_ITEMS` listesini düzenlemeniz yeterli.
+ *
+ * - `id`      : `templateRegistry` içindeki şablon kimliği (tire veya alt çizgi fark etmez)
+ * - `label`   : Buton/kısa gösterim adı (opsiyonel; verilmezse registry title kullanılır)
+ * - `toolbar` : İlgili aşama ekranının üst çubuğunda hızlı buton olarak gösterilsin mi?
+ */
+
+export interface StageDocumentItem {
+  id: string;
+  label?: string;
+  toolbar?: boolean;
+}
+
 export interface DocumentStageInfo {
   id: number;
   key: string;
@@ -7,6 +24,8 @@ export interface DocumentStageInfo {
   badgeBg: string;
   badgeText: string;
   categories: string[];
+  items: StageDocumentItem[];
+  /** `items` listesinden otomatik türetilir (geriye dönük uyumluluk için). */
   recommendedTemplates: string[];
 }
 
@@ -16,7 +35,91 @@ export interface StageTemplateItem {
   [key: string]: any;
 }
 
-export const IHTIYAC_RAPORU_STAGE: DocumentStageInfo = {
+function normalizeDocId(id: string): string {
+  return id.trim().toLowerCase().replace(/_/g, "-");
+}
+
+/**
+ * ⬇️ TÜM AŞAMA BELGELERİNİ BURADAN DÜZENLEYEBİLİRSİNİZ
+ */
+export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
+  // 0. İhtiyaç Raporu (bağımsız mod)
+  0: [
+    { id: "luzum-muzekkeresi", label: "Lüzum Müzekkeresi", toolbar: true },
+    { id: "luzum-muzekkeresi-onay-eki", label: "Lüzum Onay Eki", toolbar: true },
+  ],
+
+  // 1. Aşama: İhtiyaç Listesi & Maliyet & Onay
+  1: [
+    { id: "ihtiyac-listesi", label: "İhtiyaç Listesi", toolbar: true },
+    { id: "ihtiyac-talep-formu", label: "İhtiyaç Talep Formu", toolbar: true },
+    { id: "luzum-muzekkeresi", label: "Lüzum Müzekkeresi", toolbar: true },
+    { id: "luzum-muzekkeresi-onay-eki", label: "Lüzum Onay Eki", toolbar: true },
+    { id: "dogrudan-temin-onay-belgesi", label: "Onay Belgesi", toolbar: true },
+    { id: "harcama-talimati", label: "Harcama Talimatı", toolbar: true },
+    { id: "luzum-muzekkeresi-teslim-tesellum", label: "Lüzum Teslim Tesellüm" },
+    { id: "komisyon-gorevlendirme-onayi", label: "Komisyon Görevlendirme Onayı" },
+    { id: "komisyon-gorevlendirme-onayi-eki", label: "Komisyon Listesi Eki" },
+    { id: "piyasa-fiyat-arastirma-gorevlendirmesi", label: "Piyasa Araştırma Görevlendirmesi" },
+    { id: "son-alim-fiyat-cetveli", label: "Son Alım Fiyat Cetveli" },
+  ],
+
+  // 2. Aşama: Piyasa Fiyat Araştırması
+  2: [
+    { id: "yaklasik-maliyet-cetveli", label: "Yaklaşık Maliyet", toolbar: true },
+    { id: "arastirma-mektubu", label: "Araştırma Mektubu", toolbar: true },
+    { id: "birim-fiyat-teklif-cetveli", label: "Birim Fiyat Cetveli", toolbar: true },
+    { id: "piyasa-fiyat-arastirma-tutanagi", label: "Piyasa Tutanağı", toolbar: true },
+    { id: "fiyat-arastirma-mektubu", label: "Fiyat Araştırma ve Teklif Mektubu" },
+    { id: "birim-fiyat-teklif-mektubu", label: "Birim Fiyat Teklif Mektubu" },
+    { id: "dagitim-cizelgesi", label: "Dağıtım Çizelgesi" },
+    { id: "butce-sorgusu", label: "Bütçe Sorgusu" },
+  ],
+
+  // 3. Aşama: Yüklenici & Sipariş İşlemleri
+  3: [
+    { id: "kabul-edilen-teklif", label: "Kabul Edilen Teklif", toolbar: true },
+    { id: "sozlesmeye-davet", label: "Sözleşmeye Davet", toolbar: true },
+    { id: "dogrudan-temin-sozlesmesi", label: "Sözleşme", toolbar: true },
+    { id: "siparis-mektubu", label: "Sipariş Mektubu" },
+    { id: "siparis-formu", label: "Sipariş Formu" },
+  ],
+
+  // 4. Aşama: Muayene & Kabul & Ödeme
+  4: [
+    { id: "muayene-kabul-komisyonu", label: "Muayene Komisyonu", toolbar: true },
+    { id: "muayene-kabul-tutanagi", label: "Muayene Tutanağı", toolbar: true },
+    { id: "hizmet-isleri-kabul-tutanagi", label: "Hizmet Kabul Tutanağı" },
+    { id: "kik048-yapim-gecici-kabul-teklif", label: "KİK048 Geçici Kabul Teklif" },
+    { id: "kik049-yapim-gecici-kabul-tutanagi", label: "KİK049 Geçici Kabul Tutanağı" },
+    { id: "kik050-yapim-kesin-kabul-teklif", label: "KİK050 Kesin Kabul Teklif" },
+    { id: "kik051-yapim-kesin-kabul-tutanagi", label: "KİK051 Kesin Kabul Tutanağı" },
+    { id: "harcama-pusulasi", label: "Harcama Pusulası" },
+    { id: "odeme-yazisi", label: "Ödeme Yazısı", toolbar: true },
+    { id: "odeme-emri-belgesi", label: "Ödeme Emri Belgesi" },
+    { id: "tasinir-islem-fisi", label: "Taşınır İşlem Fişi" },
+  ],
+
+  // 5. Aşama: Klasör & Kapaklar
+  5: [
+    { id: "dogrudan-temin-dosyasi", label: "Dosya Kapağı", toolbar: true },
+    { id: "dosya-kapagi", label: "Dosya Kapağı" },
+    { id: "arsiv-etiketi", label: "Arşiv Etiketi" },
+  ],
+};
+
+function buildStage(
+  stage: Omit<DocumentStageInfo, "items" | "recommendedTemplates">,
+): DocumentStageInfo {
+  const items = STAGE_DOCUMENT_ITEMS[stage.id] ?? [];
+  return {
+    ...stage,
+    items,
+    recommendedTemplates: items.map((item) => item.id),
+  };
+}
+
+export const IHTIYAC_RAPORU_STAGE: DocumentStageInfo = buildStage({
   id: 0,
   key: "ihtiyac-raporu",
   name: "İhtiyaç Raporu Belgeleri",
@@ -26,16 +129,10 @@ export const IHTIYAC_RAPORU_STAGE: DocumentStageInfo = {
     "bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800",
   badgeText: "text-emerald-700 dark:text-emerald-300",
   categories: ["ihtiyac-raporu", "İhtiyaç & Talep"],
-  recommendedTemplates: [
-    "luzum_muzekkeresi",
-    "luzum_onay_eki",
-    "luzum-muzekkeresi",
-    "luzum-onay-eki",
-  ],
-};
+});
 
 export const DOCUMENT_STAGES: DocumentStageInfo[] = [
-  {
+  buildStage({
     id: 1,
     key: "1-ihtiyac-tespiti-ve-baslangic",
     name: "1. Aşama: İhtiyaç Listesi & Maliyet & Onay",
@@ -49,33 +146,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "Hazırlık & İhtiyaç",
       "1. İhtiyaç Tespiti & Başlangıç",
     ],
-    recommendedTemplates: [
-      "ihtiyac_listesi",
-      "ihtiyac-listesi",
-      "ihtiyac_talep_formu",
-      "ihtiyac-talep-formu",
-      "tasinir_kayit_yetkilisi_gorusu",
-      "tasinir-kayit-yetkilisi-gorusu",
-      "teknik_sartname",
-      "teknik-sartname",
-      "luzum_muzekkeresi",
-      "luzum-muzekkeresi",
-      "luzum_onay_eki",
-      "luzum-onay-eki",
-      "luzum_muzekkeresi_teslim_tesellum",
-      "luzum-muzekkeresi-teslim-tesellum",
-      "harcama_talimati",
-      "harcama-talimati",
-      "komisyon_gorevlendirme_onayi",
-      "komisyon-gorevlendirme-onayi",
-      "komisyon_gorevlendirme_onayi_eki",
-      "komisyon-gorevlendirme-onayi-eki",
-      "piyasa_fiyat_arastirma_gorevlendirmesi",
-      "piyasa-fiyat-arastirma-gorevlendirmesi",
-      "piyasa-arastirma-gorevlendirmesi",
-    ],
-  },
-  {
+  }),
+  buildStage({
     id: 2,
     key: "2-piyasa-fiyat-arastirmasi",
     name: "2. Aşama: Piyasa Fiyat Araştırması",
@@ -89,28 +161,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "Teklifler & Piyasa",
       "2. Piyasa Fiyat Araştırması",
     ],
-    recommendedTemplates: [
-      "dogrudan_temin_onay_belgesi",
-      "dogrudan-temin-onay-belgesi",
-      "piyasa_fiyat_arastirma_gorevlendirmesi",
-      "piyasa-fiyat-arastirma-gorevlendirmesi",
-      "fiyat_arastirma_mektubu",
-      "fiyat-arastirma-mektubu",
-      "birim_fiyat_teklif_mektubu",
-      "birim-fiyat-teklif-mektubu",
-      "arastirma_mektubu",
-      "arastirma-mektubu",
-      "piyasa_fiyat_arastirma_tutanagi",
-      "piyasa-fiyat-arastirma-tutanagi",
-      "yaklasik_maliyet_cetveli",
-      "yaklasik-maliyet-cetveli",
-      "son_alim_fiyat_cetveli",
-      "son-alim-fiyat-cetveli",
-      "butce_sorgusu",
-      "butce-sorgusu",
-    ],
-  },
-  {
+  }),
+  buildStage({
     id: 3,
     key: "3-siparis-ve-sozlesme",
     name: "3. Aşama: Yüklenici & Sipariş İşlemleri",
@@ -124,20 +176,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "Sipariş & Sözleşme",
       "3. Sipariş & Sözleşme",
     ],
-    recommendedTemplates: [
-      "siparis_mektubu",
-      "siparis-mektubu",
-      "siparis_formu",
-      "siparis-formu",
-      "kabul_edilen_teklif",
-      "kabul-edilen-teklif",
-      "sozlesmeye_davet",
-      "sozlesmeye-davet",
-      "dogrudan_temin_sozlesmesi",
-      "dogrudan-temin-sozlesmesi",
-    ],
-  },
-  {
+  }),
+  buildStage({
     id: 4,
     key: "4-kabul-ve-odeme-islemleri",
     name: "4. Aşama: Muayene & Kabul & Ödeme",
@@ -151,32 +191,8 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "Muayene & Kabul & Ödeme",
       "4. Kabul & Muayene",
     ],
-    recommendedTemplates: [
-      "muayene_kabul_komisyonu",
-      "muayene-kabul-komisyonu",
-      "muayene_kabul_tutanagi",
-      "muayene-kabul-tutanagi",
-      "hizmet_isleri_kabul_tutanagi",
-      "hizmet-isleri-kabul-tutanagi",
-      "kik048_yapim_gecici_kabul_teklif",
-      "kik048-yapim-gecici-kabul-teklif",
-      "kik049_yapim_gecici_kabul_tutanagi",
-      "kik049-yapim-gecici-kabul-tutanagi",
-      "kik050_yapim_kesin_kabul_teklif",
-      "kik050-yapim-kesin-kabul-teklif",
-      "kik051_yapim_kesin_kabul_tutanagi",
-      "kik051-yapim-kesin-kabul-tutanagi",
-      "harcama_pusulasi",
-      "harcama-pusulasi",
-      "odeme_yazisi",
-      "odeme-yazisi",
-      "odeme_emri_belgesi",
-      "odeme-emri-belgesi",
-      "tasinir_islem_fisi",
-      "tasinir-islem-fisi",
-    ],
-  },
-  {
+  }),
+  buildStage({
     id: 5,
     key: "5-klasor-ve-kapaklar",
     name: "5. Aşama: Klasör & Kapaklar",
@@ -191,16 +207,22 @@ export const DOCUMENT_STAGES: DocumentStageInfo[] = [
       "Kapak & Arşiv",
       "5. Klasör & Kapak",
     ],
-    recommendedTemplates: [
-      "dogrudan_temin_dosyasi",
-      "dogrudan-temin-dosyasi",
-      "dosya_kapagi",
-      "dosya-kapagi",
-      "arsiv_etiketi",
-      "arsiv-etiketi",
-    ],
-  },
+  }),
 ];
+
+/**
+ * Belirli bir aşamaya ait tüm belge tanımlarını sırasıyla döner.
+ */
+export function getStageDocumentItems(stageId: number): StageDocumentItem[] {
+  return STAGE_DOCUMENT_ITEMS[stageId] ?? [];
+}
+
+/**
+ * Belirli bir aşamanın ekran üst çubuğunda (`toolbar: true`) gösterilecek buton belgelerini döner.
+ */
+export function getStageToolbarItems(stageId: number): StageDocumentItem[] {
+  return (STAGE_DOCUMENT_ITEMS[stageId] ?? []).filter((item) => item.toolbar);
+}
 
 /**
  * ID veya key'e göre aşama bilgisini döner.
@@ -235,6 +257,7 @@ export function getStageById(
 
 /**
  * Verilen şablon kimliği ve kategorisine göre ait olduğu aşamayı belirler.
+ * Önce `STAGE_DOCUMENT_ITEMS` içindeki açık ID eşleşmesine bakar; bulunamazsa kategoriye düşer.
  */
 export function getStageForTemplate(
   templateId?: string | null,
@@ -243,6 +266,14 @@ export function getStageForTemplate(
 ): DocumentStageInfo {
   if (sourceKind === "ihtiyacRaporu") {
     return IHTIYAC_RAPORU_STAGE;
+  }
+
+  if (templateId) {
+    const cleanId = normalizeDocId(templateId);
+    const matched = DOCUMENT_STAGES.find((s) =>
+      s.items.some((item) => normalizeDocId(item.id) === cleanId)
+    );
+    if (matched) return matched;
   }
 
   if (category) {
@@ -258,21 +289,11 @@ export function getStageForTemplate(
     if (matched) return matched;
   }
 
-  if (templateId) {
-    const cleanId = templateId.toLowerCase().replace(/_/g, "-");
-    const matched = DOCUMENT_STAGES.find((s) =>
-      s.recommendedTemplates.some((t) =>
-        t.toLowerCase().replace(/_/g, "-") === cleanId
-      )
-    );
-    if (matched) return matched;
-  }
-
   return DOCUMENT_STAGES[0];
 }
 
 /**
- * Belirli bir aşamadaki şablon seçeneklerini filtreler.
+ * Belirli bir aşamadaki şablon seçeneklerini filtreler ve `STAGE_DOCUMENT_ITEMS` sırasına göre dizer.
  */
 export function filterTemplatesByStage<
   T extends { id: string; category?: string },
@@ -280,18 +301,27 @@ export function filterTemplatesByStage<
   stageId: number,
   templates: T[],
 ): T[] {
+  const stageItems = STAGE_DOCUMENT_ITEMS[stageId];
   if (stageId === 0) {
+    const allowedIds = new Set((stageItems ?? []).map((item) => normalizeDocId(item.id)));
     return templates.filter(
       (t) =>
-        t.category?.includes("ihtiyac-raporu") ||
-        IHTIYAC_RAPORU_STAGE.recommendedTemplates.includes(t.id),
+        allowedIds.has(normalizeDocId(t.id)) ||
+        t.category?.includes("ihtiyac-raporu"),
     );
   }
 
   const stage = DOCUMENT_STAGES.find((s) => s.id === stageId);
   if (!stage) return templates;
 
-  return templates.filter((t) => {
+  const orderMap = new Map<string, number>();
+  stage.items.forEach((item, idx) => {
+    orderMap.set(normalizeDocId(item.id), idx);
+  });
+
+  const matched = templates.filter((t) => {
+    const nid = normalizeDocId(t.id);
+    if (orderMap.has(nid)) return true;
     if (
       t.category &&
       stage.categories.some((c) =>
@@ -300,9 +330,13 @@ export function filterTemplatesByStage<
     ) {
       return true;
     }
-    return stage.recommendedTemplates.some(
-      (rec) => rec.replace(/_/g, "-") === t.id.replace(/_/g, "-"),
-    );
+    return false;
+  });
+
+  return matched.sort((a, b) => {
+    const idxA = orderMap.get(normalizeDocId(a.id)) ?? Number.MAX_SAFE_INTEGER;
+    const idxB = orderMap.get(normalizeDocId(b.id)) ?? Number.MAX_SAFE_INTEGER;
+    return idxA - idxB;
   });
 }
 
@@ -320,10 +354,9 @@ export function getAdjacentStageTemplate<
   const stageTemplates = filterTemplatesByStage(stageId, templates);
   if (stageTemplates.length <= 1) return undefined;
 
+  const targetId = normalizeDocId(currentDocId);
   const currentIndex = stageTemplates.findIndex(
-    (t) =>
-      t.id.replace(/_/g, "-").toLowerCase() ===
-        currentDocId.replace(/_/g, "-").toLowerCase(),
+    (t) => normalizeDocId(t.id) === targetId,
   );
 
   if (currentIndex === -1) {

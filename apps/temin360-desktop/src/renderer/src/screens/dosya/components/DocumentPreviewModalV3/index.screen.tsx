@@ -193,9 +193,8 @@ export function DocumentPreviewModalV3(
 
       <DocumentPreviewVerificationBar
         sablonKodu={
-          selectedDocId === 'dogrudan-temin-sozlesmesi' &&
-          (formData as Record<string, unknown>)?.sozlesmeTipi
-            ? `${selectedDocId}:${String((formData as Record<string, unknown>).sozlesmeTipi)}`
+          selectedDocId === 'dogrudan-temin-sozlesmesi'
+            ? `${selectedDocId}:${String((formData as Record<string, unknown>)?.sozlesmeTipi || 'normal')}`
             : selectedDocId
         }
         sablonAdi={docTitle}

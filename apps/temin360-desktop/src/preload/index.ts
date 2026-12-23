@@ -326,7 +326,11 @@ const allowedChannels = new Set([
   'telemetry:operation-event',
   'telemetry:get-status',
   'telemetry:set-consent',
-  'telemetry:flush'
+  'telemetry:flush',
+  // Şablon Doğrulama Channels
+  'sablon-dogrulama:get',
+  'sablon-dogrulama:list',
+  'sablon-dogrulama:save'
 ])
 
 // Native Dialogs synchronous bridge for standard alert() and confirm() APIs
