@@ -1,4 +1,4 @@
-﻿!include nsDialogs.nsh
+!include nsDialogs.nsh
 !include LogicLib.nsh
 
 !ifndef BUILD_UNINSTALLER
@@ -18,8 +18,7 @@
     Page custom TeminCustomOptionsCreate TeminCustomOptionsLeave
 
     Function TeminCustomOptionsCreate
-      ; Güncelleme sırasında özel onay sayfasını atla
-      ; Önceki dosya ilişkilendirme tercihini oku (güncellemede korunur)
+      ; Önceki dosya ilişkilendirme tercihini oku (güncellemede varsayılan olarak korunur)
       ${If} $TeminAssociateFiles == ""
         ReadRegStr $0 HKCU "${TEMIN_SETUP_REG_KEY}" "AssociateFiles"
         ${If} $0 == "0"
@@ -29,20 +28,7 @@
         ${EndIf}
       ${EndIf}
 
-      ; 1) Otomatik güncelleme (electron-updater --updated) sırasında özel onay sayfasını atla
-      ${If} ${isUpdated}
-        Abort
-      ${EndIf}
-
-      ; 2) Mevcut kurulum + aynı sözleşme sürümü (manuel üzerine güncelleme) ise özel onay sayfasını atla
-      ReadRegStr $TeminAcceptedVersion HKCU "${TEMIN_SETUP_REG_KEY}" "AcceptedLicenseVersion"
-      ${If} $TeminAcceptedVersion == "${TEMIN_LICENSE_VERSION}"
-        ${If} $hasPerUserInstallation == "1"
-        ${OrIf} $hasPerMachineInstallation == "1"
-          Abort
-        ${EndIf}
-      ${EndIf}
-
+      ; Her kurulum ve güncellemede onay sayfasını göster
       !insertmacro MUI_HEADER_TEXT "Kurulum Seçenekleri ve Sorumluluk Onayı" "Lütfen kuruluma devam etmeden önce aşağıdaki onay ve tercihleri işaretleyin."
 
       nsDialogs::Create 1018
