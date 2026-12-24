@@ -7,6 +7,12 @@ import AdmZip from 'adm-zip'
 import Database from 'better-sqlite3'
 import { workspaceManager } from '../../database/workspace'
 import { atomicReplaceWorkspaceFile } from '../../database/workspace/DtmWorkspace'
+import {
+  buildProjectKey,
+  computeFileSha256,
+  gdriveSyncStore
+} from '../../database/gdriveSyncDb'
+import { localSecretVault } from '../../security/localSecretVault'
 import { allExtensions, defaultFormat } from '../../config/fileFormats'
 import { getDeviceInfo } from '../../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../../utils/anonymousDevice'
@@ -745,6 +751,32 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
       workspaceManager.open(restoreResult.targetPath, true)
 
       try {
+        const currentPath = workspaceManager.getCurrentFilePath()
+        const activeMeta = workspaceManager.getMeta()
+        const projectKey = buildProjectKey(activeMeta?.project_id, currentPath)
+        const adoptedBackupId = targetManifest?.backupId || input.remoteBackupId || null
+        const nowIso = new Date().toISOString()
+
+        gdriveSyncStore.upsertProjectState({
+          projectKey,
+          filePath: currentPath,
+          lastSyncAt: nowIso,
+          lastSyncRevision: activeMeta?.data_revision ?? 1,
+          contentHash: currentPath ? computeFileSha256(currentPath) : null,
+          lastBackupFileId: remoteFileId,
+          lastBackupFileName: remoteFileName,
+          lastBackupId: adoptedBackupId
+        })
+        gdriveSyncStore.recordBackupEvent({
+          projectKey,
+          fileName: remoteFileName,
+          gdriveFileId: remoteFileId,
+          backupId: adoptedBackupId,
+          sha256: targetManifest?.sha256 || input.remoteSha256 || null,
+          appVersion: targetManifest?.appVersion || (app?.getVersion ? app.getVersion() : null),
+          status: 'downloaded'
+        })
+
         const newDb = workspaceManager.getDb()
         newDb
           .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastBackupFileId', ?)`)
@@ -752,7 +784,6 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         newDb
           .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastBackupFileName', ?)`)
           .run(remoteFileName)
-        const adoptedBackupId = targetManifest?.backupId || input.remoteBackupId
         if (adoptedBackupId) {
           newDb
             .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastBackupId', ?)`)
@@ -760,8 +791,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         }
         newDb
           .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastGdriveSync', ?)`)
-          .run(new Date().toISOString())
-        const activeMeta = workspaceManager.getMeta()
+          .run(nowIso)
         if (activeMeta && adoptedBackupId) {
           activeMeta.last_backup_id = adoptedBackupId
         }
@@ -786,11 +816,33 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         if (!filePath) {
           return { success: false, error: 'Aktif bir çalışma dosyası bulunamadı!' }
         }
-        const hadUnsavedChanges = workspaceManager.isDirty() || workspaceManager.hasChanges('gdrive')
+        const preMeta = workspaceManager.getMeta()
+        const preProjectKey = buildProjectKey(preMeta?.project_id, filePath)
+        const isDisconnected = Boolean(gdriveSyncStore.getConfig('disconnected_at'))
+        if (!args?.force && isDisconnected) {
+          console.log(
+            '[Google Drive] Bağlantı kullanıcı tarafından kaldırıldığı için otomatik yükleme atlandı.'
+          )
+          return {
+            success: true,
+            skipped: true,
+            message: 'Google Drive bağlantısı kapalı olduğu için yükleme atlandı.'
+          }
+        }
+
+        const hadUnsavedChanges = workspaceManager.isDirty()
         workspaceManager.save()
 
+        // Harici gdrive-sync.sqlite içerik hash ve revizyon kontrolü:
+        // İçerik değişmemişse (ör. uygulama açılıp kapatıldığında) ASLA tekrar push etme!
+        const hasExternalChanges = gdriveSyncStore.hasUnpushedChanges({
+          projectKey: preProjectKey,
+          filePath,
+          dataRevision: preMeta?.data_revision ?? null
+        })
+
         // Dosyada güncelleme/değişiklik yoksa gereksiz Google Drive yüklemesi yapma
-        if (!args?.force && !hadUnsavedChanges && !workspaceManager.hasChanges('gdrive')) {
+        if (!args?.force && !hadUnsavedChanges && !hasExternalChanges) {
           // "Önce bulutu al" (#114): yerel temp DB'de değişiklik yoksa ve bulutta
           // daha yeni sürüm varsa, yükleme yerine buluttaki sürüm doğrulanarak
           // temp çalışma DB'sine alınır. Eski/bekleyen cihaz yeni veriyi ezemez,
@@ -1327,6 +1379,38 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
 
           workspaceManager.markSynced('gdrive')
 
+          try {
+            const syncMeta = workspaceManager.getMeta()
+            const syncProjectKey = buildProjectKey(syncMeta?.project_id, filePath)
+            const nowIso = new Date().toISOString()
+            const contentHash = computeFileSha256(filePath)
+            gdriveSyncStore.deleteConfig('disconnected_at')
+            gdriveSyncStore.upsertProjectState({
+              projectKey: syncProjectKey,
+              filePath,
+              lastSyncAt: nowIso,
+              lastSyncDevice: devInfo.deviceLabel,
+              lastSyncRevision: syncMeta?.data_revision ?? 1,
+              contentHash,
+              lastSyncHash: contentHash,
+              lastBackupFileId: uploadedFile.id,
+              lastBackupFileName: backupFileName,
+              lastBackupId: manifest.backupId
+            })
+            gdriveSyncStore.recordBackupEvent({
+              projectKey: syncProjectKey,
+              fileName: backupFileName,
+              gdriveFileId: uploadedFile.id,
+              backupId: manifest.backupId,
+              sizeBytes: currentData.length,
+              sha256: manifest.sha256,
+              appVersion: currentAppVersion,
+              status: 'uploaded'
+            })
+          } catch (syncDbErr) {
+            console.warn('[Google Drive] Harici gdrive-sync.sqlite güncellenemedi:', syncDbErr)
+          }
+
           const successMsg = `${backupFileName} ve manifesti başarıyla Google Drive 'TEMIN_360_YEDEKLER' klasörüne yüklendi.`
           console.log(`[Google Drive] ${successMsg}`)
 
@@ -1555,7 +1639,16 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
       return {
         success: true,
         files: validFiles,
-        hasMore: Boolean(pageToken)
+        hasMore: Boolean(pageToken),
+        dismissedFileIds: (() => {
+          try {
+            const meta = workspaceManager.getMeta()
+            const pk = buildProjectKey(meta?.project_id, workspaceManager.getCurrentFilePath())
+            return gdriveSyncStore.getDismissedFileIds(pk)
+          } catch {
+            return []
+          }
+        })()
       }
     } catch (error: any) {
       if (isOfflineError(error)) {
@@ -1788,6 +1881,31 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         const meta = workspaceManager.open(targetPath, true)
 
         try {
+          const currentPath = workspaceManager.getCurrentFilePath()
+          const activeMeta = workspaceManager.getMeta()
+          const projectKey = buildProjectKey(activeMeta?.project_id, currentPath)
+          const nowIso = new Date().toISOString()
+
+          gdriveSyncStore.upsertProjectState({
+            projectKey,
+            filePath: currentPath,
+            lastSyncAt: nowIso,
+            lastSyncRevision: activeMeta?.data_revision ?? 1,
+            contentHash: currentPath ? computeFileSha256(currentPath) : null,
+            lastBackupFileId: args.fileId,
+            lastBackupFileName: args.fileName,
+            lastBackupId: targetManifest?.backupId || null
+          })
+          gdriveSyncStore.recordBackupEvent({
+            projectKey,
+            fileName: args.fileName,
+            gdriveFileId: args.fileId,
+            backupId: targetManifest?.backupId || null,
+            sha256: targetManifest?.sha256 || null,
+            appVersion: targetManifest?.appVersion || (app?.getVersion ? app.getVersion() : null),
+            status: 'downloaded'
+          })
+
           const newDb = workspaceManager.getDb()
           newDb
             .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastBackupFileId', ?)`)
@@ -1804,9 +1922,8 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           }
           newDb
             .prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('lastGdriveSync', ?)`)
-            .run(new Date().toISOString())
+            .run(nowIso)
 
-          const activeMeta = workspaceManager.getMeta()
           if (activeMeta && targetManifest?.backupId) {
             activeMeta.last_backup_id = targetManifest.backupId
           }
@@ -1836,11 +1953,11 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
 
   ipcMain.handle(
     'workspace:delete-gdrive-file',
-    async (_, args: { fileId: string; token?: string }) => {
+    async (_, args: { fileId: string; fileName?: string; token?: string }) => {
       try {
         let token = args.token
+        const db = workspaceManager.getDb()
         if (!token) {
-          const db = workspaceManager.getDb()
           try {
             const row = db
               .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
@@ -1848,6 +1965,9 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
             token = row?.value
           } catch {
             // Fallback
+          }
+          if (!token) {
+            token = (await tryRefreshToken(db)) || undefined
           }
         }
 
@@ -1863,16 +1983,20 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         const folderId = await getOrCreateAppFolder(cleanToken)
 
         // Verify file is strictly in TEMIN_360_YEDEKLER folder
+        let deletedFileName = args.fileName || null
         const metaRes = await fetchWithRetry(
-          `https://www.googleapis.com/drive/v3/files/${args.fileId}?fields=id,parents`,
+          `https://www.googleapis.com/drive/v3/files/${args.fileId}?fields=id,name,parents`,
           { headers: { Authorization: `Bearer ${cleanToken}` } }
         )
         if (metaRes.ok) {
-          const meta = (await metaRes.json()) as { parents?: string[] }
+          const meta = (await metaRes.json()) as { name?: string; parents?: string[] }
           if (meta.parents && !meta.parents.includes(folderId)) {
             throw new Error(
               'Güvenlik Koruması: Yalnızca TEMIN_360_YEDEKLER klasöründeki yedekler silinebilir.'
             )
+          }
+          if (!deletedFileName && meta.name) {
+            deletedFileName = meta.name
           }
         }
 
@@ -1884,15 +2008,191 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           }
         )
 
-        if (!res.ok && res.status !== 204) {
+        if (!res.ok && res.status !== 204 && res.status !== 404) {
           const errText = await res.text()
           throw new Error(`Silme hatası (${res.status}): ${errText}`)
         }
 
-        return { success: true, message: 'Yedek dosyası Google Drive üzerinden başarıyla silindi.' }
+        // Eşleşen .json manifest dosyasını da temizle (hayalet manifest kalmasın)
+        if (deletedFileName && deletedFileName.toLowerCase().endsWith('.temin')) {
+          try {
+            const manifestName = deletedFileName.replace(/\.temin$/i, '.json')
+            const mq = encodeURIComponent(
+              `'${folderId}' in parents and name = '${manifestName.replace(/'/g, "\\'")}' and trashed = false`
+            )
+            const mListRes = await fetchWithRetry(
+              `https://www.googleapis.com/drive/v3/files?q=${mq}&fields=files(id,name)`,
+              { headers: { Authorization: `Bearer ${cleanToken}` } }
+            )
+            if (mListRes.ok) {
+              const mData = (await mListRes.json()) as { files?: Array<{ id: string }> }
+              for (const mf of mData.files || []) {
+                await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${mf.id}`, {
+                  method: 'DELETE',
+                  headers: { Authorization: `Bearer ${cleanToken}` }
+                }).catch(() => {})
+              }
+            }
+          } catch {
+            // Manifest cleanup best-effort
+          }
+        }
+
+        // Harici gdrive-sync.sqlite'a silindiğini kaydet ve eski referansı temizle
+        try {
+          const activeMeta = workspaceManager.getMeta()
+          const projectKey = buildProjectKey(
+            activeMeta?.project_id,
+            workspaceManager.getCurrentFilePath()
+          )
+          gdriveSyncStore.markFileDismissed({
+            gdriveFileId: args.fileId,
+            fileName: deletedFileName,
+            projectKey,
+            reason: 'deleted'
+          })
+          gdriveSyncStore.clearDeletedFileFromProjectState(args.fileId)
+          gdriveSyncStore.recordBackupEvent({
+            projectKey,
+            fileName: deletedFileName || args.fileId,
+            gdriveFileId: args.fileId,
+            status: 'deleted'
+          })
+        } catch (syncErr) {
+          console.warn('[Google Drive] Silinen dosya harici DB kaydı güncellenemedi:', syncErr)
+        }
+
+        // Çalışma dosyası settings tablosundaki eski lastBackup referansını temizle
+        try {
+          const lastIdRow = db
+            .prepare("SELECT value FROM settings WHERE key = 'lastBackupFileId'")
+            .get() as { value?: string } | undefined
+          if (lastIdRow?.value === args.fileId) {
+            db.prepare(
+              "DELETE FROM settings WHERE key IN ('lastBackupFileId', 'lastBackupFileName', 'lastBackupId')"
+            ).run()
+            workspaceManager.save(true)
+          }
+        } catch {
+          // Non-fatal
+        }
+
+        return {
+          success: true,
+          deletedFileId: args.fileId,
+          message: 'Yedek dosyası Google Drive üzerinden başarıyla silindi.'
+        }
       } catch (err: any) {
         return { success: false, error: err.message }
       }
     }
   )
+
+  // Harici gdrive-sync.sqlite durumunu sorgula
+  ipcMain.handle('workspace:get-gdrive-state', async () => {
+    try {
+      const currentPath = workspaceManager.getCurrentFilePath()
+      const activeMeta = workspaceManager.getMeta()
+      const projectKey = buildProjectKey(activeMeta?.project_id, currentPath)
+      const state = gdriveSyncStore.getProjectState(projectKey)
+      const dismissedFileIds = gdriveSyncStore.getDismissedFileIds(projectKey)
+      const knownBackupFileIds = gdriveSyncStore.getKnownBackupFileIds(projectKey)
+      const disconnectedAt = gdriveSyncStore.getConfig('disconnected_at')
+      const hasUnpushedChanges = currentPath
+        ? gdriveSyncStore.hasUnpushedChanges({
+            projectKey,
+            filePath: currentPath,
+            dataRevision: activeMeta?.data_revision ?? null
+          })
+        : false
+
+      return {
+        success: true,
+        projectKey,
+        state,
+        dismissedFileIds,
+        knownBackupFileIds,
+        disconnectedAt,
+        hasUnpushedChanges
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || String(err),
+        dismissedFileIds: [],
+        knownBackupFileIds: [],
+        hasUnpushedChanges: false
+      }
+    }
+  })
+
+  // Uzaktaki bir yedek için "bir daha güncel sürüm var diye gösterme"
+  ipcMain.handle(
+    'workspace:dismiss-gdrive-file',
+    async (_, args: { fileId: string; fileName?: string; reason?: 'deleted' | 'dismissed' }) => {
+      try {
+        if (!args?.fileId) {
+          return { success: false, error: 'Dosya kimliği (fileId) gerekli.' }
+        }
+        const activeMeta = workspaceManager.getMeta()
+        const projectKey = buildProjectKey(
+          activeMeta?.project_id,
+          workspaceManager.getCurrentFilePath()
+        )
+        gdriveSyncStore.markFileDismissed({
+          gdriveFileId: args.fileId,
+          fileName: args.fileName || null,
+          projectKey,
+          reason: args.reason || 'dismissed'
+        })
+        return { success: true }
+      } catch (err: any) {
+        return { success: false, error: err?.message || String(err) }
+      }
+    }
+  )
+
+  // Google Drive bağlantısını ve ayarlarını tamamen kaldır/temizle
+  ipcMain.handle('workspace:disconnect-gdrive', async () => {
+    try {
+      cachedAppFolderId = null
+
+      const keysToClear = [
+        'gdriveAccessToken',
+        'gdriveRefreshToken',
+        'gdriveClientId',
+        'gdriveClientSecret',
+        'lastGdriveSync',
+        'lastGdriveSyncDevice',
+        'lastGdriveSyncRevision',
+        'lastGdriveSyncHash',
+        'lastBackupFileId',
+        'lastBackupFileName',
+        'lastBackupId'
+      ]
+
+      for (const key of ['gdriveAccessToken', 'gdriveRefreshToken', 'gdriveClientSecret']) {
+        try {
+          localSecretVault.deleteSecret(key)
+        } catch {
+          // ignore
+        }
+      }
+
+      try {
+        const db = workspaceManager.getDb()
+        const placeholders = keysToClear.map(() => '?').join(', ')
+        db.prepare(`DELETE FROM settings WHERE key IN (${placeholders})`).run(...keysToClear)
+        workspaceManager.save(true)
+      } catch {
+        // Workspace kapalı olabilir
+      }
+
+      gdriveSyncStore.resetAllStateOnDisconnect()
+      broadcastGdriveStatus({ status: 'skipped', message: 'Google Drive bağlantısı kaldırıldı.' })
+      return { success: true, message: 'Google Drive bağlantısı ve senkronizasyon kayıtları temizlendi.' }
+    } catch (err: any) {
+      return { success: false, error: err?.message || String(err) }
+    }
+  })
 }

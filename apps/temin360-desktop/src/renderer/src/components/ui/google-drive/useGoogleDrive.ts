@@ -360,15 +360,47 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
     try {
       const res = await ipc('workspace:delete-gdrive-file', {
         fileId: file.id,
+        fileName: file.name,
         ...tokenPayload(cToken)
       })
       if (!res.success) return notify(res.error || 'Silme işlemi başarısız oldu.', 'error')
+      window.dispatchEvent(new CustomEvent('workspace-saved'))
       notify(`${file.name} Google Drive'dan başarıyla silindi.`, 'success')
       fetchDriveFiles(cToken || undefined)
     } catch (err) {
       notify(errorText(err, 'Silme işlemi sırasında hata oluştu.'), 'error')
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  const handleDisconnectDrive = async (): Promise<void> => {
+    if (
+      !window.confirm(
+        'Google Drive bağlantısı ve yerel senkronizasyon kayıtları tamamen kaldırılacak.\n\n(Google Drive üzerindeki mevcut dosyalarınız silinmez; sadece bu cihazdaki bağlantı ve uyarılar temizlenir).\n\nDevam etmek istiyor musunuz?'
+      )
+    ) {
+      return
+    }
+    try {
+      const res = await ipc('workspace:disconnect-gdrive')
+      if (!res?.success) {
+        return notify(res?.error || 'Bağlantı kaldırılamadı.', 'error')
+      }
+      setToken('')
+      setRefreshToken('')
+      setClientId('')
+      setClientSecret('')
+      setIsSavedToken(false)
+      setFiles([])
+      setPendingConflict(null)
+      setPresenceGuidance(null)
+      localStorage.removeItem('lastGdriveUploadedFileId')
+      localStorage.removeItem('lastGdriveUploadedFileName')
+      window.dispatchEvent(new CustomEvent('gdrive-disconnected'))
+      notify('Google Drive bağlantısı ve senkronizasyon kayıtları temizlendi.', 'info')
+    } catch (err) {
+      notify(errorText(err, 'Bağlantı kaldırılırken hata oluştu.'), 'error')
     }
   }
 
@@ -407,7 +439,8 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
     pendingConflict,
     refreshPresence,
     handleDownloadFile,
-    handleDeleteFile
+    handleDeleteFile,
+    handleDisconnectDrive
   }
 }
 

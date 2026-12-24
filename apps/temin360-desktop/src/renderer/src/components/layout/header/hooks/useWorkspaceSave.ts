@@ -22,6 +22,11 @@ export function useWorkspaceSave(): UseWorkspaceSaveReturn {
         (!!s?.gdriveClientId && !!s?.gdriveClientSecret)
 
       if (isGDriveConfigured) {
+        const gdriveState = await window.electron?.ipcRenderer.invoke('workspace:get-gdrive-state')
+        if (gdriveState?.disconnectedAt || gdriveState?.hasUnpushedChanges === false) {
+          setSaveFeedback('✓ Çalışma dosyası başarıyla kaydedildi (Drive güncel)')
+          return
+        }
         setSaveFeedback('☁️ Google Drive bulutuna yedekleniyor...')
         const gdriveRes = await window.electron?.ipcRenderer.invoke('workspace:backup-gdrive')
         if (gdriveRes?.success) {

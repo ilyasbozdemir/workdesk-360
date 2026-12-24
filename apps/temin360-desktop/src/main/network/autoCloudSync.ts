@@ -4,6 +4,11 @@ import crypto from 'crypto'
 import { app } from 'electron'
 import nodemailer from 'nodemailer'
 import { workspaceManager } from '../database/workspace'
+import {
+  buildProjectKey,
+  computeFileSha256,
+  gdriveSyncStore
+} from '../database/gdriveSyncDb'
 import { getSetting, getSmtpSetting } from '../utils/settingsHelper'
 import { getDeviceInfo } from '../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../utils/anonymousDevice'
@@ -99,9 +104,26 @@ export async function performAutoCloudSync(): Promise<void> {
 
     // 3. Otomatik Google Drive Bulut Yedeklemesi (Dosyada güncelleme varsa son 7 sürümü saklar ve eskileri temizler)
     try {
-      if (!workspaceManager.hasChanges('gdrive')) {
+      const curFileForCheck = workspaceManager.getCurrentFilePath()
+      const metaForCheck = workspaceManager.getMeta()
+      const projectKeyForSync = buildProjectKey(metaForCheck?.project_id, curFileForCheck)
+      const isDisconnected = Boolean(gdriveSyncStore.getConfig('disconnected_at'))
+      const hasExternalChanges =
+        curFileForCheck && fs.existsSync(curFileForCheck)
+          ? gdriveSyncStore.hasUnpushedChanges({
+              projectKey: projectKeyForSync,
+              filePath: curFileForCheck,
+              dataRevision: metaForCheck?.data_revision ?? null
+            })
+          : false
+
+      if (isDisconnected) {
         console.log(
-          '[AutoCloudSync] Dosyada değişiklik bulunmadığı için Google Drive yüklemesi atlandı.'
+          '[AutoCloudSync] Google Drive bağlantısı kaldırıldığı için otomatik yükleme atlandı.'
+        )
+      } else if (!hasExternalChanges && !workspaceManager.hasChanges('gdrive')) {
+        console.log(
+          '[AutoCloudSync] Harici gdrive-sync.sqlite kaydına göre değişiklik yok; Google Drive yüklemesi atlandı.'
         )
       } else {
         let token = getSetting('gdriveAccessToken') || undefined
@@ -381,6 +403,29 @@ export async function performAutoCloudSync(): Promise<void> {
                     }
                     workspaceManager.save(true)
                     workspaceManager.markSynced('gdrive')
+
+                    gdriveSyncStore.upsertProjectState({
+                      projectKey: projectKeyForSync,
+                      filePath: curFile,
+                      lastSyncAt: new Date().toISOString(),
+                      lastSyncDevice: devInfo.deviceLabel,
+                      lastSyncRevision: activeMeta?.data_revision ?? 1,
+                      contentHash: computeFileSha256(curFile),
+                      lastSyncHash: sha256,
+                      lastBackupFileId: uploadedFile.id,
+                      lastBackupFileName: backupFileName,
+                      lastBackupId: manifest.backupId
+                    })
+                    gdriveSyncStore.recordBackupEvent({
+                      projectKey: projectKeyForSync,
+                      fileName: backupFileName,
+                      gdriveFileId: uploadedFile.id,
+                      backupId: manifest.backupId,
+                      sizeBytes: fileData.length,
+                      sha256,
+                      appVersion: currentAppVersion,
+                      status: 'uploaded'
+                    })
                   } catch (dbErr) {
                     console.warn('[AutoCloudSync] Could not save backup settings:', dbErr)
                   }

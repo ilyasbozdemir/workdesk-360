@@ -1,5 +1,5 @@
 import React from 'react'
-import { CheckCircle, Clock, Key, LogIn, Sliders } from 'lucide-react'
+import { CheckCircle, Clock, Key, LogIn, Sliders, Unlink } from 'lucide-react'
 import { ApiAuthPanel } from './ApiAuthPanel'
 import { ManualTokenPanel } from './ManualTokenPanel'
 import type { GoogleDriveState } from './useGoogleDrive'
@@ -92,7 +92,20 @@ export function AuthSection({ gd }: { gd: GoogleDriveState }): React.JSX.Element
             Aşağıdaki iki yöntemden birini seçip kaydedin; girdiğiniz yöntem otomatik aktif olur.
           </p>
         </div>
-        <ActiveModeBadge gd={gd} />
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <ActiveModeBadge gd={gd} />
+          {gd.isConnected && (
+            <button
+              type="button"
+              onClick={() => void gd.handleDisconnectDrive()}
+              className="text-[10px] px-2.5 py-1 rounded-full border border-rose-300 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+              title="Google Drive bağlantısını ve yerel senkronizasyon kayıtlarını kaldır"
+            >
+              <Unlink size={11} />
+              <span>Bağlantıyı Kaldır</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

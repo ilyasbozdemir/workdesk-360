@@ -51,6 +51,18 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
 
     try {
       const settings = await window.electron.ipcRenderer.invoke('db:get-settings')
+      const gdriveState = await window.electron.ipcRenderer
+        .invoke('workspace:get-gdrive-state')
+        .catch(() => null)
+      if (gdriveState?.disconnectedAt) {
+        setIsConfigured(false)
+        setHasNewerVersion(false)
+        setNewerFile(null)
+        setIsConflict(false)
+        setLastSyncTime(null)
+        setIsChecking(false)
+        return
+      }
       const hasDrive =
         !!settings?.gdriveAccessToken ||
         !!settings?.gdriveRefreshToken ||
@@ -58,16 +70,24 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       setIsConfigured(hasDrive)
 
       if (!hasDrive) {
+        setHasNewerVersion(false)
+        setNewerFile(null)
+        setIsConflict(false)
         setIsChecking(false)
-        isCheckingRef.current = false
         return
       }
 
-      setLastSyncTime(settings?.lastGdriveSync || null)
-      const lastFileId = settings?.lastBackupFileId
-      const lastFileName = settings?.lastBackupFileName
-      const knownBackupIds: string[] = Array.isArray(settings?.knownBackupFileIds)
-        ? (settings.knownBackupFileIds as string[])
+      setLastSyncTime(gdriveState?.state?.last_sync_at || settings?.lastGdriveSync || null)
+      const lastFileId = gdriveState?.state?.last_backup_file_id || settings?.lastBackupFileId
+      const lastFileName = gdriveState?.state?.last_backup_file_name || settings?.lastBackupFileName
+      const knownBackupIds: string[] = Array.from(
+        new Set([
+          ...(Array.isArray(settings?.knownBackupFileIds) ? settings.knownBackupFileIds : []),
+          ...(Array.isArray(gdriveState?.knownBackupFileIds) ? gdriveState.knownBackupFileIds : [])
+        ])
+      )
+      const stateDismissedIds: string[] = Array.isArray(gdriveState?.dismissedFileIds)
+        ? gdriveState.dismissedFileIds
         : []
 
       // Cihaz kimlik bilgisi (bu makinenin hostname ve etiketi)
@@ -105,6 +125,10 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       }
 
       const allFiles: GDriveFile[] = res.files || []
+      const listDismissedIds: string[] = Array.isArray(res.dismissedFileIds)
+        ? res.dismissedFileIds
+        : []
+      const dismissedFileIds = Array.from(new Set([...stateDismissedIds, ...listDismissedIds]))
 
       const evalResult = evaluateNewerVersion({
         cloudFiles: allFiles,
@@ -113,6 +137,7 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
         lastBackupFileId: lastFileId,
         lastBackupFileName: lastFileName,
         knownBackupFileIds: knownBackupIds,
+        dismissedFileIds,
         isDirty: isLocalDirty,
         currentDeviceName: devInfo?.hostname,
         currentDeviceLabel: devInfo?.deviceLabel
@@ -124,6 +149,7 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
     } catch (err) {
       console.warn('[GoogleDriveWidget] Kontrol hatası:', err)
     } finally {
+      isCheckingRef.current = false
       setIsChecking(false)
     }
   }
@@ -175,13 +201,28 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       }
     )
 
+    const handleDisconnected = (): void => {
+      if (!active) return
+      setIsConfigured(false)
+      setAuthError(false)
+      setHasNewerVersion(false)
+      setNewerFile(null)
+      setIsConflict(false)
+      setLastSyncTime(null)
+      setShowUpdateModal(false)
+      setShowPopover(false)
+      setSyncActivity({ status: 'idle' })
+    }
+
     window.addEventListener('workspace-saved', handleSaved)
+    window.addEventListener('gdrive-disconnected', handleDisconnected)
 
     return () => {
       active = false
       clearTimeout(timer)
       clearInterval(interval)
       window.removeEventListener('workspace-saved', handleSaved)
+      window.removeEventListener('gdrive-disconnected', handleDisconnected)
       if (typeof removeStatusListener === 'function') {
         removeStatusListener()
       }
@@ -214,6 +255,23 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
     } finally {
       setIsUpdating(false)
     }
+  }
+
+  const handleDismissNewerVersion = async (): Promise<void> => {
+    if (!newerFile || !window.electron?.ipcRenderer) return
+    try {
+      await window.electron.ipcRenderer.invoke('workspace:dismiss-gdrive-file', {
+        fileId: newerFile.id,
+        fileName: newerFile.name,
+        reason: 'dismissed'
+      })
+    } catch {
+      // Non-fatal
+    }
+    setHasNewerVersion(false)
+    setNewerFile(null)
+    setIsConflict(false)
+    setShowUpdateModal(false)
   }
 
   const openGDriveSettings = (): void => {
@@ -444,41 +502,52 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
           </div>
 
           {/* Footer Butonları */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               disabled={isUpdating}
-              onClick={() => setShowUpdateModal(false)}
-              className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              onClick={() => void handleDismissNewerVersion()}
+              className="px-3 py-2 text-xs font-semibold rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer disabled:opacity-50"
+              title="Bu bulut dosyası için bir daha güncel sürüm uyarısı gösterme"
             >
-              Vazgeç
+              Yoksay (Bir Daha Gösterme)
             </button>
-            <button
-              type="button"
-              disabled={isUpdating}
-              onClick={handleApplyCloudUpdate}
-              className={`px-5 py-2.5 text-xs font-bold text-white ${
-                isConflict
-                  ? 'bg-amber-600 hover:bg-amber-700'
-                  : 'bg-emerald-600 hover:bg-emerald-700'
-              } rounded-xl shadow-md cursor-pointer flex items-center gap-2 transition-all disabled:opacity-50`}
-            >
-              {isUpdating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>İndiriliyor ve Güncelleniyor...</span>
-                </>
-              ) : (
-                <>
-                  <CloudDownload className="w-4 h-4" />
-                  <span>
-                    {isConflict
-                      ? 'Bulut Sürümünü Yükle (Yereli Koru)'
-                      : 'Buluttan İndir & Güncelle'}
-                  </span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => setShowUpdateModal(false)}
+                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={handleApplyCloudUpdate}
+                className={`px-5 py-2.5 text-xs font-bold text-white ${
+                  isConflict
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                } rounded-xl shadow-md cursor-pointer flex items-center gap-2 transition-all disabled:opacity-50`}
+              >
+                {isUpdating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>İndiriliyor ve Güncelleniyor...</span>
+                  </>
+                ) : (
+                  <>
+                    <CloudDownload className="w-4 h-4" />
+                    <span>
+                      {isConflict
+                        ? 'Bulut Sürümünü Yükle (Yereli Koru)'
+                        : 'Buluttan İndir & Güncelle'}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </Modal>
