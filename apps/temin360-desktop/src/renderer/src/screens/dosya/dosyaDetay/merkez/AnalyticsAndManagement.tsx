@@ -1,4 +1,16 @@
 import {
+  Bar,
+  BarChart,
+  Cell,
+  Pie,
+  PieChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
   type Doc,
   type DosyaViewModel,
   type Durum,
@@ -49,9 +61,37 @@ export function AnalyticsPanel(
     const no = idx + 1;
     const list = docs.filter((d) => d.s === no);
     const sDone = list.filter((d) => d.st === 3 && !blocked(d)).length;
+    const sMid = list.filter((d) => (d.st === 1 || d.st === 2) && !blocked(d))
+      .length;
+    const sDraft = list.filter((d) => d.st === 0 && !blocked(d)).length;
     const sPct = list.length > 0 ? Math.round((sDone / list.length) * 100) : 0;
-    return { no, short: st.short, total: list.length, done: sDone, pct: sPct, c: STAGE_C[idx % STAGE_C.length] };
+    return {
+      no,
+      name: `${no}. ${st.short}`,
+      short: st.short,
+      total: list.length,
+      done: sDone,
+      imzali: sDone,
+      taslak: sMid,
+      eksik: sDraft,
+      pct: sPct,
+      c: STAGE_C[idx % STAGE_C.length],
+    };
   });
+
+  const pieData = [
+    { name: FLOW[3].label, value: signed, color: "#10b981" },
+    { name: FLOW[1].label, value: mid, color: "#f59e0b" },
+    { name: FLOW[0].label, value: draftNone, color: "#cbd5e1" },
+    ...(wait > 0 ? [{ name: "Ön Koşul Bekleyen", value: wait, color: "#f43f5e" }] : []),
+  ].filter((d) => d.value > 0);
+
+  const firmChartData = firms.map((f, i) => ({
+    name: f.n.length > 18 ? `${f.n.slice(0, 18)}…` : f.n,
+    fullName: f.n,
+    teklif: f.t,
+    isWinner: i === win,
+  }));
 
   return (
     <div className="space-y-3">
@@ -171,34 +211,43 @@ export function AnalyticsPanel(
           }
         >
           <div className="mb-5 flex flex-wrap items-center gap-5">
-            <div className="relative size-28 shrink-0">
-              <svg
-                viewBox="0 0 88 88"
-                className="size-full -rotate-90"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="44"
-                  cy="44"
-                  r="36"
-                  fill="none"
-                  strokeWidth="10"
-                  className="stroke-slate-100 dark:stroke-slate-700"
-                />
-                <circle
-                  cx="44"
-                  cy="44"
-                  r="36"
-                  fill="none"
-                  strokeWidth="10"
-                  strokeLinecap="round"
-                  className="stroke-emerald-500 transition-all duration-300"
-                  strokeDasharray={`${(signed / totalDocs) * 226.2} 226.2`}
-                />
-              </svg>
-              <div className="absolute inset-0 grid place-items-center text-center">
+            <div className="relative size-32 shrink-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={pieData.length > 0
+                      ? pieData
+                      : [{ name: "Belge Yok", value: 1, color: "#e2e8f0" }]}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={38}
+                    outerRadius={54}
+                    paddingAngle={2}
+                    strokeWidth={0}
+                  >
+                    {(pieData.length > 0
+                      ? pieData
+                      : [{ name: "Belge Yok", value: 1, color: "#e2e8f0" }]).map(
+                        (entry) => <Cell key={entry.name} fill={entry.color} />,
+                      )}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, name) => [`${value} belge`, name]}
+                    contentStyle={{
+                      borderRadius: "10px",
+                      border: "1px solid #e2e8f0",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      padding: "6px 10px",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
                 <div>
-                  <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  <div className="text-xl font-bold tabular-nums text-slate-900 dark:text-white">
                     %{signedPct}
                   </div>
                   <div className="text-[10px] font-medium text-slate-500">
@@ -238,31 +287,71 @@ export function AnalyticsPanel(
               <div className="text-xs font-semibold text-slate-900 dark:text-white">
                 Aşama Bazlı İlerleme
               </div>
-              {stageStats.map((st) => (
-                <button
-                  key={st.no}
-                  type="button"
-                  onClick={() => onOpenStage?.(st.no)}
-                  className="group block w-full rounded-lg p-1.5 text-left transition-colors hover:bg-slate-50 cursor-pointer dark:hover:bg-slate-700/40"
-                >
-                  <div className="mb-1 flex items-center justify-between text-[11px]">
-                    <span className="font-medium text-slate-700 group-hover:text-blue-600 dark:text-slate-200 dark:group-hover:text-blue-400">
-                      {st.no}. {st.short}
-                    </span>
-                    <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                      {st.done}/{st.total} (%{st.pct})
-                    </span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        st.pct === 100 ? "bg-emerald-500" : st.c.bar
-                      }`}
-                      style={{ width: `${st.pct}%` }}
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={stageStats}
+                    layout="vertical"
+                    margin={{ top: 4, right: 12, left: 4, bottom: 4 }}
+                    barSize={16}
+                    onClick={(state) => {
+                      const found = stageStats.find(
+                        (s) => s.name === state?.activeLabel,
+                      );
+                      if (found) onOpenStage?.(found.no);
+                    }}
+                  >
+                    <XAxis
+                      type="number"
+                      allowDecimals={false}
+                      tick={{ fontSize: 10, fill: "#64748b" }}
+                      axisLine={false}
+                      tickLine={false}
                     />
-                  </div>
-                </button>
-              ))}
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={86}
+                      tick={{ fontSize: 11, fontWeight: 600, fill: "#475569" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
+                      contentStyle={{
+                        borderRadius: "10px",
+                        border: "1px solid #e2e8f0",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        padding: "6px 10px",
+                      }}
+                    />
+                    <Bar
+                      dataKey="imzali"
+                      name="İmzalı"
+                      stackId="s"
+                      fill="#10b981"
+                      radius={[4, 0, 0, 4]}
+                      className="cursor-pointer"
+                    />
+                    <Bar
+                      dataKey="taslak"
+                      name="Taslak / Bekleyen"
+                      stackId="s"
+                      fill="#f59e0b"
+                      className="cursor-pointer"
+                    />
+                    <Bar
+                      dataKey="eksik"
+                      name="Oluşturulmadı"
+                      stackId="s"
+                      fill="#cbd5e1"
+                      radius={[0, 4, 4, 0]}
+                      className="cursor-pointer"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
         </Card>
@@ -327,7 +416,69 @@ export function AnalyticsPanel(
 
             {firms.length > 0
               ? (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
+                  <div className="h-56 w-full rounded-xl border border-slate-100 bg-slate-50/40 p-2 dark:border-slate-800 dark:bg-slate-900/30">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={firmChartData}
+                        layout="vertical"
+                        margin={{ top: 8, right: 20, left: 4, bottom: 4 }}
+                        barSize={20}
+                      >
+                        <XAxis
+                          type="number"
+                          domain={[0, max]}
+                          tickFormatter={(v) =>
+                            v >= 1000 ? `${Math.round(v / 1000)}K` : String(v)}
+                          tick={{ fontSize: 10, fill: "#64748b" }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="name"
+                          width={120}
+                          tick={{ fontSize: 11, fontWeight: 600, fill: "#475569" }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          formatter={(value) => [fmt(Number(value)), "Teklif"]}
+                          labelFormatter={(label, payload) =>
+                            payload?.[0]?.payload?.fullName || String(label)}
+                          cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
+                          contentStyle={{
+                            borderRadius: "10px",
+                            border: "1px solid #e2e8f0",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            padding: "6px 10px",
+                          }}
+                        />
+                        {ym > 0 && (
+                          <ReferenceLine
+                            x={ym}
+                            stroke="#f59e0b"
+                            strokeDasharray="4 4"
+                            strokeWidth={2}
+                          />
+                        )}
+                        <Bar
+                          dataKey="teklif"
+                          radius={[0, 6, 6, 0]}
+                        >
+                          {firmChartData.map((entry, idx) => (
+                            <Cell
+                              key={`${entry.name}-${idx}`}
+                              fill={entry.isWinner ? "#10b981" : "#94a3b8"}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="space-y-2">
                   {firms.map((f, i) => {
                     const isWinner = i === win;
                     const diffPct = ym > 0 && f.t > 0
@@ -389,6 +540,7 @@ export function AnalyticsPanel(
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               )
               : (

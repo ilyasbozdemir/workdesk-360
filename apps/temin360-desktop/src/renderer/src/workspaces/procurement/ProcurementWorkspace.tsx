@@ -240,33 +240,44 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             )}
             {activeDosyaId
               ? (
-                <div className="group inline-flex items-center rounded border border-blue-200 dark:border-blue-900/60 bg-blue-50 hover:bg-blue-100/80 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 shadow-2xs transition-colors">
+                <div className="inline-flex items-center gap-1 rounded-full border border-blue-200/80 bg-white/95 pl-2.5 pr-1 py-0.5 shadow-2xs ring-1 ring-blue-500/5 transition-colors hover:border-blue-300 dark:border-blue-800/70 dark:bg-slate-900/90 dark:hover:border-blue-700">
                   <button
                     type="button"
                     onClick={() => addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI)}
-                    title="Aktif dosyanın detay ve denetim merkezini aç"
-                    className="px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5 cursor-pointer"
+                    aria-label={`Aktif dosya ${activeDosyaLabel} detayını aç`}
+                    className="inline-flex items-center gap-1.5 rounded-full py-0.5 text-left transition-colors cursor-pointer group"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                    Aktif Dosya: {activeDosyaLabel}
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-60" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" />
+                    </span>
+                    <span className="text-[10px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                      Aktif
+                    </span>
+                    <span className="text-[11px] font-extrabold tabular-nums text-slate-900 transition-colors group-hover:text-blue-700 dark:text-white dark:group-hover:text-blue-300">
+                      {activeDosyaLabel}
+                    </span>
                     {activeDosyaMaliyetLabel && (
-                      <span className="ml-0.5 pl-1.5 border-l border-blue-300/60 dark:border-blue-700/60 font-mono normal-case tracking-normal text-[10px] text-blue-700/90 dark:text-blue-300/90">
+                      <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-blue-700 ring-1 ring-inset ring-blue-200/70 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800/60">
                         {activeDosyaMaliyetLabel}
                       </span>
                     )}
                   </button>
-                  <div className="flex items-center gap-0.5 overflow-hidden max-w-0 opacity-0 pr-0 group-hover:max-w-[96px] group-hover:opacity-100 group-hover:pr-1 group-focus-within:max-w-[96px] group-focus-within:opacity-100 group-focus-within:pr-1 transition-all duration-150">
-                    <span className="h-3.5 w-px bg-blue-300/70 dark:bg-blue-700/70 mr-0.5" />
+
+                  <span className="mx-0.5 h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
+
+                  <div className="flex items-center gap-0.5">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI);
                       }}
-                      title="Dosya Detayına Git"
-                      className="p-0.5 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-blue-500/10 rounded transition-colors cursor-pointer"
+                      title="Detayı aç"
+                      aria-label="Detayı aç"
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-blue-950/60 dark:hover:text-blue-400 cursor-pointer"
                     >
-                      <Eye className="w-3 h-3" />
+                      <Eye className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
@@ -274,10 +285,11 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
                         e.stopPropagation();
                         addTab(`${APP_ROUTES.YENI_DOSYA}?id=${activeDosyaId}`);
                       }}
-                      title="Dosya Formunu Düzenle"
-                      className="p-0.5 text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400 hover:bg-amber-500/10 rounded transition-colors cursor-pointer"
+                      title="Düzenle"
+                      aria-label="Dosyayı düzenle"
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-amber-50 hover:text-amber-600 dark:text-slate-400 dark:hover:bg-amber-950/60 dark:hover:text-amber-400 cursor-pointer"
                     >
-                      <Edit className="w-3 h-3" />
+                      <Edit className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
@@ -285,16 +297,18 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
                         e.stopPropagation();
                         setActiveDosyaId(null);
                       }}
-                      title="Dosyayı Kapat"
-                      className="p-0.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
+                      title="Kapat"
+                      aria-label="Aktif dosyayı kapat"
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
               )
               : (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   Satın Alma Oturumu: Aktif
                 </span>
               )}

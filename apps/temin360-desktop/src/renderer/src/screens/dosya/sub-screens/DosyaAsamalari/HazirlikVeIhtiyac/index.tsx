@@ -1,11 +1,11 @@
-import React from 'react'
-import { Package } from 'lucide-react'
-import { SubScreen } from '../../../SubScreens.screen'
-import { STEP_LABELS } from '../../../../../constants/stepLabels'
-import { MalzemeEkleModal } from '../../components/MalzemeListesi/MalzemeEkleModal'
-import { MalzemeTablosu } from '../../components/MalzemeListesi/MalzemeTablosu'
-import { DossierDiagnosticsBanner } from '../components/DossierDiagnosticsBanner'
-import { useHazirlikVeIhtiyac } from './hooks'
+import React from "react";
+import { Package } from "lucide-react";
+import { SubScreen } from "../../../SubScreens.screen";
+import { STEP_LABELS } from "../../../../../constants/stepLabels";
+import { MalzemeEkleModal } from "../../components/MalzemeListesi/MalzemeEkleModal";
+import { MalzemeTablosu } from "../../components/MalzemeListesi/MalzemeTablosu";
+import { DossierDiagnosticsBanner } from "../components/DossierDiagnosticsBanner";
+import { useHazirlikVeIhtiyac } from "./hooks";
 
 export function HazirlikVeIhtiyac(): React.JSX.Element {
   const {
@@ -26,29 +26,25 @@ export function HazirlikVeIhtiyac(): React.JSX.Element {
     isSablonDisabled,
     malzemeState,
     isYapim,
-    isHizmet
-  } = useHazirlikVeIhtiyac()
+    isHizmet,
+  } = useHazirlikVeIhtiyac();
 
   return (
     <SubScreen
-      title={
-        isYapim
-          ? 'İmalat / Poz Listesi & Maliyet & Onay'
-          : isHizmet
-            ? 'Hizmet Listesi & Maliyet & Onay'
-            : STEP_LABELS.STEP_1
-      }
+      title={isYapim
+        ? "İmalat / Poz Listesi & Maliyet & Onay"
+        : isHizmet
+        ? "Hizmet Listesi & Maliyet & Onay"
+        : STEP_LABELS.STEP_1}
       icon={Package}
-      description={
-        isYapim
-          ? 'Dosyanıza ait inşaat, tesisat ve onarım imalat kalemlerini (Bakanlık/ÇŞB Poz No) ekleyebilir, yaklaşık maliyet ve onay süreçlerini yönetebilirsiniz.'
-          : isHizmet
-            ? 'Dosyanıza ait hizmet kalemlerini ve faaliyet kapsamını ekleyebilir, piyasa fiyat araştırması ve onay süreçlerini yönetebilirsiniz.'
-            : 'Dosyanıza malzeme ve tüketim kalemi ekleyebilir ve yönetebilirsiniz. Son Alım Fiyat Cetveli şablonu sayesinde geçmiş alım analiz verileri otomatik listelenir.'
-      }
-      previewDocumentId={
-        previewModalOpen && previewData?.dosyaAdi ? previewData.dosyaAdi : null
-      }
+      description={isYapim
+        ? "Dosyanıza ait inşaat, tesisat ve onarım imalat kalemlerini (Bakanlık/ÇŞB Poz No) ekleyebilir, yaklaşık maliyet ve onay süreçlerini yönetebilirsiniz."
+        : isHizmet
+        ? "Dosyanıza ait hizmet kalemlerini ve faaliyet kapsamını ekleyebilir, piyasa fiyat araştırması ve onay süreçlerini yönetebilirsiniz."
+        : "Dosyanıza malzeme ve tüketim kalemi ekleyebilir ve yönetebilirsiniz. Son Alım Fiyat Cetveli şablonu sayesinde geçmiş alım analiz verileri otomatik listelenir."}
+      previewDocumentId={previewModalOpen && previewData?.dosyaAdi
+        ? previewData.dosyaAdi
+        : null}
       onClosePreview={() => setPreviewModalOpen(false)}
     >
       <DossierDiagnosticsBanner ekran="hazirlik" />
@@ -70,5 +66,5 @@ export function HazirlikVeIhtiyac(): React.JSX.Element {
         activeDosyaId={activeDosyaId}
       />
     </SubScreen>
-  )
+  );
 }
