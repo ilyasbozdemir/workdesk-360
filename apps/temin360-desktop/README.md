@@ -111,6 +111,41 @@ dosya.temin
 └── attachments/       ← Ekli şartnameler, teklif mektupları ve belgeler
 ```
 
+- **Elektrik Kesintisi & Çökme Koruması:** Çalışma süresince veriler geçici
+  klasörde (`tempDir`) WAL modunda tutulur. Kaydetme sırasında önce
+  `wal_checkpoint(TRUNCATE)` çalıştırılır, ardından arşiv aynı dizindeki geçici
+  `.tmp.*` dosyasına yazılır, ZIP/SQLite bütünlüğü doğrulanır ve **yalnızca
+  başarılı olursa** atomik olarak asıl `.temin` dosyasının yerine taşınır.
+  Açılışta yarım kalan eski `.tmp.*` / `.old.*` dosyaları otomatik temizlenir,
+  `.bak.*` kurtarma yedekleri ise korunup loglanır.
+
+---
+
+## ☁️ Google Drive Yedekleme, Senkronizasyon Sınırları ve Çok Kullanıcılı Mimari
+
+TEMİN 360, **Google Drive modunu bu kapsama kadar destekler:**
+
+- **Güvenli bulut yedekleme:** Her `.temin` dosyası tarih damgalı yedek ve
+  eşlik eden `.json` manifest ile buluta yüklenir.
+- **Sürüm ve çakışma koruması:** Başka bir cihazda daha yeni bir sürüm varsa
+  sessizce üzerine yazmak yerine kullanıcı uyarılır (tek aktif düzenleyici /
+  çakışma önleme yaklaşımı). Google Drive üzerinden bir yedek silindiğinde
+  yalnızca ilgili senkron metadata'sı temizlenir; yerel iş verisine **asla**
+  dokunulmaz.
+- **Kapsam sınırı:** Google Drive dosya tabanlı bir depolama alanıdır; aynı
+  anda birden fazla kullanıcının aynı dosyaya canlı (satır bazlı) yazması için
+  uygun değildir ve otomatik ping-pong birleştirme yapılmaz.
+
+> **Daha fazlası (çok kullanıcılı canlı eşzamanlı çalışma) için:**  
+> Merkezi bir **sunucu kurmanız ve istemcileri bu sunucuya bağlamanız** gerekir
+> (ör. PocketBase / kurumsal API / merkezi veritabanı sunucusu).
+>
+> **Çevrimdışı (Offline) çalışma akışı:**  
+> Çevrimdışı çalışırken çevrimiçi sunucudan yerel çevrimdışı veritabanına bir
+> **anlık görüntü (online snapshot)** alınır; bağlantı geri geldiğinde
+> çevrimdışı ortamda yapılan tüm değişiklikler toplu olarak merkezi veritabanına
+> gönderilip eşitlenir.
+
 ---
 
 ## 🛠️ Yerel Geliştirme

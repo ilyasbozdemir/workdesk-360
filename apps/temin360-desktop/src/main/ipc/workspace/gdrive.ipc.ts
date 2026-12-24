@@ -202,6 +202,18 @@ async function pruneOldBackups(
               headers: { Authorization: `Bearer ${token}` }
             }).catch(console.error)
           }
+
+          // Otomatik budamada da yalnızca harici senkron metadata'sını temizle (yerel iş verisine dokunma)
+          try {
+            gdriveSyncStore.clearDeletedFileFromProjectState(file.id)
+            gdriveSyncStore.markFileDismissed({
+              gdriveFileId: file.id,
+              fileName: file.name,
+              reason: 'deleted'
+            })
+          } catch {
+            /* best-effort sync metadata cleanup */
+          }
         }
       }
     }

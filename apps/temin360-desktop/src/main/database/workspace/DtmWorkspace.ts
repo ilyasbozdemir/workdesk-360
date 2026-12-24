@@ -193,6 +193,68 @@ export function atomicReplaceWorkspaceFile(
   }
 }
 
+export interface StaleArtifactCleanupResult {
+  removedTempFiles: string[]
+  recoveryBackups: string[]
+}
+
+/**
+ * Cleans up stale `.tmp.*` / `.old.*` artifacts left behind by an unexpected crash or power loss
+ * next to a `.temin` workspace file. Recovery `.bak.*` files are never deleted automatically;
+ * they are returned so the caller/UI can surface them if recovery is needed.
+ */
+export function cleanupStaleWorkspaceArtifacts(
+  targetPath: string,
+  maxAgeMs: number = 10 * 60 * 1000
+): StaleArtifactCleanupResult {
+  const result: StaleArtifactCleanupResult = { removedTempFiles: [], recoveryBackups: [] }
+  const dir = path.dirname(targetPath)
+  const baseName = path.basename(targetPath)
+  if (!fs.existsSync(dir)) return result
+
+  const now = Date.now()
+  let entries: string[]
+  try {
+    entries = fs.readdirSync(dir)
+  } catch {
+    return result
+  }
+
+  for (const name of entries) {
+    const isWorkspaceTemp =
+      name.startsWith(`.${baseName}.tmp.`) || name.startsWith(`${baseName}.old.`)
+    const isWorkspaceBak = name.startsWith(`.${baseName}.bak.`)
+    if (!isWorkspaceTemp && !isWorkspaceBak) continue
+
+    const fullPath = path.join(dir, name)
+    let stat: fs.Stats
+    try {
+      stat = fs.statSync(fullPath)
+    } catch {
+      continue
+    }
+    if (!stat.isFile()) continue
+
+    if (isWorkspaceBak) {
+      if (now - stat.mtimeMs >= maxAgeMs) {
+        result.recoveryBackups.push(fullPath)
+      }
+      continue
+    }
+
+    if (now - stat.mtimeMs >= maxAgeMs) {
+      try {
+        fs.unlinkSync(fullPath)
+        result.removedTempFiles.push(fullPath)
+      } catch {
+        /* best-effort cleanup */
+      }
+    }
+  }
+
+  return result
+}
+
 export class DtmWorkspace {
   private tempDir: string
   private db: Database.Database | null = null
@@ -307,6 +369,23 @@ export class DtmWorkspace {
     }
 
     this.acquireFileLock(filePath)
+
+    try {
+      const cleanup = cleanupStaleWorkspaceArtifacts(filePath)
+      if (cleanup.removedTempFiles.length > 0) {
+        console.log(
+          `[DtmWorkspace] ${cleanup.removedTempFiles.length} yarım kalan geçici dosya (.tmp/.old) temizlendi.`
+        )
+      }
+      if (cleanup.recoveryBackups.length > 0) {
+        console.warn(
+          `[DtmWorkspace] Önceki beklenmedik kapanıştan kalan ${cleanup.recoveryBackups.length} kurtarma yedeği (.bak) bulundu:`,
+          cleanup.recoveryBackups
+        )
+      }
+    } catch {
+      /* best-effort startup cleanup */
+    }
 
     try {
       this.currentFilePath = filePath
@@ -618,6 +697,23 @@ export class DtmWorkspace {
     }
     filePath = path.resolve(filePath)
     this.acquireFileLock(filePath)
+
+    try {
+      const cleanup = cleanupStaleWorkspaceArtifacts(filePath)
+      if (cleanup.removedTempFiles.length > 0) {
+        console.log(
+          `[DtmWorkspace] ${cleanup.removedTempFiles.length} yarım kalan geçici dosya (.tmp/.old) temizlendi.`
+        )
+      }
+      if (cleanup.recoveryBackups.length > 0) {
+        console.warn(
+          `[DtmWorkspace] Önceki beklenmedik kapanıştan kalan ${cleanup.recoveryBackups.length} kurtarma yedeği (.bak) bulundu:`,
+          cleanup.recoveryBackups
+        )
+      }
+    } catch {
+      /* best-effort startup cleanup */
+    }
 
     try {
       this.currentFilePath = filePath

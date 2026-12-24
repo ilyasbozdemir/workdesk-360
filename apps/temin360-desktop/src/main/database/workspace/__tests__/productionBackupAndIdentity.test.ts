@@ -83,7 +83,11 @@ import {
   normalizeMeta,
   generateUuidV5
 } from '../../../../shared/types/workspaceMeta'
-import { DtmWorkspace, atomicReplaceWorkspaceFile } from '../DtmWorkspace'
+import {
+  DtmWorkspace,
+  atomicReplaceWorkspaceFile,
+  cleanupStaleWorkspaceArtifacts
+} from '../DtmWorkspace'
 import { verifyAndRestoreBackupBuffer } from '../../../ipc/workspace/gdrive.ipc'
 import type { BackupManifest } from '../../../../shared/types/backupManifest'
 
@@ -562,6 +566,37 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
       expect(result.verifiedSize).toBe(true)
       expect(result.contentVerified).toBe(true)
       expect(fs.existsSync(destFile)).toBe(true)
+    })
+  })
+
+  describe('4. cleanupStaleWorkspaceArtifacts Çökme Sonrası Geçici Dosya Temizliği', () => {
+    it('eski .tmp ve .old dosyalarını temizler, taze .tmp ve kurtarma .bak dosyalarını korur', () => {
+      const targetFile = path.join(testDir, 'proje.temin')
+      fs.writeFileSync(targetFile, 'aktif_dosya')
+
+      const oldTmp = path.join(testDir, '.proje.temin.tmp.1111.aaaa')
+      const freshTmp = path.join(testDir, '.proje.temin.tmp.2222.bbbb')
+      const oldBak = path.join(testDir, '.proje.temin.bak.3333.cccc')
+      const oldLegacy = path.join(testDir, 'proje.temin.old.4444.dddd')
+
+      fs.writeFileSync(oldTmp, 'eski_tmp')
+      fs.writeFileSync(freshTmp, 'taze_tmp')
+      fs.writeFileSync(oldBak, 'kurtarma_yedegi')
+      fs.writeFileSync(oldLegacy, 'eski_old')
+
+      const pastDate = new Date(Date.now() - 20 * 60 * 1000)
+      fs.utimesSync(oldTmp, pastDate, pastDate)
+      fs.utimesSync(oldBak, pastDate, pastDate)
+      fs.utimesSync(oldLegacy, pastDate, pastDate)
+
+      const result = cleanupStaleWorkspaceArtifacts(targetFile, 10 * 60 * 1000)
+
+      expect(fs.existsSync(oldTmp)).toBe(false)
+      expect(fs.existsSync(oldLegacy)).toBe(false)
+      expect(fs.existsSync(freshTmp)).toBe(true)
+      expect(fs.existsSync(oldBak)).toBe(true)
+      expect(result.removedTempFiles).toHaveLength(2)
+      expect(result.recoveryBackups).toEqual([oldBak])
     })
   })
 })
