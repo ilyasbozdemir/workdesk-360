@@ -95,7 +95,7 @@ export function FirmaEkleModali({
               </span>
               <span>İstekli Firma Seçimi & Teklif Dağıtımı</span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                Havuzdan Ekle
+                Kayıtlı Firmalardan Seç
               </span>
             </h2>
             <p className="text-[11px] text-slate-400 mt-0.5">

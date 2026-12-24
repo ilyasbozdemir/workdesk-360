@@ -60,13 +60,17 @@ export type V2Tab =
   | "surec"
   | "malzeme"
   | "piyasa"
-  | "belgeler"
-  | "sozlesme"
-  | "tutanaklar"
-  | "hakedis"
-  | "fatura"
+  | "komisyon"
   | "notlar"
+  | "belgeler"
   | "detay";
+
+export type PiyasaSubTab =
+  | "firms"
+  | "matrix"
+  | "sozlesme"
+  | "kabul"
+  | "odeme";
 
 export interface DocPieDatum {
   name: string;

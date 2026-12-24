@@ -8,6 +8,7 @@ import {
   SurecTimelineCard,
   WinnerFirmaCard,
 } from "../components";
+import type { Doc } from "../../merkez/types";
 import type {
   DocStats,
   DosyaDetayV2Firma,
@@ -29,9 +30,11 @@ export interface SurecTabViewProps {
   docStats: DocStats;
   kalemler: DosyaDetayV2Kalem[];
   kalemlerToplam: number;
+  docs?: Doc[];
   historyItems: HistoryItem[];
   notlarSlot?: React.ReactNode;
   onCopy: (field: string, value?: string | null) => void;
+  onOpenDoc?: (doc: Doc) => void;
   onOpenPiyasaSection: (section: "firms" | "matrix") => void;
   onOpenFirmaDetay: () => void;
   onOpenStage: (stageNo: number) => void;
@@ -58,9 +61,11 @@ export function SurecTabView({
   docStats,
   kalemler,
   kalemlerToplam,
+  docs = [],
   historyItems,
   notlarSlot,
   onCopy,
+  onOpenDoc,
   onOpenPiyasaSection,
   onOpenFirmaDetay,
   onOpenStage,
@@ -85,11 +90,13 @@ export function SurecTabView({
           winnerFirma={winnerFirma}
           firmalarCount={firmalarCount}
           kalemlerCount={kalemler.length}
+          docs={docs}
           alimBedeli={alimBedeli}
           tasarruf={tasarruf}
           tasarrufOrani={tasarrufOrani}
           copiedField={copiedField}
           onCopy={onCopy}
+          onOpenDoc={onOpenDoc}
           onOpenPiyasaSection={onOpenPiyasaSection}
           onOpenHakedis={onOpenHakedis}
           onOpenFirmaDetay={onOpenFirmaDetay}
@@ -98,7 +105,6 @@ export function SurecTabView({
         <BelgeIslemleriCard
           firmalarCount={firmalarCount}
           onOpenPiyasaSection={onOpenPiyasaSection}
-          onOpenBelgeler={onOpenBelgeler}
           onOpenSozlesme={onOpenSozlesme}
           onOpenTutanaklar={onOpenTutanaklar}
           onOpenHakedis={onOpenHakedis}

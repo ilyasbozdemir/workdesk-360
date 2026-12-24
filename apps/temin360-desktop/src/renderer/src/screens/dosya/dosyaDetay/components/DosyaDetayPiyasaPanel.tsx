@@ -13,6 +13,7 @@ import {
 
 export interface DosyaDetayPiyasaPanelProps {
   initialSection?: "firms" | "matrix";
+  hideSectionTabs?: boolean;
 }
 
 /**
@@ -21,6 +22,7 @@ export interface DosyaDetayPiyasaPanelProps {
  */
 export function DosyaDetayPiyasaPanel({
   initialSection = "firms",
+  hideSectionTabs = false,
 }: DosyaDetayPiyasaPanelProps): React.JSX.Element {
   const logic = usePiyasaFiyatArastirmasiLogic();
   const screen = usePiyasaFiyatArastirmasiScreen(logic, { initialSection });
@@ -81,6 +83,7 @@ export function DosyaDetayPiyasaPanel({
         handleSaveToDosya={handleSaveToDosya}
         setIsFirmModalOpen={setIsFirmModalOpen}
         togglePiyasaFiyatOnay={togglePiyasaFiyatOnay}
+        hideSectionTabs={hideSectionTabs}
         onRequestUnlockAndEdit={(): void => {
           screen.setIsWarningModalOpen(true);
           screen.setPendingAction(() => () => {

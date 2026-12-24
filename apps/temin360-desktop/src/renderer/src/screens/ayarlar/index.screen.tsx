@@ -75,13 +75,21 @@ export default function AyarlarScreen(): React.ReactNode {
 
   const [saving, setSaving] = useState(false)
 
-  // Tab: SMTP Ayarları
+  // Tab: SMTP Ayarları (Normal & Yedekleme Profilleri)
   const [smtpHost, setSmtpHost] = useState('')
   const [smtpPort, setSmtpPort] = useState('')
   const [smtpUser, setSmtpUser] = useState('')
   const [smtpPass, setSmtpPass] = useState('')
   const [showSmtpPass, setShowSmtpPass] = useState(false)
   const [smtpSecure, setSmtpSecure] = useState(false)
+
+  const [smtpBackupUseSeparate, setSmtpBackupUseSeparate] = useState(false)
+  const [smtpBackupHost, setSmtpBackupHost] = useState('')
+  const [smtpBackupPort, setSmtpBackupPort] = useState('')
+  const [smtpBackupUser, setSmtpBackupUser] = useState('')
+  const [smtpBackupPass, setSmtpBackupPass] = useState('')
+  const [smtpBackupSecure, setSmtpBackupSecure] = useState(false)
+  const [smtpBackupReceiver, setSmtpBackupReceiver] = useState('')
 
   // Tab: Genel
   const [disableDocumentGuidance, setDisableDocumentGuidance] = useState(true)
@@ -141,6 +149,25 @@ export default function AyarlarScreen(): React.ReactNode {
         setSmtpUser(settings.smtp_user || settings.smtpUser || '')
         setSmtpPass(settings.smtp_pass || settings.smtpPass || '')
         setSmtpSecure(settings.smtp_secure === 'true' || settings.smtpSecure === 'true')
+
+        setSmtpBackupUseSeparate(
+          settings.smtp_backup_use_separate === 'true' ||
+            settings.smtpBackupUseSeparate === 'true'
+        )
+        setSmtpBackupHost(settings.smtp_backup_host || settings.smtpBackupHost || '')
+        setSmtpBackupPort(settings.smtp_backup_port || settings.smtpBackupPort || '')
+        setSmtpBackupUser(settings.smtp_backup_user || settings.smtpBackupUser || '')
+        setSmtpBackupPass(settings.smtp_backup_pass || settings.smtpBackupPass || '')
+        setSmtpBackupSecure(
+          settings.smtp_backup_secure === 'true' || settings.smtpBackupSecure === 'true'
+        )
+        setSmtpBackupReceiver(
+          settings.smtp_backup_receiver ||
+            settings.smtpBackupReceiver ||
+            settings.smtp_receiver ||
+            settings.smtpReceiver ||
+            ''
+        )
 
         const mode = settings.devUpdateTestMode === 'true'
         const ver = settings.devUpdateVersion || ''
@@ -271,6 +298,23 @@ export default function AyarlarScreen(): React.ReactNode {
         dataToSave.smtpPass = smtpPass
         dataToSave.smtp_secure = smtpSecure ? 'true' : 'false'
         dataToSave.smtpSecure = smtpSecure ? 'true' : 'false'
+
+        dataToSave.smtp_backup_use_separate = smtpBackupUseSeparate ? 'true' : 'false'
+        dataToSave.smtpBackupUseSeparate = smtpBackupUseSeparate ? 'true' : 'false'
+        dataToSave.smtp_backup_host = smtpBackupHost
+        dataToSave.smtpBackupHost = smtpBackupHost
+        dataToSave.smtp_backup_port = smtpBackupPort
+        dataToSave.smtpBackupPort = smtpBackupPort
+        dataToSave.smtp_backup_user = smtpBackupUser
+        dataToSave.smtpBackupUser = smtpBackupUser
+        dataToSave.smtp_backup_pass = smtpBackupPass
+        dataToSave.smtpBackupPass = smtpBackupPass
+        dataToSave.smtp_backup_secure = smtpBackupSecure ? 'true' : 'false'
+        dataToSave.smtpBackupSecure = smtpBackupSecure ? 'true' : 'false'
+        dataToSave.smtp_backup_receiver = smtpBackupReceiver
+        dataToSave.smtpBackupReceiver = smtpBackupReceiver
+        dataToSave.smtp_receiver = smtpBackupReceiver
+        dataToSave.smtpReceiver = smtpBackupReceiver
       } else if (tab === 'developer') {
         dataToSave.devUpdateTestMode = devUpdateTestMode ? 'true' : 'false'
         dataToSave.devUpdateVersion = devUpdateVersion
@@ -300,7 +344,7 @@ export default function AyarlarScreen(): React.ReactNode {
     <div className="p-8 max-w-[1600px] mx-auto flex flex-col gap-6 w-full animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-y-auto max-h-full">
       <div className="flex justify-between items-end border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-850 dark:text-slate-100">
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-800 dark:text-slate-100">
             <Settings className="w-8 h-8 text-blue-605" />
             Sistem Ayarları
           </h1>
@@ -364,6 +408,20 @@ export default function AyarlarScreen(): React.ReactNode {
                     setShowSmtpPass={setShowSmtpPass}
                     smtpSecure={smtpSecure}
                     setSmtpSecure={setSmtpSecure}
+                    smtpBackupUseSeparate={smtpBackupUseSeparate}
+                    setSmtpBackupUseSeparate={setSmtpBackupUseSeparate}
+                    smtpBackupHost={smtpBackupHost}
+                    setSmtpBackupHost={setSmtpBackupHost}
+                    smtpBackupPort={smtpBackupPort}
+                    setSmtpBackupPort={setSmtpBackupPort}
+                    smtpBackupUser={smtpBackupUser}
+                    setSmtpBackupUser={setSmtpBackupUser}
+                    smtpBackupPass={smtpBackupPass}
+                    setSmtpBackupPass={setSmtpBackupPass}
+                    smtpBackupSecure={smtpBackupSecure}
+                    setSmtpBackupSecure={setSmtpBackupSecure}
+                    smtpBackupReceiver={smtpBackupReceiver}
+                    setSmtpBackupReceiver={setSmtpBackupReceiver}
                     handleImportSmtp={handleImportSmtp}
                     handleExportSmtp={handleExportSmtp}
                   />

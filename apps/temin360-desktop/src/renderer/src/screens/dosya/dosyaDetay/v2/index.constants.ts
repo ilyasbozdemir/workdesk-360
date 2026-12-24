@@ -1,17 +1,19 @@
 import type React from "react";
 import {
+  Building2,
   CreditCard,
-  FileCheck2,
   FileSignature,
   FileText,
-  Hammer,
   LayoutDashboard,
   MessageSquare,
   Package,
+  ShieldCheck,
   SlidersHorizontal,
+  Table,
+  UserCheck,
   Users,
 } from "lucide-react";
-import type { V2Tab } from "./index.types";
+import type { PiyasaSubTab, V2Tab } from "./index.types";
 
 export interface V2TabItem {
   id: V2Tab;
@@ -24,13 +26,40 @@ export const V2_TABS: readonly V2TabItem[] = [
   { id: "surec", label: "Gösterge Paneli", icon: LayoutDashboard },
   { id: "malzeme", label: "Malzeme Listesi", icon: Package },
   { id: "piyasa", label: "Teklifler", icon: Users },
-  { id: "sozlesme", label: "Sözleşme", icon: FileSignature, beta: true },
-  { id: "tutanaklar", label: "Tutanaklar", icon: FileCheck2, beta: true },
-  { id: "hakedis", label: "Hakediş", icon: Hammer, beta: true },
-  { id: "fatura", label: "Fatura ve Ödeme", icon: CreditCard, beta: true },
-  { id: "notlar", label: "Notlar", icon: MessageSquare },
+  { id: "komisyon", label: "Komisyon", icon: UserCheck, beta: true },
   { id: "belgeler", label: "Belgeler", icon: FileText, beta: true },
+  { id: "notlar", label: "Notlar", icon: MessageSquare },
   { id: "detay", label: "Dosya Detayı", icon: SlidersHorizontal },
+] as const;
+
+export interface PiyasaSubTabItem {
+  id: PiyasaSubTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  requiresWinner?: boolean;
+}
+
+export const PIYASA_SUB_TABS: readonly PiyasaSubTabItem[] = [
+  { id: "firms", label: "İstekli Firmalar", icon: Building2 },
+  { id: "matrix", label: "Teklif Girişi", icon: Table },
+  {
+    id: "sozlesme",
+    label: "Sipariş & Sözleşme",
+    icon: FileSignature,
+    requiresWinner: true,
+  },
+  {
+    id: "kabul",
+    label: "Kabul Tutanakları",
+    icon: ShieldCheck,
+    requiresWinner: true,
+  },
+  {
+    id: "odeme",
+    label: "Hakediş & Ödeme",
+    icon: CreditCard,
+    requiresWinner: true,
+  },
 ] as const;
 
 export const STAGE_LABELS = [

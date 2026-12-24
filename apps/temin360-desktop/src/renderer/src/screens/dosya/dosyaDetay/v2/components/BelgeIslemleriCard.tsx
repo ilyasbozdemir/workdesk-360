@@ -15,7 +15,6 @@ import { cn } from "../../../../../utils/cn";
 export interface BelgeIslemleriCardProps {
   firmalarCount: number;
   onOpenPiyasaSection: (section: "firms" | "matrix") => void;
-  onOpenBelgeler: () => void;
   onOpenSozlesme: () => void;
   onOpenTutanaklar: () => void;
   onOpenHakedis: () => void;
@@ -25,7 +24,6 @@ export interface BelgeIslemleriCardProps {
 export function BelgeIslemleriCard({
   firmalarCount,
   onOpenPiyasaSection,
-  onOpenBelgeler,
   onOpenSozlesme,
   onOpenTutanaklar,
   onOpenHakedis,
@@ -44,42 +42,42 @@ export function BelgeIslemleriCard({
     },
     {
       label: "Sipariş Formu Oluştur",
-      sub: "Belgeler sekmesinden sipariş belgesi üretin",
+      sub: "Sipariş & Sözleşme sekmesinde açın",
       icon: FileCheck2,
       color: "bg-blue-600 text-white",
-      onClick: onOpenBelgeler,
+      onClick: onOpenSozlesme,
     },
     {
       label: "Teslimat Kaydı Ekle",
-      sub: "Tutanaklar sekmesinde teslim belgelerini açın",
+      sub: "Kabul Tutanakları sekmesinde açın",
       icon: Truck,
       color: "bg-sky-500 text-white",
       onClick: onOpenTutanaklar,
     },
     {
       label: "Muayene ve Kabul Tutanağı",
-      sub: "Tutanaklar sekmesinde komisyon tutanağı açın",
+      sub: "Kabul Tutanakları sekmesinde açın",
       icon: ShieldCheck,
       color: "bg-indigo-600 text-white",
       onClick: onOpenTutanaklar,
     },
     {
       label: "Hakediş Ekle",
-      sub: "Hakediş sekmesinde kayıt oluşturun",
+      sub: "Hakediş & Ödeme sekmesinde oluşturun",
       icon: Hammer,
       color: "bg-teal-600 text-white",
       onClick: onOpenHakedis,
     },
     {
       label: "Fatura Ekle",
-      sub: "Fatura ve ödeme bilgilerini kaydedin",
+      sub: "Hakediş & Ödeme sekmesinde kaydedin",
       icon: CreditCard,
       color: "bg-emerald-600 text-white",
       onClick: onOpenFatura,
     },
     {
       label: "Sözleşme (Varsa)",
-      sub: "Sözleşme sekmesinde belgeleri açın",
+      sub: "Sipariş & Sözleşme sekmesinde açın",
       icon: FileSignature,
       color: "bg-violet-600 text-white",
       onClick: onOpenSozlesme,

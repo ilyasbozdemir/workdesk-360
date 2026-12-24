@@ -1,19 +1,13 @@
 import React from "react";
 import {
+  DosyaDetayKomisyonPanel,
   DosyaDetayMalzemePanel,
-  DosyaDetayPiyasaPanel,
   DosyaDetayV2FormPanel,
-  DosyaHakedisPanel,
 } from "../components";
 import { V2Header, V2KpiStrip, V2TabBar } from "./components";
 import { useDosyaDetayV2 } from "./index.hooks";
 import type { DosyaDetayV2Props, V2Tab } from "./index.types";
-import {
-  FaturaTabView,
-  SozlesmeTabView,
-  SurecTabView,
-  TutanaklarTabView,
-} from "./views";
+import { SurecTabView, TekliflerTabView } from "./views";
 
 export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
   const {
@@ -29,6 +23,7 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
     currentStageNo,
     winnerFirma,
     firmalar = [],
+    docs,
     kalemler,
     onOpenDoc,
     onOpenStage,
@@ -48,6 +43,7 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
     activeTab,
     setActiveTab,
     piyasaSection,
+    setPiyasaSection,
     handleOpenPiyasaSection,
     copiedField,
     handleCopy,
@@ -81,66 +77,61 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
         docStats={docStats}
         kalemler={kalemler}
         kalemlerToplam={kalemlerToplam}
+        docs={docs}
         historyItems={historyItems}
         notlarSlot={notlarSlot}
         onCopy={handleCopy}
+        onOpenDoc={onOpenDoc}
         onOpenPiyasaSection={handleOpenPiyasaSection}
         onOpenFirmaDetay={handleOpenFirmaDetay}
         onOpenStage={onOpenStage}
-        onOpenHakedis={() => setActiveTab("hakedis")}
-        onOpenFatura={onOpenFatura}
+        onOpenHakedis={() => handleOpenPiyasaSection("odeme")}
+        onOpenFatura={() => handleOpenPiyasaSection("odeme")}
         onOpenBelgeler={() => setActiveTab("belgeler")}
-        onOpenSozlesme={() => setActiveTab("sozlesme")}
-        onOpenTutanaklar={() => setActiveTab("tutanaklar")}
+        onOpenSozlesme={() => handleOpenPiyasaSection("sozlesme")}
+        onOpenTutanaklar={() => handleOpenPiyasaSection("kabul")}
         onOpenNotlar={() => setActiveTab("notlar")}
         onOpenDenetim={onOpenDenetim}
         onAddKalem={onAddKalem}
       />
     ),
     malzeme: () => <DosyaDetayMalzemePanel />,
-    piyasa: () => <DosyaDetayPiyasaPanel initialSection={piyasaSection} />,
-    belgeler: () => (
-      <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {belgelerSlot}
-      </div>
-    ),
-    sozlesme: () => (
-      <SozlesmeTabView
-        winnerFirma={winnerFirma}
-        sozlesmeDocs={sozlesmeDocs}
-        onOpenDoc={onOpenDoc}
-        onOpenStage={onOpenStage}
-      />
-    ),
-    tutanaklar: () => (
-      <TutanaklarTabView tutanakDocs={tutanakDocs} onOpenDoc={onOpenDoc} />
-    ),
-    hakedis: () => (
-      <DosyaHakedisPanel
+    piyasa: () => (
+      <TekliflerTabView
+        activeSubTab={piyasaSection}
+        onSelectSubTab={setPiyasaSection}
         dosyaId={dosyaId}
         dosyaNo={dosyaNo}
         tur={tur}
         winnerFirma={winnerFirma}
         firmalar={firmalar}
         kalemler={kalemler}
-      />
-    ),
-    fatura: () => (
-      <FaturaTabView
-        dosyaId={dosyaId}
+        allDocs={docs}
+        sozlesmeDocs={sozlesmeDocs}
+        tutanakDocs={tutanakDocs}
         yaklasikMaliyet={yaklasikMaliyet}
         alimBedeli={alimBedeli}
         tasarruf={tasarruf}
         tasarrufOrani={tasarrufOrani}
+        onOpenDoc={onOpenDoc}
+        onOpenStage={onOpenStage}
         onOpenMaliIslemler={onOpenMaliIslemler}
         onOpenFatura={onOpenFatura}
       />
+    ),
+    komisyon: () => (
+      <DosyaDetayKomisyonPanel dosyaId={dosyaId} onOpenDoc={onOpenDoc} />
     ),
     notlar: () => (
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {notlarSlot || (
           <p className="text-xs text-slate-500">Notlar bileşeni yüklenemedi.</p>
         )}
+      </div>
+    ),
+    belgeler: () => (
+      <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        {belgelerSlot}
       </div>
     ),
     detay: () =>
@@ -175,13 +166,14 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
           onOpenDenetim={onOpenDenetim}
         />
 
-        <V2KpiStrip
-          winnerFirma={winnerFirma}
-          alimBedeli={alimBedeli}
-          kdvDahilTutar={kdvDahilTutar}
-          acilisTarihi={acilisTarihi}
-          dosyaNo={dosyaNo}
-        />
+        {activeTab === "surec" && (
+          <V2KpiStrip
+            winnerFirma={winnerFirma}
+            alimBedeli={alimBedeli}
+            kdvDahilTutar={kdvDahilTutar}
+            onOpenFirmaDetay={handleOpenFirmaDetay}
+          />
+        )}
 
         <V2TabBar activeTab={activeTab} onSelectTab={setActiveTab} />
 

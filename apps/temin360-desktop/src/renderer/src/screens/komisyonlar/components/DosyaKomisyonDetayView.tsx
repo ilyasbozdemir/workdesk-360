@@ -123,7 +123,7 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
   return (
     <div className="flex flex-col h-full space-y-4 animate-in fade-in duration-200">
       {/* Üst Navigasyon & Dosya Başlık Barı */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4 gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -132,7 +132,7 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
             title="Dosyalar Listesine Geri Dön"
           >
             <ArrowLeft className="w-4 h-4 text-blue-600" />
-            <span>{isEmbedded ? 'Tüm Dosyalar Özeti (Rapor)' : 'Tüm Dosyalar'}</span>
+            <span>{isEmbedded ? 'Tüm Dosyalar' : 'Tüm Dosyalar'}</span>
           </button>
 
           <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
@@ -147,56 +147,21 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Buradaki değişiklikler <strong>yalnızca aktif dosyayı etkiler</strong>. Yeni dosyada personeller en sonki dosyaya göre manuel gelir.
+              Buradaki değişiklikler <strong>yalnızca bu dosyayı</strong> etkiler.
             </p>
           </div>
-        </div>
-
-        {/* Sekme Değiştirici Butonları */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-850 border border-slate-200 dark:border-slate-700/60 rounded-2xl shrink-0 self-start lg:self-auto">
-          <button
-            type="button"
-            onClick={() => setActiveScreenTab('kadro')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeScreenTab === 'kadro'
-                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Komisyon Kadrosu &amp; Ayarları</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveScreenTab('revizyon')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeScreenTab === 'revizyon'
-                ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200 dark:border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <History className="w-4 h-4" />
-            <span>🧾 Fiş Geçmişi &amp; Revizyon</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-mono font-extrabold">
-              {historyLogs.length}
-            </span>
-          </button>
         </div>
       </div>
 
       {/* SEKME 1: KOMİSYON KADROSU VE DÜZENLEME EKRANI */}
       {activeScreenTab === 'kadro' && (
         <div className="flex-1 overflow-y-auto custom-scrollbar space-y-4 pr-1">
-          <KurumInfoBar kurumInfo={kurumInfo} />
-
           {sourceDossierInfo && (
             <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-xs text-blue-700 dark:text-blue-300 shadow-2xs">
-              <span className="font-bold shrink-0">💡 Otomatik Kadro Aktarımı:</span>
+              <span className="font-bold shrink-0">Otomatik Kadro Aktarımı:</span>
               <span>
-                Bu dosyada henüz komisyon tanımlanmadığı için bir önceki dosyanız olan{' '}
-                <strong>{sourceDossierInfo.dosyaNo}</strong> komisyon kadrosu varsayılan olarak
-                yüklendi. Düzenleme yapabilir veya doğrudan &quot;Kaydet&quot; butonuna
+                Önceki dosyanız olan <strong>{sourceDossierInfo.dosyaNo}</strong> komisyon kadrosu
+                varsayılan olarak yüklendi. Düzenleme yapıp &quot;Kaydet&quot; butonuna
                 basabilirsiniz.
               </span>
             </div>
@@ -204,15 +169,11 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
 
           {/* Piyasa vs Muayene Sekmeleri */}
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
               <KomisyonAtamaTabs
                 activeTab={komisyonType}
                 onSelectTab={setKomisyonType}
                 alimYontemi={alimYontemi}
-              />
-              <KomisyonSyncToggle
-                checked={syncToGlobalCommission}
-                onChange={setSyncToGlobalCommission}
               />
             </div>
 

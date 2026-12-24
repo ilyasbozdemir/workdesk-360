@@ -3,7 +3,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { workspaceManager } from '../../database/workspace'
-import { getSetting } from '../../utils/settingsHelper'
+import { getSetting, getSmtpProfileConfig } from '../../utils/settingsHelper'
 import {
   mergeLocalProfile,
   partitionSettingsMap,
@@ -336,9 +336,20 @@ export function registerDbSettingsHandlers(): void {
       const smtpReceiver = getSetting('smtpReceiver') || getSetting('smtp_receiver')
       const smtpSecure = getSetting('smtpSecure') || getSetting('smtp_secure') || 'false'
 
+      const smtpBackupUseSeparate =
+        getSetting('smtpBackupUseSeparate') || getSetting('smtp_backup_use_separate') || 'false'
+      const smtpBackupHost = getSetting('smtpBackupHost') || getSetting('smtp_backup_host')
+      const smtpBackupPort = getSetting('smtpBackupPort') || getSetting('smtp_backup_port') || '587'
+      const smtpBackupUser = getSetting('smtpBackupUser') || getSetting('smtp_backup_user')
+      const smtpBackupPass = getSetting('smtpBackupPass') || getSetting('smtp_backup_pass')
+      const smtpBackupReceiver =
+        getSetting('smtpBackupReceiver') || getSetting('smtp_backup_receiver')
+      const smtpBackupSecure =
+        getSetting('smtpBackupSecure') || getSetting('smtp_backup_secure') || 'false'
+
       const smtpData = {
         _exportType: 'temin360_smtp_config',
-        version: '1.0',
+        version: '2.0',
         exportedAt: new Date().toISOString(),
         smtpHost,
         smtp_host: smtpHost,
@@ -351,7 +362,21 @@ export function registerDbSettingsHandlers(): void {
         smtpReceiver,
         smtp_receiver: smtpReceiver,
         smtpSecure,
-        smtp_secure: smtpSecure
+        smtp_secure: smtpSecure,
+        smtpBackupUseSeparate,
+        smtp_backup_use_separate: smtpBackupUseSeparate,
+        smtpBackupHost,
+        smtp_backup_host: smtpBackupHost,
+        smtpBackupPort,
+        smtp_backup_port: smtpBackupPort,
+        smtpBackupUser,
+        smtp_backup_user: smtpBackupUser,
+        smtpBackupPass,
+        smtp_backup_pass: smtpBackupPass,
+        smtpBackupReceiver,
+        smtp_backup_receiver: smtpBackupReceiver,
+        smtpBackupSecure,
+        smtp_backup_secure: smtpBackupSecure
       }
 
       const { canceled, filePath } = await dialog.showSaveDialog({
@@ -427,6 +452,55 @@ export function registerDbSettingsHandlers(): void {
         ['smtp_secure', secureVal]
       ]
 
+      const hasBackupSection =
+        data.smtpBackupUseSeparate !== undefined ||
+        data.smtp_backup_use_separate !== undefined ||
+        data.smtpBackupHost !== undefined ||
+        data.smtp_backup_host !== undefined ||
+        data.smtpBackupUser !== undefined ||
+        data.smtp_backup_user !== undefined ||
+        data.smtpBackupReceiver !== undefined ||
+        data.smtp_backup_receiver !== undefined
+
+      if (hasBackupSection) {
+        const bUseSeparate =
+          data.smtpBackupUseSeparate !== undefined
+            ? String(data.smtpBackupUseSeparate)
+            : data.smtp_backup_use_separate !== undefined
+              ? String(data.smtp_backup_use_separate)
+              : 'false'
+        const bHost = String(data.smtpBackupHost || data.smtp_backup_host || '').trim()
+        const bPort = String(data.smtpBackupPort || data.smtp_backup_port || '587').trim()
+        const bUser = String(data.smtpBackupUser || data.smtp_backup_user || '').trim()
+        const bPass = String(data.smtpBackupPass || data.smtp_backup_pass || '').trim()
+        const bReceiver = String(
+          data.smtpBackupReceiver || data.smtp_backup_receiver || ''
+        ).trim()
+        const bSecure =
+          data.smtpBackupSecure !== undefined
+            ? String(data.smtpBackupSecure)
+            : data.smtp_backup_secure !== undefined
+              ? String(data.smtp_backup_secure)
+              : 'false'
+
+        entries.push(
+          ['smtpBackupUseSeparate', bUseSeparate],
+          ['smtp_backup_use_separate', bUseSeparate],
+          ['smtpBackupHost', bHost],
+          ['smtp_backup_host', bHost],
+          ['smtpBackupPort', bPort],
+          ['smtp_backup_port', bPort],
+          ['smtpBackupUser', bUser],
+          ['smtp_backup_user', bUser],
+          ['smtpBackupPass', bPass],
+          ['smtp_backup_pass', bPass],
+          ['smtpBackupReceiver', bReceiver],
+          ['smtp_backup_receiver', bReceiver],
+          ['smtpBackupSecure', bSecure],
+          ['smtp_backup_secure', bSecure]
+        )
+      }
+
       const insertMany = db.transaction(() => {
         for (const [k, v] of entries) {
           stmt.run(k, v)
@@ -447,6 +521,7 @@ export function registerDbSettingsHandlers(): void {
    * Gönderici E-Posta (SMTP) Hesabı Bağlantı Testi (`email:verify-smtp`)
    */
   ipcMain.handle('email:verify-smtp', async (_event, overrides?: {
+    profile?: 'default' | 'backup'
     smtpHost?: string
     smtpPort?: string | number
     smtpUser?: string
@@ -454,19 +529,22 @@ export function registerDbSettingsHandlers(): void {
     smtpSecure?: boolean
   }) => {
     try {
-      const host = String(overrides?.smtpHost ?? getSetting('smtpHost') ?? getSetting('smtp_host') ?? '').trim()
-      const port = Number(overrides?.smtpPort ?? getSetting('smtpPort') ?? getSetting('smtp_port') ?? 587)
-      const user = String(overrides?.smtpUser ?? getSetting('smtpUser') ?? getSetting('smtp_user') ?? '').trim()
-      const pass = String(overrides?.smtpPass ?? getSetting('smtpPass') ?? getSetting('smtp_pass') ?? '')
+      const profile: 'default' | 'backup' = overrides?.profile === 'backup' ? 'backup' : 'default'
+      const fallback = getSmtpProfileConfig(profile)
+      const host = String(overrides?.smtpHost ?? fallback.host ?? '').trim()
+      const port = Number(overrides?.smtpPort ?? fallback.port ?? 587)
+      const user = String(overrides?.smtpUser ?? fallback.user ?? '').trim()
+      const pass = String(overrides?.smtpPass ?? fallback.pass ?? '')
       const secureRaw = overrides?.smtpSecure !== undefined
         ? String(overrides.smtpSecure)
-        : String(getSetting('smtpSecure') || getSetting('smtp_secure') || 'false')
+        : String(fallback.secure)
       const secure = secureRaw === 'true' || port === 465
+      const profileLabel = profile === 'backup' ? 'Yedekleme' : 'Normal'
 
       if (!host || !user || !pass) {
         return {
           success: false,
-          error: 'SMTP Host, Kullanıcı Adı ve Şifre alanları eksiksiz doldurulmalıdır.'
+          error: `${profileLabel} SMTP profili için Host, Kullanıcı Adı ve Şifre alanları eksiksiz doldurulmalıdır.`
         }
       }
 
@@ -480,7 +558,10 @@ export function registerDbSettingsHandlers(): void {
       })
 
       await transporter.verify()
-      return { success: true, message: `${user} gönderici hesabı (${host}:${port}) doğrulandı.` }
+      return {
+        success: true,
+        message: `${user} (${profileLabel} hesabı — ${host}:${port}) doğrulandı.`
+      }
     } catch (error: any) {
       return { success: false, error: error?.message || 'SMTP bağlantısı doğrulanamadı.' }
     }

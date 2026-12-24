@@ -9,7 +9,7 @@ import {
   computeFileSha256,
   gdriveSyncStore
 } from '../database/gdriveSyncDb'
-import { getSetting, getSmtpSetting } from '../utils/settingsHelper'
+import { getSetting, getSmtpProfileConfig } from '../utils/settingsHelper'
 import { getDeviceInfo } from '../utils/deviceInfo'
 import { getAnonymousDeviceId } from '../utils/anonymousDevice'
 import type { BackupManifest } from '../../shared/types/backupManifest'
@@ -61,24 +61,16 @@ export async function performAutoCloudSync(): Promise<void> {
           '[AutoCloudSync] Dosyada değişiklik bulunmadığı için otomatik e-posta gönderimi atlandı.'
         )
       } else {
-        const host = getSmtpSetting('smtpHost', 'smtp_host')
-        const user = getSmtpSetting('smtpUser', 'smtp_user')
-        const pass = getSmtpSetting('smtpPass', 'smtp_pass')
-        const portStr = getSmtpSetting('smtpPort', 'smtp_port')
-        const receiver = getSmtpSetting('smtpReceiver', 'smtp_receiver') || user
-        const secureStr = getSmtpSetting('smtpSecure', 'smtp_secure')
+        const smtp = getSmtpProfileConfig('backup')
 
-        if (host && user && pass) {
-          const port = parseInt(portStr || '587') || 587
-          const actualSecure = port === 465 ? true : port === 587 ? false : secureStr === 'true'
-
+        if (smtp.host && smtp.user && smtp.pass) {
           const transporter = nodemailer.createTransport({
-            host: host,
-            port,
-            secure: actualSecure,
+            host: smtp.host,
+            port: smtp.port,
+            secure: smtp.secure,
             auth: {
-              user: user,
-              pass: pass
+              user: smtp.user,
+              pass: smtp.pass
             }
           })
 
@@ -89,8 +81,8 @@ export async function performAutoCloudSync(): Promise<void> {
               : []
 
           await transporter.sendMail({
-            from: `"TEMİN 360 Otomatik Kapanış Yedeği" <${user}>`,
-            to: receiver,
+            from: `"TEMİN 360 Otomatik Kapanış Yedeği" <${smtp.user}>`,
+            to: smtp.receiver || smtp.user,
             subject: `TEMİN 360 Otomatik Veritabanı Yedeği - ${new Date().toLocaleDateString('tr-TR')}`,
             text: `Uygulama kapatılırken otomatik veritabanı yedeğiniz alınmıştır.\nAktarılan dosya sayısı: ${dosyalar.length}\nTarih: ${new Date().toLocaleString('tr-TR')}`,
             attachments

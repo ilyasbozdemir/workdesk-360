@@ -141,17 +141,13 @@ export const PiyasaFiyatArastirmaGorevlendirmesi: React.FC<Props> = ({
           ? (
             <>
               <PersonelCard
-                adSoyad={
-                  data.hazirlayanPersonelAdi ||
+                adSoyad={data.hazirlayanPersonelAdi ||
                   data.hazirlayan ||
                   data.gerceklestirmeGorevlisiAdi ||
-                  ""
-                }
-                unvan={
-                  data.hazirlayanPersonelUnvan ||
+                  ""}
+                unvan={data.hazirlayanPersonelUnvan ||
                   data.gerceklestirmeGorevlisiUnvani ||
-                  "Teklif Eden / Hazırlayan"
-                }
+                  "Teklif Eden / Hazırlayan"}
                 align="right"
                 marginTop={20}
                 marginBottom={10}

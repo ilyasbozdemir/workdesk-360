@@ -7,6 +7,7 @@ import type {
   DocStats,
   DosyaDetayV2Props,
   HistoryItem,
+  PiyasaSubTab,
   TimelineItem,
   V2Tab,
 } from "./index.types";
@@ -15,8 +16,9 @@ import { formatDateTR, hasDocDraft, hasDocSigned } from "./index.utils";
 export interface UseDosyaDetayV2Result {
   activeTab: V2Tab;
   setActiveTab: (tab: V2Tab) => void;
-  piyasaSection: "firms" | "matrix";
-  handleOpenPiyasaSection: (section: "firms" | "matrix") => void;
+  piyasaSection: PiyasaSubTab;
+  setPiyasaSection: (section: PiyasaSubTab) => void;
+  handleOpenPiyasaSection: (section: PiyasaSubTab) => void;
   copiedField: string | null;
   handleCopy: (field: string, value?: string | null) => void;
   handleOpenFirmaDetay: () => void;
@@ -53,10 +55,10 @@ export function useDosyaDetayV2(
 
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<V2Tab>("surec");
-  const [piyasaSection, setPiyasaSection] = useState<"firms" | "matrix">("firms");
+  const [piyasaSection, setPiyasaSection] = useState<PiyasaSubTab>("firms");
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  const handleOpenPiyasaSection = (section: "firms" | "matrix"): void => {
+  const handleOpenPiyasaSection = (section: PiyasaSubTab): void => {
     setPiyasaSection(section);
     setActiveTab("piyasa");
   };
@@ -315,6 +317,7 @@ export function useDosyaDetayV2(
     activeTab,
     setActiveTab,
     piyasaSection,
+    setPiyasaSection,
     handleOpenPiyasaSection,
     copiedField,
     handleCopy,

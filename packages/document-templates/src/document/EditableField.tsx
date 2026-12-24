@@ -366,11 +366,14 @@ export function EditableField({
   const isEmpty = !safeValue || safeValue.trim() === "";
 
   // Word benzeri doğrudan belge düzenleme stilleri
+  // Not: Metin içi (inline) dolu alanlarda `inline-block` kullanılırsa üst paragraftaki
+  // `text-indent` içe miras alınır ve uzun metinler satır kırılmak yerine blok olarak alta düşer.
   const baseStyle: React.CSSProperties = {
-    display: multiline ? "block" : "inline-block",
+    display: multiline ? "block" : isEmpty ? "inline-block" : "inline",
     width: multiline ? "100%" : undefined,
-    minWidth: multiline ? undefined : isEmpty ? "48px" : "16px",
+    minWidth: !multiline && isEmpty ? "48px" : undefined,
     minHeight: multiline ? "1.4em" : undefined,
+    textIndent: 0,
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
     backgroundColor: isFocused

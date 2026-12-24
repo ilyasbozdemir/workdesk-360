@@ -1,5 +1,6 @@
 import React from "react";
 import { Trophy, Users } from "lucide-react";
+import type { Doc } from "../../../merkez/types";
 import type { DosyaDetayV2Firma } from "../../index.types";
 import { WinnerFirmaEmptyContent } from "./WinnerFirmaEmptyContent";
 import { WinnerFirmaSelectedContent } from "./WinnerFirmaSelectedContent";
@@ -8,11 +9,13 @@ export interface WinnerFirmaCardProps {
   winnerFirma: DosyaDetayV2Firma | null;
   firmalarCount: number;
   kalemlerCount?: number;
+  docs?: Doc[];
   alimBedeli: number;
   tasarruf: number;
   tasarrufOrani: number | null;
   copiedField: string | null;
   onCopy: (field: string, value?: string | null) => void;
+  onOpenDoc?: (doc: Doc) => void;
   onOpenPiyasaSection: (section: "firms" | "matrix") => void;
   onOpenHakedis: () => void;
   onOpenFirmaDetay: () => void;
@@ -23,11 +26,13 @@ export function WinnerFirmaCard({
   winnerFirma,
   firmalarCount,
   kalemlerCount = 0,
+  docs = [],
   alimBedeli,
   tasarruf,
   tasarrufOrani,
   copiedField,
   onCopy,
+  onOpenDoc,
   onOpenPiyasaSection,
   onOpenHakedis,
   onOpenFirmaDetay,
@@ -70,6 +75,8 @@ export function WinnerFirmaCard({
           <WinnerFirmaEmptyContent
             firmalarCount={firmalarCount}
             kalemlerCount={kalemlerCount}
+            docs={docs}
+            onOpenDoc={onOpenDoc}
             onOpenPiyasaSection={onOpenPiyasaSection}
           />
         )}

@@ -4,7 +4,7 @@ import nodemailer from 'nodemailer'
 import { workspaceManager } from '../../database/workspace'
 import { pocketBaseSyncService, PocketBaseConfig } from '../../services/pocketbaseSyncService'
 import { minioSyncService, MinIOConfig } from '../../services/minioSyncService'
-import { getSmtpSetting } from '../../utils/settingsHelper'
+import { getSmtpProfileConfig, getSmtpSetting } from '../../utils/settingsHelper'
 
 export function registerRemoteSyncIpcHandlers(): void {
   // PocketBase Self-Hosted API Handlers
@@ -71,29 +71,26 @@ export function registerRemoteSyncIpcHandlers(): void {
         }
       }
 
-      const host = getSmtpSetting('smtpHost', 'smtp_host')
-      const portStr = getSmtpSetting('smtpPort', 'smtp_port')
-      const user = getSmtpSetting('smtpUser', 'smtp_user')
-      const pass = getSmtpSetting('smtpPass', 'smtp_pass')
-      const receiver = getSmtpSetting('smtpReceiver', 'smtp_receiver') || user
-      const secureStr = getSmtpSetting('smtpSecure', 'smtp_secure')
+      const smtp = getSmtpProfileConfig('backup')
 
-      if (!host || !user || !pass) {
-        return { success: false, error: 'SMTP ayarları yapılandırılmamış!' }
+      if (!smtp.host || !smtp.user || !smtp.pass) {
+        return {
+          success: false,
+          error: smtp.useSeparateBackup
+            ? 'Yedekleme SMTP hesabı ayarları yapılandırılmamış!'
+            : 'SMTP ayarları yapılandırılmamış!'
+        }
       }
 
-      const port = parseInt(portStr) || 587
-      const userSecure = secureStr === 'true'
-      const actualSecure =
-        port === 465 ? true : port === 587 || port === 25 || port === 2525 ? false : userSecure
+      const receiver = smtp.receiver || smtp.user
 
       const transporter = nodemailer.createTransport({
-        host: host,
-        port: port,
-        secure: actualSecure,
+        host: smtp.host,
+        port: smtp.port,
+        secure: smtp.secure,
         auth: {
-          user: user,
-          pass: pass
+          user: smtp.user,
+          pass: smtp.pass
         },
         tls: {
           rejectUnauthorized: false
@@ -102,7 +99,7 @@ export function registerRemoteSyncIpcHandlers(): void {
 
       const fileName = basename(filePath)
       await transporter.sendMail({
-        from: `"TEMİN 360 Yedekleme" <${user}>`,
+        from: `"TEMİN 360 Yedekleme" <${smtp.user}>`,
         to: receiver,
         subject: `TEMİN 360 Veritabanı Yedeği - ${fileName}`,
         text: `Kurum dosyası yedeğiniz ektedir.\nDosya adı: ${fileName}\nTarih: ${new Date().toLocaleString('tr-TR')}`,

@@ -111,19 +111,16 @@ export function V2Header({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => (dosyaId ? onSelectDetayTab() : onEditDosya())}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer transition-colors",
-                activeTab === "detay"
-                  ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200",
-              )}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Düzenle
-            </button>
+            {activeTab !== "detay" && (
+              <button
+                type="button"
+                onClick={() => (dosyaId ? onSelectDetayTab() : onEditDosya())}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Düzenle
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenCiktiMerkezi}

@@ -86,6 +86,7 @@ interface PiyasaControlHeaderProps {
   setIsFirmModalOpen?: (val: boolean) => void
   togglePiyasaFiyatOnay?: () => Promise<unknown> | void
   onRequestUnlockAndEdit: () => void
+  hideSectionTabs?: boolean
 }
 
 export function PiyasaControlHeader({
@@ -111,12 +112,25 @@ export function PiyasaControlHeader({
   handleSaveToDosya,
   setIsFirmModalOpen,
   togglePiyasaFiyatOnay,
-  onRequestUnlockAndEdit
+  onRequestUnlockAndEdit,
+  hideSectionTabs = false
 }: PiyasaControlHeaderProps): React.JSX.Element {
+  const hasSecondaryActions =
+    isApproved ||
+    showEditableMatrix ||
+    (!hasPricesEntered && activeSection !== 'firms') ||
+    (invitedFirmsCount > 0 && itemsCount > 0) ||
+    (hasPricesEntered && Boolean(togglePiyasaFiyatOnay))
+  const showFooterBar = !hideSectionTabs || hasSecondaryActions
   return (
     <div className="sticky top-2 z-20 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-sm shadow-slate-200/50 dark:shadow-black/30 overflow-hidden">
       {/* Üst Satır: Kazanan / Onay Durumu (Sol) + Resmî Belgeler (Sağ) */}
-      <div className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 dark:border-slate-800/80">
+      <div
+        className={cn(
+          'px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5',
+          showFooterBar && 'border-b border-slate-100 dark:border-slate-800/80'
+        )}
+      >
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div
             className={cn(
@@ -258,7 +272,14 @@ export function PiyasaControlHeader({
       </div>
 
       {/* Alt Satır: Görünüm Sekmeleri (Sol) + Onay Durumuna Göre Net Aksiyonlar (Sağ) */}
-      <div className="px-3.5 py-1.5 bg-slate-50/70 dark:bg-slate-950/35 flex flex-wrap items-center justify-between gap-2">
+      {showFooterBar && (
+      <div
+        className={cn(
+          'px-3.5 py-1.5 bg-slate-50/70 dark:bg-slate-950/35 flex flex-wrap items-center gap-2',
+          hideSectionTabs ? 'justify-end' : 'justify-between'
+        )}
+      >
+        {!hideSectionTabs && (
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="tablist"
@@ -304,7 +325,7 @@ export function PiyasaControlHeader({
               )}
             >
               <Table className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>Fiyat Matrisi</span>
+              <span>Teklif Girişi</span>
               <span
                 className={cn(
                   'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full leading-none',
@@ -318,6 +339,7 @@ export function PiyasaControlHeader({
             </button>
           </div>
         </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-1.5">
           {!isApproved ? (
@@ -416,6 +438,7 @@ export function PiyasaControlHeader({
           )}
         </div>
       </div>
+      )}
     </div>
   )
 }

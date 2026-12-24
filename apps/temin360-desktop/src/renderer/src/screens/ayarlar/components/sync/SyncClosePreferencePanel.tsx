@@ -144,7 +144,11 @@ export function SyncClosePreferencePanel(props: ClosePrefProps): React.JSX.Eleme
                 icon: '✉️',
                 title: 'E-Posta ile Yedek Gönder',
                 desc: 'Kayıtlı yedek e-posta adresine ek dosya olarak postalar.',
-                configured: !!settingsData.smtp_host
+                configured:
+                  settingsData.smtpBackupUseSeparate === 'true' ||
+                  settingsData.smtp_backup_use_separate === 'true'
+                    ? !!(settingsData.smtpBackupHost || settingsData.smtp_backup_host)
+                    : !!(settingsData.smtp_host || settingsData.smtpHost)
               },
               {
                 id: 'backup',

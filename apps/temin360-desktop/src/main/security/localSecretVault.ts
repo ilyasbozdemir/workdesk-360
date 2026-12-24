@@ -11,6 +11,8 @@ import * as electron from 'electron'
 export const VAULT_SECRET_SETTING_KEYS = [
   'smtpPass',
   'smtp_pass',
+  'smtpBackupPass',
+  'smtp_backup_pass',
   'gdriveAccessToken',
   'gdriveRefreshToken',
   'gdriveClientSecret',

@@ -6,3 +6,5 @@ export { SozlesmeTabView } from "./SozlesmeTabView";
 export type { SozlesmeTabViewProps } from "./SozlesmeTabView";
 export { FaturaTabView } from "./FaturaTabView";
 export type { FaturaTabViewProps } from "./FaturaTabView";
+export { TekliflerTabView } from "./TekliflerTabView";
+export type { TekliflerTabViewProps } from "./TekliflerTabView";

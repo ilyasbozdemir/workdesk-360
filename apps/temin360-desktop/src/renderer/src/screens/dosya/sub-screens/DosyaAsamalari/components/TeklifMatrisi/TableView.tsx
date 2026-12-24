@@ -401,7 +401,7 @@ export function TableView({
             );
           })}
           {/* TOPLAM TEKLİFLER SATIRI */}
-          <tr className="bg-slate-50/80 dark:bg-slate-950/40 font-bold text-slate-850 dark:text-slate-100">
+          <tr className="sticky bottom-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-xs shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.12)] font-bold text-slate-850 dark:text-slate-100">
             <td className="p-3.5 border border-slate-200 dark:border-slate-800">
               Toplam Teklif Tutarı
             </td>
