@@ -313,8 +313,8 @@ export function TabsBar(): React.JSX.Element {
                 title={displayLabel}
                 className={cn(
                   "group flex items-center gap-1.5 h-9 pl-3 text-xs font-semibold rounded-t-xl transition-all duration-200 border-x border-t border-transparent relative flex-1 min-w-[110px] max-w-[190px] cursor-pointer",
-                  tab.path === "/" ? "pr-3" : "pr-12 cursor-grab active:cursor-grabbing",
-                  draggedPath === tab.path && "opacity-45 scale-[0.98]",
+                  tab.path === "/" ? "pr-3" : "pr-12",
+                  draggedPath === tab.path && "opacity-45 scale-[0.98] cursor-grabbing",
                   isActive
                     ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-slate-200/80 dark:border-slate-800 shadow-[0_-2px_10px_rgba(0,0,0,0.02)]"
                     : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-white/40 dark:hover:bg-slate-900/20",
