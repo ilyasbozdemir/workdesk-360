@@ -6,8 +6,16 @@ export { V2TabBar } from "./V2TabBar";
 export type { V2TabBarProps } from "./V2TabBar";
 export { SurecTimelineCard } from "./SurecTimelineCard";
 export type { SurecTimelineCardProps } from "./SurecTimelineCard";
-export { WinnerFirmaCard } from "./WinnerFirmaCard";
-export type { WinnerFirmaCardProps } from "./WinnerFirmaCard";
+export {
+  WinnerFirmaCard,
+  WinnerFirmaEmptyContent,
+  WinnerFirmaSelectedContent,
+} from "./WinnerFirmaCard";
+export type {
+  WinnerFirmaCardProps,
+  WinnerFirmaEmptyContentProps,
+  WinnerFirmaSelectedContentProps,
+} from "./WinnerFirmaCard";
 export { BelgeIslemleriCard } from "./BelgeIslemleriCard";
 export type { BelgeIslemleriCardProps } from "./BelgeIslemleriCard";
 export { ImzaTakibiChartCard } from "./ImzaTakibiChartCard";

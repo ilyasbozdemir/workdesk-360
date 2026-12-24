@@ -9,9 +9,7 @@ export interface DosyaDetayScreenProps {
   onOpenClassic?: () => void;
 }
 
-export function DosyaDetayScreen(
-  _props: DosyaDetayScreenProps,
-): React.JSX.Element {
+export function DosyaDetayScreen(): React.JSX.Element {
   const {
     activeDosyaId,
     activeDosya,
