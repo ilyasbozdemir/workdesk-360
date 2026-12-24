@@ -17,7 +17,46 @@ const ipc = (channel: string, payload?: unknown): Promise<any> =>
 
 const tokenPayload = (token: string): { token?: string } => (token ? { token } : {})
 
-export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
+export interface GoogleDriveState {
+  authTab: AuthTab
+  setAuthTab: React.Dispatch<React.SetStateAction<AuthTab>>
+  token: string
+  setToken: React.Dispatch<React.SetStateAction<string>>
+  refreshToken: string
+  setRefreshToken: React.Dispatch<React.SetStateAction<string>>
+  clientId: string
+  setClientId: React.Dispatch<React.SetStateAction<string>>
+  clientSecret: string
+  setClientSecret: React.Dispatch<React.SetStateAction<string>>
+  isSavedToken: boolean
+  isConnected: boolean
+  files: GDriveFile[]
+  statusMsg: StatusMsg | null
+  isLoadingList: boolean
+  isUploading: boolean
+  isAuthenticating: boolean
+  downloadingId: string | null
+  deletingId: string | null
+  fetchDriveFiles: (currentToken?: string) => Promise<void>
+  handleStartGoogleOAuth: () => Promise<void>
+  handleOpenGoogleAuth: () => void
+  handleImportClientJson: (e: React.ChangeEvent<HTMLInputElement>) => void
+  handleSaveApiSettings: () => Promise<void>
+  handleSaveManualToken: () => Promise<void>
+  handleUploadCurrentFile: () => Promise<void>
+  handleForceUploadCurrentFile: () => Promise<void>
+  handleStayLocalOnConflict: () => void
+  handleAdoptLatestCloudFile: () => Promise<void>
+  presenceGuidance: MultiDeviceGuidance | null
+  isLoadingPresence: boolean
+  pendingConflict: PendingSoftConflict | null
+  refreshPresence: (force?: boolean) => Promise<void>
+  handleDownloadFile: (file: GDriveFile, overwriteActive?: boolean) => Promise<void>
+  handleDeleteFile: (file: GDriveFile) => Promise<void>
+  handleDisconnectDrive: () => Promise<void>
+}
+
+export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriveState {
   const [authTab, setAuthTab] = useState<AuthTab>('api')
   const [token, setToken] = useState('')
   const [refreshToken, setRefreshToken] = useState('')
@@ -443,5 +482,3 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
     handleDisconnectDrive
   }
 }
-
-export type GoogleDriveState = ReturnType<typeof useGoogleDrive>
