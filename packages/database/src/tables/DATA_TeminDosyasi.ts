@@ -26,12 +26,17 @@ export const DATA_TeminDosyasi = {
       name: "konu",
       type: "TEXT",
       notNull: true,
-      description: "İşin Adı / Temin Konusu",
+      description: "İşin Adı / Temin Konusu (Örn: Mal Alımı)",
     }, // Temin konusu (İşin Adı)
+    {
+      name: "isin_tanimi",
+      type: "TEXT",
+      description: "İşin Tanımı (Örn: Demirbaş Alımı)",
+    },
     {
       name: "isin_aciklamasi",
       type: "TEXT",
-      description: "İşin Detaylı Açıklaması",
+      description: "Açıklama (Harcamaya ilişkin açıklamalar)",
     },
     { name: "birim_id", type: "INTEGER", description: "Birim ID" }, // İhalesi yapılacak birim (TANIM_Birim)
     { name: "birim", type: "TEXT", description: "Birim Adı" },

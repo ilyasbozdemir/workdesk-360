@@ -913,7 +913,12 @@ export function resolveDocumentPayload(
       teminNo: (dosya as any)?.temin_no || "",
       konu: (dosya as any)?.konu || "",
       isinAdi: (dosya as any)?.konu || "",
-      isinTanimi: (dosya as any)?.isin_aciklamasi || (dosya as any)?.konu || "",
+      isinTanimi:
+        (dosya as any)?.isin_tanimi ||
+        (dosya as any)?.isin_aciklamasi ||
+        (dosya as any)?.konu ||
+        "",
+      isinAciklamasi: (dosya as any)?.isin_aciklamasi || "",
       yaklasikMaliyet: (dosya as any)?.yaklasik_maliyet
         ? Number((dosya as any).yaklasik_maliyet).toLocaleString("tr-TR", {
           minimumFractionDigits: 2,

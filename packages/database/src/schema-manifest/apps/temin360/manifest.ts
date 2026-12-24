@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.117",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 55,
+  schema_max: 56,
   release_date: "2026-12-24",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -220,6 +220,17 @@ export const temin360Manifest = {
       type: "create",
       description: "Belge şablonlarının doğruluk testi (tik/durum) ve test yorumlarını saklamak için DATA_SablonDogrulama tablosu eklendi.",
       tables_added: ["DATA_SablonDogrulama"]
+    },
+    {
+      schema: 56,
+      type: "update",
+      description: "DATA_TeminDosyasi tablosuna İşin Tanımı bilgisini tutmak için isin_tanimi kolonu eklendi.",
+      columns_added: [
+        {
+          table: "DATA_TeminDosyasi",
+          column: "isin_tanimi"
+        }
+      ]
     }
   ]
 };

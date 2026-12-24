@@ -4,7 +4,7 @@ import {
   FileCheck2,
   FileText,
   Hammer,
-  Layers,
+  LayoutDashboard,
   MessageSquare,
   Package,
   SlidersHorizontal,
@@ -22,7 +22,7 @@ const TABS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: "surec", label: "İşlem Süreci", icon: Layers },
+  { id: "surec", label: "Gösterge Paneli", icon: LayoutDashboard },
   { id: "malzeme", label: "Malzeme Listesi", icon: Package },
   { id: "belgeler", label: "Belgeler", icon: FileText },
   { id: "tutanaklar", label: "Tutanaklar", icon: FileCheck2 },

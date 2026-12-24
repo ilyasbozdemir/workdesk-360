@@ -366,6 +366,7 @@
       "is_locked",
       "isin_aciklama_maddeleri",
       "isin_aciklamasi",
+      "isin_tanimi",
       "kayit_kaynagi",
       "kaynak_kayit_id",
       "kdv",

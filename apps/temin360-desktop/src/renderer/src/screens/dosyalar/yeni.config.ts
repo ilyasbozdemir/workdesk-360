@@ -154,14 +154,20 @@ export function resolveDefaultPersonnel(
 export const DOLDURULACAK_ALANLAR: AIFormContext['doldurulacakAlanlar'] = [
   {
     alan: 'konu',
-    etiket: 'İhale / Dosya Konusu',
+    etiket: 'İşin Adı (İhale / Dosya Konusu)',
     tip: 'text',
     zorunlu: true,
-    ornekDeger: 'Fen İşleri Kırtasiye Malzemesi Alımı'
+    ornekDeger: 'Mal Alımı'
+  },
+  {
+    alan: 'isin_tanimi',
+    etiket: 'İşin Tanımı',
+    tip: 'text',
+    ornekDeger: 'Demirbaş Alımı'
   },
   {
     alan: 'isin_aciklamasi',
-    etiket: 'İşin Açıklaması / Kapsamı',
+    etiket: 'Açıklama (Harcamaya İlişkin Açıklamalar)',
     tip: 'textarea'
   },
   {
@@ -320,6 +326,8 @@ export function buildAIFormContext(
     },
     mevcutDegerler: {
       konu: formData.konu,
+      isin_tanimi: formData.isin_tanimi,
+      isin_aciklamasi: formData.isin_aciklamasi,
       temin_no: formData.temin_no,
       sunulacak_makam: formData.sunulacak_makam,
       birim: selectedBirim?.birim_adi,
@@ -345,6 +353,7 @@ export function getEmptyFormData(
     butce_yili: currentYear,
     butce_tipi: 'Genel Bütçe',
     konu: '',
+    isin_tanimi: '',
     isin_aciklamasi: '',
     birim_id: selectedBirim?.id || null,
     antet_ek_satir: '',

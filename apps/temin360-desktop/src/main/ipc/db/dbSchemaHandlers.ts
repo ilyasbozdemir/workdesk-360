@@ -23,8 +23,9 @@ export function registerDbSchemaHandlers(): void {
           label: 'Doğrudan Temin Dosyası',
           columns: {
             temin_no: 'Doğrudan Temin / Dosya No',
-            konu: 'İşin Adı / Konu',
-            isin_aciklamasi: 'İşin Açıklaması / Tanımı',
+            konu: 'İşin Adı / Konu (Örn: Mal Alımı)',
+            isin_tanimi: 'İşin Tanımı (Örn: Demirbaş Alımı)',
+            isin_aciklamasi: 'Açıklama (Harcamaya ilişkin açıklamalar)',
             butce_yili: 'Bütçe Yılı',
             tarih: 'Dosya Tarihi',
             karar_no: 'Karar No',

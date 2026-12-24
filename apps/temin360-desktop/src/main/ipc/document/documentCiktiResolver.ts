@@ -119,7 +119,7 @@ export function resolveAllCiktiData(
       id: activeDosya?.id || resolvedContext.dosyaId || resolvedContext.id || 0,
       dosya_no: activeDosya?.temin_no || resolvedContext.teminNo ||
         resolvedContext.dosya_no || "",
-      isin_tanimi: activeDosya?.isin_aciklamasi || activeDosya?.konu ||
+      isin_tanimi: activeDosya?.isin_tanimi || activeDosya?.isin_aciklamasi || activeDosya?.konu ||
         resolvedContext.isinTanimi || resolvedContext.isin_tanimi || "",
       butce_yili: activeDosya?.butce_yili || resolvedContext.butceYili ||
         resolvedContext.butce_yili || new Date().getFullYear().toString(),

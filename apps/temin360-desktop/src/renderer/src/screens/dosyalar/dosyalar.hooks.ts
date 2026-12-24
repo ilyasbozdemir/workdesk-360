@@ -9,6 +9,7 @@ export interface TeminDosyasi {
   butce_yili: number | null
   butce_tipi: string | null
   konu: string
+  isin_tanimi?: string | null
   isin_aciklamasi: string | null
   birim_id: number | null
 
