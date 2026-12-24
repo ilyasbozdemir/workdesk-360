@@ -260,37 +260,59 @@ export function PiyasaControlHeader({
       {/* Alt Satır: Görünüm Sekmeleri (Sol) + Onay Durumuna Göre Net Aksiyonlar (Sağ) */}
       <div className="px-3.5 py-1.5 bg-slate-50/70 dark:bg-slate-950/35 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
+          <div
+            role="tablist"
+            aria-label="Piyasa araştırması bölümleri"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeSection === 'firms'}
               onClick={(): void => setActiveSection('firms')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border-0',
+                'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11.5px] font-bold transition-all cursor-pointer',
                 activeSection === 'firms'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                  : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-xs ring-1 ring-blue-200/80 dark:ring-blue-800/70'
+                  : 'bg-transparent text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
               )}
             >
-              <Building2 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+              <Building2 className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
               <span>İstekli Firmalar</span>
-              <span className="text-[10px] font-mono px-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <span
+                className={cn(
+                  'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full leading-none',
+                  activeSection === 'firms'
+                    ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300'
+                    : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                )}
+              >
                 {invitedFirmsCount}
               </span>
             </button>
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeSection === 'matrix'}
               onClick={(): void => setActiveSection('matrix')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border-0',
+                'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11.5px] font-bold transition-all cursor-pointer',
                 activeSection === 'matrix'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                  : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-200/80 dark:ring-emerald-800/70'
+                  : 'bg-transparent text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
               )}
             >
-              <Table className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <Table className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>Fiyat Matrisi</span>
-              <span className="text-[10px] font-mono px-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <span
+                className={cn(
+                  'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full leading-none',
+                  activeSection === 'matrix'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                )}
+              >
                 {itemsCount}
               </span>
             </button>
@@ -331,7 +353,7 @@ export function PiyasaControlHeader({
               </>
             ) : (
               <>
-                {!hasPricesEntered && (
+                {!hasPricesEntered && activeSection !== 'firms' && (
                   <button
                     type="button"
                     onClick={(): void => {

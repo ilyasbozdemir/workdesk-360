@@ -69,7 +69,7 @@ export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
     { id: "yaklasik-maliyet-cetveli", label: "Yaklaşık Maliyet", toolbar: true },
     { id: "arastirma-mektubu", label: "Araştırma Mektubu", toolbar: true },
     { id: "birim-fiyat-teklif-cetveli", label: "Birim Fiyat Cetveli", toolbar: true },
-    { id: "piyasa-fiyat-arastirma-tutanagi", label: "Piyasa Tutanağı", toolbar: true },
+    { id: "piyasa-fiyat-arastirma-tutanagi", label: "Piyasa Araştırma Tutanağı", toolbar: true },
     { id: "fiyat-arastirma-mektubu", label: "Fiyat Araştırma ve Teklif Mektubu" },
     { id: "birim-fiyat-teklif-mektubu", label: "Birim Fiyat Teklif Mektubu" },
     { id: "dagitim-cizelgesi", label: "Dağıtım Çizelgesi" },
