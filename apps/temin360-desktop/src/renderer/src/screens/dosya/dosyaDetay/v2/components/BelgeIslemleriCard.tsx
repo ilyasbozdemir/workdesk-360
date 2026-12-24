@@ -15,7 +15,9 @@ import { cn } from "../../../../../utils/cn";
 export interface BelgeIslemleriCardProps {
   firmalarCount: number;
   onOpenPiyasaSection: (section: "firms" | "matrix") => void;
-  onOpenStage: (stageNo: number) => void;
+  onOpenBelgeler: () => void;
+  onOpenSozlesme: () => void;
+  onOpenTutanaklar: () => void;
   onOpenHakedis: () => void;
   onOpenFatura: () => void;
 }
@@ -23,7 +25,9 @@ export interface BelgeIslemleriCardProps {
 export function BelgeIslemleriCard({
   firmalarCount,
   onOpenPiyasaSection,
-  onOpenStage,
+  onOpenBelgeler,
+  onOpenSozlesme,
+  onOpenTutanaklar,
   onOpenHakedis,
   onOpenFatura,
 }: BelgeIslemleriCardProps): React.JSX.Element {
@@ -40,45 +44,45 @@ export function BelgeIslemleriCard({
     },
     {
       label: "Sipariş Formu Oluştur",
-      sub: "Sipariş belgesi üretin",
+      sub: "Belgeler sekmesinden sipariş belgesi üretin",
       icon: FileCheck2,
       color: "bg-blue-600 text-white",
-      onClick: () => onOpenStage(3),
+      onClick: onOpenBelgeler,
     },
     {
       label: "Teslimat Kaydı Ekle",
-      sub: "Teslimat bilgilerini girin",
+      sub: "Tutanaklar sekmesinde teslim belgelerini açın",
       icon: Truck,
       color: "bg-sky-500 text-white",
-      onClick: () => onOpenStage(3),
+      onClick: onOpenTutanaklar,
     },
     {
       label: "Muayene ve Kabul Tutanağı",
-      sub: "Komisyon tutanağı oluşturun",
+      sub: "Tutanaklar sekmesinde komisyon tutanağı açın",
       icon: ShieldCheck,
       color: "bg-indigo-600 text-white",
-      onClick: () => onOpenStage(4),
+      onClick: onOpenTutanaklar,
     },
     {
       label: "Hakediş Ekle",
-      sub: "Kazanan firmaya hakediş (2024)",
+      sub: "Hakediş sekmesinde kayıt oluşturun",
       icon: Hammer,
       color: "bg-teal-600 text-white",
       onClick: onOpenHakedis,
     },
     {
       label: "Fatura Ekle",
-      sub: "Fatura bilgilerini kaydedin",
+      sub: "Fatura ve ödeme bilgilerini kaydedin",
       icon: CreditCard,
       color: "bg-emerald-600 text-white",
       onClick: onOpenFatura,
     },
     {
       label: "Sözleşme (Varsa)",
-      sub: "Gerekli ise sözleşme ekleyin",
+      sub: "Sözleşme sekmesinde belgeleri açın",
       icon: FileSignature,
       color: "bg-violet-600 text-white",
-      onClick: () => onOpenStage(3),
+      onClick: onOpenSozlesme,
     },
   ];
 

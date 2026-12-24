@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import type { Doc } from "../merkez/types";
+import { STAGE_LABELS } from "./index.constants";
 import type {
   DocStats,
   DosyaDetayV2Props,
@@ -10,13 +11,6 @@ import type {
   V2Tab,
 } from "./index.types";
 import { formatDateTR, hasDocDraft, hasDocSigned } from "./index.utils";
-
-const STAGE_LABELS = [
-  { s: 1, short: "1. Hazırlık", label: "Hazırlık & İhtiyaç" },
-  { s: 2, short: "2. Piyasa", label: "Piyasa Araştırma" },
-  { s: 3, short: "3. Sipariş", label: "Sipariş & Teslim" },
-  { s: 4, short: "4. Kabul", label: "Kabul & Ödeme" },
-] as const;
 
 export interface UseDosyaDetayV2Result {
   activeTab: V2Tab;
@@ -35,6 +29,7 @@ export interface UseDosyaDetayV2Result {
   kalemlerToplam: number;
   docStats: DocStats;
   timelineItems: TimelineItem[];
+  sozlesmeDocs: Doc[];
   tutanakDocs: Doc[];
   historyItems: HistoryItem[];
 }
@@ -240,6 +235,21 @@ export function useDosyaDetayV2(
     ],
   );
 
+  const sozlesmeDocs = useMemo(
+    () =>
+      docs.filter((d) => {
+        const lower = d.n.toLocaleLowerCase("tr-TR");
+        return (
+          lower.includes("sözleşme") ||
+          lower.includes("sozlesme") ||
+          lower.includes("sipariş") ||
+          lower.includes("siparis") ||
+          lower.includes("davet")
+        );
+      }),
+    [docs],
+  );
+
   const tutanakDocs = useMemo(
     () =>
       docs.filter((d) => {
@@ -318,6 +328,7 @@ export function useDosyaDetayV2(
     kalemlerToplam,
     docStats,
     timelineItems,
+    sozlesmeDocs,
     tutanakDocs,
     historyItems,
   };

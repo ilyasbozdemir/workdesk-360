@@ -61,6 +61,7 @@ export type V2Tab =
   | "malzeme"
   | "piyasa"
   | "belgeler"
+  | "sozlesme"
   | "tutanaklar"
   | "hakedis"
   | "fatura"

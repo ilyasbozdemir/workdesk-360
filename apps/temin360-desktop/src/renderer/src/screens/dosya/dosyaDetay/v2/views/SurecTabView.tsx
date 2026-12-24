@@ -38,6 +38,8 @@ export interface SurecTabViewProps {
   onOpenHakedis: () => void;
   onOpenFatura: () => void;
   onOpenBelgeler: () => void;
+  onOpenSozlesme: () => void;
+  onOpenTutanaklar: () => void;
   onOpenNotlar: () => void;
   onOpenDenetim: () => void;
   onAddKalem?: () => void;
@@ -65,6 +67,8 @@ export function SurecTabView({
   onOpenHakedis,
   onOpenFatura,
   onOpenBelgeler,
+  onOpenSozlesme,
+  onOpenTutanaklar,
   onOpenNotlar,
   onOpenDenetim,
   onAddKalem,
@@ -94,7 +98,9 @@ export function SurecTabView({
         <BelgeIslemleriCard
           firmalarCount={firmalarCount}
           onOpenPiyasaSection={onOpenPiyasaSection}
-          onOpenStage={onOpenStage}
+          onOpenBelgeler={onOpenBelgeler}
+          onOpenSozlesme={onOpenSozlesme}
+          onOpenTutanaklar={onOpenTutanaklar}
           onOpenHakedis={onOpenHakedis}
           onOpenFatura={onOpenFatura}
         />
