@@ -32,7 +32,7 @@ export interface SurecTabViewProps {
   historyItems: HistoryItem[];
   notlarSlot?: React.ReactNode;
   onCopy: (field: string, value?: string | null) => void;
-  onOpenIstekliFirmalar: () => void;
+  onOpenPiyasaSection: (section: "firms" | "matrix") => void;
   onOpenFirmaDetay: () => void;
   onOpenStage: (stageNo: number) => void;
   onOpenHakedis: () => void;
@@ -59,7 +59,7 @@ export function SurecTabView({
   historyItems,
   notlarSlot,
   onCopy,
-  onOpenIstekliFirmalar,
+  onOpenPiyasaSection,
   onOpenFirmaDetay,
   onOpenStage,
   onOpenHakedis,
@@ -80,19 +80,20 @@ export function SurecTabView({
         <WinnerFirmaCard
           winnerFirma={winnerFirma}
           firmalarCount={firmalarCount}
+          kalemlerCount={kalemler.length}
           alimBedeli={alimBedeli}
           tasarruf={tasarruf}
           tasarrufOrani={tasarrufOrani}
           copiedField={copiedField}
           onCopy={onCopy}
-          onOpenIstekliFirmalar={onOpenIstekliFirmalar}
+          onOpenPiyasaSection={onOpenPiyasaSection}
           onOpenHakedis={onOpenHakedis}
           onOpenFirmaDetay={onOpenFirmaDetay}
           onOpenStage={onOpenStage}
         />
         <BelgeIslemleriCard
           firmalarCount={firmalarCount}
-          onOpenIstekliFirmalar={onOpenIstekliFirmalar}
+          onOpenPiyasaSection={onOpenPiyasaSection}
           onOpenStage={onOpenStage}
           onOpenHakedis={onOpenHakedis}
           onOpenFatura={onOpenFatura}

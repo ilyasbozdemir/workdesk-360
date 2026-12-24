@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Package,
   SlidersHorizontal,
+  Users,
 } from "lucide-react";
 import { cn } from "../../../../../utils/cn";
 import type { V2Tab } from "../index.types";
@@ -24,6 +25,7 @@ const TABS: Array<{
 }> = [
   { id: "surec", label: "Gösterge Paneli", icon: LayoutDashboard },
   { id: "malzeme", label: "Malzeme Listesi", icon: Package },
+  { id: "piyasa", label: "Teklifler", icon: Users },
   { id: "belgeler", label: "Belgeler", icon: FileText },
   { id: "tutanaklar", label: "Tutanaklar", icon: FileCheck2 },
   { id: "hakedis", label: "Hakediş", icon: Hammer },

@@ -8,7 +8,10 @@ import {
 import { useSettingsStore } from '../../../../../../store/settingsStore'
 import { usePiyasaFiyatArastirmasiDashboard } from './usePiyasaFiyatArastirmasiDashboard'
 
-export function usePiyasaFiyatArastirmasiScreen(logic: any) {
+export function usePiyasaFiyatArastirmasiScreen(
+  logic: any,
+  options?: { initialSection?: 'matrix' | 'firms' }
+) {
   const {
     sablonsContext: {
       activeStarredDocs,
@@ -60,7 +63,15 @@ export function usePiyasaFiyatArastirmasiScreen(logic: any) {
       return 'grid'
     }
   })
-  const [activeSection, setActiveSection] = useState<'matrix' | 'firms'>('firms')
+  const [activeSection, setActiveSection] = useState<'matrix' | 'firms'>(
+    options?.initialSection ?? 'firms'
+  )
+
+  useEffect(() => {
+    if (options?.initialSection) {
+      setActiveSection(options.initialSection)
+    }
+  }, [options?.initialSection])
   const [isEditingPrices, setIsEditingPrices] = useState<boolean>(true)
   const [isWarningModalOpen, setIsWarningModalOpen] = useState<boolean>(false)
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false)

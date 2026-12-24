@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
-import { openGlobalModal } from "../../../../store/globalModalStore";
 import type { Doc } from "../merkez/types";
 import type {
   DocStats,
@@ -22,9 +21,10 @@ const STAGE_LABELS = [
 export interface UseDosyaDetayV2Result {
   activeTab: V2Tab;
   setActiveTab: (tab: V2Tab) => void;
+  piyasaSection: "firms" | "matrix";
+  handleOpenPiyasaSection: (section: "firms" | "matrix") => void;
   copiedField: string | null;
   handleCopy: (field: string, value?: string | null) => void;
-  handleOpenIstekliFirmalar: () => void;
   handleOpenFirmaDetay: () => void;
   handleGoDosyalar: () => void;
   isCompleted: boolean;
@@ -43,7 +43,6 @@ export function useDosyaDetayV2(
   props: DosyaDetayV2Props,
 ): UseDosyaDetayV2Result {
   const {
-    dosyaId,
     tur,
     durum,
     yaklasikMaliyet,
@@ -53,17 +52,19 @@ export function useDosyaDetayV2(
     teslimTarihi,
     currentStageNo,
     winnerFirma,
-    firmalar = [],
     docs,
     kalemler,
-    onOpenDoc,
-    onOpenStage,
-    onOpenCiktiMerkezi,
   } = props;
 
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<V2Tab>("surec");
+  const [piyasaSection, setPiyasaSection] = useState<"firms" | "matrix">("firms");
   const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const handleOpenPiyasaSection = (section: "firms" | "matrix"): void => {
+    setPiyasaSection(section);
+    setActiveTab("piyasa");
+  };
 
   const handleCopy = (field: string, value?: string | null): void => {
     if (!value) return;
@@ -76,17 +77,6 @@ export function useDosyaDetayV2(
     } catch {
       // clipboard unavailable
     }
-  };
-
-  const handleOpenIstekliFirmalar = (): void => {
-    openGlobalModal("istekli-firmalar", {
-      dosyaId: dosyaId ?? null,
-      firmalar,
-      docs,
-      onOpenDoc,
-      onOpenStage,
-      onOpenCiktiMerkezi,
-    });
   };
 
   const handleOpenFirmaDetay = (): void => {
@@ -314,9 +304,10 @@ export function useDosyaDetayV2(
   return {
     activeTab,
     setActiveTab,
+    piyasaSection,
+    handleOpenPiyasaSection,
     copiedField,
     handleCopy,
-    handleOpenIstekliFirmalar,
     handleOpenFirmaDetay,
     handleGoDosyalar,
     isCompleted,

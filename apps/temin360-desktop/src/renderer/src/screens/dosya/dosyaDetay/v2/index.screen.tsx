@@ -1,6 +1,7 @@
 import React from "react";
 import {
   DosyaDetayMalzemePanel,
+  DosyaDetayPiyasaPanel,
   DosyaDetayV2FormPanel,
   DosyaHakedisPanel,
 } from "../components";
@@ -19,7 +20,6 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
     birimAdi,
     tur,
     yaklasikMaliyet,
-    kararTarihi,
     acilisTarihi,
     currentStageNo,
     winnerFirma,
@@ -42,9 +42,10 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
   const {
     activeTab,
     setActiveTab,
+    piyasaSection,
+    handleOpenPiyasaSection,
     copiedField,
     handleCopy,
-    handleOpenIstekliFirmalar,
     handleOpenFirmaDetay,
     handleGoDosyalar,
     isCompleted,
@@ -85,7 +86,6 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
           winnerFirma={winnerFirma}
           alimBedeli={alimBedeli}
           kdvDahilTutar={kdvDahilTutar}
-          kararTarihi={kararTarihi}
           acilisTarihi={acilisTarihi}
           dosyaNo={dosyaNo}
         />
@@ -109,7 +109,7 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
             historyItems={historyItems}
             notlarSlot={notlarSlot}
             onCopy={handleCopy}
-            onOpenIstekliFirmalar={handleOpenIstekliFirmalar}
+            onOpenPiyasaSection={handleOpenPiyasaSection}
             onOpenFirmaDetay={handleOpenFirmaDetay}
             onOpenStage={onOpenStage}
             onOpenHakedis={() => setActiveTab("hakedis")}
@@ -122,6 +122,10 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
         )}
 
         {activeTab === "malzeme" && <DosyaDetayMalzemePanel />}
+
+        {activeTab === "piyasa" && (
+          <DosyaDetayPiyasaPanel initialSection={piyasaSection} />
+        )}
 
         {activeTab === "belgeler" && (
           <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xs dark:border-slate-800 dark:bg-slate-900">

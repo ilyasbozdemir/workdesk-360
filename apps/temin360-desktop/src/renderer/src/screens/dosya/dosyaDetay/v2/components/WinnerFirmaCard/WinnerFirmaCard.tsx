@@ -7,12 +7,13 @@ import { WinnerFirmaSelectedContent } from "./WinnerFirmaSelectedContent";
 export interface WinnerFirmaCardProps {
   winnerFirma: DosyaDetayV2Firma | null;
   firmalarCount: number;
+  kalemlerCount?: number;
   alimBedeli: number;
   tasarruf: number;
   tasarrufOrani: number | null;
   copiedField: string | null;
   onCopy: (field: string, value?: string | null) => void;
-  onOpenIstekliFirmalar: () => void;
+  onOpenPiyasaSection: (section: "firms" | "matrix") => void;
   onOpenHakedis: () => void;
   onOpenFirmaDetay: () => void;
   onOpenStage: (stageNo: number) => void;
@@ -21,12 +22,13 @@ export interface WinnerFirmaCardProps {
 export function WinnerFirmaCard({
   winnerFirma,
   firmalarCount,
+  kalemlerCount = 0,
   alimBedeli,
   tasarruf,
   tasarrufOrani,
   copiedField,
   onCopy,
-  onOpenIstekliFirmalar,
+  onOpenPiyasaSection,
   onOpenHakedis,
   onOpenFirmaDetay,
 }: WinnerFirmaCardProps): React.JSX.Element {
@@ -41,30 +43,36 @@ export function WinnerFirmaCard({
         </h2>
         <button
           type="button"
-          onClick={onOpenIstekliFirmalar}
+          onClick={() => onOpenPiyasaSection("firms")}
           className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70 cursor-pointer"
         >
           <Users className="h-3 w-3" />
-          <span>İstekliler{firmalarCount > 0 ? ` (${firmalarCount})` : ""}</span>
+          <span>
+            İstekliler{firmalarCount > 0 ? ` (${firmalarCount})` : ""}
+          </span>
         </button>
       </div>
 
-      {winnerFirma ? (
-        <WinnerFirmaSelectedContent
-          winnerFirma={winnerFirma}
-          alimBedeli={alimBedeli}
-          tasarruf={tasarruf}
-          tasarrufOrani={tasarrufOrani}
-          copiedField={copiedField}
-          onCopy={onCopy}
-          onOpenHakedis={onOpenHakedis}
-          onOpenFirmaDetay={onOpenFirmaDetay}
-        />
-      ) : (
-        <WinnerFirmaEmptyContent
-          onOpenIstekliFirmalar={onOpenIstekliFirmalar}
-        />
-      )}
+      {winnerFirma
+        ? (
+          <WinnerFirmaSelectedContent
+            winnerFirma={winnerFirma}
+            alimBedeli={alimBedeli}
+            tasarruf={tasarruf}
+            tasarrufOrani={tasarrufOrani}
+            copiedField={copiedField}
+            onCopy={onCopy}
+            onOpenHakedis={onOpenHakedis}
+            onOpenFirmaDetay={onOpenFirmaDetay}
+          />
+        )
+        : (
+          <WinnerFirmaEmptyContent
+            firmalarCount={firmalarCount}
+            kalemlerCount={kalemlerCount}
+            onOpenPiyasaSection={onOpenPiyasaSection}
+          />
+        )}
     </section>
   );
 }

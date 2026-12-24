@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "../../../../../utils/cn";
 import type { V2Tab } from "../index.types";
-import { formatDateTR } from "../index.utils";
+import { formatDateTR, formatDosyaNoWithYear } from "../index.utils";
 
 export interface V2HeaderProps {
   dosyaId?: number | null;
@@ -100,7 +100,7 @@ export function V2Header({
               </h1>
               <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                  {dosyaNo}
+                  {formatDosyaNoWithYear(dosyaNo, acilisTarihi)}
                 </span>
                 <span>•</span>
                 <span>{idareAdi || birimAdi}</span>

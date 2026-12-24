@@ -14,7 +14,7 @@ import { cn } from "../../../../../utils/cn";
 
 export interface BelgeIslemleriCardProps {
   firmalarCount: number;
-  onOpenIstekliFirmalar: () => void;
+  onOpenPiyasaSection: (section: "firms" | "matrix") => void;
   onOpenStage: (stageNo: number) => void;
   onOpenHakedis: () => void;
   onOpenFatura: () => void;
@@ -22,7 +22,7 @@ export interface BelgeIslemleriCardProps {
 
 export function BelgeIslemleriCard({
   firmalarCount,
-  onOpenIstekliFirmalar,
+  onOpenPiyasaSection,
   onOpenStage,
   onOpenHakedis,
   onOpenFatura,
@@ -33,10 +33,10 @@ export function BelgeIslemleriCard({
         firmalarCount > 0
           ? `İstekli Firmalar (${firmalarCount})`
           : "İstekli Firmalar",
-      sub: "Araştırma formu yazdır, fiyat gir",
+      sub: "Teklifler sekmesinde firma ve fiyat yönet",
       icon: Users,
       color: "bg-amber-500 text-white",
-      onClick: onOpenIstekliFirmalar,
+      onClick: () => onOpenPiyasaSection("firms"),
     },
     {
       label: "Sipariş Formu Oluştur",

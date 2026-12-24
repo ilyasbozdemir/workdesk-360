@@ -10,6 +10,27 @@ export function formatDateTR(raw?: string | null): string {
   return raw;
 }
 
+export function formatDosyaNoWithYear(
+  dosyaNo?: string | null,
+  acilisTarihi?: string | null,
+  fallbackYear?: number | string | null,
+): string {
+  const no = (dosyaNo || "").trim();
+  if (!no) return "—";
+  if (no.includes("/") || /\b(20\d{2}|19\d{2})\b/.test(no)) {
+    return no;
+  }
+  const dateStr = (acilisTarihi || "").trim();
+  const isoMatch = /^(\d{4})-\d{2}-\d{2}/.exec(dateStr);
+  const trMatch = /^\d{2}\.\d{2}\.(\d{4})/.exec(dateStr);
+  const year =
+    (fallbackYear ? String(fallbackYear).trim() : null) ||
+    isoMatch?.[1] ||
+    trMatch?.[1] ||
+    null;
+  return year ? `${year}/${no}` : no;
+}
+
 export function getInitials(name: string): string {
   const words = name
     .replace(/[^\p{L}\p{N}\s]/gu, " ")

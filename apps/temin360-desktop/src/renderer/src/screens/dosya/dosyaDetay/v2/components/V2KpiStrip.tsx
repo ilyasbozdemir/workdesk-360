@@ -2,13 +2,12 @@ import React from "react";
 import { Calculator, Calendar, Coins, Trophy } from "lucide-react";
 import { fmt } from "../../merkez/types";
 import type { DosyaDetayV2Firma } from "../index.types";
-import { formatDateTR } from "../index.utils";
+import { formatDateTR, formatDosyaNoWithYear } from "../index.utils";
 
 export interface V2KpiStripProps {
   winnerFirma: DosyaDetayV2Firma | null;
   alimBedeli: number;
   kdvDahilTutar: number;
-  kararTarihi?: string | null;
   acilisTarihi?: string | null;
   dosyaNo: string;
 }
@@ -17,10 +16,10 @@ export function V2KpiStrip({
   winnerFirma,
   alimBedeli,
   kdvDahilTutar,
-  kararTarihi,
   acilisTarihi,
   dosyaNo,
 }: V2KpiStripProps): React.JSX.Element {
+  const formattedDosyaNo = formatDosyaNoWithYear(dosyaNo, acilisTarihi);
   return (
     <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -94,13 +93,13 @@ export function V2KpiStrip({
           </div>
           <div>
             <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Karar Tarihi
+              Dosya Açılış Tarihi
             </span>
             <span className="block text-base font-black text-slate-900 dark:text-white">
-              {formatDateTR(kararTarihi || acilisTarihi)}
+              {formatDateTR(acilisTarihi)}
             </span>
             <span className="block text-[10px] text-slate-400">
-              Dosya No: {dosyaNo}
+              Dosya No: {formattedDosyaNo}
             </span>
           </div>
         </div>

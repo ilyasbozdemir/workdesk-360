@@ -1,4 +1,6 @@
 export { DosyaDetayMalzemePanel } from "./DosyaDetayMalzemePanel";
+export { DosyaDetayPiyasaPanel } from "./DosyaDetayPiyasaPanel";
+export type { DosyaDetayPiyasaPanelProps } from "./DosyaDetayPiyasaPanel";
 export { DosyaDetayV2FormPanel } from "./DosyaDetayV2FormPanel";
 export type {
   DosyaDetayV2FormMode,
