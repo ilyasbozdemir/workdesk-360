@@ -1,5 +1,5 @@
 import React from 'react'
-import { Check, FileText, RefreshCw, Save } from 'lucide-react'
+import { Check, FileText, Save } from 'lucide-react'
 import type { AlimYontemiModu, KomisyonType } from './types'
 
 interface KomisyonAtamaFooterProps {
@@ -9,7 +9,7 @@ interface KomisyonAtamaFooterProps {
   saving: boolean
   saveSuccess: boolean
   onOpenDoc: (targetDoc?: string) => void
-  onSyncFromKomisyonYonetimi: () => void
+  onSyncFromKomisyonYonetimi?: () => void
   onSeedDefaultCommissions?: () => void
   onCopyFromLastDossier?: () => void
   onApplyToAllDossiers?: () => void
@@ -23,7 +23,6 @@ export const KomisyonAtamaFooter: React.FC<KomisyonAtamaFooterProps> = ({
   saving,
   saveSuccess,
   onOpenDoc,
-  onSyncFromKomisyonYonetimi,
   onSave
 }) => {
   return (
@@ -68,17 +67,6 @@ export const KomisyonAtamaFooter: React.FC<KomisyonAtamaFooterProps> = ({
       </div>
 
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onSyncFromKomisyonYonetimi}
-          disabled={loading || saving}
-          className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-          title="Komisyon Yönetimi ekranında tanımlı üyeleri yükle"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Komisyon Yönetiminden Yükle
-        </button>
-
         <button
           type="button"
           onClick={onSave}

@@ -8,6 +8,7 @@ import { V2Header, V2KpiStrip, V2TabBar } from "./components";
 import { useDosyaDetayV2 } from "./index.hooks";
 import type { DosyaDetayV2Props, V2Tab } from "./index.types";
 import { SurecTabView, TekliflerTabView } from "./views";
+import RotaYonetimiScreen from "../../../rota-yonetimi/index.screen";
 
 export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
   const {
@@ -121,6 +122,22 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
     ),
     komisyon: () => (
       <DosyaDetayKomisyonPanel dosyaId={dosyaId} onOpenDoc={onOpenDoc} />
+    ),
+    rota: () => (
+      <div className="relative flex h-[calc(100vh-220px)] min-h-[600px] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex shrink-0 items-center gap-2 border-b border-amber-200/80 bg-amber-50/70 px-4 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+          <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white dark:bg-amber-400 dark:text-slate-950">
+            Beta
+          </span>
+          <span>
+            Dosya bazlı rota ayarları geliştirme aşamasındadır; yaptığınız değişiklikler
+            bu dosya kapsamıyla kaydedilir.
+          </span>
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <RotaYonetimiScreen />
+        </div>
+      </div>
     ),
     notlar: () => (
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">

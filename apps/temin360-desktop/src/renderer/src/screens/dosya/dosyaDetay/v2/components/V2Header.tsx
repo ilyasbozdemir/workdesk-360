@@ -1,12 +1,14 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
   ChevronRight,
   Download,
   FolderOpen,
   History,
+  Lock,
   Pencil,
   Printer,
+  Unlock,
 } from "lucide-react";
 import { cn } from "../../../../../utils/cn";
 import type { V2Tab } from "../index.types";
@@ -49,6 +51,62 @@ export function V2Header({
   onOpenEvrakAkisi,
   onOpenDenetim,
 }: V2HeaderProps): React.JSX.Element {
+  const [isLocked, setIsLocked] = useState(false);
+  const [lockReason, setLockReason] = useState<string | null>(null);
+  const [lockBusy, setLockBusy] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!dosyaId) {
+      setIsLocked(false);
+      setLockReason(null);
+      return;
+    }
+
+    const loadLockState = async (): Promise<void> => {
+      try {
+        const res = await window.electron?.ipcRenderer.invoke(
+          "db:query",
+          "SELECT is_locked, lock_reason FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
+          [dosyaId],
+        );
+        if (!mounted) return;
+        const row = res?.success && Array.isArray(res.data) ? res.data[0] : null;
+        if (row) {
+          setIsLocked(Number(row.is_locked) === 1);
+          setLockReason(row.lock_reason ? String(row.lock_reason) : null);
+        }
+      } catch {
+        // ignore lock read errors
+      }
+    };
+
+    void loadLockState();
+    return () => {
+      mounted = false;
+    };
+  }, [dosyaId]);
+
+  const handleToggleLock = async (): Promise<void> => {
+    if (!dosyaId || lockBusy) return;
+    const nextLocked = !isLocked;
+    setLockBusy(true);
+    try {
+      const nextReason = nextLocked ? "Kullanıcı tarafından kilitlendi" : null;
+      const res = await window.electron?.ipcRenderer.invoke(
+        "db:run",
+        "UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ? WHERE id = ?",
+        [nextLocked ? 1 : 0, nextReason, dosyaId],
+      );
+      if (res?.success !== false) {
+        setIsLocked(nextLocked);
+        setLockReason(nextReason);
+      }
+    } finally {
+      setLockBusy(false);
+    }
+  };
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -94,6 +152,15 @@ export function V2Header({
                   <CheckCircle2 className="h-3 w-3" />
                   {isCompleted ? "Alım Tamamlandı" : "Devam Ediyor"}
                 </span>
+                {isLocked && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70"
+                    title={lockReason || "Bu dosya kilitli olduğu için düzenlenemez"}
+                  >
+                    <Lock className="h-3 w-3" />
+                    Dosya Kilitli
+                  </span>
+                )}
               </div>
               <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {baslik}
@@ -110,40 +177,78 @@ export function V2Header({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-50/90 p-1.5 border border-slate-200/70 dark:bg-slate-800/50 dark:border-slate-700/70">
+            {dosyaId && (
+              <button
+                type="button"
+                disabled={lockBusy}
+                onClick={() => void handleToggleLock()}
+                title={
+                  isLocked
+                    ? "Dosya kilidini aç ve düzenlemeye izin ver"
+                    : "Dosyayı kilitle ve değişikliklere kapat"
+                }
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50 border",
+                  isLocked
+                    ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600/20 shadow-2xs"
+                    : "bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 border-slate-200/90 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 dark:hover:border-rose-800/60",
+                )}
+              >
+                {isLocked ? (
+                  <>
+                    <Unlock className="h-3.5 w-3.5" />
+                    <span>Kilidi Aç</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5" />
+                    <span>Kilitle</span>
+                  </>
+                )}
+              </button>
+            )}
+
             {activeTab !== "detay" && (
               <button
                 type="button"
                 onClick={() => (dosyaId ? onSelectDetayTab() : onEditDosya())}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+                title="Dosya bilgilerini düzenle"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200/80 bg-blue-50/80 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 active:scale-95 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/50 cursor-pointer transition-all"
               >
                 <Pencil className="h-3.5 w-3.5" />
-                Düzenle
+                <span>Düzenle</span>
               </button>
             )}
+
             <button
               type="button"
               onClick={onOpenCiktiMerkezi}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+              title="Çıktı ve toplu yazdırma merkezini aç"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 active:scale-95 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/50 cursor-pointer transition-all"
             >
               <Printer className="h-3.5 w-3.5" />
-              Yazdır
+              <span>Yazdır</span>
             </button>
+
             <button
               type="button"
               onClick={onOpenEvrakAkisi}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+              title="Evrak akışını ve dışa aktarma seçeneklerini aç"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer transition-all"
             >
               <Download className="h-3.5 w-3.5" />
-              Dışa Aktar
+              <span>Dışa Aktar</span>
             </button>
+
             <button
               type="button"
               onClick={onOpenDenetim}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer transition-colors"
+              title="İşlem geçmişi ve denetim kaydını görüntüle"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer transition-all"
             >
               <History className="h-3.5 w-3.5" />
-              İşlem Geçmişi
+              <span>Geçmiş</span>
             </button>
           </div>
         </div>
