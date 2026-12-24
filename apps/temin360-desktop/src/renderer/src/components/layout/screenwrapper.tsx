@@ -229,7 +229,7 @@ export function screenwrapper(): React.ReactNode {
   // --- Simple layout modu ---
   if (layoutMode === "simple") {
     return (
-      <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
+      <div className="flex h-screen bg-[var(--theme-bg-100)] overflow-hidden font-sans text-[var(--theme-text-100)] transition-colors duration-300">
         <GlobalSearchPalette />
         <SayiyiYaziyaCevirModal
           isOpen={isSayiModalOpen}
@@ -270,7 +270,7 @@ export function screenwrapper(): React.ReactNode {
 
   // --- Varsayılan layout (Header + TabsBar + Workspace + Footer) ---
   return (
-    <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans text-slate-900 dark:text-slate-100 transition-colors duration-300">
+    <div className="flex h-screen bg-[var(--theme-bg-100)] overflow-hidden font-sans text-[var(--theme-text-100)] transition-colors duration-300">
       <GlobalSearchPalette />
       <SayiyiYaziyaCevirModal
         isOpen={isSayiModalOpen}

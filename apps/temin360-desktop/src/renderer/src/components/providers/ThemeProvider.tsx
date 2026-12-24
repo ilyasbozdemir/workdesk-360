@@ -61,7 +61,7 @@ export function ThemeProvider({
     let cssContent = ''
     if (themeLightVars) {
       cssContent += `
-        :root {
+        :root:not(.dark) {
           ${themeLightVars}
         }
       `

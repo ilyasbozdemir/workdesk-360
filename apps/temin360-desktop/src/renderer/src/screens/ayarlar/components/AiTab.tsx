@@ -59,7 +59,7 @@ export const AiTab: React.FC<AiTabProps> = ({
               setAiTestStatus('idle')
               setAiTestMsg('')
             }}
-            className="w-full text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-55 dark:bg-slate-950 text-slate-800 dark:text-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
             title="Aktif AI Sağlayıcısı"
           >
             <option value="gemini">Google Gemini (Önerilen)</option>
@@ -79,7 +79,7 @@ export const AiTab: React.FC<AiTabProps> = ({
               placeholder="AIzaSy..."
               value={aiGeminiApiKey}
               onChange={(e) => setAiGeminiApiKey(e.target.value)}
-              className="bg-slate-55 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+              className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
             />
             <p className="text-xs text-slate-400 mt-1">
               API anahtarını{' '}
@@ -111,7 +111,7 @@ export const AiTab: React.FC<AiTabProps> = ({
               placeholder="sk-..."
               value={aiOpenaiApiKey}
               onChange={(e) => setAiOpenaiApiKey(e.target.value)}
-              className="bg-slate-55 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+              className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
             />
             <p className="text-xs text-slate-400 mt-1">
               API anahtarını{' '}
@@ -143,7 +143,7 @@ export const AiTab: React.FC<AiTabProps> = ({
               placeholder="sk-ant-..."
               value={aiAnthropicApiKey}
               onChange={(e) => setAiAnthropicApiKey(e.target.value)}
-              className="bg-slate-55 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+              className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
             />
             <p className="text-xs text-slate-400 mt-1">
               API anahtarını{' '}

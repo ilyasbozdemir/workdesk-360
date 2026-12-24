@@ -20,8 +20,8 @@ export const themeVariablesMeta: VariableMeta[] = [
     category: 'primary',
     description:
       'Birincil soft renk. Seçili elemanların arka planı, rozet ve aktif kart arka planlarında kullanılır.',
-    defaultLight: '#e4e4e7',
-    defaultDark: '#27272a'
+    defaultLight: '#e4e4de',
+    defaultDark: '#26262c'
   },
   {
     key: '--primary-200',
@@ -29,8 +29,8 @@ export const themeVariablesMeta: VariableMeta[] = [
     category: 'primary',
     description:
       'Birincil orta ton. Hover/odaklanma kenarlıkları ve aktif buton gölgelerinde tercih edilir.',
-    defaultLight: '#d4d4d8',
-    defaultDark: '#3f3f46'
+    defaultLight: '#d4d4cc',
+    defaultDark: '#36363e'
   },
   {
     key: '--primary-300',
@@ -64,40 +64,40 @@ export const themeVariablesMeta: VariableMeta[] = [
     name: 'Ana Metin Rengi',
     category: 'text-bg',
     description: 'Ana okuma metni (koyu/açık).',
-    defaultLight: '#09090b',
-    defaultDark: '#f4f4f5'
+    defaultLight: '#18181b',
+    defaultDark: '#ececef'
   },
   {
     key: '--text-200',
     name: 'Yardımcı Metin Rengi',
     category: 'text-bg',
     description: 'Açıklama ve alt başlık metinleri.',
-    defaultLight: '#71717a',
+    defaultLight: '#63636a',
     defaultDark: '#a1a1aa'
   },
   {
     key: '--bg-100',
     name: 'Ana Arka Plan',
     category: 'text-bg',
-    description: 'Ana sayfa arka planı.',
-    defaultLight: '#ffffff',
-    defaultDark: '#09090b'
+    description: 'Ana sayfa arka planı (gözü yormayan kırık beyaz / dengeli koyu).',
+    defaultLight: '#f5f5f2',
+    defaultDark: '#111114'
   },
   {
     key: '--bg-200',
     name: 'Kutu/Kart Arka Planı',
     category: 'text-bg',
     description: 'Kart ve kutuların arka plan rengi.',
-    defaultLight: '#fafafa',
-    defaultDark: '#18181b'
+    defaultLight: '#fafaf8',
+    defaultDark: '#19191e'
   },
   {
     key: '--bg-300',
     name: 'Kenarlık & Girdi Arka Planı',
     category: 'text-bg',
     description: 'Kenarlık çizgileri, buton/input sınırları ve girdi alanlarının arka planları.',
-    defaultLight: '#f4f4f5',
-    defaultDark: '#09090b'
+    defaultLight: '#ecece7',
+    defaultDark: '#232329'
   },
   {
     key: '--sidebar-bg',

@@ -88,7 +88,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
     <div className="space-y-6">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
         <div>
-          <h2 className="text-lg font-bold text-slate-850 dark:text-slate-100">
+          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
             Genel Sistem Ayarları
           </h2>
           <p className="text-xs text-slate-500">
@@ -428,7 +428,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
 
         {/* Belge Çıkarma & Yönlendirme Modu */}
         <div>
-          <label className="block text-sm font-bold text-slate-700 dark:text-slate-350 mb-2">
+          <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
             Belge Çıkarma & Yönlendirme Modu
           </label>
           <p className="text-xs text-slate-500 mb-4">
@@ -443,7 +443,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
                 name="documentGuidanceMode"
                 checked={disableDocumentGuidance}
                 onChange={() => setDisableDocumentGuidance(true)}
-                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-55 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
               />
               <div>
                 <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
@@ -463,7 +463,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
                 name="documentGuidanceMode"
                 checked={!disableDocumentGuidance}
                 onChange={() => setDisableDocumentGuidance(false)}
-                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-55 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
               />
               <div>
                 <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
@@ -481,7 +481,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
 
         {/* Görünüm Modu (Stepper vs Ayrı Sekmeler) */}
         <div>
-          <label className="block text-sm font-bold text-slate-700 dark:text-slate-350 mb-2">
+          <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
             Doğrudan Temin Süreç Görünüm Modu
           </label>
           <p className="text-xs text-slate-500 mb-4">
@@ -496,7 +496,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
                 name="unifiedStepperMode"
                 checked={unifiedStepperMode}
                 onChange={() => setUnifiedStepperMode(true)}
-                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-55 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
               />
               <div>
                 <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
@@ -515,7 +515,7 @@ export const GenelTab: React.FC<GenelTabProps> = ({
                 name="unifiedStepperMode"
                 checked={!unifiedStepperMode}
                 onChange={() => setUnifiedStepperMode(false)}
-                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-55 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+                className="mt-0.5 rounded-full border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
               />
               <div>
                 <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">

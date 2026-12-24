@@ -33,6 +33,21 @@ describe('partitionSettingsMap (PC lokal / çalışma dosyası ayrımı)', () =>
     expect(workspace).toEqual({ institutionName: 'Kurum A', theme: 'dark' })
   })
 
+  it('tema değişkenlerini (themeLightVars/themeDarkVars) lokala ayırır', () => {
+    const { local, workspace } = partitionSettingsMap({
+      themeLightVars: '--primary-100: #4dd0e1;',
+      themeDarkVars: '--primary-100: #143d41;',
+      institutionName: 'Kurum A'
+    })
+    expect(local).toEqual({
+      themeLightVars: '--primary-100: #4dd0e1;',
+      themeDarkVars: '--primary-100: #143d41;'
+    })
+    expect(workspace).toEqual({ institutionName: 'Kurum A' })
+    expect(isLocalProfileKey('themeLightVars')).toBe(true)
+    expect(isLocalProfileKey('themeDarkVars')).toBe(true)
+  })
+
   it('kimlik doğrulama çekirdeğini (adminUsername/adminPassword) lokala ALMAZ', () => {
     const { local, workspace } = partitionSettingsMap({
       adminUsername: 'admin',
@@ -53,6 +68,28 @@ describe('mergeLocalProfile / seedLocalProfileFromSettings', () => {
     )
     expect(merged.adminName).toBe('Bu Cihazın Adı')
     expect(merged.adminTitle).toBe('Unvan')
+  })
+
+  it('tema için açık boş string (Varsayılan tema) paylaşılan temayı ezer ve yeniden tohumlanmaz', () => {
+    const merged = mergeLocalProfile(
+      { themeLightVars: '--primary-100: #4dd0e1;', themeDarkVars: '--primary-100: #143d41;' },
+      { themeLightVars: '', themeDarkVars: '' }
+    )
+    expect(merged.themeLightVars).toBe('')
+    expect(merged.themeDarkVars).toBe('')
+
+    const reseeded = seedLocalProfileFromSettings(
+      { themeLightVars: '--primary-100: #4dd0e1;', themeDarkVars: '--primary-100: #143d41;' },
+      { themeLightVars: '', themeDarkVars: '' }
+    )
+    expect(reseeded.themeLightVars).toBe('')
+    expect(reseeded.themeDarkVars).toBe('')
+
+    const initialSeed = seedLocalProfileFromSettings(
+      { themeLightVars: '--primary-100: #4dd0e1;' },
+      {}
+    )
+    expect(initialSeed.themeLightVars).toBe('--primary-100: #4dd0e1;')
   })
 
   it('boş lokal değer paylaşılan ayarı ezmez', () => {

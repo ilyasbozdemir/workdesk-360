@@ -32,11 +32,19 @@ export const LOCAL_PROFILE_KEYS = [
   'adminTitle',
   'ekapUsername',
   'ekapPassword',
-  'useDesktopUserAsDefault'
+  'useDesktopUserAsDefault',
+  'themeLightVars',
+  'themeDarkVars'
 ] as const
 
 export type LocalProfileKey = (typeof LOCAL_PROFILE_KEYS)[number]
 export type LocalProfile = Partial<Record<LocalProfileKey, string>>
+
+/**
+ * Boş string ('') değerinin anlamlı bir kullanıcı tercihi olduğu lokal anahtarlar
+ * (örn. tema için "Varsayılan (Siyah/Beyaz)" seçimi '' olarak saklanır).
+ */
+const ALLOW_EMPTY_LOCAL_KEYS = new Set<LocalProfileKey>(['themeLightVars', 'themeDarkVars'])
 
 export function isLocalProfileKey(key: string): key is LocalProfileKey {
   return (LOCAL_PROFILE_KEYS as readonly string[]).includes(key)
@@ -64,7 +72,8 @@ export function partitionSettingsMap(settingsMap: Record<string, string>): {
 
 /**
  * Lokal profil değerlerini ayar nesnesinin üzerine yazar (lokal kazanır).
- * Boş lokal değerler çalışma dosyasındaki değeri ezmez.
+ * Boş lokal değerler çalışma dosyasındaki değeri ezmez; ancak tema değişkenleri
+ * (ALLOW_EMPTY_LOCAL_KEYS) için boş string "Varsayılan tema" tercihi olduğundan ezer.
  */
 export function mergeLocalProfile<T extends Record<string, unknown>>(
   settingsObj: T,
@@ -73,7 +82,7 @@ export function mergeLocalProfile<T extends Record<string, unknown>>(
   const merged: Record<string, unknown> = { ...settingsObj }
   for (const key of LOCAL_PROFILE_KEYS) {
     const value = local[key]
-    if (typeof value === 'string' && value.length > 0) {
+    if (typeof value === 'string' && (value.length > 0 || ALLOW_EMPTY_LOCAL_KEYS.has(key))) {
       merged[key] = value
     }
   }
@@ -83,6 +92,7 @@ export function mergeLocalProfile<T extends Record<string, unknown>>(
 /**
  * İlk geçiş: lokal profil boşsa mevcut (paylaşılan) değerlerle bir kez tohumlar.
  * Sonrasında her PC kendi lokal değerini kullanır; tohumlama bir daha çalışmaz.
+ * Tema değişkenlerinde (ALLOW_EMPTY_LOCAL_KEYS) açıkça '' kaydedilmişse yeniden tohumlanmaz.
  */
 export function seedLocalProfileFromSettings(
   settingsObj: Record<string, unknown>,
@@ -91,7 +101,10 @@ export function seedLocalProfileFromSettings(
   const seeded: LocalProfile = { ...local }
   for (const key of LOCAL_PROFILE_KEYS) {
     const current = seeded[key]
-    if (current === undefined || current === '') {
+    const shouldSeed = ALLOW_EMPTY_LOCAL_KEYS.has(key)
+      ? current === undefined
+      : current === undefined || current === ''
+    if (shouldSeed) {
       const fromSettings = settingsObj[key]
       if (typeof fromSettings === 'string' && fromSettings.length > 0) {
         seeded[key] = fromSettings
