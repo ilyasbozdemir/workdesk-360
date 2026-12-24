@@ -3,7 +3,7 @@ import {
   getBelgeYazdirmaAyari,
   getYazdirmaProfilSecenekleri,
   YAZDIRMA_PROFILLERI
-} from '../dosyaDetay.print.config'
+} from '../config/dosyaDetay.print.config'
 
 describe('dosyaDetay.print.config (belge bazlı yazdırma)', () => {
   it('profil yoksa güvenli varsayılanı döner', () => {

@@ -1,11 +1,11 @@
 import React, { useState } from 'react'
 import { AlertCircle, CheckCircle2, Loader2, Save, X } from 'lucide-react'
-import { useYeniDosyaScreen } from '../../dosyalar/yeni.hooks'
-import type { YeniDosyaTabProps } from '../../dosyalar/types'
-import { GenelBilgilerVeIdariAntetSection } from '../../dosyalar/tabs/components/genel-bilgiler/GenelBilgilerVeIdariAntetSection'
-import { MaliAnalizVeButceSection } from '../../dosyalar/tabs/components/genel-bilgiler/MaliAnalizVeButceSection'
-import { IhaleVeTeklifFinansalSection } from '../../dosyalar/tabs/components/genel-bilgiler/IhaleVeTeklifFinansalSection'
-import { SorumlularVeSurecTarihleriSection } from '../../dosyalar/tabs/components/genel-bilgiler/SorumlularVeSurecTarihleriSection'
+import { useYeniDosyaScreen } from '../../../dosyalar/yeni.hooks'
+import type { YeniDosyaTabProps } from '../../../dosyalar/types'
+import { GenelBilgilerVeIdariAntetSection } from '../../../dosyalar/tabs/components/genel-bilgiler/GenelBilgilerVeIdariAntetSection'
+import { MaliAnalizVeButceSection } from '../../../dosyalar/tabs/components/genel-bilgiler/MaliAnalizVeButceSection'
+import { IhaleVeTeklifFinansalSection } from '../../../dosyalar/tabs/components/genel-bilgiler/IhaleVeTeklifFinansalSection'
+import { SorumlularVeSurecTarihleriSection } from '../../../dosyalar/tabs/components/genel-bilgiler/SorumlularVeSurecTarihleriSection'
 
 export type DosyaDetayV2FormMode = 'genel' | 'finans' | 'sorumlular' | 'all'
 

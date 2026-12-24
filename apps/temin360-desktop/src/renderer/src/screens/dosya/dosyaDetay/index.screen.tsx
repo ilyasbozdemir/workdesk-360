@@ -5,12 +5,8 @@ import { useTabStore } from "../../../store/tabStore";
 import { useWorkspaceStore } from "../../../store/workspaceStore";
 import { useGlobalDocumentPreviewStore } from "../../../store/globalDocumentPreviewStore";
 import { APP_ROUTES } from "../../../constants/routeConstants";
-import { DosyaMerkeziView } from "./DosyaMerkeziView";
-import {
-  DosyaDetayV2,
-  type DosyaDetayV2Firma,
-  type DosyaDetayV2Kalem,
-} from "./DosyaDetayV2";
+import { DosyaDetayV2 } from "./v2/index.screen";
+import type { DosyaDetayV2Firma, DosyaDetayV2Kalem } from "./v2/index.types";
 import { parseCombinedContact } from "../../firmalar/utils/parseCombinedContact";
 import {
   type Aksiyon,
@@ -24,8 +20,6 @@ import {
   type QuickTool,
   STAGES,
 } from "./merkez/types";
-import { InlineBelgeOnizleme } from "./InlineBelgeOnizleme";
-import { BelgeYonetimPanel } from "./merkez/BelgeYonetimPanel";
 import { DosyaNotlariWidget } from "../../notlar/components/DosyaNotlariWidget";
 import { DosyaEvrakAkisiScreen } from "../sub-screens/DosyaEvrakAkisi";
 import { openGlobalModal } from "../../../store/globalModalStore";
@@ -183,29 +177,9 @@ export default function DosyaDetayScreen(
     setTeslimTarihi,
     handleUpdateDosya,
     handleUpsertBelge,
-    handleUpdateBelge,
     handleDeleteBelge,
     handleEditDosya,
   } = takip;
-
-  const [manageBelgelerOpen, setManageBelgelerOpen] = useState(false);
-  const [viewVersion, setViewVersion] = useState<"v1" | "v2">(() => {
-    try {
-      const saved = localStorage.getItem("temin360_dosya_detay_view_version");
-      return saved === "v2" ? "v2" : "v1";
-    } catch {
-      return "v1";
-    }
-  });
-
-  const handleChangeViewVersion = (next: "v1" | "v2"): void => {
-    setViewVersion(next);
-    try {
-      localStorage.setItem("temin360_dosya_detay_view_version", next);
-    } catch {
-      // ignore storage errors
-    }
-  };
 
   // Gerçek veriden türetilen temel DosyaViewModel
   const derivedVm = useMemo<DosyaViewModel | null>(() => {
@@ -502,35 +476,7 @@ export default function DosyaDetayScreen(
     void handleUpdateDosya({ preventDefault: () => {} } as React.FormEvent);
   };
 
-  const viewSwitcher = (
-    <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
-      <button
-        type="button"
-        onClick={() => handleChangeViewVersion("v1")}
-        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-          viewVersion === "v1"
-            ? "border border-slate-200 bg-white text-slate-900 shadow-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-        }`}
-      >
-        V1 Klasik
-      </button>
-      <button
-        type="button"
-        onClick={() => handleChangeViewVersion("v2")}
-        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-          viewVersion === "v2"
-            ? "bg-blue-600 text-white shadow-xs"
-            : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-        }`}
-      >
-        V2 Yeni
-      </button>
-    </div>
-  );
-
-  if (viewVersion === "v2") {
-    const rawWinner = firmalar?.[vm.kazananIndex] as
+  const rawWinner = firmalar?.[vm.kazananIndex] as
       | {
         id?: number;
         firma_id?: number;
@@ -742,73 +688,7 @@ export default function DosyaDetayScreen(
               />
             )
             : null}
-          viewSwitcher={viewSwitcher}
         />
       </div>
     );
-  }
-
-  return (
-    <div className="w-full">
-      <div className="flex justify-end px-3 pt-2 md:px-5">
-        {viewSwitcher}
-      </div>
-      <DosyaMerkeziView
-        vm={vm}
-        onChange={handleVmChange}
-        onBelgeAc={openBelge}
-        onBelgeYazdir={openBelge}
-        onAksiyon={handleAksiyon}
-        onKaydet={handleKaydet}
-        onOpenStage={handleOpenStage}
-        onManageBelgeler={() => setManageBelgelerOpen((v) => !v)}
-        belgeYonetimSlot={manageBelgelerOpen
-          ? (
-            <BelgeYonetimPanel
-              onClose={() => setManageBelgelerOpen(false)}
-              dbBelgeler={dbBelgeler || []}
-              standardDocs={INITIAL_DOCS}
-              onCreate={(name, signed) => handleUpsertBelge(name, signed)}
-              onUpdate={handleUpdateBelge}
-              onDelete={handleDeleteBelge}
-            />
-          )
-          : null}
-        quickTools={QUICK_TOOLS}
-        onQuickTool={(tool) => {
-          if (tool.id === "surec-yonetimi") {
-            handleAksiyon("surec-yonetimi");
-            return;
-          }
-          navigateToRoute(tool.to);
-        }}
-        notlarSlot={activeDosyaId
-          ? (
-            <DosyaNotlariWidget
-              dosyaId={activeDosyaId}
-              dosyaNo={activeDosya?.temin_no}
-            />
-          )
-          : null}
-        belgelerSlot={
-          <DosyaEvrakAkisiScreen
-            embedded
-            initialDosyaId={activeDosya.id}
-          />
-        }
-        renderBelgeOnizleme={(doc) => {
-          const templateId = resolveDocTemplateCode(doc);
-          return (
-            <InlineBelgeOnizleme
-              key={`${activeDosyaId ?? "none"}-${templateId}`}
-              templateId={templateId}
-              dosyaId={activeDosyaId}
-              docTitle={doc.n}
-              onOpenFull={() => openBelge(doc)}
-            />
-          );
-        }}
-      />
-    </div>
-  );
 }

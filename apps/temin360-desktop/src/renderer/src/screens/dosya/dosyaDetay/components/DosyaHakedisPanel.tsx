@@ -15,23 +15,23 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { APP_ROUTES } from "../../../constants/routeConstants";
-import { cn } from "../../../utils/cn";
-import { AY_ISIMLERI, yiUfeService } from "../../../services/yiUfeService";
+import { APP_ROUTES } from "../../../../constants/routeConstants";
+import { cn } from "../../../../utils/cn";
+import { AY_ISIMLERI, yiUfeService } from "../../../../services/yiUfeService";
 import {
   type FiyatFarkiModu,
   type FiyatFarkiParametreleri,
   HAKEDIS_2024_MEVZUAT,
   type HakedisKalem,
   type KesintiParametreleri,
-} from "../../hakedis/types";
+} from "../../../hakedis/types";
 import {
   calculateFiyatFarki,
   calculateKesintilerVeNet,
   calculateMetrajTotals,
-} from "../../hakedis/utils/hakedisCalculators";
-import { type DosyaDetayV2Firma, type DosyaDetayV2Kalem } from "./DosyaDetayV2";
-import { fmt } from "./merkez/types";
+} from "../../../hakedis/utils/hakedisCalculators";
+import { type DosyaDetayV2Firma, type DosyaDetayV2Kalem } from "../v2/index.types";
+import { fmt } from "../merkez/types";
 
 export interface DosyaHakedisKaydi {
   id: string;

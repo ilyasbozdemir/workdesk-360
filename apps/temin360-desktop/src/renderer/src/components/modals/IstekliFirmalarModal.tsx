@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { Modal } from '../ui/Modal'
 import { type Doc, fmt } from '../../screens/dosya/dosyaDetay/merkez/types'
-import type { DosyaDetayV2Firma } from '../../screens/dosya/dosyaDetay/DosyaDetayV2'
+import type { DosyaDetayV2Firma } from '../../screens/dosya/dosyaDetay/v2/index.types'
 
 export interface IstekliFirmalarModalProps {
   isOpen: boolean

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { DosyaDetayV2Firma } from '../screens/dosya/dosyaDetay/DosyaDetayV2'
+import type { DosyaDetayV2Firma } from '../screens/dosya/dosyaDetay/v2/index.types'
 import type { Doc } from '../screens/dosya/dosyaDetay/merkez/types'
 
 /**

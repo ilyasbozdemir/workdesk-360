@@ -1,4 +1,4 @@
-import { teminMeta } from '../../../constants/teminTurleri'
+import { teminMeta } from '../../../../constants/teminTurleri'
 
 /**
  * Dosya Detayı & Denetim Merkezi birleşik ekranının menü/aşama konfigürasyonu.

@@ -11,7 +11,7 @@ const DosyaDataInspectorScreen = lazyRoute(() =>
   import("../screens/dosyalar/DosyaDataInspectorScreen")
 );
 export const DosyaDetayScreen = lazyRoute(() =>
-  import("../screens/dosya/dosyaDetay/DosyaDetayScreen")
+  import("../screens/dosya/dosyaDetay/index.screen")
 );
 const CiktiMerkeziScreen = lazyRoute(
   () => import("../screens/dosya/CiktiMerkezi.screen"),

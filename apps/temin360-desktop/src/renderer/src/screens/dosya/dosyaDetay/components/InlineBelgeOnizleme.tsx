@@ -8,10 +8,10 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useDocumentPreviewData } from "../components/DocumentPreviewModalV3/hooks/useDocumentPreviewData";
-import { DocumentPreviewCanvas } from "../components/DocumentPreviewModalV3/components/DocumentPreviewCanvas";
+import { useDocumentPreviewData } from "../../components/DocumentPreviewModalV3/hooks/useDocumentPreviewData";
+import { DocumentPreviewCanvas } from "../../components/DocumentPreviewModalV3/components/DocumentPreviewCanvas";
 
-interface InlineBelgeOnizlemeProps {
+export interface InlineBelgeOnizlemeProps {
   templateId: string;
   dosyaId?: number | null;
   docTitle?: string;

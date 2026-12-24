@@ -3,7 +3,7 @@ import {
   DOSYA_DETAY_TABS,
   getDosyaDetayMenu,
   normalizeAlimTuru
-} from '../dosyaDetay.menu.config'
+} from '../config/dosyaDetay.menu.config'
 
 describe('dosyaDetay.menu.config (alım türüne göre menü)', () => {
   it('bilinmeyen türü mal alımına düşürür', () => {
