@@ -68,7 +68,7 @@ jobs:
       - name: Pre-release Unit & Integration Tests
         run: |
           pnpm --filter @temin360/document-templates test
-          pnpm --filter temin360-desktop test
+          pnpm --filter temin360-desktop test:electron
           pnpm --filter flowdesk-desktop test
 
       - name: Build and Package Temin 360 Desktop

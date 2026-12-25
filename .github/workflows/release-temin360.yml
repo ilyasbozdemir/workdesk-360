@@ -56,7 +56,7 @@ jobs:
           pnpm --filter temin360-desktop typecheck:node
           pnpm --filter temin360-desktop typecheck:web
           pnpm --filter @temin360/document-templates test
-          pnpm --filter temin360-desktop test
+          pnpm --filter temin360-desktop test:electron
 
       - name: Build and Package Temin 360
         working-directory: apps/temin360-desktop

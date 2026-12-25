@@ -16,8 +16,8 @@ describe("Uygulama Bazlı Şema Manifestleri (Multi-Desktop Architecture)", () =
     expect(manifest.app).toBe("temin360-desktop");
     expect(manifest.target_scope).toBe("dogrudan-temin");
     expect(manifest.version).toBe(pkg.version);
-    expect(manifest.schema_max).toBe(55);
-    expect(getAppSchemaMax("temin360-desktop")).toBe(55);
+    expect(manifest.schema_max).toBe(56);
+    expect(getAppSchemaMax("temin360-desktop")).toBe(56);
 
     const v46Change = manifest.changes.find((c) => c.schema === 46);
     expect(v46Change).toBeDefined();

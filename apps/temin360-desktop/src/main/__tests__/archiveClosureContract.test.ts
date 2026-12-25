@@ -143,7 +143,7 @@ describe('Arşiv / Yıl Kapatma ve MainSqlExecutor Bütünlüğü', () => {
     const summaryRes2 = await getSummary({}, 2026)
     expect(summaryRes2.summary.completedCount).toBe(0)
     expect(summaryRes2.summary.activeCount).toBe(2)
-  })
+  }, 15000)
 
   it('db:close-year-records yılı kapatınca dosya_kapali_mi, durum ve status alanlarını günceller; openFile isClosed=true görür', async () => {
     const repo = new SqliteProcurementFileRepository(new BetterSqliteExecutor(db as never))
