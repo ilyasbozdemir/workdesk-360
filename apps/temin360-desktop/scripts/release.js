@@ -353,7 +353,6 @@ const releaseTargets = [
   'package.json',
   'apps/temin360-desktop/package.json',
   'apps/ihale360-desktop/package.json',
-  'apps/flowdesk-desktop/package.json',
   'packages/database/package.json',
   'packages/document-templates/package.json',
   'packages/document-engine/package.json',

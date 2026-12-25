@@ -43,9 +43,6 @@ jobs:
           if [ -d "apps/ihale360-desktop" ]; then
             (cd apps/ihale360-desktop && npm pkg set version=$VERSION)
           fi
-          if [ -d "apps/flowdesk-desktop" ]; then
-            (cd apps/flowdesk-desktop && npm pkg set version=$VERSION)
-          fi
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -63,13 +60,11 @@ jobs:
           pnpm check:schema
           pnpm --filter temin360-desktop typecheck:node
           pnpm --filter temin360-desktop typecheck:web
-          pnpm --filter flowdesk-desktop typecheck
 
       - name: Pre-release Unit & Integration Tests
         run: |
           pnpm --filter @temin360/document-templates test
           pnpm --filter temin360-desktop test:electron
-          pnpm --filter flowdesk-desktop test
 
       - name: Build and Package Temin 360 Desktop
         working-directory: apps/temin360-desktop
@@ -82,15 +77,6 @@ jobs:
       - name: Build and Package İhale 360 Desktop
         if: hashFiles('apps/ihale360-desktop/package.json') != ''
         working-directory: apps/ihale360-desktop
-        run: pnpm build && npx electron-builder --win --x64 -p never
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ELECTRON_MIRROR: "https://cdn.npmmirror.com/binaries/electron/"
-          ELECTRON_BUILDER_BINARIES_MIRROR: "https://cdn.npmmirror.com/binaries/electron-builder-binaries/"
-
-      - name: Build and Package FlowDesk 360 Desktop
-        if: hashFiles('apps/flowdesk-desktop/package.json') != ''
-        working-directory: apps/flowdesk-desktop
         run: pnpm build && npx electron-builder --win --x64 -p never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -125,8 +111,6 @@ jobs:
             apps/temin360-desktop/dist-local/*.exe
             apps/temin360-desktop/dist-local/*.exe.blockmap
             apps/temin360-desktop/dist-local/latest.yml
-            apps/flowdesk-desktop/dist-local/*.exe
-            apps/flowdesk-desktop/dist-local/*.exe.blockmap
           draft: false
           prerelease: ${{ steps.prep.outputs.is_prerelease == 'true' }}
           make_latest: ${{ steps.prep.outputs.make_latest }}
