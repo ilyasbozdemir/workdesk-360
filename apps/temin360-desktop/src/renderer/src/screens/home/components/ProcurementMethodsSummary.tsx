@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronRight, Info, Scale } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { APP_ROUTES } from '../../../constants/routeConstants'
-import type { DashboardStats } from '../dashboard.hooks'
+import type { DashboardStats } from '../home.hooks'
 
 interface ProcurementMethodsSummaryProps {
   procurementMode: 'dogrudan_temin' | 'ihale' | 'devlet_ihale_2886' | 'all'

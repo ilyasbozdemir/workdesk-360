@@ -4,22 +4,22 @@ import { persist2886ActiveDosya } from '../../components/layout/temin-selector/t
 
 // Modular Subcomponents & Helpers
 import { ActiveDosyaCard } from './components/ActiveDosyaCard'
-import { DashboardHeroV3 } from './components/DashboardHeroV3'
-import { DashboardKpiCardsV2 } from './components/DashboardKpiCardsV2'
+import { HomeHero } from './components/HomeHero'
+import { HomeKpiCards } from './components/HomeKpiCards'
 import { CostDistributionSection } from './components/CostDistributionSection'
 import { LivePipelineSection } from './components/LivePipelineSection'
 import { InstitutionCardV2 } from './components/InstitutionCardV2'
 import { AnnouncementsCardV2 } from './components/AnnouncementsCardV2'
 import { AiMissingModal } from './components/AiMissingModal'
 import { KikLimitVeBirimAnalizSection } from './components/KikLimitVeBirimAnalizSection'
-import { getDtFileColor, getDtFileText } from './components/dashboardV2.helpers'
-import { useDashboardV2Logic } from './components/useDashboardV2Logic'
+import { getDtFileColor, getDtFileText } from './components/home.helpers'
+import { useHomeLogic } from './components/useHomeLogic'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { formatTRY } from '@renderer/utils/formatters'
 
 const formatCurrency = (value: number): string => formatTRY(value || 0)
 
-export default function DashboardScreenV2(): React.JSX.Element {
+export default function HomeScreen(): React.JSX.Element {
   const {
     navigate,
     institutionName,
@@ -61,7 +61,7 @@ export default function DashboardScreenV2(): React.JSX.Element {
     filteredDosyalar,
     activeDosya,
     resolveAsamaDetails
-  } = useDashboardV2Logic()
+  } = useHomeLogic()
 
   return (
     <div className="flex flex-col gap-6 w-full max-w-412.5 mx-auto pb-12 animate-in fade-in slide-in-from-bottom-3 duration-500 text-slate-800 dark:text-slate-100">
@@ -93,7 +93,7 @@ export default function DashboardScreenV2(): React.JSX.Element {
       )}
 
       {/* 2. TEMİN 360 HERO HEADER (V3 Dinamik Modül & Komuta Merkezi) */}
-      <DashboardHeroV3
+      <HomeHero
         procurementMode={procurementMode}
         onSwitchMode={switchProcurementMode}
         isIhale={isIhale || procurementMode === 'devlet_ihale_2886'}
@@ -128,7 +128,7 @@ export default function DashboardScreenV2(): React.JSX.Element {
       />
 
       {/* 3. ANA KPI & METRİK KARTLARI */}
-      <DashboardKpiCardsV2
+      <HomeKpiCards
         stats={stats}
         isLoading={isLoading}
         kikLimit={kikLimit}

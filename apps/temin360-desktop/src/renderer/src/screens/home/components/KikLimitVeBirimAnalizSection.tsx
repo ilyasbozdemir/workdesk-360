@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { cn } from '../../../utils/cn'
-import type { DashboardStats, KikLimitStat, BirimHarcamaStat } from '../dashboard.hooks'
+import type { DashboardStats, KikLimitStat, BirimHarcamaStat } from '../home.hooks'
 
 interface KikLimitVeBirimAnalizSectionProps {
   stats: DashboardStats

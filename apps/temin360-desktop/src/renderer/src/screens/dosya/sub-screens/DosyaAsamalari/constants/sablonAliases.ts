@@ -1,73 +1,33 @@
-export const SABLON_ALIAS_MAP: Record<string, string[]> = {
-  'son-alim-fiyat-cetveli': [
-    'son-alim-fiyat-cetveli',
-    'son-alim',
-    'son-alim-fiyatlari',
-    'sonalimfiyatcetveli'
-  ],
-  'teklif-isteme-mektubu': [
-    'fiyat-arastirma-mektubu',
-    'arastirma-mektubu',
-    'birim-fiyat-teklif-mektubu',
-    'teklif-isteme-mektubu'
-  ],
-  'teklif-mektubu-dagitim': [
-    'dagitim-cizelgesi',
-    'teklif-mektubu-dagitim-cizelgesi',
-    'teklif-mektubu-dagitim'
-  ],
-  'teklif-mektubu-dagitim-karma': [
-    'dagitim-cizelgesi-karma',
-    'teklif-mektubu-dagitim-karma',
-    'teklif-mektubu-karma'
-  ],
-  'firmalar-teklif-cetveli': [
-    'birim-fiyat-teklif-cetveli',
-    'firmalar-teklif-cetveli',
-    'piyasa-fiyat-arastirmasi-sonuc-cetveli'
-  ],
-  'yasaklilik-sorgulama-tutanagi': [
-    'yasaklilik-sorgulama-tutanagi',
-    'yasaklilik-sorgulama',
-    'ekap-yasaklilik'
-  ],
-  'piyasa-fiyat-arastirma-gorevlendirmesi': ['piyasa-fiyat-arastirma-gorevlendirmesi'],
-  'piyasa-fiyat-arastirma-tutanagi': [
-    'piyasa-fiyat-arastirma-tutanagi',
-    'fiyat-arastirmasi-tutanagi'
-  ],
-  'yaklasik-maliyet-cetveli': ['yaklasik-maliyet-cetveli', 'yaklasik-maliyet-hesap-cetveli'],
-  'dogrudan-temin-onay-belgesi': [
-    'dogrudan-temin-onay-belgesi',
-    'idare-onay-belgesi',
-    'onay-belgesi'
-  ],
-  'komisyon-gorevlendirme-onayi': [
-    'komisyon-gorevlendirme-onayi',
-    'gorevlendirme-onayi',
-    'yaklasik-maliyet-tespit-komisyonu',
-    'piyasa-fiyat-arastirma-gorevlendirmesi'
-  ],
-  'yaklasik-maliyet-tespit-komisyonu': [
-    'yaklasik-maliyet-tespit-komisyonu',
-    'komisyon-gorevlendirme-onayi',
-    'gorevlendirme-onayi',
-    'piyasa-fiyat-arastirma-gorevlendirmesi'
-  ],
-  'komisyon-gorevlendirme-onayi-eki': [
-    'komisyon-gorevlendirme-onayi-eki',
-    'gorevlendirme-onay-eki',
-    'komisyon-atama-onay-eki'
-  ],
-  'muayene-kabul-komisyonu': [
-    'muayene-kabul-komisyonu',
-    'muayene-kabul-ve-tespit-komisyonu',
-    'komisyon-gorevlendirme-onayi'
-  ]
-}
-
+import {
+  getTemplateAliases,
+  toCanonicalDocId,
+  CANONICAL_TEMPLATE_ALIASES
+} from '@temin360/direct-procurement-core'
 import { normalizeForMatch } from '@renderer/utils/formatters'
-export { normalizeForMatch }
+
+export { normalizeForMatch, getTemplateAliases, toCanonicalDocId }
+
+/**
+ * Tek doğruluk kaynağı `@temin360/direct-procurement-core` içindeki
+ * `CANONICAL_TEMPLATE_ALIASES` haritasıdır.
+ * Geriye dönük uyumluluk için `SABLON_ALIAS_MAP[key]` okumalarını core paketine yönlendirir.
+ */
+export const SABLON_ALIAS_MAP: Record<string, string[]> = new Proxy(
+  {} as Record<string, string[]>,
+  {
+    get: (_target, prop: string) => {
+      if (typeof prop !== 'string') return undefined
+      const clean = prop.replace(/\.html$/, '').toLowerCase().trim()
+      if (!clean) return undefined
+      return getTemplateAliases(clean)
+    },
+    has: (_target, prop: string) => {
+      if (typeof prop !== 'string') return false
+      const clean = prop.replace(/\.html$/, '').toLowerCase().trim()
+      return clean in CANONICAL_TEMPLATE_ALIASES
+    }
+  }
+)
 
 export function findSablonByAlias(sablons: any[] | undefined | null, targetKey: string): any {
   if (!sablons || sablons.length === 0 || !targetKey) return null
@@ -76,7 +36,7 @@ export function findSablonByAlias(sablons: any[] | undefined | null, targetKey: 
     .replace(/\.html$/, '')
     .toLowerCase()
     .trim()
-  const candidateKeys = SABLON_ALIAS_MAP[cleanTarget] || [cleanTarget]
+  const candidateKeys = getTemplateAliases(cleanTarget)
 
   // 1. Exact match on dosya_adi (with or without .html)
   for (const key of candidateKeys) {

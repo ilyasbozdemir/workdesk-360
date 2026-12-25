@@ -1,17 +1,20 @@
-import React from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   AlertTriangle,
+  ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
   Gavel,
+  Info,
   KeyRound,
   Plus,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react'
 import { APP_ROUTES } from '../../../constants/routeConstants'
-import type { DashboardStats } from '../dashboard.hooks'
+import type { DashboardStats } from '../home.hooks'
 
 export type HeroProcurementMode =
   | 'all'
@@ -24,12 +27,25 @@ export interface SmartAlertItem {
   id?: string | number
   title: string
   message: string
+  type?: 'error' | 'warning' | 'info'
   actionText: string
   actionLink: string
   actionSearch?: Record<string, unknown>
 }
 
-export interface DashboardHeroV3Props {
+const DISMISSED_ALERTS_STORAGE_KEY = 'temin360_dismissed_smart_alerts'
+
+function readDismissedAlertIds(): string[] {
+  try {
+    const raw = localStorage.getItem(DISMISSED_ALERTS_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+export interface HomeHeroProps {
   procurementMode?:
     | 'all'
     | 'dogrudan_temin'
@@ -52,7 +68,7 @@ export interface DashboardHeroV3Props {
   smartAlerts: SmartAlertItem[]
 }
 
-export const DashboardHeroV3: React.FC<DashboardHeroV3Props> = ({
+export const HomeHero: React.FC<HomeHeroProps> = ({
   procurementMode,
   isIhale: propIsIhale,
   currentDate,
@@ -79,6 +95,58 @@ export const DashboardHeroV3: React.FC<DashboardHeroV3Props> = ({
       : isIhaleMode
         ? 'İhale Yetkilisi'
         : 'Harcama Yetkilisi / Satın Alma'
+
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() => readDismissedAlertIds())
+  const [alertIndex, setAlertIndex] = useState(0)
+
+  const visibleAlerts = useMemo(
+    () => (smartAlerts || []).filter((a) => !dismissedIds.includes(String(a.id ?? a.title))),
+    [smartAlerts, dismissedIds]
+  )
+
+  useEffect(() => {
+    if (alertIndex >= visibleAlerts.length) {
+      setAlertIndex(0)
+    }
+  }, [alertIndex, visibleAlerts.length])
+
+  const activeAlert = visibleAlerts[alertIndex] || null
+
+  const handleDismissAlert = (alert: SmartAlertItem): void => {
+    const key = String(alert.id ?? alert.title)
+    const next = Array.from(new Set([...dismissedIds, key]))
+    setDismissedIds(next)
+    try {
+      localStorage.setItem(DISMISSED_ALERTS_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const alertStyles =
+    activeAlert?.type === 'error'
+      ? {
+          wrap: 'border-rose-200/80 dark:border-rose-900/50 bg-rose-50/80 dark:bg-rose-950/30',
+          text: 'text-rose-900 dark:text-rose-200',
+          icon: 'text-rose-600 dark:text-rose-400',
+          btn: 'text-rose-700 dark:text-rose-300',
+          isInfo: false
+        }
+      : activeAlert?.type === 'info'
+        ? {
+            wrap: 'border-sky-200/80 dark:border-sky-900/50 bg-sky-50/80 dark:bg-sky-950/30',
+            text: 'text-sky-900 dark:text-sky-200',
+            icon: 'text-sky-600 dark:text-sky-400',
+            btn: 'text-sky-700 dark:text-sky-300',
+            isInfo: true
+          }
+        : {
+            wrap: 'border-amber-200/80 dark:border-amber-900/50 bg-amber-50/80 dark:bg-amber-950/30',
+            text: 'text-amber-900 dark:text-amber-200',
+            icon: 'text-amber-600 dark:text-amber-400',
+            btn: 'text-amber-700 dark:text-amber-300',
+            isInfo: false
+          }
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
@@ -178,26 +246,71 @@ export const DashboardHeroV3: React.FC<DashboardHeroV3Props> = ({
       </div>
 
       {/* Akıllı Durum Uyarısı (Varsa) */}
-      {smartAlerts && smartAlerts.length > 0 && (
-        <div className="px-5 py-2.5 border-t border-amber-200/80 dark:border-amber-900/50 bg-amber-50/80 dark:bg-amber-950/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 text-xs">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>
-              <strong className="font-bold">{smartAlerts[0].title}:</strong>{' '}
-              <span className="text-slate-700 dark:text-slate-300">{smartAlerts[0].message}</span>
+      {activeAlert && (
+        <div
+          className={`px-5 py-2.5 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 ${alertStyles.wrap}`}
+        >
+          <div className={`flex items-center gap-2 text-xs min-w-0 ${alertStyles.text}`}>
+            {alertStyles.isInfo ? (
+              <Info className={`w-3.5 h-3.5 shrink-0 ${alertStyles.icon}`} />
+            ) : (
+              <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${alertStyles.icon}`} />
+            )}
+            <span className="min-w-0">
+              <strong className="font-bold">{activeAlert.title}:</strong>{' '}
+              <span className="text-slate-700 dark:text-slate-300">{activeAlert.message}</span>
             </span>
           </div>
-          <Link
-            to={smartAlerts[0].actionLink as unknown as string}
-            search={smartAlerts[0].actionSearch as unknown as Record<string, unknown>}
-          >
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {visibleAlerts.length > 1 && (
+              <div className="flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAlertIndex((i) => (i - 1 + visibleAlerts.length) % visibleAlerts.length)
+                  }
+                  className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label="Önceki uyarı"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="tabular-nums px-0.5">
+                  {alertIndex + 1}/{visibleAlerts.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAlertIndex((i) => (i + 1) % visibleAlerts.length)}
+                  className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label="Sonraki uyarı"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <Link
+              to={activeAlert.actionLink as unknown as string}
+              search={activeAlert.actionSearch as unknown as Record<string, unknown>}
+            >
+              <button
+                type="button"
+                className={`text-xs font-bold hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0 ${alertStyles.btn}`}
+              >
+                {activeAlert.actionText} <ChevronRight className="w-3 h-3" />
+              </button>
+            </Link>
+
             <button
               type="button"
-              className="text-xs font-bold text-amber-700 dark:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+              onClick={() => handleDismissAlert(activeAlert)}
+              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              title="Bu uyarıyı gizle"
+              aria-label="Bu uyarıyı gizle"
             >
-              {smartAlerts[0].actionText} <ChevronRight className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
-          </Link>
+          </div>
         </div>
       )}
     </div>

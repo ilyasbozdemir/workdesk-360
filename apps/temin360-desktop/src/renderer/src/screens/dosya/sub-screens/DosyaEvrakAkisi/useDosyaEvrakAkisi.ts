@@ -11,6 +11,7 @@ import {
 } from '@renderer/services/rotaDefaultsService'
 import { formatDateString } from '../../contextBuilder/dateHelpers'
 import { resolveTemplateKey, toTrDate } from '@temin360/document-templates'
+import { guessDocumentTemplateCodeFromFileName } from '@temin360/direct-procurement-core'
 import { PrintSettings } from '@renderer/components/ui/ExcelStylePrintModal'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
 
@@ -553,23 +554,7 @@ export function useDosyaEvrakAkisi() {
           }
         }
         if (!targetCode) {
-          const bName = (signed.belge_adi || '').toLowerCase()
-          if (bName.includes('ihtiyaç') || bName.includes('ihtiyac') || bName.includes('lüzum') || bName.includes('talep')) targetCode = 'ihtiyac-listesi'
-          else if (bName.includes('onay')) targetCode = 'dogrudan-temin-onay-belgesi'
-          else if (bName.includes('harcama') && bName.includes('talimat')) targetCode = 'harcama-talimati'
-          else if (bName.includes('görev') || bName.includes('gorev') || bName.includes('atama')) targetCode = 'piyasa-fiyat-arastirma-gorevlendirmesi'
-          else if (bName.includes('isteme') || (bName.includes('fiyat') && bName.includes('mektup'))) targetCode = 'fiyat-arastirma-mektubu'
-          else if (bName.includes('birim') && bName.includes('fiyat')) targetCode = 'birim-fiyat-teklif-mektubu'
-          else if (bName.includes('piyasa') || bName.includes('tutanak') || bName.includes('arastirma')) targetCode = 'piyasa-fiyat-arastirma-tutanagi'
-          else if (bName.includes('maliyet')) targetCode = 'yaklasik-maliyet-cetveli'
-          else if (bName.includes('kabul') && bName.includes('teklif')) targetCode = 'kabul-edilen-teklif'
-          else if (bName.includes('karar') || bName.includes('sonuç') || bName.includes('sonuc')) targetCode = 'dogrudan-temin-onay-belgesi'
-          else if (bName.includes('sözleşme') || bName.includes('sozlesme')) targetCode = 'dogrudan-temin-sozlesmesi'
-          else if (bName.includes('sipariş') || bName.includes('siparis')) targetCode = 'fiyat-arastirma-mektubu'
-          else if (bName.includes('muayene') || bName.includes('kabul')) targetCode = 'muayene-kabul-tutanagi'
-          else if (bName.includes('teslim') || bName.includes('tesellüm') || bName.includes('tesellum')) targetCode = 'luzum-muzekkeresi-teslim-tesellum'
-          else if (bName.includes('ödeme') || bName.includes('odeme') || bName.includes('mif') || bName.includes('tahakkuk')) targetCode = 'odeme-yazisi'
-          else if (bName.includes('pusula') || bName.includes('makbuz')) targetCode = 'harcama-pusulasi'
+          targetCode = guessDocumentTemplateCodeFromFileName(signed.belge_adi)
         }
 
         if (targetCode) {

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
-import { useAnnouncements, useDashboardStats, useSmartAlerts } from '../dashboard.hooks'
+import { useAnnouncements, useDashboardStats, useSmartAlerts } from '../home.hooks'
 import { useDosyalarHooks } from '../../dosyalar/dosyalar.hooks'
 import { useAyarlarHooks } from '../../ayarlar/ayarlar.hooks'
 import { logActivity } from '../../../utils/logger'
@@ -12,14 +12,14 @@ import {
   getInitial2886ActiveDosya
 } from '../../../components/layout/temin-selector/teminSelector.storage'
 import { Dosya2886Item } from '../../../components/layout/temin-selector/teminSelector.types'
-import { buildTeminPillars, getAsamaDetails, getInstitutionTypeLabel } from './dashboardV2.helpers'
+import { buildTeminPillars, getAsamaDetails, getInstitutionTypeLabel } from './home.helpers'
 import { formatTRY } from '@renderer/utils/formatters'
 import { IS_DT_EDITION } from '../../../../../shared/edition'
 
 const formatDashboardCurrency = (value: number): string =>
   formatTRY(value || 0, { maximumFractionDigits: 0 })
 
-export function useDashboardV2Logic() {
+export function useHomeLogic() {
   const navigate = useNavigate()
   const {
     institutionName,
@@ -184,7 +184,43 @@ export function useDashboardV2Logic() {
     queryFn: fetchHarcamaYetkilisi
   })
 
-  const smartAlerts = useSmartAlerts(settings, activeDosyaId, null)
+  // Aktif Dosya Özet Sorgusu (akıllı uyarılar için)
+  const { data: activeDosyaSummary = null } = useQuery({
+    queryKey: ['active_dosya_summary_home', activeDosyaId],
+    enabled: Boolean(activeDosyaId),
+    queryFn: async () => {
+      if (!activeDosyaId) return null
+      try {
+        const [dosyaRes, kalemRes, firmaRes] = await Promise.all([
+          window.electron.ipcRenderer.invoke(
+            'db:query',
+            `SELECT yaklasik_maliyet FROM DATA_TeminDosyasi WHERE id = ?`,
+            [activeDosyaId]
+          ),
+          window.electron.ipcRenderer.invoke(
+            'db:query',
+            `SELECT COUNT(*) as count FROM DATA_TeminKalem WHERE temin_dosya_id = ?`,
+            [activeDosyaId]
+          ),
+          window.electron.ipcRenderer.invoke(
+            'db:query',
+            `SELECT COUNT(DISTINCT firma_id) as count FROM DATA_TeminFirma WHERE temin_dosya_id = ?`,
+            [activeDosyaId]
+          )
+        ])
+        if (!dosyaRes?.success || !dosyaRes.data?.[0]) return null
+        return {
+          malzemeSayisi: Number(kalemRes?.data?.[0]?.count || 0),
+          yaklasikMaliyet: Number(dosyaRes.data[0].yaklasik_maliyet || 0),
+          katilanFirmaSayisi: Number(firmaRes?.data?.[0]?.count || 0)
+        }
+      } catch {
+        return null
+      }
+    }
+  })
+
+  const smartAlerts = useSmartAlerts(settings, activeDosyaId, activeDosyaSummary)
 
   useEffect(() => {
     if (isLoading) return

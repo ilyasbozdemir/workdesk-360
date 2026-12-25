@@ -1,14 +1,14 @@
 import React from 'react'
 import { Building2, Coins, Scale, ShieldCheck, Users } from 'lucide-react'
 
-interface DashboardKpiCardsV2Props {
+interface HomeKpiCardsProps {
   stats: any
   isLoading: boolean
   kikLimit: number
   formatCurrency: (value: number) => string
 }
 
-export const DashboardKpiCardsV2: React.FC<DashboardKpiCardsV2Props> = ({
+export const HomeKpiCards: React.FC<HomeKpiCardsProps> = ({
   stats,
   isLoading,
   kikLimit,

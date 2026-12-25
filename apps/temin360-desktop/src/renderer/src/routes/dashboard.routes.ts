@@ -3,14 +3,14 @@ import { APP_ROUTES } from "../constants/routeConstants";
 import { lazyRoute } from "../utils/lazyRoute";
 import { rootRoute } from "./rootRoute";
 
-const DashboardScreen = lazyRoute(() =>
-  import("../screens/dashboard/index2.screen")
+const HomeScreen = lazyRoute(() =>
+  import("../screens/home/home.screen")
 );
 const HarcamaMerkeziScreen = lazyRoute(() =>
-  import("../screens/dashboard/HarcamaMerkeziScreen")
+  import("../screens/home/HarcamaMerkeziScreen")
 );
 const PiyasaFiyatArastirmasiScreen = lazyRoute(() =>
-  import("../screens/dashboard/PiyasaFiyatArastirmasiScreen")
+  import("../screens/home/PiyasaFiyatArastirmasiScreen")
 );
 const TakipScreen = lazyRoute(
   () => import("../screens/dosyalar/index.screen"),
@@ -36,7 +36,7 @@ export const dashboardRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.DASHBOARD,
-    component: DashboardScreen,
+    component: HomeScreen,
   }),
   createRoute({
     getParentRoute: () => rootRoute,

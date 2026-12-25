@@ -13,6 +13,8 @@ export interface StageDocumentItem {
   id: string;
   label?: string;
   toolbar?: boolean;
+  /** Aynı şablona işaret eden alternatif/kısa Türkçe görünen adlar. */
+  aliases?: string[];
 }
 
 export interface DocumentStageInfo {
@@ -55,7 +57,12 @@ export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
     { id: "ihtiyac-talep-formu", label: "İhtiyaç Talep Formu", toolbar: true },
     { id: "luzum-muzekkeresi", label: "Lüzum Müzekkeresi", toolbar: true },
     { id: "luzum-muzekkeresi-onay-eki", label: "Lüzum Onay Eki", toolbar: true },
-    { id: "dogrudan-temin-onay-belgesi", label: "Onay Belgesi", toolbar: true },
+    {
+      id: "dogrudan-temin-onay-belgesi",
+      label: "Onay Belgesi",
+      toolbar: true,
+      aliases: ["Doğrudan Temin Onay Belgesi", "Sonuç Onay Belgesi"],
+    },
     { id: "harcama-talimati", label: "Harcama Talimatı", toolbar: true },
     { id: "luzum-muzekkeresi-teslim-tesellum", label: "Lüzum Teslim Tesellüm" },
     { id: "komisyon-gorevlendirme-onayi", label: "Komisyon Görevlendirme Onayı" },
@@ -66,10 +73,30 @@ export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
 
   // 2. Aşama: Piyasa Fiyat Araştırması
   2: [
-    { id: "yaklasik-maliyet-cetveli", label: "Yaklaşık Maliyet", toolbar: true },
-    { id: "arastirma-mektubu", label: "Araştırma Mektubu", toolbar: true },
-    { id: "birim-fiyat-teklif-cetveli", label: "Birim Fiyat Cetveli", toolbar: true },
-    { id: "piyasa-fiyat-arastirma-tutanagi", label: "Piyasa Araştırma Tutanağı", toolbar: true },
+    {
+      id: "yaklasik-maliyet-cetveli",
+      label: "Yaklaşık Maliyet",
+      toolbar: true,
+      aliases: ["Yaklaşık Maliyet Cetveli"],
+    },
+    {
+      id: "arastirma-mektubu",
+      label: "Araştırma Mektubu",
+      toolbar: true,
+      aliases: ["Yaklaşık Maliyet Araştırma Mektubu"],
+    },
+    {
+      id: "birim-fiyat-teklif-cetveli",
+      label: "Birim Fiyat Cetveli",
+      toolbar: true,
+      aliases: ["Birim Fiyat Teklif Cetveli"],
+    },
+    {
+      id: "piyasa-fiyat-arastirma-tutanagi",
+      label: "Piyasa Araştırma Tutanağı",
+      toolbar: true,
+      aliases: ["Piyasa Fiyat Tutanağı"],
+    },
     { id: "fiyat-arastirma-mektubu", label: "Fiyat Araştırma ve Teklif Mektubu" },
     { id: "birim-fiyat-teklif-mektubu", label: "Birim Fiyat Teklif Mektubu" },
     { id: "dagitim-cizelgesi", label: "Dağıtım Çizelgesi" },
@@ -78,7 +105,12 @@ export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
 
   // 3. Aşama: Yüklenici & Sipariş İşlemleri
   3: [
-    { id: "kabul-edilen-teklif", label: "Kabul Edilen Teklif", toolbar: true },
+    {
+      id: "kabul-edilen-teklif",
+      label: "Kabul Edilen Teklif",
+      toolbar: true,
+      aliases: ["Kabul ve Sipariş Formu"],
+    },
     { id: "sozlesmeye-davet", label: "Sözleşmeye Davet", toolbar: true },
     { id: "dogrudan-temin-sozlesmesi", label: "Sözleşme", toolbar: true },
     { id: "siparis-mektubu", label: "Sipariş Mektubu" },
@@ -87,8 +119,18 @@ export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
 
   // 4. Aşama: Muayene & Kabul & Ödeme
   4: [
-    { id: "muayene-kabul-komisyonu", label: "Muayene Komisyonu", toolbar: true },
-    { id: "muayene-kabul-tutanagi", label: "Muayene Tutanağı", toolbar: true },
+    {
+      id: "muayene-kabul-komisyonu",
+      label: "Muayene Komisyonu",
+      toolbar: true,
+      aliases: ["Muayene Kabul Komisyonu Görevlendirmesi"],
+    },
+    {
+      id: "muayene-kabul-tutanagi",
+      label: "Muayene Tutanağı",
+      toolbar: true,
+      aliases: ["Muayene Kabul Tutanağı"],
+    },
     { id: "hizmet-isleri-kabul-tutanagi", label: "Hizmet Kabul Tutanağı" },
     { id: "kik048-yapim-gecici-kabul-teklif", label: "KİK048 Geçici Kabul Teklif" },
     { id: "kik049-yapim-gecici-kabul-tutanagi", label: "KİK049 Geçici Kabul Tutanağı" },
@@ -96,15 +138,23 @@ export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
     { id: "kik051-yapim-kesin-kabul-tutanagi", label: "KİK051 Kesin Kabul Tutanağı" },
     { id: "harcama-pusulasi", label: "Harcama Pusulası" },
     { id: "odeme-yazisi", label: "Ödeme Yazısı", toolbar: true },
-    { id: "odeme-emri-belgesi", label: "Ödeme Emri Belgesi" },
-    { id: "tasinir-islem-fisi", label: "Taşınır İşlem Fişi" },
+    {
+      id: "odeme-emri-belgesi",
+      label: "Ödeme Emri Belgesi",
+      aliases: ["Ödeme Emri"],
+    },
+    {
+      id: "tasinir-islem-fisi",
+      label: "Taşınır İşlem Fişi",
+      aliases: ["TİF"],
+    },
   ],
 
   // 5. Aşama: Klasör & Kapaklar
   5: [
     { id: "dogrudan-temin-dosyasi", label: "Dosya Kapağı", toolbar: true },
     { id: "dosya-kapagi", label: "Dosya Kapağı" },
-    { id: "arsiv-etiketi", label: "Arşiv Etiketi" },
+    { id: "arsiv-etiketi", label: "Arşiv Etiketi", aliases: ["Klasör Kapağı"] },
   ],
 };
 
@@ -370,4 +420,142 @@ export function getAdjacentStageTemplate<
   } else {
     return currentIndex > 0 ? stageTemplates[currentIndex - 1] : undefined;
   }
+}
+
+/**
+ * Türkçe karakterleri koruyarak belge adı/etiketi eşleştirmesi için metni normalize eder.
+ */
+export function normalizeDocumentLabel(raw?: string | null): string {
+  return (raw || "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/[^a-zçğıöşü0-9]+/g, " ")
+    .trim();
+}
+
+const DOCUMENT_LABEL_TO_CODE_CACHE: Map<string, string> = (() => {
+  const map = new Map<string, string>();
+  const register = (key: string | undefined, id: string) => {
+    if (!key) return;
+    const norm = normalizeDocumentLabel(key);
+    if (norm && !map.has(norm)) {
+      map.set(norm, id);
+    }
+  };
+
+  for (const stageId of Object.keys(STAGE_DOCUMENT_ITEMS).map(Number)) {
+    for (const item of STAGE_DOCUMENT_ITEMS[stageId] ?? []) {
+      register(item.id, item.id);
+      register(item.label, item.id);
+      if (item.aliases) {
+        for (const alias of item.aliases) {
+          register(alias, item.id);
+        }
+      }
+    }
+  }
+  return map;
+})();
+
+/**
+ * Belge adı, kısa etiketi veya şablon kodunu `STAGE_DOCUMENT_ITEMS` üzerinden
+ * tek doğruluk kaynağından şablon koduna çözümler.
+ */
+export function resolveDocumentTemplateCode(
+  labelOrCode?: string | null,
+): string {
+  const norm = normalizeDocumentLabel(labelOrCode);
+  if (!norm) return "";
+  return DOCUMENT_LABEL_TO_CODE_CACHE.get(norm) || norm.replace(/\s+/g, "-");
+}
+
+/**
+ * Yüklenen veya arşivlenen bir belge dosya/başlık adından en uygun şablon kodunu tahmin eder.
+ * İmzalı belge yükleme ve evrak akışı ekranlarında tek ortak heuristik olarak kullanılır.
+ */
+export function guessDocumentTemplateCodeFromFileName(
+  fileName?: string | null,
+): string {
+  const lower = (fileName || "").toLocaleLowerCase("tr-TR");
+  if (!lower) return "";
+
+  if (
+    lower.includes("ihtiyaç") ||
+    lower.includes("ihtiyac") ||
+    lower.includes("lüzum") ||
+    lower.includes("luzum") ||
+    lower.includes("talep")
+  ) {
+    return "ihtiyac-listesi";
+  }
+  if (lower.includes("harcama") && lower.includes("talimat")) {
+    return "harcama-talimati";
+  }
+  if (lower.includes("onay")) {
+    return "dogrudan-temin-onay-belgesi";
+  }
+  if (
+    lower.includes("görev") ||
+    lower.includes("gorev") ||
+    lower.includes("atama")
+  ) {
+    return "piyasa-fiyat-arastirma-gorevlendirmesi";
+  }
+  if (
+    (lower.includes("teklif") && lower.includes("isteme")) ||
+    (lower.includes("fiyat") && lower.includes("mektup"))
+  ) {
+    return "fiyat-arastirma-mektubu";
+  }
+  if (lower.includes("birim") && lower.includes("fiyat")) {
+    return "birim-fiyat-teklif-mektubu";
+  }
+  if (
+    lower.includes("piyasa") ||
+    lower.includes("tutanak") ||
+    lower.includes("arastirma") ||
+    lower.includes("araştırma")
+  ) {
+    return "piyasa-fiyat-arastirma-tutanagi";
+  }
+  if (lower.includes("maliyet")) {
+    return "yaklasik-maliyet-cetveli";
+  }
+  if (lower.includes("kabul") && lower.includes("teklif")) {
+    return "kabul-edilen-teklif";
+  }
+  if (
+    lower.includes("karar") ||
+    lower.includes("sonuç") ||
+    lower.includes("sonuc")
+  ) {
+    return "dogrudan-temin-onay-belgesi";
+  }
+  if (lower.includes("sözleşme") || lower.includes("sozlesme")) {
+    return "dogrudan-temin-sozlesmesi";
+  }
+  if (lower.includes("sipariş") || lower.includes("siparis")) {
+    return "fiyat-arastirma-mektubu";
+  }
+  if (lower.includes("muayene") || lower.includes("kabul")) {
+    return "muayene-kabul-tutanagi";
+  }
+  if (
+    lower.includes("teslim") ||
+    lower.includes("tesellüm") ||
+    lower.includes("tesellum")
+  ) {
+    return "luzum-muzekkeresi-teslim-tesellum";
+  }
+  if (
+    lower.includes("ödeme") ||
+    lower.includes("odeme") ||
+    lower.includes("mif") ||
+    lower.includes("tahakkuk")
+  ) {
+    return "odeme-yazisi";
+  }
+  if (lower.includes("pusula") || lower.includes("makbuz")) {
+    return "harcama-pusulasi";
+  }
+  return "";
 }

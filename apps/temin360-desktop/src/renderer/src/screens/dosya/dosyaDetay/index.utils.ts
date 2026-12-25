@@ -1,3 +1,7 @@
+import {
+  normalizeDocumentLabel,
+  resolveDocumentTemplateCode,
+} from "@temin360/direct-procurement-core";
 import { parseCombinedContact } from "../../firmalar/utils/parseCombinedContact";
 import type { DosyaDetayV2Firma, DosyaDetayV2Kalem } from "./v2/index.types";
 import {
@@ -23,30 +27,6 @@ export const UNIFIED_AKSIYONLAR: Aksiyon[] = [
   { id: "duzenle", label: "Dosya Bilgileri", icon: "file" },
   { id: "yazdir", label: "Çıktı Merkezi", icon: "printer" },
 ];
-
-export const DOC_NAME_TO_TEMPLATE: Record<string, string> = {
-  "İhtiyaç Listesi": "ihtiyac-listesi",
-  "İhtiyaç Talep Formu": "ihtiyac-talep-formu",
-  "Lüzum Müzekkeresi": "luzum-muzekkeresi",
-  "Lüzum Onay Eki": "luzum-onay-eki",
-  "Harcama Talimatı": "harcama-talimati",
-  "Doğrudan Temin Onay Belgesi": "dogrudan-temin-onay-belgesi",
-  "Araştırma Mektubu": "fiyat-arastirma-mektubu",
-  "Yaklaşık Maliyet Araştırma Mektubu": "arastirma-mektubu",
-  "Birim Fiyat Teklif Cetveli": "birim-fiyat-teklif-mektubu",
-  "Yaklaşık Maliyet Cetveli": "yaklasik-maliyet-cetveli",
-  "Piyasa Fiyat Tutanağı": "piyasa-fiyat-arastirma-tutanagi",
-  "Piyasa Araştırma Görevlendirmesi": "piyasa-fiyat-arastirma-gorevlendirmesi",
-  "Muayene Kabul Komisyonu Görevlendirmesi": "muayene-kabul-komisyonu",
-  "Komisyon Görevlendirme Onayı": "komisyon-gorevlendirme-onayi",
-  "Sonuç Onay Belgesi": "sonuc-onay-belgesi",
-  "Kabul ve Sipariş Formu": "siparis-mektubu",
-  "Muayene Kabul Tutanağı": "muayene-kabul-tutanagi",
-  "TİF": "tasinir-islem-fisi",
-  "Ödeme Emri": "odeme-emri-belgesi",
-  "Klasör Kapağı": "arsiv-etiketi",
-  "Dosya Kapağı": "dosya-kapagi",
-};
 
 export interface RawFirmaRecord {
   id?: number;
@@ -108,16 +88,11 @@ export function normalizeTur(raw?: string | null): "Mal" | "Hizmet" | "Yapım" {
 }
 
 export function normalizeText(raw?: string | null): string {
-  return (raw || "")
-    .toLocaleLowerCase("tr-TR")
-    .replace(/[^a-zçğıöşü0-9]+/g, " ")
-    .trim();
+  return normalizeDocumentLabel(raw);
 }
 
 export function resolveDocTemplateCode(doc: Doc): string {
-  return (
-    DOC_NAME_TO_TEMPLATE[doc.n] || normalizeText(doc.n).replace(/\s+/g, "-")
-  );
+  return resolveDocumentTemplateCode(doc.n);
 }
 
 function getTeklifTutari(raw: RawFirmaRecord): number {
@@ -169,8 +144,7 @@ export function buildDosyaViewModel(params: {
   } = params;
 
   const tur = normalizeTur(activeDosya.tur || activeDosya.alim_turu);
-  const dosyaNo =
-    activeDosya.temin_no ||
+  const dosyaNo = activeDosya.temin_no ||
     (activeDosya.butce_yili
       ? `${activeDosya.butce_yili}/${activeDosya.id}`
       : String(activeDosya.id));
@@ -180,7 +154,9 @@ export function buildDosyaViewModel(params: {
     return {
       ad: raw.kalem_adi || "Kalem",
       tur,
-      miktar: `${Number(raw.miktar || 0)} ${raw.olcu_birimi || raw.birim || "Adet"}`,
+      miktar: `${Number(raw.miktar || 0)} ${
+        raw.olcu_birimi || raw.birim || "Adet"
+      }`,
       kdv: Number(raw.kdv_orani ?? 20),
     };
   });
@@ -247,10 +223,11 @@ export function buildDosyaViewModel(params: {
   return {
     baslik: activeDosya.konu || activeDosya.ad || "Doğrudan Temin Dosyası",
     dosyaNo,
-    birim:
-      activeDosya.birim_adi ||
+    birim: activeDosya.birim_adi ||
       activeDosya.harcama_birimi ||
-      (activeDosya.birim_id ? `Birim #${activeDosya.birim_id}` : "İlgili Birim"),
+      (activeDosya.birim_id
+        ? `Birim #${activeDosya.birim_id}`
+        : "İlgili Birim"),
     tur,
     durum: status === "tamamlandi" ? "tamamlandi" : "devam",
     tarihler: {
@@ -283,14 +260,14 @@ export function buildDosyaViewModel(params: {
     aksiyonlar:
       Number(activeDosya.durum_asama_id || 1) >= 4 || status === "tamamlandi"
         ? [
-            {
-              id: "mali",
-              label: "Mali İşlemler & Ödeme",
-              icon: "wallet",
-              v: "success",
-            },
-            ...UNIFIED_AKSIYONLAR,
-          ]
+          {
+            id: "mali",
+            label: "Mali İşlemler & Ödeme",
+            icon: "wallet",
+            v: "success",
+          },
+          ...UNIFIED_AKSIYONLAR,
+        ]
         : UNIFIED_AKSIYONLAR,
   };
 }
@@ -306,16 +283,14 @@ export function mapRawFirmaToV2(
     raw.resolved_email || raw.eposta || raw.email,
   );
   return {
-    id:
-      raw.master_firma_id ||
+    id: raw.master_firma_id ||
       raw.firma_id ||
       raw.id ||
       options.fallbackFirmaId ||
       null,
     unvan: raw.resolved_unvan || raw.unvan || fallback?.n || "Firma",
     vergiNo: raw.resolved_vergi_no || raw.vergi_no || fallback?.v || null,
-    yetkiliKisi:
-      raw.resolved_yetkili ||
+    yetkiliKisi: raw.resolved_yetkili ||
       raw.yetkili_ad_soyad ||
       raw.yetkili_kisi ||
       null,

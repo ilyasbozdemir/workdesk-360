@@ -33,6 +33,7 @@ export * from "./domain/file/Bidder";
 export * from "./domain/file/QuoteMatrix";
 export * from "./domain/file/AcceptanceRecord";
 export * from "./domain/file/ProcurementStages";
+export * from "./domain/file/templateAliases";
 export * from "./domain/file/StageTransitionRules";
 export * from "./domain/file/events";
 export * from "./domain/profile/DeductionRule";
