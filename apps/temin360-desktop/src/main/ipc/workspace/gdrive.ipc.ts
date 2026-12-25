@@ -35,11 +35,89 @@ export {
 } from './gdriveConflict'
 export type { RemoteBackupFile, RemoteBackupSummary } from './gdriveConflict'
 
+interface RemoteBackupListing {
+  files: RemoteBackupFile[]
+  complete: boolean
+  summary: RemoteBackupSummary
+}
+
 /**
- * Buluttaki manifest özetini okur. Ağ/API hatasında `null` döner; çağıran taraf
- * bu belirsizliği `evaluateUploadConflict` ile REMOTE_UNCERTAIN çakışması olarak
- * ele alır (fail-closed: emin olunamazsa otomatik yükleme durdurulur).
+ * Buluttaki klasör dosya listesini ve manifest özetini okur. Ağ/API hatasında
+ * `null` döner; çağıran taraf bu belirsizliği `evaluateUploadConflict` ile
+ * REMOTE_UNCERTAIN çakışması olarak ele alır (fail-closed: emin olunamazsa
+ * otomatik yükleme durdurulur).
+ *
+ * Tüm sayfalar eksiksiz okunduysa `requireExistingTarget: true` ile hedef
+ * `.temin` dosyası silinmiş yetim `.json` manifestler elenir.
  */
+async function fetchRemoteBackupListing(
+  token: string,
+  folderId: string,
+  projectId: string,
+  options?: {
+    refreshToken?: () => Promise<string | null>
+    onTokenRefreshed?: (newToken: string) => void
+    excludeTargetFileIds?: Iterable<string>
+  }
+): Promise<RemoteBackupListing | null> {
+  try {
+    let activeToken = token
+    const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`)
+    const fields = encodeURIComponent(
+      'nextPageToken,files(id,name,createdTime,modifiedTime,appProperties)'
+    )
+    const files: RemoteBackupFile[] = []
+    let pageToken: string | undefined = undefined
+    const maxPages = 5
+    let page = 0
+
+    do {
+      page++
+      const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''
+      const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=createdTime desc${pageParam}`
+      const res = await runWithTokenRefresh({
+        token: activeToken,
+        execute: (tok) => fetchWithRetry(url, { headers: { Authorization: `Bearer ${tok}` } }),
+        isUnauthorized: (response) => response.status === 401,
+        refreshToken: options?.refreshToken,
+        onTokenRefreshed: (newToken) => {
+          activeToken = newToken
+          options?.onTokenRefreshed?.(newToken)
+        }
+      })
+      if (!res.ok) {
+        console.warn('[Google Drive] Uzak manifest listesi okunamadı:', res.status)
+        return null
+      }
+      const data = (await res.json()) as {
+        nextPageToken?: string
+        files?: RemoteBackupFile[]
+      }
+      if (Array.isArray(data.files)) {
+        files.push(...data.files)
+      }
+      pageToken = data.nextPageToken
+    } while (pageToken && page < maxPages)
+
+    const complete = !pageToken
+    const summary = summarizeRemoteBackups(files, projectId, {
+      requireExistingTarget: complete,
+      excludeTargetFileIds: options?.excludeTargetFileIds
+    })
+
+    if (summary.orphanManifestCount && summary.orphanManifestCount > 0) {
+      console.warn(
+        `[Google Drive] ${summary.orphanManifestCount} yetim manifest (.temin dosyası Drive'da yok) çakışma hesabından hariç tutuldu.`
+      )
+    }
+
+    return { files, complete, summary }
+  } catch (err) {
+    console.warn('[Google Drive] Uzak manifest özeti alınamadı:', err)
+    return null
+  }
+}
+
 async function fetchRemoteBackupSummary(
   token: string,
   folderId: string,
@@ -47,29 +125,70 @@ async function fetchRemoteBackupSummary(
   options?: {
     refreshToken?: () => Promise<string | null>
     onTokenRefreshed?: (newToken: string) => void
+    excludeTargetFileIds?: Iterable<string>
   }
 ): Promise<RemoteBackupSummary | null> {
+  const listing = await fetchRemoteBackupListing(token, folderId, projectId, options)
+  return listing ? listing.summary : null
+}
+
+/**
+ * Hedef `.temin` dosyasının Drive'da gerçekten silinmiş veya çöp kutusunda
+ * olup olmadığını metadata sorgusu ile doğrular. Ağ/5xx hatasında `false` döner
+ * (fail-closed: emin olunamayan dosyayı yetim saymaz).
+ */
+async function isRemoteFileConfirmedMissing(
+  token: string,
+  fileId: string,
+  options?: {
+    refreshToken?: () => Promise<string | null>
+    onTokenRefreshed?: (newToken: string) => void
+  }
+): Promise<boolean> {
   try {
-    const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`)
-    const fields = encodeURIComponent('files(id,name,createdTime,modifiedTime,appProperties)')
-    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=createdTime desc`
     const res = await runWithTokenRefresh({
       token,
-      execute: (activeToken) =>
-        fetchWithRetry(url, { headers: { Authorization: `Bearer ${activeToken}` } }),
+      execute: (tok) =>
+        fetchWithRetry(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,trashed`,
+          { headers: { Authorization: `Bearer ${tok}` } }
+        ),
       isUnauthorized: (response) => response.status === 401,
       refreshToken: options?.refreshToken,
       onTokenRefreshed: options?.onTokenRefreshed
     })
-    if (!res.ok) {
-      console.warn('[Google Drive] Uzak manifest listesi okunamadı:', res.status)
-      return null
+    if (res.status === 404) return true
+    if (res.ok) {
+      const meta = (await res.json()) as { id?: string; trashed?: boolean }
+      return meta.trashed === true
     }
-    const data = (await res.json()) as { files?: RemoteBackupFile[] }
-    return summarizeRemoteBackups(data.files || [], projectId)
-  } catch (err) {
-    console.warn('[Google Drive] Uzak manifest özeti alınamadı:', err)
-    return null
+    return false
+  } catch {
+    return false
+  }
+}
+
+async function cleanupOrphanManifestBestEffort(
+  token: string,
+  manifestFileId: string | null | undefined,
+  reason: string
+): Promise<void> {
+  if (!manifestFileId) return
+  try {
+    const res = await fetchWithRetry(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(manifestFileId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      }
+    )
+    if (res.ok || res.status === 404) {
+      console.log(
+        `[Google Drive] Yetim manifest temizlendi (${manifestFileId}): ${reason}`
+      )
+    }
+  } catch {
+    // Best-effort cleanup
   }
 }
 
@@ -158,14 +277,24 @@ async function pruneOldBackups(
   try {
     const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`)
     const res = await fetchWithRetry(
-      `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime,createdTime)&orderBy=modifiedTime%20desc`,
+      `https://www.googleapis.com/drive/v3/files?q=${query}&pageSize=200&fields=nextPageToken,files(id,name,modifiedTime,createdTime,appProperties)&orderBy=modifiedTime%20desc`,
       {
         headers: { Authorization: `Bearer ${token}` }
       }
     )
     if (res.ok) {
-      const data = (await res.json()) as { files?: Array<{ id: string; name: string }> }
+      const data = (await res.json()) as {
+        nextPageToken?: string
+        files?: Array<{
+          id: string
+          name: string
+          appProperties?: Record<string, string>
+        }>
+      }
       const allFiles = data.files || []
+      const liveTeminIds = new Set(
+        allFiles.filter((f) => f.name?.toLowerCase().endsWith('.temin')).map((f) => f.id)
+      )
       let teminFiles = allFiles.filter((f) => f.name?.toLowerCase().endsWith('.temin'))
 
       if (projectRoot) {
@@ -182,25 +311,39 @@ async function pruneOldBackups(
         }
       }
 
+      const deletedTeminIds = new Set<string>()
       if (teminFiles.length > maxVersions) {
         const toDeleteTemin = teminFiles.slice(maxVersions)
         for (const file of toDeleteTemin) {
           // .temin dosyasını sil
-          await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${file.id}`, {
+          const delRes = await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${file.id}`, {
             method: 'DELETE',
             headers: { Authorization: `Bearer ${token}` }
-          }).catch(console.error)
+          }).catch((e) => {
+            console.error(e)
+            return null
+          })
+          if (delRes && (delRes.ok || delRes.status === 404)) {
+            deletedTeminIds.add(file.id)
+          }
 
-          // Eşleşen .json manifest dosyasını da sil
+          // Eşleşen .json manifest dosyalarını hem targetFileId hem dosya adına göre sil
           const matchingJsonName = file.name.replace(/\.temin$/i, '.json').toLowerCase()
-          const matchingJson = allFiles.find(
-            (jf) => jf.name?.trim().toLowerCase() === matchingJsonName
-          )
-          if (matchingJson) {
-            await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${matchingJson.id}`, {
-              method: 'DELETE',
-              headers: { Authorization: `Bearer ${token}` }
-            }).catch(console.error)
+          const matchingJsons = allFiles.filter((jf) => {
+            if (!jf.name?.toLowerCase().endsWith('.json')) return false
+            return (
+              jf.appProperties?.targetFileId === file.id ||
+              jf.name.trim().toLowerCase() === matchingJsonName
+            )
+          })
+          for (const matchingJson of matchingJsons) {
+            await fetchWithRetry(
+              `https://www.googleapis.com/drive/v3/files/${matchingJson.id}`,
+              {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${token}` }
+              }
+            ).catch(console.error)
           }
 
           // Otomatik budamada da yalnızca harici senkron metadata'sını temizle (yerel iş verisine dokunma)
@@ -216,6 +359,31 @@ async function pruneOldBackups(
           }
         }
       }
+
+      // Tam klasör listesi alındıysa hedef .temin dosyası artık bulunmayan yetim .json manifestleri temizle
+      if (!data.nextPageToken) {
+        const remainingLiveIds = new Set(
+          Array.from(liveTeminIds).filter((id) => !deletedTeminIds.has(id))
+        )
+        const orphanJsons = allFiles.filter((jf) => {
+          if (!jf.name?.toLowerCase().endsWith('.json')) return false
+          const targetId = jf.appProperties?.targetFileId
+          if (!targetId) return false
+          if (remainingLiveIds.has(targetId)) return false
+          if (projectRoot) {
+            const cleanRoot = projectRoot.trim().toLowerCase()
+            if (!jf.name.trim().toLowerCase().startsWith(cleanRoot)) return false
+          }
+          return true
+        })
+        for (const orphan of orphanJsons) {
+          await cleanupOrphanManifestBestEffort(
+            token,
+            orphan.id,
+            `hedef .temin dosyası bulunamadı (${orphan.appProperties?.targetFileId})`
+          )
+        }
+      }
     }
   } catch (err) {
     console.error('Google Drive backup pruning error:', err)
@@ -228,6 +396,11 @@ function broadcastGdriveStatus(payload: {
   error?: string
   fileId?: string
   fileName?: string
+  reason?: string | null
+  localRevision?: number
+  remoteRevision?: number
+  remoteDevices?: string[]
+  suggestNetworkShare?: boolean
 }): void {
   try {
     for (const win of BrowserWindow.getAllWindows()) {
@@ -714,16 +887,35 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
     remoteManifestFileId?: string | null
     remoteSha256?: string | null
     remoteBackupId?: string | null
-  }): Promise<{ ok: true; fileName: string } | { ok: false; error: string }> {
-    const { cleanToken, remoteFileId, remoteFileName } = input
+    refreshToken?: () => Promise<string | null>
+    onTokenRefreshed?: (newToken: string) => void
+  }): Promise<
+    | { ok: true; fileName: string }
+    | { ok: false; error: string; notFound?: boolean; httpStatus?: number }
+  > {
+    const { remoteFileId, remoteFileName } = input
+    let activeToken = input.cleanToken
+    const refreshOpts = {
+      isUnauthorized: (response: Response) => response.status === 401,
+      refreshToken: input.refreshToken,
+      onTokenRefreshed: (newToken: string) => {
+        activeToken = newToken
+        input.onTokenRefreshed?.(newToken)
+      }
+    }
     try {
       // 1. Manifest JSON (varsa) — sha256/boyut doğrulaması buradan beslenir
       let targetManifest: BackupManifest | null = null
       if (input.remoteManifestFileId) {
-        const mRes = await fetchWithRetry(
-          `https://www.googleapis.com/drive/v3/files/${input.remoteManifestFileId}?alt=media`,
-          { headers: { Authorization: `Bearer ${cleanToken}` } }
-        )
+        const mRes = await runWithTokenRefresh({
+          token: activeToken,
+          execute: (tok) =>
+            fetchWithRetry(
+              `https://www.googleapis.com/drive/v3/files/${input.remoteManifestFileId}?alt=media`,
+              { headers: { Authorization: `Bearer ${tok}` } }
+            ),
+          ...refreshOpts
+        })
         if (mRes.ok) {
           const rawM = (await mRes.json()) as unknown
           if (isBackupManifest(rawM)) {
@@ -737,12 +929,22 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
       }
 
       // 2. .temin dosyasını indir
-      const res = await fetchWithRetry(
-        `https://www.googleapis.com/drive/v3/files/${remoteFileId}?alt=media`,
-        { headers: { Authorization: `Bearer ${cleanToken}` } }
-      )
+      const res = await runWithTokenRefresh({
+        token: activeToken,
+        execute: (tok) =>
+          fetchWithRetry(
+            `https://www.googleapis.com/drive/v3/files/${remoteFileId}?alt=media`,
+            { headers: { Authorization: `Bearer ${tok}` } }
+          ),
+        ...refreshOpts
+      })
       if (!res.ok) {
-        return { ok: false, error: `Bulut yedeği indirilemedi (HTTP ${res.status}).` }
+        return {
+          ok: false,
+          httpStatus: res.status,
+          notFound: res.status === 404,
+          error: `Bulut yedeği indirilemedi (HTTP ${res.status}).`
+        }
       }
       const buffer = Buffer.from(await res.arrayBuffer())
       if (!buffer || buffer.length < 512 || buffer.subarray(0, 2).toString() !== 'PK') {
@@ -898,35 +1100,49 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
               const adoptMeta = workspaceManager.getMeta()
               const adoptProjectId = adoptMeta?.project_id || ''
               const adoptRevision = adoptMeta?.data_revision || 1
-              const remote = adoptProjectId
-                ? await fetchRemoteBackupSummary(cleanAdoptToken, adoptFolderId, adoptProjectId, {
-                    refreshToken: () => tryRefreshToken(adoptDb),
-                    onTokenRefreshed: (newToken) => {
-                      cleanAdoptToken = newToken
-                    }
-                  })
-                : null
-              const evaluation = evaluateUploadConflict({
-                remote,
-                localRevision: adoptRevision,
-                localLastBackupId: adoptMeta?.last_backup_id || null,
-                localDeviceId: getAnonymousDeviceId()
-              })
-              if (
-                shouldAdoptRemoteBackup({
-                  evaluation,
-                  force: args?.force,
-                  allowConflictOverwrite: args?.allowConflictOverwrite,
-                  hasUnsavedChanges: false
+              const excludedTargetIds = new Set<string>()
+              const tokenRefreshCallbacks = {
+                refreshToken: () => tryRefreshToken(adoptDb),
+                onTokenRefreshed: (newToken: string) => {
+                  cleanAdoptToken = newToken
+                }
+              }
+              for (let attempt = 0; attempt < 5; attempt++) {
+                const remote = adoptProjectId
+                  ? await fetchRemoteBackupSummary(
+                      cleanAdoptToken,
+                      adoptFolderId,
+                      adoptProjectId,
+                      {
+                        ...tokenRefreshCallbacks,
+                        excludeTargetFileIds: excludedTargetIds
+                      }
+                    )
+                  : null
+                const evaluation = evaluateUploadConflict({
+                  remote,
+                  localRevision: adoptRevision,
+                  localLastBackupId: adoptMeta?.last_backup_id || null,
+                  localDeviceId: getAnonymousDeviceId()
                 })
-              ) {
+                if (
+                  !shouldAdoptRemoteBackup({
+                    evaluation,
+                    force: args?.force,
+                    allowConflictOverwrite: args?.allowConflictOverwrite,
+                    hasUnsavedChanges: false
+                  })
+                ) {
+                  break
+                }
                 const adopted = await adoptRemoteBackup({
                   cleanToken: cleanAdoptToken,
                   remoteFileId: evaluation.remoteFileId as string,
                   remoteFileName: evaluation.remoteFileName as string,
                   remoteManifestFileId: evaluation.remoteManifestFileId,
                   remoteSha256: evaluation.remoteSha256,
-                  remoteBackupId: evaluation.remoteBackupId
+                  remoteBackupId: evaluation.remoteBackupId,
+                  ...tokenRefreshCallbacks
                 })
                 if (adopted.ok) {
                   const adoptMsg =
@@ -946,7 +1162,27 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
                     message: adoptMsg
                   }
                 }
+                if (adopted.notFound && evaluation.remoteFileId) {
+                  const confirmedMissing = await isRemoteFileConfirmedMissing(
+                    cleanAdoptToken,
+                    evaluation.remoteFileId,
+                    tokenRefreshCallbacks
+                  )
+                  if (confirmedMissing) {
+                    console.warn(
+                      `[Google Drive] Yetim manifest tespit edildi (.temin Drive'da yok: ${evaluation.remoteFileId}), sonraki geçerli yedek kontrol ediliyor.`
+                    )
+                    excludedTargetIds.add(evaluation.remoteFileId)
+                    await cleanupOrphanManifestBestEffort(
+                      cleanAdoptToken,
+                      evaluation.remoteManifestFileId,
+                      `hedef .temin silinmiş (${evaluation.remoteFileId})`
+                    )
+                    continue
+                  }
+                }
                 console.warn('[Google Drive] Otomatik sürüm alma başarısız, yükleme atlandı:', adopted.error)
+                break
               }
             }
           } catch (adoptErr) {
@@ -1061,58 +1297,102 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           // Kullanıcı açıkça onaylamadıkça (allowConflictOverwrite) eski veri yeni
           // veriyi ezmez; "son yazan kazanır" uygulanmaz.
           if (!args?.allowConflictOverwrite) {
-            const remote = await fetchRemoteBackupSummary(cleanToken, folderId, projectId, {
+            const excludedTargetIds = new Set<string>()
+            const conflictRefreshCallbacks = {
               refreshToken: () => tryRefreshToken(db),
-              onTokenRefreshed: (newToken) => {
+              onTokenRefreshed: (newToken: string) => {
                 cleanToken = newToken
               }
-            })
-            const evaluation = evaluateUploadConflict({
-              remote,
+            }
+            let evaluation = evaluateUploadConflict({
+              remote: await fetchRemoteBackupSummary(cleanToken, folderId, projectId, {
+                ...conflictRefreshCallbacks,
+                excludeTargetFileIds: excludedTargetIds
+              }),
               localRevision,
               localLastBackupId: activeMeta?.last_backup_id || null,
               localDeviceId: anonymousDeviceId
             })
-            if (evaluation.conflict) {
+            let lastAdoptError: string | null = null
+
+            for (let attempt = 0; attempt < 5 && evaluation.conflict; attempt++) {
               // Yerel temp DB'de değişiklik yoksa buluttaki yeni sürüm doğrulanarak
               // alınır (yükleme yapılmaz); yerel değişiklik varsa aşağıda çakışma
               // olarak durdurulur, kullanıcının işi sessizce ezilmez.
               if (
-                shouldAdoptRemoteBackup({
+                !shouldAdoptRemoteBackup({
                   evaluation,
                   force: args?.force,
                   allowConflictOverwrite: args?.allowConflictOverwrite,
                   hasUnsavedChanges: hadUnsavedChanges
                 })
               ) {
-                const adopted = await adoptRemoteBackup({
-                  cleanToken,
-                  remoteFileId: evaluation.remoteFileId as string,
-                  remoteFileName: evaluation.remoteFileName as string,
-                  remoteManifestFileId: evaluation.remoteManifestFileId,
-                  remoteSha256: evaluation.remoteSha256,
-                  remoteBackupId: evaluation.remoteBackupId
-                })
-                if (adopted.ok) {
-                  const adoptMsg =
-                    'Bulutta daha yeni bir sürüm bulundu; çalışma alanı doğrulanan bulut sürümüyle güncellendi. Bu cihazdan yükleme yapılmadı.'
-                  broadcastGdriveStatus({
-                    status: 'synced',
-                    message: adoptMsg,
-                    fileId: evaluation.remoteFileId as string,
-                    fileName: adopted.fileName
-                  })
-                  return {
-                    success: true,
-                    adopted: true,
-                    skipped: true,
-                    fileId: evaluation.remoteFileId,
-                    backupFileName: adopted.fileName,
-                    message: adoptMsg
-                  }
-                }
-                console.warn('[Google Drive] Otomatik sürüm alma başarısız, çakışma olarak durduruluyor:', adopted.error)
+                break
               }
+              const adopted = await adoptRemoteBackup({
+                cleanToken,
+                remoteFileId: evaluation.remoteFileId as string,
+                remoteFileName: evaluation.remoteFileName as string,
+                remoteManifestFileId: evaluation.remoteManifestFileId,
+                remoteSha256: evaluation.remoteSha256,
+                remoteBackupId: evaluation.remoteBackupId,
+                ...conflictRefreshCallbacks
+              })
+              if (adopted.ok) {
+                const adoptMsg =
+                  'Bulutta daha yeni bir sürüm bulundu; çalışma alanı doğrulanan bulut sürümüyle güncellendi. Bu cihazdan yükleme yapılmadı.'
+                broadcastGdriveStatus({
+                  status: 'synced',
+                  message: adoptMsg,
+                  fileId: evaluation.remoteFileId as string,
+                  fileName: adopted.fileName
+                })
+                return {
+                  success: true,
+                  adopted: true,
+                  skipped: true,
+                  fileId: evaluation.remoteFileId,
+                  backupFileName: adopted.fileName,
+                  message: adoptMsg
+                }
+              }
+              if (adopted.notFound && evaluation.remoteFileId) {
+                const confirmedMissing = await isRemoteFileConfirmedMissing(
+                  cleanToken,
+                  evaluation.remoteFileId,
+                  conflictRefreshCallbacks
+                )
+                if (confirmedMissing) {
+                  console.warn(
+                    `[Google Drive] Yetim manifest tespit edildi (.temin Drive'da yok: ${evaluation.remoteFileId}), temizlenip kalan yedekler yeniden değerlendiriliyor.`
+                  )
+                  excludedTargetIds.add(evaluation.remoteFileId)
+                  await cleanupOrphanManifestBestEffort(
+                    cleanToken,
+                    evaluation.remoteManifestFileId,
+                    `hedef .temin silinmiş (${evaluation.remoteFileId})`
+                  )
+                  evaluation = evaluateUploadConflict({
+                    remote: await fetchRemoteBackupSummary(cleanToken, folderId, projectId, {
+                      ...conflictRefreshCallbacks,
+                      excludeTargetFileIds: excludedTargetIds
+                    }),
+                    localRevision,
+                    localLastBackupId: activeMeta?.last_backup_id || null,
+                    localDeviceId: anonymousDeviceId
+                  })
+                  continue
+                }
+              }
+              lastAdoptError = adopted.error
+              console.warn(
+                '[Google Drive] Otomatik sürüm alma başarısız, çakışma olarak durduruluyor:',
+                adopted.error
+              )
+              break
+            }
+
+            if (evaluation.conflict) {
               const deviceHint = evaluation.suggestNetworkShare
                 ? ' Aynı ağda birden çok kişi/cihaz çalışıyorsa çakışma yaşamamak için "Ağ Paylaşımı" modülüne bağlanın; bağımsız Drive yedeklemesiyle çalışmayın.'
                 : ''
@@ -1121,11 +1401,18 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
                   ? 'Buluttaki en güncel yedek doğrulanamadığı için yükleme durduruldu. Bağlantınızı kontrol edip tekrar deneyin; emin olunamayan durumda mevcut yerel ve bulut verileri korunur.'
                   : evaluation.reason === 'CONCURRENT_REVISION'
                     ? `Aynı revizyondan (${localRevision}) farklı bir cihazda da değişiklik yapıldığı tespit edildi. İki sürüm de korundu; otomatik yükleme durduruldu.${deviceHint}`
-                    : `Bulutta daha yeni bir yedek var (bulut revizyonu ${evaluation.remoteRevision}, bu cihaz ${localRevision}). Eski verinin yeni veriyi ezmesini önlemek için yükleme durduruldu.${deviceHint}`
+                    : lastAdoptError
+                      ? `Bulutta daha yeni bir yedek var (bulut revizyonu ${evaluation.remoteRevision}, bu cihaz ${localRevision}) ancak indirilemedi (${lastAdoptError}). Yerel veri korundu.`
+                      : `Bulutta daha yeni bir yedek var (bulut revizyonu ${evaluation.remoteRevision}, bu cihaz ${localRevision}). Eski verinin yeni veriyi ezmesini önlemek için yükleme durduruldu.${deviceHint}`
               broadcastGdriveStatus({
                 status: 'conflict',
                 message: conflictMessage,
-                error: conflictMessage
+                error: conflictMessage,
+                reason: evaluation.reason,
+                localRevision,
+                remoteRevision: evaluation.remoteRevision,
+                remoteDevices: evaluation.remoteDevices,
+                suggestNetworkShare: evaluation.suggestNetworkShare
               })
               return {
                 success: false,

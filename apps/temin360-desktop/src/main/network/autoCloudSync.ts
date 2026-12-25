@@ -219,14 +219,18 @@ export async function performAutoCloudSync(): Promise<void> {
                   `'${folderId}' in parents and trashed = false`
                 )
                 const listRes = await fetch(
-                  `https://www.googleapis.com/drive/v3/files?q=${listQ}&fields=files(id,name,createdTime,modifiedTime,appProperties)&pageSize=50`,
+                  `https://www.googleapis.com/drive/v3/files?q=${listQ}&fields=nextPageToken,files(id,name,createdTime,modifiedTime,appProperties)&pageSize=200&orderBy=createdTime desc`,
                   { headers: { Authorization: `Bearer ${cleanToken}` } }
                 )
                 if (listRes.ok) {
-                  const listData = (await listRes.json()) as { files?: RemoteBackupFile[] }
+                  const listData = (await listRes.json()) as {
+                    nextPageToken?: string
+                    files?: RemoteBackupFile[]
+                  }
                   const remoteSummary = summarizeRemoteBackups(
                     listData.files || [],
-                    projectIdForCheck
+                    projectIdForCheck,
+                    { requireExistingTarget: !listData.nextPageToken }
                   )
                   const conflictEval = evaluateUploadConflict({
                     localRevision: activeMeta?.data_revision || 1,

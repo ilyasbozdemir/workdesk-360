@@ -25,17 +25,48 @@ export interface RemoteBackupSummary {
   deviceIds: string[]
   deviceLabels: string[]
   deviceCount: number
+  /** Hedef .temin dosyası Drive'da bulunamayan (yetim) manifest dosya kimlikleri */
+  orphanManifestIds?: string[]
+  orphanManifestCount?: number
+}
+
+export interface SummarizeRemoteBackupsOptions {
+  /**
+   * `true` verildiğinde yalnızca `files` listesinde hedef `.temin` dosyası
+   * gerçekten bulunan (çöp kutusunda olmayan) manifestler dikkate alınır.
+   * Yetim `.json` manifestlerin sahte çakışma ve HTTP 404 üretmesini önler.
+   */
+  requireExistingTarget?: boolean
+  /**
+   * İndirilemediği (HTTP 404) doğrulanan hedef `.temin` dosya kimlikleri.
+   */
+  excludeTargetFileIds?: Iterable<string>
 }
 
 /**
  * Google Drive'daki JSON manifest dosyalarından proje bazlı en güncel yedeği özetler.
  * Çoklu cihaz tespiti için farklı deviceId'leri de döner.
+ *
+ * `options.requireExistingTarget` verildiğinde hedef `.temin` dosyası klasörde
+ * bulunmayan (silinmiş / çöp kutusundaki) yetim `.json` manifestler elenir.
  */
 export function summarizeRemoteBackups(
   files: RemoteBackupFile[],
-  projectId: string
+  projectId: string,
+  options?: SummarizeRemoteBackupsOptions
 ): RemoteBackupSummary {
-  const manifests = (files || []).filter((f) => {
+  const safeFiles = files || []
+  const liveFileIds = new Set<string>()
+  for (const f of safeFiles) {
+    const name = String(f.name || '').toLowerCase()
+    if (f.id && !name.endsWith('.json')) {
+      liveFileIds.add(f.id)
+    }
+  }
+  const excludedTargetIds = new Set<string>(options?.excludeTargetFileIds || [])
+  const requireExistingTarget = Boolean(options?.requireExistingTarget)
+
+  const candidateManifests = safeFiles.filter((f) => {
     const props = f.appProperties || {}
     return (
       String(f.name || '').toLowerCase().endsWith('.json') &&
@@ -43,6 +74,19 @@ export function summarizeRemoteBackups(
       props.projectId === projectId
     )
   })
+
+  const manifests: RemoteBackupFile[] = []
+  const orphanManifestIds: string[] = []
+  for (const m of candidateManifests) {
+    const targetFileId = String(m.appProperties?.targetFileId || '')
+    const isExcluded = excludedTargetIds.has(targetFileId)
+    const isMissingTarget = requireExistingTarget && !liveFileIds.has(targetFileId)
+    if (isExcluded || isMissingTarget) {
+      if (m.id) orphanManifestIds.push(m.id)
+      continue
+    }
+    manifests.push(m)
+  }
 
   const score = (f: RemoteBackupFile): { revision: number; time: number } => ({
     revision: Number(f.appProperties?.dataRevision || 0),
@@ -86,7 +130,10 @@ export function summarizeRemoteBackups(
     latestSha256: latest?.appProperties?.sha256 || null,
     deviceIds,
     deviceLabels,
-    deviceCount: deviceIds.length
+    deviceCount: deviceIds.length,
+    ...(orphanManifestIds.length > 0
+      ? { orphanManifestIds, orphanManifestCount: orphanManifestIds.length }
+      : {})
   }
 }
 

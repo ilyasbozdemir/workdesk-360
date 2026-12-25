@@ -96,6 +96,96 @@ describe('summarizeRemoteBackups', () => {
     expect(res.latestDataRevision).toBe(0)
     expect(res.deviceCount).toBe(0)
   })
+
+  it('requireExistingTarget: true iken hedef .temin dosyası olmayan yetim manifestleri eler ve geçerli yedeğe düşer', () => {
+    const files: RemoteBackupFile[] = [
+      // Yetim manifest (rev 2774) — hedef temin-deleted listede yok
+      manifestFile({
+        id: 'manifest-orphan',
+        name: 'Proje_2026-12-25_12-00.json',
+        appProperties: {
+          dataRevision: '2774',
+          backupId: 'b-orphan',
+          deviceId: 'd2',
+          targetFileId: 'temin-deleted'
+        }
+      }),
+      // Geçerli manifest (rev 2354) — hedef temin-live listede mevcut
+      manifestFile({
+        id: 'manifest-live',
+        name: 'Proje_2026-12-24_10-00.json',
+        appProperties: {
+          dataRevision: '2354',
+          backupId: 'b-live',
+          deviceId: 'd1',
+          targetFileId: 'temin-live'
+        }
+      }),
+      {
+        id: 'temin-live',
+        name: 'Proje_2026-12-24_10-00.temin',
+        createdTime: '2026-12-24T10:00:00.000Z'
+      }
+    ]
+
+    const res = summarizeRemoteBackups(files, PROJECT_ID, { requireExistingTarget: true })
+    expect(res.latestDataRevision).toBe(2354)
+    expect(res.latestFileId).toBe('temin-live')
+    expect(res.orphanManifestCount).toBe(1)
+    expect(res.orphanManifestIds).toEqual(['manifest-orphan'])
+  })
+
+  it('requireExistingTarget: true iken tüm manifestler yetimse revizyon 0 döner (sahte çakışma üretmez)', () => {
+    const files: RemoteBackupFile[] = [
+      manifestFile({
+        id: 'manifest-orphan-1',
+        name: 'Proje_2026-12-25_12-00.json',
+        appProperties: {
+          dataRevision: '2774',
+          backupId: 'b-orphan-1',
+          deviceId: 'd1',
+          targetFileId: 'temin-gone'
+        }
+      })
+    ]
+
+    const res = summarizeRemoteBackups(files, PROJECT_ID, { requireExistingTarget: true })
+    expect(res.latestDataRevision).toBe(0)
+    expect(res.latestFileId).toBeNull()
+    expect(res.orphanManifestIds).toEqual(['manifest-orphan-1'])
+  })
+
+  it('excludeTargetFileIds ile HTTP 404 olduğu doğrulanan yedeği hariç tutup bir önceki geçerli yedeği seçer', () => {
+    const files: RemoteBackupFile[] = [
+      manifestFile({
+        id: 'manifest-404',
+        name: 'Proje_2026-12-25_12-00.json',
+        appProperties: {
+          dataRevision: '2774',
+          backupId: 'b-404',
+          deviceId: 'd1',
+          targetFileId: 'temin-404'
+        }
+      }),
+      manifestFile({
+        id: 'manifest-ok',
+        name: 'Proje_2026-12-24_10-00.json',
+        appProperties: {
+          dataRevision: '2354',
+          backupId: 'b-ok',
+          deviceId: 'd1',
+          targetFileId: 'temin-ok'
+        }
+      })
+    ]
+
+    const res = summarizeRemoteBackups(files, PROJECT_ID, {
+      excludeTargetFileIds: ['temin-404']
+    })
+    expect(res.latestDataRevision).toBe(2354)
+    expect(res.latestFileId).toBe('temin-ok')
+    expect(res.orphanManifestIds).toEqual(['manifest-404'])
+  })
 })
 
 describe('evaluateUploadConflict (#114)', () => {
