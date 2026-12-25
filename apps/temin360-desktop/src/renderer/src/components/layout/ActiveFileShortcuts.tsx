@@ -264,7 +264,8 @@ export function ActiveFileShortcuts(): React.JSX.Element {
       name: 'Şablon Yönetimi',
       path: '/sablonlar',
       icon: LayoutTemplate,
-      color: 'hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20'
+      color: 'hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20',
+      badge: 'BETA'
     },
     {
       name: 'Yardım & Kılavuzlar',

@@ -230,7 +230,7 @@ export function getSidebarMenuGroups(
                 icon: LayoutTemplate,
                 badge: 'YENİ'
               },
-              { name: 'Şablon Yönetimi', path: APP_ROUTES.SABLONLAR, icon: FileText },
+              { name: 'Şablon Yönetimi', path: APP_ROUTES.SABLONLAR, icon: FileText, badge: 'BETA' },
               { name: 'Şablon & Kategori Yönetimi', path: APP_ROUTES.DEGISKENLER, icon: Key }
             ]
           }
@@ -379,7 +379,7 @@ export function getSidebarMenuGroups(
                 icon: LayoutTemplate,
                 badge: 'YENİ'
               },
-              { name: 'Şablon Yönetimi', path: APP_ROUTES.SABLONLAR, icon: FileText },
+              { name: 'Şablon Yönetimi', path: APP_ROUTES.SABLONLAR, icon: FileText, badge: 'BETA' },
               { name: 'Şablon & Kategori Yönetimi', path: APP_ROUTES.DEGISKENLER, icon: Key }
             ]
           }
@@ -684,7 +684,8 @@ export function getSidebarMenuGroups(
             {
               name: 'Şablon Yönetimi',
               path: APP_ROUTES.SABLONLAR,
-              icon: FileText
+              icon: FileText,
+              badge: 'BETA'
             },
             {
               name: 'Şablon & Kategori Yönetimi',
