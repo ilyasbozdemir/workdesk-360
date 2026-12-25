@@ -139,6 +139,6 @@ workdesk-360/
 - **Açık Sorular (`BELİRSİZ: bana sor`):**
   - `packages/template-platform` (Handlebars) uzun vadede `@temin360/document-templates` (React) yerine mi geçecek, yoksa hibrit/deneysel mi kalacak?
   - `apps/temin360-tauri` devam edecek mi, arşivlenecek mi?
-  - `package.json` scriptlerinde geçen `ihale360-desktop` neden `apps/` içinde yok (ayrı repoya mı taşındı)?
+  - **Planlanan (`ihale360-desktop`):** İhale süreçleri EKAP üzerinde yönetildiği için `ihale360-desktop` EKAP'a yardımcı bir araç/uzantı olarak konumlandırılacak. Paket şimdilik kurulmayacak; **Doğrudan Temin (`temin360-desktop`) v1** tamamlandıktan sonra Doğrudan Temin'den türetilip güncellenerek oluşturulacak. (`package.json`'daki geçersiz `*:ihale` scriptleri temizlendi.)
   - `apps/templates/`, `workdocs/` ve `yedek/` klasörlerinin aktif rolü nedir?
   - `fix/production-document-pipeline-c` dalında şu an sıradaki hedef nedir?
