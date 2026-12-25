@@ -89,6 +89,7 @@ export default function KurumScreen(): React.JSX.Element {
         'mali',
         'iletisim',
         'logolar',
+        'butce-odenek',
         'birimler',
         'personel',
         'komisyonlar',

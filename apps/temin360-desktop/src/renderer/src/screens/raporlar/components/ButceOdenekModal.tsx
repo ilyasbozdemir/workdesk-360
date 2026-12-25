@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { X, Plus, Wallet, Save } from 'lucide-react'
+import { emitAppEvent } from '../../../utils/appEvents'
 
 export interface ButceOdenekKayit {
   id?: number
@@ -121,6 +122,7 @@ export function ButceOdenekModal({
           [birimAdi, kurumsalKod, butceKodu, butceKalemi, butceTuru, butceYili, odenekNum, aciklama]
         )
       }
+      emitAppEvent('workspace:refreshed')
       onSaved()
       onClose()
     } catch (err: any) {

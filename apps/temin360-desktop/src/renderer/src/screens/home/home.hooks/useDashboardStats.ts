@@ -451,7 +451,7 @@ export function useDashboardStats(
             : 0
       }))
 
-      // 19. KİK 22/d Limit Tüketim Analizi
+      // 19. KİK 22/d Tek Alım Eşiği ve Madde 62/ı %10 Yıllık Ödenek Tavanı Analizi
       const { limitType } = useSettingsStore.getState()
       let kikLimitStat: KikLimitStat | null = null
       try {
@@ -459,40 +459,71 @@ export function useDashboardStats(
           'db:query',
           'SELECT * FROM TANIM_KikLimitDonemleri ORDER BY donem_kodu DESC'
         )
-        if (
+        const currentYear = new Date().getFullYear().toString()
+        const activeDonem =
           limitDonemleriRes.success &&
           Array.isArray(limitDonemleriRes.data) &&
           limitDonemleriRes.data.length > 0
-        ) {
-          const currentYear = new Date().getFullYear().toString()
-          const activeDonem =
-            limitDonemleriRes.data.find((d: any) => d.donem_kodu === currentYear) ||
-            limitDonemleriRes.data[0]
-          const effectiveLimit =
-            limitType === 'buyuksehir'
-              ? Number(activeDonem.buyuksehir_limit || 0)
-              : Number(activeDonem.diger_limit || 0)
+            ? limitDonemleriRes.data.find((d: any) => d.donem_kodu === currentYear) ||
+              limitDonemleriRes.data[0]
+            : null
+
+        const activeYearNum = parseInt(activeDonem?.donem_kodu || currentYear, 10) || new Date().getFullYear()
+        const tekAlimEsigi = activeDonem
+          ? limitType === 'buyuksehir'
+            ? Number(activeDonem.buyuksehir_limit || 0)
+            : Number(activeDonem.diger_limit || 0)
+          : 0
+
+        let yillikOdenekToplam = 0
+        let odenekKalemSayisi = 0
+        if (existingTables.has('tanim_butceodenek')) {
+          const odenekRes = await window.electron.ipcRenderer.invoke(
+            'db:query',
+            `SELECT COUNT(*) as kalem_sayisi, COALESCE(SUM(yillik_odenek), 0) as toplam_odenek
+             FROM TANIM_ButceOdenek
+             WHERE butce_yili = ?`,
+            [activeYearNum]
+          )
+          if (odenekRes.success && odenekRes.data?.[0]) {
+            odenekKalemSayisi = Number(odenekRes.data[0].kalem_sayisi) || 0
+            yillikOdenekToplam = Number(odenekRes.data[0].toplam_odenek) || 0
+          }
+        }
+
+        if (activeDonem || yillikOdenekToplam > 0) {
+          const yuzdeOnTavan = yillikOdenekToplam * 0.1
+          const hasOdenekTanim = yillikOdenekToplam > 0
           const harcananTutar = dogrudanTeminMaliyet || toplamYaklasikMaliyet || 0
-          const kalanTutar = Math.max(0, effectiveLimit - harcananTutar)
+          const kalanTutar = hasOdenekTanim ? Math.max(0, yuzdeOnTavan - harcananTutar) : 0
           const tuketimYuzdesi =
-            effectiveLimit > 0
-              ? Math.min(100, Math.round((harcananTutar / effectiveLimit) * 1000) / 10)
+            hasOdenekTanim && yuzdeOnTavan > 0
+              ? Math.min(100, Math.round((harcananTutar / yuzdeOnTavan) * 1000) / 10)
               : 0
 
-          let durum: 'normal' | 'uyari' | 'kritik' | 'asildi' = 'normal'
-          if (harcananTutar > effectiveLimit && effectiveLimit > 0) {
-            durum = 'asildi'
-          } else if (tuketimYuzdesi >= 85) {
-            durum = 'kritik'
-          } else if (tuketimYuzdesi >= 65) {
-            durum = 'uyari'
+          let durum: 'normal' | 'uyari' | 'kritik' | 'asildi' | 'tanimsiz' = 'tanimsiz'
+          if (hasOdenekTanim) {
+            if (harcananTutar > yuzdeOnTavan) {
+              durum = 'asildi'
+            } else if (tuketimYuzdesi >= 85) {
+              durum = 'kritik'
+            } else if (tuketimYuzdesi >= 65) {
+              durum = 'uyari'
+            } else {
+              durum = 'normal'
+            }
           }
 
           kikLimitStat = {
-            donem_kodu: activeDonem.donem_kodu,
-            baslangic_tarihi: activeDonem.baslangic_tarihi,
-            bitis_tarihi: activeDonem.bitis_tarihi,
-            limit: effectiveLimit,
+            donem_kodu: activeDonem?.donem_kodu || String(activeYearNum),
+            baslangic_tarihi: activeDonem?.baslangic_tarihi || `${activeYearNum}-01-01`,
+            bitis_tarihi: activeDonem?.bitis_tarihi || `${activeYearNum}-12-31`,
+            limit: hasOdenekTanim ? yuzdeOnTavan : tekAlimEsigi,
+            tekAlimEsigi,
+            yillikOdenekToplam,
+            yuzdeOnTavan,
+            odenekKalemSayisi,
+            hasOdenekTanim,
             harcananTutar,
             kalanTutar,
             tuketimYuzdesi,

@@ -1,12 +1,22 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Wallet, Plus, Edit2, Trash2, Search, Building2, Layers } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { ButceOdenekModal, ButceOdenekKayit } from '../../raporlar/components/ButceOdenekModal'
+import { emitAppEvent } from '../../../utils/appEvents'
 
 export const ButceOdenekTanimTab: React.FC = () => {
   const [odenekler, setOdenekler] = useState<ButceOdenekKayit[]>([])
   const [loading, setLoading] = useState<boolean>(true)
-  const [selectedYil, setSelectedYil] = useState<string>('2026')
+  const currentYearNum = new Date().getFullYear()
+  const [selectedYil, setSelectedYil] = useState<string>(String(currentYearNum))
+  const yearOptions = useMemo(() => {
+    const start = Math.max(currentYearNum + 1, 2027)
+    const years: string[] = []
+    for (let y = start; y >= 2024; y--) {
+      years.push(String(y))
+    }
+    return years
+  }, [currentYearNum])
   const [searchTerm, setSearchTerm] = useState<string>('')
   const [modalOpen, setModalOpen] = useState<boolean>(false)
   const [editingRecord, setEditingRecord] = useState<ButceOdenekKayit | null>(null)
@@ -48,6 +58,8 @@ export const ButceOdenekTanimTab: React.FC = () => {
       )
       if (!delRes?.success) {
         console.error('Bütçe ödenek kaydı silinemedi:', delRes?.error)
+      } else {
+        emitAppEvent('workspace:refreshed')
       }
       loadData()
     } catch {}
@@ -84,9 +96,11 @@ export const ButceOdenekTanimTab: React.FC = () => {
             onChange={(e) => setSelectedYil(e.target.value)}
             className="text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-700 dark:text-slate-200"
           >
-            <option value="2026">2026 Yılı</option>
-            <option value="2025">2025 Yılı</option>
-            <option value="2024">2024 Yılı</option>
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>
+                {y} Yılı
+              </option>
+            ))}
           </select>
 
           <Button

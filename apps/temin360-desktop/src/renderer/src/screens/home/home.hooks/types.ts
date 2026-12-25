@@ -13,10 +13,15 @@ export interface KikLimitStat {
   baslangic_tarihi: string
   bitis_tarihi: string
   limit: number
+  tekAlimEsigi: number
+  yillikOdenekToplam: number
+  yuzdeOnTavan: number
+  odenekKalemSayisi: number
+  hasOdenekTanim: boolean
   harcananTutar: number
   kalanTutar: number
   tuketimYuzdesi: number
-  durum: 'normal' | 'uyari' | 'kritik' | 'asildi'
+  durum: 'normal' | 'uyari' | 'kritik' | 'asildi' | 'tanimsiz'
   limitType: string
 }
 
