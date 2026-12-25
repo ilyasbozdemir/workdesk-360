@@ -108,6 +108,19 @@ export const SimpleTabsBar: React.FC<SimpleTabsBarProps> = ({
     resetDragState()
   }
 
+  const handleTabMouseDown = (e: React.MouseEvent<HTMLElement>): void => {
+    if (e.button === 1) {
+      e.preventDefault()
+    }
+  }
+
+  const handleTabAuxClick = (e: React.MouseEvent<HTMLElement>, path: string): void => {
+    if (e.button !== 1) return
+    e.preventDefault()
+    e.stopPropagation()
+    onCloseTab(path)
+  }
+
   const hasOverflow = canScrollLeft || canScrollRight
 
   return (
@@ -161,6 +174,8 @@ export const SimpleTabsBar: React.FC<SimpleTabsBarProps> = ({
               onDragEnd={resetDragState}
               className={`simple-tab-pill ${isTabActive ? 'active' : ''} ${isDragging ? 'dragging' : ''} ${isDragOver ? (dropSide === 'before' ? 'drag-over-before' : 'drag-over-after') : ''}`}
               onClick={() => onSelectTab(tab.path)}
+              onMouseDown={handleTabMouseDown}
+              onAuxClick={(e) => handleTabAuxClick(e, tab.path)}
               title={tab.path}
             >
               <FileText size={13} />

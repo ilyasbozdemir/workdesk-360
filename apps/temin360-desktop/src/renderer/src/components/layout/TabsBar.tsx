@@ -172,6 +172,23 @@ export function TabsBar(): React.JSX.Element {
     }
   };
 
+  const handleTabAuxClick = (
+    e: React.MouseEvent<HTMLElement>,
+    path: string,
+  ): void => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (path === "/") return;
+    handleCloseClick(e, path);
+  };
+
+  const handleTabMouseDown = (e: React.MouseEvent<HTMLElement>): void => {
+    if (e.button === 1) {
+      e.preventDefault();
+    }
+  };
+
   const handleOpenInWindow = (
     e: React.SyntheticEvent,
     path: string,
@@ -309,6 +326,8 @@ export function TabsBar(): React.JSX.Element {
                 onDrop={(e) => handleDrop(e, tab.path)}
                 onDragEnd={resetDragState}
                 onClick={() => handleTabClick(tab.path)}
+                onMouseDown={handleTabMouseDown}
+                onAuxClick={(e) => handleTabAuxClick(e, tab.path)}
                 data-active={isActive}
                 title={displayLabel}
                 className={cn(
@@ -467,6 +486,8 @@ export function TabsBar(): React.JSX.Element {
                         handleTabClick(tab.path);
                         setIsMenuOpen(false);
                       }}
+                      onMouseDown={handleTabMouseDown}
+                      onAuxClick={(e) => handleTabAuxClick(e, tab.path)}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0 opacity-75" />
                       <span className="truncate flex-1">{displayLabel}</span>

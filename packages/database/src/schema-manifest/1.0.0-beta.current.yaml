@@ -5,7 +5,7 @@ apps:
   ihale360-desktop: 1.0.0-beta.1
   devlet-ihale-2886-desktop: 1.0.0-beta.1
 schema_min: 1
-schema_max: 56
+schema_max: 57
 release_date: "2026-11-20"
 changes:
   - schema: 46
@@ -90,3 +90,14 @@ changes:
         column: isin_tanimi
     raw_sql:
       - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN isin_tanimi TEXT DEFAULT NULL;"
+  - schema: 57
+    type: update
+    description: "DATA_TeminDosyasi tablosuna Mali Hizmetler bütçe sorgusu cevabı takibi için butce_tertibi ve kullanilabilir_odenek kolonları eklendi."
+    columns_added:
+      - table: DATA_TeminDosyasi
+        column: butce_tertibi
+      - table: DATA_TeminDosyasi
+        column: kullanilabilir_odenek
+    raw_sql:
+      - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN butce_tertibi TEXT DEFAULT NULL;"
+      - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN kullanilabilir_odenek TEXT DEFAULT NULL;"

@@ -217,6 +217,16 @@ export const DATA_TeminDosyasi = {
       description: "Net Ödenen Tutar",
     },
     { name: "butce_kodu", type: "TEXT", description: "Butce Kodu" },
+    {
+      name: "butce_tertibi",
+      type: "TEXT",
+      description: "Bütçe Tertibi (Mali Hizmetler cevabıyla girilir)",
+    },
+    {
+      name: "kullanilabilir_odenek",
+      type: "TEXT",
+      description: "Kullanılabilir Ödenek (Mali Hizmetler cevabıyla girilir)",
+    },
     { name: "temin_tarihi", type: "DATE", description: "Temin Tarihi" },
     {
       name: "maliyet_cetveli_tarihi",

@@ -81,6 +81,8 @@ export interface DataTeminDosyasiTable {
   durum_asama_id: number | null;
   status: string | null;
   butce_yili: number | null;
+  butce_tertibi: string | null;
+  kullanilabilir_odenek: string | null;
   dosya_acilis_tarihi: string | null;
   kurum_id: number | null;
   birim_id: number | null;

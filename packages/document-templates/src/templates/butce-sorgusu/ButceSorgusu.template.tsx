@@ -299,12 +299,14 @@ export function ButceSorgusu({
                 <td style={{ padding: "3px 5px", fontWeight: "bold" }}>
                   <EditableField
                     name="kullanilabilirOdenek"
-                    value={data.kullanilabilirOdenek !== undefined
+                    value={data.kullanilabilirOdenek !== undefined &&
+                        data.kullanilabilirOdenek !== null
                       ? String(data.kullanilabilirOdenek)
-                      : data.odenekTutari !== undefined
+                      : data.odenekTutari !== undefined &&
+                          data.odenekTutari !== null
                       ? String(data.odenekTutari)
-                      : "Yeterli Ödenek Mevcuttur"}
-                    placeholder="Yeterli Ödenek Mevcuttur veya Tutar (TL)"
+                      : ""}
+                    placeholder=""
                   />
                 </td>
               </tr>

@@ -5,6 +5,7 @@ import { STEP_LABELS } from "../../../../../constants/stepLabels";
 import { MalzemeEkleModal } from "../../components/MalzemeListesi/MalzemeEkleModal";
 import { MalzemeTablosu } from "../../components/MalzemeListesi/MalzemeTablosu";
 import { DossierDiagnosticsBanner } from "../components/DossierDiagnosticsBanner";
+import { ButceSorgusuTakipCard } from "./components/ButceSorgusuTakipCard";
 import { useHazirlikVeIhtiyac } from "./hooks";
 
 export function HazirlikVeIhtiyac(): React.JSX.Element {
@@ -64,6 +65,21 @@ export function HazirlikVeIhtiyac(): React.JSX.Element {
         isSablonDisabled={isSablonDisabled}
         activeDosya={activeDosya}
         activeDosyaId={activeDosyaId}
+      />
+
+      <ButceSorgusuTakipCard
+        activeDosyaId={activeDosyaId}
+        defaultButceYili={activeDosya?.butce_yili}
+        onOpenButceSorgusu={
+          (() => {
+            const sablon = sablons.find((s) =>
+              (s.dosya_adi || "").toLowerCase().includes("butce")
+            );
+            return sablon
+              ? () => handleOpenPreviewForSablon(sablon, sablon.ad || "Bütçe Sorgusu")
+              : undefined;
+          })()
+        }
       />
     </SubScreen>
   );

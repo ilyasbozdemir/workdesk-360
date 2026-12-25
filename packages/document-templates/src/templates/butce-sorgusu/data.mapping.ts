@@ -67,7 +67,11 @@ export const dataMapping: ProcessMapping = {
   butceKodu: { aciklama: 'Şablon alanı (butceKodu)' },
   idareAdi: { aciklama: 'Şablon alanı (idareAdi)' },
   konu: { aciklama: 'Şablon alanı (konu)' },
-  kullanilabilirOdenek: { aciklama: 'Şablon alanı (kullanilabilirOdenek)' },
+  kullanilabilirOdenek: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "kullanilabilir_odenek",
+    aciklama: "Kullanılabilir Ödenek (Mali Hizmetler cevabı)",
+  },
   muhatapBirim: {
     tablo: "TANIM_Kurum",
     sutun: "muhasebe_birim_adi",
@@ -83,8 +87,16 @@ export const dataMapping: ProcessMapping = {
     sutun: "muhasebe_birim_adi",
     aciklama: "Muhasebe Birimi",
   },
-  odenekTertibi: { aciklama: 'Şablon alanı (odenekTertibi)' },
-  odenekTutari: { aciklama: 'Şablon alanı (odenekTutari)' },
+  odenekTertibi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "butce_tertibi",
+    aciklama: "Bütçe Tertibi (Mali Hizmetler cevabı)",
+  },
+  odenekTutari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "kullanilabilir_odenek",
+    aciklama: "Kullanılabilir Ödenek Tutarı",
+  },
   sunumMakami: { aciklama: 'Şablon alanı (sunumMakami)' },
 };
 
