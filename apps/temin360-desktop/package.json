@@ -1,6 +1,6 @@
 {
   "name": "temin360-desktop",
-  "version": "1.0.0-rc.119",
+  "version": "1.0.0-rc.120",
   "engines": {
     "node": ">=22.5.0"
   },
