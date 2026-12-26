@@ -6,7 +6,12 @@ import os from 'os'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
 
-import { getAppSchemaMax } from '@dt/database'
+import {
+  getAppSchemaMax,
+  isEncryptedPackageBuffer,
+  decryptPackageBuffer
+} from '@dt/database'
+import { workspaceKeyring } from '../../../security/workspaceKeyring'
 
 const TEMIN_SCHEMA_MAX = getAppSchemaMax('temin360-desktop')
 
@@ -238,14 +243,24 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
       fs.writeFileSync(fileCompA, legacyBuffer)
       fs.writeFileSync(fileCompB, legacyBuffer)
 
+      const readMeta = (filePath: string) => {
+        const diskBuf = fs.readFileSync(filePath)
+        const zip = isEncryptedPackageBuffer(diskBuf)
+          ? new AdmZip(decryptPackageBuffer(diskBuf, workspaceKeyring.getActiveKeys()!))
+          : new AdmZip(diskBuf)
+        return JSON.parse(zip.readAsText('meta.json'))
+      }
+
       // Bilgisayar A'da DtmWorkspace açılır
       const wsA = new DtmWorkspace()
       const metaA = wsA.openWorkspace(fileCompA)
+      const persistedMetaA = readMeta(fileCompA)
       wsA.closeWorkspace()
 
       // Bilgisayar B'de DtmWorkspace açılır
       const wsB = new DtmWorkspace()
       const metaB = wsB.openWorkspace(fileCompB)
+      const persistedMetaB = readMeta(fileCompB)
       wsB.closeWorkspace()
 
       // 1. Her iki bilgisayarda da üretilen kimlik BİREBİR AYNI olmalıdır (dosya adı farklı olmasına rağmen!)
@@ -257,12 +272,7 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
       )
 
       // 2. Açılma sonrasında project_id her iki dosyanın meta.json'ına kalıcı olarak yazılmış olmalıdır
-      const zipA = new AdmZip(fileCompA)
-      const persistedMetaA = JSON.parse(zipA.readAsText('meta.json'))
       expect(persistedMetaA.project_id).toBe(metaA.project_id)
-
-      const zipB = new AdmZip(fileCompB)
-      const persistedMetaB = JSON.parse(zipB.readAsText('meta.json'))
       expect(persistedMetaB.project_id).toBe(metaB.project_id)
     })
 

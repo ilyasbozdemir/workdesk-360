@@ -210,7 +210,10 @@ describe('Belgelerim Çekirdek Motoru (Faz 1)', () => {
 
     it('javascript: bağlantılarını etkisiz hale getirir', () => {
       const malicious = '<a href="javascript:alert(1)">Tıkla</a>'
-      expect(sanitizeHtml(malicious)).toContain('href="blocked:')
+      const sanitized = sanitizeHtml(malicious)
+      expect(sanitized).not.toContain('javascript:')
+      expect(sanitized).not.toContain('href=')
+      expect(sanitized).toBe('<a>Tıkla</a>')
     })
   })
 
@@ -263,8 +266,8 @@ describe('Belgelerim Çekirdek Motoru (Faz 1)', () => {
       }
 
       const result = renderBelge(templateHtml, context)
-      // Mustache HTML kaçışı devrede olmalı: < -> &lt;, / -> &#x2F;
-      expect(result).toContain('&lt;b&gt;Kalın&lt;&#x2F;b&gt;')
+      // Mustache HTML kaçışı + DOMPurify sonrası zararlı etiketler metin olarak kalmalı
+      expect(result).toContain('&lt;b&gt;Kalın&lt;/b&gt;')
       expect(result).not.toContain('<img src=x')
     })
   })

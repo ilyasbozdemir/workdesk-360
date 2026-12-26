@@ -67,6 +67,7 @@ function createFaturaSchema(db: BetterSqlite3.Database): void {
       temin_dosya_id INTEGER DEFAULT NULL,
       firma_id INTEGER DEFAULT NULL,
       tedarikci_vkn TEXT NOT NULL,
+      tedarikci_vkn_bidx TEXT DEFAULT NULL,
       tedarikci_unvan TEXT DEFAULT NULL,
       fatura_turu TEXT NOT NULL DEFAULT 'E_FATURA',
       seri_kodu TEXT DEFAULT NULL,

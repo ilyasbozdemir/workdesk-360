@@ -589,10 +589,8 @@ export async function executeDossierEzmeSync(
         resolvedKayitKaynagi,
         options.aktarimGrubuId || null,
         resolvedKaynakKayitId,
-        options.lockImported ? 1 : 0,
-        options.lockImported
-          ? options.lockReason || 'Eski sistemden aktarıldı (İmzalı dosya / salt okunur)'
-          : null
+        0,
+        null
       ]
     })
     updatedFields.push('Yeni Dosya Kaydı Oluşturuldu')
@@ -948,6 +946,17 @@ export async function executeDossierEzmeSync(
       } else {
         updatedFields.push('Komisyon Üyeleri Temizlendi')
       }
+    }
+
+    // Yeni dosya içe aktarıldıysa, alt tablolar dossierLockGuard'a takılmadan yazıldıktan sonra kilitle
+    if (isNew && options.lockImported) {
+      txQueries.push({
+        sql: `UPDATE DATA_TeminDosyasi SET is_locked = 1, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        params: [
+          options.lockReason || 'Eski sistemden aktarıldı (İmzalı dosya / salt okunur)',
+          targetDosyaParam
+        ]
+      })
     }
 
     // 6. ATOMİK TRANZAKSİYON YÜRÜTME (SQLite BEGIN TRANSACTION -> RUN ALL -> COMMIT / ROLLBACK)
