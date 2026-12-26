@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, Coins, Plus, ReceiptText, Save } from "lucide-react";
-import { parseButceKod, useButceKodHooks } from "@renderer/screens/butcekod/butcekod.hooks";
-import { ButceKodModal } from "@renderer/screens/butcekod/components/ButceKodModal";
+import { useNavigate } from "@tanstack/react-router";
+import { CheckCircle2, Clock, Coins, ExternalLink, ReceiptText, Save } from "lucide-react";
+import { APP_ROUTES } from "@renderer/constants/routeConstants";
+import { useButceKodHooks } from "@renderer/screens/butcekod/butcekod.hooks";
 
 interface ButceSorgusuTakipCardProps {
   activeDosyaId?: number | null;
@@ -20,6 +21,7 @@ export function ButceSorgusuTakipCard({
   defaultButceYili,
   onOpenButceSorgusu,
 }: ButceSorgusuTakipCardProps): React.JSX.Element | null {
+  const navigate = useNavigate();
   const fallbackYear = defaultButceYili
     ? String(defaultButceYili)
     : String(new Date().getFullYear());
@@ -33,56 +35,11 @@ export function ButceSorgusuTakipCard({
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
-  const { butceKodList, addButceKod } = useButceKodHooks();
+  const { butceKodList } = useButceKodHooks();
   const activeButceKodlari = useMemo(
     () => butceKodList.filter((item) => item.aktif_mi !== 0),
     [butceKodList],
   );
-
-  const [isKodModalOpen, setIsKodModalOpen] = useState(false);
-  const [newKod, setNewKod] = useState("");
-  const [newHesapKodu, setNewHesapKodu] = useState("");
-  const [newHesapAdi, setNewHesapAdi] = useState("");
-  const [newButceTuru, setNewButceTuru] = useState("Genel Bütçe");
-  const [newAciklama, setNewAciklama] = useState("");
-  const [newAktifMi, setNewAktifMi] = useState(1);
-
-  const openNewKodModal = (): void => {
-    setNewKod(form.butceTertibi.trim());
-    setNewHesapKodu("");
-    setNewHesapAdi("");
-    setNewButceTuru("Genel Bütçe");
-    setNewAciklama("");
-    setNewAktifMi(1);
-    setIsKodModalOpen(true);
-  };
-
-  const handleSaveNewKod = async (e: React.FormEvent): Promise<void> => {
-    e.preventDefault();
-    if (!newKod.trim() || !newHesapAdi.trim()) return;
-    try {
-      const parsed = parseButceKod(newKod.trim());
-      await addButceKod({
-        kod: newKod.trim(),
-        duzey_1: parsed.duzey_1,
-        duzey_2: parsed.duzey_2,
-        duzey_3: parsed.duzey_3,
-        duzey_4: parsed.duzey_4,
-        duzey: parsed.duzey,
-        hesap_kodu: newHesapKodu.trim() || newKod.trim(),
-        hesap_adi: newHesapAdi.trim(),
-        butce_turu: newButceTuru,
-        aciklama: newAciklama.trim(),
-        aktif_mi: newAktifMi,
-      });
-      setForm((prev) => ({ ...prev, butceTertibi: newKod.trim() }));
-      setSavedAt(null);
-      setIsKodModalOpen(false);
-    } catch (err) {
-      console.error("Yeni bütçe kodu eklenemedi:", err);
-      alert("Yeni bütçe kodu eklenirken bir hata oluştu.");
-    }
-  };
 
   useEffect(() => {
     if (!activeDosyaId) return;
@@ -111,7 +68,7 @@ export function ButceSorgusuTakipCard({
         });
       })
       .catch((err: unknown) => {
-        console.error("Bütçe sorgusu bilgileri yüklenemedi:", err);
+        console.error("Bütçe bilgileri yüklenemedi:", err);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -148,7 +105,7 @@ export function ButceSorgusuTakipCard({
       );
       setSavedAt(Date.now());
     } catch (err) {
-      console.error("Bütçe sorgusu cevabı kaydedilemedi:", err);
+      console.error("Bütçe bilgileri kaydedilemedi:", err);
       alert("Bütçe bilgileri kaydedilirken bir hata oluştu.");
     } finally {
       setSaving(false);
@@ -165,7 +122,7 @@ export function ButceSorgusuTakipCard({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                Bütçe Sorgusu &amp; Gelen Cevap
+                Bütçe &amp; Ödenek
               </h3>
               {isAnswered ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
@@ -185,16 +142,27 @@ export function ButceSorgusuTakipCard({
           </div>
         </div>
 
-        {onOpenButceSorgusu && (
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={onOpenButceSorgusu}
-            className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            onClick={() => navigate({ to: APP_ROUTES.BUTCE_KOD })}
+            className="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <ReceiptText className="w-3.5 h-3.5" />
-            Bütçe Sorgusu Önizle
+            <ExternalLink className="w-3.5 h-3.5" />
+            Bütçe Kodları Listesi
           </button>
-        )}
+
+          {onOpenButceSorgusu && (
+            <button
+              type="button"
+              onClick={onOpenButceSorgusu}
+              className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ReceiptText className="w-3.5 h-3.5" />
+              Bütçe Sorgusu Önizle
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="mt-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
@@ -219,34 +187,24 @@ export function ButceSorgusuTakipCard({
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Bütçe Tertibi
           </label>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              list={`butce-kod-list-${activeDosyaId}`}
-              value={form.butceTertibi}
-              onChange={(e) => {
-                setSavedAt(null);
-                setForm((prev) => ({ ...prev, butceTertibi: e.target.value }));
-              }}
-              placeholder="Listeden seçin veya girin (ör. 03.2.1.01)"
-              className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
-            />
-            <datalist id={`butce-kod-list-${activeDosyaId}`}>
-              {activeButceKodlari.map((item) => (
-                <option key={item.id ?? item.kod} value={item.kod}>
-                  {item.hesap_adi}
-                </option>
-              ))}
-            </datalist>
-            <button
-              type="button"
-              onClick={openNewKodModal}
-              title="Listede olmayan yeni bütçe kodu tanımla"
-              className="shrink-0 w-8 h-8 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
+          <input
+            type="text"
+            list={`butce-kod-list-${activeDosyaId}`}
+            value={form.butceTertibi}
+            onChange={(e) => {
+              setSavedAt(null);
+              setForm((prev) => ({ ...prev, butceTertibi: e.target.value }));
+            }}
+            placeholder="Listeden seçin veya girin (ör. 03.2.1.01)"
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
+          />
+          <datalist id={`butce-kod-list-${activeDosyaId}`}>
+            {activeButceKodlari.map((item) => (
+              <option key={item.id ?? item.kod} value={item.kod}>
+                {item.hesap_adi}
+              </option>
+            ))}
+          </datalist>
         </div>
 
         <div className="md:col-span-3 flex flex-col gap-1">
@@ -284,25 +242,6 @@ export function ButceSorgusuTakipCard({
           Bütçe bilgileri kaydedildi.
         </div>
       )}
-
-      <ButceKodModal
-        isOpen={isKodModalOpen}
-        onClose={() => setIsKodModalOpen(false)}
-        editingItem={null}
-        formKod={newKod}
-        setFormKod={setNewKod}
-        formHesapKodu={newHesapKodu}
-        setFormHesapKodu={setNewHesapKodu}
-        formHesapAdi={newHesapAdi}
-        setFormHesapAdi={setNewHesapAdi}
-        formButceTuru={newButceTuru}
-        setFormButceTuru={setNewButceTuru}
-        formAciklama={newAciklama}
-        setFormAciklama={setNewAciklama}
-        formAktifMi={newAktifMi}
-        setFormAktifMi={setNewAktifMi}
-        onSave={handleSaveNewKod}
-      />
     </div>
   );
 }

@@ -4,11 +4,13 @@ import {
   DosyaDetayMalzemePanel,
   DosyaDetayV2FormPanel,
 } from "../components";
+import { DossierPendingCommissionProposalHost } from "../../sub-screens/components/MalzemeListesi/components/komisyon-atama/PendingCommissionProposalBanner";
 import { V2Header, V2KpiStrip, V2TabBar } from "./components";
 import { useDosyaDetayV2 } from "./index.hooks";
 import type { DosyaDetayV2Props, V2Tab } from "./index.types";
 import { SurecTabView, TekliflerTabView } from "./views";
 import RotaYonetimiScreen from "../../../rota-yonetimi/index.screen";
+import { ButceSorgusuTakipCard } from "../../sub-screens/DosyaAsamalari/HazirlikVeIhtiyac/components/ButceSorgusuTakipCard";
 
 export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
   const {
@@ -65,36 +67,39 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
 
   const tabRenderers: Record<V2Tab, () => React.JSX.Element> = {
     surec: () => (
-      <SurecTabView
-        timelineItems={timelineItems}
-        currentStageNo={currentStageNo}
-        winnerFirma={winnerFirma}
-        firmalarCount={firmalar.length}
-        alimBedeli={alimBedeli}
-        tasarruf={tasarruf}
-        tasarrufOrani={tasarrufOrani}
-        yaklasikMaliyet={yaklasikMaliyet}
-        copiedField={copiedField}
-        docStats={docStats}
-        kalemler={kalemler}
-        kalemlerToplam={kalemlerToplam}
-        docs={docs}
-        historyItems={historyItems}
-        notlarSlot={notlarSlot}
-        onCopy={handleCopy}
-        onOpenDoc={onOpenDoc}
-        onOpenPiyasaSection={handleOpenPiyasaSection}
-        onOpenFirmaDetay={handleOpenFirmaDetay}
-        onOpenStage={onOpenStage}
-        onOpenHakedis={() => handleOpenPiyasaSection("odeme")}
-        onOpenFatura={() => handleOpenPiyasaSection("odeme")}
-        onOpenBelgeler={() => setActiveTab("belgeler")}
-        onOpenSozlesme={() => handleOpenPiyasaSection("sozlesme")}
-        onOpenTutanaklar={() => handleOpenPiyasaSection("kabul")}
-        onOpenNotlar={() => setActiveTab("notlar")}
-        onOpenDenetim={onOpenDenetim}
-        onAddKalem={onAddKalem}
-      />
+      <div className="flex flex-col gap-3">
+        <SurecTabView
+          timelineItems={timelineItems}
+          currentStageNo={currentStageNo}
+          winnerFirma={winnerFirma}
+          firmalarCount={firmalar.length}
+          alimBedeli={alimBedeli}
+          tasarruf={tasarruf}
+          tasarrufOrani={tasarrufOrani}
+          yaklasikMaliyet={yaklasikMaliyet}
+          copiedField={copiedField}
+          docStats={docStats}
+          kalemler={kalemler}
+          kalemlerToplam={kalemlerToplam}
+          docs={docs}
+          historyItems={historyItems}
+          notlarSlot={notlarSlot}
+          onCopy={handleCopy}
+          onOpenDoc={onOpenDoc}
+          onOpenPiyasaSection={handleOpenPiyasaSection}
+          onOpenFirmaDetay={handleOpenFirmaDetay}
+          onOpenStage={onOpenStage}
+          onOpenHakedis={() => handleOpenPiyasaSection("odeme")}
+          onOpenFatura={() => handleOpenPiyasaSection("odeme")}
+          onOpenBelgeler={() => setActiveTab("belgeler")}
+          onOpenSozlesme={() => handleOpenPiyasaSection("sozlesme")}
+          onOpenTutanaklar={() => handleOpenPiyasaSection("kabul")}
+          onOpenNotlar={() => setActiveTab("notlar")}
+          onOpenDenetim={onOpenDenetim}
+          onAddKalem={onAddKalem}
+        />
+        <ButceSorgusuTakipCard activeDosyaId={dosyaId} />
+      </div>
     ),
     malzeme: () => <DosyaDetayMalzemePanel />,
     piyasa: () => (
@@ -190,6 +195,10 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
             kdvDahilTutar={kdvDahilTutar}
             onOpenFirmaDetay={handleOpenFirmaDetay}
           />
+        )}
+
+        {activeTab !== "komisyon" && (
+          <DossierPendingCommissionProposalHost dosyaId={dosyaId} />
         )}
 
         <V2TabBar activeTab={activeTab} onSelectTab={setActiveTab} />
