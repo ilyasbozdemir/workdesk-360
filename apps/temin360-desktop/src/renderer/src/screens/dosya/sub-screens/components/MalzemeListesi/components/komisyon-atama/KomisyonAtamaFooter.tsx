@@ -1,5 +1,5 @@
 import React from 'react'
-import { Check, FileText, Save } from 'lucide-react'
+import { Check, FileText, Save, Users } from 'lucide-react'
 import type { AlimYontemiModu, KomisyonType } from './types'
 
 interface KomisyonAtamaFooterProps {
@@ -23,6 +23,7 @@ export const KomisyonAtamaFooter: React.FC<KomisyonAtamaFooterProps> = ({
   saving,
   saveSuccess,
   onOpenDoc,
+  onApplyToAllDossiers,
   onSave
 }) => {
   return (
@@ -67,6 +68,19 @@ export const KomisyonAtamaFooter: React.FC<KomisyonAtamaFooterProps> = ({
       </div>
 
       <div className="flex items-center gap-2">
+        {onApplyToAllDossiers && (
+          <button
+            type="button"
+            onClick={onApplyToAllDossiers}
+            disabled={saving || loading}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+            title="Bu dosyadaki komisyon kadrosunu tüm aktif dosyalara uygula"
+          >
+            <Users className="w-3.5 h-3.5" />
+            Tüm Dosyalara Uygula
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onSave}

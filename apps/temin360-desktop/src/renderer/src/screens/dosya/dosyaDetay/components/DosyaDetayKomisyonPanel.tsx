@@ -1,7 +1,8 @@
 import React from "react";
-import { Check, FileText, Loader2, Save } from "lucide-react";
+import { Check, FileText, Loader2, Save, Users } from "lucide-react";
 import type { Doc } from "../merkez/types";
 import {
+  DossierPendingCommissionProposalHost,
   KomisyonAtamaTable,
   KomisyonAtamaTabs,
   KomisyonOverlapWarning,
@@ -38,6 +39,7 @@ export function DosyaDetayKomisyonPanel({
     handleRowFieldChange,
     handleAddRow,
     handleRemoveRow,
+    handleApplyToAllDossiers,
     handleSave,
   } = useKomisyonAtama({
     isOpen: true,
@@ -82,6 +84,8 @@ export function DosyaDetayKomisyonPanel({
         />
       </div>
 
+      <DossierPendingCommissionProposalHost dosyaId={dosyaId} />
+
       <KomisyonOverlapWarning warnings={overlapWarnings} />
 
       {loading ? (
@@ -119,21 +123,34 @@ export function DosyaDetayKomisyonPanel({
           </span>
         </button>
 
-        <button
-          type="button"
-          disabled={saving || loading}
-          onClick={() => void handleSave(activeTab)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
-        >
-          {saving ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : saveSuccess ? (
-            <Check className="h-3.5 w-3.5" />
-          ) : (
-            <Save className="h-3.5 w-3.5" />
-          )}
-          <span>{saveSuccess ? "Kaydedildi" : "Kaydet"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={saving || loading}
+            onClick={() => void handleApplyToAllDossiers()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/60 cursor-pointer"
+            title="Bu dosyadaki komisyon kadrosunu tüm aktif dosyalara uygula"
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>Tüm Dosyalara Uygula</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={saving || loading}
+            onClick={() => void handleSave(activeTab)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+          >
+            {saving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : saveSuccess ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            <span>{saveSuccess ? "Kaydedildi" : "Kaydet"}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

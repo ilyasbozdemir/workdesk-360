@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { emitAppEvent } from '@renderer/utils/appEvents'
+import { emitAppEvent, onAppEvent } from '@renderer/utils/appEvents'
 import { documentPreloadService } from '@renderer/services/documentPreloadService'
 import { DEFAULT_MALIYET_ROLES, DEFAULT_MUAYENE_ROLES, getRoleDefaults } from './constants'
 import type {
@@ -15,9 +15,9 @@ import { resolveCommissionCategory, isTaskEligibleForMuayene } from '@temin360/d
 import {
   seedDossierCommission,
   markDossierAsDeliberatelyCleared,
-  getLastDossierCommissions,
-  applyCommissionToAllDossiers
+  getLastDossierCommissions
 } from '@renderer/services/commission/commissionSeedService'
+import { proposeOrApplyCommissionToAllDossiers } from '@renderer/services/commission/commissionProposalService'
 import { syncDossierCommissionSnapshots } from '@renderer/services/commission/syncCommissionSnapshots'
 import {
   mergePersonnelSourceMeta,
@@ -104,6 +104,7 @@ export function useKomisyonAtama({
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [syncToGlobalCommission, setSyncToGlobalCommission] = useState(false)
   const [dataLoaded, setDataLoaded] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
   const [sourceDossierInfo, setSourceDossierInfo] = useState<{
     dosyaId: number
     dosyaNo: string
@@ -114,6 +115,15 @@ export function useKomisyonAtama({
       setActiveTab(initialType)
     }
   }, [initialType])
+
+  useEffect(() => {
+    if (!isOpen || !activeDosyaId) return
+    return onAppEvent('commissions:changed', (event) => {
+      if (!event.payload?.dosyaId || event.payload.dosyaId === activeDosyaId) {
+        setReloadTick((t) => t + 1)
+      }
+    })
+  }, [isOpen, activeDosyaId])
 
   // Personel listesi, kurum bilgisi, görev tanımları ve mevcut komisyon üyelerini yükle
   useEffect(() => {
@@ -377,7 +387,7 @@ export function useKomisyonAtama({
     return () => {
       isMounted = false
     }
-  }, [isOpen, activeDosyaId])
+  }, [isOpen, activeDosyaId, reloadTick])
 
   // Komisyon Yönetimi (TANIM_KomisyonUye) üzerinden güncelle
   const handleSyncFromKomisyonYonetimi = async () => {
@@ -1055,6 +1065,17 @@ export function useKomisyonAtama({
   }
 
   const handleApplyToAllDossiers = async () => {
+    const selectedCount =
+      maliyetRows.filter((r) => Boolean(r.personelId)).length +
+      muayeneRows.filter((r) => Boolean(r.personelId)).length
+
+    const confirmed = window.confirm(
+      selectedCount > 0
+        ? `Bu dosyadaki seçili komisyon kadrosu (${selectedCount} görevli kaydı):\n\n• Komisyonu BOŞ olan dosyalara doğrudan uygulanır.\n• Komisyonu zaten DOLU olan dosyalarda mevcut personel korunur; dosya açılışında onay bekleyen öneri olarak gösterilir.\n\nDevam etmek istiyor musunuz?`
+        : 'Sistemdeki aktif dosyalara varsayılan komisyon kadrosu öneri olarak gönderilecek (boş dosyalara doğrudan uygulanır).\n\nDevam etmek istiyor musunuz?'
+    )
+    if (!confirmed) return
+
     try {
       setSaving(true)
       // Önce mevcut ekrandaki seçili üyeleri birleştir
@@ -1110,10 +1131,10 @@ export function useKomisyonAtama({
         })
       }
 
-      const res = await applyCommissionToAllDossiers({
+      const res = await proposeOrApplyCommissionToAllDossiers({
         sourceDosyaId: activeDosyaId || null,
         customMembers: allCustomMembers.length > 0 ? allCustomMembers : undefined,
-        islemAciklama: 'Dosya Kadrosundan Tüm Dosyalara Toplu Aktarım'
+        islemAciklama: 'Dosya Kadrosundan Toplu Öneri'
       })
 
       if (res.success) {
@@ -1126,7 +1147,9 @@ export function useKomisyonAtama({
         setSaveSuccess(true)
         setTimeout(() => setSaveSuccess(false), 2500)
         alert(
-          `✅ [${res.fisNo}] Komisyon kadrosu (${res.memberCountPerDossier} görevli) toplam ${res.affectedDossiersCount} dosyaya tek tıkla uygulandı ve fiş geçmişine işlendi.`
+          `✅ [${res.fisNo}] ${res.memberCount} görevli kadrosu işlendi:\n` +
+            `• ${res.appliedEmptyCount || 0} boş dosyaya doğrudan uygulandı.\n` +
+            `• ${res.proposedExistingCount || 0} dolu dosyaya onay bekleyen öneri gönderildi (mevcut kadrolar korundu).`
         )
       } else {
         alert('Hata: ' + (res.error || 'Toplu aktarım başarısız oldu'))

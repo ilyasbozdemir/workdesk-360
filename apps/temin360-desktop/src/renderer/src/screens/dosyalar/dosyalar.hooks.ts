@@ -255,7 +255,7 @@ export function useDosyalarHooks() {
         (variables.komisyon_seed_edildi === undefined || variables.komisyon_seed_edildi === 0)
       ) {
         try {
-          await seedDossierCommission(insertedId, { mode: 'initial' })
+          await seedDossierCommission(insertedId, { mode: 'initial', force: true })
         } catch (seedErr) {
           console.error('Yeni dosya komisyon tohumlama hatası:', seedErr)
         }

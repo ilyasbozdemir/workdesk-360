@@ -1,6 +1,7 @@
 import React from 'react'
 import { Modal } from '../../../../../../components/ui/Modal'
 import {
+  DossierPendingCommissionProposalHost,
   KomisyonAtamaFooter,
   KomisyonAtamaTable,
   KomisyonAtamaTabs,
@@ -82,6 +83,8 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
     >
       <div className="space-y-3.5">
         <KurumInfoBar kurumInfo={kurumInfo} />
+
+        <DossierPendingCommissionProposalHost dosyaId={activeDosyaId} />
 
         {sourceDossierInfo && (
           <div className="flex items-center gap-2.5 p-3 rounded-xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-xs text-blue-700 dark:text-blue-300 shadow-xs animate-in fade-in">
