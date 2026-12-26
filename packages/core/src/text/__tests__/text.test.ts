@@ -141,7 +141,7 @@ describe("ADIM 1 — Ortak Türkçe Metin Katmanı (shared/text)", () => {
     });
 
     it("null ve undefined alanlar verildiğinde güvenli çalışır", () => {
-      expect(matchesSearch("calis", null, undefined, "Mert DEMİR")).toBe(true);
+      expect(matchesSearch("demir", null, undefined, "Mert DEMİR")).toBe(true);
       expect(matchesSearch("bulunamaz", null, undefined)).toBe(false);
     });
   });

@@ -85,6 +85,19 @@ PDF Generator = Bağımsız çıktı üretimi (@temin360/pdf-generator)
    - Ayrıntılı iş akış kuralları için [docs/architecture/DOGRUDAN_TEMIN_TEBLIGI_40666.md](docs/architecture/DOGRUDAN_TEMIN_TEBLIGI_40666.md)
      kılavuzuna başvurunuz.
 
+10. **Önce Yerel Build & Test, Sonra Git / PR / Merge (Hata Gizleme Yasağı):**
+    Herhangi bir geliştirme, merge veya push öncesinde değişiklikler mutlaka
+    **yerelde derlenir ve test edilir**; Git'e yalnızca yerel doğrulamadan sonra gönderilir:
+    - **Sıra:** Bağımlı workspace paketleri derlenir (`@worksuite-360/core`,
+      `@worksuite-360/export`, `@worksuite-360/telemetry-*`, `@dt/database`) →
+      `pnpm check:schema` → `typecheck` → ilgili birim/entegrasyon ve E2E testleri →
+      `build` → **commit & push / PR**.
+    - **Test ve Hata Silme Yasağı:** Kırmızı veren testler silinerek, `skip` edilerek
+      veya `try/catch` ile yutularak gizlenemez; kök neden düzeltilir ve kurala tam uyulur.
+    - **Merge Sonrası Doğrulama:** Büyük merge veya toplu PR birleştirmelerinin ardından
+      tüm ilgili paket ve uygulamalar yeniden derlenip test edilir; çıkan her hata
+      giderildikten sonra uzak repoya gönderilir.
+
 ---
 
 ## 📂 MERKEZİ VERİ DİZİNİ

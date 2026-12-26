@@ -561,6 +561,16 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
 
     await expect(page.locator(':visible:has-text("Aşama 6 Beta Kırtasiye Ltd.")').first()).toBeVisible({ timeout: 20000 })
     const betaWinnerRow = page.locator('tr', { hasText: 'Aşama 6 Beta Kırtasiye Ltd.' }).first()
+    if (!(await betaWinnerRow.isVisible({ timeout: 3000 }).catch(() => false))) {
+      const step2Tab = page
+        .locator(
+          'button:has-text("2. Fiyatlar & Kazanan Tespiti"), button:has-text("2. Teklif Fiyatları & Kazanan"), button:has-text("2. Adım: Fiyatları Girmeye Geç")'
+        )
+        .first()
+      if (await step2Tab.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await step2Tab.click({ force: true })
+      }
+    }
     await expect(betaWinnerRow.locator('text=Kazanan').first()).toBeVisible({ timeout: 15000 })
 
     // Ekran görüntüsü al

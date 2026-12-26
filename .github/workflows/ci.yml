@@ -61,6 +61,9 @@ jobs:
         run: |
           pnpm --filter @worksuite-360/core build
           pnpm --filter @worksuite-360/export build
+          pnpm --filter @worksuite-360/telemetry-core build
+          pnpm --filter @worksuite-360/telemetry-client build
+          pnpm --filter @worksuite-360/telemetry-node build
           pnpm --filter @dt/database build
 
       - name: Database Schema & Snapshot Parity Check

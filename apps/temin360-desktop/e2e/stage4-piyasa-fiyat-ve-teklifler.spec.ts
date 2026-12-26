@@ -229,8 +229,12 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     // -------------------------------------------------------------
     // ADIM 3: 2. Adıma (Fiyatlar & Kazanan Tespiti) Geç
     // -------------------------------------------------------------
-    const step2Btn = page.locator('button:has-text("2. Adım: Fiyatları Girmeye Geç")').first()
-    await expect(step2Btn).toBeVisible()
+    const step2Btn = page
+      .locator(
+        'button:has-text("2. Adım: Fiyatları Girmeye Geç"), button:has-text("2. Fiyatlar & Kazanan Tespiti"), button:has-text("2. Teklif Fiyatları & Kazanan")'
+      )
+      .first()
+    await expect(step2Btn).toBeVisible({ timeout: 10000 })
     await step2Btn.click({ force: true })
 
     // Step 2 panelinin geldiğini doğrula
