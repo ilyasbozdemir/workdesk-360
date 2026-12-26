@@ -32,6 +32,12 @@ export const ActiveDosyaDenetimCard: React.FC<ActiveDosyaDenetimCardProps> = ({
   const queryClient = useQueryClient();
   const queueItems = usePrintQueueStore((s) => s.items);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isUpdatingLock, setIsUpdatingLock] = useState(false);
+  const [lockOverride, setLockOverride] = useState<{
+    dosyaId: number;
+    locked: boolean;
+  } | null>(null);
+  const [lockError, setLockError] = useState<string | null>(null);
 
   // Aktif dosyaya ait yazdırma kuyruğu ve geçmişi
   const dossierQueueItems = useMemo(
@@ -73,6 +79,46 @@ export const ActiveDosyaDenetimCard: React.FC<ActiveDosyaDenetimCardProps> = ({
 
   const stage = Number(activeDosya?.durum_asama_id || 1);
   const isCompleted = stage >= 5 || activeDosya?.status === "tamamlandi";
+  const isLocked =
+    lockOverride?.dosyaId === activeDosyaId
+      ? lockOverride.locked
+      : Number(activeDosya?.is_locked || 0) === 1;
+
+  const handleToggleLock = async (): Promise<void> => {
+    const ipc = (window as any).electron?.ipcRenderer;
+    if (!ipc || !activeDosyaId || isUpdatingLock) return;
+
+    const nextLocked = !isLocked;
+    setLockError(null);
+    setIsUpdatingLock(true);
+    try {
+      const res = await ipc.invoke(
+        "db:run",
+        "UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, updated_at = ? WHERE id = ?",
+        [
+          nextLocked ? 1 : 0,
+          nextLocked ? "Denetim ve veri bütünlüğü kilidi" : null,
+          new Date().toISOString(),
+          activeDosyaId,
+        ],
+      );
+      if (res && res.success === false) {
+        setLockError(res.error || "Kilit durumu güncellenemedi.");
+        return;
+      }
+      setLockOverride({ dosyaId: activeDosyaId, locked: nextLocked });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dosyalar"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["active_dosya_summary_home", activeDosyaId],
+        }),
+      ]);
+    } catch (err: any) {
+      setLockError(err?.message || "Kilit durumu güncellenemedi.");
+    } finally {
+      setIsUpdatingLock(false);
+    }
+  };
 
   const handleToggleCompleted = async (): Promise<void> => {
     const ipc = (window as any).electron?.ipcRenderer;
@@ -124,6 +170,35 @@ export const ActiveDosyaDenetimCard: React.FC<ActiveDosyaDenetimCardProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={isUpdatingLock}
+            onClick={() => void handleToggleLock()}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60",
+              isLocked
+                ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
+                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700",
+            )}
+            title={
+              isLocked
+                ? "Salt-okunur kilidi aç (düzenlemeye tekrar izin ver)"
+                : "Dosyayı kilitle (kalem, teklif, belge ve fatura değişikliklerini engelle)"
+            }
+          >
+            {isLocked ? (
+              <>
+                <LockOpen className="h-3.5 w-3.5" />
+                <span>Kilidi Aç</span>
+              </>
+            ) : (
+              <>
+                <Lock className="h-3.5 w-3.5" />
+                <span>Dosyayı Kilitle</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             disabled={isUpdatingStatus}
             onClick={() => void handleToggleCompleted()}
             className={cn(
@@ -140,12 +215,12 @@ export const ActiveDosyaDenetimCard: React.FC<ActiveDosyaDenetimCardProps> = ({
           >
             {isCompleted ? (
               <>
-                <LockOpen className="h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>Tekrar Aç</span>
               </>
             ) : (
               <>
-                <Lock className="h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>Tamamlandı İşaretle</span>
               </>
             )}
@@ -200,24 +275,42 @@ export const ActiveDosyaDenetimCard: React.FC<ActiveDosyaDenetimCardProps> = ({
         </div>
       </div>
 
-      {/* Dosya Durum Bilgi Notu */}
+      {/* Dosya Durum & Kilit Bilgi Notu */}
       <div
         className={cn(
-          "mb-4 flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-[11px]",
-          isCompleted
+          "mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px]",
+          isLocked
+            ? "border-rose-200 bg-rose-50/70 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+            : isCompleted
             ? "border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
             : "border-slate-200 bg-slate-50/70 text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300",
         )}
       >
-        <span className="font-medium">
-          {isCompleted
-            ? "Bu dosya Denetim Masasında Tamamlandı olarak işaretli."
-            : "Dosya aktif ve düzenlemeye açık. Bitince yukarıdan Tamamlandı olarak işaretleyebilirsiniz."}
+        <span className="font-medium flex items-center gap-1.5">
+          {isLocked ? (
+            <>
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Dosya salt-okunur kilitli: kalem, teklif, belge ve fatura
+                değişiklikleri engelleniyor.
+              </span>
+            </>
+          ) : isCompleted ? (
+            "Bu dosya Denetim Masasında Tamamlandı olarak işaretli. İsterseniz ayrıca salt-okunur kilitleyebilirsiniz."
+          ) : (
+            "Dosya aktif ve düzenlemeye açık. Veri değişmesini önlemek için Dosyayı Kilitle butonunu kullanın."
+          )}
         </span>
         <span className="shrink-0 font-bold">
-          {isCompleted ? "Tamamlandı" : "Aktif"}
+          {isLocked ? "Kilitli" : isCompleted ? "Tamamlandı" : "Aktif"}
         </span>
       </div>
+
+      {lockError && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+          {lockError}
+        </div>
+      )}
 
       {/* Son Yazdırma Kayıtları */}
       <div>

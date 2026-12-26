@@ -18,6 +18,7 @@ import { withSchemaRetry } from '../utils/schemaRetry'
 import { getMainTelemetry } from '../../telemetry'
 
 import { handleDbTransaction, executeDbTransaction } from './dbTransaction'
+import { assertDossierNotLocked } from './dossierLockGuard'
 import { hardDeleteFirmaAtomic } from './firmaHardDelete'
 import { invalidateActiveDocumentContext } from '../procurement.ipc'
 
@@ -163,6 +164,7 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, params)
       const executeRun = async () => {
         const db = workspaceManager.getDb()
+        assertDossierNotLocked(db, sql, params)
         const keys = workspaceKeyring.getActiveKeys()
         const transformed = rewriteParameterizedSqlForCrypto(sql, params, keys)
         const preSnap = capturePreMutationSnapshot(db, sql, params)
@@ -208,6 +210,7 @@ export function registerDbCoreHandlers(): void {
       validateSqlQuery(sql, actualParams)
       const executeStmt = async () => {
         const db = workspaceManager.getDb()
+        assertDossierNotLocked(db, sql, actualParams)
         const keys = workspaceKeyring.getActiveKeys()
         const transformed = rewriteParameterizedSqlForCrypto(sql, actualParams, keys)
         const preSnap = capturePreMutationSnapshot(db, sql, actualParams)

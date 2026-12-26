@@ -1,5 +1,6 @@
 import { rewriteParameterizedSqlForCrypto, type DerivedWorkspaceKeys } from '@dt/database'
 import { validateSqlQuery, extractTableAndAction } from '../utils/sqlGuard'
+import { assertDossierNotLocked } from './dossierLockGuard'
 import {
   capturePreMutationSnapshot,
   logPostMutation,
@@ -112,6 +113,7 @@ export function executeDbTransaction(
           ? rootInsertRowid
           : p
       )
+      assertDossierNotLocked(db, q.sql, resolvedParams)
       const transformed = rewriteParameterizedSqlForCrypto(
         q.sql,
         resolvedParams,
