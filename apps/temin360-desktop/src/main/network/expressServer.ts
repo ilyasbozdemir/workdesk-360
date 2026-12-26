@@ -138,8 +138,24 @@ export function startExpressServer(port: number = 4000, explicitToken?: string) 
           }
 
           const buffer = req.body
-          if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
-            res.status(400).json({ error: 'Dosya verisi alınamadı veya boş.' })
+          if (!buffer || !Buffer.isBuffer(buffer) || buffer.length < 16) {
+            res.status(400).json({ error: 'Dosya verisi alınamadı, boş veya geçersiz boyutta.' })
+            return
+          }
+
+          // Magic-byte doğrulaması: Canlı veritabanını kapatmadan önce dosyanın geçerli bir
+          // .temin (ZIP), SQLite veya şifreli TM36 paketi olduğunu doğrula.
+          const isZip =
+            buffer[0] === 0x50 &&
+            buffer[1] === 0x4b &&
+            (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07) &&
+            (buffer[3] === 0x04 || buffer[3] === 0x06 || buffer[3] === 0x08)
+          const isSqlite = buffer.subarray(0, 16).toString('ascii') === 'SQLite format 3\0'
+          const isEncryptedPkg = buffer.subarray(0, 4).toString('ascii') === 'TM36'
+          if (!isZip && !isSqlite && !isEncryptedPkg) {
+            res.status(400).json({
+              error: 'Geçersiz dosya formatı: Yalnızca geçerli .temin, SQLite veya şifreli paket kabul edilir.'
+            })
             return
           }
 
@@ -156,6 +172,13 @@ export function startExpressServer(port: number = 4000, explicitToken?: string) 
 
             // Reopen DB via manager
             workspaceManager.open(currentFile, false)
+
+            // Remove temporary sync backup after successful reopen
+            if (fs.existsSync(backupPath)) {
+              try {
+                fs.unlinkSync(backupPath)
+              } catch {}
+            }
 
             // Broadcast change to renderer to reload data
             BrowserWindow.getAllWindows().forEach((win) => {

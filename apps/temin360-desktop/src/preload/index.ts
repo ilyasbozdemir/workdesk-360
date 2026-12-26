@@ -352,6 +352,42 @@ const electronDialogs = {
   }
 }
 
+// Whitelist of authorized fire-and-forget IPC send channels
+const allowedSendChannels = new Set([
+  'window-minimize',
+  'window-maximize',
+  'window-close',
+  'window-toggle-devtools',
+  'window:open-external',
+  'window:open-secondary',
+  'window:open-dosya',
+  'window:close-secondary-windows',
+  'tab:open-in-window',
+  'tab:return-to-parent',
+  'app:cancel-quit-timeout',
+  'app:data-changed',
+  'find-in-page:start',
+  'find-in-page:stop',
+  'open-external-url',
+  'open-external'
+])
+
+// Whitelist of authorized main -> renderer IPC event channels
+const allowedListenChannels = new Set([
+  'updater:status',
+  'app:quit-request',
+  'app:navigate',
+  'app:data-changed',
+  'db:invalidated',
+  'tab:returned-from-window',
+  'open-external-file',
+  'find-in-page:toggle',
+  'find-in-page:result',
+  'workspace:dirty-changed',
+  'network:db-pushed',
+  'sync:document-updated'
+])
+
 // Secure gated wrapper exposing only authorized channels to renderer
 const secureElectronAPI = {
   ...electronAPI,
@@ -360,7 +396,6 @@ const secureElectronAPI = {
   },
   dialog: electronDialogs,
   ipcRenderer: {
-    ...electronAPI.ipcRenderer,
     invoke: (channel: string, ...args: any[]) => {
       if (!allowedChannels.has(channel)) {
         console.error(`[Preload Security] Access denied for unauthorized channel: '${channel}'`)
@@ -374,6 +409,39 @@ const secureElectronAPI = {
         return undefined
       }
       return ipcRenderer.sendSync(channel, ...args)
+    },
+    send: (channel: string, ...args: any[]) => {
+      if (!allowedSendChannels.has(channel)) {
+        console.error(`[Preload Security] Access denied for unauthorized send channel: '${channel}'`)
+        return
+      }
+      ipcRenderer.send(channel, ...args)
+    },
+    on: (channel: string, listener: (...args: any[]) => void) => {
+      if (!allowedListenChannels.has(channel)) {
+        console.error(`[Preload Security] Access denied for unauthorized listen channel: '${channel}'`)
+        return () => {}
+      }
+      return electronAPI.ipcRenderer.on(channel, listener)
+    },
+    once: (channel: string, listener: (...args: any[]) => void) => {
+      if (!allowedListenChannels.has(channel)) {
+        console.error(`[Preload Security] Access denied for unauthorized listen channel: '${channel}'`)
+        return () => {}
+      }
+      return electronAPI.ipcRenderer.once(channel, listener)
+    },
+    removeListener: (channel: string, listener: (...args: any[]) => void) => {
+      if (!allowedListenChannels.has(channel)) {
+        return
+      }
+      ipcRenderer.removeListener(channel, listener)
+    },
+    removeAllListeners: (channel: string) => {
+      if (!allowedListenChannels.has(channel)) {
+        return
+      }
+      ipcRenderer.removeAllListeners(channel)
     }
   }
 }
