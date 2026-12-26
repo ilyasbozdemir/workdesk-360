@@ -177,7 +177,7 @@ export function MalzemeDosyaAramaModal({
   const handleOpenDosya = (dosyaId: number): void => {
     onClose();
     setActiveDosyaId(dosyaId);
-    navigate({ to: APP_ROUTES.TAKIP });
+    navigate({ to: APP_ROUTES.DOSYA_DETAY });
   };
 
   const toggleExpand = (rowKey: string): void => {

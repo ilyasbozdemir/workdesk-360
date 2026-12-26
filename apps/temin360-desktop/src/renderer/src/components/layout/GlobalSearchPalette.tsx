@@ -91,7 +91,7 @@ export function GlobalSearchPalette(): React.JSX.Element | null {
     switch (r.entity) {
       case 'dosya':
         setActiveDosyaId(r.id)
-        navigate({ to: APP_ROUTES.TAKIP })
+        navigate({ to: APP_ROUTES.DOSYA_DETAY })
         break
       case 'firma':
         navigate({ to: APP_ROUTES.FIRMALAR })

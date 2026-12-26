@@ -192,7 +192,7 @@ export function DosyaHizliIcerikPopover({
     e.stopPropagation()
     setOpen(false)
     setActiveDosyaId(dosya.id)
-    navigate({ to: APP_ROUTES.TAKIP })
+    navigate({ to: APP_ROUTES.DOSYA_DETAY })
   }
 
   const totalQuantity = kalemler.reduce((acc, k) => acc + (Number(k.miktar) || 0), 0)

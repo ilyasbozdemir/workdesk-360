@@ -159,6 +159,7 @@ export function DosyalarList({
           toggleGroup={toggleGroup}
           activeDosyaId={activeDosyaId}
           setActiveDosyaId={setActiveDosyaId}
+          onOpenDetail={openDosyaDetay}
           selectedDosyaIds={selectedDosyaIds}
           toggleSelection={toggleSelection}
           getDosyaNoLabel={getDosyaNoLabel}
@@ -183,6 +184,7 @@ export function DosyalarList({
           toggleGroup={toggleGroup}
           activeDosyaId={activeDosyaId}
           setActiveDosyaId={setActiveDosyaId}
+          onOpenDetail={openDosyaDetay}
           selectedDosyaIds={selectedDosyaIds}
           toggleSelection={toggleSelection}
           getDosyaNoLabel={getDosyaNoLabel}

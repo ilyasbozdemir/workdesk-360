@@ -25,6 +25,7 @@ export interface DosyalarGridViewProps {
   toggleGroup: (baseKonu: string) => void
   activeDosyaId: number | null
   setActiveDosyaId: (id: number | null) => void
+  onOpenDetail?: (dosya: { id: number }) => void
   selectedDosyaIds: number[]
   toggleSelection: (e: React.MouseEvent, id: number) => void
   getDosyaNoLabel: (d: any) => string
@@ -50,6 +51,7 @@ export function DosyalarGridView({
   toggleGroup,
   activeDosyaId,
   setActiveDosyaId,
+  onOpenDetail,
   selectedDosyaIds,
   toggleSelection,
   getDosyaNoLabel,
@@ -106,8 +108,12 @@ export function DosyalarGridView({
                 <div
                   key={dosya.id}
                   onClick={() => {
-                    setActiveDosyaId(dosya.id)
-                    navigate({ to: APP_ROUTES.TAKIP })
+                    if (onOpenDetail) {
+                      onOpenDetail(dosya)
+                    } else {
+                      setActiveDosyaId(dosya.id)
+                      navigate({ to: APP_ROUTES.DOSYA_DETAY })
+                    }
                   }}
                   className={cn(
                     'bg-white dark:bg-slate-900 border rounded-2xl cursor-pointer hover:shadow-lg transition-all flex flex-col group relative min-h-[180px] h-full',

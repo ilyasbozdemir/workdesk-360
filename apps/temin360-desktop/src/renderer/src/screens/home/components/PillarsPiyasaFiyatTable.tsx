@@ -363,7 +363,7 @@ export const PillarsPiyasaFiyatTable: React.FC = () => {
     e?.stopPropagation()
     if (id > 0) {
       useWorkspaceStore.getState().setActiveDosyaId(id)
-      navigate({ to: APP_ROUTES.TAKIP })
+      navigate({ to: APP_ROUTES.DOSYA_DETAY })
     }
   }
 

@@ -312,7 +312,7 @@ export function MalzemeDosyalariPopover({
     e.stopPropagation()
     setOpen(false)
     setActiveDosyaId(dosyaId)
-    navigate({ to: APP_ROUTES.TAKIP })
+    navigate({ to: APP_ROUTES.DOSYA_DETAY })
   }
 
   const toggleDosyaExpand = (e: React.MouseEvent, dosyaId: number): void => {
