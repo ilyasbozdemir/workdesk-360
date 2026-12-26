@@ -26,13 +26,27 @@ jobs:
         with:
           node-version: 22
 
+      - name: Restore SHA Build Status Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-test-cache
+          key: ci-build-status-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ci-build-status-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Check SHA Cache for build-and-typecheck
+        id: build_cache_check
+        run: node scripts/ci-test-cache.mjs check --kind build --pkg "@worksuite-360/core,@temin360/document-templates,temin360-desktop,flowdesk-desktop,app-workspace" --shard "1/1" --github-output
+
       - name: Install pnpm
+        if: steps.build_cache_check.outputs.hit != 'true'
         uses: pnpm/action-setup@v4
         with:
           version: 10
           run_install: false
 
       - name: Install dependencies
+        if: steps.build_cache_check.outputs.hit != 'true'
         run: |
           $maxAttempts = 3
           $attempt = 0
@@ -58,6 +72,7 @@ jobs:
           ELECTRON_MIRROR: "https://npmmirror.com/mirrors/electron/"
 
       - name: Build Core & Database Packages
+        if: steps.build_cache_check.outputs.hit != 'true'
         run: |
           pnpm --filter @worksuite-360/core build
           pnpm --filter @worksuite-360/export build
@@ -67,9 +82,11 @@ jobs:
           pnpm --filter @dt/database build
 
       - name: Database Schema & Snapshot Parity Check
+        if: steps.build_cache_check.outputs.hit != 'true'
         run: pnpm check:schema
 
       - name: Typecheck Apps & Packages
+        if: steps.build_cache_check.outputs.hit != 'true'
         run: |
           pnpm --filter @worksuite-360/core typecheck
           pnpm --filter @temin360/document-templates typecheck
@@ -79,10 +96,22 @@ jobs:
           pnpm --filter app-workspace typecheck
 
       - name: Build All Core Apps
+        if: steps.build_cache_check.outputs.hit != 'true'
         run: |
           pnpm --filter @worksuite-360/core build
           pnpm --filter temin360-desktop build
           pnpm --filter flowdesk-desktop build
+
+      - name: Record SHA Build Status Cache
+        if: success() && steps.build_cache_check.outputs.hit != 'true'
+        run: node scripts/ci-test-cache.mjs record --kind build --pkg "@worksuite-360/core,@temin360/document-templates,temin360-desktop,flowdesk-desktop,app-workspace" --shard "1/1"
+
+      - name: Save SHA Build Status Cache
+        if: success() && steps.build_cache_check.outputs.hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-test-cache
+          key: ci-build-status-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
   unit-tests:
     name: Unit Tests (${{ matrix.label }})
@@ -196,13 +225,27 @@ jobs:
         with:
           node-version: 22
 
+      - name: Restore SHA E2E Status Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-test-cache
+          key: ci-e2e-status-${{ runner.os }}-${{ matrix.artifact_id }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ci-e2e-status-${{ runner.os }}-${{ matrix.artifact_id }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Check SHA Cache for E2E ${{ matrix.label }}
+        id: e2e_cache_check
+        run: node scripts/ci-test-cache.mjs check --kind e2e --pkg "temin360-desktop" --shard "${{ matrix.shard }}" --include-e2e --github-output
+
       - name: Install pnpm
+        if: steps.e2e_cache_check.outputs.hit != 'true'
         uses: pnpm/action-setup@v4
         with:
           version: 10
           run_install: false
 
       - name: Install dependencies
+        if: steps.e2e_cache_check.outputs.hit != 'true'
         run: |
           $maxAttempts = 3
           $attempt = 0
@@ -228,6 +271,7 @@ jobs:
           ELECTRON_MIRROR: "https://npmmirror.com/mirrors/electron/"
 
       - name: Build Core & Database Packages
+        if: steps.e2e_cache_check.outputs.hit != 'true'
         run: |
           pnpm --filter @worksuite-360/core build
           pnpm --filter @worksuite-360/export build
@@ -237,15 +281,28 @@ jobs:
           pnpm --filter @dt/database build
 
       - name: Build temin360-desktop
+        if: steps.e2e_cache_check.outputs.hit != 'true'
         run: pnpm --filter temin360-desktop build
 
       - name: Run Electron E2E Tests (${{ matrix.label }})
+        if: steps.e2e_cache_check.outputs.hit != 'true'
         run: |
           pnpm --filter temin360-desktop exec node scripts/generate-e2e-test-file.js
           pnpm --filter temin360-desktop exec playwright test --shard=${{ matrix.shard }}
 
+      - name: Record SHA E2E Status Cache
+        if: success() && steps.e2e_cache_check.outputs.hit != 'true'
+        run: node scripts/ci-test-cache.mjs record --kind e2e --pkg "temin360-desktop" --shard "${{ matrix.shard }}" --include-e2e
+
+      - name: Save SHA E2E Status Cache
+        if: success() && steps.e2e_cache_check.outputs.hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-test-cache
+          key: ci-e2e-status-${{ runner.os }}-${{ matrix.artifact_id }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+
       - name: Upload E2E Test Artifacts and Report (${{ matrix.label }})
-        if: always()
+        if: always() && steps.e2e_cache_check.outputs.hit != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-e2e-artifacts-${{ matrix.artifact_id }}
