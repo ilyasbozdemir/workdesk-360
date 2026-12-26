@@ -2,13 +2,14 @@ import { z } from 'zod'
 
 export const AppCategorySchema = z.enum([
   'procurement',       // Kamu alımları ve ihale
-  'file-management',  // Dosya arama, düzenleme ve temizlik
-  'workflow',         // Süreç ve görev takibi
-  'gis',              // Harita, koordinat ve taşınmaz
-  'hr',               // Personel yönetimi
-  'document',         // Belge yönetimi ve resmi yazışma
-  'archive',          // Arşivleme ve kayıt saklama
-  'system'            // Sistem ve ekosistem yönetimi
+  'finance',           // Muhasebe, bütçe ve mali yönetim
+  'file-management',   // Dosya arama, düzenleme ve temizlik
+  'workflow',          // Süreç ve görev takibi
+  'gis',               // Harita, koordinat ve taşınmaz
+  'hr',                // Personel yönetimi
+  'document',          // Belge yönetimi ve resmi yazışma
+  'archive',           // Arşivleme ve kayıt saklama
+  'system'             // Sistem ve ekosistem yönetimi
 ])
 
 export type AppCategory = z.infer<typeof AppCategorySchema>

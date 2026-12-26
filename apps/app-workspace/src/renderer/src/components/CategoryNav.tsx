@@ -14,6 +14,7 @@ interface CategoryNavProps {
 const CATEGORIES: { id: AppCategory | 'all'; label: string }[] = [
   { id: 'all', label: 'Tüm Uygulamalar' },
   { id: 'procurement', label: 'Kamu Alımları & İhale' },
+  { id: 'finance', label: 'Muhasebe & Mali İşler' },
   { id: 'file-management', label: 'Dosya & Veri Yönetimi' },
   { id: 'workflow', label: 'Süreç & Görev' },
   { id: 'gis', label: 'Harita & Taşınmaz' },

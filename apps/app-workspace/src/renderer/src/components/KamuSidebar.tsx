@@ -5,6 +5,7 @@ import {
 } from '@worksuite-360/contracts'
 import {
   Scale,
+  Landmark,
   Files,
   GitPullRequest,
   MapPin,
@@ -36,6 +37,7 @@ interface KamuSidebarProps {
 const CATEGORIES: { id: AppCategory | 'all'; label: string; icon: any }[] = [
   { id: 'all', label: 'Tüm Uygulamalar', icon: LayoutGrid },
   { id: 'procurement', label: 'Kamu Alımları & İhale', icon: Scale },
+  { id: 'finance', label: 'Muhasebe & Mali İşler', icon: Landmark },
   { id: 'file-management', label: 'Dosya & Veri Yönetimi', icon: Files },
   { id: 'workflow', label: 'Süreç & Görev', icon: GitPullRequest },
   { id: 'gis', label: 'Harita & Taşınmaz', icon: MapPin },

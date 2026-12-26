@@ -430,10 +430,39 @@ export const HAKEDIS_360_MANIFEST: AppManifest = {
   sizeEstimatedMb: 85
 }
 
+export const MUHASEBE_360_MANIFEST: AppManifest = {
+  id: 'muhasebe-360',
+  name: 'MUHASEBE 360',
+  version: '1.0.0-alpha.1',
+  summary: 'Çift Kayıtlı Kamu (5018/GYMY) ve Tekdüzen Muhasebe Sistemi',
+  description:
+    '5018 Sayılı Kanun / Genel Yönetim Muhasebe Yönetmeliği ve Tekdüzen Hesap Planı uyumlu yevmiye fişleri, büyük defter, mizan, bütçe tertip takibi, teminat/emanet ve vergi kesinti yönetimi.',
+  category: 'finance',
+  appId: 'dev.ilyasbozdemir.muhasebe360',
+  executableName: 'Muhasebe360.exe',
+  fileAssociations: [],
+  installState: 'installed',
+  modules: [
+    'Çift Kayıtlı Yevmiye Fişleri',
+    'Hesap Planı (GYMY & Tekdüzen)',
+    'Büyük Defter & Mizan',
+    'Bütçe Tertip & Ödenek Takibi',
+    'Teminat & Emanet Yönetimi',
+    'Vergi Kesintileri',
+    'Temin 360 İçe Aktarım'
+  ],
+  releaseChannel: 'alpha',
+  minEcosystemVersion: '1.0.0',
+  author: 'ilyasbozdemir.dev',
+  repositoryUrl: 'https://github.com/ilyasbozdemir/workdesk-360',
+  sizeEstimatedMb: 120
+}
+
 export const DEFAULT_ECOSYSTEM_MANIFESTS: AppManifest[] = [
   TEMIN_360_MANIFEST,
   IHALE_360_MANIFEST,
   HAKEDIS_360_MANIFEST,
+  MUHASEBE_360_MANIFEST,
   WORKSPACE_360_MANIFEST,
   DOSYA_360_MANIFEST,
   DISK_ANALIZ_360_MANIFEST,

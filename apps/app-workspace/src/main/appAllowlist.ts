@@ -44,6 +44,12 @@ export const KNOWN_APPS: Readonly<Record<string, EcosystemAppConfig>> = Object.f
     folderName: 'disk-analiz-360-desktop',
     exeName: 'DiskAnaliz360.exe',
     installedFolderNames: ['disk-analiz-360-desktop', 'Disk Analiz 360', 'DiskAnaliz360']
+  },
+  'dev.ilyasbozdemir.muhasebe360': {
+    displayName: 'MUHASEBE 360',
+    folderName: 'muhasebe360-desktop',
+    exeName: 'Muhasebe360.exe',
+    installedFolderNames: ['muhasebe360', 'MUHASEBE 360', 'Muhasebe 360', 'Muhasebe360']
   }
 })
 
