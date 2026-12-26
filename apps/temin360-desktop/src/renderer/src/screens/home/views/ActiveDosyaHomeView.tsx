@@ -23,6 +23,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { ActiveDosyaCard } from "../components/ActiveDosyaCard";
+import { ActiveDosyaDenetimCard } from "../components/ActiveDosyaDenetimCard";
 import { getDtFileColor, getDtFileText } from "../components/home.helpers";
 import { useActiveDosyaSummary } from "../home.hooks/useActiveDosyaSummary";
 import type { SmartAlert } from "../home.hooks/types";
@@ -504,6 +505,15 @@ export const ActiveDosyaHomeView: React.FC<ActiveDosyaHomeViewProps> = ({
                   })}
                 </div>
               </div>
+
+              {/* Denetim Masası Özeti & Yazdırma Durumu */}
+              {activeDosyaId && (
+                <ActiveDosyaDenetimCard
+                  activeDosyaId={activeDosyaId}
+                  activeDosya={activeDosya}
+                  navigate={navigate}
+                />
+              )}
             </div>
 
             {/* SAĞ TARAF (4 Kolon): Akıllı Uyarılar & Dosya Künyesi */}
