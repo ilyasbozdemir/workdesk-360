@@ -17,16 +17,24 @@ describe('withSchemaRetry — Şema Otomatik Onarım Sınırları', () => {
   })
 
   it('Tanımlı TEMİN 360 tablosu (DATA_TeminDosyasi) eksik olduğunda repairSchema çalıştırıp bir kez daha dener', async () => {
-    const repairSchema = vi.fn().mockResolvedValue(undefined)
-    const fn = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('no such table: DATA_TeminDosyasi'))
-      .mockResolvedValueOnce([{ id: 1 }])
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const repairSchema = vi.fn().mockResolvedValue(undefined)
+      const fn = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('no such table: DATA_TeminDosyasi'))
+        .mockResolvedValueOnce([{ id: 1 }])
 
-    const result = await withSchemaRetry(fn, repairSchema, 'SELECT id FROM DATA_TeminDosyasi')
+      const result = await withSchemaRetry(fn, repairSchema, 'SELECT id FROM DATA_TeminDosyasi')
 
-    expect(result).toEqual([{ id: 1 }])
-    expect(repairSchema).toHaveBeenCalledTimes(1)
-    expect(fn).toHaveBeenCalledTimes(2)
+      expect(result).toEqual([{ id: 1 }])
+      expect(repairSchema).toHaveBeenCalledTimes(1)
+      expect(fn).toHaveBeenCalledTimes(2)
+      expect(warnSpy.mock.calls.length + errorSpy.mock.calls.length).toBeGreaterThan(0)
+    } finally {
+      warnSpy.mockRestore()
+      errorSpy.mockRestore()
+    }
   })
 })
