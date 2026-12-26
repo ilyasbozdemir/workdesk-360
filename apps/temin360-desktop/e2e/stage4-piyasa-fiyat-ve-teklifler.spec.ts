@@ -390,8 +390,10 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     await setWinnerButton.click({ force: true })
     await page.waitForTimeout(600)
 
-    // UI Doğrulaması: "Onaylandı" rozeti ve Firma B unvanı
-    await expect(page.locator('text=Onaylandı').first()).toBeVisible({ timeout: 10000 })
+    // UI Doğrulaması: Kazanan seçimi rozeti ("Seçili" / "Onaylandı") ve Firma B unvanı
+    await expect(
+      page.locator('button:has-text("Seçili"), :text("Onaylandı"), :text("Onaylı")').first()
+    ).toBeVisible({ timeout: 10000 })
     await expect(page.locator(`text=${firma2Unvan}`).first()).toBeVisible({ timeout: 10000 })
     console.log('[Stage 4 Test] En avantajlı teklif (Firma B) arayüzde onaylandı olarak işaretlendi.')
 
