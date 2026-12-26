@@ -26,7 +26,7 @@ import {
   isEncryptedEnvelope
 } from '../crypto'
 import type { DerivedWorkspaceKeys } from '../crypto'
-import { ensureFirmaSchemaObjects } from './v53FirmaExpansion'
+import { ensureFirmaSchemaObjects } from './schema-v53-firma-expansion'
 
 function hasPhysicalTable(db: any, tableName: string): boolean {
   try {

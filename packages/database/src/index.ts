@@ -42,7 +42,7 @@ import { TANIM_Firma } from "./tables/TANIM_Firma";
 import { TANIM_FirmaKisi } from "./tables/TANIM_FirmaKisi";
 import { TANIM_FirmaBankaHesabi } from "./tables/TANIM_FirmaBankaHesabi";
 import { TANIM_FirmaIletisimNotu } from "./tables/TANIM_FirmaIletisimNotu";
-import { ensureFirmaSchemaObjects } from "./migrations/v53FirmaExpansion";
+import { ensureFirmaSchemaObjects } from "./migrations/schema-v53-firma-expansion";
 
 // ============================================================================
 // 4. MALZEME, POZ, TAŞINIR VE BÜTÇE KODLARI
@@ -93,9 +93,9 @@ import { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
 import { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
 import { DATA_DosyaRevizyon } from "./tables/DATA_DosyaRevizyon";
 import { DATA_SablonDogrulama } from "./tables/DATA_SablonDogrulama";
-import { ensureDocumentInstanceSchemaObjects } from "./migrations/v54DocumentInstance";
-import { ensureSablonDogrulamaSchemaObjects } from "./migrations/v55SablonDogrulama";
-import { ensureFieldEncryptionSchemaObjects } from "./migrations/v57FieldEncryption";
+import { ensureDocumentInstanceSchemaObjects } from "./migrations/schema-v54-document-instance";
+import { ensureSablonDogrulamaSchemaObjects } from "./migrations/schema-v55-sablon-dogrulama";
+import { ensureFieldEncryptionSchemaObjects } from "./migrations/schema-v57-field-encryption";
 import { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 import { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 import { DATA_IhaleDosyasi } from "./tables/DATA_IhaleDosyasi";
@@ -1182,16 +1182,16 @@ export { DATA_SablonDogrulama } from "./tables/DATA_SablonDogrulama";
 export {
   ensureSablonDogrulamaSchemaObjects,
   runV55SablonDogrulamaMigration,
-} from "./migrations/v55SablonDogrulama";
+} from "./migrations/schema-v55-sablon-dogrulama";
 export {
   encryptExistingDatabaseRecords,
   ensureFieldEncryptionSchemaObjects,
   runV57FieldEncryptionMigration,
-} from "./migrations/v57FieldEncryption";
+} from "./migrations/schema-v57-field-encryption";
 export {
   ensureDocumentInstanceSchemaObjects,
   runV54DocumentInstanceMigration,
-} from "./migrations/v54DocumentInstance";
+} from "./migrations/schema-v54-document-instance";
 export { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 export { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 export { TANIM_Firma } from "./tables/TANIM_Firma";
@@ -1203,7 +1203,7 @@ export {
   isValidTurkishIban,
   normalizeIban,
   runV53FirmaExpansionMigration,
-} from "./migrations/v53FirmaExpansion";
+} from "./migrations/schema-v53-firma-expansion";
 export { faturalar } from "./tables/faturalar";
 export {
   createKyselyClient,

@@ -1,10 +1,10 @@
 /* eslint-disable */
 import Database from 'better-sqlite3'
 import { manifests, appManifests } from './schema-manifest/index'
-import { runV53FirmaExpansionMigration } from './migrations/v53FirmaExpansion'
-import { runV54DocumentInstanceMigration } from './migrations/v54DocumentInstance'
-import { runV55SablonDogrulamaMigration } from './migrations/v55SablonDogrulama'
-import { runV57FieldEncryptionMigration } from './migrations/v57FieldEncryption'
+import { runV53FirmaExpansionMigration } from './migrations/schema-v53-firma-expansion'
+import { runV54DocumentInstanceMigration } from './migrations/schema-v54-document-instance'
+import { runV55SablonDogrulamaMigration } from './migrations/schema-v55-sablon-dogrulama'
+import { runV57FieldEncryptionMigration } from './migrations/schema-v57-field-encryption'
 
 export interface SchemaChange {
   schema: number
