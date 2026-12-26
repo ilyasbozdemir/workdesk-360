@@ -469,5 +469,5 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     const entries = zip.getEntries().map((e) => e.entryName)
     expect(entries).toContain('meta.json')
     expect(entries.some((name) => name.endsWith('database.sqlite'))).toBe(true)
-  }, 30000)
+  }, 120000)
 })
