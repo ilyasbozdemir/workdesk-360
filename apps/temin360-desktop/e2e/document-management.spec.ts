@@ -470,6 +470,7 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
       appInstance = await launchTestApp([archiveB])
       page = appInstance.page
       await page.waitForLoadState('domcontentloaded')
+      await unlockEncryptedIfPrompted(page, '123456', 6000)
       await expect(page.locator('text=E2E İkinci Test Kurumu').first()).toBeVisible({
         timeout: 20000
       })
@@ -572,6 +573,7 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
       appInstance = await launchTestApp([archiveB])
       page = appInstance.page
       await page.waitForLoadState('domcontentloaded')
+      await unlockEncryptedIfPrompted(page, '123456', 6000)
       await expect(page.locator('text=E2E İkinci Test Kurumu').first()).toBeVisible({
         timeout: 20000
       })

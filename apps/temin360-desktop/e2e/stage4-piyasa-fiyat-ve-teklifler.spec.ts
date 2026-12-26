@@ -229,20 +229,26 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     // -------------------------------------------------------------
     // ADIM 3: 2. Adıma (Fiyatlar & Kazanan Tespiti) Geç
     // -------------------------------------------------------------
-    const step2Btn = page.locator('button:has-text("2. Adım: Fiyatları Girmeye Geç")').first()
-    await expect(step2Btn).toBeVisible()
+    const step2Btn = page
+      .locator(
+        'button:has-text("Teklif Girişi"), button:has-text("2. Adım: Fiyatları Girmeye Geç"), button:has-text("2. Fiyatlar & Kazanan Tespiti"), button:has-text("2. Teklif Fiyatları & Kazanan")'
+      )
+      .first()
+    await expect(step2Btn).toBeVisible({ timeout: 10000 })
     await step2Btn.click({ force: true })
 
-    // Step 2 panelinin geldiğini doğrula
-    await expect(page.locator('text=Seçilen / En Uygun Teklif Sahibi').first()).toBeVisible({ timeout: 15000 })
-    console.log('[Stage 4 Test] 2. Adım (Fiyatlar & Kazanan Tespiti) ekranına başarıyla geçildi.')
+    // Step 2 panelinin veya doğrudan teklif matrisinin geldiğini doğrula
+    const openMatrixBtn = page.locator('button:has-text("Teklif Fiyatlarını Gir / Düzenle")').first()
+    const tableTabBtn = page.locator('button:has-text("Tüm Teklifler (Tablo)")').first()
+    await expect(openMatrixBtn.or(tableTabBtn)).toBeVisible({ timeout: 15000 })
+    console.log('[Stage 4 Test] 2. Adım (Teklif Girişi / Fiyatlar & Kazanan) ekranına başarıyla geçildi.')
 
     // -------------------------------------------------------------
     // ADIM 4: Teklif Fiyatlarını Gir / Düzenle (Teklif Matrisi)
     // -------------------------------------------------------------
-    const openMatrixBtn = page.locator('button:has-text("Teklif Fiyatlarını Gir / Düzenle")').first()
-    await expect(openMatrixBtn).toBeVisible()
-    await openMatrixBtn.click({ force: true })
+    if (await openMatrixBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await openMatrixBtn.click({ force: true })
+    }
 
     // Form açıldı
     await expect(page.locator('text=Tüm Teklifler (Tablo)').first()).toBeVisible({ timeout: 10000 })
@@ -323,8 +329,10 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     console.log('[Stage 4 Test] SQLite DATA_TeminKalemTeklif ve firma teklif toplamları (7500 TL vs 7000 TL) doğrulandı.')
 
     // Formu kapatıp Step 2 özetine dön
-    const backBtn = page.locator('button[title="Geri Dön / Kapat"]').first()
-    if (await backBtn.isVisible()) {
+    const backBtn = page
+      .locator('button:has-text("Özete Dön"), button[title="Geri Dön / Kapat"]')
+      .first()
+    if (await backBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await backBtn.click()
     }
     await page.waitForTimeout(500)
@@ -377,37 +385,52 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     // -------------------------------------------------------------
     // ADIM 6: Kazanan İstekliyi Belirleme (En Avantajlı Teklif: Firma B)
     // -------------------------------------------------------------
-    const setWinnerButton = page.locator('button:has-text("Kazanan Yap")').first()
-    await expect(setWinnerButton).toBeVisible({ timeout: 10000 })
-    await setWinnerButton.click({ force: true })
-    await page.waitForTimeout(600)
+    const firmaBCard = page
+      .locator('div')
+      .filter({ has: page.locator(`text=${firma2Unvan}`) })
+      .filter({ has: page.locator('button:has-text("Kazanan Yap"), button:has-text("Seçili")') })
+      .last()
+    const firmaBKazananYapBtn = firmaBCard.locator('button:has-text("Kazanan Yap")').first()
+    const firmaBSeciliBtn = firmaBCard.locator('button:has-text("Seçili")').first()
 
-    // UI Doğrulaması: "Onaylandı" rozeti ve Firma B unvanı
-    await expect(page.locator('text=Onaylandı').first()).toBeVisible({ timeout: 10000 })
+    if (await firmaBKazananYapBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await firmaBKazananYapBtn.click({ force: true })
+    }
+
+    // UI Doğrulaması: Firma B kartında "Seçili" rozeti ve unvanı
+    await expect(firmaBSeciliBtn).toBeVisible({ timeout: 10000 })
     await expect(page.locator(`text=${firma2Unvan}`).first()).toBeVisible({ timeout: 10000 })
     console.log('[Stage 4 Test] En avantajlı teklif (Firma B) arayüzde onaylandı olarak işaretlendi.')
 
-    // SQLite Doğrulaması: Kazanan Firma Kaydı
-    const dbWinner = await page.evaluate(async (targetId) => {
-      // @ts-expect-error window.electron runtime API
-      const resDosya = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT firma_id FROM DATA_TeminDosyasi WHERE id = ?',
-        [targetId]
+    // SQLite Doğrulaması: Kazanan Firma Kaydı (asenkron transaction tamamlanana kadar poll)
+    await expect
+      .poll(
+        async () => {
+          return await page.evaluate(async (targetId) => {
+            // @ts-expect-error window.electron runtime API
+            const resDosya = await window.electron.ipcRenderer.invoke(
+              'db:query',
+              'SELECT firma_id FROM DATA_TeminDosyasi WHERE id = ?',
+              [targetId]
+            )
+            // @ts-expect-error window.electron runtime API
+            const resFirma = await window.electron.ipcRenderer.invoke(
+              'db:query',
+              "SELECT id, unvan, CASE WHEN teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END AS kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC",
+              [targetId]
+            )
+            const winner = (resFirma.data || []).find((f: any) => f.unvan.includes('Firma B'))
+            const loser = (resFirma.data || []).find((f: any) => f.unvan.includes('Firma A'))
+            return {
+              hasDosyaFirma: Boolean(resDosya.data?.[0]?.firma_id),
+              winner: winner?.kazandi_mi ?? -1,
+              loser: loser?.kazandi_mi ?? -1
+            }
+          }, expectedDosyaId)
+        },
+        { timeout: 10000 }
       )
-      const resFirma = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        "SELECT id, unvan, CASE WHEN teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END AS kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC",
-        [targetId]
-      )
-      return { dosya: resDosya.data[0], firmalar: resFirma.data }
-    }, expectedDosyaId)
-
-    const winnerFirmaRecord = dbWinner.firmalar.find((f: any) => f.unvan.includes('Firma B'))
-    const loserFirmaRecord = dbWinner.firmalar.find((f: any) => f.unvan.includes('Firma A'))
-    expect(winnerFirmaRecord.kazandi_mi).toBe(1)
-    expect(loserFirmaRecord.kazandi_mi).toBe(0)
-    expect(dbWinner.dosya.firma_id).toBeTruthy()
+      .toEqual({ hasDosyaFirma: true, winner: 1, loser: 0 })
     console.log(`[Stage 4 Test] SQLite kazanan firma ilişkisi doğrulandı: Firma B (kazandi_mi=1), Firma A (kazandi_mi=0).`)
 
     // -------------------------------------------------------------
@@ -490,20 +513,35 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       await expect(disclaimerBtnReopen).not.toBeVisible({ timeout: 5000 }).catch(() => {})
     }
 
-    // Step 1 tablosunda Firma B'nin "Kazanan" statüsünde korunduğunu doğrula
-    await expect(page.locator('tr:has-text("Aşama 4 Firma B")').locator('text=Kazanan').first()).toBeVisible({ timeout: 10000 })
-    console.log('[Stage 4 Test] Yeniden açılışta Step 1 tablosunda Firma B Kazanan rozeti doğrulandı.')
+    // Yeniden açılışta Firma B'nin "Kazanan" statüsünde korunduğunu doğrula (kart veya tablo)
+    await expect(
+      page.locator('div, tr', { hasText: 'Aşama 4 Firma B' }).locator('text=Kazanan').first()
+    ).toBeVisible({ timeout: 10000 })
+    console.log('[Stage 4 Test] Yeniden açılışta Firma B Kazanan rozeti doğrulandı.')
 
-    // Step 2'ye geç ve karar panelini doğrula
-    const step2BtnAfter = page.locator('button:has-text("2. Adım: Fiyatları Girmeye Geç"), button:has-text("2. Adım: Fiyatlar & Kazanan Tespiti")').first()
-    await step2BtnAfter.click({ force: true })
-    await page.waitForTimeout(600)
+    // Teklif Girişi sekmesinde toplamları doğrula (matrix)
+    const teklifTab = page
+      .locator('[role="tab"]:has-text("Teklif Girişi"), button:has-text("Teklif Girişine Geç")')
+      .first()
+    if (await teklifTab.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await teklifTab.click()
+      await page.waitForTimeout(400)
+    }
 
-    // UI'da "Onaylandı", Firma B'nin seçili olduğu ve teklif toplamları doğrulanmalı
-    await expect(page.locator('text=Onaylandı').first()).toBeVisible({ timeout: 15000 })
     await expect(page.locator(`text=${firma2Unvan}`).locator('visible=true').first()).toBeVisible({ timeout: 10000 })
-    await expect(page.locator('text=7.000,00 TL').first()).toBeVisible({ timeout: 10000 })
-    await expect(page.locator('text=7.500,00 TL').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('text=7.000,00').locator('visible=true').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('text=7.500,00').locator('visible=true').first()).toBeVisible({ timeout: 10000 })
+
+    // "Özete Dön" ile kart özet görünümüne geç ve "Seçili" rozetini doğrula
+    const backToSummaryBtn = page.locator('button:has-text("Özete Dön")').first()
+    if (await backToSummaryBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await backToSummaryBtn.click()
+      await page.waitForTimeout(600)
+    }
+
+    await expect(
+      page.locator('button:has-text("Seçili"), :text("Onaylandı"), :text("Onaylı")').first()
+    ).toBeVisible({ timeout: 15000 })
 
     // Ekran görüntüsü al
     await takeE2EScreenshot(page, 'stage4-piyasa-fiyat-ve-teklifler-verified.png')

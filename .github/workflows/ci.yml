@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
-    name: Monorepo Schema, Typecheck & Tests (Apps & Packages)
+  build-and-typecheck:
+    name: Schema, Typecheck & Build (Apps & Packages)
     runs-on: windows-2022
     steps:
       - name: Check out Git repository
@@ -61,6 +61,9 @@ jobs:
         run: |
           pnpm --filter @worksuite-360/core build
           pnpm --filter @worksuite-360/export build
+          pnpm --filter @worksuite-360/telemetry-core build
+          pnpm --filter @worksuite-360/telemetry-client build
+          pnpm --filter @worksuite-360/telemetry-node build
           pnpm --filter @dt/database build
 
       - name: Database Schema & Snapshot Parity Check
@@ -75,30 +78,187 @@ jobs:
           pnpm --filter flowdesk-desktop typecheck
           pnpm --filter app-workspace typecheck
 
-      - name: Run Unit & Integration Tests
-        run: |
-          pnpm --filter @worksuite-360/core test
-          pnpm --filter @temin360/document-templates test
-          pnpm --filter temin360-desktop test
-          pnpm --filter flowdesk-desktop test
-          pnpm --filter app-workspace test
-
       - name: Build All Core Apps
         run: |
           pnpm --filter @worksuite-360/core build
           pnpm --filter temin360-desktop build
           pnpm --filter flowdesk-desktop build
 
-      - name: Run Electron E2E Tests
-        run: pnpm --filter temin360-desktop test:e2e
+  unit-tests:
+    name: Unit Tests (${{ matrix.label }})
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: 'core', package: '@worksuite-360/core', shard: '1/1', cache_id: 'core' }
+          - { label: 'document-templates 1/2', package: '@temin360/document-templates', shard: '1/2', cache_id: 'templates-1of2' }
+          - { label: 'document-templates 2/2', package: '@temin360/document-templates', shard: '2/2', cache_id: 'templates-2of2' }
+          - { label: 'temin360-desktop 1/4', package: 'temin360-desktop', shard: '1/4', cache_id: 'temin-1of4' }
+          - { label: 'temin360-desktop 2/4', package: 'temin360-desktop', shard: '2/4', cache_id: 'temin-2of4' }
+          - { label: 'temin360-desktop 3/4', package: 'temin360-desktop', shard: '3/4', cache_id: 'temin-3of4' }
+          - { label: 'temin360-desktop 4/4', package: 'temin360-desktop', shard: '4/4', cache_id: 'temin-4of4' }
+          - { label: 'flowdesk-desktop', package: 'flowdesk-desktop', shard: '1/1', cache_id: 'flowdesk' }
+          - { label: 'app-workspace', package: 'app-workspace', shard: '1/1', cache_id: 'workspace' }
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
 
-      - name: Upload E2E Test Artifacts and Report
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore SHA Test Status Cache
+        id: test_cache_restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-test-cache
+          key: ci-test-status-${{ runner.os }}-${{ matrix.cache_id }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ci-test-status-${{ runner.os }}-${{ matrix.cache_id }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Check SHA Cache for ${{ matrix.label }}
+        id: cache_check
+        run: node scripts/ci-test-cache.mjs check --pkg "${{ matrix.package }}" --shard "${{ matrix.shard }}" --github-output
+
+      - name: Install pnpm
+        if: steps.cache_check.outputs.hit != 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Install dependencies
+        if: steps.cache_check.outputs.hit != 'true'
+        run: |
+          $maxAttempts = 3
+          $attempt = 0
+          $success = $false
+          while (-not $success -and $attempt -lt $maxAttempts) {
+            $attempt++
+            Write-Host "==> pnpm install attempt $attempt of $maxAttempts..."
+            pnpm install --frozen-lockfile
+            if ($LASTEXITCODE -eq 0) {
+              $success = $true
+            } else {
+              if ($attempt -lt $maxAttempts) {
+                Write-Host "pnpm install failed (network / timeout). Retrying in 15s..."
+                Start-Sleep -Seconds 15
+              } else {
+                Write-Error "pnpm install failed after $maxAttempts attempts."
+                exit 1
+              }
+            }
+          }
+        env:
+          npm_config_msvs_version: "2022"
+          ELECTRON_MIRROR: "https://npmmirror.com/mirrors/electron/"
+
+      - name: Build Core & Database Packages
+        if: steps.cache_check.outputs.hit != 'true'
+        run: |
+          pnpm --filter @worksuite-360/core build
+          pnpm --filter @worksuite-360/export build
+          pnpm --filter @worksuite-360/telemetry-core build
+          pnpm --filter @worksuite-360/telemetry-client build
+          pnpm --filter @worksuite-360/telemetry-node build
+          pnpm --filter @dt/database build
+
+      - name: Run Unit & Integration Tests (${{ matrix.label }})
+        if: steps.cache_check.outputs.hit != 'true'
+        run: node scripts/ci-test-cache.mjs run --pkg "${{ matrix.package }}" --shard "${{ matrix.shard }}"
+
+      - name: Save SHA Test Status Cache
+        if: success() && steps.cache_check.outputs.hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-test-cache
+          key: ci-test-status-${{ runner.os }}-${{ matrix.cache_id }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+
+  e2e:
+    name: Electron E2E Tests (${{ matrix.label }})
+    runs-on: windows-2022
+    needs: build-and-typecheck
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: '1/3', shard: '1/3', artifact_id: '1of3' }
+          - { label: '2/3', shard: '2/3', artifact_id: '2of3' }
+          - { label: '3/3', shard: '3/3', artifact_id: '3of3' }
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Install dependencies
+        run: |
+          $maxAttempts = 3
+          $attempt = 0
+          $success = $false
+          while (-not $success -and $attempt -lt $maxAttempts) {
+            $attempt++
+            Write-Host "==> pnpm install attempt $attempt of $maxAttempts..."
+            pnpm install --frozen-lockfile
+            if ($LASTEXITCODE -eq 0) {
+              $success = $true
+            } else {
+              if ($attempt -lt $maxAttempts) {
+                Write-Host "pnpm install failed (network / timeout). Retrying in 15s..."
+                Start-Sleep -Seconds 15
+              } else {
+                Write-Error "pnpm install failed after $maxAttempts attempts."
+                exit 1
+              }
+            }
+          }
+        env:
+          npm_config_msvs_version: "2022"
+          ELECTRON_MIRROR: "https://npmmirror.com/mirrors/electron/"
+
+      - name: Build Core & Database Packages
+        run: |
+          pnpm --filter @worksuite-360/core build
+          pnpm --filter @worksuite-360/export build
+          pnpm --filter @worksuite-360/telemetry-core build
+          pnpm --filter @worksuite-360/telemetry-client build
+          pnpm --filter @worksuite-360/telemetry-node build
+          pnpm --filter @dt/database build
+
+      - name: Build temin360-desktop
+        run: pnpm --filter temin360-desktop build
+
+      - name: Run Electron E2E Tests (${{ matrix.label }})
+        run: |
+          pnpm --filter temin360-desktop exec node scripts/generate-e2e-test-file.js
+          pnpm --filter temin360-desktop exec playwright test --shard=${{ matrix.shard }}
+
+      - name: Upload E2E Test Artifacts and Report (${{ matrix.label }})
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-e2e-artifacts
+          name: playwright-e2e-artifacts-${{ matrix.artifact_id }}
           path: |
             apps/temin360-desktop/test-results/
             apps/temin360-desktop/e2e-report/
             apps/temin360-desktop/e2e-screenshots/
           retention-days: 14
+
+  validate:
+    name: Monorepo Schema, Typecheck & Tests (Apps & Packages)
+    runs-on: ubuntu-latest
+    needs: [build-and-typecheck, unit-tests, e2e]
+    steps:
+      - name: All sharded CI jobs passed
+        run: echo "All build, typecheck, unit-test, and E2E shards succeeded."

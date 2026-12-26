@@ -46,3 +46,6 @@ arsiv360.db
 *.sqlite-shm
 *.db-wal
 *.db-shm
+
+# CI SHA Test Status Cache
+.ci-test-cache/
