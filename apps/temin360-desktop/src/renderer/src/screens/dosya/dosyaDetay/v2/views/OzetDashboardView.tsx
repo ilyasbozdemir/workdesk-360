@@ -21,6 +21,9 @@ import {
 import { ActiveDosyaDenetimCard } from "../../../../home/components/ActiveDosyaDenetimCard";
 import { useActiveDosyaSummary } from "../../../../home/home.hooks/useActiveDosyaSummary";
 import { DosyaStageStatusSelect } from "../components/DosyaStageStatusSelect";
+import { DosyaProgressChecklistCard } from "../components/DosyaProgressChecklistCard";
+import { parseSablonTercihleri } from "../../../../system/takip/components/dossierProgress";
+import type { Doc } from "../../merkez/types";
 import { APP_ROUTES } from "../../../../../constants/routeConstants";
 import { cn } from "../../../../../utils/cn";
 import { formatTRY } from "../../../../../utils/formatters";
@@ -47,6 +50,7 @@ export interface OzetDashboardViewProps {
   winnerFirma: DosyaDetayV2Firma | null;
   firmalarCount: number;
   kalemler: DosyaDetayV2Kalem[];
+  docs?: Doc[];
   docStats: DocStats;
   onSelectTab: (tab: V2Tab) => void;
   onOpenStage: (stageNo: number) => void;
@@ -120,6 +124,7 @@ export function OzetDashboardView({
   winnerFirma,
   firmalarCount,
   kalemler,
+  docs = [],
   docStats,
   onSelectTab,
   onOpenStage,
@@ -153,6 +158,52 @@ export function OzetDashboardView({
     firmalarCount > 0 ? firmalarCount : (summary?.katilanFirmaSayisi ?? 0);
   const secilenFirmaAdi =
     winnerFirma?.unvan || summary?.secilenFirma || "Henüz Seçilmedi";
+
+  const progressEvaluationInput = useMemo(() => {
+    const prefs = parseSablonTercihleri(activeDosya?.sablon_tercihleri);
+    const hasDocMatch = (keywords: string[]): boolean =>
+      docs.some((d) => {
+        if ((d.st ?? 0) <= 0) return false;
+        const name = String(d.n || "").toLowerCase();
+        return keywords.some((kw) => name.includes(kw));
+      });
+
+    const kabulList = Array.isArray(prefs.kabulTutanaklari)
+      ? prefs.kabulTutanaklari
+      : [];
+    const faturaList = Array.isArray(prefs.faturalar) ? prefs.faturalar : [];
+
+    return {
+      kalemCount,
+      hasBirim: Boolean(activeDosya?.birim_id || birimAdi),
+      firmaCount,
+      hasBidsOrCost: effectiveMaliyet > 0 || firmaCount > 0,
+      hasWinner: Boolean(winnerFirma?.unvan || activeDosya?.firma_id),
+      hasOrderOrContract: hasDocMatch([
+        "sipariş",
+        "siparis",
+        "sözleşme",
+        "sozlesme",
+        "kabul edilen teklif",
+      ]),
+      hasAcceptanceRecord:
+        kabulList.length > 0 ||
+        hasDocMatch(["muayene", "kabul tutana", "teslim tesellüm"]),
+      hasInvoiceOrPayment:
+        faturaList.length > 0 ||
+        hasDocMatch(["ödeme emri", "odeme emri", "ödeme yazısı", "fatura"]),
+    };
+  }, [
+    activeDosya?.birim_id,
+    activeDosya?.firma_id,
+    activeDosya?.sablon_tercihleri,
+    birimAdi,
+    docs,
+    effectiveMaliyet,
+    firmaCount,
+    kalemCount,
+    winnerFirma?.unvan,
+  ]);
 
   const alerts = useMemo<QuickAlert[]>(() => {
     const list: QuickAlert[] = [];
@@ -457,6 +508,14 @@ export function OzetDashboardView({
                 );
               })}
             </div>
+
+            <DosyaProgressChecklistCard
+              dosyaId={dosyaId}
+              teminNo={activeDosya?.temin_no}
+              rawSablonTercihleri={activeDosya?.sablon_tercihleri}
+              evaluationInput={progressEvaluationInput}
+              disabled={Number(activeDosya?.is_locked) === 1}
+            />
           </div>
 
           {/* Hızlı Eylemler */}
@@ -498,6 +557,14 @@ export function OzetDashboardView({
                 );
               })}
             </div>
+
+            <DosyaProgressChecklistCard
+              dosyaId={dosyaId}
+              teminNo={activeDosya?.temin_no}
+              rawSablonTercihleri={activeDosya?.sablon_tercihleri}
+              evaluationInput={progressEvaluationInput}
+              disabled={Number(activeDosya?.is_locked) === 1}
+            />
           </div>
 
           {/* Denetim Masası Özeti & Yazdırma Durumu */}

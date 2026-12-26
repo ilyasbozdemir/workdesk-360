@@ -85,6 +85,7 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
         winnerFirma={winnerFirma}
         firmalarCount={firmalar.length}
         kalemler={kalemler}
+        docs={docs}
         docStats={docStats}
         onSelectTab={setActiveTab}
         onOpenStage={onOpenStage}
