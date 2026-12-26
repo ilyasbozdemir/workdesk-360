@@ -261,10 +261,10 @@ function main() {
     return
   }
 
-  const args = ['--filter', opts.pkg, 'test']
-  if (opts.shard && opts.shard !== '1/1') {
-    args.push('--', `--shard=${opts.shard}`)
-  }
+  const args =
+    opts.shard && opts.shard !== '1/1'
+      ? ['--filter', opts.pkg, 'exec', 'vitest', 'run', `--shard=${opts.shard}`]
+      : ['--filter', opts.pkg, 'test']
 
   console.log(
     `[ci-test-cache] RUN (cache MISS) ${opts.pkg} (shard ${opts.shard}) | hash=${info.shortHash} | deps=${info.deps.length} | files=${info.fileCount}`
