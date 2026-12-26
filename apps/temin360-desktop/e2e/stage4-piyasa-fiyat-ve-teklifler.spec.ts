@@ -385,39 +385,52 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     // -------------------------------------------------------------
     // ADIM 6: Kazanan İstekliyi Belirleme (En Avantajlı Teklif: Firma B)
     // -------------------------------------------------------------
-    const setWinnerButton = page.locator('button:has-text("Kazanan Yap")').first()
-    await expect(setWinnerButton).toBeVisible({ timeout: 10000 })
-    await setWinnerButton.click({ force: true })
-    await page.waitForTimeout(600)
+    const firmaBCard = page
+      .locator('div')
+      .filter({ has: page.locator(`text=${firma2Unvan}`) })
+      .filter({ has: page.locator('button:has-text("Kazanan Yap"), button:has-text("Seçili")') })
+      .last()
+    const firmaBKazananYapBtn = firmaBCard.locator('button:has-text("Kazanan Yap")').first()
+    const firmaBSeciliBtn = firmaBCard.locator('button:has-text("Seçili")').first()
 
-    // UI Doğrulaması: Kazanan seçimi rozeti ("Seçili" / "Onaylandı") ve Firma B unvanı
-    await expect(
-      page.locator('button:has-text("Seçili"), :text("Onaylandı"), :text("Onaylı")').first()
-    ).toBeVisible({ timeout: 10000 })
+    if (await firmaBKazananYapBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await firmaBKazananYapBtn.click({ force: true })
+    }
+
+    // UI Doğrulaması: Firma B kartında "Seçili" rozeti ve unvanı
+    await expect(firmaBSeciliBtn).toBeVisible({ timeout: 10000 })
     await expect(page.locator(`text=${firma2Unvan}`).first()).toBeVisible({ timeout: 10000 })
     console.log('[Stage 4 Test] En avantajlı teklif (Firma B) arayüzde onaylandı olarak işaretlendi.')
 
-    // SQLite Doğrulaması: Kazanan Firma Kaydı
-    const dbWinner = await page.evaluate(async (targetId) => {
-      // @ts-expect-error window.electron runtime API
-      const resDosya = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT firma_id FROM DATA_TeminDosyasi WHERE id = ?',
-        [targetId]
+    // SQLite Doğrulaması: Kazanan Firma Kaydı (asenkron transaction tamamlanana kadar poll)
+    await expect
+      .poll(
+        async () => {
+          return await page.evaluate(async (targetId) => {
+            // @ts-expect-error window.electron runtime API
+            const resDosya = await window.electron.ipcRenderer.invoke(
+              'db:query',
+              'SELECT firma_id FROM DATA_TeminDosyasi WHERE id = ?',
+              [targetId]
+            )
+            // @ts-expect-error window.electron runtime API
+            const resFirma = await window.electron.ipcRenderer.invoke(
+              'db:query',
+              "SELECT id, unvan, CASE WHEN teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END AS kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC",
+              [targetId]
+            )
+            const winner = (resFirma.data || []).find((f: any) => f.unvan.includes('Firma B'))
+            const loser = (resFirma.data || []).find((f: any) => f.unvan.includes('Firma A'))
+            return {
+              hasDosyaFirma: Boolean(resDosya.data?.[0]?.firma_id),
+              winner: winner?.kazandi_mi ?? -1,
+              loser: loser?.kazandi_mi ?? -1
+            }
+          }, expectedDosyaId)
+        },
+        { timeout: 10000 }
       )
-      const resFirma = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        "SELECT id, unvan, CASE WHEN teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END AS kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC",
-        [targetId]
-      )
-      return { dosya: resDosya.data[0], firmalar: resFirma.data }
-    }, expectedDosyaId)
-
-    const winnerFirmaRecord = dbWinner.firmalar.find((f: any) => f.unvan.includes('Firma B'))
-    const loserFirmaRecord = dbWinner.firmalar.find((f: any) => f.unvan.includes('Firma A'))
-    expect(winnerFirmaRecord.kazandi_mi).toBe(1)
-    expect(loserFirmaRecord.kazandi_mi).toBe(0)
-    expect(dbWinner.dosya.firma_id).toBeTruthy()
+      .toEqual({ hasDosyaFirma: true, winner: 1, loser: 0 })
     console.log(`[Stage 4 Test] SQLite kazanan firma ilişkisi doğrulandı: Firma B (kazandi_mi=1), Firma A (kazandi_mi=0).`)
 
     // -------------------------------------------------------------
