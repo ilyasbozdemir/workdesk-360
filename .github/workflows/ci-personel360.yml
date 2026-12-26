@@ -30,6 +30,18 @@ jobs:
         with:
           node-version: 22
 
+      - name: Restore SHA Test Status Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-test-cache
+          key: ci-test-status-${{ runner.os }}-personel360-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ci-test-status-${{ runner.os }}-personel360-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Check SHA Cache for personel360-desktop
+        id: cache_check
+        run: node scripts/ci-test-cache.mjs check --pkg "personel360-desktop" --shard "1/1" --github-output
+
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -51,6 +63,12 @@ jobs:
           pnpm --filter personel360-desktop typecheck:web
 
       - name: Run Personel 360 Tests
-        run: |
-          pnpm --filter personel360-desktop test
+        if: steps.cache_check.outputs.hit != 'true'
+        run: node scripts/ci-test-cache.mjs run --pkg "personel360-desktop" --shard "1/1"
 
+      - name: Save SHA Test Status Cache
+        if: success() && steps.cache_check.outputs.hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-test-cache
+          key: ci-test-status-${{ runner.os }}-personel360-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
