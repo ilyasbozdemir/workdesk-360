@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react'
 import { EBYS_TEMPLATES } from '../data/ebysTemplates.data'
 import { EbysCategory, EbysTemplateVariables } from '../ebys.types'
 import { useEbysStudioStore } from '../store/ebysStudioStore'
+import { sanitizeHtml } from '../../../utils/sanitize'
 
 export type StudioTab = 'preview' | 'resmi_yazi' | 'editor' | 'html' | 'css' | 'mevzuat'
 
@@ -137,9 +138,9 @@ ${currentHtml}
       <html lang="tr">
       <head>
         <meta charset="UTF-8">
-        <title>${selectedTemplate.name}</title>
+        <title>${String(selectedTemplate.name || '').replace(/[<>&"]/g, '')}</title>
         <style>
-          ${currentCss}
+          ${currentCss.replace(/<\/style/gi, '')}
           @media print {
             body { margin: 0; padding: 0; background: #fff; }
             .ebys-a4-page { box-shadow: none; margin: 0; }
@@ -147,7 +148,7 @@ ${currentHtml}
         </style>
       </head>
       <body>
-        ${currentHtml}
+        ${sanitizeHtml(currentHtml)}
         <script>
           window.onload = function() {
             window.print();

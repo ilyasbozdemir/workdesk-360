@@ -42,6 +42,38 @@ const RECOVERY_TTL_MS = 10 * 60 * 1000
 const RECOVERY_MAX_ATTEMPTS = 5
 const RECOVERY_RESEND_COOLDOWN_MS = 30 * 1000
 const MIN_PASSWORD_LENGTH = 6
+const LOGIN_MAX_ATTEMPTS = 5
+const LOGIN_LOCKOUT_MS = 30 * 1000
+
+const loginAttempts = new Map<string, { count: number; lockedUntil: number }>()
+
+function checkLoginRateLimit(key: string): string | null {
+  const entry = loginAttempts.get(key)
+  if (!entry) return null
+  const now = Date.now()
+  if (entry.lockedUntil > now) {
+    const waitSec = Math.ceil((entry.lockedUntil - now) / 1000)
+    return `Çok fazla hatalı giriş denemesi. Lütfen ${waitSec} saniye bekleyin.`
+  }
+  if (entry.lockedUntil && entry.lockedUntil <= now) {
+    loginAttempts.delete(key)
+  }
+  return null
+}
+
+function recordFailedLogin(key: string): void {
+  const entry = loginAttempts.get(key) || { count: 0, lockedUntil: 0 }
+  entry.count += 1
+  if (entry.count >= LOGIN_MAX_ATTEMPTS) {
+    entry.lockedUntil = Date.now() + LOGIN_LOCKOUT_MS
+    entry.count = 0
+  }
+  loginAttempts.set(key, entry)
+}
+
+function clearFailedLogin(key: string): void {
+  loginAttempts.delete(key)
+}
 
 // Recovery state is kept in main-process memory only. The code itself is never stored
 // in plain form and never returned over IPC or written to logs.
@@ -711,10 +743,16 @@ export function registerDbAuthHandlers(): void {
   ipcMain.handle(
     'db:login',
     async (_, _code: string, user: string, pass: string, rememberMe?: boolean) => {
+      const rateLimitKey = `${os.hostname()}:${String(user || '').toLowerCase()}`
+      const rateLimitErr = checkLoginRateLimit(rateLimitKey)
+      if (rateLimitErr) {
+        return { success: false, error: rateLimitErr }
+      }
       try {
         const db = workspaceManager.getDb()
         const hostname = os.hostname()
         const finish = <T extends Record<string, unknown>>(result: T): T => {
+          clearFailedLogin(rateLimitKey)
           scrubPasswordHistory(db)
           const loggedUser = String(result.username || user || 'admin')
           if (pass && pass !== REMEMBERED_SESSION_SENTINEL) {
@@ -865,6 +903,7 @@ export function registerDbAuthHandlers(): void {
         })
       }
 
+      recordFailedLogin(rateLimitKey)
       return { success: false, error: 'Kullanıcı adı veya şifre hatalı!' }
     } catch (error: any) {
       console.error('Login error:', error)

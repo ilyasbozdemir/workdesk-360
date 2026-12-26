@@ -1,9 +1,11 @@
 import { ipcMain, dialog, app } from 'electron'
 import { join } from 'path'
 import fs from 'fs'
+import { validateIpcSender } from './utils/senderGuard'
 
 export function registerTemplateIpcHandlers(): void {
-  ipcMain.handle('template:export', async (_, payloadStr: string) => {
+  ipcMain.handle('template:export', async (event, payloadStr: string) => {
+    validateIpcSender(event, 'template:export')
     try {
       const { canceled, filePath } = await dialog.showSaveDialog({
         title: 'Şablonu Dışa Aktar',
@@ -23,7 +25,8 @@ export function registerTemplateIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('template:import', async () => {
+  ipcMain.handle('template:import', async (event) => {
+    validateIpcSender(event, 'template:import')
     try {
       const { canceled, filePaths } = await dialog.showOpenDialog({
         title: 'Şablonu İçe Aktar',
@@ -44,7 +47,8 @@ export function registerTemplateIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('template:read-system', async (_, fileName: string) => {
+  ipcMain.handle('template:read-system', async (event, fileName: string) => {
+    validateIpcSender(event, 'template:read-system')
     const templatesDirDev = join(app.getAppPath(), 'resources', 'templates')
     const templatesDirProd = join(process.resourcesPath, 'templates')
     const targetDir = fs.existsSync(templatesDirProd) ? templatesDirProd : templatesDirDev
@@ -87,7 +91,8 @@ export function registerTemplateIpcHandlers(): void {
     return null
   })
 
-  ipcMain.handle('template:write-system', async (_, fileName: string, content: string) => {
+  ipcMain.handle('template:write-system', async (event, fileName: string, content: string) => {
+    validateIpcSender(event, 'template:write-system')
     const templatesDirDev = join(app.getAppPath(), 'resources', 'templates')
     const templatesDirProd = join(process.resourcesPath, 'templates')
     const targetDir = fs.existsSync(templatesDirProd) ? templatesDirProd : templatesDirDev

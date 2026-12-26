@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels'
 import { FileText, Database, GripVertical, ExternalLink } from 'lucide-react'
 import Editor from '@monaco-editor/react'
+import { sanitizeHtml } from '../../../../utils/sanitize'
 
 const VerticalResizeHandle = (): React.ReactElement => (
   <PanelResizeHandle className="w-2 flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/50 dark:hover:bg-slate-700/50 transition-colors cursor-col-resize group">
@@ -31,7 +32,7 @@ export function PreviewTab({
     const newWin = window.open('', '_blank', 'width=900,height=1000')
     if (newWin) {
       newWin.document.open()
-      newWin.document.write(finalHtmlForPreview)
+      newWin.document.write(sanitizeHtml(finalHtmlForPreview))
       newWin.document.close()
     }
   }

@@ -193,7 +193,7 @@ export function BelgeEditorModal({
         <!DOCTYPE html>
         <html>
         <head>
-          <title>${ad}</title>
+          <title>${ad.replace(/[<>&"]/g, '')}</title>
           <style>
             @page { size: A4; margin: 20mm; }
             body { font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.5; color: black; margin: 0; }
@@ -202,7 +202,7 @@ export function BelgeEditorModal({
           </style>
         </head>
         <body>
-          ${liveHtml || contentHtml}
+          ${sanitizeHtml(liveHtml || contentHtml)}
         </body>
         </html>
       `)
