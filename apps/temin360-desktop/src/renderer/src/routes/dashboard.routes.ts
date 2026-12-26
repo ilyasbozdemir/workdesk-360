@@ -7,10 +7,10 @@ const HomeScreen = lazyRoute(() =>
   import("../screens/home/home.screen")
 );
 const HarcamaMerkeziScreen = lazyRoute(() =>
-  import("../screens/home/HarcamaMerkeziScreen")
+  import("../screens/harcama-merkezi/HarcamaMerkeziScreen")
 );
 const PiyasaFiyatArastirmasiScreen = lazyRoute(() =>
-  import("../screens/home/PiyasaFiyatArastirmasiScreen")
+  import("../screens/piyasa-fiyat-arastirmasi/PiyasaFiyatArastirmasiScreen")
 );
 const TakipScreen = lazyRoute(
   () => import("../screens/dosyalar/index.screen"),

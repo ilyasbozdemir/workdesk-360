@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link } from '@tanstack/react-router'
 import { Landmark, ShieldCheck, Plus, LayoutDashboard, Scale } from 'lucide-react'
-import { Button } from '../../../../components/ui/Button'
+import { Button } from '../../../components/ui/Button'
 
 interface HarcamaMerkeziHeroProps {
   institutionName: string

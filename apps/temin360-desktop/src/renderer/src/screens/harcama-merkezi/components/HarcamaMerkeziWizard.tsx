@@ -13,7 +13,7 @@ import {
   Receipt,
   ShieldCheck
 } from 'lucide-react'
-import { Button } from '../../../../components/ui/Button'
+import { Button } from '../../../components/ui/Button'
 
 interface HarcamaMerkeziWizardProps {
   activeLimit: number

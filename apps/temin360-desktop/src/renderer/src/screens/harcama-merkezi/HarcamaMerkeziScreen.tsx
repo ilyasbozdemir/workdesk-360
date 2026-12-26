@@ -1,10 +1,10 @@
 import React, { useState } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useDosyalarHooks } from '../dosyalar/dosyalar.hooks'
-import { HarcamaMerkeziHero } from './components/harcama-merkezi/HarcamaMerkeziHero'
-import { HarcamaMerkeziModules } from './components/harcama-merkezi/HarcamaMerkeziModules'
-import { HarcamaMerkeziSimulator } from './components/harcama-merkezi/HarcamaMerkeziSimulator'
-import { HarcamaMerkeziWizard } from './components/harcama-merkezi/HarcamaMerkeziWizard'
+import { HarcamaMerkeziHero } from './components/HarcamaMerkeziHero'
+import { HarcamaMerkeziModules } from './components/HarcamaMerkeziModules'
+import { HarcamaMerkeziSimulator } from './components/HarcamaMerkeziSimulator'
+import { HarcamaMerkeziWizard } from './components/HarcamaMerkeziWizard'
 import { formatTRY } from '@renderer/utils/formatters'
 
 export default function HarcamaMerkeziScreen(): React.JSX.Element {
