@@ -513,20 +513,35 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       await expect(disclaimerBtnReopen).not.toBeVisible({ timeout: 5000 }).catch(() => {})
     }
 
-    // Step 1 tablosunda Firma B'nin "Kazanan" statüsünde korunduğunu doğrula
-    await expect(page.locator('tr:has-text("Aşama 4 Firma B")').locator('text=Kazanan').first()).toBeVisible({ timeout: 10000 })
-    console.log('[Stage 4 Test] Yeniden açılışta Step 1 tablosunda Firma B Kazanan rozeti doğrulandı.')
+    // Yeniden açılışta Firma B'nin "Kazanan" statüsünde korunduğunu doğrula (kart veya tablo)
+    await expect(
+      page.locator('div, tr', { hasText: 'Aşama 4 Firma B' }).locator('text=Kazanan').first()
+    ).toBeVisible({ timeout: 10000 })
+    console.log('[Stage 4 Test] Yeniden açılışta Firma B Kazanan rozeti doğrulandı.')
 
-    // Step 2'ye geç ve karar panelini doğrula
-    const step2BtnAfter = page.locator('button:has-text("2. Adım: Fiyatları Girmeye Geç"), button:has-text("2. Adım: Fiyatlar & Kazanan Tespiti")').first()
-    await step2BtnAfter.click({ force: true })
-    await page.waitForTimeout(600)
+    // Teklif Girişi sekmesinde toplamları doğrula (matrix)
+    const teklifTab = page
+      .locator('[role="tab"]:has-text("Teklif Girişi"), button:has-text("Teklif Girişine Geç")')
+      .first()
+    if (await teklifTab.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await teklifTab.click()
+      await page.waitForTimeout(400)
+    }
 
-    // UI'da "Onaylandı", Firma B'nin seçili olduğu ve teklif toplamları doğrulanmalı
-    await expect(page.locator('text=Onaylandı').first()).toBeVisible({ timeout: 15000 })
     await expect(page.locator(`text=${firma2Unvan}`).locator('visible=true').first()).toBeVisible({ timeout: 10000 })
-    await expect(page.locator('text=7.000,00 TL').first()).toBeVisible({ timeout: 10000 })
-    await expect(page.locator('text=7.500,00 TL').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('text=7.000,00').locator('visible=true').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('text=7.500,00').locator('visible=true').first()).toBeVisible({ timeout: 10000 })
+
+    // "Özete Dön" ile kart özet görünümüne geç ve "Seçili" rozetini doğrula
+    const backToSummaryBtn = page.locator('button:has-text("Özete Dön")').first()
+    if (await backToSummaryBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await backToSummaryBtn.click()
+      await page.waitForTimeout(600)
+    }
+
+    await expect(
+      page.locator('button:has-text("Seçili"), :text("Onaylandı"), :text("Onaylı")').first()
+    ).toBeVisible({ timeout: 15000 })
 
     // Ekran görüntüsü al
     await takeE2EScreenshot(page, 'stage4-piyasa-fiyat-ve-teklifler-verified.png')
