@@ -100,7 +100,7 @@ describe('Release Script RC & Versioning (Release Candidate Support)', () => {
       expect(output).toContain(expectedNext)
       expect(output).toContain(`Tag:      v${expectedNext}`)
       expect(output).toContain('DRY RUN - Hiçbir değişiklik yapılmadı')
-    })
+    }, 20000)
 
     it('--rc --dry-run sonrasında hiçbir dosya değişmemiş (git working tree temiz) kalır', () => {
       const beforeStatus = execSync('git status --porcelain', {

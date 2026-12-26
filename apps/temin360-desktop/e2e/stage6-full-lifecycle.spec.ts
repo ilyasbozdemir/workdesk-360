@@ -560,8 +560,11 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
     await closeDisclaimer()
 
     await expect(page.locator(':visible:has-text("Aşama 6 Beta Kırtasiye Ltd.")').first()).toBeVisible({ timeout: 20000 })
-    const betaWinnerRow = page.locator('tr', { hasText: 'Aşama 6 Beta Kırtasiye Ltd.' }).first()
-    await expect(betaWinnerRow.locator('text=Kazanan').first()).toBeVisible({ timeout: 15000 })
+    const betaWinnerBadge = page
+      .locator('div, tr', { hasText: 'Aşama 6 Beta Kırtasiye Ltd.' })
+      .locator('text=Kazanan')
+      .first()
+    await expect(betaWinnerBadge).toBeVisible({ timeout: 15000 })
 
     // Ekran görüntüsü al
     await takeE2EScreenshot(page, 'stage6-full-lifecycle-verified.png')

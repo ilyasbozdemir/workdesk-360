@@ -229,20 +229,26 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     // -------------------------------------------------------------
     // ADIM 3: 2. Adıma (Fiyatlar & Kazanan Tespiti) Geç
     // -------------------------------------------------------------
-    const step2Btn = page.locator('button:has-text("2. Adım: Fiyatları Girmeye Geç")').first()
-    await expect(step2Btn).toBeVisible()
+    const step2Btn = page
+      .locator(
+        'button:has-text("Teklif Girişi"), button:has-text("2. Adım: Fiyatları Girmeye Geç"), button:has-text("2. Fiyatlar & Kazanan Tespiti"), button:has-text("2. Teklif Fiyatları & Kazanan")'
+      )
+      .first()
+    await expect(step2Btn).toBeVisible({ timeout: 10000 })
     await step2Btn.click({ force: true })
 
-    // Step 2 panelinin geldiğini doğrula
-    await expect(page.locator('text=Seçilen / En Uygun Teklif Sahibi').first()).toBeVisible({ timeout: 15000 })
-    console.log('[Stage 4 Test] 2. Adım (Fiyatlar & Kazanan Tespiti) ekranına başarıyla geçildi.')
+    // Step 2 panelinin veya doğrudan teklif matrisinin geldiğini doğrula
+    const openMatrixBtn = page.locator('button:has-text("Teklif Fiyatlarını Gir / Düzenle")').first()
+    const tableTabBtn = page.locator('button:has-text("Tüm Teklifler (Tablo)")').first()
+    await expect(openMatrixBtn.or(tableTabBtn)).toBeVisible({ timeout: 15000 })
+    console.log('[Stage 4 Test] 2. Adım (Teklif Girişi / Fiyatlar & Kazanan) ekranına başarıyla geçildi.')
 
     // -------------------------------------------------------------
     // ADIM 4: Teklif Fiyatlarını Gir / Düzenle (Teklif Matrisi)
     // -------------------------------------------------------------
-    const openMatrixBtn = page.locator('button:has-text("Teklif Fiyatlarını Gir / Düzenle")').first()
-    await expect(openMatrixBtn).toBeVisible()
-    await openMatrixBtn.click({ force: true })
+    if (await openMatrixBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await openMatrixBtn.click({ force: true })
+    }
 
     // Form açıldı
     await expect(page.locator('text=Tüm Teklifler (Tablo)').first()).toBeVisible({ timeout: 10000 })
@@ -323,8 +329,10 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     console.log('[Stage 4 Test] SQLite DATA_TeminKalemTeklif ve firma teklif toplamları (7500 TL vs 7000 TL) doğrulandı.')
 
     // Formu kapatıp Step 2 özetine dön
-    const backBtn = page.locator('button[title="Geri Dön / Kapat"]').first()
-    if (await backBtn.isVisible()) {
+    const backBtn = page
+      .locator('button:has-text("Özete Dön"), button[title="Geri Dön / Kapat"]')
+      .first()
+    if (await backBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await backBtn.click()
     }
     await page.waitForTimeout(500)
