@@ -23,6 +23,7 @@ import {
   renderHbsEmailTemplate,
   saveFirmEmailHbsTemplate
 } from '../../../services/print/FirmEmailTemplateService'
+import { sanitizeHtml } from '../../../utils/sanitize'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { dialogs } from '../../../components/ui/alertDialogContext'
 
@@ -562,7 +563,7 @@ export const DagitmaMerkeziTab: React.FC<DagitmaMerkeziTabProps> = ({
                 </div>
                 <div
                   className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-3 max-h-[240px] overflow-y-auto text-xs"
-                  dangerouslySetInnerHTML={{ __html: renderedEmailPreview }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedEmailPreview) }}
                 />
               </div>
             </div>

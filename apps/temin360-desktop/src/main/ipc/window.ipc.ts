@@ -1,6 +1,44 @@
 import { ipcMain, BrowserWindow, shell } from 'electron'
-import { join } from 'path'
+import { extname, isAbsolute, join, resolve } from 'path'
+import fs from 'fs'
 import { is } from '@electron-toolkit/utils'
+import { validateIpcSender } from './utils/senderGuard'
+
+const BLOCKED_OPEN_PATH_EXTENSIONS = new Set([
+  '.exe', '.msi', '.msp', '.bat', '.cmd', '.ps1', '.psm1', '.psd1',
+  '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.scr', '.pif',
+  '.com', '.hta', '.lnk', '.reg', '.jar', '.sh', '.bash', '.zsh',
+  '.app', '.dll', '.sys', '.drv', '.cpl', '.inf'
+])
+
+function isSafeOpenPath(targetPath: string): { safe: boolean; reason?: string; resolved?: string } {
+  if (!targetPath || typeof targetPath !== 'string') {
+    return { safe: false, reason: 'Geçersiz dosya yolu.' }
+  }
+  const trimmed = targetPath.trim()
+  if (!trimmed || trimmed.includes('\0')) {
+    return { safe: false, reason: 'Geçersiz dosya yolu karakteri.' }
+  }
+  // UNC / ağ paylaşımı yollarını (örn. \\attacker\share\file) engelle
+  if (/^(\\\\|\/\/)/.test(trimmed)) {
+    return { safe: false, reason: 'Uzak ağ (UNC) yolları shell:openPath ile açılamaz.' }
+  }
+  if (!isAbsolute(trimmed)) {
+    return { safe: false, reason: 'Yalnızca mutlak (absolute) dosya yollarına izin verilir.' }
+  }
+  const resolved = resolve(trimmed)
+  if (!fs.existsSync(resolved)) {
+    return { safe: false, reason: 'Dosya veya klasör bulunamadı.' }
+  }
+  const stat = fs.statSync(resolved)
+  if (stat.isFile()) {
+    const ext = extname(resolved).toLowerCase()
+    if (BLOCKED_OPEN_PATH_EXTENSIONS.has(ext)) {
+      return { safe: false, reason: `Güvenlik nedeniyle "${ext}" uzantılı çalıştırılabilir dosyalar açılamaz.` }
+    }
+  }
+  return { safe: true, resolved }
+}
 
 export interface WindowIpcOptions {
   getAppIcon: () => Electron.NativeImage | undefined
@@ -68,7 +106,8 @@ export function registerWindowIpcHandlers(options: WindowIpcOptions): void {
     handleOpenExternal(url)
   })
 
-  ipcMain.handle('shell:openExternal', async (_event, url: string) => {
+  ipcMain.handle('shell:openExternal', async (event, url: string) => {
+    validateIpcSender(event, 'shell:openExternal')
     if (url && typeof url === 'string') {
       try {
         const parsed = new URL(url)
@@ -84,11 +123,14 @@ export function registerWindowIpcHandlers(options: WindowIpcOptions): void {
     return Promise.resolve()
   })
 
-  ipcMain.handle('shell:openPath', async (_event, targetPath: string) => {
-    if (targetPath && typeof targetPath === 'string') {
-      return shell.openPath(targetPath)
+  ipcMain.handle('shell:openPath', async (event, targetPath: string) => {
+    validateIpcSender(event, 'shell:openPath')
+    const check = isSafeOpenPath(targetPath)
+    if (!check.safe || !check.resolved) {
+      console.warn(`[shell:openPath] Engellendi (${targetPath}): ${check.reason}`)
+      return check.reason || 'Güvenlik nedeniyle bu yol açılamadı.'
     }
-    return Promise.resolve('')
+    return shell.openPath(check.resolved)
   })
 
   // Find in page

@@ -23,6 +23,7 @@ import {
 } from '../services/kutuphaneService'
 import { SurumGecmisiModal } from './SurumGecmisiModal'
 import { renderBelge } from '../core/renderer'
+import { sanitizeHtml } from '../../../utils/sanitize'
 import { compileToMustache } from '../core/compiler'
 
 interface BelgeEditorModalProps {
@@ -428,7 +429,7 @@ export function BelgeEditorModal({
                 <div className="w-[210mm] min-h-[297mm] bg-white text-black p-[20mm] shadow-xl border border-slate-300">
                   <div
                     className="prose max-w-none text-xs"
-                    dangerouslySetInnerHTML={{ __html: liveHtml || contentHtml }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(liveHtml || contentHtml) }}
                   />
                 </div>
               </div>

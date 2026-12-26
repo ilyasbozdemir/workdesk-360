@@ -26,7 +26,8 @@ export async function renderPdfBuffer(
     webPreferences: {
       offscreen: true,
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      sandbox: true
     }
   })
 

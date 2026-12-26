@@ -12,6 +12,7 @@ import {
   Eye
 } from 'lucide-react'
 import { DocxFile, StatusMessage, formatBytes } from './types'
+import { sanitizeHtml } from '../../../../utils/sanitize'
 
 export function DocxToPdfSection(): React.JSX.Element {
   const [docxFile, setDocxFile] = useState<DocxFile | null>(null)
@@ -362,7 +363,7 @@ export function DocxToPdfSection(): React.JSX.Element {
                   fontSize: docxFontSize,
                   lineHeight: docxLineHeight
                 }}
-                dangerouslySetInnerHTML={{ __html: docxPreviewHtml }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(docxPreviewHtml) }}
               />
             </div>
           ) : (

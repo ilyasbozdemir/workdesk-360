@@ -14,7 +14,8 @@ import {
 import { applyPassword } from './dbAuthHandlers'
 import { isSmtpRequiredForPassword, SMTP_REQUIRED_SETTING_KEY } from './passwordPolicy'
 import { verifyPassword } from './authCrypto'
-import { localSecretVault } from '../../security/localSecretVault'
+import { isVaultSecretKey, localSecretVault } from '../../security/localSecretVault'
+import { validateIpcSender } from '../utils/senderGuard'
 
 // Kimlik bilgisi anahtarları genel ayar IPC'si üzerinden okunamaz/yazılamaz.
 const PROTECTED_KEY_RE = /^(adminPassword|passwordHistory|additionalUsers|rememberedPassword|pcPass_.*|pcSession_.*)$/
@@ -263,9 +264,15 @@ export function registerDbSettingsHandlers(): void {
       }
 
       const insertStmt = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+      const deleteStmt = db.prepare('DELETE FROM settings WHERE key = ?')
       const transaction = db.transaction((settings: Record<string, string>) => {
         for (const [key, value] of Object.entries(settings)) {
           if (PROTECTED_KEY_RE.test(key)) continue
+          if (isVaultSecretKey(key)) {
+            localSecretVault.setSecret(key, String(value ?? ''))
+            deleteStmt.run(key)
+            continue
+          }
           insertStmt.run(key, value)
         }
       })
@@ -580,7 +587,7 @@ export function registerDbSettingsHandlers(): void {
   ipcMain.handle(
     'email:send-firm-distribution',
     async (
-      _event,
+      event,
       payload: {
         to: string
         subject: string
@@ -590,6 +597,7 @@ export function registerDbSettingsHandlers(): void {
         attachmentPath?: string
       }
     ) => {
+      validateIpcSender(event, 'email:send-firm-distribution')
       try {
         const to = String(payload?.to || '').trim()
         if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
@@ -620,7 +628,13 @@ export function registerDbSettingsHandlers(): void {
             show: false,
             width: 794,
             height: 1123,
-            webPreferences: { offscreen: true }
+            webPreferences: {
+              offscreen: true,
+              javascript: false,
+              sandbox: true,
+              nodeIntegration: false,
+              contextIsolation: true
+            }
           })
           try {
             const fullHtml = `<!doctype html><html><head><meta charset="utf-8" /></head><body>${payload.pdfHtml}</body></html>`
@@ -630,17 +644,26 @@ export function registerDbSettingsHandlers(): void {
               pageSize: 'A4'
             })
             attachments.push({
-              filename: payload.pdfFileName || 'resmi-belge.pdf',
+              filename: path.basename(payload.pdfFileName || 'resmi-belge.pdf'),
               content: pdfBuffer
             })
           } finally {
             win.destroy()
           }
-        } else if (payload.attachmentPath && fs.existsSync(payload.attachmentPath)) {
-          attachments.push({
-            filename: path.basename(payload.attachmentPath),
-            path: payload.attachmentPath
-          })
+        } else if (payload.attachmentPath) {
+          const resolvedAtt = path.resolve(payload.attachmentPath)
+          const blockedExt = new Set(['.db', '.sqlite', '.sqlite3', '.temin', '.vault', '.key', '.env', '.json'])
+          const attExt = path.extname(resolvedAtt).toLowerCase()
+          const isSensFile = blockedExt.has(attExt) || /local-secrets|machine-keystore/i.test(resolvedAtt)
+          if (isSensFile) {
+            return { success: false, error: 'Güvenlik nedeniyle bu dosya türü e-posta eki olarak gönderilemez.' }
+          }
+          if (fs.existsSync(resolvedAtt) && fs.statSync(resolvedAtt).isFile()) {
+            attachments.push({
+              filename: path.basename(resolvedAtt),
+              path: resolvedAtt
+            })
+          }
         }
 
         const nodemailer = await import('nodemailer')

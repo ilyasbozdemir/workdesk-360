@@ -5,6 +5,16 @@ import { workspaceManager } from '../../database/workspace'
 import { pocketBaseSyncService, PocketBaseConfig } from '../../services/pocketbaseSyncService'
 import { minioSyncService, MinIOConfig } from '../../services/minioSyncService'
 import { getSmtpProfileConfig, getSmtpSetting } from '../../utils/settingsHelper'
+import { validateIpcSender } from '../utils/senderGuard'
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
 
 export function registerRemoteSyncIpcHandlers(): void {
   // PocketBase Self-Hosted API Handlers
@@ -52,7 +62,8 @@ export function registerRemoteSyncIpcHandlers(): void {
   })
 
   // Email Backup Handler
-  ipcMain.handle('workspace:backup-email', async (_, args?: { force?: boolean }) => {
+  ipcMain.handle('workspace:backup-email', async (event, args?: { force?: boolean }) => {
+    validateIpcSender(event, 'workspace:backup-email')
     try {
       const filePath = workspaceManager.getCurrentFilePath()
       if (!filePath) {
@@ -91,9 +102,6 @@ export function registerRemoteSyncIpcHandlers(): void {
         auth: {
           user: smtp.user,
           pass: smtp.pass
-        },
-        tls: {
-          rejectUnauthorized: false
         }
       })
 
@@ -138,7 +146,7 @@ export function registerRemoteSyncIpcHandlers(): void {
   ipcMain.handle(
     'app:send-bug-report',
     async (
-      _,
+      event,
       report: {
         category?: string
         title: string
@@ -148,6 +156,7 @@ export function registerRemoteSyncIpcHandlers(): void {
         logs?: string
       }
     ) => {
+      validateIpcSender(event, 'app:send-bug-report')
       try {
         const host = getSmtpSetting('smtpHost', 'smtp_host')
         const portStr = getSmtpSetting('smtpPort', 'smtp_port')
@@ -161,23 +170,29 @@ export function registerRemoteSyncIpcHandlers(): void {
           recipients.push(report.contactEmail.trim())
         }
 
+        const safeCategory = escapeHtml(report.category || 'Hata Bildirimi')
+        const safeTitle = escapeHtml(report.title || 'Başlıksız Hata Bildirimi')
+        const safeDescription = escapeHtml(report.description)
+        const safeContactEmail = report.contactEmail ? escapeHtml(report.contactEmail.trim()) : ''
+        const safeLogs = report.logs ? escapeHtml(report.logs) : ''
+
         const formattedHtml = `
           <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; color: #1e293b; line-height: 1.6;">
             <div style="background: linear-gradient(135deg, #2563eb, #4f46e5); padding: 20px; border-radius: 12px 12px 0 0; color: white;">
               <h2 style="margin: 0; font-size: 20px;">TEMİN 360 - Destek & Hata Bildirimi</h2>
-              <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">Tür: ${report.category || 'Hata Bildirimi'} | Tarih: ${new Date().toLocaleString('tr-TR')}</p>
+              <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">Tür: ${safeCategory} | Tarih: ${escapeHtml(new Date().toLocaleString('tr-TR'))}</p>
             </div>
             <div style="padding: 24px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px; background: #ffffff;">
               <h3 style="margin-top: 0; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">
-                ${report.title || 'Başlıksız Hata Bildirimi'}
+                ${safeTitle}
               </h3>
               <p style="white-space: pre-wrap; background: #f8fafc; padding: 16px; border-radius: 8px; border-left: 4px solid #2563eb;">
-                ${report.description}
+                ${safeDescription}
               </p>
 
               ${
-                report.contactEmail
-                  ? `<p><strong>İletişim E-Postası:</strong> <a href="mailto:${report.contactEmail}">${report.contactEmail}</a></p>`
+                safeContactEmail
+                  ? `<p><strong>İletişim E-Postası:</strong> <a href="mailto:${safeContactEmail}">${safeContactEmail}</a></p>`
                   : ''
               }
 
@@ -189,7 +204,7 @@ export function registerRemoteSyncIpcHandlers(): void {
                   ${Object.entries(report.systemInfo)
                     .map(
                       ([k, v]) =>
-                        `<tr><td style="padding: 6px 10px; font-weight: bold; border-bottom: 1px solid #e2e8f0; width: 140px;">${k}</td><td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0;">${v}</td></tr>`
+                        `<tr><td style="padding: 6px 10px; font-weight: bold; border-bottom: 1px solid #e2e8f0; width: 140px;">${escapeHtml(k)}</td><td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0;">${escapeHtml(v)}</td></tr>`
                     )
                     .join('')}
                 </table>
@@ -198,10 +213,10 @@ export function registerRemoteSyncIpcHandlers(): void {
               }
 
               ${
-                report.logs
+                safeLogs
                   ? `
                 <h4 style="margin-top: 20px; margin-bottom: 8px; color: #334155;">Hata Günlükleri (Son Loglar)</h4>
-                <pre style="background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 8px; font-size: 11px; overflow-x: auto; max-height: 250px;">${report.logs}</pre>
+                <pre style="background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 8px; font-size: 11px; overflow-x: auto; max-height: 250px;">${safeLogs}</pre>
               `
                   : ''
               }
@@ -220,8 +235,7 @@ export function registerRemoteSyncIpcHandlers(): void {
             host: host,
             port: port,
             secure: actualSecure,
-            auth: { user, pass },
-            tls: { rejectUnauthorized: false }
+            auth: { user, pass }
           })
 
           await transporter.sendMail({
