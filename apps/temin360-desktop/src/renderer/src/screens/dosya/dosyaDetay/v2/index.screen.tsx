@@ -8,13 +8,14 @@ import { DossierPendingCommissionProposalHost } from "../../sub-screens/componen
 import { V2Header, V2KpiStrip, V2TabBar } from "./components";
 import { useDosyaDetayV2 } from "./index.hooks";
 import type { DosyaDetayV2Props, V2Tab } from "./index.types";
-import { SurecTabView, TekliflerTabView } from "./views";
+import { OzetDashboardView, SurecTabView, TekliflerTabView } from "./views";
 import RotaYonetimiScreen from "../../../rota-yonetimi/index.screen";
 import { ButceSorgusuTakipCard } from "../../sub-screens/DosyaAsamalari/HazirlikVeIhtiyac/components/ButceSorgusuTakipCard";
 
 export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
   const {
     dosyaId,
+    activeDosya,
     baslik,
     dosyaNo,
     ihaleUsulu,
@@ -22,7 +23,9 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
     birimAdi,
     tur,
     yaklasikMaliyet,
+    kararTarihi,
     acilisTarihi,
+    durum,
     currentStageNo,
     winnerFirma,
     firmalar = [],
@@ -66,6 +69,32 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
   } = useDosyaDetayV2(props);
 
   const tabRenderers: Record<V2Tab, () => React.JSX.Element> = {
+    ozet: () => (
+      <OzetDashboardView
+        dosyaId={dosyaId}
+        activeDosya={activeDosya}
+        idareAdi={idareAdi}
+        birimAdi={birimAdi}
+        ihaleUsulu={ihaleUsulu}
+        tur={tur}
+        durum={durum}
+        yaklasikMaliyet={yaklasikMaliyet}
+        acilisTarihi={acilisTarihi}
+        kararTarihi={kararTarihi}
+        currentStageNo={currentStageNo}
+        winnerFirma={winnerFirma}
+        firmalarCount={firmalar.length}
+        kalemler={kalemler}
+        docStats={docStats}
+        onSelectTab={setActiveTab}
+        onOpenStage={onOpenStage}
+        onEditDosya={onEditDosya}
+        onOpenCiktiMerkezi={onOpenCiktiMerkezi}
+        onOpenEvrakAkisi={onOpenEvrakAkisi}
+        onOpenFatura={onOpenFatura}
+        onOpenDenetim={onOpenDenetim}
+      />
+    ),
     surec: () => (
       <div className="flex flex-col gap-3">
         <SurecTabView
@@ -193,7 +222,9 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
             winnerFirma={winnerFirma}
             alimBedeli={alimBedeli}
             kdvDahilTutar={kdvDahilTutar}
+            yaklasikMaliyet={yaklasikMaliyet}
             onOpenFirmaDetay={handleOpenFirmaDetay}
+            onStartPiyasaArastirmasi={() => handleOpenPiyasaSection("firms")}
           />
         )}
 

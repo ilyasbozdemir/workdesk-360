@@ -54,7 +54,7 @@ export function useDosyaDetayV2(
   } = props;
 
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<V2Tab>("surec");
+  const [activeTab, setActiveTab] = useState<V2Tab>("ozet");
   const [piyasaSection, setPiyasaSection] = useState<PiyasaSubTab>("firms");
   const [copiedField, setCopiedField] = useState<string | null>(null);
 

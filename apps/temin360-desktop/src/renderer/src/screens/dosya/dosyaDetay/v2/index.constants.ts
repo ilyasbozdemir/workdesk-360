@@ -1,5 +1,6 @@
 import type React from "react";
 import {
+  Activity,
   Building2,
   CreditCard,
   FileSignature,
@@ -24,7 +25,8 @@ export interface V2TabItem {
 }
 
 export const V2_TABS: readonly V2TabItem[] = [
-  { id: "surec", label: "Gösterge Paneli", icon: LayoutDashboard },
+  { id: "ozet", label: "Aktif Dosya", icon: LayoutDashboard },
+  { id: "surec", label: "Gösterge Paneli", icon: Activity },
   { id: "malzeme", label: "Malzeme Listesi", icon: Package },
   { id: "piyasa", label: "Teklifler", icon: Users },
   { id: "komisyon", label: "Komisyon", icon: UserCheck, beta: true },

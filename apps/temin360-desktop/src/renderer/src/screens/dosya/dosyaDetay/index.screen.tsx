@@ -41,6 +41,7 @@ export function DosyaDetayScreen(): React.JSX.Element {
     <div className="w-full">
       <DosyaDetayV2
         dosyaId={activeDosya.id}
+        activeDosya={activeDosya}
         baslik={vm.baslik}
         dosyaNo={vm.dosyaNo}
         ihaleUsulu={ihaleUsulu}

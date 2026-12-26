@@ -1,20 +1,18 @@
-import React, { useState } from "react";
+import React from "react";
 import { FolderOpen, LayoutDashboard } from "lucide-react";
 import { AITextGeneratorModal } from "../../components/ui/AITextGeneratorModal";
-import { persist2886ActiveDosya } from "../../components/layout/temin-selector/teminSelector.storage";
 import { AiMissingModal } from "./components/AiMissingModal";
 import { useHomeLogic } from "./components/useHomeLogic";
-import { ActiveDosyaHomeView, GeneralOverviewView } from "./views";
+import { GeneralOverviewView } from "./views";
 import { APP_ROUTES } from "../../constants/routeConstants";
+import { useTabStore } from "../../store/tabStore";
 import { formatTRY } from "@renderer/utils/formatters";
 import { formatDosyaNo } from "../../utils/formatDosyaNo";
-import { cn } from "../../utils/cn";
 
 const formatCurrency = (value: number): string => formatTRY(value || 0);
 
-type HomeViewMode = "dosya" | "genel";
-
 export default function HomeScreen(): React.JSX.Element {
+  const addTab = useTabStore((s) => s.addTab);
   const {
     navigate,
     institutionName,
@@ -59,31 +57,6 @@ export default function HomeScreen(): React.JSX.Element {
     resolveAsamaDetails,
   } = useHomeLogic();
 
-  // Aktif dosya bazlı görünüm seçimi (effect olmadan türetilmiş state)
-  const activeKey = activeDosya
-    ? String(
-        (activeDosya as any)?.ihaleKayitNo ||
-          (activeDosya as any)?.id ||
-          activeDosyaId ||
-          "",
-      )
-    : "";
-
-  const [selectedViewByKey, setSelectedViewByKey] = useState<{
-    key: string;
-    mode: HomeViewMode;
-  } | null>(null);
-
-  const effectiveView: HomeViewMode = !activeKey
-    ? "genel"
-    : selectedViewByKey?.key === activeKey
-    ? selectedViewByKey.mode
-    : "dosya";
-
-  const setViewMode = (mode: HomeViewMode): void => {
-    setSelectedViewByKey(activeKey ? { key: activeKey, mode } : null);
-  };
-
   const handleOpenAiForDosya = (dosya: any): void => {
     setSelectedFileForAI(dosya);
     if (isAiConfigured) {
@@ -93,13 +66,17 @@ export default function HomeScreen(): React.JSX.Element {
     }
   };
 
-  const handleCloseActiveDosya = (): void => {
-    if ((activeDosya as any)?.ihaleKayitNo) {
-      persist2886ActiveDosya(null);
-    } else {
-      setActiveDosyaId(null);
-    }
-    setViewMode("genel");
+  const handleOpenActiveDosyaTab = (): void => {
+    const is2886 = Boolean(
+      (activeDosya as any)?.ihaleKayitNo ||
+        (activeDosya as any)?.islemTuru ||
+        (activeDosya as any)?.tasinmaz,
+    );
+    const targetRoute = is2886
+      ? APP_ROUTES.DEVLET_IHALE_2886
+      : APP_ROUTES.DOSYA_DETAY;
+    addTab(targetRoute);
+    navigate({ to: targetRoute });
   };
 
   const activeDosyaLabel = activeDosya
@@ -119,113 +96,75 @@ export default function HomeScreen(): React.JSX.Element {
             <button
               type="button"
               role="tab"
-              aria-selected={effectiveView === "dosya"}
-              onClick={() => setViewMode("dosya")}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer",
-                effectiveView === "dosya"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
-              )}
+              aria-selected={true}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-all cursor-default"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
-              <span>Aktif Dosya</span>
-              {activeDosyaLabel && (
-                <span
-                  className={cn(
-                    "rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold",
-                    effectiveView === "dosya"
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
-                  )}
-                >
-                  {activeDosyaLabel}
-                </span>
-              )}
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              <span>Genel Bakış</span>
             </button>
 
             <button
               type="button"
               role="tab"
-              aria-selected={effectiveView === "genel"}
-              onClick={() => setViewMode("genel")}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer",
-                effectiveView === "genel"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
-              )}
+              aria-selected={false}
+              onClick={handleOpenActiveDosyaTab}
+              className="inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-600 transition-all hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
             >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              <span>Genel Bakış</span>
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>Aktif Dosya</span>
+              {activeDosyaLabel && (
+                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  {activeDosyaLabel}
+                </span>
+              )}
             </button>
           </div>
 
           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            {effectiveView === "dosya"
-              ? "Aktif dosyaya özel gösterge paneli ve hızlı eylemler"
-              : "Kurum geneli özet metrikler, grafikler ve dosya listesi"}
+            Kurum geneli özet metrikler, grafikler ve dosya listesi
           </span>
         </div>
       )}
 
-      {/* GÖRÜNÜM YÖNLENDİRME (views/) */}
-      {effectiveView === "dosya" && activeDosya ? (
-        <ActiveDosyaHomeView
-          activeDosya={activeDosya}
-          activeDosyaId={activeDosyaId}
-          institutionName={institutionName}
-          kurumTuruLabel={kurumTuruLabel}
-          harcamaBirimAdi={harcamaBirimAdi}
-          smartAlerts={smartAlerts}
-          kikLimit={kikLimit}
-          resolveAsamaDetails={resolveAsamaDetails}
-          formatCurrency={formatCurrency}
-          navigate={navigate}
-          onOpenAi={handleOpenAiForDosya}
-          onCloseActiveDosya={handleCloseActiveDosya}
-          onSwitchToGeneral={() => setViewMode("genel")}
-        />
-      ) : (
-        <GeneralOverviewView
-          navigate={navigate}
-          procurementMode={procurementMode}
-          switchProcurementMode={switchProcurementMode}
-          isIhale={isIhale}
-          currentDate={currentDate}
-          greeting={greeting}
-          adminName={adminName}
-          adminUsername={adminUsername}
-          adminTitle={adminTitle}
-          institutionName={institutionName}
-          kurumTuruLabel={kurumTuruLabel}
-          limitType={limitType}
-          kurumsalKod={kurumsalKod}
-          fonksiyonelKod={fonksiyonelKod}
-          muhasebeBirimAdi={muhasebeBirimAdi}
-          harcamaBirimAdi={harcamaBirimAdi}
-          harcamaYetkilisi={harcamaYetkilisi}
-          isAiConfigured={isAiConfigured}
-          stats={stats}
-          isLoading={isLoading}
-          kikLimit={kikLimit}
-          totalCat={totalCat}
-          malPct={malPct}
-          hizmetPct={hizmetPct}
-          yapimPct={yapimPct}
-          danismanlikPct={danismanlikPct}
-          announcements={announcements}
-          smartAlerts={smartAlerts}
-          filteredDosyalar={filteredDosyalar}
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-          resolveAsamaDetails={resolveAsamaDetails}
-          formatCurrency={formatCurrency}
-          setActiveDosyaId={setActiveDosyaId}
-          onOpenAi={handleOpenAiForDosya}
-          onShowAiMissing={() => setShowAiMissingModal(true)}
-        />
-      )}
+      {/* GENEL BAKIŞ (Home her zaman Genel Bakış gösterir) */}
+      <GeneralOverviewView
+        navigate={navigate}
+        procurementMode={procurementMode}
+        switchProcurementMode={switchProcurementMode}
+        isIhale={isIhale}
+        currentDate={currentDate}
+        greeting={greeting}
+        adminName={adminName}
+        adminUsername={adminUsername}
+        adminTitle={adminTitle}
+        institutionName={institutionName}
+        kurumTuruLabel={kurumTuruLabel}
+        limitType={limitType}
+        kurumsalKod={kurumsalKod}
+        fonksiyonelKod={fonksiyonelKod}
+        muhasebeBirimAdi={muhasebeBirimAdi}
+        harcamaBirimAdi={harcamaBirimAdi}
+        harcamaYetkilisi={harcamaYetkilisi}
+        isAiConfigured={isAiConfigured}
+        stats={stats}
+        isLoading={isLoading}
+        kikLimit={kikLimit}
+        totalCat={totalCat}
+        malPct={malPct}
+        hizmetPct={hizmetPct}
+        yapimPct={yapimPct}
+        danismanlikPct={danismanlikPct}
+        announcements={announcements}
+        smartAlerts={smartAlerts}
+        filteredDosyalar={filteredDosyalar}
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        resolveAsamaDetails={resolveAsamaDetails}
+        formatCurrency={formatCurrency}
+        setActiveDosyaId={setActiveDosyaId}
+        onOpenAi={handleOpenAiForDosya}
+        onShowAiMissing={() => setShowAiMissingModal(true)}
+      />
 
       {/* TEMİN 360 AI ASİSTAN MODALI */}
       {showAIModal && selectedFileForAI && (

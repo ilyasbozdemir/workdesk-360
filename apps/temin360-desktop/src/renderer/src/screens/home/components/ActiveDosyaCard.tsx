@@ -399,7 +399,7 @@ export const ActiveDosyaCard: React.FC<ActiveDosyaCardProps> = ({
             className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700 active:scale-[0.98]"
           >
             <FolderOpen className="h-4 w-4" />
-            <span>Dosya Süreç Takibini Aç</span>
+            <span>Dosya Detayına Gir</span>
             <ArrowRight className="h-4 w-4" />
           </button>
 

@@ -25,6 +25,7 @@ export interface DosyaDetayV2Kalem {
 
 export interface DosyaDetayV2Props {
   dosyaId?: number | null;
+  activeDosya?: any;
   baslik: string;
   dosyaNo: string;
   ihaleUsulu: string;
@@ -57,6 +58,7 @@ export interface DosyaDetayV2Props {
 }
 
 export type V2Tab =
+  | "ozet"
   | "surec"
   | "malzeme"
   | "piyasa"
