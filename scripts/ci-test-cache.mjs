@@ -261,20 +261,32 @@ function main() {
     return
   }
 
-  const args =
-    opts.shard && opts.shard !== '1/1'
-      ? ['--filter', opts.pkg, 'exec', 'vitest', 'run', `--shard=${opts.shard}`]
-      : ['--filter', opts.pkg, 'test']
+  const targetWs = workspaces.get(opts.pkg)
+  const testScript = String(targetWs?.pkg?.scripts?.test || '')
+  const useShard = Boolean(opts.shard && opts.shard !== '1/1')
+  const isElectronRunner = testScript.includes('test-electron.js')
+
+  let cmd = 'pnpm'
+  let args = ['--filter', opts.pkg, 'test']
+  let cwd = REPO_ROOT
+
+  if (useShard && isElectronRunner && targetWs) {
+    cmd = process.execPath
+    args = ['scripts/test-electron.js', 'run', `--shard=${opts.shard}`]
+    cwd = targetWs.dir
+  } else if (useShard) {
+    args = ['--filter', opts.pkg, 'exec', 'vitest', 'run', `--shard=${opts.shard}`]
+  }
 
   console.log(
     `[ci-test-cache] RUN (cache MISS) ${opts.pkg} (shard ${opts.shard}) | hash=${info.shortHash} | deps=${info.deps.length} | files=${info.fileCount}`
   )
-  console.log(`[ci-test-cache] > pnpm ${args.join(' ')}`)
+  console.log(`[ci-test-cache] > ${cmd} ${args.join(' ')}`)
 
-  const result = spawnSync('pnpm', args, {
-    cwd: REPO_ROOT,
+  const result = spawnSync(cmd, args, {
+    cwd,
     stdio: 'inherit',
-    shell: process.platform === 'win32'
+    shell: process.platform === 'win32' && cmd === 'pnpm'
   })
 
   if (result.status === 0) {
