@@ -254,3 +254,11 @@ jobs:
             apps/temin360-desktop/e2e-report/
             apps/temin360-desktop/e2e-screenshots/
           retention-days: 14
+
+  validate:
+    name: Monorepo Schema, Typecheck & Tests (Apps & Packages)
+    runs-on: ubuntu-latest
+    needs: [build-and-typecheck, unit-tests, e2e]
+    steps:
+      - name: All sharded CI jobs passed
+        run: echo "All build, typecheck, unit-test, and E2E shards succeeded."
