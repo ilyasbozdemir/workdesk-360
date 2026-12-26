@@ -300,6 +300,12 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
     const saveButton = page.locator('button:has-text("Kaydet")').first()
     await expect(saveButton).toBeVisible({ timeout: 20000 })
 
+    // Test V3 doğrudan düzenleme akışını doğruladığı için V4 aktifse V3'e geç
+    const v3SwitchBtn = page.locator('button:has-text("V3 - Mevcut Sürüm"), button:has-text("V3")').first()
+    if (await v3SwitchBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await v3SwitchBtn.click({ force: true })
+    }
+
     // 4. Doğrudan düzenlenebilir alanı bul
     const editableField = page
       .locator('[data-editable-field="true"][data-field-name="isinAciklamasi"]')
@@ -417,6 +423,7 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
       appInstance = await launchTestApp([archiveA])
       let page = appInstance.page
       await page.waitForLoadState('domcontentloaded')
+      await unlockEncryptedIfPrompted(page, '123456', 6000)
       await expect(page.locator('text=E2E Otomasyon Test Kurumu').first()).toBeVisible({
         timeout: 20000
       })
@@ -529,6 +536,7 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
       appInstance = await launchTestApp([archiveA])
       page = appInstance.page
       await page.waitForLoadState('domcontentloaded')
+      await unlockEncryptedIfPrompted(page, '123456', 6000)
       await expect(page.locator('text=E2E Otomasyon Test Kurumu').first()).toBeVisible({
         timeout: 20000
       })

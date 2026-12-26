@@ -6,6 +6,7 @@ import { execFileSync } from 'child_process'
 import {
   launchTestApp,
   takeE2EScreenshot,
+  unlockEncryptedIfPrompted,
   TestAppInstance
 } from './helpers/electronHelper'
 
@@ -429,6 +430,9 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
     })
 
     await page.waitForLoadState('domcontentloaded')
+
+    // Şifreli TM36PKG1 paketi yeni userDataDir'de açılırken kilit çözme modalı gelebilir
+    await unlockEncryptedIfPrompted(page, '123456', 6000)
 
     // Kurum adının dosyadan geri yüklendiğini doğrula
     await expect(page.locator(`text=${expectedKurum}`).first()).toBeVisible({ timeout: 30000 })

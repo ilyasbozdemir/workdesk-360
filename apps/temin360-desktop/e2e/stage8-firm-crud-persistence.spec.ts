@@ -4,7 +4,11 @@ import os from 'os'
 import fs from 'fs'
 import { execFileSync } from 'child_process'
 import { createRequire } from 'module'
-import { launchTestApp, TestAppInstance } from './helpers/electronHelper'
+import {
+  launchTestApp,
+  unlockEncryptedIfPrompted,
+  TestAppInstance
+} from './helpers/electronHelper'
 
 const nodeRequire = createRequire(__filename)
 
@@ -91,6 +95,7 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
     })
 
     await page.waitForLoadState('domcontentloaded')
+    await unlockEncryptedIfPrompted(page, '123456', 6000)
     await expect(page.locator(`text=${expectedKurum}`).first()).toBeVisible({ timeout: 30000 })
 
     const passwordInput = page.locator('input[type="password"]')
@@ -292,14 +297,15 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
       timeout: 10000
     })
     await page
-      .locator('input[placeholder="Firma ticari ünvanı"]')
+      .locator('input[placeholder="Örn: Örnek Tedarik Ltd. Şti."]')
       .first()
       .fill('Gamma UI E2E Ltd.')
-    const expandBtn = page.locator('button:has-text("Adres, Banka & Vergi Bilgilerini Göster")').first()
-    if (await expandBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await expandBtn.click()
-    }
-    await page.locator('input[placeholder="Vergi No"]').first().fill('9055544433')
+    await page.locator('input[placeholder="10 haneli VKN"]').first().fill('9055544433')
+    const expandBtn = page
+      .locator('button:has-text("Adres, İletişim & CRM Bilgilerini Göster")')
+      .first()
+    await expect(expandBtn).toBeVisible({ timeout: 5000 })
+    await expandBtn.click()
     await page.locator('input[placeholder="Telefon"]').first().fill('03127000303')
     await page.locator('input[placeholder="E-mail"]').first().fill('gamma@ui-e2e.test')
     await page.locator('input[placeholder="İl"]').first().fill('İzmir')

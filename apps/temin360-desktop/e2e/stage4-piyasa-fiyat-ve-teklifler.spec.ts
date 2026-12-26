@@ -6,6 +6,7 @@ import { execFileSync } from 'child_process'
 import {
   launchTestApp,
   takeE2EScreenshot,
+  unlockEncryptedIfPrompted,
   TestAppInstance
 } from './helpers/electronHelper'
 
@@ -212,7 +213,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       // @ts-expect-error window.electron runtime API
       return await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, firma_id, unvan, vergi_no, teklif_durumu FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        'SELECT df.id, df.firma_id, df.unvan, f.vergi_no, df.teklif_durumu FROM DATA_TeminFirma df LEFT JOIN TANIM_Firma f ON f.id = df.firma_id WHERE df.temin_dosya_id = ? ORDER BY df.id ASC',
         [targetId]
       )
     }, expectedDosyaId)
@@ -308,7 +309,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       // @ts-expect-error window.electron runtime API
       return await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, unvan, teklif_toplami, teklif_durumu, teklif_verdi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        "SELECT id, unvan, COALESCE(teklif_toplami_kurus, 0) / 100.0 AS teklif_toplami, teklif_durumu, CASE WHEN teklif_durumu IN ('Teklif Verdi', 'Kazandı') THEN 1 ELSE 0 END AS teklif_verdi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC",
         [targetId]
       )
     }, expectedDosyaId)
@@ -396,7 +397,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       )
       const resFirma = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, unvan, kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        "SELECT id, unvan, CASE WHEN teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END AS kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC",
         [targetId]
       )
       return { dosya: resDosya.data[0], firmalar: resFirma.data }
@@ -440,6 +441,9 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     })
 
     await page.waitForLoadState('domcontentloaded')
+
+    // Şifreli TM36PKG1 paketi yeni userDataDir'de açılırken kilit çözme modalı gelebilir
+    await unlockEncryptedIfPrompted(page, '123456', 6000)
 
     // Kilit ekranı geçişi
     const passwordInput2 = page.locator('input[type="password"]')
@@ -515,7 +519,7 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       // @ts-expect-error window.electron runtime API
       const resFirma = await window.electron.ipcRenderer.invoke(
         'db:query',
-        'SELECT id, unvan, teklif_toplami, kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC',
+        "SELECT id, unvan, COALESCE(teklif_toplami_kurus, 0) / 100.0 AS teklif_toplami, CASE WHEN teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END AS kazandi_mi FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC",
         [targetId]
       )
       // @ts-expect-error window.electron runtime API

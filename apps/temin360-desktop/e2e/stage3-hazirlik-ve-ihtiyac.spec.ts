@@ -6,6 +6,7 @@ import { execFileSync } from 'child_process'
 import {
   launchTestApp,
   takeE2EScreenshot,
+  unlockEncryptedIfPrompted,
   TestAppInstance
 } from './helpers/electronHelper'
 
@@ -327,6 +328,9 @@ test.describe('Aşama 3: İhtiyaç ve Kalem İşlemleri (Gerçek UI ve Kalıcıl
     })
 
     await page.waitForLoadState('domcontentloaded')
+
+    // Şifreli TM36PKG1 paketi yeni userDataDir'de açılırken kilit çözme modalı gelebilir
+    await unlockEncryptedIfPrompted(page, '123456', 6000)
 
     // Kilit ekranı geçişi
     const passwordInput2 = page.locator('input[type="password"]')
