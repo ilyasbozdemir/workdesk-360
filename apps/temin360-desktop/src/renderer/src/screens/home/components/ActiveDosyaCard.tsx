@@ -42,6 +42,7 @@ interface ActiveDosyaCardProps {
   formatCurrency: (value: number) => string;
   onOpenAi: (dosya: any) => void;
   onClose: () => void;
+  hideQuickLinks?: boolean;
 }
 
 export const ActiveDosyaCard: React.FC<ActiveDosyaCardProps> = ({
@@ -53,6 +54,7 @@ export const ActiveDosyaCard: React.FC<ActiveDosyaCardProps> = ({
   formatCurrency,
   onOpenAi,
   onClose,
+  hideQuickLinks = false,
 }) => {
   const navigate = useNavigate();
   const { birimler } = useBirimlerHooks();
@@ -358,6 +360,7 @@ export const ActiveDosyaCard: React.FC<ActiveDosyaCardProps> = ({
         </>
       }
       quickLinks={
+        hideQuickLinks ? undefined : (
         <>
           <button
             type="button"
@@ -388,9 +391,28 @@ export const ActiveDosyaCard: React.FC<ActiveDosyaCardProps> = ({
             4. Muayene & Ödeme
           </button>
         </>
+        )
       }
       costLabel="Yaklaşık Maliyet"
-      costFormatted={formatCurrency(activeDosya.yaklasik_maliyet || 0)}
+      costFormatted={
+        Number(activeDosya.yaklasik_maliyet || 0) > 0
+          ? formatCurrency(activeDosya.yaklasik_maliyet)
+          : "Belirlenmedi"
+      }
+      costAction={
+        Number(activeDosya.yaklasik_maliyet || 0) > 0
+          ? undefined
+          : (
+            <button
+              type="button"
+              onClick={() => navigate({ to: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI })}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300/90 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+            >
+              <span>Piyasa Araştırmasına Git</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+          )
+      }
       actions={
         <>
           <button

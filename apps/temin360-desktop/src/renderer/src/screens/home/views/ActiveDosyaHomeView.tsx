@@ -214,6 +214,7 @@ export const ActiveDosyaHomeView: React.FC<ActiveDosyaHomeViewProps> = ({
         formatCurrency={formatCurrency}
         onOpenAi={onOpenAi}
         onClose={onCloseActiveDosya}
+        hideQuickLinks={!is2886}
       />
 
       {is2886 ? (
@@ -281,41 +282,62 @@ export const ActiveDosyaHomeView: React.FC<ActiveDosyaHomeViewProps> = ({
                 <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Yaklaşık Maliyet
                 </span>
-                <Calculator className="h-4 w-4 text-blue-500" />
+                <Calculator className={cn("h-4 w-4", !summaryLoading && yaklasikMaliyet <= 0 ? "text-amber-500" : "text-blue-500")} />
               </div>
-              <p className="mt-2 text-lg font-black text-slate-900 dark:text-slate-100 font-mono">
-                {summaryLoading ? "..." : formatCurrency(yaklasikMaliyet)}
-              </p>
-              <div className="mt-2">
-                <div className="flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                  <span>22/d Limit Payı</span>
-                  <span
-                    className={cn(
-                      "font-bold",
-                      kikRatio > 100
-                        ? "text-rose-600 dark:text-rose-400"
-                        : kikRatio > 80
-                        ? "text-amber-600 dark:text-amber-400"
-                        : "text-emerald-600 dark:text-emerald-400",
-                    )}
+              {summaryLoading ? (
+                <p className="mt-2 text-lg font-black text-slate-900 dark:text-slate-100 font-mono">
+                  ...
+                </p>
+              ) : yaklasikMaliyet <= 0 ? (
+                <>
+                  <p className="mt-2 text-base font-black text-amber-700 dark:text-amber-400">
+                    Belirlenmedi
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ to: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI })}
+                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 cursor-pointer"
                   >
-                    %{kikRatio}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-all duration-500",
-                      kikRatio > 100
-                        ? "bg-rose-500"
-                        : kikRatio > 80
-                        ? "bg-amber-500"
-                        : "bg-emerald-500",
-                    )}
-                    style={{ width: `${Math.min(100, kikRatio)}%` }}
-                  />
-                </div>
-              </div>
+                    Piyasa Araştırmasına Git <ArrowRight className="h-3 w-3" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="mt-2 text-lg font-black text-slate-900 dark:text-slate-100 font-mono">
+                    {formatCurrency(yaklasikMaliyet)}
+                  </p>
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                      <span>22/d Limit Payı</span>
+                      <span
+                        className={cn(
+                          "font-bold",
+                          kikRatio > 100
+                            ? "text-rose-600 dark:text-rose-400"
+                            : kikRatio > 80
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-emerald-600 dark:text-emerald-400",
+                        )}
+                      >
+                        %{kikRatio}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all duration-500",
+                          kikRatio > 100
+                            ? "bg-rose-500"
+                            : kikRatio > 80
+                            ? "bg-amber-500"
+                            : "bg-emerald-500",
+                        )}
+                        style={{ width: `${Math.min(100, kikRatio)}%` }}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">

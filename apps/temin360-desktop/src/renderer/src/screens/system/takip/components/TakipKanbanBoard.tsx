@@ -2,9 +2,12 @@ import React, { useState, useMemo } from 'react'
 import { Layers, Plus, AlertCircle } from 'lucide-react'
 import { TakipKanbanCard } from './TakipKanbanCard'
 import { TakipFilterToolbar, type ColumnHeightMode } from './TakipFilterToolbar'
-import { logActivity } from '../../../../utils/logger'
-import { emitAppEvent } from '../../../../utils/appEvents'
 import { useQueryClient } from '@tanstack/react-query'
+import {
+  KANBAN_STAGES,
+  normalizeKanbanStageId,
+  persistDossierKanbanStage
+} from './kanbanStages'
 import type { TeminDosyasi } from '../../../dosyalar/dosyalar.hooks'
 
 export interface TakipKanbanBoardProps {
@@ -33,55 +36,6 @@ export interface TakipKanbanBoardProps {
   handleHardDelete?: (id: number) => Promise<void>
   handleOpenMaliyetAyarlari?: (dosya: any) => void
 }
-
-interface StageColumnDef {
-  stageId: number
-  title: string
-  subtitle: string
-  badgeColor: string
-  borderColor: string
-  headerBg: string
-  accentColor: string
-}
-
-const KANBAN_STAGES: StageColumnDef[] = [
-  {
-    stageId: 1,
-    title: 'Hazırlıkta',
-    subtitle: 'İhtiyaç Tespiti & Başlangıç',
-    badgeColor: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-    borderColor: 'border-amber-200 dark:border-amber-900/40',
-    headerBg: 'bg-amber-50/50 dark:bg-amber-950/20',
-    accentColor: 'text-amber-600 dark:text-amber-400'
-  },
-  {
-    stageId: 2,
-    title: 'Teklif Toplanıyor',
-    subtitle: 'Piyasa Fiyat Araştırması',
-    badgeColor: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
-    borderColor: 'border-blue-200 dark:border-blue-900/40',
-    headerBg: 'bg-blue-50/50 dark:bg-blue-950/20',
-    accentColor: 'text-blue-600 dark:text-blue-400'
-  },
-  {
-    stageId: 3,
-    title: 'Onayda',
-    subtitle: 'Sipariş & Sözleşme',
-    badgeColor: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
-    borderColor: 'border-purple-200 dark:border-purple-900/40',
-    headerBg: 'bg-purple-50/50 dark:bg-purple-950/20',
-    accentColor: 'text-purple-600 dark:text-purple-400'
-  },
-  {
-    stageId: 4,
-    title: 'Tamamlandı',
-    subtitle: 'Kabul & Ödeme İşlemleri',
-    badgeColor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-    borderColor: 'border-emerald-200 dark:border-emerald-900/40',
-    headerBg: 'bg-emerald-50/50 dark:bg-emerald-950/20',
-    accentColor: 'text-emerald-600 dark:text-emerald-400'
-  }
-]
 
 export function TakipKanbanBoard({
   dosyalar,
@@ -296,8 +250,7 @@ export function TakipKanbanBoard({
     if (!targetDosya) return
 
     // Normalizing current stage
-    const rawCurrentStage = Number(targetDosya.durum_asama_id) || 1
-    const currentStage = targetDosya.status === 'tamamlandi' ? 4 : rawCurrentStage
+    const currentStage = normalizeKanbanStageId(targetDosya.durum_asama_id, targetDosya.status)
 
     if (currentStage === targetStageId) return
 
@@ -312,28 +265,17 @@ export function TakipKanbanBoard({
     // 2. Persist to SQLite via IPC
     try {
       if (window.electron?.ipcRenderer) {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET durum_asama_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [targetStageId, newStatus, dosyaId]
-        )
+        const res = await persistDossierKanbanStage({
+          dosyaId,
+          targetStageId,
+          teminNo: targetDosya.temin_no,
+          queryClient,
+          source: 'Kanban'
+        })
 
-        if (!res?.success) {
-          throw new Error(res?.error || 'Veritabanı güncelleme hatası')
+        if (!res.success) {
+          throw new Error(res.error || 'Veritabanı güncelleme hatası')
         }
-
-        // Emit synchronization events
-        emitAppEvent('status:changed', { dosyaId, payload: { status: newStatus } })
-        emitAppEvent('dossier:updated', { dosyaId })
-
-        await logActivity(
-          'Dosya Aşaması Değiştirildi',
-          `#${targetDosya.temin_no || dosyaId} dosyası ${KANBAN_STAGES.find((s) => s.stageId === targetStageId)?.title} aşamasına taşındı.`,
-          'info'
-        )
-
-        // Invalidate react-query cache
-        queryClient.invalidateQueries({ queryKey: ['temin_dosyalari'] })
       }
     } catch (err: unknown) {
       console.error('Kanban aşama güncelleme hatası:', err)

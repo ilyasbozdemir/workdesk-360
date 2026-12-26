@@ -1,5 +1,7 @@
 export { V2Header } from "./V2Header";
 export type { V2HeaderProps } from "./V2Header";
+export { DosyaStageStatusSelect } from "./DosyaStageStatusSelect";
+export type { DosyaStageStatusSelectProps } from "./DosyaStageStatusSelect";
 export { V2KpiStrip } from "./V2KpiStrip";
 export type { V2KpiStripProps } from "./V2KpiStrip";
 export { V2TabBar } from "./V2TabBar";

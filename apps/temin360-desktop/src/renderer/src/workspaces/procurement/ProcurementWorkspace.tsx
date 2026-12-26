@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from "react";
-import { Edit, Eye, Sparkles, X } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { ActiveFileShortcuts } from "@renderer/components/layout/ActiveFileShortcuts";
+import { TeminSessionBadgePopover } from "@renderer/components/layout/temin-selector/components/TeminSessionBadgePopover";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
 import { useSettingsStore } from "@renderer/store/settingsStore";
 import { routeComponents } from "@renderer/routes";
@@ -238,80 +239,14 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
                 <span>İlk Kurulumu Yap</span>
               </button>
             )}
-            {activeDosyaId
-              ? (
-                <div className="inline-flex items-center gap-1 rounded-full border border-blue-200/80 bg-white/95 pl-2.5 pr-1 py-0.5 shadow-2xs ring-1 ring-blue-500/5 transition-colors hover:border-blue-300 dark:border-blue-800/70 dark:bg-slate-900/90 dark:hover:border-blue-700">
-                  <button
-                    type="button"
-                    onClick={() => addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI)}
-                    aria-label={`Aktif dosya ${activeDosyaLabel} detayını aç`}
-                    className="inline-flex items-center gap-1.5 rounded-full py-0.5 text-left transition-colors cursor-pointer group"
-                  >
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-60" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" />
-                    </span>
-                    <span className="text-[10px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
-                      Aktif
-                    </span>
-                    <span className="text-[11px] font-extrabold tabular-nums text-slate-900 transition-colors group-hover:text-blue-700 dark:text-white dark:group-hover:text-blue-300">
-                      {activeDosyaLabel}
-                    </span>
-                    {activeDosyaMaliyetLabel && (
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-blue-700 ring-1 ring-inset ring-blue-200/70 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800/60">
-                        {activeDosyaMaliyetLabel}
-                      </span>
-                    )}
-                  </button>
-
-                  <span className="mx-0.5 h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
-
-                  <div className="flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI);
-                      }}
-                      title="Detayı aç"
-                      aria-label="Detayı aç"
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-blue-950/60 dark:hover:text-blue-400 cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addTab(`${APP_ROUTES.YENI_DOSYA}?id=${activeDosyaId}`);
-                      }}
-                      title="Düzenle"
-                      aria-label="Dosyayı düzenle"
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-amber-50 hover:text-amber-600 dark:text-slate-400 dark:hover:bg-amber-950/60 dark:hover:text-amber-400 cursor-pointer"
-                    >
-                      <Edit className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveDosyaId(null);
-                      }}
-                      title="Kapat"
-                      aria-label="Aktif dosyayı kapat"
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )
-              : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Satın Alma Oturumu: Aktif
-                </span>
-              )}
+            <TeminSessionBadgePopover
+              activeDosyaId={activeDosyaId}
+              activeDosyaLabel={activeDosyaLabel}
+              activeDosyaMaliyetLabel={activeDosyaMaliyetLabel}
+              onOpenDetay={() => addTab(APP_ROUTES.DOSYA_DETAY_MERKEZI)}
+              onEdit={() => addTab(`${APP_ROUTES.YENI_DOSYA}?id=${activeDosyaId}`)}
+              onClose={() => setActiveDosyaId(null)}
+            />
           </div>
         </div>
 

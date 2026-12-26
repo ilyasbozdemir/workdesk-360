@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Edit, Eye, FileText, Gavel, X } from 'lucide-react'
+import { ArrowRight, Edit, Eye, FileText, Gavel, X } from 'lucide-react'
 import { cn } from '../../../../utils/cn'
 import { formatDosyaNo } from '../../../../utils/formatDosyaNo'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
@@ -225,6 +225,23 @@ export function SidebarTeminPopover(): React.JSX.Element {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  {Number(selectedDosya.yaklasik_maliyet || 0) <= 0 && (
+                    <button
+                      type="button"
+                      onClick={(): void => {
+                        useWorkspaceStore.getState().setActiveDosyaId(selectedDosya.id)
+                        setIsPinned(false)
+                        setIsOpen(false)
+                        addTab(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI)
+                        navigate({ to: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI })
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 border border-amber-300/90 dark:border-amber-500/40 rounded-lg transition-colors cursor-pointer"
+                      title="Yaklaşık maliyet henüz belirlenmedi — Piyasa Araştırmasına git"
+                    >
+                      <span>Piyasa Arş.</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(): void => {
@@ -294,6 +311,13 @@ export function SidebarTeminPopover(): React.JSX.Element {
               handleSelect={(id: number): void => {
                 setIsPinned(false)
                 handleSelect(id)
+              }}
+              onOpenPiyasa={(id: number): void => {
+                useWorkspaceStore.getState().setActiveDosyaId(id)
+                setIsPinned(false)
+                setIsOpen(false)
+                addTab(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI)
+                navigate({ to: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI })
               }}
               handleSelect2886={(item): void => {
                 setIsPinned(false)

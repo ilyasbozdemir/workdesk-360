@@ -13,6 +13,7 @@ import {
 import { cn } from "../../../../../utils/cn";
 import type { V2Tab } from "../index.types";
 import { formatDateTR, formatDosyaNoWithYear } from "../index.utils";
+import { DosyaStageStatusSelect } from "./DosyaStageStatusSelect";
 
 export interface V2HeaderProps {
   dosyaId?: number | null;
@@ -22,6 +23,7 @@ export interface V2HeaderProps {
   idareAdi: string;
   birimAdi: string;
   acilisTarihi?: string | null;
+  currentStageNo?: number;
   isCompleted: boolean;
   activeTab: V2Tab;
   viewSwitcher?: React.ReactNode;
@@ -41,6 +43,7 @@ export function V2Header({
   idareAdi,
   birimAdi,
   acilisTarihi,
+  currentStageNo,
   isCompleted,
   activeTab,
   viewSwitcher,
@@ -141,17 +144,28 @@ export function V2Header({
                 <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60">
                   {ihaleUsulu}
                 </span>
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border",
-                    isCompleted
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60"
-                      : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
-                  )}
-                >
-                  <CheckCircle2 className="h-3 w-3" />
-                  {isCompleted ? "Alım Tamamlandı" : "Devam Ediyor"}
-                </span>
+                {dosyaId ? (
+                  <DosyaStageStatusSelect
+                    dosyaId={dosyaId}
+                    teminNo={dosyaNo}
+                    currentStageNo={currentStageNo}
+                    isCompleted={isCompleted}
+                    disabled={isLocked}
+                    size="sm"
+                  />
+                ) : (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border",
+                      isCompleted
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60"
+                        : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
+                    )}
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                    {isCompleted ? "Alım Tamamlandı" : "Devam Ediyor"}
+                  </span>
+                )}
                 {isLocked && (
                   <span
                     className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70"

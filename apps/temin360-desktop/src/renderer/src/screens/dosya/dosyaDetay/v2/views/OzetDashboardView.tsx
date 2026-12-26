@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { ActiveDosyaDenetimCard } from "../../../../home/components/ActiveDosyaDenetimCard";
 import { useActiveDosyaSummary } from "../../../../home/home.hooks/useActiveDosyaSummary";
+import { DosyaStageStatusSelect } from "../components/DosyaStageStatusSelect";
 import { APP_ROUTES } from "../../../../../constants/routeConstants";
 import { cn } from "../../../../../utils/cn";
 import { formatTRY } from "../../../../../utils/formatters";
@@ -383,9 +384,20 @@ export function OzetDashboardView({
                   Aktif dosyanın aşamalarını buradan hızlıca yönetin.
                 </p>
               </div>
-              <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300">
-                Adım {Math.min(Math.max(effectiveStage, 1), 4)} / 4
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <DosyaStageStatusSelect
+                  dosyaId={dosyaId}
+                  teminNo={activeDosya?.temin_no}
+                  currentStageNo={effectiveStage}
+                  isCompleted={durum === "tamamlandi"}
+                  disabled={Number(activeDosya?.is_locked) === 1}
+                  size="md"
+                  align="right"
+                />
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300">
+                  Adım {Math.min(Math.max(effectiveStage, 1), 4)} / 4
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

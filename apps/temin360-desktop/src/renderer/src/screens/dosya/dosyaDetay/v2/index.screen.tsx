@@ -206,6 +206,7 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
           idareAdi={idareAdi}
           birimAdi={birimAdi}
           acilisTarihi={acilisTarihi}
+          currentStageNo={currentStageNo}
           isCompleted={isCompleted}
           activeTab={activeTab}
           viewSwitcher={viewSwitcher}

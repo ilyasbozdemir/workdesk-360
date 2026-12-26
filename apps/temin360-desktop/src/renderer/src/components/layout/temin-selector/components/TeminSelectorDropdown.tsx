@@ -26,6 +26,7 @@ interface TeminSelectorDropdownProps {
   active2886Dosya: Dosya2886Item | null
   isLoadingDosyalar: boolean
   handleSelect: (id: number) => void
+  onOpenPiyasa?: (id: number) => void
   handleSelect2886: (item: Dosya2886Item) => void
   handleCloseDosya: () => void
   handleClose2886Dosya: () => void
@@ -47,6 +48,7 @@ export const TeminSelectorDropdown = React.memo(function TeminSelectorDropdown({
   active2886Dosya,
   isLoadingDosyalar,
   handleSelect,
+  onOpenPiyasa,
   handleSelect2886,
   handleCloseDosya,
   handleClose2886Dosya,
@@ -134,6 +136,7 @@ export const TeminSelectorDropdown = React.memo(function TeminSelectorDropdown({
             activeDosyaId={activeDosyaId}
             isDt={isDt}
             handleSelect={handleSelect}
+            onOpenPiyasa={onOpenPiyasa}
             handleCreateYeniDosya={handleCreateYeniDosya}
           />
         )}

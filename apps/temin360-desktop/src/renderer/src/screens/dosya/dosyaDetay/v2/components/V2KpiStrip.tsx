@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpRight, Calculator, Coins, Trophy } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Calculator, Coins, Scale, Trophy } from "lucide-react";
 import { fmt } from "../../merkez/types";
 import type { DosyaDetayV2Firma } from "../index.types";
 
@@ -7,20 +7,54 @@ export interface V2KpiStripProps {
   winnerFirma: DosyaDetayV2Firma | null;
   alimBedeli: number;
   kdvDahilTutar: number;
+  yaklasikMaliyet?: number;
   onOpenFirmaDetay?: () => void;
+  onStartPiyasaArastirmasi?: () => void;
 }
 
 /**
- * Yalnızca alım bedeli (fiyat) belirlendikten sonra anlamlı özet KPI kartlarını gösterir.
+ * Alım bedeli belirlendiğinde özet KPI kartlarını gösterir.
+ * Yaklaşık maliyet henüz belirlenmemişse kullanıcıyı Piyasa Fiyat Araştırmasına yönlendiren CTA bandı sunar.
  * Dosya No ve Açılış Tarihi zaten V2Header içinde yer aldığından tekrar edilmez.
  */
 export function V2KpiStrip({
   winnerFirma,
   alimBedeli,
   kdvDahilTutar,
+  yaklasikMaliyet = 0,
   onOpenFirmaDetay,
+  onStartPiyasaArastirmasi,
 }: V2KpiStripProps): React.JSX.Element | null {
   if (alimBedeli <= 0) {
+    if (yaklasikMaliyet <= 0 && onStartPiyasaArastirmasi) {
+      return (
+        <section className="flex flex-col gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/75 px-4 py-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10">
+          <div className="flex items-start gap-3 sm:items-center">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+              <Scale className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Yaklaşık maliyet henüz belirlenmedi
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Maliyet hesabı yapmak ve istekli firmalardan teklif toplamak için piyasa fiyat araştırmasını başlatın.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onStartPiyasaArastirmasi}
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+          >
+            <span>Piyasa Araştırmasına Git</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </section>
+      );
+    }
+
     return null;
   }
 

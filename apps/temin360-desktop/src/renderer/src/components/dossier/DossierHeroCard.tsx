@@ -16,6 +16,8 @@ export interface DossierHeroCardProps {
   costLabel?: string
   /** Sağ üst metrik değeri (formatlanmış kuruşlu tutar) */
   costFormatted?: string
+  /** Sağ üst metrik kutusu içi opsiyonel CTA (örn. yaklaşık maliyet belirlenmediyse Piyasa Araştırması) */
+  costAction?: React.ReactNode
   /** Opsiyonel ilerleme yüzdesi (0-100) */
   progressPercent?: number
   /** Opsiyonel ilerleme etiketi (örn. "%6 imzalı") */
@@ -47,13 +49,14 @@ export const DossierHeroCard: React.FC<DossierHeroCardProps> = ({
   quickLinks,
   costLabel = 'Yaklaşık Maliyet',
   costFormatted,
+  costAction,
   progressPercent,
   progressLabel,
   actions,
   accentTone = 'blue',
   className
 }) => {
-  const showCostBox = Boolean(costFormatted) || progressPercent !== undefined
+  const showCostBox = Boolean(costFormatted) || Boolean(costAction) || progressPercent !== undefined
 
   return (
     <section
@@ -101,6 +104,7 @@ export const DossierHeroCard: React.FC<DossierHeroCardProps> = ({
                     {costFormatted}
                   </div>
                 )}
+                {costAction && <div className="mt-2">{costAction}</div>}
                 {progressPercent !== undefined && (
                   <div className="mt-2 flex items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">

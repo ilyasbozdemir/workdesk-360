@@ -467,9 +467,23 @@ export const LivePipelineSection: React.FC<LivePipelineSectionProps> = ({
                     </td>
 
                     <td className="py-2.5 px-3 align-middle whitespace-nowrap text-right">
-                      <span className="text-xs font-black font-mono text-emerald-600 dark:text-emerald-400">
-                        {formatCurrency(bedel)}
-                      </span>
+                      {!is2886 && bedel <= 0 ? (
+                        <button
+                          type="button"
+                          onClick={(e) =>
+                            openQuickRoute(e, dosya, APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI)
+                          }
+                          title="Yaklaşık maliyet henüz belirlenmedi — Piyasa Araştırmasına git"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300/90 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 cursor-pointer"
+                        >
+                          <span>Piyasa Arş.</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      ) : (
+                        <span className="text-xs font-black font-mono text-emerald-600 dark:text-emerald-400">
+                          {formatCurrency(bedel)}
+                        </span>
+                      )}
                     </td>
 
                     <td className="py-2.5 pl-3 pr-5 align-middle whitespace-nowrap text-right">
@@ -575,9 +589,23 @@ export const LivePipelineSection: React.FC<LivePipelineSectionProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
-                  <span className="text-xs font-black font-mono text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(bedel)}
-                  </span>
+                  {!is2886 && bedel <= 0 ? (
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        openQuickRoute(e, dosya, APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI)
+                      }
+                      title="Yaklaşık maliyet henüz belirlenmedi — Piyasa Araştırmasına git"
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300/90 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 cursor-pointer"
+                    >
+                      <span>Piyasa Arş.</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  ) : (
+                    <span className="text-xs font-black font-mono text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(bedel)}
+                    </span>
+                  )}
                   <div className="flex items-center gap-1">
                     {!is2886 && (
                       <button
