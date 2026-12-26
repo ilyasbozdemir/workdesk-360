@@ -166,17 +166,35 @@ export function legacyTableToLogicalSchema(rawTable: TableSchema): LogicalTable 
     derivedConstraints.unshift(pkConstraint);
   }
 
-  // 3. Tablo Düzeyindeki Ham Constraints Dizisini Ayrıştır
+  // 3. Tablo Düzeyindeki Ham Constraints Dizisini Ayrıştır (varsa açık override tercih edilir)
   const rawConstraintsList: string[] = (rawTable as any).constraints || [];
+  const usedOverrideDefs = new Set<string>();
+  const overrideByRawDef = new Map<string, typeof constraintOverrides[number]>();
+  for (const ov of constraintOverrides) {
+    if ('rawDefinition' in ov && ov.rawDefinition) {
+      overrideByRawDef.set(ov.rawDefinition.trim(), ov);
+    }
+  }
   for (const rawConst of rawConstraintsList) {
     if (typeof rawConst === 'string') {
-      const parsed = parseRawConstraint(rawConst, tableName);
-      derivedConstraints.push(parsed);
+      const normalizedRaw = rawConst.trim();
+      const matchedOverride = overrideByRawDef.get(normalizedRaw);
+      if (matchedOverride) {
+        derivedConstraints.push(matchedOverride);
+        usedOverrideDefs.add(normalizedRaw);
+      } else {
+        const parsed = parseRawConstraint(rawConst, tableName);
+        derivedConstraints.push(parsed);
+      }
     }
   }
 
-  // 4. Override Kısıtlarını Ekle
+  // 4. Ham listede eşleşmeyen ek Override Kısıtlarını Ekle
   for (const overrideConst of constraintOverrides) {
+    const def = 'rawDefinition' in overrideConst && overrideConst.rawDefinition
+      ? overrideConst.rawDefinition.trim()
+      : undefined;
+    if (def && usedOverrideDefs.has(def)) continue;
     derivedConstraints.push(overrideConst);
   }
 

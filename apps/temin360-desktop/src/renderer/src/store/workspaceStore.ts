@@ -63,13 +63,24 @@ interface WorkspaceState {
   /** Aktif dosyanın temin_no / bütçe yılını veritabanından yeniden yükler. */
   loadActiveDosyaIdentity: () => Promise<void>
   setActiveStarredDocs: (docs: string[]) => void
+  pendingUnlock: {
+    filePath: string
+    allowMigration: boolean
+    projectId: string
+    keyId: string
+    hasPassphrase: boolean
+    hasRecovery: boolean
+  } | null
+  clearPendingUnlock: () => void
   openWorkspace: (
     filePath: string,
-    allowMigration?: boolean
+    allowMigration?: boolean,
+    unlockOptions?: { passphrase?: string; recoveryKey?: string }
   ) => Promise<{
     success: boolean
     error?: string
     requiresMigration?: boolean
+    requiresUnlock?: boolean
     pendingUpdates?: any[]
   }>
   createWorkspace: (
@@ -336,19 +347,42 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       console.warn('[workspaceStore] loadActiveDosyaIdentity failed:', err)
     }
   },
-  openWorkspace: async (filePath: string, allowMigration: boolean = false) => {
+  pendingUnlock: null,
+  clearPendingUnlock: () => set({ pendingUnlock: null }),
+  openWorkspace: async (
+    filePath: string,
+    allowMigration: boolean = false,
+    unlockOptions?: { passphrase?: string; recoveryKey?: string }
+  ) => {
     try {
       const result = await window.electron.ipcRenderer.invoke(
         'workspace:open',
         filePath,
-        allowMigration
+        allowMigration,
+        unlockOptions
       )
 
+      if (result.requiresUnlock) {
+        set({
+          pendingUnlock: {
+            filePath,
+            allowMigration,
+            projectId: result.projectId || '',
+            keyId: result.keyId || '',
+            hasPassphrase: Boolean(result.hasPassphrase),
+            hasRecovery: Boolean(result.hasRecovery)
+          }
+        })
+        return { success: false, requiresUnlock: true, error: result.error }
+      }
+
       if (result.requiresMigration) {
+        set({ pendingUnlock: null })
         return { success: false, requiresMigration: true, pendingUpdates: result.pendingUpdates }
       }
 
       if (result.success) {
+        set({ pendingUnlock: null })
         clearRendererWorkspaceCaches()
         const actualFilePath = result.newFilePath || filePath
         const isSameFile = sessionStorage.getItem('workspace_path') === actualFilePath

@@ -20,19 +20,19 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
   const tableMap = new Map<string, LogicalTable>(logicalTables.map((t) => [t.name, t]));
 
   // =========================================================================
-  // Layer 1: Tablo Tamlık ve Varlık Güvencesi (58 Tablo)
+  // Layer 1: Tablo Tamlık ve Varlık Güvencesi (59 Tablo)
   // =========================================================================
-  describe('Layer 1: 58 Tablo Tamlık ve Katalog Bütünlüğü', () => {
-    it('sistemdeki tüm 58 tablo eksiksiz olarak dönüştürülmeli', () => {
-      expect(rawTables.length).toBe(58);
-      expect(logicalTables.length).toBe(58);
-      expect(auditReport.totalTables).toBe(58);
+  describe('Layer 1: 59 Tablo Tamlık ve Katalog Bütünlüğü', () => {
+    it('sistemdeki tüm 59 tablo eksiksiz olarak dönüştürülmeli', () => {
+      expect(rawTables.length).toBe(59);
+      expect(logicalTables.length).toBe(59);
+      expect(auditReport.totalTables).toBe(59);
     });
 
     it('tablo isimleri benzersiz olmalı, mükerrer tablo bulunmamalı', () => {
       const names = logicalTables.map((t) => t.name);
       const uniqueNames = new Set(names);
-      expect(uniqueNames.size).toBe(58);
+      expect(uniqueNames.size).toBe(59);
     });
   });
 
@@ -85,7 +85,7 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
           expect(lt.primaryKey.length).toBeGreaterThan(0);
         }
       }
-      expect(auditReport.tablesWithPrimaryKey + auditReport.tablesWithoutPrimaryKey.length).toBe(58);
+      expect(auditReport.tablesWithPrimaryKey + auditReport.tablesWithoutPrimaryKey.length).toBe(59);
     });
   });
 
@@ -243,7 +243,7 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
     });
 
     it('audit raporu tüm sistem metriklerini doğru özetlemeli', () => {
-      expect(auditReport.totalTables).toBe(58);
+      expect(auditReport.totalTables).toBe(59);
       expect(auditReport.totalColumns).toBeGreaterThan(200);
       expect(auditReport.financialColumnsCount).toBeGreaterThan(15);
       expect(auditReport.totalConstraints).toBeGreaterThan(40);
