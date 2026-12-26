@@ -21,6 +21,11 @@ import { TeklifMatrisi } from '../../components/TeklifMatrisi'
 import { PricesSummaryDashboard } from '../../components/PricesSummaryDashboard'
 import { FiyatIstenenFirmalarınSecilmesi } from '../../components/FiyatIstenenFirmalarınSecilmesi'
 import { cn } from '@renderer/utils/cn'
+import {
+  normalizePricingBasis as normalizeHesaplamaEsasi,
+  PRICING_BASIS_ORTALAMA as HESAPLAMA_ESASI_ORTALAMA,
+  PRICING_BASIS_EN_DUSUK as HESAPLAMA_ESASI_EN_DUSUK
+} from '@temin360/direct-procurement-core'
 
 interface PiyasaWorkAreaProps {
   activeSection: 'matrix' | 'firms'
@@ -223,8 +228,21 @@ export function PiyasaWorkArea({
             <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-950/30 border border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-4 sm:gap-6">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Yaklaşık Maliyet
+                  <div className="flex items-center gap-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Yaklaşık Maliyet
+                    </div>
+                    {setHesaplamaEsasi && (
+                      <select
+                        value={normalizeHesaplamaEsasi(hesaplamaEsasi)}
+                        onChange={(e) => setHesaplamaEsasi(e.target.value)}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100/90 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-800/80 focus:outline-none cursor-pointer"
+                        title="Dosya Hesaplama Esasını Değiştir"
+                      >
+                        <option value={HESAPLAMA_ESASI_ORTALAMA}>Ortalama Fiyat Esası</option>
+                        <option value={HESAPLAMA_ESASI_EN_DUSUK}>En Düşük Fiyat Esası</option>
+                      </select>
+                    )}
                   </div>
                   <div className="text-base font-extrabold font-mono text-slate-900 dark:text-white">
                     {estimatedCost.toLocaleString('tr-TR', {
