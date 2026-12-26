@@ -29,7 +29,7 @@ export const V2_TABS: readonly V2TabItem[] = [
   { id: "surec", label: "Gösterge Paneli", icon: Activity },
   { id: "malzeme", label: "Malzeme Listesi", icon: Package },
   { id: "piyasa", label: "Teklifler", icon: Users },
-  { id: "komisyon", label: "Komisyon", icon: UserCheck, beta: true },
+  { id: "komisyon", label: "Komisyon", icon: UserCheck },
   { id: "rota", label: "Rota Ayarları", icon: GitFork, beta: true },
   { id: "belgeler", label: "Belgeler", icon: FileText, beta: true },
   { id: "notlar", label: "Notlar", icon: MessageSquare },
