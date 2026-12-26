@@ -23,7 +23,7 @@
     "start": "electron-vite preview",
     "dev": "chcp 65001 >nul 2>&1 && pnpm --filter @dt/database build && node scripts/count-loc.js && electron-vite dev",
     "dev:multi": "node scripts/dev-multi.js",
-    "build": "pnpm --filter @dt/database build && node scripts/count-loc.js && npm run typecheck && electron-vite build",
+    "build": "pnpm --filter @worksuite-360/telemetry-node... build && pnpm --filter @dt/database build && node scripts/count-loc.js && npm run typecheck && electron-vite build",
     "install-deps": "electron-builder install-app-deps",
     "rebuild": "electron-rebuild -f -w better-sqlite3",
     "build:unpack": "npm run build && electron-builder --dir",
