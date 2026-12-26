@@ -111,12 +111,29 @@ export function registerAppIpcHandlers(
   ipcMain.handle('app:get-initial-file', initialFileHandler)
   ipcMain.handle('get-initial-file', initialFileHandler)
 
+function normalizeVersionTag(version?: string | null): string {
+  return (version ?? '').trim().replace(/^v/i, '')
+}
+
+function resolveChangelogPath(): string {
+  const appPathCandidate = join(app.getAppPath(), 'CHANGELOG.md')
+  if (fs.existsSync(appPathCandidate)) return appPathCandidate
+
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
+  if (resourcesPath) {
+    const resourceCandidate = join(resourcesPath, 'CHANGELOG.md')
+    if (fs.existsSync(resourceCandidate)) return resourceCandidate
+  }
+
+  return appPathCandidate
+}
+
   // Register both app:get-changelog and legacy get-changelog
   const changelogHandler = async () => {
     const allChanges: { version: string; date?: string; notes: string; schema_max: number }[] = []
     const backlog: { title: string; items: string[] }[] = []
 
-    const changelogPath = join(app.getAppPath(), 'CHANGELOG.md')
+    const changelogPath = resolveChangelogPath()
     const parsed = parseChangelogFile(changelogPath)
 
     if (parsed) {
@@ -135,8 +152,11 @@ export function registerAppIpcHandlers(
             items
           })
         } else {
-          const matchingManifest = manifests.find((m: any) => m.app === section.version)
-          const schema_max = matchingManifest ? matchingManifest.schema_max : 20
+          const normalizedSectionVersion = normalizeVersionTag(section.version)
+          const matchingManifest = manifests.find(
+            (m: any) => normalizeVersionTag(m.app) === normalizedSectionVersion
+          )
+          const schema_max = matchingManifest ? matchingManifest.schema_max : 0
           allChanges.push({
             version: section.version,
             date: section.date,
@@ -147,31 +167,19 @@ export function registerAppIpcHandlers(
       })
     }
 
-    const appUpdates = [
-      {
-        version: '1.0.0-beta.31',
-        notes:
-          '- Hızlı Dosya Ekle / Güncelle: Excel benzeri arayüzle doğrudan temin dosyalarını toplu ekleme, panodan kopyala-yapıştır ile veri aktarma ve toplu güncelleme (UPDATE) desteği eklendi.\n- Toplu İşlemler Paneli: Seçilen doğrudan temin dosyalarına toplu aşama değiştirme, toplu tür değiştirme ve onaylama aşamalı toplu silme özellikleri eklendi.\n- Komisyon Yönetimi: Komisyon detay ekranından dinamik olarak yeni kontenjan (asil/yedek rolü) ekleme ve atama arayüzü eklendi.\n- Malzemeler: Doğrudan temin dosyalarında kullanılan malzemelerin/hizmetlerin silinmesini engelleyen silme koruması eklendi.\n- Sıralama Güncellemesi: Dosya listelerinin tarihe (dosya açılış tarihi) göre en yeniden en eskiye doğru sıralanması sağlandı.\n- Sekme/Tab Entegrasyonu: Komisyon üyeleri atama tab ve yönlendirme parametresi uyumsuzluğu giderildi.',
-        schema_max: 20
-      }
-    ]
+    const currentVersion = app.getVersion()
+    const latestChangelogVersion = allChanges[0]?.version ?? null
+    const isOutdated =
+      !latestChangelogVersion ||
+      normalizeVersionTag(latestChangelogVersion) !== normalizeVersionTag(currentVersion)
 
-    const mergedMap = new Map<
-      string,
-      { version: string; date?: string; notes: string; schema_max: number }
-    >()
-    allChanges.forEach((item) => mergedMap.set(item.version, item))
-    appUpdates.forEach((item) => {
-      if (!mergedMap.has(item.version)) {
-        mergedMap.set(item.version, item)
-      }
-    })
-
-    const finalChanges = Array.from(mergedMap.values())
     return {
       success: true,
-      currentVersion: app.getVersion(),
-      appUpdates: finalChanges,
+      currentVersion,
+      latestChangelogVersion,
+      isOutdated,
+      changelog: allChanges,
+      appUpdates: allChanges,
       backlog
     }
   }

@@ -122,6 +122,55 @@ describe('Hakedis Calculators Domain Logic', () => {
       expect(result.toplamKesintiler).toBeCloseTo(28517, 2)
       expect(result.netOdenecekTutar).toBeCloseTo(91483, 2)
     })
+
+    it('2024 (50 Seri KDV Tebliği): KDV dahil 6.900 TL altındaki tutarda tevkifat uygulamaz', () => {
+      const result = calculateKesintilerVeNet(5000, {
+        ...defaultKesintiParams,
+        avansMahsubu: 0,
+        cezaVeDigerKesintiler: 0,
+        teminatKesintisiOrani: 0,
+        tevkifatAltSiniri: 6900
+      })
+
+      expect(result.tevkifatAltSinirNedeniyleAtlandi).toBe(true)
+      expect(result.hesaplananKdvTevkifat).toBe(0)
+      expect(result.odenecekKdv).toBe(1000)
+    })
+
+    it('2024 (68 Seri DV Tebliği): damga vergisini üst sınır tavanıyla kısıtlar', () => {
+      const result = calculateKesintilerVeNet(2_000_000_000, {
+        ...defaultKesintiParams,
+        avansMahsubu: 0,
+        cezaVeDigerKesintiler: 0,
+        teminatKesintisiOrani: 0,
+        damgaVergisiUstSiniri: 17006516.3
+      })
+
+      expect(result.damgaTavaniUygulandi).toBe(true)
+      expect(result.hesaplananDamga).toBeCloseTo(17006516.3, 2)
+    })
+  })
+
+  describe('2024 Fiyat Farkı (4735 s.K. Geçici Md. 7)', () => {
+    it('B=1,00 artırımlı, B=1,15 TOKİ ve %15 hüküm yok modlarını doğru uygular', () => {
+      const baseParams: FiyatFarkiParametreleri = {
+        aktifMi: true,
+        temelEndeksI0: 1000,
+        guncelEndeksIn: 1200,
+        iscilikKatsayisiA1: 0.3,
+        malzemeKatsayisiA2: 0.5,
+        akaryakitKatsayisiB1: 0.1,
+        makineKatsayisiB2: 0.1
+      }
+
+      const b100 = calculateFiyatFarki(100000, { ...baseParams, mod: '2024_artirimli_b100' })
+      const b115 = calculateFiyatFarki(100000, { ...baseParams, mod: '2024_toki_b115' })
+      const ek15 = calculateFiyatFarki(100000, { ...baseParams, mod: '2024_hukumsuz_ek15' })
+
+      expect(b100.fiyatFarkiTutari).toBeCloseTo(20000, 2)
+      expect(b115.fiyatFarkiTutari).toBeCloseTo(23000, 2)
+      expect(ek15.fiyatFarkiTutari).toBeCloseTo(3000, 2)
+    })
   })
 })
 

@@ -92,28 +92,35 @@ export function SyncServerPanel(): React.JSX.Element {
           <Button
             onClick={() => testConnection()}
             disabled={syncStatus === 'loading'}
-            className="text-[10px] font-bold py-1.5 px-3 rounded-lg bg-white/80 dark:bg-slate-955/80 hover:bg-white dark:hover:bg-slate-950 text-slate-805 dark:text-slate-100 shadow-sm border border-black/5"
+            className="text-[10px] font-bold py-1.5 px-3 rounded-lg bg-white/80 dark:bg-slate-950/80 hover:bg-white dark:hover:bg-slate-950 text-slate-800 dark:text-slate-100 shadow-sm border border-black/5 shrink-0 whitespace-nowrap"
           >
             {syncStatus === 'loading' ? <RefreshCw className="w-3 h-3 animate-spin mr-1" /> : null}
-            {syncStatus === 'loading' ? 'Bağlantı Sınanıyor...' : 'Sına & Kaydet'}
+            {syncStatus === 'loading' ? 'Bağlantı Sınanıyor...' : 'Sına & Bağlan'}
           </Button>
         )}
       </div>
 
       {/* Sürüm Bilgisi */}
       <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-400">
           <div>
-            Yerel Sürüm:{' '}
+            Uygulama Sürümü:{' '}
             <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
               v{packageJson.version}
             </span>
           </div>
           <div className="text-slate-300 dark:text-slate-700">•</div>
           <div>
-            Bulut Sürüm:{' '}
+            Yerel Rev:{' '}
             <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-              v{packageJson.version}
+              #{dbVersionLocal}
+            </span>
+          </div>
+          <div className="text-slate-300 dark:text-slate-700">•</div>
+          <div>
+            Bulut Rev:{' '}
+            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+              #{dbVersionCloud}
             </span>
           </div>
         </div>
@@ -193,11 +200,11 @@ export function SyncServerPanel(): React.JSX.Element {
           </label>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-200/50 dark:border-slate-800/50">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/50 dark:border-slate-800/50">
           <div className="flex items-center gap-2">
             <Button
               onClick={() => saveSettings()}
-              className="text-xs py-1.5 px-4 rounded-lg bg-slate-700 hover:bg-slate-900 text-white gap-1.5"
+              className="text-xs py-1.5 px-4 rounded-lg bg-slate-700 hover:bg-slate-900 text-white gap-1.5 whitespace-nowrap"
             >
               <Save className="w-3.5 h-3.5" />
               Ayarları Kaydet
@@ -205,7 +212,7 @@ export function SyncServerPanel(): React.JSX.Element {
             <Button
               onClick={() => testConnection()}
               disabled={syncStatus === 'loading'}
-              className="text-xs py-1.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+              className="text-xs py-1.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white gap-1.5 whitespace-nowrap"
             >
               {syncStatus === 'loading' ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null}
               Sına & Bağlan
@@ -217,7 +224,9 @@ export function SyncServerPanel(): React.JSX.Element {
               className={`text-xs font-semibold ${
                 syncStatus === 'ok'
                   ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
+                  : syncStatus === 'error'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-blue-600 dark:text-blue-400'
               }`}
             >
               {syncMessage}

@@ -1,5 +1,6 @@
 import React from 'react'
 import { SimpleFile, ItemRecord, OfferRecord } from '../types'
+import { formatTRY } from '@renderer/utils/formatters'
 
 export interface SimpleFileDetailProps {
   selectedFile: SimpleFile
@@ -22,12 +23,7 @@ export const SimpleFileDetail: React.FC<SimpleFileDetailProps> = ({
   onOpenNewOfferModal,
   onOpenPreview
 }) => {
-  const money = (n: number) =>
-    new Intl.NumberFormat('tr-TR', {
-      style: 'currency',
-      currency: 'TRY',
-      maximumFractionDigits: 0
-    }).format(n)
+  const money = (n: number) => formatTRY(n, { maximumFractionDigits: 0 })
 
   return (
     <div className="workspace">

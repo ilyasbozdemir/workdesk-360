@@ -144,14 +144,32 @@ describe('DocumentPreviewModalV3 - previewData modular helpers', () => {
     // SOURCE fields take fresh source data when present
     expect(merged.ihtiyacKalemleri[0].malzemeAdi).toBe('Orijinal Kaynak Malzeme')
     expect(merged.ozelGerekce).toBe('Acil ihtiyaç nedeniyle')
-    // Preserve fields are preserved from snapshot when filled
-    expect(merged.evrakSayisi).toBe('2026/001-Revize')
+    // evrakSayisi is always sourced from the dossier table (never preserved from stale snapshot)
+    expect(merged.evrakSayisi).toBe('2026/001')
     // Source data not present in snapshot remains intact
     expect(merged.harcamaYetkilisiAdi).toBe('Ali Veli')
 
     // If source items are empty, falls back to snapshot
     const mergedFallback = applyRefreshPolicy({ ...sourceData, ihtiyacKalemleri: [] }, savedSnapshot)
     expect(mergedFallback.ihtiyacKalemleri[0].malzemeAdi).toBe('Kullanıcının Belgede Düzenlediği Özel Malzeme')
+  })
+
+  it('applyRefreshPolicy repairs bare-date stale saat fields while keeping manual time edits', () => {
+    const sourceData = {
+      sonTeklifVermeTarihi: '22.10.2025',
+      sonTeklifVermeSaati: '10:00'
+    }
+    const staleSnapshot = {
+      sonTeklifVermeTarihi: '22.10.2025',
+      sonTeklifVermeSaati: '22.10.2025'
+    }
+    expect(applyRefreshPolicy(sourceData, staleSnapshot).sonTeklifVermeSaati).toBe('10:00')
+
+    const manualSnapshot = {
+      sonTeklifVermeTarihi: '22.10.2025',
+      sonTeklifVermeSaati: '14:30'
+    }
+    expect(applyRefreshPolicy(sourceData, manualSnapshot).sonTeklifVermeSaati).toBe('14:30')
   })
 
   it('applyRolePolicy can be invoked without error', () => {

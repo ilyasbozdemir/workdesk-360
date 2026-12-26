@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import { X, GitCommit, RotateCcw, SplitSquareVertical, Clock } from 'lucide-react'
 import { KutuphaneBelgeSurum, kutuphaneService } from '../services/kutuphaneService'
 import { computeTextDiff, DiffChunk } from '../utils/simpleDiff'
+import { sanitizeHtml } from '../../../utils/sanitize'
 
 interface SurumGecmisiModalProps {
   isOpen: boolean
@@ -218,7 +219,7 @@ export function SurumGecmisiModal({
                 <div className="w-[210mm] min-h-[297mm] bg-white text-black p-8 shadow rounded border border-slate-200">
                   <div
                     className="prose max-w-none text-xs"
-                    dangerouslySetInnerHTML={{ __html: s1?.icerik_html || '' }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(s1?.icerik_html || '') }}
                   />
                 </div>
               </div>

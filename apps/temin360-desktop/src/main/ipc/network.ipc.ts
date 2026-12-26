@@ -1,8 +1,10 @@
 import { ipcMain, BrowserWindow, dialog } from 'electron'
 import fs from 'fs'
 import { startServer, stopServer, getSocketServer } from '../server'
-import { connectToServer, disconnectFromServer, emitEvent } from '../client'
-import { startExpressServer, stopExpressServer } from '../network/expressServer'
+import { connectToServer, disconnectFromServer, emitEvent, getSocketClientStatus } from '../client'
+import { startExpressServer, stopExpressServer, getExpressServerStatus } from '../network/expressServer'
+import { isNetworkOnline } from '../utils/networkStatus'
+import type { NetworkSyncRuntimeStatus } from '../../shared/types/devicePresence'
 import { workspaceManager } from '../database/workspace'
 import { allFormatsFilter } from '../config/fileFormats'
 import { registerDetsisIpcHandlers } from './detsis.ipc'
@@ -36,8 +38,8 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:start-express', (_, port: number) => {
-    return startExpressServer(port)
+  ipcMain.handle('network:start-express', (_, port: number, token?: string) => {
+    return startExpressServer(port, token)
   })
 
   ipcMain.handle('network:stop-express', () => {
@@ -45,9 +47,32 @@ export function registerNetworkIpcHandlers(): void {
     return { success: true }
   })
 
-  ipcMain.handle('network:pull-db', async (_, url: string) => {
+  ipcMain.handle('network:get-status', (): NetworkSyncRuntimeStatus => {
+    const expressStatus = getExpressServerStatus()
+    const socketStatus = getSocketClientStatus()
+    const socketServerActive = Boolean(getSocketServer())
+    const isActive = expressStatus.running || socketStatus.connected || socketServerActive
+    return {
+      isActive,
+      localServerRunning: expressStatus.running || socketServerActive,
+      localIp: expressStatus.ip,
+      port: expressStatus.port,
+      socketConnected: socketStatus.connected,
+      available: isNetworkOnline() || expressStatus.running,
+      lastError: socketStatus.lastError
+    }
+  })
+
+  ipcMain.handle('network:pull-db', async (_, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
-      const response = await fetch(`${url}/api/network/pull`)
+      const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
+      const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
+      if (!token) {
+        throw new Error('Güvenli ağ aktarımı için karşı cihazın eşleştirme anahtarı (token) gereklidir.')
+      }
+      const response = await fetch(`${url}/api/network/pull`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
       if (!response.ok) {
         const errorText = await response.text()
         throw new Error(`Sunucu Hatası: ${response.status} - ${errorText}`)
@@ -96,8 +121,13 @@ export function registerNetworkIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('network:push-db', async (_, url: string) => {
+  ipcMain.handle('network:push-db', async (_, urlOrOpts: string | { url: string; token?: string }, maybeToken?: string) => {
     try {
+      const url = typeof urlOrOpts === 'string' ? urlOrOpts : urlOrOpts?.url
+      const token = (typeof urlOrOpts === 'object' ? urlOrOpts?.token : maybeToken)?.trim()
+      if (!token) {
+        throw new Error('Güvenli ağ aktarımı için karşı cihazın eşleştirme anahtarı (token) gereklidir.')
+      }
       const currentFile = workspaceManager.getCurrentFilePath()
       if (!currentFile || !fs.existsSync(currentFile))
         throw new Error('Gönderilecek açık bir dosya yok.')
@@ -109,7 +139,8 @@ export function registerNetworkIpcHandlers(): void {
       const response = await fetch(`${url}/api/network/push`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/octet-stream'
+          'Content-Type': 'application/octet-stream',
+          Authorization: `Bearer ${token}`
         },
         body: fileData
       })

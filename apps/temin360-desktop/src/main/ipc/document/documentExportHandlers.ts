@@ -66,6 +66,40 @@ export async function exportUdfHandler(
   }
 }
 
+export interface PrinterCapabilitiesInfo {
+  supportsColor: boolean | null
+  supportsDuplex: boolean | null
+  supportedPaperSizes: string[]
+  isVirtual: boolean
+}
+
+function parsePrinterCapabilities(printer: any): PrinterCapabilitiesInfo {
+  const opts = (printer?.options || {}) as Record<string, string>
+  const nameLower = `${printer?.name || ''} ${printer?.displayName || ''}`.toLowerCase()
+  const isVirtual =
+    nameLower.includes('pdf') || nameLower.includes('xps') || nameLower.includes('onenote')
+
+  const colorRaw = String(opts['ColorModel'] || opts['print-color-mode'] || '').toLowerCase()
+  const supportsColor = colorRaw
+    ? !colorRaw.includes('mono') && !colorRaw.includes('gray')
+    : null
+
+  const duplexRaw = String(opts['Duplex'] || opts['sides'] || '').toLowerCase()
+  const supportsDuplex = duplexRaw ? duplexRaw !== 'none' && duplexRaw !== 'one-sided' : null
+
+  const mediaRaw = String(opts['PageSize'] || opts['media'] || '')
+  const supportedPaperSizes = ['A4', 'A3', 'Letter'].filter((sz) =>
+    mediaRaw.toUpperCase().includes(sz.toUpperCase())
+  )
+
+  return {
+    supportsColor,
+    supportsDuplex,
+    supportedPaperSizes,
+    isVirtual
+  }
+}
+
 export async function getPrintersHandler(
   event?: any
 ): Promise<{
@@ -77,6 +111,7 @@ export async function getPrintersHandler(
     status: number
     isDefault: boolean
     options?: Record<string, string>
+    capabilities: PrinterCapabilitiesInfo
   }>
   error?: string
 }> {
@@ -90,7 +125,13 @@ export async function getPrintersHandler(
         printers = await allWindows[0].webContents.getPrintersAsync()
       }
     }
-    return { success: true, printers }
+    return {
+      success: true,
+      printers: printers.map((p) => ({
+        ...p,
+        capabilities: parsePrinterCapabilities(p)
+      }))
+    }
   } catch (err: any) {
     return { success: false, printers: [], error: err.message }
   }
@@ -99,22 +140,65 @@ export async function getPrintersHandler(
 export async function printHtmlHandler(
   payload: any,
   legacyOptions?: any
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+  success: boolean
+  submissionStatus?: 'spooler_submitted' | 'failed'
+  error?: string
+}> {
+  let win: BrowserWindow | null = null
+  let tempHtmlPath: string | null = null
+  const cleanup = (): void => {
+    if (win && !win.isDestroyed()) {
+      win.destroy()
+    }
+    win = null
+    if (tempHtmlPath) {
+      try {
+        if (fs.existsSync(tempHtmlPath)) {
+          fs.unlinkSync(tempHtmlPath)
+        }
+      } catch {
+        // ignore temp cleanup errors
+      }
+      tempHtmlPath = null
+    }
+  }
+
   try {
     const htmlContent =
       typeof payload === 'string' ? payload : payload?.html || payload?.htmlContent || ''
+    if (!htmlContent || !String(htmlContent).trim()) {
+      return {
+        success: false,
+        submissionStatus: 'failed',
+        error: 'Yazdırılacak belge içeriği boş.'
+      }
+    }
+
     const rawOptions =
       (typeof payload === 'object' && (payload?.options || payload?.printOptions)) ||
       legacyOptions ||
       (typeof payload === 'object' ? payload : {})
 
     const printOptions: Record<string, any> = {
-      printBackground: true
+      printBackground:
+        rawOptions.printBackground !== undefined ? Boolean(rawOptions.printBackground) : true
     }
 
     if (rawOptions.silent !== undefined) printOptions.silent = Boolean(rawOptions.silent)
-    if (rawOptions.deviceName) printOptions.deviceName = String(rawOptions.deviceName)
-    if (rawOptions.copies) printOptions.copies = Number(rawOptions.copies)
+    const targetDevice = rawOptions.deviceName || rawOptions.printerName
+    if (targetDevice && String(targetDevice).trim()) {
+      printOptions.deviceName = String(targetDevice).trim()
+    }
+    const requestedCopies = rawOptions.copies ? Math.max(1, Number(rawOptions.copies)) : 1
+    if (requestedCopies > 1) {
+      printOptions.copies = requestedCopies
+      if (rawOptions.collate === undefined) {
+        printOptions.collate = true
+      }
+    } else if (rawOptions.copies) {
+      printOptions.copies = 1
+    }
     if (rawOptions.color !== undefined) printOptions.color = Boolean(rawOptions.color)
     if (rawOptions.landscape !== undefined) {
       printOptions.landscape = Boolean(rawOptions.landscape)
@@ -124,28 +208,88 @@ export async function printHtmlHandler(
       printOptions.landscape = false
     }
     if (rawOptions.margins) printOptions.margins = rawOptions.margins
-    if (rawOptions.pageSize) printOptions.pageSize = rawOptions.pageSize
+    if (rawOptions.pageSize) {
+      printOptions.pageSize = rawOptions.pageSize
+    }
     if (rawOptions.pageRanges) printOptions.pageRanges = rawOptions.pageRanges
     if (rawOptions.collate !== undefined) printOptions.collate = Boolean(rawOptions.collate)
+    if (
+      rawOptions.duplexMode === 'simplex' ||
+      rawOptions.duplexMode === 'longEdge' ||
+      rawOptions.duplexMode === 'shortEdge'
+    ) {
+      printOptions.duplexMode = rawOptions.duplexMode
+    }
+    if (
+      typeof rawOptions.scaleFactor === 'number' &&
+      rawOptions.scaleFactor >= 10 &&
+      rawOptions.scaleFactor <= 200
+    ) {
+      printOptions.scaleFactor = rawOptions.scaleFactor
+    }
 
-    const win = new BrowserWindow({
+    // data: URL yerine geçici dosya kullanarak Chromium ~2MB URL sınırını aş (base64 logo/imza vb.)
+    tempHtmlPath = join(
+      app.getPath('temp'),
+      `temin360_print_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.html`
+    )
+    fs.writeFileSync(tempHtmlPath, htmlContent, 'utf-8')
+
+    win = new BrowserWindow({
       show: false,
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true
       }
     })
-    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`)
+    await win.loadFile(tempHtmlPath)
 
-    await new Promise((resolve) => setTimeout(resolve, 500))
-
-    return await new Promise((resolve) => {
-      win.webContents.print(
-        printOptions,
-        (success, failureReason) => {
-          if (!win.isDestroyed()) {
-            win.destroy()
+    // DOM, fontlar ve görsellerin yerleşmesini bekle
+    await win.webContents
+      .executeJavaScript(`
+        (async () => {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
           }
+          const imgs = Array.from(document.querySelectorAll('img'));
+          await Promise.all(
+            imgs.map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise((resolve) => {
+                    img.addEventListener('load', resolve, { once: true });
+                    img.addEventListener('error', resolve, { once: true });
+                    setTimeout(resolve, 2000);
+                  })
+            )
+          );
+        })()
+      `)
+      .catch(() => {})
+    await new Promise((resolve) => setTimeout(resolve, 150))
+
+    const currentWin = win
+    const deviceLower = String(printOptions.deviceName || '').toLowerCase()
+    const isVirtualPrinter =
+      deviceLower.includes('pdf') ||
+      deviceLower.includes('xps') ||
+      deviceLower.includes('onenote') ||
+      deviceLower.includes('fax')
+    const shouldLoopCopies =
+      printOptions.silent === true &&
+      requestedCopies > 1 &&
+      (Boolean(rawOptions.forceCopyLoop) || isVirtualPrinter)
+
+    const sendSinglePrint = (opts: Record<string, any>) =>
+      new Promise<{ success: boolean; error?: string }>((resolve) => {
+        if (!currentWin || currentWin.isDestroyed()) {
+          resolve({
+            success: false,
+            error: 'Yazdırma penceresi beklenmedik şekilde kapandı.'
+          })
+          return
+        }
+        currentWin.webContents.print(opts, (success, failureReason) => {
           if (success) {
             resolve({ success: true })
           } else {
@@ -154,19 +298,59 @@ export async function printHtmlHandler(
               error: failureReason || 'Yazdırma işlemi iptal edildi veya başarısız oldu'
             })
           }
+        })
+      })
+
+    const totalIterations = shouldLoopCopies ? requestedCopies : 1
+    const effectiveOptions = shouldLoopCopies
+      ? { ...printOptions, copies: 1 }
+      : printOptions
+
+    for (let i = 0; i < totalIterations; i++) {
+      const res = await sendSinglePrint(effectiveOptions)
+      if (!res.success) {
+        const reason = res.error || 'Yazdırma işlemi iptal edildi veya başarısız oldu'
+        console.error('[printHtmlHandler] Yazdırma başarısız:', reason, {
+          deviceName: printOptions.deviceName,
+          silent: printOptions.silent,
+          copies: requestedCopies,
+          copyIndex: i + 1,
+          shouldLoopCopies,
+          pageSize: printOptions.pageSize,
+          landscape: printOptions.landscape
+        })
+        cleanup()
+        return {
+          success: false,
+          submissionStatus: 'failed',
+          error: reason
         }
-      )
-    })
+      }
+    }
+
+    cleanup()
+    return { success: true, submissionStatus: 'spooler_submitted' }
   } catch (err: any) {
-    return { success: false, error: err.message }
+    console.error('[printHtmlHandler] Hata:', err)
+    cleanup()
+    return { success: false, submissionStatus: 'failed', error: err?.message || String(err) }
   }
 }
 
 export async function previewPdfHandler(
-  htmlContent: string
+  payload: any
 ): Promise<{ success: boolean; data?: string; error?: string }> {
   try {
-    const pdfBuffer = await renderPdfBuffer(htmlContent)
+    const html = typeof payload === 'string' ? payload : payload?.html || payload?.htmlContent || ''
+    // Yönlendirme bilgisi korunur; aksi halde landscape belgeler portrait olarak üretilir.
+    const isLandscape =
+      typeof payload === 'object' &&
+      (payload?.landscape === true || payload?.orientation === 'landscape')
+    const pdfBuffer = await renderPdfBuffer(html, {
+      pageSize: 'A4',
+      landscape: isLandscape,
+      printBackground: true
+    })
     return { success: true, data: pdfBuffer.toString('base64') }
   } catch (err: any) {
     return { success: false, error: err.message }
@@ -178,7 +362,15 @@ export async function openPdfExternalHandler(
 ): Promise<{ success: boolean; tempPath?: string; error?: string }> {
   try {
     const html = typeof payload === 'string' ? payload : payload?.html || payload?.htmlContent || ''
-    const pdfBuffer = await renderPdfBuffer(html)
+    // Yönlendirme bilgisini payload'dan koru; taşınmaması landscape belgelerde hatalı A4 portrait çıktısına yol açar.
+    const isLandscape =
+      typeof payload === 'object' &&
+      (payload?.landscape === true || payload?.orientation === 'landscape')
+    const pdfBuffer = await renderPdfBuffer(html, {
+      pageSize: 'A4',
+      landscape: isLandscape,
+      printBackground: true
+    })
     const tempPath = join(app.getPath('temp'), `temin360_preview_${Date.now()}.pdf`)
     fs.writeFileSync(tempPath, pdfBuffer)
     await shell.openPath(tempPath)
@@ -190,7 +382,7 @@ export async function openPdfExternalHandler(
 
 export async function exportPdfHandler(
   payload: any,
-  _legacyOptions?: any,
+  legacyOptions?: any,
   legacyFileName?: string
 ): Promise<{ success: boolean; filePath?: string; error?: string }> {
   try {
@@ -208,7 +400,16 @@ export async function exportPdfHandler(
     })
     if (canceled || !filePath) return { success: false, error: 'İptal edildi' }
 
-    const pdfBuffer = await renderPdfBuffer(html)
+    const rawOpts = (typeof payload === 'object' && (payload?.options || payload)) || legacyOptions || {}
+    const pdfBuffer = await renderPdfBuffer(html, {
+      pageSize: rawOpts.pageSize === 'A3' ? 'A3' : 'A4',
+      landscape:
+        rawOpts.landscape !== undefined
+          ? Boolean(rawOpts.landscape)
+          : rawOpts.orientation === 'landscape',
+      printBackground:
+        rawOpts.printBackground !== undefined ? Boolean(rawOpts.printBackground) : true
+    })
     fs.writeFileSync(filePath, pdfBuffer)
     return { success: true, filePath }
   } catch (err: any) {

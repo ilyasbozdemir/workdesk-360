@@ -18,6 +18,10 @@ import { registerWindowsFileAssociations } from './platform/fileAssociations'
 import { createSystemTray } from './platform/tray'
 import { registerWindowIpcHandlers } from './ipc/window.ipc'
 
+console.info(
+  `[TEMİN 360][MAIN] Çalışma Modu: ${app.isPackaged ? 'PAKETLENMİŞ (PRODUCTION)' : 'DEV (GELİŞTİRME)'} | v${app.getVersion()} | isPackaged=${app.isPackaged}`
+)
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'dta-res',
@@ -150,6 +154,9 @@ try {
 import { appLogger } from './logger'
 appLogger.init()
 
+import { initMainTelemetry, getMainTelemetry, shutdownMainTelemetry } from './telemetry'
+initMainTelemetry()
+
 const logDir = join(app.getPath('userData'), 'logs')
 try {
   fs.mkdirSync(logDir, { recursive: true })
@@ -178,6 +185,14 @@ process.on('uncaughtException', (error) => {
     message: error?.message,
     stack: error?.stack
   })
+  try {
+    getMainTelemetry().captureError(error, {
+      code: 'MAIN_UNCAUGHT_EXCEPTION',
+      severity: 'fatal',
+      handled: false,
+      processType: 'main'
+    })
+  } catch {}
 })
 
 let tray: Tray | null = null
@@ -230,13 +245,15 @@ function safeExitApp(): void {
     }
   } catch {}
 
-  setTimeout(() => {
-    try {
-      app.exit(0)
-    } catch {
-      process.exit(0)
-    }
-  }, 100)
+  void shutdownMainTelemetry(1200).finally(() => {
+    setTimeout(() => {
+      try {
+        app.exit(0)
+      } catch {
+        process.exit(0)
+      }
+    }, 100)
+  })
 }
 
 // Uygulama tamamen kapanırken (Quit) aktif dosyayı/lock'u temizle
@@ -484,6 +501,18 @@ function createWindow(): void {
   })
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     console.error('Renderer process gone:', details)
+    try {
+      getMainTelemetry().captureError(`Renderer process gone: ${details.reason}`, {
+        code: 'RENDER_PROCESS_GONE',
+        severity: 'fatal',
+        handled: false,
+        processType: 'renderer',
+        extra: {
+          reason: details.reason,
+          exitCode: details.exitCode
+        }
+      })
+    } catch {}
   })
 
   mainWindow.webContents.on(
@@ -494,6 +523,14 @@ function createWindow(): void {
         errorDescription,
         validatedURL
       })
+      try {
+        getMainTelemetry().captureError(`Window did-fail-load: ${errorDescription}`, {
+          code: String(errorCode),
+          severity: 'warning',
+          handled: true,
+          processType: 'renderer'
+        })
+      } catch {}
       if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
         mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
       } else {
@@ -643,7 +680,16 @@ if (!gotTheLock && !isMultiInstance) {
       window.webContents.on('before-input-event', (event, input) => {
         const isR = input.key.toLowerCase() === 'r'
         const isF = input.key.toLowerCase() === 'f'
+        const isI = input.key.toLowerCase() === 'i'
+        const isF12 = input.key === 'F12'
         const isCommandOrControl = input.control || input.meta
+
+        // Geliştirici konsolu: F12 veya Ctrl+Shift+I her ortamda açılabilir.
+        if (isF12 || (isCommandOrControl && input.shift && isI)) {
+          window.webContents.toggleDevTools()
+          event.preventDefault()
+          return
+        }
 
         if (isCommandOrControl && isR) {
           if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
@@ -706,14 +752,8 @@ if (!gotTheLock && !isMultiInstance) {
       return false
     })
 
-    // Güvenlik: Production'da DevTools açılmasını tamamen engelle
-    app.on('browser-window-created', (_, window) => {
-      if (!is.dev) {
-        window.webContents.on('devtools-opened', () => {
-          window.webContents.closeDevTools()
-        })
-      }
-    })
+    // Not: Production'da DevTools, kullanıcı talebiyle F12 / Ctrl+Shift+I ile
+    // açılabilir (yukarıdaki before-input-event). Otomatik kapatma uygulanmaz.
 
     const closeAllSecondaryWindows = () => {
       const windows = BrowserWindow.getAllWindows()

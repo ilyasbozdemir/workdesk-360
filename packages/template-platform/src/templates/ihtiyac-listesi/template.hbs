@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{dosyaKonusu}} — İhtiyaç Listesi</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 15mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 11.5pt;
+      line-height: 1.45;
+      color: #111827;
+      background: #ffffff;
+    }
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 15mm;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+    }
+    .antet {
+      text-align: center;
+      font-weight: bold;
+      font-size: 12pt;
+      line-height: 1.35;
+      margin-bottom: 16px;
+    }
+    .meta-block {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 18px;
+      font-size: 11pt;
+    }
+    .meta-left div {
+      margin-bottom: 3px;
+    }
+    .makam-title {
+      text-align: center;
+      font-weight: bold;
+      font-size: 12pt;
+      text-transform: uppercase;
+      margin: 12px 0 18px 0;
+      page-break-inside: avoid;
+    }
+    .body-paragraph {
+      text-align: justify;
+      text-indent: 40px;
+      margin: 0 0 12px 0;
+      font-size: 11.5pt;
+      line-height: 1.5;
+    }
+    .hazirlayan-wrap {
+      display: flex;
+      justify-content: flex-end;
+      margin: 18px 0 24px 0;
+      page-break-inside: avoid;
+    }
+    .signature-box {
+      min-width: 200px;
+      text-align: center;
+      font-size: 11pt;
+    }
+    .signature-box .role {
+      font-weight: bold;
+      margin-bottom: 24px;
+    }
+    .signature-box .name {
+      font-weight: bold;
+    }
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 18px 0;
+      font-size: 9.5pt;
+    }
+    .items-table th,
+    .items-table td {
+      border: 1px solid #374151;
+      padding: 5px 7px;
+      vertical-align: middle;
+    }
+    .items-table th {
+      background-color: #f3f4f6;
+      font-weight: bold;
+      text-align: center;
+    }
+    .text-center { text-align: center; }
+    .text-left { text-align: left; }
+    .text-right { text-align: right; }
+    .olur-wrap {
+      margin-top: auto;
+      padding-top: 24px;
+      display: flex;
+      justify-content: center;
+      page-break-inside: avoid;
+    }
+    .olur-box {
+      text-align: center;
+      min-width: 240px;
+      font-size: 11pt;
+    }
+    .olur-box .olur-title {
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .olur-box .olur-date {
+      margin-bottom: 28px;
+    }
+    .olur-box .olur-name {
+      font-weight: bold;
+    }
+    .doc-footer {
+      margin-top: 18px;
+      padding-top: 8px;
+      border-top: 1px solid #9ca3af;
+      font-size: 8.5pt;
+      color: #4b5563;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="a4-page" data-template-id="ihtiyac-listesi" data-alim-turu="{{alimTuru}}">
+    <header class="antet">
+      {{#each antetSatirlari}}
+        <div>{{this}}</div>
+      {{/each}}
+    </header>
+
+    <section class="meta-block">
+      <div class="meta-left">
+        <div><strong>Sayı :</strong> {{defaultVal evrakSayisi "..........."}}</div>
+        <div><strong>Konu :</strong> {{dosyaKonusu}}</div>
+      </div>
+      <div class="meta-right">
+        <div><strong>Tarih :</strong> {{defaultVal (formatDate tarih) "..../..../20.."}}</div>
+      </div>
+    </section>
+
+    <div class="makam-title">
+      {{sunulacakMakamAdi}}
+    </div>
+
+    <p class="body-paragraph">
+      <strong>{{ihtiyacYeri}}</strong> ihtiyacı olan aşağıda yazılı {{itemDescriptionText}} kalemlerinin temin edilmesi gerekmektedir;
+    </p>
+
+    <p class="body-paragraph">
+      Söz konusu ihtiyacın 4734 sayılı Kamu İhale Kanununun <strong>{{maddeNo}}</strong> maddesine göre temini için gereğini olurlarınıza arz ederim.
+    </p>
+
+    {{#if hazirlayan.adSoyad}}
+    <div class="hazirlayan-wrap">
+      <div class="signature-box">
+        <div class="role">Hazırlayan</div>
+        <div class="name">{{hazirlayan.adSoyad}}</div>
+        {{#if hazirlayan.unvan}}
+          <div class="title">{{hazirlayan.unvan}}</div>
+        {{/if}}
+      </div>
+    </div>
+    {{/if}}
+
+    <table class="items-table">
+      <thead>
+        <tr>
+          <th style="width: 6%;">{{columns.siraNo}}</th>
+          <th style="width: 13%;">{{columns.kod}}</th>
+          <th style="width: 27%;">{{columns.ad}}</th>
+          <th style="width: 24%;">{{columns.ozellik}}</th>
+          <th style="width: 10%;">{{columns.birim}}</th>
+          <th style="width: 10%;">{{columns.kdvOrani}}</th>
+          <th style="width: 10%;">{{columns.miktar}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#if (hasValue items)}}
+          {{#each items}}
+          <tr>
+            <td class="text-center">{{this.siraNo}}</td>
+            <td class="text-left">{{this.kod}}</td>
+            <td class="text-left">{{this.ad}}</td>
+            <td class="text-left">{{this.ozellik}}</td>
+            <td class="text-center">{{this.birim}}</td>
+            <td class="text-center">{{this.kdvOrani}}</td>
+            <td class="text-center">{{formatNumber this.miktar}}</td>
+          </tr>
+          {{/each}}
+        {{else}}
+          <tr>
+            <td colspan="7" class="text-center">Kalem bulunamadı</td>
+          </tr>
+        {{/if}}
+      </tbody>
+    </table>
+
+    {{#if olur.goster}}
+    <div class="olur-wrap">
+      <div class="olur-box">
+        <div class="olur-title">{{olur.baslik}}</div>
+        <div class="olur-date">{{defaultVal (formatDate olur.tarih) "..../..../20.."}}</div>
+        <div class="olur-name">{{defaultVal olur.onaylayanAdSoyad "........................"}}</div>
+        {{#if olur.onaylayanUnvan}}
+          <div>{{olur.onaylayanUnvan}}</div>
+        {{/if}}
+      </div>
+    </div>
+    {{/if}}
+
+    {{#unless kurumIci}}
+    <footer class="doc-footer">
+      {{#if iletisim.adres}}<span>{{iletisim.adres}}</span>{{/if}}
+      {{#if iletisim.telefon}} · <span>Tel: {{iletisim.telefon}}</span>{{/if}}
+      {{#if iletisim.eposta}} · <span>E-posta: {{iletisim.eposta}}</span>{{/if}}
+      {{#if iletisim.kep}} · <span>KEP: {{iletisim.kep}}</span>{{/if}}
+    </footer>
+    {{/unless}}
+  </div>
+</body>
+</html>

@@ -44,10 +44,10 @@ export const TemaModals: React.FC<TemaModalsProps> = ({
             <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
               <Sparkles className="w-6 h-6 text-purple-500 animate-pulse" />
               <div>
-                <h3 className="font-bold text-lg text-slate-850 dark:text-slate-150">
+                <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">
                   AI Tema Prompt Oluşturucu
                 </h3>
-                <p className="text-[10px] text-slate-550 dark:text-slate-400">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
                   ChatGPT veya Claude için profesyonel bir renk paleti oluşturma promptu hazırlar.
                 </p>
               </div>
@@ -156,7 +156,7 @@ export const TemaModals: React.FC<TemaModalsProps> = ({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4">
             <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-2">
               <FileJson className="w-6 h-6 text-cyan-500" />
-              <h3 className="font-bold text-lg text-slate-850 dark:text-slate-150">
+              <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">
                 Temayı İçe Aktar (JSON)
               </h3>
             </div>

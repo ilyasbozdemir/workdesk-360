@@ -4,7 +4,7 @@
  * Tüm doküman şablonları için evrensel rota tiplerini tanımlar.
  */
 
-export type RouteKind = "person" | "person-list" | "unit";
+export type RouteKind = "person" | "person-list" | "unit" | "firm";
 export type RouteSource = "settings" | "document";
 
 /**
@@ -45,6 +45,8 @@ export interface TemplateRouteDefinition {
 
 export interface RouteAssignee {
   id: string;
+  /** TANIM_Personel anahtar ID'si (DATA_TeminKomisyon satır id'si ile karıştırılmaz) */
+  personelId?: number | null;
   name: string;
   /** Personelin kadro / meslek unvanı (Örn: İnşaat Mühendisi, Şube Müdürü) */
   title?: string;

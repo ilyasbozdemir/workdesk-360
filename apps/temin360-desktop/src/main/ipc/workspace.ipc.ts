@@ -13,36 +13,59 @@ export { getDeviceInfo }
 export function registerWorkspaceIpcHandlers(closeAllSecondaryWindows: () => void): void {
   ipcMain.handle('workspace:get-device-info', () => getDeviceInfo())
 
-  ipcMain.handle('workspace:create', async (_, filePath: string, institutionName: string) => {
-    try {
-      const meta = workspaceManager.create(filePath, institutionName)
-      return { success: true, meta, newFilePath: workspaceManager.getCurrentFilePath() }
-    } catch (error: any) {
-      console.error('Create workspace error:', error)
-      return { success: false, error: error.message }
+  ipcMain.handle(
+    'workspace:create',
+    async (
+      _,
+      filePath: string,
+      institutionName: string,
+      _eButceKodu?: string,
+      adminUsername?: string,
+      _adminPassword?: string
+    ) => {
+      try {
+        const meta = workspaceManager.create(filePath, institutionName, adminUsername)
+        return { success: true, meta, newFilePath: workspaceManager.getCurrentFilePath() }
+      } catch (error: any) {
+        console.error('Create workspace error:', error)
+        return { success: false, error: error.message }
+      }
     }
-  })
+  )
 
-  ipcMain.handle('workspace:open', async (_, filePath: string, allowMigration: boolean = false) => {
-    try {
-      closeAllSecondaryWindows()
-      const meta = workspaceManager.open(filePath, allowMigration)
-      return { success: true, meta, newFilePath: workspaceManager.getCurrentFilePath() }
-    } catch (error: any) {
-      if (error.message && error.message.startsWith('MIGRATION_REQUIRED|')) {
-        const payloadStr = error.message.split('|')[1]
-        const payload = JSON.parse(payloadStr)
-        return { success: false, ...payload }
+  ipcMain.handle(
+    'workspace:open',
+    async (
+      _,
+      filePath: string,
+      allowMigration: boolean = false,
+      unlockOptions?: { passphrase?: string; recoveryKey?: string }
+    ) => {
+      try {
+        closeAllSecondaryWindows()
+        const meta = workspaceManager.open(filePath, allowMigration, unlockOptions)
+        return { success: true, meta, newFilePath: workspaceManager.getCurrentFilePath() }
+      } catch (error: any) {
+        if (error.message && error.message.startsWith('MIGRATION_REQUIRED|')) {
+          const payloadStr = error.message.split('|')[1]
+          const payload = JSON.parse(payloadStr)
+          return { success: false, ...payload }
+        }
+        if (error.message && error.message.startsWith('ENCRYPTION_LOCKED|')) {
+          const payloadStr = error.message.slice('ENCRYPTION_LOCKED|'.length)
+          const payload = JSON.parse(payloadStr)
+          return { success: false, ...payload }
+        }
+        if (error.message && error.message.includes('Dosya bulunamadı')) {
+          try {
+            recentFilesStore.removeRecentFile(filePath)
+          } catch (_) {}
+        }
+        console.error('Open workspace error:', error)
+        return { success: false, error: error.message }
       }
-      if (error.message && error.message.includes('Dosya bulunamadı')) {
-        try {
-          recentFilesStore.removeRecentFile(filePath)
-        } catch (_) {}
-      }
-      console.error('Open workspace error:', error)
-      return { success: false, error: error.message }
     }
-  })
+  )
 
   ipcMain.handle('workspace:save', async () => {
     try {
@@ -255,6 +278,33 @@ export function registerWorkspaceIpcHandlers(closeAllSecondaryWindows: () => voi
       }
     }
   )
+
+  ipcMain.handle(
+    'workspace:upload-file-buffer',
+    async (
+      _,
+      args: { fileName: string; bufferBase64: string; teminNo?: string; mirrorToProjectDir?: boolean }
+    ) => {
+      try {
+        const buf = Buffer.from(args.bufferBase64, 'base64')
+        const result = workspaceManager.uploadAttachmentBuffer(buf, args.fileName, args)
+        return { success: true, ...result }
+      } catch (error: any) {
+        console.error('Upload buffer attachment error:', error)
+        return { success: false, error: error.message }
+      }
+    }
+  )
+
+  ipcMain.handle('workspace:delete-attachment', async (_, relativePath: string) => {
+    try {
+      const result = workspaceManager.deleteAttachment(relativePath)
+      return result
+    } catch (error: any) {
+      console.error('Delete attachment error:', error)
+      return { success: false, error: error.message }
+    }
+  })
 
   ipcMain.handle(
     'workspace:export-attachments-zip',

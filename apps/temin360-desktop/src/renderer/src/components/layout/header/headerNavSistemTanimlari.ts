@@ -36,7 +36,7 @@ export function getSistemTanimlariMenu(
         },
         { divider: true },
         {
-          label: '🛒 Doğrudan Temin İstekli Firmaları',
+          label: '🏢 Kayıtlı Firmalar & Tedarikçiler',
           onClick: (): Promise<void> => navigate({ to: APP_ROUTES.FIRMALAR })
         },
         {
@@ -98,7 +98,7 @@ export function getSistemTanimlariMenu(
         },
         { divider: true },
         {
-          label: '🏢 İstekli Firmalar & Şahıslar (Kiracı / Alıcı)',
+          label: '🏢 Kayıtlı Firmalar & Şahıslar (Kiracı / Alıcı)',
           onClick: (): Promise<void> => navigate({ to: APP_ROUTES.FIRMALAR })
         },
         {
@@ -150,7 +150,7 @@ export function getSistemTanimlariMenu(
       },
       { divider: true },
       {
-        label: '🏢 Doğrudan Temin İsteklileri & Firmalar',
+        label: '🏢 Kayıtlı Firmalar & Tedarikçiler',
         onClick: (): Promise<void> => navigate({ to: APP_ROUTES.FIRMALAR })
       },
       {

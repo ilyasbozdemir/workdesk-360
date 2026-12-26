@@ -2,7 +2,7 @@ import React, { useRef, useState, useMemo, useCallback, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Compass, Copy, FileText, Layers, Plus, Search, X } from 'lucide-react'
 import { DocumentPreviewTab } from '../../../../../store/globalDocumentPreviewStore'
-import { TemplateOptionItem } from '../templateResolver'
+import { TemplateOptionItem } from '../utils'
 import { copyToClipboard } from '../../../../../utils/copyToClipboard'
 import { cn } from '../../../../../utils/cn'
 import {
@@ -10,7 +10,7 @@ import {
   IHTIYAC_RAPORU_STAGE,
   DocumentStageInfo,
   filterTemplatesByStage
-} from '../stages'
+} from '../utils'
 
 export interface DocumentPreviewTabBarProps {
   tabs: DocumentPreviewTab[]
@@ -147,6 +147,20 @@ export function DocumentPreviewTabBar({
     )
   }, [templateOptions, selectedStageFilter, searchTerm])
 
+  const handleTabMouseDown = (e: React.MouseEvent<HTMLElement>): void => {
+    if (e.button === 1) {
+      e.preventDefault()
+    }
+  }
+
+  const handleTabAuxClick = (e: React.MouseEvent<HTMLElement>, tabId: string): void => {
+    if (e.button !== 1) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (tabs.length <= 1) return
+    onCloseTab(tabId)
+  }
+
   if (tabs.length === 0) return null
 
   return (
@@ -169,6 +183,8 @@ export function DocumentPreviewTabBar({
             <div
               key={tab.tabId}
               onClick={() => onSwitchTab(tab.tabId)}
+              onMouseDown={handleTabMouseDown}
+              onAuxClick={(e) => handleTabAuxClick(e, tab.tabId)}
               className={cn(
                 'group relative flex items-center gap-2 h-9 px-3.5 rounded-t-xl text-xs font-semibold transition-all cursor-pointer border-t border-x shrink-0 max-w-[260px]',
                 isActive

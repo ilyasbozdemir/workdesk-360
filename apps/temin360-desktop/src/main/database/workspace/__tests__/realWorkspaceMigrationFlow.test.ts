@@ -31,7 +31,19 @@ vi.mock('electron', () => ({
   BrowserWindow: vi.fn()
 }))
 
-import { schema, resolveMigrationChanges, runMigrations } from '@dt/database'
+import {
+  schema,
+  resolveMigrationChanges,
+  runMigrations,
+  getAppSchemaMax,
+  isEncryptedPackageBuffer,
+  parseEncryptedPackageHeader,
+  decryptPackageBuffer,
+  unwrapMasterKeyFromPasswordlessBootstrap,
+  deriveWorkspaceSubkeys
+} from '@dt/database'
+
+const TARGET_SCHEMA_MAX = getAppSchemaMax('temin360-desktop')
 import { DtmWorkspace, atomicReplaceWorkspaceFile } from '../DtmWorkspace'
 
 let isNativeSqliteAvailable = false
@@ -112,12 +124,26 @@ function buildTeminArchive(
   zip.writeZip(targetPath)
 }
 
-/** Arşivin içindeki sqlite'ı çıkarıp salt-okunur açar. */
+/** Arşivin içindeki sqlite'ı çıkarıp salt-okunur açar (TM36PKG1 opak zarfını da doğrular ve çözer). */
 function openArchiveDb(
   archivePath: string,
   workDir: string
 ): { db: Database.Database; meta: Record<string, any>; entries: string[] } {
-  const zip = new AdmZip(archivePath)
+  const raw = fs.readFileSync(archivePath)
+  let zipInput: string | Buffer = archivePath
+  if (isEncryptedPackageBuffer(raw)) {
+    // Raw file must NOT be readable as a plain ZIP archive
+    expect(() => new AdmZip(archivePath)).toThrow()
+    const { header } = parseEncryptedPackageHeader(raw)
+    const bootstrap = header.encryption.slots.unprotectedBootstrap
+    if (!bootstrap) {
+      throw new Error('Test helper expected unprotectedBootstrap slot on passwordless archive')
+    }
+    const wmk = unwrapMasterKeyFromPasswordlessBootstrap(bootstrap, header.projectId)
+    const keys = deriveWorkspaceSubkeys(wmk)
+    zipInput = decryptPackageBuffer(raw, keys)
+  }
+  const zip = new AdmZip(zipInput)
   const entries = zip.getEntries().map((e) => e.entryName)
   const meta = JSON.parse(zip.readAsText('meta.json'))
   const dbName = meta.active_db_file || 'database.sqlite'
@@ -154,9 +180,18 @@ function assertUserDataIntact(db: Database.Database): void {
     .all()
   expect(kalemler).toHaveLength(2)
 
+  const teminFirmaCols = listColumns(db, 'DATA_TeminFirma')
+  const hasTeminDosyaId = teminFirmaCols.includes('temin_dosya_id')
+  const hasDosyaId = teminFirmaCols.includes('dosya_id')
+  const teminFirmaDosyaCol =
+    hasTeminDosyaId && hasDosyaId
+      ? 'COALESCE(tf.temin_dosya_id, tf.dosya_id)'
+      : hasTeminDosyaId
+        ? 'tf.temin_dosya_id'
+        : 'tf.dosya_id'
   const teminFirmalar = db
     .prepare(
-      'SELECT tf.id FROM DATA_TeminFirma tf JOIN TANIM_Firma f ON f.id = tf.firma_id JOIN DATA_TeminDosyasi d ON d.id = tf.dosya_id'
+      `SELECT tf.id FROM DATA_TeminFirma tf JOIN TANIM_Firma f ON f.id = tf.firma_id JOIN DATA_TeminDosyasi d ON d.id = ${teminFirmaDosyaCol}`
     )
     .all()
   expect(teminFirmalar).toHaveLength(2)
@@ -260,7 +295,7 @@ describe.skipIf(!isNativeSqliteAvailable)(
     })
 
     describe('2. Gerçek çalışma alanı akışı: open → onay → migration → save → reopen', () => {
-      it('v44 .temin arşivi migration onayı istemeli; onaylanınca v46’ya yükselip kaydedilmeli ve yeniden açılabilmeli', () => {
+      it('v44 .temin arşivi migration onayı istemeli; onaylanınca güncel şemaya (v54) yükselip kaydedilmeli ve yeniden açılabilmeli', () => {
         buildTeminArchive(teminFile)
         const originalHash = sha256(teminFile)
 
@@ -276,7 +311,10 @@ describe.skipIf(!isNativeSqliteAvailable)(
         expect(promptError!.message.startsWith('MIGRATION_REQUIRED|')).toBe(true)
         const payload = JSON.parse(promptError!.message.slice('MIGRATION_REQUIRED|'.length))
         expect(payload.requiresMigration).toBe(true)
-        expect(payload.pendingUpdates.map((u: { schema: number }) => u.schema)).toEqual([45, 46])
+        const pendingSchemas = payload.pendingUpdates.map((u: { schema: number }) => u.schema)
+        expect(pendingSchemas).toEqual(expect.arrayContaining([45, 46, TARGET_SCHEMA_MAX]))
+        expect(pendingSchemas[0]).toBe(45)
+        expect(pendingSchemas[pendingSchemas.length - 1]).toBe(TARGET_SCHEMA_MAX)
 
         // Onay beklenirken dosya DEĞİŞMEMİŞ ve kilit bırakılmamış olmalı
         expect(sha256(teminFile)).toBe(originalHash)
@@ -285,13 +323,13 @@ describe.skipIf(!isNativeSqliteAvailable)(
         // --- Kullanıcı onayladı: allowMigration=true ---
         const ws = newWorkspace()
         const meta = ws.openWorkspace(teminFile, true)
-        expect(meta.schema_version).toBe(46)
+        expect(meta.schema_version).toBe(TARGET_SCHEMA_MAX)
         expect(fs.existsSync(teminFile + '.lock')).toBe(true) // açıkken kilitli
 
         // Canlı (açık) çalışma alanı veritabanı: gerçek better-sqlite3 nesnesi
         const liveDb = ws.getDb()
         expect(liveDb).toBeInstanceOf(Database)
-        expect(getSchemaVersion(liveDb)).toBe('46')
+        expect(getSchemaVersion(liveDb)).toBe(String(TARGET_SCHEMA_MAX))
 
         // --- Açık kayıt: saveWorkspace() ---
         ws.saveWorkspace(true)
@@ -308,15 +346,20 @@ describe.skipIf(!isNativeSqliteAvailable)(
         try {
           expect(entries).toContain('meta.json')
           expect(entries).toContain('database.sqlite')
-          expect(savedMeta.schema_version).toBe(46)
+          expect(savedMeta.schema_version).toBe(TARGET_SCHEMA_MAX)
           expect(savedMeta.project_id).toBe('0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d')
 
-          // v46 şeması
-          expect(getSchemaVersion(savedDb)).toBe('46')
+          // Güncel hedef şema (v45/v46 tarihsel adımlar + v54 belge örneği dahil)
+          expect(getSchemaVersion(savedDb)).toBe(String(TARGET_SCHEMA_MAX))
           const tables = listTables(savedDb)
           for (const t of getV45Tables()) expect(tables).toContain(t)
+          expect(tables).toContain('DATA_TeminBelgeRevizyon')
           const dosyaCols = listColumns(savedDb, 'DATA_TeminDosyasi')
           for (const col of V46_COLUMNS) expect(dosyaCols).toContain(col)
+          const snapshotCols = listColumns(savedDb, 'DATA_TeminBelgeSnapshot')
+          expect(snapshotCols).toEqual(
+            expect.arrayContaining(['document_id', 'scope_type', 'scope_key', 'version', 'is_locked'])
+          )
 
           // Güncel şema tanımındaki tüm tablo ve kolonlar mevcut olmalı
           for (const tableDef of (schema as any).tables as {
@@ -343,9 +386,9 @@ describe.skipIf(!isNativeSqliteAvailable)(
         // --- Yeniden aç: artık onay istememeli ---
         const wsReopen = newWorkspace()
         const reopenedMeta = wsReopen.openWorkspace(teminFile)
-        expect(reopenedMeta.schema_version).toBe(46)
+        expect(reopenedMeta.schema_version).toBe(TARGET_SCHEMA_MAX)
         const reopenedDb = wsReopen.getDb()
-        expect(getSchemaVersion(reopenedDb)).toBe('46')
+        expect(getSchemaVersion(reopenedDb)).toBe(String(TARGET_SCHEMA_MAX))
         assertSqliteHealthy(reopenedDb)
         assertUserDataIntact(reopenedDb)
         wsReopen.closeWorkspace()
@@ -549,7 +592,7 @@ describe.skipIf(!isNativeSqliteAvailable)(
 
         const { db, meta } = openArchiveDb(teminFile, workDir)
         try {
-          expect(meta.schema_version).toBe(46)
+          expect(meta.schema_version).toBe(TARGET_SCHEMA_MAX)
           assertSqliteHealthy(db)
           assertUserDataIntact(db)
         } finally {

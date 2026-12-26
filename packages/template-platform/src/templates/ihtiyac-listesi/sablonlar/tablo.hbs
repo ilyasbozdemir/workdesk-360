@@ -1,0 +1,4 @@
+<table><thead><tr><th>Sıra</th><th>Malzeme/Hizmet Adı</th><th>Özelliği</th><th>Birimi</th><th>Miktarı</th><th>Birim Fiyatı</th><th>Tutarı</th></tr></thead><tbody>
+{{#each kalemler}}<tr><td>{{inc @index}}</td><td>{{alan (concat "ad" @index) ad}}</td><td>{{alan (concat "oz" @index) ozellik}}</td><td>{{alan (concat "br" @index) birim}}</td><td>{{alan (concat "mk" @index) miktar}}</td><td class="doldur"></td><td class="doldur"></td></tr>
+{{/each}}</tbody>{{#if toplam}}<tfoot><tr><td colspan="6" style="width:auto;text-align:right"><b>Toplam</b></td><td class="doldur"></td></tr></tfoot>{{/if}}</table>
+<p><i>Para Birimi: Türk Lirası (TL)</i></p>

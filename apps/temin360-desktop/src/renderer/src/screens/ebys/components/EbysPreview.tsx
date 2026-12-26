@@ -1,6 +1,7 @@
 import React from 'react'
 import { EbysTemplate } from '../ebys.types'
 import { ShieldCheck, Info } from 'lucide-react'
+import { sanitizeHtml } from '../../../utils/sanitize'
 
 interface EbysPreviewProps {
   template: EbysTemplate
@@ -35,12 +36,12 @@ export const EbysPreview: React.FC<EbysPreviewProps> = ({ template, html, css, z
         }}
       >
         {/* Enjekte Edilen CSS */}
-        <style dangerouslySetInnerHTML={{ __html: css }} />
+        <style dangerouslySetInnerHTML={{ __html: css.replace(/<\/style/gi, '') }} />
 
         {/* Gerçek Belge HTML Çıktısı */}
         <div
           className="ebys-document-container border border-slate-300 shadow-2xl rounded-sm"
-          dangerouslySetInnerHTML={{ __html: html }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
         />
       </div>
     </div>

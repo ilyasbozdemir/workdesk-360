@@ -52,6 +52,21 @@ declare global {
         isTampered: boolean
         tamperReason?: string
       }>
+      templatePlatform: {
+        render: (request: {
+          templateId: string
+          data?: Record<string, unknown>
+          orientation?: 'portrait' | 'landscape'
+          margins?: { top?: number; right?: number; bottom?: number; left?: number }
+        }) => Promise<{
+          success: boolean
+          html?: string
+          error?: string
+          templateId?: string
+          title?: string
+          orientation?: 'portrait' | 'landscape'
+        }>
+      }
       finance?: {
         getIncomingProcurements: () => Promise<any[]>
         getBudgetSummary: () => Promise<any[]>
@@ -78,6 +93,45 @@ declare global {
         getNotifications: (unreadOnly?: boolean) => Promise<any[]>
         markNotificationRead: (id: string) => Promise<void>
         markAllNotificationsRead: () => Promise<void>
+      }
+      telemetry?: {
+        trackEvent: (payload: {
+          event: string
+          properties?: Record<string, unknown>
+          correlation?: Record<string, unknown>
+        }) => Promise<{ ok: boolean }>
+        captureError: (payload: Record<string, unknown>) => Promise<{ ok: boolean }>
+        reportOperation: (payload: Record<string, unknown>) => Promise<{ ok: boolean }>
+        getStatus: () => Promise<{
+          enabled: boolean
+          environment: string
+          release: string
+          appVersion: string
+          posthogConfigured: boolean
+          glitchTipConfigured: boolean
+          analyticsEnabled: boolean
+          errorReportingEnabled: boolean
+          pendingEvents: number
+          pendingErrors: number
+          activeOperations: number
+        }>
+        setConsent: (consent: {
+          analyticsEnabled?: boolean
+          errorReportingEnabled?: boolean
+        }) => Promise<{
+          enabled: boolean
+          environment: string
+          release: string
+          appVersion: string
+          posthogConfigured: boolean
+          glitchTipConfigured: boolean
+          analyticsEnabled: boolean
+          errorReportingEnabled: boolean
+          pendingEvents: number
+          pendingErrors: number
+          activeOperations: number
+        }>
+        flush: () => Promise<{ ok: boolean }>
       }
     }
   }

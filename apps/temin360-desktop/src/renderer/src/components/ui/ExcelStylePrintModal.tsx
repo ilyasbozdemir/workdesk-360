@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertCircle,
+  Bookmark,
   Check,
   CheckCircle2,
   ChevronDown,
   Copy,
+  ExternalLink,
   FileText,
   Monitor,
   Printer,
@@ -15,6 +17,15 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { APP_ROUTES } from "../../constants/routeConstants";
+import { useTabStore } from "../../store/tabStore";
+import {
+  type DuplexMode,
+  type PaperSize,
+  printerPreferenceService,
+  type PrintProfile,
+} from "../../services/print/PrinterPreferenceService";
 
 export interface PrinterItem {
   name: string;
@@ -40,6 +51,10 @@ export interface PrintSettings {
   orientation: "portrait" | "landscape";
   color: boolean;
   silent: boolean;
+  pageSize?: PaperSize;
+  duplexMode?: DuplexMode;
+  profileId?: string;
+  forceCopyLoop?: boolean;
 }
 
 export interface ExcelStylePrintModalProps {
@@ -61,27 +76,42 @@ export function ExcelStylePrintModal({
   defaultOrientation = "portrait",
   isPrinting = false,
 }: ExcelStylePrintModalProps): React.JSX.Element | null {
+  const navigate = useNavigate();
+  const addTab = useTabStore((s) => s.addTab);
+
   const [printers, setPrinters] = useState<PrinterItem[]>([]);
   const [loadingPrinters, setLoadingPrinters] = useState<boolean>(false);
   const [printerError, setPrinterError] = useState<string | null>(null);
+  const [printError, setPrintError] = useState<string | null>(null);
   const [selectedPrinter, setSelectedPrinter] = useState<string>("");
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [matchSource, setMatchSource] = useState<
+    "primary" | "secondary" | "default" | null
+  >(null);
+
+  // Yazdırma Profilleri (Bu bilgisayarın yerel profilleri)
+  const [profiles, setProfiles] = useState<PrintProfile[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = useState<string>("");
 
   // Baskı Ayarları (Kalıcı Tercihlerden Başlatılır)
   const [copies, setCopies] = useState<number>(1);
   const [orientation, setOrientation] = useState<"portrait" | "landscape">(
     defaultOrientation,
   );
+  const [pageSize, setPageSize] = useState<PaperSize>("A4");
+  const [duplexMode, setDuplexMode] = useState<DuplexMode>("simplex");
   const [color, setColor] = useState<boolean>(true);
   const [silent, setSilent] = useState<boolean>(true);
+  const [forceCopyLoop, setForceCopyLoop] = useState<boolean>(false);
 
-  // Yazıcıları İşletim Sisteminden Yükle ve Kullanıcı Tercihini Uygula
+  // Yazıcıları İşletim Sisteminden Yükle ve Bu PC Tercihlerine Göre Eşleştir
   const loadPrinters = async (): Promise<void> => {
     setLoadingPrinters(true);
     setPrinterError(null);
     try {
       const savedPrefs = loadPrinterPreferences();
+      const globalDefaults = printerPreferenceService.getGlobalDefault();
 
       let res: any;
       if (window.api?.getPrinters) {
@@ -95,35 +125,33 @@ export function ExcelStylePrintModal({
       ) {
         setPrinters(res.printers);
 
-        // 1. Kullanıcının daha önce tercih ettiği yazıcı sistemde mevcutsa onu seç
-        let matched = false;
-        if (savedPrefs.printerName) {
-          const found = res.printers.find(
-            (p: PrinterItem) =>
-              p.name === savedPrefs.printerName ||
-              p.displayName === savedPrefs.printerName,
-          );
-          if (found) {
-            setSelectedPrinter(found.name);
-            matched = true;
-          }
-        }
-
-        // 2. Eğer kayıtlı tercih yoksa veya sistemde bulunamadıysa varsayılanı veya ilkini seç
-        if (!matched && !selectedPrinter) {
-          const defaultPr = res.printers.find((p: PrinterItem) =>
+        // PC'ye göre 1. tercih -> 2. tercih (yedek) -> OS varsayılanı sırasıyla eşleştir
+        const picked = printerPreferenceService.pickAvailablePrinter(
+          res.printers,
+          {
+            deviceName: savedPrefs.printerName || globalDefaults.deviceName,
+            fallbackDeviceName: globalDefaults.fallbackDeviceName,
+          },
+        );
+        setMatchSource(picked.usedFallback);
+        if (picked.deviceName) {
+          setSelectedPrinter(picked.deviceName);
+        } else {
+          const fallbackPr = res.printers.find((p: PrinterItem) =>
             p.isDefault
           ) || res.printers[0];
-          setSelectedPrinter(defaultPr.name);
+          setSelectedPrinter(fallbackPr.name);
         }
       } else {
         // Sistemde yüklü yazıcı bulunamadıysa veya hata varsa
         if (res?.error) setPrinterError(res.error);
+        setMatchSource(null);
         setPrinters([]);
       }
     } catch (err: any) {
       console.warn("Yazıcılar yüklenirken hata:", err);
       setPrinterError(err.message || "Yazıcı listesi alınamadı");
+      setMatchSource(null);
     } finally {
       setLoadingPrinters(false);
     }
@@ -131,21 +159,68 @@ export function ExcelStylePrintModal({
 
   useEffect(() => {
     if (isOpen) {
+      setPrintError(null);
       const savedPrefs = loadPrinterPreferences();
+      const globalDefaults = printerPreferenceService.getGlobalDefault();
+      const loadedProfiles = printerPreferenceService.getProfiles();
+      setProfiles(loadedProfiles);
+
       if (savedPrefs.copies && savedPrefs.copies > 0) {
         setCopies(savedPrefs.copies);
+      } else if (globalDefaults.copies && globalDefaults.copies > 0) {
+        setCopies(globalDefaults.copies);
       }
       if (savedPrefs.orientation) {
         setOrientation(savedPrefs.orientation);
       } else {
         setOrientation(defaultOrientation);
       }
-      if (savedPrefs.color !== undefined) setColor(savedPrefs.color);
-      if (savedPrefs.silent !== undefined) setSilent(savedPrefs.silent);
+      setPageSize(globalDefaults.pageSize || "A4");
+      setDuplexMode(globalDefaults.duplexMode || "simplex");
+      if (savedPrefs.color !== undefined) {
+        setColor(savedPrefs.color);
+      } else {
+        setColor(globalDefaults.color);
+      }
+      if (savedPrefs.silent !== undefined) {
+        setSilent(savedPrefs.silent);
+      }
 
       loadPrinters();
     }
   }, [isOpen, defaultOrientation]);
+
+  useEffect(() => {
+    setForceCopyLoop(
+      selectedPrinter
+        ? printerPreferenceService.getForceCopyLoop(selectedPrinter)
+        : false,
+    );
+  }, [selectedPrinter]);
+
+  const applyProfile = (profile: PrintProfile): void => {
+    setSelectedProfileId(profile.id);
+    setOrientation(profile.settings.orientation);
+    setPageSize(profile.settings.pageSize);
+    setDuplexMode(profile.settings.duplexMode);
+    setColor(profile.settings.color);
+    if (profile.settings.silent !== undefined) {
+      setSilent(profile.settings.silent);
+    }
+  };
+
+  const activeProfile = useMemo(
+    () =>
+      profiles.find((p) => p.id === selectedProfileId) ||
+      profiles.find(
+        (p) =>
+          p.settings.orientation === orientation &&
+          p.settings.pageSize === pageSize &&
+          p.settings.duplexMode === duplexMode &&
+          p.settings.color === color,
+      ),
+    [profiles, selectedProfileId, orientation, pageSize, duplexMode, color],
+  );
 
   if (!isOpen || typeof document === "undefined") return null;
 
@@ -157,8 +232,16 @@ export function ExcelStylePrintModal({
       p.name.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
+  const handleOpenProfileManager = (): void => {
+    const targetPath = `${APP_ROUTES.DENETIM_MASASI}?tab=profiller`;
+    addTab(targetPath);
+    onClose();
+    void navigate({ to: APP_ROUTES.DENETIM_MASASI as any, search: { tab: "profiller" } as any });
+  };
+
   const handlePrintSubmit = async (): Promise<void> => {
-    // Kullanıcının yazdırma tercihlerini kalıcı olarak sakla
+    setPrintError(null);
+    // Kullanıcının yazdırma tercihlerini kalıcı olarak sakla (hem modal hem PC bazlı servis)
     savePrinterPreferences({
       printerName: selectedPrinter,
       copies: Math.max(1, copies),
@@ -166,20 +249,43 @@ export function ExcelStylePrintModal({
       color,
       silent,
     });
-
-    await onPrint({
-      printerName: selectedPrinter,
+    printerPreferenceService.saveGlobalDefault({
+      deviceName: selectedPrinter || undefined,
       copies: Math.max(1, copies),
       orientation,
+      pageSize,
+      duplexMode,
       color,
       silent,
     });
+
+    if (selectedPrinter) {
+      printerPreferenceService.setForceCopyLoop(selectedPrinter, forceCopyLoop);
+    }
+
+    try {
+      await onPrint({
+        printerName: selectedPrinter,
+        copies: Math.max(1, copies),
+        orientation,
+        color,
+        silent,
+        pageSize,
+        duplexMode,
+        profileId: activeProfile?.id,
+        forceCopyLoop,
+      });
+    } catch (err: any) {
+      setPrintError(
+        err?.message || "Yazdırma işlemi başlatılamadı. Yazıcı ayarlarını kontrol edin.",
+      );
+    }
   };
 
   return createPortal(
     <div className="fixed inset-0 z-[99999] overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex justify-center items-start sm:items-center p-3 sm:p-4 animate-in fade-in duration-150 select-none">
       <div
-        className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[calc(100vh-2rem)] my-auto animate-in zoom-in-95 duration-150"
+        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[calc(100vh-2rem)] my-auto animate-in zoom-in-95 duration-150"
         onClick={(e) => {
           // Dışarı tıklandığında yazıcı dropdown'ını kapat
           if (isDropdownOpen) setIsDropdownOpen(false);
@@ -192,15 +298,19 @@ export function ExcelStylePrintModal({
               <Printer className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm font-bold text-slate-850 dark:text-slate-100">
                   Yazdır (Baskı Masası)
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                   Excel Düzeni
                 </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase bg-amber-100 text-amber-800 border border-amber-300/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/70">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  BETA
+                </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-md">
                 {documentTitle} {dosyaNo ? `• #${dosyaNo}` : ""}
               </p>
             </div>
@@ -238,7 +348,7 @@ export function ExcelStylePrintModal({
                   size={11}
                   className={loadingPrinters ? "animate-spin" : ""}
                 />
-                <span>Yenile</span>
+                <span>{loadingPrinters ? "Aranıyor..." : "Yenile"}</span>
               </button>
             </div>
 
@@ -258,25 +368,55 @@ export function ExcelStylePrintModal({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-200/60 dark:border-blue-800/40">
-                    <Printer size={16} />
+                    {loadingPrinters ? (
+                      <RefreshCw size={15} className="animate-spin" />
+                    ) : (
+                      <Printer size={16} />
+                    )}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold text-slate-850 dark:text-slate-100 truncate text-xs">
-                        {activePrinterObj
-                          ? activePrinterObj.displayName ||
-                            activePrinterObj.name
-                          : "Yazıcı Seçiniz"}
+                        {loadingPrinters
+                          ? "Yazıcılar aranıyor..."
+                          : activePrinterObj
+                            ? activePrinterObj.displayName ||
+                              activePrinterObj.name
+                            : "Yazıcı Seçiniz"}
                       </span>
-                      {activePrinterObj?.isDefault && (
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300">
-                          Varsayılan
+                      {!loadingPrinters && matchSource && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold ${
+                            matchSource === "primary"
+                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : matchSource === "secondary"
+                                ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                                : "bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300"
+                          }`}
+                        >
+                          {matchSource === "primary"
+                            ? "Bu PC • 1. Tercih"
+                            : matchSource === "secondary"
+                              ? "Bu PC • Yedek"
+                              : "OS Varsayılanı"}
                         </span>
                       )}
                     </div>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                      Hazır • {activePrinterObj?.name || "Sistem yazıcısı"}
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full inline-block ${
+                          loadingPrinters
+                            ? "bg-amber-400 animate-pulse"
+                            : activePrinterObj
+                              ? "bg-emerald-500"
+                              : "bg-slate-400"
+                        }`}
+                      />
+                      {loadingPrinters
+                        ? "Bu bilgisayar için kullanılabilir yazıcılar taranıyor"
+                        : activePrinterObj
+                          ? `Hazır • ${activePrinterObj.name}`
+                          : "Sistemde yazıcı bulunamadı"}
                     </span>
                   </div>
                 </div>
@@ -325,9 +465,13 @@ export function ExcelStylePrintModal({
                               type="button"
                               onClick={() => {
                                 setSelectedPrinter(pr.name);
+                                setMatchSource("primary");
                                 setIsDropdownOpen(false);
                                 savePrinterPreferences({
                                   printerName: pr.name,
+                                });
+                                printerPreferenceService.saveGlobalDefault({
+                                  deviceName: pr.name,
                                 });
                               }}
                               className={`w-full p-2 rounded-lg flex items-center justify-between text-left transition-colors cursor-pointer ${
@@ -389,7 +533,70 @@ export function ExcelStylePrintModal({
             )}
           </div>
 
-          {/* 2. AYARLAR: KOPYA SAYISI & SAYFA YÖNÜ */}
+          {/* 2. YAZDIRMA PROFİLLERİ (Select + Yönetim Masası Kısayolu) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="excel-print-profile-select"
+                className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+              >
+                <Bookmark size={13} className="text-violet-500" />
+                <span>Yazdırma Profili</span>
+              </label>
+              <button
+                type="button"
+                onClick={handleOpenProfileManager}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 hover:text-violet-700 dark:text-violet-400 dark:hover:text-violet-300 hover:underline transition-colors cursor-pointer"
+                title="Denetim Masası > 3. Çıktı Profilleri sekmesini aç"
+              >
+                <ExternalLink size={11} />
+                <span>Yönetim Masasında Aç</span>
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <select
+                  id="excel-print-profile-select"
+                  value={activeProfile?.id || ""}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    if (!nextId) {
+                      setSelectedProfileId("");
+                      return;
+                    }
+                    const found = profiles.find((p) => p.id === nextId);
+                    if (found) applyProfile(found);
+                  }}
+                  className="w-full appearance-none pl-3 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15 transition-all cursor-pointer shadow-2xs"
+                >
+                  <option value="">Özel Ayarlar (Profil Seçilmedi)</option>
+                  {profiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name} — {profile.settings.pageSize} •{" "}
+                      {profile.settings.orientation === "landscape"
+                        ? "Yatay"
+                        : "Dikey"}{" "}
+                      • {profile.settings.color ? "Renkli" : "S/B"}
+                      {profile.settings.duplexMode !== "simplex"
+                        ? " • Çift Taraflı"
+                        : ""}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={15}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+              </div>
+            </div>
+            {activeProfile?.description && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {activeProfile.description}
+              </p>
+            )}
+          </div>
+
+          {/* 3. AYARLAR: KOPYA SAYISI & SAYFA YÖNÜ */}
           <div className="grid grid-cols-2 gap-3 pt-1">
             {/* Kopya Sayısı (Excel Stepper) */}
             <div className="space-y-1.5">
@@ -509,7 +716,45 @@ export function ExcelStylePrintModal({
                 </p>
               </button>
             </div>
+
+            {silent && (
+              <label className="flex items-start gap-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={forceCopyLoop}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setForceCopyLoop(checked);
+                    if (selectedPrinter) {
+                      printerPreferenceService.setForceCopyLoop(
+                        selectedPrinter,
+                        checked,
+                      );
+                    }
+                  }}
+                  className="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
+                />
+                <div className="leading-tight">
+                  <span className="font-bold text-[11px] text-slate-750 dark:text-slate-200 block">
+                    Kopyaları tek tek gönder (uyumluluk modu)
+                  </span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Yazıcı sürücüsü kopya sayısını yoksayıyorsa işaretle; seçili yazıcı için hatırlanır.
+                  </span>
+                </div>
+              </label>
+            )}
           </div>
+
+          {printError && (
+            <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 flex items-start gap-2 text-xs">
+              <AlertCircle size={15} className="shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-bold">Yazdırma başarısız oldu</p>
+                <p className="text-[11px] opacity-90">{printError}</p>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Alt Aksiyon Butonları (Sabit) */}
@@ -517,11 +762,12 @@ export function ExcelStylePrintModal({
           <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
             <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
               <CheckCircle2 size={13} />
-              A4 Hazır
+              {pageSize} Hazır
             </span>
             <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:inline">
-              Tercihleriniz otomatik hatırlanır
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+              {color ? "Renkli" : "S/B"}
+              {duplexMode !== "simplex" ? " • Çift Taraflı" : ""}
             </span>
           </div>
 

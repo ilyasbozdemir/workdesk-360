@@ -101,7 +101,15 @@ export interface UseYeniDosyaScreenReturn {
   setValidationError: React.Dispatch<React.SetStateAction<string | null>>
 }
 
-export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
+export interface UseYeniDosyaScreenOptions {
+  overrideEditId?: number | null
+  stayOnSave?: boolean
+  onSaved?: () => void
+}
+
+export function useYeniDosyaScreen(
+  options?: UseYeniDosyaScreenOptions
+): UseYeniDosyaScreenReturn {
   const navigate = useNavigate()
   const routerState = useRouterState()
   const search: any = (routerState?.location?.search as any) || {}
@@ -117,7 +125,7 @@ export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
 
   // Get query params
   const searchParams = new URLSearchParams(window.location.search)
-  const editIdRaw = search?.id || searchParams.get('id')
+  const editIdRaw = options?.overrideEditId ?? (search?.id || searchParams.get('id'))
   const editId = editIdRaw ? parseInt(String(editIdRaw), 10) : null
   const isEdit = editId !== null && !isNaN(editId)
   const initialHrefRef = useRef(routerState.location.href)
@@ -256,9 +264,7 @@ export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
               ...doc,
               dosya_acilis_tarihi: formatForInput(doc.dosya_acilis_tarihi),
               son_teklif_verme_tarihi: doc.son_teklif_verme_tarihi
-                ? /^\d{4}-\d{2}-\d{2}$/.test(String(doc.son_teklif_verme_tarihi).trim())
-                  ? `${String(doc.son_teklif_verme_tarihi).trim()}T10:00`
-                  : String(doc.son_teklif_verme_tarihi).replace(' ', 'T').slice(0, 16)
+                ? String(doc.son_teklif_verme_tarihi).trim().replace(' ', 'T').slice(0, 16)
                 : '',
               teslim_tarihi: formatForInput(doc.teslim_tarihi)
             })
@@ -651,6 +657,40 @@ export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
       return
     }
 
+    // Mevzuat kural motoru (backend re-validation): fiyat farkı dayanağı
+    // "Ödenmeyecek" dışında bir değerse kayıt öncesi kural motoruna doğrula.
+    // Sözleşmesiz alımlarda fiyat farkı seçilmişse burada engellenir.
+    const secilenFiyatFarki = formData.fiyat_farki_dayanagi || 'Fiyat Farkı Ödenmeyecek'
+    if (secilenFiyatFarki !== 'Fiyat Farkı Ödenmeyecek') {
+      try {
+        const hasContract = formData.teklif_sozlesme_turu !== 'Sözleşmesiz'
+        const compliance: any = await window.electron.ipcRenderer.invoke(
+          'procurement:check-compliance',
+          {
+            procurementType: 'DOGRUDAN_TEMIN',
+            feature: 'FIYAT_FARKI',
+            alimKonusu: formData.tur,
+            hasContract,
+            declaredBeforeOffer: true,
+            hasContractPriceDiffClause: hasContract,
+            referenceDate: formData.dosya_acilis_tarihi || undefined
+          },
+          'UI_SAVE'
+        )
+        if (compliance && compliance.success === false) {
+          setValidationError(
+            compliance.error?.message ||
+              'Seçilen fiyat farkı dayanağı mevcut mevzuat kuralları gereği uygulanamaz.'
+          )
+          return
+        }
+      } catch (complianceErr) {
+        // Doğrulama servisi erişilemezse kayıt engellenmez; asıl kural kontrolü
+        // UI'da ve kayıt sonrası denetim kayıtlarında devam eder.
+        console.warn('Fiyat farkı mevzuat doğrulaması çalıştırılamadı:', complianceErr)
+      }
+    }
+
     const normalizeTr = (s: string) => s.trim().toLocaleLowerCase('tr-TR')
     let baseKonu = formData.konu?.trim() || ''
 
@@ -840,7 +880,10 @@ export function useYeniDosyaScreen(): UseYeniDosyaScreenReturn {
         )
         alert('Yeni doğrudan temin dosyası başarıyla eklendi.')
       }
-      navigate({ to: APP_ROUTES.DOSYALAR })
+      options?.onSaved?.()
+      if (!options?.stayOnSave) {
+        navigate({ to: APP_ROUTES.DOSYALAR })
+      }
     } catch (error) {
       console.error(error)
       alert('Kaydetme sırasında bir hata oluştu: ' + (error as Error).message)

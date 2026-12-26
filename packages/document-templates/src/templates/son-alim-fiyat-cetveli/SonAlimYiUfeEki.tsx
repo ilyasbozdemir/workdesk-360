@@ -1,4 +1,5 @@
 import React from 'react';
+import { Money } from '@temin360/direct-procurement-core';
 import { DocumentLayout } from '../../document/DocumentLayout';
 import { DocumentTable } from '../../document/DocumentTable';
 import { EditableField } from '../../document/EditableField';
@@ -58,9 +59,11 @@ export function SonAlimYiUfeEki({
   if (!sonuc.hedef || sonuc.satirlar.length === 0) return null;
 
   const hedefDonem = donemEtiketi(sonuc.hedef.yil, sonuc.hedef.ay);
+  const sonAlimMoney = Money.fromDecimal(sonuc.sonAlimToplam, 'yariYukari');
+  const guncelMoney = Money.fromDecimal(sonuc.guncelToplam, 'yariYukari');
   const artisYuzde =
-    sonuc.sonAlimToplam > 0
-      ? ((sonuc.guncelToplam - sonuc.sonAlimToplam) / sonuc.sonAlimToplam) * 100
+    !sonAlimMoney.isZero()
+      ? Number(guncelMoney.minus(sonAlimMoney).oranBasisPuan(sonAlimMoney)) / 100
       : 0;
   const pages = paginateData(sonuc.satirlar, limits);
 

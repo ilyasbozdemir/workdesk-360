@@ -58,11 +58,12 @@ export default function TemaScreen({
       {isEmbedded ? (
         <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-850 dark:text-slate-100">
+            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
               Renk ve Tema Özelleştirme
             </h2>
             <p className="text-xs text-slate-500">
               Uygulamanın renk paletlerini, hazır temalarını ve CSS değişkenlerini ayarlayın.
+              Tercihler bu bilgisayara ve Windows oturumuna özel olarak kaydedilir.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -83,13 +84,14 @@ export default function TemaScreen({
       ) : (
         <div className="flex justify-between items-end border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-850 dark:text-slate-100">
+            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3 text-slate-800 dark:text-slate-100">
               <Palette className="w-8 h-8 text-cyan-500" />
               Renk ve Tema Ayarları
             </h1>
             <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm">
               Uygulama arayüzünde kullanılan renk paletlerini özelleştirin. Hazır temalardan birini
               seçebilir, dışa/içe aktarabilir veya kendi CSS değişkenlerinizi yazabilirsiniz.
+              Tercihler bu bilgisayara ve Windows oturumuna özel olarak kaydedilir.
             </p>
           </div>
           <div className="flex items-center gap-2">

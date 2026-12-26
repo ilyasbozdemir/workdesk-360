@@ -61,6 +61,7 @@ describe('Split-Brain Resolver Equivalence Tests (Phase 1)', () => {
         id INTEGER PRIMARY KEY,
         ad_soyad TEXT,
         unvan TEXT,
+        gorev TEXT,
         telefon TEXT,
         eposta TEXT,
         birim TEXT,

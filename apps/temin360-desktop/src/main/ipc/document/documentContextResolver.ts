@@ -1,3 +1,5 @@
+import { decryptQueryResultRow, decryptQueryResultRows } from "@dt/database";
+import { workspaceKeyring } from "../../security/workspaceKeyring";
 import {
   cleanPersonelName,
   InstitutionalHeaderProvider,
@@ -10,25 +12,43 @@ import {
   getIpcKurumBizimText,
   getIpcKurumIhtiyacYeri,
 } from "./documentUtils";
+import { generateOnayEvrakSayisi } from "./evrakSayisiGenerator";
 
 export function resolveDocumentPayload(
-  db: any,
+  rawDb: any,
   payload: { dosyaId?: number; documentId?: string },
 ): { success: boolean; data?: any; error?: string } {
   try {
-    if (!db || typeof db.prepare !== "function") {
+    if (!rawDb || typeof rawDb.prepare !== "function") {
       return {
         success: false,
         error: "Geçersiz veya kapalı veritabanı bağlantısı",
       };
     }
+    const activeKeys = workspaceKeyring.getActiveKeys();
+    const db = activeKeys
+      ? {
+          prepare(sql: string) {
+            const stmt = rawDb.prepare(sql);
+            return {
+              all: (...params: any[]) =>
+                decryptQueryResultRows(stmt.all(...params), activeKeys),
+              get: (...params: any[]) => {
+                const row = stmt.get(...params);
+                return row ? decryptQueryResultRow(row, activeKeys) : row;
+              },
+              run: (...params: any[]) => stmt.run(...params),
+            };
+          },
+        }
+      : rawDb;
     const dosyaId = Number(payload?.dosyaId || 0);
     const documentId = payload?.documentId || "";
 
     // 1. Fetch active personnel list
     const personelListesi = db
       .prepare(
-        "SELECT id, ad_soyad, unvan, telefon, eposta, birim, birim_id, sicil_no, aktif_mi FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' OR aktif_mi IS NULL ORDER BY ad_soyad ASC",
+        "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no, aktif_mi FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' OR aktif_mi IS NULL ORDER BY ad_soyad ASC",
       )
       .all();
 
@@ -501,93 +521,86 @@ export function resolveDocumentPayload(
       ? formatTurkishDate(rawTutanakTarihi)
       : "";
 
-    // Resolve official EBYS / E-DETSİS evrakSayisi format (E-10234521-934.01-0001)
-    let detsisNo = String(
-      (dosya as any)?.detsis_kodu ||
+    // Birim eşleştirme (DETSİS kodu ve Harcama Yetkilisi için)
+    const matchedBirimRow = (birimListesi as any[]).find(
+      (b: any) => b.id === (dosya as any)?.birim_id,
+    );
+
+    // Resolve official EBYS / E-DETSİS evrakSayisi format ([Belge_Turu]-[DETSIS_NO]-[SDP_KODU]-[YIL]/[SIRA_NO])
+    const detsisNo = String(
+      matchedBirimRow?.detsis_kodu ||
+        (dosya as any)?.detsis_kodu ||
         (kurum as any)?.detsis_kodu ||
         (kurum as any)?.detsis_no ||
         (kurum as any)?.dtvt_kodu ||
         settingsMap.detsisKodu ||
         settingsMap.detsis_kodu ||
-        "",
+        "56383307",
     ).trim();
-    if (!detsisNo || detsisNo === "-" || detsisNo === "00000000") {
-      detsisNo = "10234521";
-    }
 
-    const rawTur = String((dosya as any)?.tur || "mal").toLowerCase();
-    let sdpAltKodu = "01";
-    if (rawTur.includes("hizmet") || rawTur.includes("danismanlik")) {
-      sdpAltKodu = "02";
-    } else if (rawTur.includes("yapim")) {
-      sdpAltKodu = "03";
-    }
-    const sdpKodu = `934.${sdpAltKodu}`;
+    const rawButceYili = Number((dosya as any)?.butce_yili);
+    const acilisTarihiStr = String(
+      (dosya as any)?.dosya_acilis_tarihi || (dosya as any)?.temin_tarihi || "",
+    );
+    const parsedDateYear = acilisTarihiStr
+      ? new Date(acilisTarihiStr).getFullYear()
+      : NaN;
+    const activeYear =
+      Number.isInteger(rawButceYili) && rawButceYili >= 2000 && rawButceYili <= 2100
+        ? rawButceYili
+        : Number.isInteger(parsedDateYear) && parsedDateYear >= 2000 && parsedDateYear <= 2100
+          ? parsedDateYear
+          : new Date().getFullYear();
+    let existingEvrakForYear: Array<string | null> = [];
+    try {
+      const yearRows = db
+        .prepare(
+          `SELECT evrak_sayisi FROM DATA_TeminDosyasi
+           WHERE (is_deleted IS NULL OR is_deleted = 0)
+             AND (
+               butce_yili = ?
+               OR evrak_sayisi LIKE ?
+               OR strftime('%Y', coalesce(dosya_acilis_tarihi, created_at)) = ?
+             )`,
+        )
+        .all(activeYear, `%-${activeYear}/%`, String(activeYear)) as Array<{
+          evrak_sayisi?: string | null;
+        }>;
+      existingEvrakForYear = yearRows.map((r) => r.evrak_sayisi ?? null);
+    } catch {}
 
-    const fileYear = (dosya as any)?.butce_yili ||
-      ((dosya as any)?.dosya_acilis_tarihi
-        ? new Date((dosya as any).dosya_acilis_tarihi).getFullYear()
-        : null) ||
-      ((dosya as any)?.created_at
-        ? new Date((dosya as any).created_at).getFullYear()
-        : null) ||
-      new Date().getFullYear();
+    const generatedEvrakSayisi = generateOnayEvrakSayisi({
+      belgeTuru:
+        settingsMap.belgeTuru ||
+        settingsMap.evrakBelgeTuru ||
+        (kurum as any)?.belge_turu ||
+        "Z",
+      detsisNo,
+      alimTuru: (dosya as any)?.tur,
+      activeYear,
+      teminNo: (dosya as any)?.temin_no,
+      existingEvrakSayilariForYear: existingEvrakForYear,
+      currentDosyaEvrakSayisi: (dosya as any)?.evrak_sayisi,
+    });
 
-    let seqNumber: number | null = null;
-    const teminNoStr = String((dosya as any)?.temin_no || "").trim();
-    if (teminNoStr) {
-      const parts = teminNoStr.split(/[/_ -]+/);
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const num = parseInt(parts[i], 10);
-        if (!isNaN(num) && num !== fileYear && num > 0 && num < 2000) {
-          seqNumber = num;
-          break;
-        }
-      }
-    }
-
-    if (!seqNumber || seqNumber <= 0) {
-      try {
-        const countRow = db
-          .prepare(
-            `SELECT COUNT(*) as cnt FROM DATA_TeminDosyasi 
-             WHERE (coalesce(butce_yili, strftime('%Y', coalesce(dosya_acilis_tarihi, created_at))) = ? 
-                    OR temin_no LIKE ?) 
-               AND id <= ? AND (is_deleted IS NULL OR is_deleted = 0)`,
-          )
-          .get(fileYear, `%${fileYear}%`, dosyaId);
-        if (countRow?.cnt && countRow.cnt > 0) {
-          seqNumber = countRow.cnt;
-        }
-      } catch {}
-    }
-
-    if (!seqNumber || seqNumber <= 0) {
-      seqNumber = 1;
-    }
-
-    const paddedSayi = String(seqNumber).padStart(4, "0");
-    const officialEvrakSayisi =
-      detsisNo && detsisNo !== "00000000" && detsisNo !== "-"
-        ? `${detsisNo}-${sdpKodu}-${paddedSayi}`
-        : `${fileYear}/${seqNumber}`;
-
-    const existingEvrak = String((dosya as any)?.evrak_sayisi || "")
-      .replace(/^E-/i, "")
-      .replace(/^-+/, "")
-      .trim();
-    const resolvedEvrakSayisi = existingEvrak && !existingEvrak.includes("/") &&
-        /^\d+-\d+\.\d+-\d+$/.test(existingEvrak)
-      ? existingEvrak
-      : officialEvrakSayisi;
-
-    if (!existingEvrak && resolvedEvrakSayisi && dosyaId) {
-      try {
-        db.prepare(
-          "UPDATE DATA_TeminDosyasi SET evrak_sayisi = ? WHERE id = ? AND (evrak_sayisi IS NULL OR trim(evrak_sayisi) = '')",
-        ).run(resolvedEvrakSayisi, dosyaId);
-      } catch {}
-    }
+    // READ-PATH SÖZLEŞMESİ: Bu fonksiyon salt-okunur bir çözümleyicidir; veritabanına
+    // UPDATE/INSERT/DELETE yapmaz. Mevcut resmi evrak sayısı (A formatı, B formatı veya
+    // kullanıcı girişi) esastır ve korunur. Sayı yalnızca boşsa veya eski otomatik
+    // "yyyy/n" kopyasıysa üretilir. Kalıcı yazma write-path'lerde yapılır
+    // (workspaceStore dosya aktivasyonu, saveDocumentToDb → db:transaction).
+    const existingEvrak = String((dosya as any)?.evrak_sayisi || "").trim();
+    const isLegacyTeminCopy = /^\d{4}\/\d+$/.test(existingEvrak);
+    const teminNoMatch = String((dosya as any)?.temin_no || "").trim().match(/^(\d{4})\/(\d+)$/);
+    const existingAutoMatch = existingEvrak.match(/^(?:[EZ]-)?\d+-\d+\.\d+-(\d{4}\/\d+)$/i);
+    const isMismatchedAutoEvrak = Boolean(
+      teminNoMatch &&
+        existingAutoMatch &&
+        existingAutoMatch[1] !== `${teminNoMatch[1]}/${parseInt(teminNoMatch[2], 10)}`,
+    );
+    const resolvedEvrakSayisi =
+      !existingEvrak || isLegacyTeminCopy || isMismatchedAutoEvrak
+        ? generatedEvrakSayisi
+        : existingEvrak;
 
     // Kurum Varsayılan Harcama Yetkilisi
     const kurumHarcamaRaw = (
@@ -614,9 +627,6 @@ export function resolveDocumentPayload(
     }
 
     // Birim Harcama Yetkilisi
-    const matchedBirimRow = (birimListesi as any[]).find(
-      (b: any) => b.id === (dosya as any)?.birim_id,
-    );
     const birimHarcamaPersonel = matchedBirimRow?.harcama_yetkilisi_id
       ? (personelListesi as any[]).find(
         (p: any) => p.id === matchedBirimRow.harcama_yetkilisi_id,
@@ -830,13 +840,31 @@ export function resolveDocumentPayload(
         (isKurumLevelOnlyAntet ? effectiveHarcamaYetkilisiUnvan : ""),
       harcamaYetkilisiAdi: effectiveHarcamaYetkilisiAdi,
       harcamaYetkilisiUnvan: effectiveHarcamaYetkilisiUnvan,
-      muhatapBirim: (birimListesi as any[]).find((b: any) =>
-        b.id === (dosya as any)?.birim_id
-      )?.sunum_makami ||
-        (birimListesi as any[]).find((b: any) =>
-          b.id === (dosya as any)?.birim_id
-        )?.birim_adi ||
-        "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA",
+      muhatapBirim: (() => {
+        const cleanDocId = String(documentId || "")
+          .replace(/\.html$/i, "")
+          .trim();
+        const canonicalDocKey = (resolveTemplateKey(cleanDocId) || cleanDocId)
+          .replace(/_/g, "-");
+        const isButceSorgusu = canonicalDocKey === "butce-sorgusu";
+        if (isButceSorgusu) {
+          return (
+            String((kurum as any)?.muhasebe_birim_adi || "").trim() ||
+            String(settingsMap.muhasebeBirimAdi || "").trim() ||
+            String((dosya as any)?.muhasebe_birimi || "").trim() ||
+            "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"
+          );
+        }
+        return (
+          (birimListesi as any[]).find((b: any) =>
+            b.id === (dosya as any)?.birim_id
+          )?.sunum_makami ||
+          (birimListesi as any[]).find((b: any) =>
+            b.id === (dosya as any)?.birim_id
+          )?.birim_adi ||
+          "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"
+        );
+      })(),
       sunumMakami: (birimListesi as any[]).find((b: any) =>
         b.id === (dosya as any)?.birim_id
       )?.sunum_makami ||
@@ -904,7 +932,12 @@ export function resolveDocumentPayload(
       teminNo: (dosya as any)?.temin_no || "",
       konu: (dosya as any)?.konu || "",
       isinAdi: (dosya as any)?.konu || "",
-      isinTanimi: (dosya as any)?.isin_aciklamasi || (dosya as any)?.konu || "",
+      isinTanimi:
+        (dosya as any)?.isin_tanimi ||
+        (dosya as any)?.isin_aciklamasi ||
+        (dosya as any)?.konu ||
+        "",
+      isinAciklamasi: (dosya as any)?.isin_aciklamasi || "",
       yaklasikMaliyet: (dosya as any)?.yaklasik_maliyet
         ? Number((dosya as any).yaklasik_maliyet).toLocaleString("tr-TR", {
           minimumFractionDigits: 2,
@@ -961,8 +994,11 @@ export function resolveDocumentPayload(
       evrakSayisi: resolvedEvrakSayisi,
       evrakNo: resolvedEvrakSayisi,
       detsisNo,
-      sayisi: paddedSayi,
-      dosyaSayisi: teminNoStr || paddedSayi,
+      sayisi: resolvedEvrakSayisi.split("/").pop() || "1",
+      dosyaSayisi:
+        String((dosya as any)?.temin_no || "").trim() ||
+        resolvedEvrakSayisi.split("/").pop() ||
+        "1",
       ihtiyacKalemleri,
       kalemler: ihtiyacKalemleri,
       items: ihtiyacKalemleri,
@@ -977,6 +1013,27 @@ export function resolveDocumentPayload(
         const mapped = eligible.map((k: any) => ({
           adSoyad: cleanPersonelName(k.resolved_ad_soyad || k.ad_soyad),
           unvan: k.resolved_unvan || k.unvan || "",
+          gorevi: k.gorev || k.gorevi || "Üye",
+          pozisyonu: k.resolved_unvan || k.unvan || "",
+        }));
+        const seen = new Set<string>();
+        return mapped.filter((item: any) => {
+          const name = cleanPersonelName(item.adSoyad).toLowerCase();
+          if (!name || seen.has(name)) {
+            return false;
+          }
+          seen.add(name);
+          return true;
+        });
+      })(),
+      komisyonUyeleri: (() => {
+        const eligible = komisyonlar.filter((k: any) =>
+          isMemberVisibleInDocument(k, documentId)
+        );
+        const mapped = eligible.map((k: any) => ({
+          adSoyad: cleanPersonelName(k.resolved_ad_soyad || k.ad_soyad),
+          unvan: k.resolved_unvan || k.unvan || "",
+          gorev: k.gorev || k.gorevi || "Üye",
           gorevi: k.gorev || k.gorevi || "Üye",
           pozisyonu: k.resolved_unvan || k.unvan || "",
         }));

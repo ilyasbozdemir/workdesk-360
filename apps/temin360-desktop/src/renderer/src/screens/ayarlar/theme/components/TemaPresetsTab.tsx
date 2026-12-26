@@ -36,7 +36,7 @@ export const TemaPresetsTab: React.FC<TemaPresetsTabProps> = ({
       <div
         className={
           isEmbedded
-            ? 'bg-slate-50/50 dark:bg-slate-955/30 border border-slate-150/70 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-4'
+            ? 'bg-slate-50/50 dark:bg-slate-950/30 border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-4'
             : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4'
         }
       >
@@ -47,7 +47,7 @@ export const TemaPresetsTab: React.FC<TemaPresetsTabProps> = ({
               key={key}
               type="button"
               onClick={() => setPresetTheme(value.light, value.dark, value.name)}
-              className="py-3 px-4 border border-slate-200/60 dark:border-slate-800/60 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900/40 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-350 dark:hover:border-slate-700 transition-all flex flex-col items-center gap-2.5 shadow-sm"
+              className="py-3 px-4 border border-slate-200/60 dark:border-slate-800/60 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900/40 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col items-center gap-2.5 shadow-sm"
             >
               <div
                 className={`w-8 h-8 rounded-full ${value.color} border border-white dark:border-slate-950 shadow-md`}
@@ -62,8 +62,8 @@ export const TemaPresetsTab: React.FC<TemaPresetsTabProps> = ({
       <div
         className={
           isEmbedded
-            ? 'bg-slate-100/40 dark:bg-slate-955/50 border border-slate-150/50 dark:border-slate-850/40 rounded-2xl p-6 shadow-inner space-y-4'
-            : 'bg-slate-55 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-inner space-y-4'
+            ? 'bg-slate-100/40 dark:bg-slate-950/50 border border-slate-200/50 dark:border-slate-800/60 rounded-2xl p-6 shadow-inner space-y-4'
+            : 'bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-inner space-y-4'
         }
       >
         <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
@@ -217,7 +217,7 @@ export const TemaPresetsTab: React.FC<TemaPresetsTabProps> = ({
         <div
           className={
             isEmbedded
-              ? 'bg-slate-50/50 dark:bg-slate-955/30 border border-slate-150/70 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-3'
+              ? 'bg-slate-50/50 dark:bg-slate-950/30 border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-3'
               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-3'
           }
         >
@@ -235,7 +235,7 @@ export const TemaPresetsTab: React.FC<TemaPresetsTabProps> = ({
         <div
           className={
             isEmbedded
-              ? 'bg-slate-50/50 dark:bg-slate-955/30 border border-slate-150/70 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-3'
+              ? 'bg-slate-50/50 dark:bg-slate-950/30 border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-3'
               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-3'
           }
         >
@@ -246,7 +246,7 @@ export const TemaPresetsTab: React.FC<TemaPresetsTabProps> = ({
             value={localDark}
             onChange={(e) => setLocalDark(e.target.value)}
             placeholder={`--primary-100: #1b263b;\n--accent-200: #778da9;\n--bg-100: #0d1b2a;`}
-            className="w-full h-48 p-3 font-mono text-xs bg-white dark:bg-slate-955/50 border border-slate-200/70 dark:border-slate-800/70 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/50 text-slate-800 dark:text-slate-200 resize-none custom-scrollbar"
+            className="w-full h-48 p-3 font-mono text-xs bg-white dark:bg-slate-950/50 border border-slate-200/70 dark:border-slate-800/70 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/50 text-slate-800 dark:text-slate-200 resize-none custom-scrollbar"
           />
         </div>
       </div>

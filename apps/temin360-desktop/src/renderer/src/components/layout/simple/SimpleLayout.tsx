@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { useTabStore, normalizePath } from '../../../store/tabStore'
-import { routeComponents } from '../routeComponents'
+import { routeComponents } from '../../../routes'
 import { useTheme } from '../../providers/ThemeProvider'
 import { useGlobalDocumentPreviewStore } from '../../../store/globalDocumentPreviewStore'
 import { TEMPLATE_NAMES } from '../../../../../shared/constants/templateConstants'
@@ -24,7 +24,7 @@ export function SimpleLayout(): React.JSX.Element {
   const navigate = useNavigate()
   const { institutionName, adminName, adminTitle, setLayoutMode } = useSettingsStore()
   const { theme, setTheme } = useTheme()
-  const { tabs, activeTabPath, setActiveTab, closeTab, addTab } = useTabStore()
+  const { tabs, activeTabPath, setActiveTab, closeTab, addTab, reorderTabs } = useTabStore()
 
   // Veri ve state yönetimi custom hook'tan sağlanır
   const {
@@ -160,6 +160,7 @@ export function SimpleLayout(): React.JSX.Element {
               setViewMode('simple-dashboard')
             }
           }}
+          onReorderTabs={reorderTabs}
         />
 
         <div style={{ padding: '24px 28px 40px' }}>

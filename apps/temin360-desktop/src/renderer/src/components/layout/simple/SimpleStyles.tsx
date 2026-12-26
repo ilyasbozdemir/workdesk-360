@@ -255,16 +255,50 @@ export const SimpleStyles: React.FC<SimpleStylesProps> = ({ isCollapsed }) => {
         display: none;
       }
 
-      .simple-tabs-bar {
+      .simple-tabs-bar-wrap {
         background: var(--surface);
         border-bottom: 1px solid var(--line);
         display: flex;
+        align-items: flex-end;
+        gap: 4px;
+        padding: 0 12px;
+      }
+      .simple-tabs-bar {
+        flex: 1;
+        min-width: 0;
+        display: flex;
         align-items: center;
         gap: 6px;
-        padding: 6px 20px 0;
+        padding: 6px 4px 0;
         overflow-x: auto;
         white-space: nowrap;
-        scrollbar-width: thin;
+        scrollbar-width: none;
+        scroll-behavior: smooth;
+      }
+      .simple-tabs-bar::-webkit-scrollbar {
+        display: none;
+      }
+      .simple-tabs-scroll-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        margin-bottom: 4px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+      }
+      .simple-tabs-scroll-btn:hover:not(:disabled) {
+        background: var(--surface-2);
+      }
+      .simple-tabs-scroll-btn:disabled {
+        opacity: 0.35;
+        cursor: default;
       }
       .simple-tab-pill {
         display: inline-flex;
@@ -291,6 +325,25 @@ export const SimpleStyles: React.FC<SimpleStylesProps> = ({ isCollapsed }) => {
         background: var(--bg);
         border-color: var(--line);
         font-weight: 700;
+      }
+      .simple-tab-pill.dragging {
+        opacity: 0.45;
+      }
+      .simple-tab-pill.drag-over-before::before,
+      .simple-tab-pill.drag-over-after::after {
+        content: '';
+        position: absolute;
+        top: 4px;
+        bottom: 4px;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--primary);
+      }
+      .simple-tab-pill.drag-over-before::before {
+        left: -4px;
+      }
+      .simple-tab-pill.drag-over-after::after {
+        right: -4px;
       }
       .simple-tab-close {
         display: inline-flex;

@@ -1,5 +1,5 @@
 import React from 'react'
-import { CheckCircle, Clock, Key, LogIn, Sliders } from 'lucide-react'
+import { CheckCircle, Clock, Key, LogIn, Sliders, Unlink } from 'lucide-react'
 import { ApiAuthPanel } from './ApiAuthPanel'
 import { ManualTokenPanel } from './ManualTokenPanel'
 import type { GoogleDriveState } from './useGoogleDrive'
@@ -19,7 +19,7 @@ function TabButton(p: TabButtonProps): React.JSX.Element {
     <button
       type="button"
       onClick={p.onClick}
-      className={`p-2.5 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+      className={`p-2.5 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer ${
         p.active
           ? 'bg-white dark:bg-slate-900 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
           : 'bg-white/50 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-800/80 opacity-75 hover:opacity-100'
@@ -33,9 +33,9 @@ function TabButton(p: TabButtonProps): React.JSX.Element {
         {p.icon}
       </div>
       <div className="space-y-0.5 min-w-0">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{p.title}</span>
-          <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${p.badgeCls}`}>
+          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${p.badgeCls}`}>
             {p.badge}
           </span>
         </div>
@@ -48,7 +48,7 @@ function TabButton(p: TabButtonProps): React.JSX.Element {
 }
 
 function ActiveModeBadge({ gd }: { gd: GoogleDriveState }): React.JSX.Element {
-  const base = 'text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5'
+  const base = 'text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 shrink-0 whitespace-nowrap'
   if (gd.clientId && gd.clientSecret) {
     return (
       <span
@@ -92,7 +92,20 @@ export function AuthSection({ gd }: { gd: GoogleDriveState }): React.JSX.Element
             Aşağıdaki iki yöntemden birini seçip kaydedin; girdiğiniz yöntem otomatik aktif olur.
           </p>
         </div>
-        <ActiveModeBadge gd={gd} />
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <ActiveModeBadge gd={gd} />
+          {gd.isConnected && (
+            <button
+              type="button"
+              onClick={() => void gd.handleDisconnectDrive()}
+              className="text-[10px] px-2.5 py-1 rounded-full border border-rose-300 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+              title="Google Drive bağlantısını ve yerel senkronizasyon kayıtlarını kaldır"
+            >
+              <Unlink size={11} />
+              <span>Bağlantıyı Kaldır</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

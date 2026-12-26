@@ -64,6 +64,40 @@ export const dataMapping: ProcessMapping = {
     sutun: "onaylayan_personel_unvan",
     aciklama: "Harcama Yetkilisi Ünvanı",
   },
+  butceKodu: { aciklama: 'Şablon alanı (butceKodu)' },
+  idareAdi: { aciklama: 'Şablon alanı (idareAdi)' },
+  konu: { aciklama: 'Şablon alanı (konu)' },
+  kullanilabilirOdenek: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "kullanilabilir_odenek",
+    aciklama: "Kullanılabilir Ödenek (Mali Hizmetler cevabı)",
+  },
+  muhatapBirim: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Muhatap / Muhasebe Birimi (Kurum Genel Ayarı)",
+  },
+  muhasebeBirimAdi: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Kurum Genel Muhasebe Birimi Adı",
+  },
+  muhasebeBirimi: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Muhasebe Birimi",
+  },
+  odenekTertibi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "butce_tertibi",
+    aciklama: "Bütçe Tertibi (Mali Hizmetler cevabı)",
+  },
+  odenekTutari: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "kullanilabilir_odenek",
+    aciklama: "Kullanılabilir Ödenek Tutarı",
+  },
+  sunumMakami: { aciklama: 'Şablon alanı (sunumMakami)' },
 };
 
 export const ButceSorgusuMapping = dataMapping;

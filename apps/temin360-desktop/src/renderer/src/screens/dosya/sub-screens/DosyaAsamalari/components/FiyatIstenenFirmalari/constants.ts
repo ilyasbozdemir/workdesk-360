@@ -1,11 +1,11 @@
 export const MEKTUP_MENU_ITEMS = {
   ARASTIRMA_MEKTUBU: {
-    title: 'Fiyat Araştırması',
-    description: 'Yaklaşık maliyet ve piyasa fiyat araştırma tutanağı',
+    title: 'Yaklaşık Maliyet Araştırma Mektubu',
+    description: 'Yaklaşık maliyet tespiti için piyasa araştırma mektubu',
     templateKey: 'arastirma-mektubu'
   },
   IDARE_FIYAT_ARASTIRMA: {
-    title: 'Fiyat Araştırma Mektubu (Bütünleşik)',
+    title: 'Fiyat Araştırma ve Birim Fiyat Teklif Mektubu',
     description: 'İdare üst yazısı, teklif mektubu ve teklif cetveli bir arada',
     templateKey: 'fiyat-arastirma-mektubu'
   },
@@ -17,7 +17,7 @@ export const MEKTUP_MENU_ITEMS = {
   BOS_TEKLIF_CETVELI: {
     title: 'Birim Fiyat Teklif Cetveli',
     description: 'Firmanın dolduracağı boş birim fiyat tablosu',
-    templateKey: 'birim-fiyat-teklif-mektubu'
+    templateKey: 'birim-fiyat-teklif-cetveli'
   }
 } as const
 
@@ -35,9 +35,9 @@ export interface DagitimKartItem {
 export const DAGITIM_BELGELERI_KARTLARI: DagitimKartItem[] = [
   {
     id: 'arastirma-mektubu',
-    title: 'Fiyat Araştırması (Üst Yazı)',
-    description: 'İdarenin satıcılara gönderdiği davet ve talep yazısı.',
-    buttonText: 'Üst Yazıyı Aç',
+    title: 'Yaklaşık Maliyet Araştırma Mektubu',
+    description: 'Yaklaşık maliyet tespiti için piyasa araştırması talep ve üst yazısı.',
+    buttonText: 'Araştırma Mektubunu Aç',
     templateKey: 'arastirma-mektubu',
     iconName: 'Send',
     themeColor: 'indigo',
@@ -46,7 +46,7 @@ export const DAGITIM_BELGELERI_KARTLARI: DagitimKartItem[] = [
   },
   {
     id: 'fiyat-arastirma-mektubu',
-    title: 'Fiyat Araştırma Mektubu (Bütünleşik)',
+    title: 'Fiyat Araştırma ve Birim Fiyat Teklif Mektubu',
     description:
       'İdare üst yazısı, teklif mektubu ve teklif cetveli bir arada genel dağıtım formu.',
     buttonText: 'Bütünleşik Mektubu Aç',
@@ -68,10 +68,10 @@ export const DAGITIM_BELGELERI_KARTLARI: DagitimKartItem[] = [
   },
   {
     id: 'teklif-cetveli',
-    title: 'Birim Fiyat Teklif Cetveli (Uzun)',
-    description: "4734 Kamu İhale Kanunu'na tam uyumlu resmi teklif ve taahhüt formu.",
+    title: 'Birim Fiyat Teklif Cetveli',
+    description: "İdare bilgileri, kalem listesi ve taahhüt imzası içeren standart teklif cetveli.",
     buttonText: 'Teklif Cetvelini Aç',
-    templateKey: 'birim-fiyat-teklif-mektubu',
+    templateKey: 'birim-fiyat-teklif-cetveli',
     iconName: 'FileSpreadsheet',
     themeColor: 'emerald',
     legalTooltip:

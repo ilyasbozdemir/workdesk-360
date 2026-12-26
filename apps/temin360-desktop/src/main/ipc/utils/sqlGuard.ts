@@ -21,6 +21,7 @@ export interface SqlToken {
 const SQL_KEYWORDS = new Set([
   'SELECT',
   'INSERT',
+  'REPLACE',
   'UPDATE',
   'DELETE',
   'FROM',

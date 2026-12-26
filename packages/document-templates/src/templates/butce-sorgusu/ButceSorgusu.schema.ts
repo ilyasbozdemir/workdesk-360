@@ -3,6 +3,8 @@ import { BaseDocumentSchema } from "../../base.schema";
 
 export const ButceSorgusuSchema = BaseDocumentSchema.extend({
   muhatapBirim: z.string().optional().describe("Muhatap Birim / Daire"),
+  muhasebeBirimAdi: z.string().optional().describe("Kurum Genel Muhasebe Birimi Adı"),
+  muhasebeBirimi: z.string().optional().describe("Muhasebe Birimi"),
   isAdi: z.string().optional().describe("İşin Adı"),
   butceYili: z.union([z.number(), z.string()]).optional().describe("Bütçe Yılı"),
   butceTertibi: z.array(z.string()).optional().describe("Bütçe Tertibi"),

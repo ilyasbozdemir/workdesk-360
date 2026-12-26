@@ -2,104 +2,172 @@ import { AIFormContext } from '../../components/ui/AIFormFillModal'
 import { TeminDosyasi } from './dosyalar.hooks'
 import { DBBirim, DBPersonel, DBRol } from './types'
 
-export function resolveDefaultPersonnel(
+export interface ResolvedDefaultPersonnelWithSources {
+  ids: {
+    onay_personel_id: number | null
+    sunan_personel_id: number | null
+    hazirlayan_personel_id: number | null
+    talep_eden_personel_id: number | null
+    irtibat_yetkilisi_id: number | null
+  }
+  sources: Partial<
+    Record<
+      | 'onay_personel_id'
+      | 'sunan_personel_id'
+      | 'hazirlayan_personel_id'
+      | 'talep_eden_personel_id'
+      | 'irtibat_yetkilisi_id',
+      { source: 'birim' | 'kurum'; sourceLabel: string }
+    >
+  >
+}
+
+export function resolveDefaultPersonnelWithSources(
   personeller: DBPersonel[] = [],
   selectedBirim?: DBBirim | null,
   roller: DBRol[] = []
-) {
+): ResolvedDefaultPersonnelWithSources {
   const findRoleId = (rolKodu: string) => {
     const found = roller.find((r) => r.rol_kodu === rolKodu)
     return found?.varsayilan_personel_id || null
   }
 
-  // 1. Harcama Yetkilisi (Onaylayan)
-  const onayId =
-    findRoleId('harcama_yetkilisi') ||
-    findRoleId('onaylayan') ||
-    selectedBirim?.harcama_yetkilisi_id ||
-    personeller.find((p) => p.harcama_yetkilisi_mi === 1)?.id ||
-    personeller.find(
-      (p) =>
-        p.unvan &&
-        (p.unvan.toLowerCase().includes('harcama') || p.unvan.toLowerCase().includes('onaylayan'))
-    )?.id ||
-    personeller[1]?.id ||
-    personeller[0]?.id ||
-    null
+  const sources: ResolvedDefaultPersonnelWithSources['sources'] = {}
 
-  // 2. Gerçekleştirme Görevlisi (Sunan)
-  const sunanId =
-    findRoleId('gerceklestirme_gorevlisi') ||
-    findRoleId('sunan_personel') ||
-    findRoleId('ihale_yetkilisi') ||
-    selectedBirim?.gerceklestirme_gorevlisi_id ||
-    personeller.find(
-      (p) =>
-        p.unvan &&
-        (p.unvan.toLowerCase().includes('gerçekleştirme') ||
-          p.unvan.toLowerCase().includes('sunan'))
-    )?.id ||
-    personeller.find((p) => p.id !== onayId)?.id ||
-    personeller[0]?.id ||
-    null
+  // 1. Harcama Yetkilisi (Onaylayan) — yalnızca açık birim/kurum rol kaydından (rastgele personel seçilmez)
+  const onayFromBirim = selectedBirim?.harcama_yetkilisi_id || null
+  const onayFromHarcamaRole = findRoleId('harcama_yetkilisi')
+  const onayFromOnaylayanRole = findRoleId('onaylayan')
+  const onayFromFlag = personeller.find((p) => p.harcama_yetkilisi_mi === 1)?.id || null
+  const onayId = onayFromBirim || onayFromHarcamaRole || onayFromOnaylayanRole || onayFromFlag || null
+  if (onayFromBirim) {
+    sources.onay_personel_id = {
+      source: 'birim',
+      sourceLabel: 'Birim Harcama Yetkilisi'
+    }
+  } else if (onayFromHarcamaRole) {
+    sources.onay_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Harcama Yetkilisi'
+    }
+  } else if (onayFromOnaylayanRole) {
+    sources.onay_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Onaylayan Rolü'
+    }
+  } else if (onayFromFlag) {
+    sources.onay_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Harcama Yetkilisi Kartı'
+    }
+  }
 
-  // 3. Dosyayı Hazırlayan
-  const hazirlayanId =
-    findRoleId('hazirlayan') ||
-    personeller.find(
-      (p) =>
-        p.unvan &&
-        (p.unvan.toLowerCase().includes('hazırlayan') ||
-          p.unvan.toLowerCase().includes('uzman') ||
-          p.unvan.toLowerCase().includes('memur') ||
-          p.unvan.toLowerCase().includes('mühendis') ||
-          p.unvan.toLowerCase().includes('tekniker'))
-    )?.id ||
-    personeller[0]?.id ||
-    null
+  // 2. Gerçekleştirme Görevlisi (Sunan) — yalnızca açık birim/kurum rol kaydından
+  const sunanFromBirim = selectedBirim?.gerceklestirme_gorevlisi_id || null
+  const sunanFromGercekRole = findRoleId('gerceklestirme_gorevlisi')
+  const sunanFromSunanRole = findRoleId('sunan_personel')
+  const sunanFromIhaleRole = findRoleId('ihale_yetkilisi')
+  const sunanId = sunanFromBirim || sunanFromGercekRole || sunanFromSunanRole || sunanFromIhaleRole || null
+  if (sunanFromBirim) {
+    sources.sunan_personel_id = {
+      source: 'birim',
+      sourceLabel: 'Birim Gerçekleştirme Görevlisi'
+    }
+  } else if (sunanFromGercekRole) {
+    sources.sunan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Gerçekleştirme Görevlisi'
+    }
+  } else if (sunanFromSunanRole) {
+    sources.sunan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Sunan Personel Rolü'
+    }
+  } else if (sunanFromIhaleRole) {
+    sources.sunan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum İhale Yetkilisi Rolü'
+    }
+  }
 
-  // 4. Talep Eden
-  const talepEdenId =
-    findRoleId('talep_eden') ||
-    personeller.find(
-      (p) =>
-        p.unvan &&
-        (p.unvan.toLowerCase().includes('şube müdürü') ||
-          p.unvan.toLowerCase().includes('müdür') ||
-          p.unvan.toLowerCase().includes('amiri'))
-    )?.id ||
-    personeller[0]?.id ||
-    null
+  // 3. Dosyayı Hazırlayan — önce açık Muhasebe Yetkilisi, yoksa Hazırlayan rol kaydından
+  const hazirlayanFromMuhasebeRole = findRoleId('muhasebe')
+  const hazirlayanFromHazirlayanRole = findRoleId('hazirlayan')
+  const hazirlayanId = hazirlayanFromMuhasebeRole || hazirlayanFromHazirlayanRole || null
+  if (hazirlayanFromMuhasebeRole) {
+    sources.hazirlayan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Muhasebe Yetkilisi Rolü'
+    }
+  } else if (hazirlayanFromHazirlayanRole) {
+    sources.hazirlayan_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Hazırlayan Rolü'
+    }
+  }
 
-  // 5. İrtibat Yetkilisi
-  const irtibatId =
-    findRoleId('irtibat') ||
-    findRoleId('ilgili_personel') ||
-    personeller.find((p) => p.unvan && p.unvan.toLowerCase().includes('irtibat'))?.id ||
-    hazirlayanId ||
-    personeller[0]?.id ||
-    null
+  // 4. Talep Eden — yalnızca açık rol kaydından
+  const talepEdenId = findRoleId('talep_eden') || null
+  if (talepEdenId) {
+    sources.talep_eden_personel_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum Talep Eden Rolü'
+    }
+  }
+
+  // 5. İrtibat Yetkilisi — birim ilgili personeli veya açık rol kaydından
+  const irtibatFromBirim = selectedBirim?.ilgili_personel_id || null
+  const irtibatFromRole = findRoleId('irtibat') || findRoleId('ilgili_personel')
+  const irtibatId = irtibatFromBirim || irtibatFromRole || null
+  if (irtibatFromBirim) {
+    sources.irtibat_yetkilisi_id = {
+      source: 'birim',
+      sourceLabel: 'Birim İlgili Personel'
+    }
+  } else if (irtibatId) {
+    sources.irtibat_yetkilisi_id = {
+      source: 'kurum',
+      sourceLabel: 'Kurum İrtibat Rolü'
+    }
+  }
 
   return {
-    onay_personel_id: onayId,
-    sunan_personel_id: sunanId,
-    hazirlayan_personel_id: hazirlayanId,
-    talep_eden_personel_id: talepEdenId,
-    irtibat_yetkilisi_id: irtibatId
+    ids: {
+      onay_personel_id: onayId,
+      sunan_personel_id: sunanId,
+      hazirlayan_personel_id: hazirlayanId,
+      talep_eden_personel_id: talepEdenId,
+      irtibat_yetkilisi_id: irtibatId
+    },
+    sources
   }
+}
+
+export function resolveDefaultPersonnel(
+  personeller: DBPersonel[] = [],
+  selectedBirim?: DBBirim | null,
+  roller: DBRol[] = []
+) {
+  return resolveDefaultPersonnelWithSources(personeller, selectedBirim, roller).ids
 }
 
 export const DOLDURULACAK_ALANLAR: AIFormContext['doldurulacakAlanlar'] = [
   {
     alan: 'konu',
-    etiket: 'İhale / Dosya Konusu',
+    etiket: 'İşin Adı (İhale / Dosya Konusu)',
     tip: 'text',
     zorunlu: true,
-    ornekDeger: 'Fen İşleri Kırtasiye Malzemesi Alımı'
+    ornekDeger: 'Mal Alımı'
+  },
+  {
+    alan: 'isin_tanimi',
+    etiket: 'İşin Tanımı',
+    tip: 'text',
+    ornekDeger: 'Demirbaş Alımı'
   },
   {
     alan: 'isin_aciklamasi',
-    etiket: 'İşin Açıklaması / Kapsamı',
+    etiket: 'Açıklama (Harcamaya İlişkin Açıklamalar)',
     tip: 'textarea'
   },
   {
@@ -258,6 +326,8 @@ export function buildAIFormContext(
     },
     mevcutDegerler: {
       konu: formData.konu,
+      isin_tanimi: formData.isin_tanimi,
+      isin_aciklamasi: formData.isin_aciklamasi,
       temin_no: formData.temin_no,
       sunulacak_makam: formData.sunulacak_makam,
       birim: selectedBirim?.birim_adi,
@@ -283,6 +353,7 @@ export function getEmptyFormData(
     butce_yili: currentYear,
     butce_tipi: 'Genel Bütçe',
     konu: '',
+    isin_tanimi: '',
     isin_aciklamasi: '',
     birim_id: selectedBirim?.id || null,
     antet_ek_satir: '',

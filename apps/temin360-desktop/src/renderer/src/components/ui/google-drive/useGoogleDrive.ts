@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import type { MultiDeviceGuidance } from '../../../../../shared/types/devicePresence'
+import type { PendingSoftConflict } from './MultiDeviceAwarenessBanner'
 import {
   AuthTab,
   GDriveFile,
@@ -15,7 +17,46 @@ const ipc = (channel: string, payload?: unknown): Promise<any> =>
 
 const tokenPayload = (token: string): { token?: string } => (token ? { token } : {})
 
-export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
+export interface GoogleDriveState {
+  authTab: AuthTab
+  setAuthTab: React.Dispatch<React.SetStateAction<AuthTab>>
+  token: string
+  setToken: React.Dispatch<React.SetStateAction<string>>
+  refreshToken: string
+  setRefreshToken: React.Dispatch<React.SetStateAction<string>>
+  clientId: string
+  setClientId: React.Dispatch<React.SetStateAction<string>>
+  clientSecret: string
+  setClientSecret: React.Dispatch<React.SetStateAction<string>>
+  isSavedToken: boolean
+  isConnected: boolean
+  files: GDriveFile[]
+  statusMsg: StatusMsg | null
+  isLoadingList: boolean
+  isUploading: boolean
+  isAuthenticating: boolean
+  downloadingId: string | null
+  deletingId: string | null
+  fetchDriveFiles: (currentToken?: string) => Promise<void>
+  handleStartGoogleOAuth: () => Promise<void>
+  handleOpenGoogleAuth: () => void
+  handleImportClientJson: (e: React.ChangeEvent<HTMLInputElement>) => void
+  handleSaveApiSettings: () => Promise<void>
+  handleSaveManualToken: () => Promise<void>
+  handleUploadCurrentFile: () => Promise<void>
+  handleForceUploadCurrentFile: () => Promise<void>
+  handleStayLocalOnConflict: () => void
+  handleAdoptLatestCloudFile: () => Promise<void>
+  presenceGuidance: MultiDeviceGuidance | null
+  isLoadingPresence: boolean
+  pendingConflict: PendingSoftConflict | null
+  refreshPresence: (force?: boolean) => Promise<void>
+  handleDownloadFile: (file: GDriveFile, overwriteActive?: boolean) => Promise<void>
+  handleDeleteFile: (file: GDriveFile) => Promise<void>
+  handleDisconnectDrive: () => Promise<void>
+}
+
+export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriveState {
   const [authTab, setAuthTab] = useState<AuthTab>('api')
   const [token, setToken] = useState('')
   const [refreshToken, setRefreshToken] = useState('')
@@ -29,6 +70,42 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [statusMsg, setStatusMsg] = useState<StatusMsg | null>(null)
+  const [presenceGuidance, setPresenceGuidance] = useState<MultiDeviceGuidance | null>(null)
+  const [isLoadingPresence, setIsLoadingPresence] = useState(false)
+  const [pendingConflict, setPendingConflict] = useState<PendingSoftConflict | null>(null)
+
+  const refreshPresence = async (force = false): Promise<void> => {
+    setIsLoadingPresence(true)
+    try {
+      const res = await ipc(
+        force ? 'workspace:refresh-device-presence' : 'workspace:get-device-presence',
+        { force }
+      )
+      if (res?.success && res.guidance) {
+        setPresenceGuidance(res.guidance)
+      }
+    } catch {
+      // non-fatal
+    } finally {
+      setIsLoadingPresence(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPendingConflict(null)
+      return
+    }
+    let active = true
+    const run = async (): Promise<void> => {
+      setPendingConflict(null)
+      if (active) await refreshPresence(true)
+    }
+    void run()
+    return () => {
+      active = false
+    }
+  }, [isOpen])
 
   const isConnected = Boolean(token || refreshToken || isSavedToken)
   const notify = (text: string, type: StatusType): void => setStatusMsg({ text, type })
@@ -208,7 +285,7 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
     }
   }
 
-  const handleUploadCurrentFile = async (): Promise<void> => {
+  const uploadCurrentFile = async (allowConflictOverwrite: boolean): Promise<void> => {
     const cToken = cleanAccessToken(token)
     if (!cToken && !refreshToken && !isSavedToken) {
       return notify(
@@ -217,9 +294,25 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
       )
     }
     setIsUploading(true)
+    setPendingConflict(null)
     notify('Aktif dosya tarih damgasıyla Google Drive bulutuna yükleniyor...', 'info')
     try {
-      const res = await ipc('workspace:backup-gdrive', { ...tokenPayload(cToken), force: true })
+      const payload = { ...tokenPayload(cToken), force: true, allowConflictOverwrite }
+      const res = await ipc('workspace:backup-gdrive', payload)
+      if (res?.conflict) {
+        // Çakışma seçeneklerini scroll konumundan bağımsız, odaklı diyalogda göster
+        setPendingConflict({
+          reason: res.reason || 'REMOTE_NEWER',
+          localRevision: res.localRevision,
+          remoteRevision: res.remoteRevision,
+          remoteDevices: Array.isArray(res.remoteDevices) ? res.remoteDevices : [],
+          suggestNetworkShare: Boolean(res.suggestNetworkShare),
+          message: res.error
+        })
+        setStatusMsg(null)
+        void refreshPresence(true)
+        return
+      }
       if (!res.success) return notify(res.error || 'Yükleme başarısız.', 'error')
       if (res.fileId) {
         localStorage.setItem('lastGdriveUploadedFileId', res.fileId)
@@ -230,11 +323,30 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
       window.dispatchEvent(new CustomEvent('workspace-saved'))
       notify(res.message || 'Dosya Google Drive hesabınıza başarıyla yüklendi.', 'success')
       fetchDriveFiles(cToken || undefined)
+      void refreshPresence(true)
     } catch (err) {
       notify(errorText(err, 'Yükleme hatası oluştu.'), 'error')
     } finally {
       setIsUploading(false)
     }
+  }
+
+  const handleUploadCurrentFile = (): Promise<void> => uploadCurrentFile(false)
+  const handleForceUploadCurrentFile = (): Promise<void> => uploadCurrentFile(true)
+
+  const handleStayLocalOnConflict = (): void => {
+    setPendingConflict(null)
+    notify('Yerel çalışmanız korundu; buluttaki sürüm üzerinde değişiklik yapılmadı.', 'info')
+  }
+
+  const handleAdoptLatestCloudFile = async (): Promise<void> => {
+    setPendingConflict(null)
+    if (files.length > 0) {
+      await handleDownloadFile(files[0], true)
+      return
+    }
+    await fetchDriveFiles()
+    notify('Güncel bulut yedek listesi yenilendi; listeden istediğiniz sürümü seçebilirsiniz.', 'info')
   }
 
   const handleDownloadFile = async (file: GDriveFile, overwriteActive = true): Promise<void> => {
@@ -287,15 +399,47 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
     try {
       const res = await ipc('workspace:delete-gdrive-file', {
         fileId: file.id,
+        fileName: file.name,
         ...tokenPayload(cToken)
       })
       if (!res.success) return notify(res.error || 'Silme işlemi başarısız oldu.', 'error')
+      window.dispatchEvent(new CustomEvent('workspace-saved'))
       notify(`${file.name} Google Drive'dan başarıyla silindi.`, 'success')
       fetchDriveFiles(cToken || undefined)
     } catch (err) {
       notify(errorText(err, 'Silme işlemi sırasında hata oluştu.'), 'error')
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  const handleDisconnectDrive = async (): Promise<void> => {
+    if (
+      !window.confirm(
+        'Google Drive bağlantısı ve yerel senkronizasyon kayıtları tamamen kaldırılacak.\n\n(Google Drive üzerindeki mevcut dosyalarınız silinmez; sadece bu cihazdaki bağlantı ve uyarılar temizlenir).\n\nDevam etmek istiyor musunuz?'
+      )
+    ) {
+      return
+    }
+    try {
+      const res = await ipc('workspace:disconnect-gdrive')
+      if (!res?.success) {
+        return notify(res?.error || 'Bağlantı kaldırılamadı.', 'error')
+      }
+      setToken('')
+      setRefreshToken('')
+      setClientId('')
+      setClientSecret('')
+      setIsSavedToken(false)
+      setFiles([])
+      setPendingConflict(null)
+      setPresenceGuidance(null)
+      localStorage.removeItem('lastGdriveUploadedFileId')
+      localStorage.removeItem('lastGdriveUploadedFileName')
+      window.dispatchEvent(new CustomEvent('gdrive-disconnected'))
+      notify('Google Drive bağlantısı ve senkronizasyon kayıtları temizlendi.', 'info')
+    } catch (err) {
+      notify(errorText(err, 'Bağlantı kaldırılırken hata oluştu.'), 'error')
     }
   }
 
@@ -326,9 +470,15 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void) {
     handleSaveApiSettings,
     handleSaveManualToken,
     handleUploadCurrentFile,
+    handleForceUploadCurrentFile,
+    handleStayLocalOnConflict,
+    handleAdoptLatestCloudFile,
+    presenceGuidance,
+    isLoadingPresence,
+    pendingConflict,
+    refreshPresence,
     handleDownloadFile,
-    handleDeleteFile
+    handleDeleteFile,
+    handleDisconnectDrive
   }
 }
-
-export type GoogleDriveState = ReturnType<typeof useGoogleDrive>

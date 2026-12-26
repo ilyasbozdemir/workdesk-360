@@ -87,7 +87,7 @@ Sistemden saniyeler içinde otomatik olarak üretip çıktısını alabileceğin
 belgeler:
 
 1. Lüzum Müzekkeresi (İhtiyaç Talep Yazısı)
-2. İhtiyaç Listesi Cetveli
+2. İhtiyaç Listesi
 3. Yaklaşık Maliyet Hesap Cetveli & Görevlendirme Yazısı
 4. Piyasa Fiyat Araştırması Görevlendirme Onayı
 5. Firmalardan Teklif İsteme Mektubu
@@ -110,6 +110,73 @@ dosya.temin
 ├── meta.json          ← Dosya kimliği, kurum adı ve şema sürümü
 └── attachments/       ← Ekli şartnameler, teklif mektupları ve belgeler
 ```
+
+- **Elektrik Kesintisi & Çökme Koruması:** Çalışma süresince veriler geçici
+  klasörde (`tempDir`) WAL modunda tutulur. Kaydetme sırasında önce
+  `wal_checkpoint(TRUNCATE)` çalıştırılır, ardından arşiv aynı dizindeki geçici
+  `.tmp.*` dosyasına yazılır, ZIP/SQLite bütünlüğü doğrulanır ve **yalnızca
+  başarılı olursa** atomik olarak asıl `.temin` dosyasının yerine taşınır.
+  Açılışta yarım kalan eski `.tmp.*` / `.old.*` dosyaları otomatik temizlenir,
+  `.bak.*` kurtarma yedekleri ise korunup loglanır.
+
+---
+
+## 🔐 Veri Güvenliği, Şifreleme ve Kurtarma
+
+- **Hassas alan şifrelemesi:** Kurum ve firmalara ait hassas bilgiler ile ekli
+  dosyalar çalışma alanı içinde şifreli olarak saklanır; uygulama dışında
+  doğrudan okunamaz.
+- **Çoklu cihaz erişimi:** `.temin` çalışma dosyanızı farklı bir bilgisayara
+  taşıdığınızda (veya Google Drive yedeğinden indirdiğinizde) kendi uygulama
+  şifrenizle güvenle açabilirsiniz.
+- **Şifre unutma ve kurtarma:** Kayıtlı e-posta bağlantısı / doğrulama kodu ve
+  **Acil Kurtarma Anahtarı** sayesinde erişim kurtarılabilir. Kurtarma kiti
+  istendiğinde **Ayarlar → Güvenlik** bölümünden güncel hâliyle güvenli yerel
+  bir klasöre kaydedilebilir; bulut veya paylaşılan klasörlerde saklanması
+  önerilmez.
+- **E-posta kurulumu (önerilir):** Şifre kurtarma ve şifreli dosya/yedeklerin
+  adresinize ulaşabilmesi için yeni dosya oluştururken e-posta (SMTP)
+  bağlantınızı tamamlamanız önerilir.
+- **Kendiniz deneyin:** Uygulamadaki **SQLite Veritabanı Gezgini** ekranından
+  **`.sqlite / .db`** butonuyla ham veritabanını dışa aktarıp DB Browser for
+  SQLite ile açabilirsiniz. Şu hassas kolonların düz metin değil şifreli
+  olduğunu doğrudan görebilirsiniz:
+  - `TANIM_Firma`: `tc_kimlik_no`, `vergi_no`, `iban`, `telefon`, `email`,
+    `adres`
+  - `TANIM_Personel`: `sicil_no`, `telefon`, `eposta`
+  - `TANIM_FirmaBankaHesabi`: `iban`, `hesap_no`, `hesap_sahibi`
+  - `DATA_TeminKomisyon`: `ad_soyad`, `unvan`, `gorev`, `rol`, `vekalet_unvani`,
+    `birim`
+- **Önemli uyarı:** Hem uygulama şifrenizi hem de acil kurtarma anahtarınızı
+  kaybederseniz şifreli veriler **geliştirici dahil kimse tarafından
+  çözülemez**.
+
+---
+
+## ☁️ Google Drive Yedekleme, Senkronizasyon Sınırları ve Çok Kullanıcılı Mimari
+
+TEMİN 360, **Google Drive modunu bu kapsama kadar destekler:**
+
+- **Güvenli bulut yedekleme:** Her `.temin` dosyası tarih damgalı yedek ve
+  eşlik eden `.json` manifest ile buluta yüklenir.
+- **Sürüm ve çakışma koruması:** Başka bir cihazda daha yeni bir sürüm varsa
+  sessizce üzerine yazmak yerine kullanıcı uyarılır (tek aktif düzenleyici /
+  çakışma önleme yaklaşımı). Google Drive üzerinden bir yedek silindiğinde
+  yalnızca ilgili senkron metadata'sı temizlenir; yerel iş verisine **asla**
+  dokunulmaz.
+- **Kapsam sınırı:** Google Drive dosya tabanlı bir depolama alanıdır; aynı
+  anda birden fazla kullanıcının aynı dosyaya canlı (satır bazlı) yazması için
+  uygun değildir ve otomatik ping-pong birleştirme yapılmaz.
+
+> **Daha fazlası (çok kullanıcılı canlı eşzamanlı çalışma) için:**  
+> Merkezi bir **sunucu kurmanız ve istemcileri bu sunucuya bağlamanız** gerekir
+> (ör. PocketBase / kurumsal API / merkezi veritabanı sunucusu).
+>
+> **Çevrimdışı (Offline) çalışma akışı:**  
+> Çevrimdışı çalışırken çevrimiçi sunucudan yerel çevrimdışı veritabanına bir
+> **anlık görüntü (online snapshot)** alınır; bağlantı geri geldiğinde
+> çevrimdışı ortamda yapılan tüm değişiklikler toplu olarak merkezi veritabanına
+> gönderilip eşitlenir.
 
 ---
 

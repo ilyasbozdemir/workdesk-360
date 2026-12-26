@@ -143,9 +143,12 @@ export function SablonListesi({
           <h1 className="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
             <LayoutTemplate className="w-6 h-6 text-purple-500" />
             Şablon Yönetimi
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+              BETA
+            </span>
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Sistemdeki tüm şablonları yönetin, düzenleyin veya yeni şablon oluşturun.
+            Sistemdeki tüm şablonları yönetin, düzenleyin veya yeni şablon oluşturun. (Bu bölüm Handlebars (.hbs) altyapısı ile güncellenecektir.)
           </p>
         </div>
 

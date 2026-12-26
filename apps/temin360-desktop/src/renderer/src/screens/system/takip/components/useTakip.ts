@@ -11,6 +11,7 @@ import { formatCurrency } from "@renderer/utils/formatters";
 import {
   AsamaItem,
   TeminBelgeItem,
+  TeminBelgeUpdatePatch,
   TeminFirmaItem,
   TeminKalemItem,
   TeminKomisyonItem,
@@ -18,6 +19,7 @@ import {
 } from "./takip.types";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { fetchCanonicalDossierPricing } from "../../../../services/dossier/dossierPriceSyncService";
+import { STEP_LABELS } from "../../../../constants/stepLabels";
 
 export const STAGE_ROUTES: Record<number, string> = {
   1: "/dosya/hazirlik-ve-ihtiyac",
@@ -27,10 +29,10 @@ export const STAGE_ROUTES: Record<number, string> = {
 };
 
 export const STAGE_SHORT_LABELS: Record<number, string> = {
-  1: "Hazırlık",
-  2: "Araştırma",
-  3: "Yüklenici & Sipariş",
-  4: "Muayene & Kabul & Ödeme",
+  1: STEP_LABELS.STEP_1_SHORT,
+  2: STEP_LABELS.STEP_2_SHORT,
+  3: STEP_LABELS.STEP_3_SHORT,
+  4: STEP_LABELS.STEP_4_SHORT,
 };
 
 export function useTakip(): UseTakipReturn {
@@ -195,7 +197,8 @@ export function useTakip(): UseTakipReturn {
       if (!activeDosyaId) return [];
       const res = await window.electron.ipcRenderer.invoke(
         "db:query",
-        `SELECT * FROM DATA_TeminBelge WHERE temin_dosya_id = ${activeDosyaId}`,
+        "SELECT * FROM DATA_TeminBelge WHERE temin_dosya_id = ?",
+        [activeDosyaId],
       );
       if (!res.success) return [];
       return res.data;
@@ -318,11 +321,107 @@ export function useTakip(): UseTakipReturn {
     try {
       const newState = currentState ? 0 : 1;
       const res = await window.electron.ipcRenderer.invoke(
-        "db:execute",
-        `UPDATE DATA_TeminBelge SET is_signed = ${newState} WHERE id = ${belgeId}`,
+        "db:run",
+        "UPDATE DATA_TeminBelge SET is_signed = ? WHERE id = ?",
+        [newState, belgeId],
       );
       if (res.success) {
-        refetchBelgeler();
+        await refetchBelgeler();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Create or update a DATA_TeminBelge record for the active dossier
+  const handleUpsertBelge = async (
+    belgeAdi: string,
+    isSigned: boolean,
+    existingId?: number,
+  ) => {
+    if (!activeDosyaId) return;
+    try {
+      const signedVal = isSigned ? 1 : 0;
+      if (existingId) {
+        const res = await window.electron.ipcRenderer.invoke(
+          "db:run",
+          "UPDATE DATA_TeminBelge SET is_signed = ? WHERE id = ?",
+          [signedVal, existingId],
+        );
+        if (res.success) {
+          await refetchBelgeler();
+        }
+        return;
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await window.electron.ipcRenderer.invoke(
+        "db:run",
+        "INSERT INTO DATA_TeminBelge (temin_dosya_id, belge_adi, is_signed, belge_tarihi) VALUES (?, ?, ?, ?)",
+        [activeDosyaId, belgeAdi, signedVal, today],
+      );
+      if (res.success) {
+        await refetchBelgeler();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Update arbitrary editable fields of a DATA_TeminBelge record
+  const handleUpdateBelge = async (
+    belgeId: number,
+    patch: TeminBelgeUpdatePatch,
+  ) => {
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (patch.belge_adi !== undefined) {
+      sets.push("belge_adi = ?");
+      params.push(patch.belge_adi.trim());
+    }
+    if (patch.is_signed !== undefined) {
+      sets.push("is_signed = ?");
+      params.push(patch.is_signed ? 1 : 0);
+    }
+    if (patch.belge_tarihi !== undefined) {
+      sets.push("belge_tarihi = ?");
+      params.push(patch.belge_tarihi || null);
+    }
+    if (patch.durum !== undefined) {
+      sets.push("durum = ?");
+      params.push(patch.durum || "hazirlaniyor");
+    }
+    if (patch.bekleme_nedeni !== undefined) {
+      sets.push("bekleme_nedeni = ?");
+      params.push(patch.bekleme_nedeni || null);
+    }
+    if (sets.length === 0) return;
+
+    params.push(belgeId);
+    try {
+      const res = await window.electron.ipcRenderer.invoke(
+        "db:run",
+        `UPDATE DATA_TeminBelge SET ${sets.join(", ")} WHERE id = ?`,
+        params,
+      );
+      if (res.success) {
+        await refetchBelgeler();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Delete a DATA_TeminBelge record (resets status back to Üretilmedi)
+  const handleDeleteBelge = async (belgeId: number) => {
+    try {
+      const res = await window.electron.ipcRenderer.invoke(
+        "db:run",
+        "DELETE FROM DATA_TeminBelge WHERE id = ?",
+        [belgeId],
+      );
+      if (res.success) {
+        await refetchBelgeler();
       }
     } catch (e) {
       console.error(e);
@@ -402,6 +501,9 @@ export function useTakip(): UseTakipReturn {
     handleDelete,
     handleUpdateDosya,
     handleToggleSign,
+    handleUpsertBelge,
+    handleUpdateBelge,
+    handleDeleteBelge,
     formatCurrency,
   };
 }

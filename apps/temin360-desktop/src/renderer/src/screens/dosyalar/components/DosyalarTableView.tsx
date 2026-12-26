@@ -14,6 +14,7 @@ export interface DosyalarTableViewProps {
   toggleGroup: (baseKonu: string) => void
   activeDosyaId: number | null
   setActiveDosyaId: (id: number | null) => void
+  onOpenDetail?: (dosya: { id: number }) => void
   selectedDosyaIds: number[]
   toggleSelection: (e: React.MouseEvent, id: number) => void
   getDosyaNoLabel: (d: any) => string
@@ -38,6 +39,7 @@ export function DosyalarTableView({
   toggleGroup,
   activeDosyaId,
   setActiveDosyaId,
+  onOpenDetail,
   selectedDosyaIds,
   toggleSelection,
   getDosyaNoLabel,
@@ -108,8 +110,12 @@ export function DosyalarTableView({
                       <tr
                         key={dosya.id}
                         onClick={() => {
-                          setActiveDosyaId(dosya.id)
-                          navigate({ to: APP_ROUTES.TAKIP })
+                          if (onOpenDetail) {
+                            onOpenDetail(dosya)
+                          } else {
+                            setActiveDosyaId(dosya.id)
+                            navigate({ to: APP_ROUTES.DOSYA_DETAY })
+                          }
                         }}
                         className={cn(
                           'group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors',

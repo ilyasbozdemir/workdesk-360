@@ -6,6 +6,7 @@ import {
   ExcelStylePrintModal,
   PrintSettings,
 } from "../../../../components/ui/ExcelStylePrintModal";
+import { formatTRY } from "@renderer/utils/formatters";
 
 export interface SimpleDocumentPreviewProps {
   selectedFile: SimpleFile;
@@ -31,12 +32,7 @@ export const SimpleDocumentPreview: React.FC<SimpleDocumentPreviewProps> = ({
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
 
-  const money = (n: number) =>
-    new Intl.NumberFormat("tr-TR", {
-      style: "currency",
-      currency: "TRY",
-      maximumFractionDigits: 0,
-    }).format(n);
+  const money = (n: number) => formatTRY(n, { maximumFractionDigits: 0 });
 
   const handleExecutePrint = async (settings: PrintSettings): Promise<void> => {
     setIsPrinting(true);
@@ -63,14 +59,20 @@ export const SimpleDocumentPreview: React.FC<SimpleDocumentPreviewProps> = ({
         <body>${innerHtml}</body>
         </html>
       `;
-      await window.electron.ipcRenderer.invoke("app:print-html", {
+      const res = await window.electron.ipcRenderer.invoke("app:print-html", {
         html: printHtml,
         deviceName: settings.printerName,
         copies: settings.copies,
         silent: settings.silent,
         landscape: settings.orientation === "landscape",
         color: settings.color,
+        pageSize: settings.pageSize,
+        duplexMode: settings.duplexMode,
+        forceCopyLoop: settings.forceCopyLoop,
       });
+      if (res && res.success === false) {
+        throw new Error(res.error || "Yazdırma işlemi başarısız oldu.");
+      }
       setPrintModalOpen(false);
     } catch (err: any) {
       console.error("Yazdırma hatası:", err);

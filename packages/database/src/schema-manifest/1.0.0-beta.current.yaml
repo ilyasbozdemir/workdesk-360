@@ -5,7 +5,7 @@ apps:
   ihale360-desktop: 1.0.0-beta.1
   devlet-ihale-2886-desktop: 1.0.0-beta.1
 schema_min: 1
-schema_max: 48
+schema_max: 57
 release_date: "2026-11-20"
 changes:
   - schema: 46
@@ -74,3 +74,30 @@ changes:
     raw_sql:
       - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN ihale_usulu TEXT DEFAULT NULL;"
       - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN tedarik_sekli TEXT DEFAULT NULL;"
+  - schema: 55
+    type: create
+    description: "Belge şablonlarının doğruluk testi (tik/durum) ve test yorumlarını saklamak için DATA_SablonDogrulama tablosu eklendi."
+    tables_added:
+      - DATA_SablonDogrulama
+    raw_sql:
+      - "CREATE TABLE IF NOT EXISTS DATA_SablonDogrulama (id INTEGER PRIMARY KEY AUTOINCREMENT, sablon_kodu TEXT NOT NULL UNIQUE, sablon_adi TEXT DEFAULT '', onaylandi_mi INTEGER NOT NULL DEFAULT 0, durum TEXT NOT NULL DEFAULT 'bekliyor', yorum TEXT DEFAULT '', dosya_id INTEGER DEFAULT NULL, kontrol_eden TEXT DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP);"
+      - "CREATE UNIQUE INDEX IF NOT EXISTS idx_sablon_dogrulama_kod ON DATA_SablonDogrulama(sablon_kodu);"
+  - schema: 56
+    type: update
+    description: "DATA_TeminDosyasi tablosuna İşin Tanımı bilgisini tutmak için isin_tanimi kolonu eklendi."
+    columns_added:
+      - table: DATA_TeminDosyasi
+        column: isin_tanimi
+    raw_sql:
+      - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN isin_tanimi TEXT DEFAULT NULL;"
+  - schema: 57
+    type: update
+    description: "DATA_TeminDosyasi tablosuna Mali Hizmetler bütçe sorgusu cevabı takibi için butce_tertibi ve kullanilabilir_odenek kolonları eklendi."
+    columns_added:
+      - table: DATA_TeminDosyasi
+        column: butce_tertibi
+      - table: DATA_TeminDosyasi
+        column: kullanilabilir_odenek
+    raw_sql:
+      - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN butce_tertibi TEXT DEFAULT NULL;"
+      - "ALTER TABLE DATA_TeminDosyasi ADD COLUMN kullanilabilir_odenek TEXT DEFAULT NULL;"

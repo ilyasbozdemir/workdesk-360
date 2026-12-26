@@ -1,5 +1,9 @@
 import React from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { LogType } from '../../../utils/logger'
+import { APP_ROUTES } from '../../../constants/routeConstants'
+import { useTabStore } from '../../../store/tabStore'
+import { TakipKanbanBoard } from '../../system/takip/components/TakipKanbanBoard'
 import { DosyalarEmptyState } from './DosyalarEmptyState'
 import { DosyalarBulkActions } from './DosyalarBulkActions'
 import { DosyalarHeader } from './DosyalarHeader'
@@ -36,7 +40,7 @@ export function DosyalarList({
   isLoadingDosyalar: boolean
   filteredDosyalar: any[]
   dosyalar: any[]
-  viewMode: 'grid' | 'list' | 'table'
+  viewMode: 'kanban' | 'grid' | 'list' | 'table'
   filterYil: string
   filterTur: string
   groupedDosyalar: { baseKonu: string; files: any[] }[]
@@ -61,8 +65,16 @@ export function DosyalarList({
   handleOpenAI?: (dosya: any) => void
   handleOpenMaliyetAyarlari?: (dosya: any) => void
 }): React.JSX.Element {
+  const navigate = useNavigate()
+  const addTab = useTabStore((s) => s.addTab)
   const [openMenuId, setOpenMenuId] = React.useState<number | null>(null)
   const [selectedDosyaIds, setSelectedDosyaIds] = React.useState<number[]>([])
+
+  const openDosyaDetay = (dosya: { id: number }) => {
+    setActiveDosyaId(dosya.id)
+    addTab(APP_ROUTES.DOSYA_DETAY)
+    navigate({ to: APP_ROUTES.DOSYA_DETAY })
+  }
 
   const toggleSelection = (e: React.MouseEvent, id: number) => {
     e.stopPropagation()
@@ -108,7 +120,37 @@ export function DosyalarList({
         filterTur={filterTur}
       />
 
-      {viewMode === 'grid' || viewMode === 'list' ? (
+      {viewMode === 'kanban' ? (
+        <div className="flex-1 min-h-0 overflow-hidden pt-1">
+          <TakipKanbanBoard
+            dosyalar={filteredDosyalar}
+            activeDosyaId={activeDosyaId}
+            setActiveDosyaId={(id) => setActiveDosyaId(id)}
+            formatCurrency={formatMoney}
+            onOpenWizard={(targetStage) =>
+              navigate({
+                to: APP_ROUTES.YENI_DOSYA,
+                search: { initialStage: targetStage || 1 } as never
+              })
+            }
+            onOpenSurec={(d) => openDosyaDetay(d)}
+            onOpenDetail={(d) => openDosyaDetay(d)}
+            onEdit={(dosyaId) =>
+              navigate({ to: `${APP_ROUTES.YENI_DOSYA}?id=${dosyaId}` as never })
+            }
+            openMenuId={openMenuId}
+            setOpenMenuId={setOpenMenuId}
+            handleOpenInNewWindow={handleOpenInNewWindow}
+            handleUpdateStatus={handleUpdateStatus}
+            handleEkapGonder={handleEkapGonder}
+            handleKilidiAc={handleKilidiAc}
+            handleOpenAI={handleOpenAI}
+            handleDelete={handleDelete}
+            handleHardDelete={handleHardDelete}
+            handleOpenMaliyetAyarlari={handleOpenMaliyetAyarlari}
+          />
+        </div>
+      ) : viewMode === 'grid' || viewMode === 'list' ? (
         <DosyalarGridView
           viewMode={viewMode}
           groupedDosyalar={groupedDosyalar}
@@ -117,6 +159,7 @@ export function DosyalarList({
           toggleGroup={toggleGroup}
           activeDosyaId={activeDosyaId}
           setActiveDosyaId={setActiveDosyaId}
+          onOpenDetail={openDosyaDetay}
           selectedDosyaIds={selectedDosyaIds}
           toggleSelection={toggleSelection}
           getDosyaNoLabel={getDosyaNoLabel}
@@ -141,6 +184,7 @@ export function DosyalarList({
           toggleGroup={toggleGroup}
           activeDosyaId={activeDosyaId}
           setActiveDosyaId={setActiveDosyaId}
+          onOpenDetail={openDosyaDetay}
           selectedDosyaIds={selectedDosyaIds}
           toggleSelection={toggleSelection}
           getDosyaNoLabel={getDosyaNoLabel}

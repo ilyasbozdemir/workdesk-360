@@ -111,7 +111,9 @@ export const dataMapping: ProcessMapping = {
     sutun: 'alt_kurum_tipi',
     varsayilan: 'belediye',
     aciklama: 'Alt Kurum Tipi / Tabiri'
-  }
+  },
+  kurumMetni: { aciklama: 'Şablon alanı (kurumMetni)' },
+  kurumumuz: { aciklama: 'Şablon alanı (kurumumuz)' },
 };
 
 export const LuzumOnayEkiMapping = dataMapping;

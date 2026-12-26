@@ -93,7 +93,7 @@ export const TemaDesignerTab: React.FC<TemaDesignerTabProps> = ({
           type="text"
           value={value}
           onChange={(e) => handlePlaygroundVarChange(key, e.target.value)}
-          className="w-full px-2 py-0.5 font-mono text-[10px] bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-md focus:outline-none focus:ring-1 focus:ring-cyan-500 text-slate-800 dark:text-slate-200"
+          className="w-full px-2 py-0.5 font-mono text-[10px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md focus:outline-none focus:ring-1 focus:ring-cyan-500 text-slate-800 dark:text-slate-200"
         />
       </div>
     )
@@ -110,14 +110,14 @@ export const TemaDesignerTab: React.FC<TemaDesignerTabProps> = ({
               Düzenlemek istediğiniz tema modunu seçin
             </p>
           </div>
-          <div className="flex bg-slate-100 dark:bg-slate-955 p-1.5 rounded-xl border border-slate-200/50 dark:border-slate-800/50">
+          <div className="flex bg-slate-100 dark:bg-slate-950 p-1.5 rounded-xl border border-slate-200/50 dark:border-slate-800/50">
             <button
               type="button"
               onClick={() => setDesignerMode('light')}
               className={`px-5 py-2 rounded-lg text-xs font-semibold transition-all ${
                 designerMode === 'light'
-                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-slate-150 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-350'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
               ☀️ Aydınlık Tema
@@ -127,8 +127,8 @@ export const TemaDesignerTab: React.FC<TemaDesignerTabProps> = ({
               onClick={() => setDesignerMode('dark')}
               className={`px-5 py-2 rounded-lg text-xs font-semibold transition-all ${
                 designerMode === 'dark'
-                  ? 'bg-white dark:bg-slate-850 text-slate-900 dark:text-slate-150 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-350'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
               🌙 Karanlık Tema
@@ -180,7 +180,7 @@ export const TemaDesignerTab: React.FC<TemaDesignerTabProps> = ({
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
               selectedCategory === cat
                 ? 'bg-white dark:bg-slate-900 text-cyan-600 dark:text-cyan-400 border-cyan-200 dark:border-cyan-900/50 shadow-sm'
-                : 'bg-slate-50 dark:bg-slate-950 text-slate-500 hover:text-slate-700 dark:hover:text-slate-350 border-slate-200/50 dark:border-slate-800/50 hover:border-slate-300 dark:hover:border-slate-700'
+                : 'bg-slate-50 dark:bg-slate-950 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 border-slate-200/50 dark:border-slate-800/50 hover:border-slate-300 dark:hover:border-slate-700'
             }`}
           >
             {cat === 'all' && '🎨 Tümü'}

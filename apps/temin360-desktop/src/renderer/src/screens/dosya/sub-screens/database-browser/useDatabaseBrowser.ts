@@ -573,6 +573,34 @@ export function useDatabaseBrowser() {
     }
   }
 
+  const handleExportSqlite = async (): Promise<void> => {
+    try {
+      const res = (await window.electron.ipcRenderer.invoke('db:export-sqlite')) as {
+        success?: boolean
+        canceled?: boolean
+        filePath?: string
+        error?: string
+      }
+      if (res?.canceled) return
+      if (res?.success) {
+        setStatusMessage({
+          type: 'success',
+          text: `Ham SQLite dosyası dışa aktarıldı: ${res.filePath} (DB Browser ile açıp enc:v1 şifreli alanları kontrol edebilirsiniz.)`
+        })
+      } else {
+        setStatusMessage({
+          type: 'error',
+          text: res?.error || 'SQLite dışa aktarma başarısız oldu.'
+        })
+      }
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'SQLite dışa aktarma hatası.'
+      })
+    }
+  }
+
   // Run SQL Console query with accurate CTE & mutation detection and automatic view sync
   const handleRunQuery = async (): Promise<void> => {
     const rawSql = consoleQuery.trim()
@@ -676,6 +704,7 @@ export function useDatabaseBrowser() {
     handleInsertRow,
     handleDeleteRowConfirm,
     handleExportCsv,
+    handleExportSqlite,
     handleRunQuery
   }
 }

@@ -8,6 +8,9 @@ import Mustache from 'mustache'
 import { buildExportFileName } from '../../../../utils/exportFileName'
 import { useGlobalDocumentPreviewStore } from '../../../../store/globalDocumentPreviewStore'
 import { documentPreloadService } from '../../../../services/documentPreloadService'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
+import { CURRENT_APP_VERSION, usePrintQueueStore } from '../../../../store/printQueueStore'
+import { printerPreferenceService } from '../../../../services/print/PrinterPreferenceService'
 
 // -----------------------------------------------------------------------
 // Sabitler – tüm dosya aşaması ekranları tarafından paylaşılır
@@ -167,26 +170,18 @@ export function useDosyaAsamasiSablons() {
   // Snapshot'ı DB'den yükleyen yardımcı fonksiyon (otomatik kaydetmez, sadece varsa yükler)
   const loadOrCreateSnapshot = async (sablonOrId: any, baseCtx: any) => {
     try {
+      if (!activeDosyaId) return baseCtx
       const sId = typeof sablonOrId === 'object' ? sablonOrId.id : sablonOrId
       const sCode =
         typeof sablonOrId === 'object'
           ? (sablonOrId.dosya_adi || sablonOrId.route_path || '').replace(/\.html$/, '')
           : ''
-      const snapshotRes = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT veri_json FROM DATA_TeminBelgeSnapshot 
-         WHERE dosya_id = ? AND is_deleted = 0 AND (
-           sablon_id = ? 
-           OR (? != '' AND (sablon_kodu = ? OR sablon_kodu = ? || '.html'))
-         )
-         ORDER BY updated_at DESC, id DESC LIMIT 1`,
-        [activeDosyaId, sId, sCode, sCode, sCode]
-      )
-      if (snapshotRes.success && snapshotRes.data.length > 0) {
-        // Önceden kaydedilmiş bir snapshot varsa (örn. manuel olarak kaydedilmişse veya eski sistemde kalmışsa)
-        // baseCtx'in üzerine yazarak birleştir, böylece baseCtx'teki güncel alanlar (snapshot'ta olmayanlar) korunur.
-        const savedSnapshot = JSON.parse(snapshotRes.data[0].veri_json)
-        return { ...baseCtx, ...savedSnapshot }
+      const res = await getProcurementClient().getDocumentInstance({
+        dosyaId: activeDosyaId,
+        templateKey: sCode || String(sId)
+      })
+      if (res.success && res.data?.data && typeof res.data.data === 'object') {
+        return { ...baseCtx, ...res.data.data }
       }
       return baseCtx
     } catch (e) {
@@ -286,15 +281,23 @@ export function useDosyaAsamasiSablons() {
     const processPath = previewData.processPath
     const currentCtx = contextsByPath[processPath] || dosyaContext
     try {
-      // Güncel verileri almak, o şablon için kaydedilmiş (dondurulmuş) veriyi temizlemek anlamına gelir
-      await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND sablon_id = ?',
-        [activeDosyaId, previewData.sablonId]
-      )
+      const sCode = (processPath || '').replace(/\.html$/, '') || String(previewData.sablonId)
+      const resetRes = await getProcurementClient().resetDocumentInstance({
+        dosyaId: activeDosyaId,
+        templateKey: sCode,
+        resetToData: currentCtx || {}
+      })
+      if (!resetRes.success) {
+        const errMsg =
+          typeof resetRes.error === 'string'
+            ? resetRes.error
+            : resetRes.error?.message
+        alert(errMsg || 'Belge kilitli olduğu için yenilenemedi.')
+        return
+      }
       setPreviewData({
         ...previewData,
-        snapshotContext: currentCtx
+        snapshotContext: (resetRes.data?.data as any) || currentCtx
       })
       alert('Şablon başarıyla güncel dosya verileriyle eşitlendi!')
     } catch (e) {
@@ -310,11 +313,20 @@ export function useDosyaAsamasiSablons() {
     const mergedCtx = { ...currentCtx, ...overrideData }
     try {
       const sCode = (previewData.processPath || '').replace(/\.html$/, '') || String(previewData.sablonId)
-      await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        'INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_id, sablon_kodu, veri_json, is_active, is_deleted, updated_at) VALUES (?, ?, ?, ?, 1, 0, CURRENT_TIMESTAMP) ON CONFLICT(dosya_id, sablon_kodu) DO UPDATE SET veri_json = excluded.veri_json, is_active = 1, is_deleted = 0, updated_at = CURRENT_TIMESTAMP',
-        [activeDosyaId, previewData.sablonId, sCode, JSON.stringify(mergedCtx)]
-      )
+      const saveRes = await getProcurementClient().saveDocumentInstance({
+        dosyaId: activeDosyaId,
+        templateKey: sCode,
+        sablonId: previewData.sablonId,
+        data: mergedCtx,
+        revisionReason: 'MANUAL_SAVE'
+      })
+      if (!saveRes.success) {
+        const errMsg =
+          typeof saveRes.error === 'string'
+            ? saveRes.error
+            : saveRes.error?.message
+        throw new Error(errMsg || 'Belge snapshot kaydedilemedi.')
+      }
 
       // Eşleşen personelleri doğrudan temin dosyası ana kaydı (DATA_TeminDosyasi) ile eşleştir
       const updates: { col: string; val: number | null }[] = []
@@ -427,8 +439,48 @@ export function useDosyaAsamasiSablons() {
   const quickPrint = async (sablon: any) => {
     const html = await renderHtmlForSablon(sablon)
     if (!html) return
-    await (window as any).electron.ipcRenderer.invoke('print-html', html, {
-      silent: true
+    const docKey = String(sablon?.dosya_adi || sablon?.kod || sablon?.ad || '').replace(/\.html$/, '')
+    const effective = printerPreferenceService.resolveEffectiveSettings(docKey || 'belge')
+    const printers = await printerPreferenceService.listOSPrinters().catch(() => [])
+    const picked = printerPreferenceService.pickAvailablePrinter(printers, effective)
+    const yaziciLabel =
+      picked.usedFallback === 'secondary'
+        ? `${picked.deviceName} (2. Tercih)`
+        : picked.deviceName || 'Sistem Varsayılanı'
+
+    const res = await (window as any).electron.ipcRenderer.invoke('print-html', html, {
+      silent: effective.silent,
+      deviceName: picked.deviceName,
+      copies: Math.max(1, effective.copies || 1),
+      color: effective.color,
+      orientation: effective.orientation,
+      pageSize: effective.pageSize,
+      duplexMode: effective.duplexMode,
+      printBackground: effective.printBackground
+    })
+    const ok = res?.success !== false
+    if (ok && activeDosyaId && docKey) {
+      usePrintQueueStore.getState().markAsPrinted(activeDosyaId, docKey, CURRENT_APP_VERSION, {
+        pageSize: effective.pageSize,
+        orientation: effective.orientation,
+        copies: Math.max(1, effective.copies || 1),
+        printBackground: effective.printBackground,
+        scale: effective.scaleFactor
+      })
+    }
+    printerPreferenceService.recordJob({
+      jobId: `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dosyaId: activeDosyaId ?? null,
+      templateCode: docKey || 'belge',
+      belgeAdi: sablon?.ad || docKey || 'Belge',
+      alici: 'Dosya Arşivi',
+      yazici: yaziciLabel,
+      nusha: Math.max(1, effective.copies || 1),
+      ayarlar: { ...effective, deviceName: picked.deviceName },
+      islemZamani: new Date().toISOString(),
+      durum: ok ? 'spooler_submitted' : 'failed',
+      hataAciklamasi: ok ? undefined : res?.error || 'Yazdırma hatası',
+      reprintCount: 0
     })
     await logDocument(sablon.ad, 'Yazdırıldı')
   }

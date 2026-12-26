@@ -3,6 +3,7 @@ import { Check, Search, UserMinus, X } from 'lucide-react'
 
 interface PersonnelSelectFieldProps {
   label: string
+  helperText?: string
   selectedPersonelId: number | null | undefined
   onSelect: (personelId: number | null) => void
   isOpen: boolean
@@ -15,11 +16,17 @@ interface PersonnelSelectFieldProps {
   placeholder?: string
   badgeText?: string
   badgeClass?: string
+  sourceLabel?: string
+  isManualLocked?: boolean
   isHarcamaYetkilisiField?: boolean
+  recommendedPersonelIds?: number[]
+  recommendedBadgeText?: string
+  recommendedBadgeClass?: string
 }
 
 export function PersonnelSelectField({
   label,
+  helperText,
   selectedPersonelId,
   onSelect,
   isOpen,
@@ -32,23 +39,55 @@ export function PersonnelSelectField({
   placeholder = 'Personel Seçin...',
   badgeText = 'Seçili',
   badgeClass = 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400',
-  isHarcamaYetkilisiField = false
+  sourceLabel,
+  isManualLocked = false,
+  isHarcamaYetkilisiField = false,
+  recommendedPersonelIds = [],
+  recommendedBadgeText,
+  recommendedBadgeClass = 'text-emerald-600 dark:text-emerald-400'
 }: PersonnelSelectFieldProps): React.JSX.Element {
   const selectedPerson = selectedPersonelId
     ? personeller.find((p) => p.id === selectedPersonelId)
     : null
 
+  const recommendedSet = React.useMemo(
+    () => new Set(recommendedPersonelIds.filter((id) => Number(id) > 0)),
+    [recommendedPersonelIds]
+  )
+
+  const sortedPersoneller = React.useMemo(() => {
+    const list = [...(filteredPersoneller ?? [])]
+    if (recommendedSet.size === 0 && !isHarcamaYetkilisiField) return list
+    return list.sort((a, b) => {
+      const aRec = recommendedSet.has(a.id) || (isHarcamaYetkilisiField && a.harcama_yetkilisi_mi === 1) ? 1 : 0
+      const bRec = recommendedSet.has(b.id) || (isHarcamaYetkilisiField && b.harcama_yetkilisi_mi === 1) ? 1 : 0
+      return bRec - aRec
+    })
+  }, [filteredPersoneller, recommendedSet, isHarcamaYetkilisiField])
+
+  const effectiveBadgeText = isManualLocked
+    ? 'Manuel olarak seçildi'
+    : sourceLabel || (selectedPerson ? badgeText : 'Atanmamış')
+  const effectiveBadgeClass = isManualLocked
+    ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60'
+    : sourceLabel
+      ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60'
+      : selectedPerson
+        ? badgeClass
+        : 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50'
+
   return (
     <div className="relative">
-      <div className="flex items-center justify-between mb-1.5">
-        <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+      <div className="flex items-center justify-between gap-1.5 mb-1.5">
+        <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 truncate">
           {label}
         </label>
-        {selectedPerson && (
-          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${badgeClass}`}>
-            {badgeText}
-          </span>
-        )}
+        <span
+          className={`text-[10px] font-bold px-1.5 py-0.5 rounded truncate max-w-[60%] ${effectiveBadgeClass}`}
+          title={effectiveBadgeText}
+        >
+          {effectiveBadgeText}
+        </span>
       </div>
 
       <div className="flex items-center gap-1.5">
@@ -85,6 +124,12 @@ export function PersonnelSelectField({
         )}
       </div>
 
+      {helperText && (
+        <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500 truncate" title={helperText}>
+          {helperText}
+        </p>
+      )}
+
       {isOpen && (
         <div className="absolute left-0 mt-1.5 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
           <input
@@ -111,8 +156,9 @@ export function PersonnelSelectField({
               {!selectedPersonelId && <Check size={13} className="ml-auto text-emerald-500" />}
             </button>
 
-            {(filteredPersoneller ?? []).map((p) => {
+            {sortedPersoneller.map((p) => {
               const isSelected = p.id === selectedPersonelId
+              const isRecommended = recommendedSet.has(p.id)
               return (
                 <button
                   key={p.id}
@@ -135,6 +181,11 @@ export function PersonnelSelectField({
                         ★ Harcama Yetkilisi
                       </span>
                     )}
+                    {isRecommended && recommendedBadgeText && !(isHarcamaYetkilisiField && p.harcama_yetkilisi_mi === 1) && (
+                      <span className={`font-bold ml-1 text-[10px] ${recommendedBadgeClass}`}>
+                        ★ {recommendedBadgeText}
+                      </span>
+                    )}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {p.unvan && (
@@ -148,7 +199,7 @@ export function PersonnelSelectField({
               )
             })}
 
-            {(filteredPersoneller ?? []).length === 0 && (
+            {sortedPersoneller.length === 0 && (
               <div className="p-3 text-center text-xs text-slate-400">
                 Eşleşen personel bulunamadı
               </div>

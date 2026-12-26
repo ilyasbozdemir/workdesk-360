@@ -4,7 +4,10 @@ import path from 'path'
 import fs from 'fs'
 import os from 'os'
 import AdmZip from 'adm-zip'
-import { CURRENT_SCHEMA_VERSION } from '@dt/database'
+import { getAppSchemaMax, isEncryptedPackageBuffer, decryptPackageBuffer } from '@dt/database'
+import { workspaceKeyring } from '../../../security/workspaceKeyring'
+
+const TEMIN_SCHEMA_MAX = getAppSchemaMax('temin360-desktop')
 
 vi.mock('better-sqlite3', () => {
   return {
@@ -110,8 +113,11 @@ describe('DtmWorkspace.saveAs (Farklı Kaydet) Kapsamlı Regresyon Test Paketi',
     expect(fs.existsSync(targetFile)).toBe(true)
     expect(fs.statSync(targetFile).size).toBeGreaterThan(0)
 
-    // Yeni dosya geçerli bir zip arşivi olmalı ve meta.json ile sqlite içermelidir
-    const zip = new AdmZip(targetFile)
+    // Yeni dosya geçerli bir arşiv (TM36PKG1 / ZIP) olmalı ve meta.json ile sqlite içermelidir
+    const targetBuf = fs.readFileSync(targetFile)
+    const zip = isEncryptedPackageBuffer(targetBuf)
+      ? new AdmZip(decryptPackageBuffer(targetBuf, workspaceKeyring.getActiveKeys()!))
+      : new AdmZip(targetBuf)
     const entries = zip.getEntries()
     expect(entries.some((e) => e.entryName === 'meta.json')).toBe(true)
     expect(entries.some((e) => e.entryName.endsWith('.sqlite'))).toBe(true)
@@ -255,7 +261,7 @@ describe('DtmWorkspace.saveAs (Farklı Kaydet) Kapsamlı Regresyon Test Paketi',
     // Yeni dosyayı yeniden aç
     const openMeta = workspaceManager.open(targetFile)
     expect(openMeta).toBeDefined()
-    expect(openMeta.schema_version).toBe(CURRENT_SCHEMA_VERSION)
+    expect(openMeta.schema_version).toBe(TEMIN_SCHEMA_MAX)
     expect(workspaceManager.getCurrentFilePath()).toBe(path.resolve(targetFile))
     expect(fs.existsSync(targetFile + '.lock')).toBe(true)
   })

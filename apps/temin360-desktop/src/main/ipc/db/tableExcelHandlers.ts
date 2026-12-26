@@ -1,20 +1,49 @@
 import { ipcMain, dialog } from 'electron'
 import fs from 'fs'
 import * as XLSX from 'xlsx'
+import { decryptQueryResultRows, rewriteParameterizedSqlForCrypto } from '@dt/database'
 import { workspaceManager } from '../../database/workspace'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
+import { validateIpcSender } from '../utils/senderGuard'
+
+const SAFE_TABLE_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+function assertSafeTableName(tableName: string): string {
+  const clean = String(tableName || '').trim()
+  if (!SAFE_TABLE_NAME_RE.test(clean)) {
+    throw new Error(`Geçersiz tablo adı: ${clean}`)
+  }
+  return clean
+}
+
+function stripBlindIndexColumns(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  return rows.map((row) => {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(row)) {
+      if (k.endsWith('_bidx')) continue
+      out[k] = v
+    }
+    return out
+  })
+}
 
 export function registerTableExcelHandlers(): void {
   /**
    * Genel Tablo Excel Dışa Aktarma (Jenerik)
    */
-  ipcMain.handle('db:export-table-excel', async (_, tableName: string, customFileName?: string) => {
+  ipcMain.handle('db:export-table-excel', async (event, tableName: string, customFileName?: string) => {
+    validateIpcSender(event, 'db:export-table-excel')
     try {
+      const safeTable = assertSafeTableName(tableName)
       const db = workspaceManager.getDb()
-      const rows = db.prepare(`SELECT * FROM ${tableName}`).all() as any[]
+      const rawRows = db.prepare(`SELECT * FROM "${safeTable}"`).all() as Record<string, unknown>[]
+      const rows = stripBlindIndexColumns(
+        decryptQueryResultRows(rawRows, workspaceKeyring.getActiveKeys())
+      )
 
-      const defaultName = customFileName || `${tableName.replace('TANIM_', '')}_Listesi.xlsx`
+      const defaultName = customFileName || `${safeTable.replace('TANIM_', '')}_Listesi.xlsx`
       const { canceled, filePath } = await dialog.showSaveDialog({
-        title: `${tableName} Dışa Aktar (Excel)`,
+        title: `${safeTable} Dışa Aktar (Excel)`,
         defaultPath: defaultName,
         filters: [{ name: 'Excel Dosyası', extensions: ['xlsx'] }]
       })
@@ -22,7 +51,7 @@ export function registerTableExcelHandlers(): void {
 
       const ws = XLSX.utils.json_to_sheet(rows)
       const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, ws, tableName.replace('TANIM_', '').slice(0, 31))
+      XLSX.utils.book_append_sheet(wb, ws, safeTable.replace('TANIM_', '').slice(0, 31))
       const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
       fs.writeFileSync(filePath, buffer)
 
@@ -37,10 +66,12 @@ export function registerTableExcelHandlers(): void {
    */
   ipcMain.handle(
     'db:export-table-template',
-    async (_, tableName: string, customFileName?: string) => {
+    async (event, tableName: string, customFileName?: string) => {
+      validateIpcSender(event, 'db:export-table-template')
       try {
+        const safeTable = assertSafeTableName(tableName)
         const db = workspaceManager.getDb()
-        const tableInfo = db.prepare(`PRAGMA table_info(${tableName})`).all() as {
+        const tableInfo = db.prepare(`PRAGMA table_info("${safeTable}")`).all() as {
           name: string
           type: string
           pk: number
@@ -49,9 +80,16 @@ export function registerTableExcelHandlers(): void {
         }[]
 
         const excludedCols = ['created_at', 'updated_at', 'eski_id', 'gorseller']
-        const columns = tableInfo.filter((c) => !excludedCols.includes(c.name))
+        const columns = tableInfo.filter(
+          (c) => !excludedCols.includes(c.name) && !c.name.endsWith('_bidx')
+        )
 
-        const sampleRow = db.prepare(`SELECT * FROM ${tableName} LIMIT 1`).get() as any
+        const rawSample = db.prepare(`SELECT * FROM "${safeTable}" LIMIT 1`).get() as
+          | Record<string, unknown>
+          | undefined
+        const sampleRow = rawSample
+          ? decryptQueryResultRows([rawSample], workspaceKeyring.getActiveKeys())[0]
+          : undefined
         const templateData: any[] = []
 
         if (sampleRow) {
@@ -455,9 +493,12 @@ export function registerTableExcelHandlers(): void {
                 (matchedData.tc_kimlik || matchedData.ad_soyad)
               ) {
                 if (matchedData.tc_kimlik && String(matchedData.tc_kimlik).trim() !== '') {
-                  existing = db
-                    .prepare(`SELECT * FROM TANIM_Personel WHERE tc_kimlik = ?`)
-                    .get(matchedData.tc_kimlik)
+                  const t = rewriteParameterizedSqlForCrypto(
+                    `SELECT * FROM TANIM_Personel WHERE tc_kimlik = ?`,
+                    [matchedData.tc_kimlik],
+                    workspaceKeyring.getActiveKeys()
+                  )
+                  existing = db.prepare(t.sql).get(...t.params)
                 }
                 if (!existing && matchedData.ad_soyad) {
                   existing = db
@@ -469,9 +510,12 @@ export function registerTableExcelHandlers(): void {
                 (matchedData.vergi_no || matchedData.unvan)
               ) {
                 if (matchedData.vergi_no && String(matchedData.vergi_no).trim() !== '') {
-                  existing = db
-                    .prepare(`SELECT * FROM TANIM_Firma WHERE vergi_no = ?`)
-                    .get(matchedData.vergi_no)
+                  const t = rewriteParameterizedSqlForCrypto(
+                    `SELECT * FROM TANIM_Firma WHERE vergi_no = ?`,
+                    [matchedData.vergi_no],
+                    workspaceKeyring.getActiveKeys()
+                  )
+                  existing = db.prepare(t.sql).get(...t.params)
                 }
                 if (!existing && matchedData.unvan) {
                   existing = db
@@ -491,24 +535,34 @@ export function registerTableExcelHandlers(): void {
 
             if (existing) {
               const existingPkValue = (existing as any)[pkCol]
-              const updateCols = Object.keys(matchedData).filter((c) => c !== pkCol)
+              const updateCols = Object.keys(matchedData).filter(
+                (c) => c !== pkCol && !c.endsWith('_bidx')
+              )
               if (updateCols.length > 0) {
                 const setClause = updateCols.map((c) => `"${c}" = ?`).join(', ')
-                const params = updateCols.map((c) => matchedData[c])
-                params.push(existingPkValue)
-                db.prepare(`UPDATE ${tableName} SET ${setClause} WHERE "${pkCol}" = ?`).run(
-                  ...params
+                const rawParams = updateCols.map((c) => matchedData[c])
+                rawParams.push(existingPkValue)
+                const safeTable = assertSafeTableName(tableName)
+                const t = rewriteParameterizedSqlForCrypto(
+                  `UPDATE "${safeTable}" SET ${setClause} WHERE "${pkCol}" = ?`,
+                  rawParams,
+                  workspaceKeyring.getActiveKeys()
                 )
+                db.prepare(t.sql).run(...t.params)
                 updatedCount++
               }
             } else {
-              const insertCols = Object.keys(matchedData)
+              const insertCols = Object.keys(matchedData).filter((c) => !c.endsWith('_bidx'))
               if (insertCols.length > 0) {
                 const placeholders = insertCols.map(() => '?').join(', ')
-                const params = insertCols.map((c) => matchedData[c])
-                db.prepare(
-                  `INSERT INTO ${tableName} (${insertCols.map((c) => `"${c}"`).join(', ')}) VALUES (${placeholders})`
-                ).run(...params)
+                const rawParams = insertCols.map((c) => matchedData[c])
+                const safeTable = assertSafeTableName(tableName)
+                const t = rewriteParameterizedSqlForCrypto(
+                  `INSERT INTO "${safeTable}" (${insertCols.map((c) => `"${c}"`).join(', ')}) VALUES (${placeholders})`,
+                  rawParams,
+                  workspaceKeyring.getActiveKeys()
+                )
+                db.prepare(t.sql).run(...t.params)
                 insertedCount++
               }
             }
@@ -565,7 +619,7 @@ export function registerTableExcelHandlers(): void {
 
         const placeholders = targetCols.map(() => '?').join(', ')
         const insertSql = `INSERT INTO ${target} (${targetCols.join(', ')}) VALUES (${placeholders})`
-        const stmt = db.prepare(insertSql)
+        const activeKeys = workspaceKeyring.getActiveKeys()
 
         let insertedCount = 0
         const skipReasons: string[] = []
@@ -581,7 +635,8 @@ export function registerTableExcelHandlers(): void {
             }
 
             try {
-              stmt.run(...values)
+              const t = rewriteParameterizedSqlForCrypto(insertSql, values, activeKeys)
+              db.prepare(t.sql).run(...t.params)
               insertedCount++
             } catch (rowErr: any) {
               if (skipReasons.length < 10) {

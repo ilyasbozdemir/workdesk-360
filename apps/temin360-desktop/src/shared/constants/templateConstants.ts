@@ -34,11 +34,11 @@ export const TEMPLATE_NAMES: Record<string, string> = {
   'son-alim-fiyat-cetveli': 'STANDART FORM: SON ALIM FİYAT ARAŞTIRMA VE MUKAYESE CETVELİ',
   'arastirma-mektubu': 'STANDART FORM-KİK027.0/M: PİYASA FİYAT ARAŞTIRMA VE TEKLİF İSTEME MEKTUBU',
   'birim-fiyat-teklif-cetveli': 'STANDART FORM-KİK015.2/M: BİRİM FİYAT TEKLİF CETVELİ',
-  'birim-fiyat-teklif-mektubu': 'STANDART FORM-KİK015.1/M: BİRİM FİYAT TEKLİF MEKTUBU',
+  'birim-fiyat-teklif-mektubu': 'STANDART FORM-KİK015.1/M: BİRİM FİYAT TEKLİF CETVELİ',
   'dagitim-cizelgesi': 'STANDART FORM: TEKLİF İSTEME DAĞITIM ÇİZELGESİ',
   'dagitim-cizelgesi-karma': 'STANDART FORM: TEKLİF İSTEME KARMA DAĞITIM ÇİZELGESİ',
   'fiyat-arastirma-mektubu':
-    'STANDART FORM-KİK027.0/M: BİRİM FİYAT TEKLİF MEKTUBU VE FİYAT İSTEME FORMU',
+    'STANDART FORM-KİK027.0/M: FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU',
   'fiyat-arastirmasi': 'STANDART FORM-KİK027.0/M: PİYASA FİYAT ARAŞTIRMASI FORMU',
   'piyasa-fiyat-arastirma-gorevlendirmesi':
     'STANDART FORM (4734 KİK m.22): PİYASA FİYAT ARAŞTIRMASI GÖREVLENDİRME ONAYI',

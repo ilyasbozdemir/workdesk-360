@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react'
 import { AlertTriangle, RefreshCw, X } from 'lucide-react'
 import { Button } from './Button'
+import { getRendererTelemetry } from '../../services/telemetry'
 
 interface Props {
   children: ReactNode
@@ -28,6 +29,16 @@ export class ModalErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('[ModalErrorBoundary] Modal içeriğinde hata yakalandı:', error, errorInfo)
     this.setState({ errorInfo })
+    try {
+      getRendererTelemetry().captureError(error, {
+        code: 'MODAL_ERROR_BOUNDARY',
+        severity: 'error',
+        handled: true,
+        component: this.props.modalTitle || 'ModalErrorBoundary'
+      })
+    } catch {
+      // ignore telemetry failures
+    }
 
     // Güvenlik Temizliği: Body üzerindeki kilitleri anında aç
     try {

@@ -33,6 +33,52 @@ export const dataMapping: ProcessMapping = {
       miktar: "miktar",
     },
   },
+  dosyaKonusu: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "konu",
+    aciklama: "İşin Konusu",
+  },
+  isinAdi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "konu",
+    aciklama: "İşin Adı",
+  },
+  yukleniciFirma: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "firma_id",
+    iliskiliTablo: "TANIM_Firma",
+    iliskiliSutun: "unvan",
+    varsayilan: "",
+    aciklama: "Kazanan / Yüklenici Firma Unvanı",
+  },
+  yukleniciAdresi: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "firma_id",
+    iliskiliTablo: "TANIM_Firma",
+    iliskiliSutun: "adres",
+    varsayilan: "",
+    aciklama: "Kazanan / Yüklenici Firma Adresi",
+  },
+  yukleniciIlce: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "firma_id",
+    iliskiliTablo: "TANIM_Firma",
+    iliskiliSutun: "ilce",
+    varsayilan: "",
+    aciklama: "Kazanan / Yüklenici Firma İlçesi",
+  },
+  yukleniciIl: {
+    tablo: "DATA_TeminDosyasi",
+    sutun: "firma_id",
+    iliskiliTablo: "TANIM_Firma",
+    iliskiliSutun: "il",
+    varsayilan: "",
+    aciklama: "Kazanan / Yüklenici Firma İli",
+  },
+  firmaUnvan: { aciklama: 'Şablon alanı (firmaUnvan)' },
+  genelToplam: { aciklama: 'Şablon alanı (genelToplam)' },
+  pulBedeli: { aciklama: 'Şablon alanı (pulBedeli)' },
+  sozlesmeBedeli: { aciklama: 'Şablon alanı (sozlesmeBedeli)' },
 };
 
 export const SozlesmeyeDavetMapping = dataMapping;

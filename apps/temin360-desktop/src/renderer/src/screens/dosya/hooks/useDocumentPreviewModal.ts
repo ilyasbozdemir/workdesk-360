@@ -1,166 +1,178 @@
-import React, { useMemo, useState, useCallback } from 'react'
-import { DocumentPreviewModalV3Props } from '../components/DocumentPreviewModalV3/types'
-import { useDocumentPreviewData } from '../components/DocumentPreviewModalV3/hooks/useDocumentPreviewData'
-import { useSettingsStore } from '../../../store/settingsStore'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DocumentPreviewModalV3Props } from "../components/DocumentPreviewModalV3/types";
+import { useDocumentPreviewData } from "../components/DocumentPreviewModalV3/hooks/useDocumentPreviewData";
+import { buildSanitizedDebugJson } from "../components/DocumentPreviewModalV3/utils/debugSanitizer";
+import { useSettingsStore } from "../../../store/settingsStore";
 import {
   getAdjacentStageTemplate,
   getStageById,
   getStageForTemplate,
-  IHTIYAC_RAPORU_STAGE
-} from '../components/DocumentPreviewModalV3/stages'
+  IHTIYAC_RAPORU_STAGE,
+} from "../components/DocumentPreviewModalV3/utils";
 
 export function useDocumentPreviewModal(props: DocumentPreviewModalV3Props) {
   const {
     isOpen,
     documentId,
+    persistentDocumentId,
+    scopeType,
+    scopeId,
+    scopeKey,
+    allowDuplicateCopy,
+    copyId,
+    activeTabId,
     dosyaId: propDosyaId,
     source,
     initialTemplateId,
     invitedFirms: propInvitedFirms,
+    selectedFirma,
+    initialData,
     onClose,
     currentStage: propCurrentStage,
     stage: propStage,
     isBalloon: propIsBalloon,
-    onToggleBalloon: propOnToggleBalloon
-  } = props
+    onToggleBalloon: propOnToggleBalloon,
+  } = props;
 
-  const [internalBalloon, setInternalBalloon] = useState(false)
-  const [showDebugPanel, setShowDebugPanel] = useState(false)
-  const [debugSearch, setDebugSearch] = useState('')
+  const [internalBalloon, setInternalBalloon] = useState(false);
+  const [showDebugPanel, setShowDebugPanel] = useState(false);
+  const [debugSearch, setDebugSearch] = useState("");
 
-  const isBalloon = propIsBalloon !== undefined ? propIsBalloon : internalBalloon
+  const isBalloon = propIsBalloon !== undefined
+    ? propIsBalloon
+    : internalBalloon;
 
   const setIsBalloon = useCallback(
     (val: boolean) => {
       if (propOnToggleBalloon) {
-        propOnToggleBalloon()
+        propOnToggleBalloon();
       } else {
-        setInternalBalloon(val)
+        setInternalBalloon(val);
       }
     },
-    [propOnToggleBalloon]
-  )
+    [propOnToggleBalloon],
+  );
 
-  const currentDocKey =
-    initialTemplateId ||
+  const currentDocKey = initialTemplateId ||
     documentId ||
-    (source?.kind === 'ihtiyacRaporu' ? `rapor_${source.raporId}` : null)
+    (source?.kind === "ihtiyacRaporu" ? `rapor_${source.raporId}` : null);
 
-  const [prevDocKey, setPrevDocKey] = useState<string | null>(currentDocKey)
-  const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen)
+  const prevDocOpenRef = useRef<{ docKey: string | null; isOpen: boolean }>({
+    docKey: currentDocKey,
+    isOpen,
+  });
 
   const previewData = useDocumentPreviewData({
     isOpen,
     documentId,
+    persistentDocumentId,
+    scopeType,
+    scopeId,
+    scopeKey,
+    allowDuplicateCopy,
+    copyId,
+    activeTabId,
     dosyaId: propDosyaId,
     source,
     initialTemplateId,
-    invitedFirms: propInvitedFirms
-  })
+    invitedFirms: propInvitedFirms,
+    selectedFirma: (selectedFirma as Record<string, unknown> | null) || null,
+    initialData: initialData || null,
+  });
 
-  // Belge değiştiğinde veya modal yeniden açıldığında yüzen balon durumunu sıfırla
-  if (currentDocKey !== prevDocKey || (!prevIsOpen && isOpen)) {
-    setPrevDocKey(currentDocKey)
-    setPrevIsOpen(isOpen)
-    if (isBalloon) {
-      setIsBalloon(false)
+  // Belge değiştiğinde veya modal yeniden açıldığında yüzen balon durumunu effect içinde sıfırla
+  useEffect(() => {
+    const prev = prevDocOpenRef.current;
+    const docChanged = currentDocKey !== prev.docKey;
+    const reopened = !prev.isOpen && isOpen;
+    prevDocOpenRef.current = { docKey: currentDocKey, isOpen };
+    if ((docChanged || reopened) && isBalloon) {
+      setIsBalloon(false);
     }
-  } else if (prevIsOpen !== isOpen) {
-    setPrevIsOpen(isOpen)
-  }
+  }, [currentDocKey, isOpen, isBalloon, setIsBalloon]);
 
-  const rawStage = propCurrentStage ?? propStage
-  const { disableDocumentGuidance } = useSettingsStore()
+  const rawStage = propCurrentStage ?? propStage;
+  const { disableDocumentGuidance } = useSettingsStore();
 
   const stageInfo = useMemo(() => {
-    if (source?.kind === 'ihtiyacRaporu') return IHTIYAC_RAPORU_STAGE
+    if (source?.kind === "ihtiyacRaporu") return IHTIYAC_RAPORU_STAGE;
     if (rawStage !== undefined && rawStage !== null) {
-      const found = getStageById(rawStage)
-      if (found) return found
+      const found = getStageById(rawStage);
+      if (found) return found;
     }
     return getStageForTemplate(
       previewData.selectedDocId,
       previewData.activeTemplateConf?.category,
-      source?.kind
-    )
-  }, [source?.kind, rawStage, previewData.selectedDocId, previewData.activeTemplateConf?.category])
+      source?.kind,
+    );
+  }, [
+    source?.kind,
+    rawStage,
+    previewData.selectedDocId,
+    previewData.activeTemplateConf?.category,
+  ]);
 
   const nextTemplate = useMemo(() => {
     return getAdjacentStageTemplate(
       previewData.selectedDocId,
       stageInfo.id,
       previewData.templateOptions,
-      'next'
-    )
-  }, [previewData.selectedDocId, stageInfo.id, previewData.templateOptions])
+      "next",
+    );
+  }, [previewData.selectedDocId, stageInfo.id, previewData.templateOptions]);
 
   const prevTemplate = useMemo(() => {
     return getAdjacentStageTemplate(
       previewData.selectedDocId,
       stageInfo.id,
       previewData.templateOptions,
-      'prev'
-    )
-  }, [previewData.selectedDocId, stageInfo.id, previewData.templateOptions])
+      "prev",
+    );
+  }, [previewData.selectedDocId, stageInfo.id, previewData.templateOptions]);
 
   const handleClose = useCallback(() => {
     if (previewData.isDirty) {
       const confirmClose = window.confirm(
-        'Belgede kaydedilmemiş değişiklikler var. Kaydetmeden çıkmak istediğinizden emin misiniz?'
-      )
+        "Belgede kaydedilmemiş değişiklikler var. Kaydetmeden çıkmak istediğinizden emin misiniz?",
+      );
       if (!confirmClose) {
-        return
+        return;
       }
     }
-    setIsBalloon(false)
-    onClose()
-  }, [onClose, previewData.isDirty, setIsBalloon])
+    setIsBalloon(false);
+    onClose();
+  }, [onClose, previewData.isDirty, setIsBalloon]);
 
-  const docTitle =
-    previewData.activeTemplateConf?.title ||
+  const docTitle = previewData.activeTemplateConf?.title ||
     previewData.activeTemplateConf?.standartFormAdi ||
-    previewData.activeTemplateConf?.name?.replace(/([A-Z])/g, ' $1').trim() ||
-    'Belge Önizleme'
-
-  const debugData = useMemo(
-    () => ({
-      isLoading: previewData.isLoading,
-      previewScale: previewData.previewScale,
-      orientation: previewData.orientation,
-      selectedDocId: previewData.selectedDocId,
-      isEditingMode: previewData.isEditingMode,
-      formData: previewData.formData,
-      personelListesi: previewData.personelListesi,
-      firmaListesi: previewData.firmaListesi,
-      birimListesi: previewData.birimListesi,
-      localShowLogoLeft: previewData.localShowLogoLeft,
-      localShowLogoRight: previewData.localShowLogoRight,
-      templateOptions: previewData.templateOptions,
-      previewContainerRef: '[React Ref]',
-      ActiveComponent:
-        previewData.ActiveComponent?.displayName || previewData.ActiveComponent?.name || null,
-      setFormData: typeof previewData.setFormData,
-      onSelectTemplate: typeof previewData.setSelectedDocId
-    }),
-    [previewData]
-  )
+    previewData.activeTemplateConf?.name?.replace(/([A-Z])/g, " $1").trim() ||
+    "Belge Önizleme";
 
   const debugJson = useMemo(
     () =>
-      JSON.stringify(
-        debugData,
-        (_key, value) => {
-          if (value === undefined) return '[undefined]'
-          if (typeof value === 'function') {
-            return `[Function: ${value.name || 'anonymous'}]`
-          }
-          if (typeof value === 'bigint') return value.toString()
-          return value
-        },
-        2
-      ),
-    [debugData]
-  )
+      buildSanitizedDebugJson({
+        isLoading: previewData.isLoading,
+        previewScale: previewData.previewScale,
+        orientation: previewData.orientation,
+        selectedDocId: previewData.selectedDocId,
+        isEditingMode: previewData.isEditingMode,
+        localShowLogoLeft: previewData.localShowLogoLeft,
+        localShowLogoRight: previewData.localShowLogoRight,
+        formData: (previewData.formData || {}) as Record<string, unknown>,
+        layers: previewData.documentLayers,
+      }),
+    [
+      previewData.isLoading,
+      previewData.previewScale,
+      previewData.orientation,
+      previewData.selectedDocId,
+      previewData.isEditingMode,
+      previewData.localShowLogoLeft,
+      previewData.localShowLogoRight,
+      previewData.formData,
+      previewData.documentLayers,
+    ],
+  );
 
   return {
     isBalloon,
@@ -176,6 +188,6 @@ export function useDocumentPreviewModal(props: DocumentPreviewModalV3Props) {
     debugSearch,
     setDebugSearch,
     debugJson,
-    ...previewData
-  }
+    ...previewData,
+  };
 }

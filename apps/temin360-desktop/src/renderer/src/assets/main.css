@@ -1,5 +1,39 @@
 @import 'tailwindcss';
 
+/* ==========================================================================
+   INTERMEDIATE COLOR SHADES (Tailwind v4)
+   Kod tabanında yoğun kullanılan ara tonlar (55, 150, 250, 350, 450, 550,
+   650, 750, 850, 955) Tailwind varsayılan skalasında olmadığı için dark/light
+   modda arka plan ve metinlerin şeffaf/bozuk görünmesini engeller.
+   ========================================================================== */
+@theme {
+  --color-slate-55: #f3f5f8;
+  --color-slate-150: #e9eef4;
+  --color-slate-250: #d7dfe9;
+  --color-slate-350: #b0becf;
+  --color-slate-450: #7c8ca1;
+  --color-slate-550: #55657a;
+  --color-slate-650: #3d4b5f;
+  --color-slate-750: #283446;
+  --color-slate-850: #162030;
+  --color-slate-955: #0b1120;
+
+  --color-blue-450: #4c93f8;
+  --color-blue-650: #2157d8;
+  --color-blue-955: #122147;
+
+  --color-indigo-650: #4840d8;
+  --color-indigo-850: #282669;
+  --color-indigo-955: #17163d;
+
+  --color-emerald-250: #8ae5bc;
+  --color-emerald-450: #1cc98c;
+  --color-emerald-955: #06281f;
+
+  --color-amber-955: #351605;
+  --color-rose-650: #d11748;
+}
+
 @custom-variant dark (.dark &);
 /* Low-height screens & standard 1080p desktop with taskbar (viewport height <= 1080px) */
 @custom-variant short (@media (max-height: 1080px));
@@ -8,17 +42,17 @@
 
 :root {
   color-scheme: light;
-  /* Dynamic CSS variable mappings for Light Mode (Crisp Grayscale Default) */
+  /* Dynamic CSS variable mappings for Light Mode (Soft Off-White Default) */
   --theme-primary: var(--accent-200, #18181b);
   --theme-primary-hover: var(--accent-100, #27272a);
-  --theme-bg-100: var(--bg-100, #ffffff);
-  --theme-bg-200: var(--bg-200, #fafafa);
-  --theme-bg-300: var(--bg-300, #f4f4f5);
-  --theme-text-100: var(--text-100, #09090b);
-  --theme-text-200: var(--text-200, #71717a);
+  --theme-bg-100: var(--bg-100, #f5f5f2);
+  --theme-bg-200: var(--bg-200, #fafaf8);
+  --theme-bg-300: var(--bg-300, #ecece7);
+  --theme-text-100: var(--text-100, #18181b);
+  --theme-text-200: var(--text-200, #63636a);
   /* Dynamic border & scrollbar mappings */
-  --theme-border-100: var(--primary-100, #e4e4e7);
-  --theme-border-200: var(--primary-200, #d4d4d8);
+  --theme-border-100: var(--primary-100, #e4e4de);
+  --theme-border-200: var(--primary-200, #d4d4cc);
 
   /* Sidebar styling variables (Customizable) */
   --theme-sidebar-bg: var(--sidebar-bg, #09090b);
@@ -43,16 +77,16 @@
 
 .dark {
   color-scheme: dark;
-  /* Dynamic CSS variable mappings for Dark Mode */
+  /* Dynamic CSS variable mappings for Dark Mode (Balanced Charcoal Default) */
   --theme-primary: var(--accent-100, #3b82f6);
   --theme-primary-hover: var(--accent-200, #2563eb);
-  --theme-bg-100: var(--bg-100-dark, #09090b);
-  --theme-bg-200: var(--bg-200-dark, #18181b);
-  --theme-bg-300: var(--bg-300-dark, #09090b);
-  --theme-text-100: var(--text-100-dark, #f4f4f5);
-  --theme-text-200: var(--text-200-dark, #a1a1aa);
-  --theme-border-100: var(--primary-100-dark, #27272a);
-  --theme-border-200: var(--primary-200-dark, #3f3f46);
+  --theme-bg-100: var(--bg-100, #111114);
+  --theme-bg-200: var(--bg-200, #19191e);
+  --theme-bg-300: var(--bg-300, #232329);
+  --theme-text-100: var(--text-100, #ececef);
+  --theme-text-200: var(--text-200, #a1a1aa);
+  --theme-border-100: var(--primary-100, #26262c);
+  --theme-border-200: var(--primary-200, #36363e);
 
   /* Sidebar styling variables (Customizable dark defaults if not overridden) */
   --theme-sidebar-bg: var(--sidebar-bg, #09090b);
@@ -65,6 +99,14 @@
   --theme-sidebar-active-border: var(--theme-sidebar-active-border, rgba(255, 255, 255, 0.15));
 }
 
+@layer base {
+  html,
+  body {
+    background-color: var(--theme-bg-100);
+    color: var(--theme-text-100);
+  }
+}
+
 @layer utilities {
   .border-slate-100 {
     border-color: var(--theme-border-100);
@@ -74,16 +116,30 @@
   }
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: theme('colors.slate.700');
+    background-color: theme('colors.slate.300');
     border-radius: 20px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: theme('colors.slate.400');
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: theme('colors.slate.700');
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background-color: theme('colors.slate.600');
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 

@@ -67,21 +67,6 @@ export function useTemaScreen() {
     }))
   }
 
-  const applyThemeVars = (cssText: string): void => {
-    const root = document.documentElement
-    const lines = cssText.split('\n')
-    lines.forEach((line) => {
-      const parts = line.split(':')
-      if (parts.length >= 2) {
-        const key = parts[0].trim()
-        const value = parts.slice(1).join(':').replace(';', '').trim()
-        if (key.startsWith('--')) {
-          root.style.setProperty(key, value)
-        }
-      }
-    })
-  }
-
   const applyPlaygroundToEditor = (): void => {
     const cssText = stringifyCssVariables(playgroundVars)
     if (designerMode === 'light') {
@@ -118,8 +103,6 @@ export function useTemaScreen() {
 
       setThemeLightVars(nextLight)
       setThemeDarkVars(nextDark)
-      applyThemeVars(nextLight)
-      applyThemeVars(nextDark)
 
       showStatus('Tema başarıyla kaydedildi ve uygulandı!')
     } catch (error) {
@@ -177,8 +160,6 @@ Not: --sidebar-active-bg için rgba(r, g, b, opaklık) formatında (örn: rgba(0
       })
       setThemeLightVars(localLight)
       setThemeDarkVars(localDark)
-      applyThemeVars(localLight)
-      applyThemeVars(localDark)
       showStatus('Tema başarıyla kaydedildi ve uygulandı!')
     } catch (error) {
       console.error(error)
@@ -199,8 +180,6 @@ Not: --sidebar-active-bg için rgba(r, g, b, opaklık) formatında (örn: rgba(0
       })
       setThemeLightVars(light)
       setThemeDarkVars(dark)
-      applyThemeVars(light)
-      applyThemeVars(dark)
       showStatus(`${name} teması başarıyla uygulandı!`)
     } catch (error) {
       console.error(error)

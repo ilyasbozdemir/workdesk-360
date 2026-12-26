@@ -5,7 +5,13 @@
     "src/renderer/src/**/*",
     "src/renderer/src/**/*.tsx",
     "src/preload/*.d.ts",
-    "src/shared/**/*"
+    "src/shared/**/*",
+    "../../packages/direct-procurement-core/src/contracts/**/*"
+  ],
+  "exclude": [
+    "src/renderer/src/screens/system/harici-aktarim/__tests__/hariciAktarimRealSchema.test.ts",
+    "src/renderer/src/screens/system/harici-aktarim/__tests__/hariciAktarimRealSqlite.test.ts",
+    "src/renderer/src/services/__tests__/ihtiyacRaporuRealSqliteRollback.test.ts"
   ],
   "compilerOptions": {
     "composite": true,
@@ -15,7 +21,7 @@
     "baseUrl": ".",
     "paths": {
       "@renderer/*": ["src/renderer/src/*"],
-      "@temin360/contracts": ["../../packages/contracts/index.ts"],
+      "@temin360/direct-procurement-core/contracts": ["../../packages/direct-procurement-core/src/contracts/index.ts"],
       "@workdesk-360/workflow-engine": ["../../packages/workflow-engine/src/index.ts"]
     }
   }

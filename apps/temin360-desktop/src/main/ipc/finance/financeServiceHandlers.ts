@@ -1,5 +1,7 @@
 import { ipcMain } from 'electron'
+import { decryptQueryResultRows } from '@dt/database'
 import { workspaceManager } from '../../database/workspace'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
 import { validateIpcSender } from '../utils/senderGuard'
 
 export interface IncomingProcurementItem {
@@ -53,21 +55,26 @@ export function registerFinanceServiceHandlers(): void {
           COALESCE(d.tur, 'mal') as aliciTur,
           COALESCE(
             f.unvan,
-            (SELECT tf.unvan FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1),
+            (SELECT tf.unvan FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1),
             'Yüklenici Belirlenmedi'
           ) as kazananFirma,
           COALESCE(
             f.vergi_no,
-            (SELECT tf.vergi_no FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT tf2.vergi_no FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1),
+            (SELECT f2.vergi_no FROM DATA_TeminFirma tf JOIN TANIM_Firma f2 ON f2.id = tf.firma_id WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT f3.vergi_no FROM DATA_TeminFirma tf2 JOIN TANIM_Firma f3 ON f3.id = tf2.firma_id WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1),
             '-'
           ) as kazananVergiNo,
-          COALESCE(f.hesap_no, '-') as kazananIban,
+          COALESCE(
+            (SELECT bh.iban FROM TANIM_FirmaBankaHesabi bh WHERE bh.firma_id = f.id AND bh.varsayilan_mi = 1 AND bh.aktif_mi = 1 LIMIT 1),
+            f.iban,
+            f.hesap_no,
+            '-'
+          ) as kazananIban,
           COALESCE(
             NULLIF(d.yaklasik_maliyet, 0),
-            (SELECT tf.teklif_toplami FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT MIN(tf2.teklif_toplami) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0),
+            (SELECT ROUND(tf.teklif_toplami_kurus / 100.0, 2) FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT ROUND(MIN(tf2.teklif_toplami_kurus) / 100.0, 2) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0),
             0
           ) as brutTutar,
           COALESCE(d.kesinti_damga, 0) as damgaVergisi,
@@ -86,7 +93,8 @@ export function registerFinanceServiceHandlers(): void {
         WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
         ORDER BY d.id DESC
       `
-      return db.prepare(sql).all() as IncomingProcurementItem[]
+      const rows = db.prepare(sql).all() as Record<string, unknown>[]
+      return decryptQueryResultRows(rows, workspaceKeyring.getActiveKeys()) as unknown as IncomingProcurementItem[]
     } catch (err: any) {
       console.warn('[FinanceService] get-incoming-procurements error:', err?.message || err)
       return []
@@ -153,7 +161,7 @@ export function registerFinanceServiceHandlers(): void {
           updated_at = datetime('now')
         WHERE id = ?
       `
-      const maliNotFull = `[5018 Mali Onay ${new Date().toLocaleDateString('tr-TR')}]: Fatura No: ${payload.faturaNo || '-'}, Tutar: ${payload.netTutar} ₺${payload.maliNot ? ` - Not: ${payload.maliNot}` : ''}`
+      const maliNotFull = `[5018 Mali Onay ${new Date().toLocaleDateString('tr-TR')}]: Fatura No: ${payload.faturaNo || '-'}, Tutar: ${payload.netTutar} TL${payload.maliNot ? ` - Not: ${payload.maliNot}` : ''}`
 
       const info = db.prepare(updateSql).run(
         payload.netTutar,
@@ -190,21 +198,26 @@ export function registerFinanceServiceHandlers(): void {
           COALESCE(d.konu, 'Doğrudan Temin Hak Sahibi Ödemesi') as konu,
           COALESCE(
             f.unvan,
-            (SELECT tf.unvan FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1),
+            (SELECT tf.unvan FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1),
             'Yüklenici Belirlenmedi'
           ) as alacakliUnvan,
           COALESCE(
             f.vergi_no,
-            (SELECT tf.vergi_no FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT tf2.vergi_no FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1),
+            (SELECT f2.vergi_no FROM DATA_TeminFirma tf JOIN TANIM_Firma f2 ON f2.id = tf.firma_id WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT f3.vergi_no FROM DATA_TeminFirma tf2 JOIN TANIM_Firma f3 ON f3.id = tf2.firma_id WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1),
             '-'
           ) as alacakliVkn,
-          COALESCE(f.hesap_no, '-') as alacakliIban,
+          COALESCE(
+            (SELECT bh.iban FROM TANIM_FirmaBankaHesabi bh WHERE bh.firma_id = f.id AND bh.varsayilan_mi = 1 AND bh.aktif_mi = 1 LIMIT 1),
+            f.iban,
+            f.hesap_no,
+            '-'
+          ) as alacakliIban,
           COALESCE(
             NULLIF(d.yaklasik_maliyet, 0),
-            (SELECT tf.teklif_toplami FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT MIN(tf2.teklif_toplami) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0),
+            (SELECT ROUND(tf.teklif_toplami_kurus / 100.0, 2) FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT ROUND(MIN(tf2.teklif_toplami_kurus) / 100.0, 2) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0),
             0
           ) as brutTutar,
           COALESCE(d.kesinti_damga, 0) as damgaVergisi,
@@ -219,7 +232,8 @@ export function registerFinanceServiceHandlers(): void {
         WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
         ORDER BY d.id DESC
       `
-      return db.prepare(sql).all()
+      const rows = db.prepare(sql).all() as Record<string, unknown>[]
+      return decryptQueryResultRows(rows, workspaceKeyring.getActiveKeys())
     } catch (err: any) {
       console.warn('[AccountingService] get-mif-drafts error:', err?.message || err)
       return []
@@ -240,21 +254,26 @@ export function registerFinanceServiceHandlers(): void {
           COALESCE(d.harcama_birimi, b.ad, 'Harcama Birimi') as harcamaBirimi,
           COALESCE(
             f.unvan,
-            (SELECT tf.unvan FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1),
+            (SELECT tf.unvan FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1),
             'Yüklenici Belirlenmedi'
           ) as hakSahibiAdi,
           COALESCE(
             f.vergi_no,
-            (SELECT tf.vergi_no FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT tf2.vergi_no FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0 ORDER BY tf2.teklif_toplami ASC, tf2.id ASC LIMIT 1),
+            (SELECT f2.vergi_no FROM DATA_TeminFirma tf JOIN TANIM_Firma f2 ON f2.id = tf.firma_id WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT f3.vergi_no FROM DATA_TeminFirma tf2 JOIN TANIM_Firma f3 ON f3.id = tf2.firma_id WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1),
             '-'
           ) as hakSahibiVkn,
-          COALESCE(f.hesap_no, '-') as hakSahibiIban,
+          COALESCE(
+            (SELECT bh.iban FROM TANIM_FirmaBankaHesabi bh WHERE bh.firma_id = f.id AND bh.varsayilan_mi = 1 AND bh.aktif_mi = 1 LIMIT 1),
+            f.iban,
+            f.hesap_no,
+            '-'
+          ) as hakSahibiIban,
           COALESCE(
             NULLIF(d.yaklasik_maliyet, 0),
-            (SELECT tf.teklif_toplami FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND (tf.kazanan_mi = 1 OR tf.kazandi_mi = 1) LIMIT 1),
-            (SELECT MIN(tf2.teklif_toplami) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami, 0) > 0),
+            (SELECT ROUND(tf.teklif_toplami_kurus / 100.0, 2) FROM DATA_TeminFirma tf WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' LIMIT 1),
+            (SELECT ROUND(MIN(tf2.teklif_toplami_kurus) / 100.0, 2) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0),
             0
           ) as brutTutar,
           COALESCE(d.kesinti_damga, 0) as damgaVergisi,
@@ -270,7 +289,8 @@ export function registerFinanceServiceHandlers(): void {
         WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
         ORDER BY d.id DESC
       `
-      return db.prepare(sql).all()
+      const rows = db.prepare(sql).all() as Record<string, unknown>[]
+      return decryptQueryResultRows(rows, workspaceKeyring.getActiveKeys())
     } catch (err: any) {
       console.warn('[AccountingService] get-oeb-drafts error:', err?.message || err)
       return []

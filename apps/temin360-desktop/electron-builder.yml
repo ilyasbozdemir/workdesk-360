@@ -26,6 +26,7 @@ directories:
 files:
   - out/**/*
   - package.json
+  - CHANGELOG.md
   - '!**/.vscode/*'
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
@@ -48,6 +49,17 @@ win:
       arch:
         - x64
 nsis:
+  unicode: true
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  language: '1055'
+  installerLanguages:
+    - tr_TR
+  license: build/license.txt
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: TEMİN 360
   uninstallDisplayName: TEMİN 360

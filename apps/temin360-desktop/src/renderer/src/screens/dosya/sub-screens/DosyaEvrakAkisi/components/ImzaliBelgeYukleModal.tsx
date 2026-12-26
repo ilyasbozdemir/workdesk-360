@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { X, Upload, FileCheck, Check, ArrowUp, ArrowDown } from 'lucide-react'
+import { guessDocumentTemplateCodeFromFileName } from '@temin360/direct-procurement-core'
 
 export interface SelectedUploadFile {
   id: string
@@ -30,59 +31,10 @@ export function ImzaliBelgeYukleModal({
   const [items, setItems] = useState<SelectedUploadFile[]>([])
   const [isSaving, setIsSaving] = useState(false)
 
-  // Otomatik Akıllı Eşleştirme Heuristiği
+  // Otomatik Akıllı Eşleştirme Heuristiği (direct-procurement-core tek kaynak)
   const guessTemplateCode = (fileName: string): string => {
     if (initialTargetCode) return initialTargetCode
-    const lower = fileName.toLowerCase()
-    if (lower.includes('ihtiyaç') || lower.includes('ihtiyac') || lower.includes('lüzum') || lower.includes('talep')) {
-      return 'ihtiyac-listesi'
-    }
-    if (lower.includes('onay')) {
-      return 'dogrudan-temin-onay-belgesi'
-    }
-    if (lower.includes('harcama') && lower.includes('talimat')) {
-      return 'harcama-talimati'
-    }
-    if (lower.includes('görev') || lower.includes('gorev') || lower.includes('atama')) {
-      return 'piyasa-fiyat-arastirma-gorevlendirmesi'
-    }
-    if (lower.includes('teklif') && lower.includes('isteme')) {
-      return 'fiyat-arastirma-mektubu'
-    }
-    if (lower.includes('birim') && lower.includes('fiyat')) {
-      return 'birim-fiyat-teklif-mektubu'
-    }
-    if (lower.includes('piyasa') || lower.includes('tutanak') || lower.includes('arastirma')) {
-      return 'piyasa-fiyat-arastirma-tutanagi'
-    }
-    if (lower.includes('maliyet')) {
-      return 'yaklasik-maliyet-cetveli'
-    }
-    if (lower.includes('kabul') && lower.includes('teklif')) {
-      return 'kabul-edilen-teklif'
-    }
-    if (lower.includes('karar') || lower.includes('sonuç') || lower.includes('sonuc')) {
-      return 'dogrudan-temin-onay-belgesi'
-    }
-    if (lower.includes('sözleşme') || lower.includes('sozlesme')) {
-      return 'dogrudan-temin-sozlesmesi'
-    }
-    if (lower.includes('sipariş') || lower.includes('siparis')) {
-      return 'fiyat-arastirma-mektubu'
-    }
-    if (lower.includes('muayene') || lower.includes('kabul')) {
-      return 'muayene-kabul-tutanagi'
-    }
-    if (lower.includes('teslim') || lower.includes('tesellüm') || lower.includes('tesellum')) {
-      return 'luzum-muzekkeresi-teslim-tesellum'
-    }
-    if (lower.includes('ödeme') || lower.includes('odeme') || lower.includes('mif') || lower.includes('tahakkuk')) {
-      return 'odeme-yazisi'
-    }
-    if (lower.includes('harcama') || lower.includes('pusula') || lower.includes('makbuz')) {
-      return 'harcama-pusulasi'
-    }
-    return ''
+    return guessDocumentTemplateCodeFromFileName(fileName)
   }
 
   useEffect(() => {

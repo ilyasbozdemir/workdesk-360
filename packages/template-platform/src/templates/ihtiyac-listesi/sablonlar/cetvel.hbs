@@ -1,0 +1,7 @@
+{{> ust}}{{> bilgi}}
+<h2 style="text-align:center;font-size:1.1em;text-transform:uppercase;margin:1.5em 0 1em">{{baslik}}</h2>
+{{#if firma}}
+<p><b>{{alan "firma_ad" firma.ad}}</b><br>{{alan "firma_adres" firma.adres}}</p>
+{{/if}}
+{{> tablo toplam=true}}
+{{> imza}}

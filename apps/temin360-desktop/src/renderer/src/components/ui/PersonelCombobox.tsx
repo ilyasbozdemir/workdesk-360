@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react'
-import { useClickOutside } from '../../hooks/useClickOutside'
-import { Search, ChevronDown, Check, X, UserPlus, User, Building2 } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Building2, Check, ChevronDown, Search, User, UserPlus, X } from 'lucide-react'
 
 export interface PersonelOption {
   id: number
@@ -20,6 +20,13 @@ interface PersonelComboboxProps {
   compact?: boolean
 }
 
+interface DropdownCoords {
+  left: number
+  width: number
+  top?: number
+  bottom?: number
+}
+
 export function PersonelCombobox({
   personeller,
   selectedId,
@@ -32,7 +39,9 @@ export function PersonelCombobox({
   const [isOpen, setIsOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedBirimFilter, setSelectedBirimFilter] = useState<string>('ALL')
+  const [coords, setCoords] = useState<DropdownCoords | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const dropdownRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const selectedPerson = useMemo(() => {
@@ -70,33 +79,66 @@ export function PersonelCombobox({
     })
   }, [personeller, searchTerm, selectedBirimFilter])
 
-  useClickOutside(
-    containerRef,
-    () => {
-      setIsOpen(false)
-      setSearchTerm('')
-    },
-    isOpen
-  )
+  const updatePosition = (): void => {
+    const el = containerRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const openUpward = spaceBelow < 300 && rect.top > spaceBelow
+    if (openUpward) {
+      setCoords({
+        left: rect.left,
+        width: rect.width,
+        bottom: window.innerHeight - rect.top + 4
+      })
+    } else {
+      setCoords({
+        left: rect.left,
+        width: rect.width,
+        top: rect.bottom + 4
+      })
+    }
+  }
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => {
-        searchInputRef.current?.focus()
-      }, 50)
+    if (!isOpen) return
+    updatePosition()
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus()
+    }, 30)
+
+    const handleScrollOrResize = (): void => updatePosition()
+    window.addEventListener('resize', handleScrollOrResize)
+    window.addEventListener('scroll', handleScrollOrResize, true)
+
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('resize', handleScrollOrResize)
+      window.removeEventListener('scroll', handleScrollOrResize, true)
     }
   }, [isOpen])
 
-  // Escape key to close
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+    if (!isOpen) return
+    const handleMouseDown = (e: MouseEvent): void => {
+      const target = e.target as Node
+      if (containerRef.current?.contains(target)) return
+      if (dropdownRef.current?.contains(target)) return
+      setIsOpen(false)
+      setSearchTerm('')
+    }
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
         setIsOpen(false)
         setSearchTerm('')
       }
     }
+    document.addEventListener('mousedown', handleMouseDown)
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [isOpen])
 
   return (
@@ -108,6 +150,9 @@ export function PersonelCombobox({
       <div
         onClick={() => {
           if (!disabled) {
+            if (!isOpen) {
+              updatePosition()
+            }
             setIsOpen(!isOpen)
             setSearchTerm('')
           }
@@ -160,7 +205,7 @@ export function PersonelCombobox({
                 onChange(null)
               }}
               title="Seçimi Kaldır"
-              className="p-0.5 text-slate-400 hover:text-rose-500 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+              className="p-0.5 text-slate-400 hover:text-rose-500 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
             >
               <X className="w-3 h-3" />
             </button>
@@ -173,112 +218,126 @@ export function PersonelCombobox({
         </div>
       </div>
 
-      {/* Autocomplete Dropdown Menu */}
-      {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl p-1.5 max-h-72 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100">
-          {/* Birim Filtresi ve Arama Input */}
-          {distinctUnits.length > 0 && (
-            <div className="flex items-center gap-1.5 mb-1.5 px-1">
-              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <select
-                data-testid="personel-combobox-birim-filter"
-                value={selectedBirimFilter}
-                onChange={(e) => setSelectedBirimFilter(e.target.value)}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full px-2 py-1 text-[11px] font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                <option value="ALL">Tüm Birimler ({personeller.length})</option>
-                {distinctUnits.map((unitName) => (
-                  <option key={unitName} value={unitName}>
-                    🏢 {unitName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div className="relative mb-1.5">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              placeholder="İsim, unvan veya birim ile ara..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
-            />
-          </div>
-
-          {/* Personel Listesi */}
-          <div className="overflow-y-auto max-h-48 custom-scrollbar space-y-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                onChange(null)
-                setIsOpen(false)
-                setSearchTerm('')
-              }}
-              className="w-full text-left px-2.5 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors flex items-center justify-between font-medium cursor-pointer"
-            >
-              <span>-- Boş Bırak / Seçimi Kaldır --</span>
-              <X className="w-3 h-3" />
-            </button>
-
-            {filteredList.length === 0 ? (
-              <div className="py-4 text-center text-xs text-slate-400">
-                Eşleşen personel bulunamadı
+      {/* Portal Dropdown Menu — tablo/kart overflow sınırları tarafından kırpılmaz */}
+      {isOpen &&
+        coords &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            style={{
+              position: 'fixed',
+              left: coords.left,
+              width: Math.max(coords.width, 280),
+              ...(coords.top !== undefined ? { top: coords.top } : {}),
+              ...(coords.bottom !== undefined ? { bottom: coords.bottom } : {})
+            }}
+            className="z-[9999] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl p-1.5 max-h-72 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100"
+          >
+            {/* Birim Filtresi ve Arama Input */}
+            {distinctUnits.length > 0 && (
+              <div className="flex items-center gap-1.5 mb-1.5 px-1">
+                <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <select
+                  data-testid="personel-combobox-birim-filter"
+                  value={selectedBirimFilter}
+                  onChange={(e) => setSelectedBirimFilter(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full px-2 py-1 text-[11px] font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <option value="ALL">Tüm Birimler ({personeller.length})</option>
+                  {distinctUnits.map((unitName) => (
+                    <option key={unitName} value={unitName}>
+                      {unitName}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : (
-              filteredList.map((p) => {
-                const isSelected = p.id === selectedId
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      onChange(p.id)
-                      setIsOpen(false)
-                      setSearchTerm('')
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 text-xs rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
-                      isSelected
-                        ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold'
-                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0 pr-2">
-                      <div
-                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                          isSelected
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                        }`}
-                      >
-                        {p.ad_soyad ? (
-                          p.ad_soyad.substring(0, 2).toLocaleUpperCase('tr-TR')
-                        ) : (
-                          <User className="w-3 h-3" />
-                        )}
-                      </div>
-                      <div className="truncate">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                          {p.ad_soyad}
-                        </div>
-                        <div className="text-[10px] text-slate-400 truncate">
-                          {cleanUnvan(p.unvan)}
-                          {p.birim ? `${p.unvan ? ' • ' : ''}${p.birim}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                    )}
-                  </button>
-                )
-              })
             )}
-          </div>
-        </div>
-      )}
+            <div className="relative mb-1.5">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="İsim, unvan veya birim ile ara..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+              />
+            </div>
+
+            {/* Personel Listesi */}
+            <div className="overflow-y-auto max-h-48 custom-scrollbar space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(null)
+                  setIsOpen(false)
+                  setSearchTerm('')
+                }}
+                className="w-full text-left px-2.5 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors flex items-center justify-between font-medium cursor-pointer"
+              >
+                <span>-- Boş Bırak / Seçimi Kaldır --</span>
+                <X className="w-3 h-3" />
+              </button>
+
+              {filteredList.length === 0 ? (
+                <div className="py-4 text-center text-xs text-slate-400">
+                  Eşleşen personel bulunamadı
+                </div>
+              ) : (
+                filteredList.map((p) => {
+                  const isSelected = p.id === selectedId
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        onChange(p.id)
+                        setIsOpen(false)
+                        setSearchTerm('')
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 text-xs rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
+                        isSelected
+                          ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0 pr-2">
+                        <div
+                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                            isSelected
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {p.ad_soyad ? (
+                            p.ad_soyad.substring(0, 2).toLocaleUpperCase('tr-TR')
+                          ) : (
+                            <User className="w-3 h-3" />
+                          )}
+                        </div>
+                        <div className="truncate">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {p.ad_soyad}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {cleanUnvan(p.unvan)}
+                            {p.birim ? `${p.unvan ? ' • ' : ''}${p.birim}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      {isSelected && (
+                        <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                      )}
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

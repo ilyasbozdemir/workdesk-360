@@ -3,12 +3,16 @@ import {
   AlertTriangle,
   Cloud,
   CloudDownload,
+  CloudOff,
+  CloudUpload,
   Info,
   Loader2,
   RefreshCw,
   ShieldCheck
 } from 'lucide-react'
 import { Modal } from '../ui/Modal'
+import { CloudConflictDialog } from '../ui/google-drive/CloudConflictDialog'
+import type { PendingSoftConflict } from '../ui/google-drive/MultiDeviceAwarenessBanner'
 import {
   formatFileSize,
   evaluateNewerVersion,
@@ -16,6 +20,7 @@ import {
 } from '../ui/google-drive/gdriveUtils'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useClickOutside } from '../../hooks/useClickOutside'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 
 export function GoogleDriveFooterWidget(): React.JSX.Element | null {
   const { fileName, activeMeta } = useWorkspaceStore()
@@ -28,6 +33,9 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
   const [newerFile, setNewerFile] = useState<GDriveFile | null>(null)
   const [isConflict, setIsConflict] = useState(false)
   const [showUpdateModal, setShowUpdateModal] = useState(false)
+  const [showConflictDialog, setShowConflictDialog] = useState(false)
+  const [pendingConflict, setPendingConflict] = useState<PendingSoftConflict | null>(null)
+  const [isForceUploading, setIsForceUploading] = useState(false)
   const [showPopover, setShowPopover] = useState(false)
   const [syncActivity, setSyncActivity] = useState<{
     status: 'idle' | 'uploading' | 'synced' | 'error'
@@ -35,15 +43,32 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
   }>({ status: 'idle' })
   const popoverRef = useRef<HTMLDivElement>(null)
   const isCheckingRef = useRef(false)
+  const isOnline = useOnlineStatus()
 
   const checkGoogleDriveUpdates = async (silent = false): Promise<void> => {
     if (!window.electron?.ipcRenderer) return
+    if (!isOnline) {
+      setIsChecking(false)
+      return
+    }
     if (isCheckingRef.current) return
     isCheckingRef.current = true
     if (!silent) setIsChecking(true)
 
     try {
       const settings = await window.electron.ipcRenderer.invoke('db:get-settings')
+      const gdriveState = await window.electron.ipcRenderer
+        .invoke('workspace:get-gdrive-state')
+        .catch(() => null)
+      if (gdriveState?.disconnectedAt) {
+        setIsConfigured(false)
+        setHasNewerVersion(false)
+        setNewerFile(null)
+        setIsConflict(false)
+        setLastSyncTime(null)
+        setIsChecking(false)
+        return
+      }
       const hasDrive =
         !!settings?.gdriveAccessToken ||
         !!settings?.gdriveRefreshToken ||
@@ -51,16 +76,24 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       setIsConfigured(hasDrive)
 
       if (!hasDrive) {
+        setHasNewerVersion(false)
+        setNewerFile(null)
+        setIsConflict(false)
         setIsChecking(false)
-        isCheckingRef.current = false
         return
       }
 
-      setLastSyncTime(settings?.lastGdriveSync || null)
-      const lastFileId = settings?.lastBackupFileId
-      const lastFileName = settings?.lastBackupFileName
-      const knownBackupIds: string[] = Array.isArray(settings?.knownBackupFileIds)
-        ? (settings.knownBackupFileIds as string[])
+      setLastSyncTime(gdriveState?.state?.last_sync_at || settings?.lastGdriveSync || null)
+      const lastFileId = gdriveState?.state?.last_backup_file_id || settings?.lastBackupFileId
+      const lastFileName = gdriveState?.state?.last_backup_file_name || settings?.lastBackupFileName
+      const knownBackupIds: string[] = Array.from(
+        new Set([
+          ...(Array.isArray(settings?.knownBackupFileIds) ? settings.knownBackupFileIds : []),
+          ...(Array.isArray(gdriveState?.knownBackupFileIds) ? gdriveState.knownBackupFileIds : [])
+        ])
+      )
+      const stateDismissedIds: string[] = Array.isArray(gdriveState?.dismissedFileIds)
+        ? gdriveState.dismissedFileIds
         : []
 
       // Cihaz kimlik bilgisi (bu makinenin hostname ve etiketi)
@@ -98,6 +131,10 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       }
 
       const allFiles: GDriveFile[] = res.files || []
+      const listDismissedIds: string[] = Array.isArray(res.dismissedFileIds)
+        ? res.dismissedFileIds
+        : []
+      const dismissedFileIds = Array.from(new Set([...stateDismissedIds, ...listDismissedIds]))
 
       const evalResult = evaluateNewerVersion({
         cloudFiles: allFiles,
@@ -106,6 +143,7 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
         lastBackupFileId: lastFileId,
         lastBackupFileName: lastFileName,
         knownBackupFileIds: knownBackupIds,
+        dismissedFileIds,
         isDirty: isLocalDirty,
         currentDeviceName: devInfo?.hostname,
         currentDeviceLabel: devInfo?.deviceLabel
@@ -117,6 +155,7 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
     } catch (err) {
       console.warn('[GoogleDriveWidget] Kontrol hatası:', err)
     } finally {
+      isCheckingRef.current = false
       setIsChecking(false)
     }
   }
@@ -140,35 +179,78 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
 
     const removeStatusListener = window.electron?.ipcRenderer?.on?.(
       'workspace:gdrive-status',
-      (_, payload: { status: 'uploading' | 'synced' | 'skipped' | 'error'; message?: string; error?: string }) => {
+      (
+        _,
+        payload: {
+          status: 'uploading' | 'synced' | 'skipped' | 'error' | 'conflict'
+          message?: string
+          error?: string
+          reason?: PendingSoftConflict['reason']
+          localRevision?: number
+          remoteRevision?: number
+          remoteDevices?: string[]
+          suggestNetworkShare?: boolean
+        }
+      ) => {
         if (!active) return
         if (payload?.status === 'uploading') {
           setSyncActivity({ status: 'uploading', message: payload.message || "Drive'a yedekleniyor..." })
         } else if (payload?.status === 'synced') {
+          setPendingConflict(null)
+          setShowConflictDialog(false)
           setSyncActivity({ status: 'synced', message: "Drive'a yedeklendi" })
           setLastSyncTime(new Date().toISOString())
           setTimeout(() => {
             if (active) setSyncActivity({ status: 'idle' })
           }, 3500)
           void checkGoogleDriveUpdates(true)
+        } else if (payload?.status === 'conflict') {
+          setPendingConflict({
+            reason: payload.reason || 'REMOTE_NEWER',
+            localRevision: payload.localRevision,
+            remoteRevision: payload.remoteRevision,
+            remoteDevices: Array.isArray(payload.remoteDevices) ? payload.remoteDevices : [],
+            suggestNetworkShare: Boolean(payload.suggestNetworkShare),
+            message: payload.message || payload.error
+          })
+          setSyncActivity({
+            status: 'error',
+            message: payload.message || 'Bulutta farklı sürüm algılandı — detaylar için tıklayın'
+          })
+          void checkGoogleDriveUpdates(true)
         } else if (payload?.status === 'error') {
+          setPendingConflict(null)
           setSyncActivity({ status: 'error', message: payload.error || 'Yedekleme hatası' })
-          setTimeout(() => {
-            if (active) setSyncActivity({ status: 'idle' })
-          }, 6000)
         } else if (payload?.status === 'skipped') {
           setSyncActivity({ status: 'idle' })
         }
       }
     )
 
+    const handleDisconnected = (): void => {
+      if (!active) return
+      setIsConfigured(false)
+      setAuthError(false)
+      setHasNewerVersion(false)
+      setNewerFile(null)
+      setIsConflict(false)
+      setLastSyncTime(null)
+      setShowUpdateModal(false)
+      setShowConflictDialog(false)
+      setPendingConflict(null)
+      setShowPopover(false)
+      setSyncActivity({ status: 'idle' })
+    }
+
     window.addEventListener('workspace-saved', handleSaved)
+    window.addEventListener('gdrive-disconnected', handleDisconnected)
 
     return () => {
       active = false
       clearTimeout(timer)
       clearInterval(interval)
       window.removeEventListener('workspace-saved', handleSaved)
+      window.removeEventListener('gdrive-disconnected', handleDisconnected)
       if (typeof removeStatusListener === 'function') {
         removeStatusListener()
       }
@@ -200,6 +282,69 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       alert(`İndirme hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`)
     } finally {
       setIsUpdating(false)
+    }
+  }
+
+  const handleDismissNewerVersion = async (): Promise<void> => {
+    if (!newerFile || !window.electron?.ipcRenderer) return
+    try {
+      await window.electron.ipcRenderer.invoke('workspace:dismiss-gdrive-file', {
+        fileId: newerFile.id,
+        fileName: newerFile.name,
+        reason: 'dismissed'
+      })
+    } catch {
+      // Non-fatal
+    }
+    setHasNewerVersion(false)
+    setNewerFile(null)
+    setIsConflict(false)
+    setShowUpdateModal(false)
+  }
+
+  const handleForceUploadFromFooter = async (): Promise<void> => {
+    if (!window.electron?.ipcRenderer || isForceUploading) return
+    setIsForceUploading(true)
+    setShowPopover(false)
+    try {
+      const res = await window.electron.ipcRenderer.invoke('workspace:backup-gdrive', {
+        force: true,
+        allowConflictOverwrite: true
+      })
+      if (res?.success) {
+        setPendingConflict(null)
+        setShowConflictDialog(false)
+        setSyncActivity({ status: 'synced', message: "Drive'a yedeklendi" })
+        setLastSyncTime(new Date().toISOString())
+        setTimeout(() => setSyncActivity({ status: 'idle' }), 3500)
+        void checkGoogleDriveUpdates(true)
+      } else {
+        setSyncActivity({
+          status: 'error',
+          message: res?.error || 'Yedekleme başarısız.'
+        })
+      }
+    } catch (err: unknown) {
+      setSyncActivity({
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Yedekleme hatası oluştu.'
+      })
+    } finally {
+      setIsForceUploading(false)
+    }
+  }
+
+  const handleOpenConflictDialog = (): void => {
+    setShowPopover(false)
+    setShowConflictDialog(true)
+  }
+
+  const handleAdoptFromConflictDialog = (): void => {
+    setShowConflictDialog(false)
+    if (newerFile) {
+      setShowUpdateModal(true)
+    } else {
+      openGDriveSettings()
     }
   }
 
@@ -239,12 +384,18 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
         ) : syncActivity.status === 'error' ? (
           <button
             type="button"
-            onClick={openGDriveSettings}
-            className="flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer px-1.5 py-0.5 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30"
+            onClick={() => setShowPopover((prev) => !prev)}
+            className={`flex items-center gap-1 text-[11px] font-semibold cursor-pointer px-1.5 py-0.5 rounded transition-colors ${
+              pendingConflict
+                ? 'text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+                : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+            }`}
             title={syncActivity.message}
           >
-            <AlertTriangle className="w-3 h-3 text-rose-500" />
-            <span>Drive Hatası</span>
+            <AlertTriangle
+              className={`w-3 h-3 ${pendingConflict ? 'text-amber-500' : 'text-rose-500'}`}
+            />
+            <span>{pendingConflict ? 'Drive Çakışması' : 'Drive Hatası'}</span>
           </button>
         ) : hasNewerVersion && newerFile ? (
           <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-linear-to-r from-amber-500/20 via-emerald-500/20 to-blue-500/20 border border-emerald-500/50 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] shadow-xs animate-pulse">
@@ -262,6 +413,15 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
               Buluttan Güncelle
             </button>
           </div>
+        ) : !isOnline ? (
+          /* Çevrimdışı durumu */
+          <span
+            className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 font-medium px-1.5 py-0.5"
+            title="İnternet bağlantısı olmadığından Google Drive kontrolü beklemede."
+          >
+            <CloudOff className="w-3 h-3" />
+            <span>Drive Çevrimdışı</span>
+          </span>
         ) : authError ? (
           /* Durum 2: Google Drive Bağlı ancak Yetki Süresi Dolmuş */
           <button
@@ -299,13 +459,23 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
           </button>
         )}
 
-        {/* Küçük Durum Popover'ı */}
+        {/* Küçük Durum / Hata / Çakışma Popover'ı */}
         {showPopover && (
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-3.5 space-y-2.5 z-50 text-left animate-in fade-in zoom-in-95">
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-3.5 space-y-2.5 z-50 text-left animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
               <span className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                Google Drive Durumu
+                {syncActivity.status === 'error' ? (
+                  <AlertTriangle
+                    className={`w-4 h-4 ${pendingConflict ? 'text-amber-500' : 'text-rose-500'}`}
+                  />
+                ) : (
+                  <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                )}
+                {syncActivity.status === 'error'
+                  ? pendingConflict
+                    ? 'Drive Çakışma Detayı'
+                    : 'Drive Hata Detayı'
+                  : 'Google Drive Durumu'}
               </span>
               <button
                 type="button"
@@ -317,6 +487,25 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
                 <span>Kontrol Et</span>
               </button>
             </div>
+
+            {syncActivity.status === 'error' && syncActivity.message && (
+              <div
+                className={`rounded-xl border p-2.5 text-[11px] leading-relaxed space-y-1.5 ${
+                  pendingConflict
+                    ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200'
+                    : 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200'
+                }`}
+              >
+                <p>{syncActivity.message}</p>
+                {pendingConflict?.localRevision !== undefined &&
+                  pendingConflict?.remoteRevision !== undefined && (
+                    <div className="flex items-center justify-between pt-1 border-t border-amber-200/60 dark:border-amber-800/40 text-[10px] font-semibold tabular-nums">
+                      <span>Bu cihaz: v{pendingConflict.localRevision}</span>
+                      <span>Bulut: v{pendingConflict.remoteRevision}</span>
+                    </div>
+                  )}
+              </div>
+            )}
 
             <div className="text-[11px] space-y-1.5 text-slate-600 dark:text-slate-350">
               <div className="flex justify-between">
@@ -332,6 +521,33 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
                 </span>
               </div>
             </div>
+
+            {syncActivity.status === 'error' && (
+              <div className="pt-1 flex flex-col gap-1.5">
+                {pendingConflict && (
+                  <button
+                    type="button"
+                    onClick={handleOpenConflictDialog}
+                    className="w-full py-1.5 px-2.5 text-[11px] font-semibold text-center rounded-xl bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer"
+                  >
+                    Çözüm Seçeneklerini Aç
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isForceUploading}
+                  onClick={() => void handleForceUploadFromFooter()}
+                  className="w-full py-1.5 px-2.5 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-200 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isForceUploading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <CloudUpload className="w-3.5 h-3.5" />
+                  )}
+                  <span>Yine de Yükle</span>
+                </button>
+              </div>
+            )}
 
             <div className="pt-1 flex gap-2">
               <button
@@ -422,44 +638,64 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
           </div>
 
           {/* Footer Butonları */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               disabled={isUpdating}
-              onClick={() => setShowUpdateModal(false)}
-              className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              onClick={() => void handleDismissNewerVersion()}
+              className="px-3 py-2 text-xs font-semibold rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer disabled:opacity-50"
+              title="Bu bulut dosyası için bir daha güncel sürüm uyarısı gösterme"
             >
-              Vazgeç
+              Yoksay (Bir Daha Gösterme)
             </button>
-            <button
-              type="button"
-              disabled={isUpdating}
-              onClick={handleApplyCloudUpdate}
-              className={`px-5 py-2.5 text-xs font-bold text-white ${
-                isConflict
-                  ? 'bg-amber-600 hover:bg-amber-700'
-                  : 'bg-emerald-600 hover:bg-emerald-700'
-              } rounded-xl shadow-md cursor-pointer flex items-center gap-2 transition-all disabled:opacity-50`}
-            >
-              {isUpdating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>İndiriliyor ve Güncelleniyor...</span>
-                </>
-              ) : (
-                <>
-                  <CloudDownload className="w-4 h-4" />
-                  <span>
-                    {isConflict
-                      ? 'Bulut Sürümünü Yükle (Yereli Koru)'
-                      : 'Buluttan İndir & Güncelle'}
-                  </span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => setShowUpdateModal(false)}
+                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={handleApplyCloudUpdate}
+                className={`px-5 py-2.5 text-xs font-bold text-white ${
+                  isConflict
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                } rounded-xl shadow-md cursor-pointer flex items-center gap-2 transition-all disabled:opacity-50`}
+              >
+                {isUpdating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>İndiriliyor ve Güncelleniyor...</span>
+                  </>
+                ) : (
+                  <>
+                    <CloudDownload className="w-4 h-4" />
+                    <span>
+                      {isConflict
+                        ? 'Bulut Sürümünü Yükle (Yereli Koru)'
+                        : 'Buluttan İndir & Güncelle'}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </Modal>
+
+      {/* Bulut Çakışma Çözüm Diyaloğu (Footer Popover üzerinden doğrudan erişim) */}
+      <CloudConflictDialog
+        conflict={showConflictDialog ? pendingConflict : null}
+        isUploading={isForceUploading}
+        onStayLocal={() => setShowConflictDialog(false)}
+        onAdoptCloudLatest={handleAdoptFromConflictDialog}
+        onForceUpload={() => void handleForceUploadFromFooter()}
+      />
     </>
   )
 }

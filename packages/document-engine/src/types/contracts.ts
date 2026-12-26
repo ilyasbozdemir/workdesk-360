@@ -169,6 +169,22 @@ export interface DocumentRendererComponentProps<
 }
 
 /**
+ * HBS / deklaratif şablon alan tanımı (manifest.json fields[] ile birebir uyumlu)
+ */
+export interface HbsTemplateFieldDefinition {
+  key: string;
+  label?: string;
+  type?: "string" | "number" | "boolean" | "date" | "array" | "object";
+  required?: boolean;
+  defaultValue?: unknown;
+}
+
+/**
+ * Desteklenen belge render motoru / provider türleri
+ */
+export type DocumentRenderEngineType = "react" | "hbs" | "mustache";
+
+/**
  * Belge Tanım Sözleşmesi (Document Definition in Template Registry)
  */
 export interface DocumentDefinition<
@@ -182,9 +198,19 @@ export interface DocumentDefinition<
   categoryLabel: string;
   description?: string;
   orientation: "portrait" | "landscape";
+  /** Şablon çizim motoru: varsayılan 'react', yeni şablonlar için 'hbs' veya 'mustache' */
+  engine?: DocumentRenderEngineType;
   resolver?: DocumentDataResolver<TData, THeader>;
-  renderer: React.ComponentType<DocumentRendererComponentProps<TData>>;
+  renderer?: React.ComponentType<DocumentRendererComponentProps<TData>>;
+  /** engine === 'hbs' olduğunda temizlenmiş/projekte edilmiş JSON verisinden HTML üreten fonksiyon */
+  hbsRenderer?: (data: Record<string, unknown>) => string;
+  /** engine === 'mustache' olduğunda temizlenmiş JSON verisinden HTML üreten fonksiyon */
+  mustacheRenderer?: (data: Record<string, unknown>) => string;
+  /** engine === 'hbs' | 'mustache' olduğunda allowlist projeksiyon ve eksik alan denetimi için alan tanımları */
+  hbsFields?: HbsTemplateFieldDefinition[];
   validate?: (data: TData) => ValidationReport;
+  /** Şablonun veri projeksiyon sözleşmesi (data.mapping.ts) */
+  dataMapping?: Record<string, { altEslestirme?: Record<string, string> } | unknown>;
   requiredProviders?: Array<
     "institutionalHeader" | "items" | "firms" | "commissions"
   >;
@@ -199,8 +225,15 @@ export interface DocumentRecord<
   THeader = InstitutionalHeaderData,
 > {
   id?: number;
+  documentId?: string;
   dosyaId: number;
   templateKey: string;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | null;
+  scopeKey?: string;
+  title?: string | null;
+  version?: number;
+  isLocked?: boolean;
   data: T;
   sablonVersiyon: number;
   createdAt?: string;
@@ -220,6 +253,13 @@ export interface DocumentRecord<
  */
 export interface DocumentStorageRecord {
   id?: number;
+  documentId?: string;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | null;
+  scopeKey?: string;
+  title?: string | null;
+  version?: number;
+  isLocked?: boolean;
   data: Record<string, unknown>;
   sablonVersiyon?: number;
   createdAt?: string;
@@ -228,47 +268,92 @@ export interface DocumentStorageRecord {
 
 export interface DocumentStorageAdapter {
   getDocument(params: {
+    documentId?: string | null;
     dosyaId: number;
     templateKey: string;
+    scopeType?: "general" | "firm" | "custom";
+    scopeId?: string | number | null;
+    scopeKey?: string | null;
   }): Promise<
     {
       success: boolean;
       exists?: boolean;
       record?: DocumentStorageRecord;
+      code?: string;
       error?: string;
     }
   >;
 
   saveDocument(params: {
+    documentId?: string | null;
     dosyaId: number;
     templateKey: string;
+    scopeType?: "general" | "firm" | "custom";
+    scopeId?: string | number | null;
+    scopeKey?: string | null;
+    title?: string | null;
     data: Record<string, unknown>;
+    expectedVersion?: number;
     sablonVersiyon?: number;
+    allowUnlock?: boolean;
+    lockAfterSave?: boolean;
+    revisionReason?: string | null;
   }): Promise<
-    { success: boolean; id?: number; updatedAt?: string; error?: string }
+    {
+      success: boolean;
+      id?: number;
+      documentId?: string;
+      version?: number;
+      isLocked?: boolean;
+      scopeType?: "general" | "firm" | "custom";
+      scopeId?: string | null;
+      scopeKey?: string;
+      updatedAt?: string;
+      code?: string;
+      conflict?: unknown;
+      error?: string;
+    }
   >;
 
   resetDocument(params: {
+    documentId?: string | null;
     dosyaId: number;
     templateKey: string;
-  }): Promise<{ success: boolean; error?: string }>;
+    scopeType?: "general" | "firm" | "custom";
+    scopeId?: string | number | null;
+    scopeKey?: string | null;
+  }): Promise<{ success: boolean; code?: string; error?: string }>;
 
   deleteDocument(params: {
+    documentId?: string | null;
     dosyaId: number;
     templateKey: string;
-  }): Promise<{ success: boolean; error?: string }>;
+    scopeType?: "general" | "firm" | "custom";
+    scopeId?: string | number | null;
+    scopeKey?: string | null;
+  }): Promise<{ success: boolean; code?: string; error?: string }>;
 
   executeQuery?(sql: string, params: any[]): Promise<any[]>;
 }
 
 export interface DocumentResolveContext {
   invitedFirms?: unknown[];
+  selectedFirma?: unknown;
+  firmaId?: number | null;
+  documentId?: string | null;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | number | null;
+  scopeKey?: string | null;
   [key: string]: unknown;
 }
 
 export interface LoadOrCreateDocumentParams {
+  documentId?: string | null;
   dosyaId: number;
   templateKey: string;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | number | null;
+  scopeKey?: string | null;
   context?: DocumentResolveContext;
   forceDefault?: boolean;
   persistIfMissing?: boolean;
@@ -283,22 +368,54 @@ export interface PrepareDocumentParams {
 }
 
 export interface SaveDocumentParams<T = Record<string, unknown>> {
+  documentId?: string | null;
   dosyaId: number;
   templateKey: string;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | number | null;
+  scopeKey?: string | null;
+  title?: string | null;
   data: T;
+  expectedVersion?: number;
   sablonVersiyon?: number;
   validateBeforeSave?: boolean;
+  /**
+   * Kilitli (onaylı) bir snapshot'ın kilidini açmak için yalnızca açık kullanıcı
+   * aksiyonu tarafından `true` verilmelidir. Sıradan kayıt çağrıları kilidi açamaz.
+   */
+  allowUnlock?: boolean;
+  lockAfterSave?: boolean;
+  revisionReason?: string | null;
+}
+
+export interface UnlockDocumentParams {
+  documentId?: string | null;
+  dosyaId: number;
+  templateKey: string;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | number | null;
+  scopeKey?: string | null;
+  expectedVersion?: number;
+  reason?: string;
 }
 
 export interface ResetDocumentParams {
+  documentId?: string | null;
   dosyaId: number;
   templateKey: string;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | number | null;
+  scopeKey?: string | null;
   context?: DocumentResolveContext;
 }
 
 export interface DeleteDocumentParams {
+  documentId?: string | null;
   dosyaId: number;
   templateKey: string;
+  scopeType?: "general" | "firm" | "custom";
+  scopeId?: string | number | null;
+  scopeKey?: string | null;
 }
 
 export interface SyncDocumentParams<T = Record<string, unknown>> {
@@ -311,12 +428,21 @@ export interface SyncDocumentParams<T = Record<string, unknown>> {
 export interface CompileHtmlParams {
   templateKey: string;
   data: Record<string, unknown>;
+  /** İsteğe bağlı: kullanılacak render provider ('react' | 'hbs' | 'mustache'). Verilmezse şablonun engine alanı, o da yoksa 'react' kullanılır. */
+  engine?: DocumentRenderEngineType;
+  /** HBS / Mustache provider için ayrı headerData kaynağı */
+  headerData?: Record<string, unknown> | null;
   orientation?: "portrait" | "landscape";
   personelListesi?: unknown[];
   firmaListesi?: unknown[];
   birimListesi?: unknown[];
   firstPageLimit?: number;
   activeTemplateConf?: { name?: string };
+  /**
+   * true ise `data` zaten şablon mapping'inden geçmiş kabul edilir ve
+   * `projectTemplateData` tekrar uygulanmaz (çift projeksiyon önlenir).
+   */
+  skipProjection?: boolean;
 }
 
 export interface ExportPdfParams {

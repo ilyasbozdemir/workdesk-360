@@ -5,6 +5,9 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   main: {
     build: {
+      externalizeDeps: {
+        exclude: ['@worksuite-360/contracts']
+      },
       rollupOptions: {
         external: ['better-sqlite3']
       }

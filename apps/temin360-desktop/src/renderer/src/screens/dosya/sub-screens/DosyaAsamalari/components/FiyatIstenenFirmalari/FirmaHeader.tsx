@@ -39,19 +39,19 @@ export function FirmaHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        {/* 1. Havuzdan Firma Ekle */}
+        {/* 1. Kayıtlı Firma Seç */}
         <button
           type="button"
           disabled={!canAdd}
           onClick={onOpenModal}
-          title={!canAdd ? `Maksimum ${MAX_FIRMS} firma eklenebilir` : 'Havuzdan firma seç ve ekle'}
+          title={!canAdd ? `Maksimum ${MAX_FIRMS} firma eklenebilir` : 'Kayıtlı firmalar listesinden seç ve ekle'}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[11px] font-bold transition-colors cursor-pointer border-0 shadow-xs"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Havuzdan Ekle</span>
+          <span>Kayıtlı Firma Seç</span>
         </button>
 
-        {/* 2. Yeni Firma Kaydet & Ekle */}
+        {/* 2. Yeni Firma Ekle */}
         <button
           type="button"
           disabled={!canAdd}
@@ -64,7 +64,7 @@ export function FirmaHeader({
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200 text-[11px] font-bold transition-colors cursor-pointer border border-slate-200 dark:border-slate-700 shadow-2xs"
         >
           <UserPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-          <span>+ Yeni Firma</span>
+          <span>Yeni Firma Ekle</span>
         </button>
 
         {extraHeaderAction}

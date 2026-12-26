@@ -26,48 +26,100 @@ export function StatusAlert({ msg }: { msg: StatusMsg | null }): React.JSX.Eleme
 
 export function DriveActionCards({ gd }: { gd: GoogleDriveState }): React.JSX.Element {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div className="bg-gradient-to-br from-blue-500/10 to-indigo-500/10 dark:from-blue-950/40 dark:to-indigo-950/40 border border-blue-200/60 dark:border-blue-800/40 p-4 rounded-2xl space-y-2.5">
-        <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-xs">
-          <Upload size={16} /> Google Drive&apos;a Yükle
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Buluta Yükleme (Export) */}
+      <div className="flex flex-col h-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800/80 p-5 rounded-2xl shadow-xs transition-colors gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+              <Upload size={18} />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                Buluta Yükleme
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Aktif .temin dosyanızı Drive&apos;a yedekler
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200/70 dark:border-blue-800/60 shrink-0">
+            Export
+          </span>
         </div>
-        <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-          Mevcut çalışma dosyanızı tarih damgasıyla (.temin) doğrudan Google Drive hesabınıza yedek
-          olarak aktarır.
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Çalışma alanınızdaki tüm verileri ve belgeleri paketleyerek tarih damgasıyla Google Drive
+          hesabınıza yeni bir yedek olarak kaydeder.
         </p>
-        <Button
-          onClick={gd.handleUploadCurrentFile}
-          disabled={gd.isUploading || !gd.isConnected}
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2 rounded-xl flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-        >
-          {gd.isUploading ? (
-            <>
-              <RefreshCw size={14} className="animate-spin" /> Yükleniyor...
-            </>
-          ) : (
-            <>
-              <Upload size={14} /> Aktif Dosyayı Buluta Yükle
-            </>
+
+        <div className="mt-auto pt-1 space-y-1.5">
+          <Button
+            onClick={gd.handleUploadCurrentFile}
+            disabled={gd.isUploading || !gd.isConnected}
+            className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
+          >
+            {gd.isUploading ? (
+              <>
+                <RefreshCw size={14} className="animate-spin" />
+                <span>Yedek Yükleniyor...</span>
+              </>
+            ) : (
+              <>
+                <Upload size={14} />
+                <span>Aktif Dosyayı Buluta Yükle</span>
+              </>
+            )}
+          </Button>
+          {!gd.isConnected && (
+            <p className="text-[10px] text-center text-amber-600 dark:text-amber-400">
+              Önce yukarıdan Google Drive bağlantısı kurun.
+            </p>
           )}
-        </Button>
+        </div>
       </div>
 
-      <div className="bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-200/60 dark:border-emerald-800/40 p-4 rounded-2xl space-y-2.5">
-        <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-          <Download size={16} /> Buluttan İndir & Çek
+      {/* Buluttan İndirme (Import) */}
+      <div className="flex flex-col h-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800/80 p-5 rounded-2xl shadow-xs transition-colors gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <Download size={18} />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                Buluttan İndirme
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Drive&apos;daki .temin yedeklerini listeler
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/60 shrink-0">
+            Import
+          </span>
         </div>
-        <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-          Google Drive hesabınızdaki `.temin` yedeklerinizi dökerek seçtiğiniz dosyayı indirir ve
-          açar.
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Google Drive hesabınızdaki geçmiş .temin yedeklerini yenileyerek aşağıda listeler;
+          seçtiğiniz yedeği indirip aktif çalışma alanı yapabilirsiniz.
         </p>
-        <Button
-          onClick={() => gd.fetchDriveFiles()}
-          disabled={gd.isLoadingList || !gd.isConnected}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 rounded-xl flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-        >
-          <RefreshCw size={14} className={gd.isLoadingList ? 'animate-spin' : ''} />
-          {gd.isLoadingList ? 'Yükleniyor...' : 'Bulut Listesini Yenile'}
-        </Button>
+
+        <div className="mt-auto pt-1 space-y-1.5">
+          <Button
+            onClick={() => gd.fetchDriveFiles()}
+            disabled={gd.isLoadingList || !gd.isConnected}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
+          >
+            <RefreshCw size={14} className={gd.isLoadingList ? 'animate-spin' : ''} />
+            <span>{gd.isLoadingList ? 'Liste Yenileniyor...' : 'Bulut Yedeklerini Yenile'}</span>
+          </Button>
+          {!gd.isConnected && (
+            <p className="text-[10px] text-center text-amber-600 dark:text-amber-400">
+              Önce yukarıdan Google Drive bağlantısı kurun.
+            </p>
+          )}
+        </div>
       </div>
     </div>
   )

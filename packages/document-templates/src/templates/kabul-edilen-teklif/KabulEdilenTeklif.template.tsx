@@ -1,11 +1,7 @@
 import React from "react";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
-import {
-  DateEditableField,
-  MetadataBlock,
-  PersonelCard,
-} from "../../document/ApprovalSignature";
+import { DateEditableField } from "../../document/ApprovalSignature";
 import {
   DEFAULT_LIMITS,
   LANDSCAPE_LIMITS,
@@ -13,6 +9,7 @@ import {
 } from "../../document/DynamicPaginatedTable";
 import { GLOBAL_THEME } from "../../theme.config";
 import { DocumentTable } from "../../document/DocumentTable";
+import { cleanKanunMaddesi } from "../../utils/textHelpers";
 import { KabulEdilenTeklifType } from "./KabulEdilenTeklif.schema";
 
 interface KabulEdilenTeklifProps {
@@ -35,17 +32,17 @@ export function KabulEdilenTeklif({
   const columns: any[] = [
     { key: "siraNo", label: "Sıra No", width: "7%", align: "center" },
     { key: "kodu", label: "Malzeme Kodu", width: "13%", align: "center" },
-    { key: "malzemeAdi", label: "Malzeme/İş Adı", width: "26%", align: "left" },
+    { key: "malzemeAdi", label: "Malzeme Adı", width: "26%", align: "left" },
     { key: "ozelligi", label: "Özelliği", width: "18%", align: "left" },
     { key: "birimi", label: "Birimi", width: "8%", align: "center" },
     {
       key: "enDusukFiyat",
-      label: "Birim Fiyat (TL)",
+      label: "Birim Fiyat",
       width: "12%",
       align: "right",
     },
     { key: "miktar", label: "Miktar", width: "6%", align: "right" },
-    { key: "toplamBedel", label: "Tutar (TL)", width: "10%", align: "right" },
+    { key: "toplamBedel", label: "Tutar", width: "10%", align: "right" },
   ];
 
   const fLimit = firstPageLimit ?? (data as any).firstPageLimit;
@@ -73,35 +70,66 @@ export function KabulEdilenTeklif({
   const items = (data.ihtiyacKalemleri || []).map((k: any, idx: number) => ({
     ...k,
     siraNo: k.siraNo || idx + 1,
-    kodu: k.kodu || k.tasinir_kodu || "-",
+    kodu: k.kodu || k.tasinir_kodu || "",
     malzemeAdi: k.malzemeAdi || k.kalem_adi || "",
     ozelligi: k.ozelligi || k.aciklama || "",
     birimi: k.birimi || k.birim || "",
-    miktar: k.miktar || "1",
-    enDusukFiyat: k.enDusukFiyat || k.birimFiyat || "-",
-    toplamBedel: k.toplamBedel || k.toplamTutar || "-",
+    miktar: k.miktar ?? "",
+    enDusukFiyat: k.enDusukFiyat || k.birimFiyat || "",
+    toplamBedel: k.toplamBedel || k.toplamTutar || "",
   }));
 
   const pages = paginateData(items, limits);
-  const teslimGunu = data.teslimGun || data.teslimGunu || "7";
-  const yuklenici = data.yukleniciFirma || data.firmaUnvan || "YÜKLENİCİ FİRMA";
-  const teminSekli = data.teminSekli ||
-    "4734 sayılı Kanun'un 22/d maddesi gereğince Doğrudan Temin";
-  const kurumAdi = data.kurumAdi || "İdaremiz";
+  const teslimGunu = data.teslimGun || data.teslimGunu || "";
+  const winnerFirm =
+    data.winnerFirm && typeof data.winnerFirm === "object"
+      ? data.winnerFirm
+      : null;
+  const yuklenici =
+    data.yukleniciFirma ||
+    data.kazananFirma ||
+    data.firmaUnvani ||
+    data.firmaUnvan ||
+    winnerFirm?.unvan ||
+    "";
+  const yukleniciAdresi =
+    data.yukleniciAdresi ||
+    data.firmaAdresi ||
+    winnerFirm?.adres ||
+    "";
+  const yukleniciIlce =
+    data.yukleniciIlce ||
+    data.firmaIlce ||
+    winnerFirm?.ilce ||
+    "";
+  const yukleniciIl =
+    data.yukleniciIl ||
+    data.firmaIl ||
+    winnerFirm?.il ||
+    "";
+  const kanunMaddesi = cleanKanunMaddesi(
+    data.kanunMaddesi || data.teminSekli || data.ihaleUsulu || data.ihaleSekli,
+  );
+  const kurumAdi = data.kurumAdi || "";
   const teslimAdresi = data.teslimAdresi || data.teslimYeri || kurumAdi;
+  const defaultKonu = "Kabul Edilen Teklif";
+  const yetkiliAdi =
+    data.baskanAdi ||
+    data.onaylayanPersonelAdi ||
+    data.harcamaYetkilisiAdi ||
+    data.hazirlayanPersonelAdi ||
+    "";
+  const yetkiliUnvan =
+    data.baskanUnvan ||
+    data.onaylayanPersonelUnvan ||
+    data.harcamaYetkilisiUnvani ||
+    data.hazirlayanPersonelUnvan ||
+    "";
 
-  const isKabulBildirimi =
-    data.belgeTipi === "kabul_edilen_teklif" ||
-    data.belgeTuru === "Kabul Edilen Teklif";
+  const defaultGovdeMetni =
+    `Aşağıdaki listede belirtilen ihtiyacın 4734 sayılı Kanun'un ${kanunMaddesi} maddesi gereğince piyasa araştırması sırasında verdiğiniz fiyatı dikkate alarak, doğrudan temin usulü ile firmanızdan satın alınmasına karar verilmiştir. Malı/Hizmeti ${teslimGunu} gün içinde mesai saatleri dahilinde ${teslimAdresi} adresine teslim etmenizi rica ederiz.`;
 
-  const defaultKonu = data.dosyaKonusu ||
-    (isKabulBildirimi ? "Kabul Edilen Teklif" : "Sipariş Yazısı");
-
-  const defaultSiparisMetni =
-    `Aşağıdaki listede belirtilen ihtiyacın, 4734 sayılı Kamu İhale Kanunu'nun 22/d maddesi gereğince piyasa araştırması sırasında vermiş olduğunuz fiyat dikkate alınarak, doğrudan temin usulüyle firmanızdan satın alınmasına karar verilmiştir.\n\nSöz konusu malın/hizmetin ${teslimGunu} gün içinde mesai saatleri dâhilinde ${teslimAdresi} adresine teslim edilmesini rica ederiz.\n\nBilgilerinize ve gereğine rica olunur.`;
-
-  const defaultKabulMetni =
-    `${kurumAdi} bünyesinde ihtiyaç duyulan aşağıda belirtilen malın/hizmetin, 4734 sayılı Kamu İhale Kanunu'nun 22/d maddesi kapsamında doğrudan temin yöntemiyle satın alınmasına yönelik tarafınızca sunulan fiyat teklifi değerlendirilmiş olup, teklifiniz uygun bulunmuştur.\n\nSöz konusu malın/hizmetin toplam ${data.toplamBedel || data.toplamTutar || "-"} TL bedelle firmanızdan temin edilmesine karar verilmiştir.\n\nBilgilerinize sunulur.`;
+  const genelToplam = data.genelToplam || data.toplamBedel || data.toplamTutar || "";
 
   return (
     <>
@@ -122,18 +150,17 @@ export function KabulEdilenTeklif({
           >
             {isFirstPage && (
               <>
-                {/* INFO: SAYI & TARIH & KONU */}
                 <table
                   style={{
                     width: "100%",
                     borderCollapse: "collapse",
-                    marginBottom: "20px",
+                    marginBottom: "18px",
                   }}
                 >
                   <tbody>
                     <tr>
-                      <td style={{ padding: "4px 0", fontSize: "11pt" }}>
-                        <strong>Sayı:</strong>{" "}
+                      <td style={{ padding: "2px 0", fontSize: "11pt" }}>
+                        Sayı&nbsp;&nbsp;:{" "}
                         <EditableField
                           name="evrakSayisi"
                           value={data.evrakSayisi}
@@ -142,12 +169,11 @@ export function KabulEdilenTeklif({
                       </td>
                       <td
                         style={{
-                          padding: "4px 0",
+                          padding: "2px 0",
                           fontSize: "11pt",
                           textAlign: "right",
                         }}
                       >
-                        <strong>Tarih:</strong>{" "}
                         <DateEditableField
                           name="dosyaTarihi"
                           value={data.dosyaTarihi || data.tarih}
@@ -158,60 +184,57 @@ export function KabulEdilenTeklif({
                       <td
                         colSpan={2}
                         style={{
-                          padding: "4px 0",
+                          padding: "2px 0",
                           fontSize: "11pt",
-                          fontWeight: "bold",
                         }}
                       >
-                        Konu:{" "}
+                        Konu&nbsp;&nbsp;:{" "}
                         <EditableField
                           name="dosyaKonusu"
                           value={defaultKonu}
-                          placeholder="İşin Konusu"
+                          placeholder="Konu"
                         />
                       </td>
                     </tr>
                   </tbody>
                 </table>
 
-                {/* RECIPIENT */}
                 <div
                   style={{
                     textAlign: "center",
-                    margin: "15px 0 25px 0",
-                    fontSize: "12pt",
+                    margin: "32px 0 28px 0",
+                    fontSize: "11pt",
                     lineHeight: 1.5,
                   }}
                 >
                   Sayın,{" "}
-                  <span style={{ fontWeight: "bold" }}>
-                    <EditableField
-                      name="yukleniciFirma"
-                      value={yuklenici}
-                      placeholder="Yüklenici Firma Adı"
-                    />
-                  </span>
-                  {data.yukleniciAdresi && (
-                    <div
-                      style={{
-                        fontSize: "11pt",
-                        color: "#333",
-                        marginTop: "4px",
-                      }}
-                    >
-                      {data.yukleniciAdresi}{" "}
-                      {data.yukleniciIlce ? `${data.yukleniciIlce} / ` : ""}
-                      {data.yukleniciIl || ""}
+                  <EditableField
+                    name="yukleniciFirma"
+                    value={yuklenici}
+                    placeholder="Yüklenici Firma Adı"
+                  />
+                  {yukleniciAdresi && (
+                    <div>
+                      <EditableField
+                        name="yukleniciAdresi"
+                        value={yukleniciAdresi}
+                        placeholder="Adres"
+                      />
+                    </div>
+                  )}
+                  {(yukleniciIlce || yukleniciIl) && (
+                    <div>
+                      {yukleniciIlce ? `${yukleniciIlce} ` : ""}
+                      {yukleniciIl || ""}
                     </div>
                   )}
                 </div>
 
-                {/* BODY */}
                 <div
                   style={{
                     textAlign: "justify",
                     textIndent: "1.5cm",
-                    marginBottom: "20px",
+                    marginBottom: "24px",
                     lineHeight: 1.6,
                     fontSize: "11pt",
                     whiteSpace: "pre-line",
@@ -219,53 +242,47 @@ export function KabulEdilenTeklif({
                 >
                   <EditableField
                     name="govdeMetni"
-                    value={
-                      data.govdeMetni ||
-                      (isKabulBildirimi ? defaultKabulMetni : defaultSiparisMetni)
-                    }
-                    placeholder="Sipariş / Teklif Kabul Metni"
+                    value={data.govdeMetni || defaultGovdeMetni}
+                    placeholder="Teklif Kabul Metni"
                     multiline
                   />
                 </div>
 
-                {/* PREPARED BY SIGNATURE */}
                 <div
                   style={{
                     width: "100%",
-                    marginBottom: "25px",
+                    marginBottom: "36px",
                     display: "flex",
                     justifyContent: "flex-end",
                   }}
                 >
                   <div
                     style={{
-                      width: "250px",
+                      minWidth: "220px",
                       textAlign: "center",
                       lineHeight: 1.4,
+                      fontSize: "11pt",
                     }}
                   >
-                    <br />
-                    <span style={{ fontWeight: "bold" }}>
+                    <div>
                       <EditableField
-                        name="hazirlayanPersonelAdi"
-                        value={data.hazirlayanPersonelAdi}
-                        placeholder="Hazırlayan Adı Soyadı"
+                        name="baskanAdi"
+                        value={yetkiliAdi}
+                        placeholder="Yetkili Adı Soyadı"
                       />
-                    </span>
-                    <br />
-                    <span style={{ fontSize: "10pt" }}>
+                    </div>
+                    <div>
                       <EditableField
-                        name="hazirlayanPersonelUnvan"
-                        value={data.hazirlayanPersonelUnvan}
-                        placeholder="Hazırlayan Ünvanı"
+                        name="baskanUnvan"
+                        value={yetkiliUnvan}
+                        placeholder="Yetkili Ünvanı"
                       />
-                    </span>
+                    </div>
                   </div>
                 </div>
               </>
             )}
 
-            {/* Kalemler Tablosu */}
             <DocumentTable
               columns={columns}
               data={pageItems}
@@ -273,8 +290,8 @@ export function KabulEdilenTeklif({
                 (acc, p) => acc + p.length,
                 0,
               )}
-              footer={
-                isLastPage ? (
+              footer={isLastPage
+                ? (
                   <tr style={{ pageBreakInside: "avoid" }}>
                     <td
                       colSpan={7}
@@ -283,10 +300,9 @@ export function KabulEdilenTeklif({
                         padding: GLOBAL_THEME.table.cellPadding,
                         textAlign: "right",
                         fontWeight: "bold",
-                        backgroundColor: "#fafafa",
                       }}
                     >
-                      Toplam Tutar (KDV Hariç):
+                      Toplam Tutar
                     </td>
                     <td
                       style={{
@@ -294,55 +310,14 @@ export function KabulEdilenTeklif({
                         padding: GLOBAL_THEME.table.cellPadding,
                         textAlign: "right",
                         fontWeight: "bold",
-                        backgroundColor: "#fafafa",
                       }}
                     >
-                      {data.genelToplam || "0,00"} TL
+                      {genelToplam}
                     </td>
                   </tr>
-                ) : undefined
-              }
+                )
+                : undefined}
             />
-
-            {/* OLUR İmzası */}
-            {isLastPage && data.olurYazisi !== false && (
-              <div
-                style={{
-                  textAlign: "center",
-                  margin: "35px auto 0 auto",
-                  width: "300px",
-                  lineHeight: 1.4,
-                }}
-              >
-                <div
-                  style={{
-                    fontWeight: "bold",
-                    fontSize: "12pt",
-                    marginBottom: "5px",
-                  }}
-                >
-                  OLUR
-                </div>
-                <div style={{ marginBottom: "15px", fontSize: "10pt" }}>
-                  {data.dosyaTarihi || data.tarih}
-                </div>
-                <br />
-                <div style={{ fontWeight: "bold" }}>
-                  <EditableField
-                    name="baskanAdi"
-                    value={data.baskanAdi || data.onaylayanPersonelAdi}
-                    placeholder="Yetkili Adı Soyadı"
-                  />
-                </div>
-                <div style={{ fontSize: "10pt" }}>
-                  <EditableField
-                    name="baskanUnvan"
-                    value={data.baskanUnvan || data.onaylayanPersonelUnvan}
-                    placeholder="Yetkili Ünvanı"
-                  />
-                </div>
-              </div>
-            )}
           </DocumentLayout>
         );
       })}

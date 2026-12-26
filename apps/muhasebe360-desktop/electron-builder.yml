@@ -1,0 +1,29 @@
+appId: dev.ilyasbozdemir.muhasebe360
+productName: MUHASEBE 360
+directories:
+  output: dist-local
+
+publish:
+  provider: github
+  owner: ilyasbozdemir
+  repo: workdesk-360
+  updaterCacheDirName: muhasebe360-updater
+
+files:
+  - out/**/*
+  - package.json
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+
+win:
+  executableName: Muhasebe360
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  artifactName: ${name}-${version}-setup.${ext}
+  shortcutName: MUHASEBE 360
+  uninstallDisplayName: MUHASEBE 360
+  createDesktopShortcut: always

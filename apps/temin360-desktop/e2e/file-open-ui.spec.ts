@@ -5,6 +5,7 @@ import {
   mockOpenFileDialog,
   takeE2EScreenshot,
   DESKTOP_TEST_FILE,
+  createIsolatedFixtureCopy,
   TestAppInstance
 } from './helpers/electronHelper'
 
@@ -49,8 +50,10 @@ test.describe('E2E: Kullanıcı Arayüzü Üzerinden Gerçek Dosya Açma ve Etki
   test('2. Arayüzden "Mevcut Kurumu Aç" akışı başlatılmalı ve masaüstü test dosyası yüklenmeli', async () => {
     const { page, electronApp } = appInstance
 
+    const workingFile = createIsolatedFixtureCopy(DESKTOP_TEST_FILE, 'file-open-ui')
+
     // 5. Electron diyalogunu masaüstündeki test dosyasını seçecek şekilde ayarla
-    await mockOpenFileDialog(electronApp, DESKTOP_TEST_FILE)
+    await mockOpenFileDialog(electronApp, workingFile)
 
     // 6. Gerçek kullanıcı gibi "Mevcut Kurumu Aç" butonuna tıkla
     const openFileButton = page.locator('button:has-text("Mevcut Kurumu Aç")')
@@ -102,7 +105,7 @@ test.describe('E2E: Kullanıcı Arayüzü Üzerinden Gerçek Dosya Açma ve Etki
     }
 
     // Gerçek arayüz etkileşimi 1: Sabit Doğrudan Temin (Md. 22) rozetinin varlığı ve doğruluğu
-    const modeBadge = page.locator('[title*="Doğrudan Temin"]').first()
+    const modeBadge = page.locator('[data-testid="procurement-mode-badge"]').first()
     await expect(modeBadge).toBeVisible({ timeout: 10000 })
 
     const modeText = await modeBadge.innerText()

@@ -1,0 +1,11 @@
+{{> ust}}{{> bilgi}}
+<h2 style="text-align:center;font-size:1.1em;text-transform:uppercase;margin:1.5em 0 1em">{{baslik}}</h2>
+<p style="text-align:justify;text-indent:2em">Aşağıda cins ve miktarları belirtilen kalemlerin doğrudan temin yoluyla alınması uygun görülmüştür. Gereğini olurlarınıza arz ederim.</p>
+{{> tablo}}
+{{> komisyon}}
+<div style="margin-top:2.5em;text-align:center;line-height:1.6">
+  <div style="font-weight:700;text-transform:uppercase;letter-spacing:.04em">OLUR</div>
+  <div style="margin-top:.25em">{{alan "onay_tarih" tarih}}</div>
+  <div style="margin-top:2.2em">{{#if onaylayan}}{{alan "onaylayan_ad" onaylayan.adSoyad}}{{else}}Adı Soyadı{{/if}}</div>
+  <div>{{#if onaylayan}}{{alan "onaylayan_unvan" onaylayan.unvan}}{{else}}Unvanı{{/if}}</div>
+</div>

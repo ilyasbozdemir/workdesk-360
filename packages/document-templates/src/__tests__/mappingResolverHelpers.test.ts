@@ -26,7 +26,22 @@ describe('Document Templates - mappingResolver Modular Helpers', () => {
     };
 
     const evrakSayisi = await resolveEvrakSayisi(5, mockExecutor);
-    expect(evrakSayisi).toBe('0000000-934.02-0042');
+    expect(evrakSayisi).toBe('0000000-934.02-2026/42');
+  });
+
+  it('resolveEvrakSayisi preserves existing official evrak_sayisi given to the document', async () => {
+    const mockExecutor = async (sql: string, _params: any[]) => {
+      if (sql.includes('TANIM_Kurum')) {
+        return [{ detsis_kodu: '56383307' }];
+      }
+      if (sql.includes('DATA_TeminDosyasi') && sql.includes('WHERE id = ?')) {
+        return [{ temin_no: '2026/52', evrak_sayisi: '56383307-934.01-0020', tur: 'mal', butce_yili: 2026 }];
+      }
+      return [];
+    };
+
+    const evrakSayisi = await resolveEvrakSayisi(348, mockExecutor);
+    expect(evrakSayisi).toBe('56383307-934.01-0020');
   });
 
   it('resolveAntetSatirlari returns parsed JSON lines when available', async () => {

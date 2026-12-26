@@ -138,12 +138,31 @@ export function LockScreenLoginForm({
       </div>
 
       {isSetupMode && (
-        <div className="flex gap-2 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl text-amber-700 dark:text-amber-550 text-[10px] leading-relaxed">
+        <div className="flex gap-2 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl text-amber-800 dark:text-amber-300 text-[10px] leading-relaxed">
           <ShieldAlert className="w-5 h-5 shrink-0" />
-          <span>
-            Bu şifre veritabanına kaydedilir. İnternet olmasa dahi bu kurum dosyasına girmek için bu
-            şifreyi kullanacaksınız. Lütfen unutmayın.
-          </span>
+          <div className="space-y-1.5">
+            <div className="font-bold">Kurulum Güvenlik Sözleşmesi &amp; Kurtarma Anahtarı</div>
+            <div>
+              Bu şifre kurum dosyanızı ve hassas alanları <strong>AES-256-GCM</strong> ile korur.
+              İnternet olmasa da ve <strong>farklı bilgisayarlarda</strong> bu şifreyle giriş
+              yapabilirsiniz.
+            </div>
+            <div>
+              <strong>Güvenlik / Acil Kurtarma Anahtarı:</strong> Kurulum tamamlandığında otomatik
+              oluşturulur; istediğiniz zaman{' '}
+              <strong>Ayarlar → Güvenlik</strong> bölümünden güncel kopyasını güvenli yerel bir
+              klasöre indirebilirsiniz.
+            </div>
+            <div>
+              <strong>E-posta (SMTP) Kurulumu (Önerilir / Güvenlik için):</strong> Şifre unutma
+              kurtarma kodu ve şifreli dosya/yedeklerin e-posta adresinize ulaşabilmesi için yeni
+              dosya açılışında e-posta bağlantınızı mutlaka tanımlayın.
+            </div>
+            <div>
+              <strong>İkisini de kaybederseniz</strong> (şifre + acil kurtarma anahtarı) şifreli
+              veriler <strong>geliştirici dahil kimse tarafından çözülemez.</strong>
+            </div>
+          </div>
         </div>
       )}
 
@@ -153,7 +172,7 @@ export function LockScreenLoginForm({
           <div className="space-y-1">
             <div className="font-bold">Yeni Çalışma İstasyonu Algılandı</div>
             <div className="text-[11px] text-indigo-700 dark:text-indigo-300">
-              Bu dosya bu bilgisayarda ({pcInfo?.hostname || 'Yeni Cihaz'}) ilk kez açılıyor. Kullanıcı adınızı ve şifrenizi girerek bu bilgisayarı eşleştirebilirsiniz. Yapacağınız tüm işlemler bu kullanıcı ve bilgisayar adı üzerinden denetim günlüğüne (audit log) kaydedilecektir.
+              Bu dosya bu bilgisayarda ({pcInfo?.hostname || 'Yeni Cihaz'}) ilk kez açılıyor. Kullanıcı adınızı ve şifrenizi girerek bu bilgisayarı eşleştirebilirsiniz. Farklı bilgisayarlarda aynı kurum dosyasına şifrenizle (veya acil kurtarma anahtarınızla) erişebilirsiniz. Yapacağınız tüm işlemler bu kullanıcı ve bilgisayar adı üzerinden denetim günlüğüne (audit log) kaydedilecektir.
             </div>
           </div>
         </div>

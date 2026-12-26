@@ -1,8 +1,10 @@
 import { ipcMain } from 'electron'
 import { generateContent, testConnection, AIGenerateOptions } from '../ai/index'
+import { validateIpcSender } from './utils/senderGuard'
 
 export function registerAiIpcHandlers(): void {
-  ipcMain.handle('ai:generate', async (_, options: AIGenerateOptions) => {
+  ipcMain.handle('ai:generate', async (event, options: AIGenerateOptions) => {
+    validateIpcSender(event, 'ai:generate')
     try {
       const result = await generateContent(options)
       return { success: true, text: result }
@@ -12,7 +14,8 @@ export function registerAiIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('ai:test', async (_, provider: string, apiKey: string) => {
+  ipcMain.handle('ai:test', async (event, provider: string, apiKey: string) => {
+    validateIpcSender(event, 'ai:test')
     try {
       const result = await testConnection({ provider, apiKey })
       return result

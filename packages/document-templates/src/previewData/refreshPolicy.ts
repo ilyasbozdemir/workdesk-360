@@ -10,8 +10,6 @@
  */
 
 export const PRESERVE_FIELDS = new Set([
-  'evrakSayisi',
-  'evrakNo',
   'dosyaNo',
   'teminNo',
   'kurumUst',
@@ -31,9 +29,12 @@ export const PRESERVE_FIELDS = new Set([
   'harcamaYetkilisiUnvan',
   'onaylayanPersonelAdi',
   'onaylayanPersonelUnvan',
+  'baskanAdi',
+  'baskanUnvan',
   'hazirlayanPersonelAdi',
   'hazirlayanPersonelUnvan',
   'gerceklestirmeGorevlisiAdi',
+  'gerceklestirmeGorevlisiUnvan',
   'gerceklestirmeGorevlisiUnvani',
   'sunulacakMakamAdi',
   'ihtiyacYeri',
@@ -67,16 +68,26 @@ export const COMMISSION_PERSONNEL_FIELDS = new Set([
   'harcamaYetkilisiUnvan',
   'onaylayanPersonelAdi',
   'onaylayanPersonelUnvan',
+  'baskanAdi',
+  'baskanUnvan',
   'hazirlayanPersonelAdi',
   'hazirlayanPersonelUnvan',
   'gerceklestirmeGorevlisiAdi',
+  'gerceklestirmeGorevlisiUnvan',
   'gerceklestirmeGorevlisiUnvani',
+  'muhasebeYetkilisiAdi',
+  'muhasebeYetkilisi',
+  'muhasebeYetkilisiUnvan',
+  'mutemetAdi',
+  'mutemetUnvan',
   'rota',
   'routeOverrides',
   'slots'
 ])
 
 export const SOURCE_FIELDS = new Set([
+  'evrakSayisi',
+  'evrakNo',
   'items',
   'bids',
   'fileFirms',
@@ -123,6 +134,9 @@ export interface RefreshPolicyOptions {
  * @param options Yenileme politikası opsiyonları
  * @returns Refresh Policy kurallarına göre harmanlanmış nihai veri
  */
+const COMMISSION_DOT_OVERRIDE_REGEX =
+  /^(komisyon|fiyatKomisyonu|fiyatArastirmaGorevlileri|muayeneKomisyonu|komisyonUyeleri|gorevliler|gorevlendirilenler|dagitimListesi)\.\d+\./
+
 export function applyRefreshPolicy(
   sourceData: Record<string, any>,
   savedSnapshot?: Record<string, any> | null,
@@ -132,11 +146,62 @@ export function applyRefreshPolicy(
   if (!savedSnapshot || typeof savedSnapshot !== 'object') {
     return merged
   }
+  if (
+    (savedSnapshot.snapshot as { locked?: boolean } | undefined)?.locked === true ||
+    savedSnapshot.isLocked === true ||
+    savedSnapshot.is_locked === true ||
+    savedSnapshot.is_locked === 1
+  ) {
+    return { ...savedSnapshot }
+  }
 
   const shouldOverwritePersonnel = options?.overwritePersonnel === true
+  // Kullanıcının bilerek temizlediği alanlar taze kaynaktan geri doldurulmaz.
+  const clearedFields = new Set<string>(
+    Array.isArray(savedSnapshot._clearedFields)
+      ? savedSnapshot._clearedFields.filter((k: unknown): k is string => typeof k === 'string')
+      : []
+  )
+
+  // Snapshot'ta tamamen silinmiş (undefined/null) temizlenmiş alanlar da kaynaktan doldurulmaz.
+  // İstisna: evrakSayisi / evrakNo dosya tablosunun tek otoritesidir; yenilemede her zaman taze kaynaktan alınır.
+  const ALWAYS_SOURCE_FIELDS = new Set(['evrakSayisi', 'evrakNo'])
+  for (const clearedKey of clearedFields) {
+    if (ALWAYS_SOURCE_FIELDS.has(clearedKey)) continue
+    const savedVal = savedSnapshot[clearedKey]
+    if (savedVal === undefined || savedVal === null) {
+      merged[clearedKey] = ''
+    }
+  }
 
   for (const [key, val] of Object.entries(savedSnapshot)) {
     if (val === undefined || val === null) continue
+
+    if (key === '_clearedFields') {
+      merged[key] = Array.isArray(val)
+        ? val.filter((k: unknown) => typeof k !== 'string' || !ALWAYS_SOURCE_FIELDS.has(k))
+        : val
+      continue
+    }
+
+    if (ALWAYS_SOURCE_FIELDS.has(key)) {
+      if (isNonEmptyValue(sourceData[key])) {
+        merged[key] = String(sourceData[key]).trim().replace(/^Z-/i, '')
+      } else if (isNonEmptyValue(val)) {
+        merged[key] = String(val).trim().replace(/^Z-/i, '')
+      }
+      continue
+    }
+
+    if (clearedFields.has(key)) {
+      // Snapshot'taki bilinçli boş değeri koru (kaynakta değer olsa bile doldurma).
+      merged[key] = val
+      continue
+    }
+
+    if (shouldOverwritePersonnel && COMMISSION_DOT_OVERRIDE_REGEX.test(key)) {
+      continue
+    }
 
     const policy = getFieldRefreshPolicy(key)
 
@@ -177,6 +242,17 @@ export function applyRefreshPolicy(
         (typeof val === 'string' && val.trim() === '' && isNonEmptyValue(merged[key])) ||
         (Array.isArray(val) && val.length === 0 && isNonEmptyValue(merged[key]))
       ) {
+        continue
+      }
+      if (
+        key.toLowerCase().includes('saat') &&
+        typeof val === 'string' &&
+        (/^\d{2}[./]\d{2}[./]\d{4}$/.test(val.trim()) ||
+          /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) &&
+        isNonEmptyValue(merged[key])
+      ) {
+        // Eski mappingResolver hatası nedeniyle snapshot'ta tarih formatında ("22.10.2025")
+        // kalmış saat alanları taze kaynaktan gelen saat değerini ezmemelidir.
         continue
       }
       merged[key] = val

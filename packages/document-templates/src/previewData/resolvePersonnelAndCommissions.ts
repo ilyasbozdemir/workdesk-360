@@ -1,5 +1,7 @@
 import { TemplateRegistryService } from '../services/templateRegistryService'
 import {
+  KOMISYON_GOREVLERI,
+  findMemberByCommissionRole,
   resolveCommissionCategory,
   distributeCommissionMembersBySignatureType,
   isCommissionAppointmentDocument
@@ -104,30 +106,24 @@ export async function resolvePersonnelAndCommissions(
         )
       }
       if (dbKomisyonlar && dbKomisyonlar.length > 0) {
-        // 1. Muhasebe Yetkilisi / Mutemet tespiti
-        const muhasebeRow = dbKomisyonlar.find((k: any) => {
-          const g = (k.gorev || '').toLowerCase()
-          const r = (k.rol || '').toLowerCase()
-          const u = (k.unvan || '').toLowerCase()
-          const kt = (k.komisyon_turu || '').toLowerCase()
-          return (
-            g.includes('muhasebe') ||
-            g.includes('mutemet') ||
-            r.includes('muhasebe') ||
-            r.includes('mutemet') ||
-            u.includes('muhasebe') ||
-            u.includes('mutemet') ||
-            kt.includes('muhasebe') ||
-            kt.includes('mutemet')
-          )
-        })
+        // 1. Muhasebe Yetkilisi / Mutemet tespiti (Piyasa Fiyat Araştırması komisyonundan)
+        const muhasebeRow = findMemberByCommissionRole(
+          dbKomisyonlar,
+          KOMISYON_GOREVLERI.MUHASEBE_YETKILISI,
+          'maliyet'
+        )
 
         if (muhasebeRow) {
           hasMuhasebeRowInFile = true
-          const isMuhasebeVisible = TemplateRegistryService.isMemberVisibleInDocument(
-            muhasebeRow,
-            targetDocIds
+          const isHarcamaTalimati = targetDocIds.some((id) =>
+            String(id).toLowerCase().includes('harcama-talimati')
           )
+          const isMuhasebeVisible =
+            isHarcamaTalimati ||
+            TemplateRegistryService.isMemberVisibleInDocument(
+              muhasebeRow,
+              targetDocIds
+            )
           if (isMuhasebeVisible && (muhasebeRow.ad_soyad || muhasebeRow.personel_id)) {
             let cleanName = (muhasebeRow.ad_soyad || '').split('(')[0].trim()
             if (!cleanName && muhasebeRow.personel_id) {

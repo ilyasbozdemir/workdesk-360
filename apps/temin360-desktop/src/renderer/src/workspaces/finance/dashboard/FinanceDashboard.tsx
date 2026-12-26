@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Link } from '@tanstack/react-router'
 import {
   Coins,
   Scale,
@@ -15,8 +16,12 @@ import {
   PieChart,
   FileSpreadsheet,
   Layers,
-  ArrowUpRight
+  ArrowUpRight,
+  Info,
+  X
 } from 'lucide-react'
+import { APP_ROUTES } from '@renderer/constants/routeConstants'
+import { useSettingsStore } from '@renderer/store/settingsStore'
 import { formatCurrency } from '@renderer/utils/formatters'
 import { useWorkspaceContextStore } from '@renderer/store/workspaceContextStore'
 
@@ -24,6 +29,11 @@ export const FinanceDashboard: React.FC<{
   onNavigateTab: (tabId: string) => void
 }> = ({ onNavigateTab }) => {
   const { canAccessFinancialServices, canAccessAccounting } = useWorkspaceContextStore()
+  const kurumsalKod = useSettingsStore((s) => s.kurumsalKod)
+  const harcamaBirimKodu = useSettingsStore((s) => s.harcamaBirimKodu)
+  const muhasebeBirimKodu = useSettingsStore((s) => s.muhasebeBirimKodu)
+  const [hideCodeReminder, setHideCodeReminder] = useState(false)
+  const needsUnitCodes = !kurumsalKod && !harcamaBirimKodu && !muhasebeBirimKodu
 
   const [metrics, setMetrics] = useState({
     toplamOdenek: 0,
@@ -94,6 +104,39 @@ export const FinanceDashboard: React.FC<{
 
   return (
     <div className="space-y-6">
+      {needsUnitCodes && !hideCodeReminder && (
+        <div className="px-4 py-3 rounded-2xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/80 dark:bg-sky-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-sky-900 dark:text-sky-200 min-w-0">
+            <Info className="w-4 h-4 shrink-0 text-sky-600 dark:text-sky-400" />
+            <span>
+              <strong className="font-bold">Birim Kodları Hatırlatması:</strong>{' '}
+              <span className="text-slate-700 dark:text-slate-300">
+                Muhasebat ve harcama birim kodlarınızı ekleyerek resmî yazışma ve evraklarınızın otomatik doldurulmasını sağlayabilirsiniz.
+              </span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link to={APP_ROUTES.KURUM}>
+              <button
+                type="button"
+                className="text-xs font-bold text-sky-700 dark:text-sky-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                Kodları Tanımla <ArrowRight size={13} />
+              </button>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setHideCodeReminder(true)}
+              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              title="Gizle"
+              aria-label="Gizle"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 4 Önemli Mali Metrik Kartı */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Kart 1: 5018 Kullanılabilir Serbest Ödenek */}

@@ -42,6 +42,22 @@ export const ButceKodModal: React.FC<ButceKodModalProps> = ({
   setFormAktifMi,
   onSave
 }) => {
+  const parts = formKod.split('.')
+  const d1 = parts[0] ?? ''
+  const d2 = parts[1] ?? ''
+  const d3 = parts[2] ?? ''
+  const d4 = parts[3] ?? ''
+
+  const updateSegment = (index: number, value: string): void => {
+    const cleaned = value.replace(/\./g, '').trim()
+    const next = [d1, d2, d3, d4]
+    next[index] = cleaned
+    while (next.length > 0 && next[next.length - 1] === '') {
+      next.pop()
+    }
+    setFormKod(next.join('.'))
+  }
+
   return (
     <Modal
       isOpen={isOpen}
@@ -50,73 +66,124 @@ export const ButceKodModal: React.FC<ButceKodModalProps> = ({
       className="max-w-2xl"
     >
       <form onSubmit={onSave} className="space-y-4 text-xs">
-        {/* Kod Input & Live Breakdown */}
+        {/* Kutucuklu Bütçe Kodu Girişi */}
         <div className="flex flex-col gap-1.5">
           <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
             <Hash className="w-3.5 h-3.5 text-amber-500" />
-            Bütçe Tertip / Ekonomik Kod *
+            Bütçe Kodu (Düzey Bazlı Giriş) *
           </label>
+          <div className="grid grid-cols-5 gap-2">
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 text-center">
+                Hesap Kodu
+              </span>
+              <input
+                type="text"
+                value={formHesapKodu}
+                onChange={(e) => setFormHesapKodu(e.target.value)}
+                placeholder="630..."
+                className="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-mono text-xs text-center focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 text-center">
+                1. Düzey
+              </span>
+              <input
+                type="text"
+                value={d1}
+                onChange={(e) => updateSegment(0, e.target.value)}
+                placeholder="03"
+                className="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-mono font-bold text-sm text-center focus:outline-none focus:ring-1 focus:ring-amber-500"
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 text-center">
+                2. Düzey
+              </span>
+              <input
+                type="text"
+                value={d2}
+                onChange={(e) => updateSegment(1, e.target.value)}
+                placeholder="2"
+                className="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-mono font-bold text-sm text-center focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 text-center">
+                3. Düzey
+              </span>
+              <input
+                type="text"
+                value={d3}
+                onChange={(e) => updateSegment(2, e.target.value)}
+                placeholder="1"
+                className="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-mono font-bold text-sm text-center focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 text-center">
+                4. Düzey
+              </span>
+              <input
+                type="text"
+                value={d4}
+                onChange={(e) => updateSegment(3, e.target.value)}
+                placeholder="01"
+                className="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-mono font-bold text-sm text-center focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+          </div>
+
           <input
             type="text"
             value={formKod}
             onChange={(e) => setFormKod(e.target.value)}
-            placeholder="Örn: 03.2.1.01 veya 03.5.2.02"
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-mono font-bold text-sm focus:outline-none focus:ring-1 focus:ring-amber-500"
+            placeholder="Veya tam tertip kodu girin: Örn: 03.2.1.01"
+            className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-950/30 text-slate-700 dark:text-slate-200 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-amber-500"
             required
           />
           {/* Live Visual Level Breakdown */}
-          <div className="pt-1">
+          <div className="pt-0.5">
             <ButceDuzeyOnizleme kod={formKod} />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Hesap Adı */}
-          <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-              Hesap / Kalem Adı *
-            </label>
-            <input
-              type="text"
-              value={formHesapAdi}
-              onChange={(e) => setFormHesapAdi(e.target.value)}
-              placeholder="Örn: Kırtasiye ve Büro Malzemesi Alımları"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500 text-xs"
-              required
-            />
-          </div>
-
-          {/* Muhasebe Hesap Kodu */}
-          <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-              Muhasebe / Analitik Hesap Kodu
-            </label>
-            <input
-              type="text"
-              value={formHesapKodu}
-              onChange={(e) => setFormHesapKodu(e.target.value)}
-              placeholder="Örn: 630.03.02.01.01 (Boşsa bütçe kodu alınır)"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-amber-500 text-xs"
-            />
-          </div>
+        {/* Hesap Adı */}
+        <div className="flex flex-col gap-1">
+          <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+            Hesap / Kalem Adı *
+          </label>
+          <input
+            type="text"
+            value={formHesapAdi}
+            onChange={(e) => setFormHesapAdi(e.target.value)}
+            placeholder="Örn: Kırtasiye ve Büro Malzemesi Alımları"
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500 text-xs"
+            required
+          />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {/* Bütçe Türü */}
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-              Alım / Bütçe Türü
+              Bütçe Türü
             </label>
             <select
               value={formButceTuru}
               onChange={(e) => setFormButceTuru(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 text-slate-800 dark:text-slate-100 font-medium focus:outline-none focus:ring-1 focus:ring-amber-500 text-xs cursor-pointer"
             >
-              <option value="Mal Alımı">📦 Mal Alımı</option>
-              <option value="Hizmet Alımı">🛠️ Hizmet Alımı</option>
-              <option value="Yapım İşi">🏗️ Yapım İşi</option>
-              <option value="Danışmanlık">📑 Danışmanlık</option>
-              <option value="Genel">🌐 Genel Bütçe Kalemi</option>
+              <option value="Genel Bütçe">Genel Bütçe</option>
+              <option value="Döner Sermaye">Döner Sermaye</option>
+              <option value="Özel Bütçe">Özel Bütçe</option>
+              <option value="Mal Alımı">Mal Alımı</option>
+              <option value="Hizmet Alımı">Hizmet Alımı</option>
+              <option value="Yapım İşi">Yapım İşi</option>
+              <option value="Danışmanlık">Danışmanlık</option>
+              <option value="Genel">Genel Bütçe Kalemi</option>
             </select>
           </div>
 

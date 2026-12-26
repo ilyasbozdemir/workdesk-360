@@ -11,20 +11,34 @@ import {
   getPendingMigrations,
   schema,
   AuditChainService,
-  AuditIntegrityVerifier
+  AuditIntegrityVerifier,
+  isEncryptedAttachmentBuffer,
+  encryptAttachmentBuffer,
+  encryptExistingDatabaseRecords,
+  isEncryptedPackageBuffer,
+  parseEncryptedPackageHeader,
+  encryptPackageBuffer,
+  decryptPackageBuffer,
+  isLegacyInsecureAppVersion,
+  MIN_SECURE_APP_VERSION,
+  type DerivedWorkspaceKeys
 } from '@dt/database'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
 import tasinirKodlariSeed from '../seed/tasinir_kodlari.json'
 import { allExtensions, defaultFormat } from '../../config/fileFormats'
 import {
   WorkspaceMeta,
+  WorkspacePackageFormat,
   MutationSummaryItem,
   calculateIntegrityHash,
+  calculateSecuritySignature,
   normalizeMeta,
   extractDbInfo,
   TABLE_FRIENDLY_NAMES
 } from './types'
 import { ensureSchemaIntegrity } from './schemaIntegrity'
 import { seedTemplates } from './templateSeeder'
+import { registerSqliteTextFunctions } from '@temin360/direct-procurement-core'
 
 /**
  * Atomically replaces destPath with sourcePath with Windows retry and safety backup.
@@ -192,8 +206,71 @@ export function atomicReplaceWorkspaceFile(
   }
 }
 
+export interface StaleArtifactCleanupResult {
+  removedTempFiles: string[]
+  recoveryBackups: string[]
+}
+
+/**
+ * Cleans up stale `.tmp.*` / `.old.*` artifacts left behind by an unexpected crash or power loss
+ * next to a `.temin` workspace file. Recovery `.bak.*` files are never deleted automatically;
+ * they are returned so the caller/UI can surface them if recovery is needed.
+ */
+export function cleanupStaleWorkspaceArtifacts(
+  targetPath: string,
+  maxAgeMs: number = 10 * 60 * 1000
+): StaleArtifactCleanupResult {
+  const result: StaleArtifactCleanupResult = { removedTempFiles: [], recoveryBackups: [] }
+  const dir = path.dirname(targetPath)
+  const baseName = path.basename(targetPath)
+  if (!fs.existsSync(dir)) return result
+
+  const now = Date.now()
+  let entries: string[]
+  try {
+    entries = fs.readdirSync(dir)
+  } catch {
+    return result
+  }
+
+  for (const name of entries) {
+    const isWorkspaceTemp =
+      name.startsWith(`.${baseName}.tmp.`) || name.startsWith(`${baseName}.old.`)
+    const isWorkspaceBak = name.startsWith(`.${baseName}.bak.`)
+    if (!isWorkspaceTemp && !isWorkspaceBak) continue
+
+    const fullPath = path.join(dir, name)
+    let stat: fs.Stats
+    try {
+      stat = fs.statSync(fullPath)
+    } catch {
+      continue
+    }
+    if (!stat.isFile()) continue
+
+    if (isWorkspaceBak) {
+      if (now - stat.mtimeMs >= maxAgeMs) {
+        result.recoveryBackups.push(fullPath)
+      }
+      continue
+    }
+
+    if (now - stat.mtimeMs >= maxAgeMs) {
+      try {
+        fs.unlinkSync(fullPath)
+        result.removedTempFiles.push(fullPath)
+      } catch {
+        /* best-effort cleanup */
+      }
+    }
+  }
+
+  return result
+}
+
 export class DtmWorkspace {
   private tempDir: string
+  private previewCacheDir: string | null = null
   private db: Database.Database | null = null
   private currentFilePath: string | null = null
   private meta: WorkspaceMeta | null = null
@@ -218,6 +295,121 @@ export class DtmWorkspace {
       'dtm_temp',
       `${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
     )
+  }
+
+  /**
+   * Ölü süreçlerden (çökme / elektrik kesintisi) geride kalmış `userData/dtm_temp/<pid>_*`
+   * geçici dizinlerini güvenli biçimde temizler.
+   */
+  private cleanupOrphanedTempDirs(): void {
+    try {
+      const rootDir = path.join(app.getPath('userData'), 'dtm_temp')
+      if (!fs.existsSync(rootDir)) return
+      const currentBase = path.basename(this.tempDir)
+      for (const name of fs.readdirSync(rootDir)) {
+        if (name === currentBase) continue
+        const m = /^(\d+)_/.exec(name)
+        if (!m) continue
+        const pid = parseInt(m[1]!, 10)
+        if (isNaN(pid) || pid === process.pid) continue
+        let alive = false
+        try {
+          process.kill(pid, 0)
+          alive = true
+        } catch {
+          alive = false
+        }
+        if (!alive) {
+          try {
+            fs.rmSync(path.join(rootDir, name), { recursive: true, force: true })
+          } catch {
+            /* best-effort cleanup */
+          }
+        }
+      }
+    } catch {
+      /* ignore orphan temp scan errors */
+    }
+  }
+
+  private hasConfiguredAdminPassword(db: Database.Database): boolean {
+    try {
+      const row = db
+        .prepare(
+          "SELECT value FROM settings WHERE key IN ('adminPassword', 'adminPassHash', 'admin_password_hash') AND TRIM(COALESCE(value, '')) != '' LIMIT 1"
+        )
+        .get() as { value?: string } | undefined
+      return Boolean(row?.value)
+    } catch {
+      return false
+    }
+  }
+
+  private encryptPlaintextAttachments(keys: DerivedWorkspaceKeys): number {
+    const attachDir = path.join(this.tempDir, 'attachments')
+    if (!fs.existsSync(attachDir)) return 0
+    let encryptedCount = 0
+    try {
+      const stack: string[] = [attachDir]
+      while (stack.length > 0) {
+        const dir = stack.pop()!
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name)
+          if (entry.isDirectory()) {
+            stack.push(full)
+            continue
+          }
+          if (!entry.isFile()) continue
+          const raw = fs.readFileSync(full)
+          if (isEncryptedAttachmentBuffer(raw)) {
+            continue
+          }
+          const enc = encryptAttachmentBuffer(raw, keys)
+          fs.writeFileSync(full, enc)
+          encryptedCount++
+        }
+      }
+    } catch (err) {
+      console.warn('[DtmWorkspace] Ek dosya şifreleme uyarısı:', err)
+    }
+    return encryptedCount
+  }
+
+  public getOrCreatePreviewCacheDir(): string {
+    if (!this.previewCacheDir) {
+      this.previewCacheDir = path.join(this.tempDir, 'preview_cache')
+    }
+    if (!fs.existsSync(this.previewCacheDir)) {
+      fs.mkdirSync(this.previewCacheDir, { recursive: true })
+    }
+    return this.previewCacheDir
+  }
+
+  public encryptWorkspaceNowIfUnlocked(): { encryptedFields: number; encryptedAttachments: number } {
+    if (!this.db || this.isReadOnly || this.isTampered) {
+      return { encryptedFields: 0, encryptedAttachments: 0 }
+    }
+    const keys = workspaceKeyring.getActiveKeys()
+    if (!keys) return { encryptedFields: 0, encryptedAttachments: 0 }
+    const fieldRes = encryptExistingDatabaseRecords(this.db, keys)
+    const encryptedAttachments = this.encryptPlaintextAttachments(keys)
+    return { encryptedFields: fieldRes.encryptedCells, encryptedAttachments }
+  }
+
+  public updateEncryptionMeta(encryptionMeta: WorkspaceMeta['encryption'], persist: boolean = true): void {
+    if (!this.meta || !encryptionMeta) return
+    this.meta.encryption = encryptionMeta
+    const metaPath = path.join(this.tempDir, 'meta.json')
+    if (fs.existsSync(metaPath)) {
+      const diskMeta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as WorkspaceMeta
+      diskMeta.encryption = encryptionMeta
+      diskMeta.integrity_hash = calculateIntegrityHash(diskMeta)
+      fs.writeFileSync(metaPath, JSON.stringify(diskMeta, null, 2))
+      this.meta = diskMeta
+    }
+    if (persist && !this.isReadOnly && !this.isTampered && this.currentFilePath) {
+      this.saveWorkspace(true)
+    }
   }
 
   private acquireFileLock(filePath: string, maxAttempts: number = 3): void {
@@ -299,13 +491,35 @@ export class DtmWorkspace {
     }
   }
 
-  public openWorkspace(filePath: string, allowMigration: boolean = false): WorkspaceMeta {
+  public openWorkspace(
+    filePath: string,
+    allowMigration: boolean = false,
+    unlockOptions?: { passphrase?: string; recoveryKey?: string }
+  ): WorkspaceMeta {
     filePath = filePath.replace(/^"+|"+$/g, '').trim()
     if (!fs.existsSync(filePath)) {
       throw new Error(`Dosya bulunamadı: ${filePath}`)
     }
 
     this.acquireFileLock(filePath)
+    this.cleanupOrphanedTempDirs()
+
+    try {
+      const cleanup = cleanupStaleWorkspaceArtifacts(filePath)
+      if (cleanup.removedTempFiles.length > 0) {
+        console.log(
+          `[DtmWorkspace] ${cleanup.removedTempFiles.length} yarım kalan geçici dosya (.tmp/.old) temizlendi.`
+        )
+      }
+      if (cleanup.recoveryBackups.length > 0) {
+        console.warn(
+          `[DtmWorkspace] Önceki beklenmedik kapanıştan kalan ${cleanup.recoveryBackups.length} kurtarma yedeği (.bak) bulundu:`,
+          cleanup.recoveryBackups
+        )
+      }
+    } catch {
+      /* best-effort startup cleanup */
+    }
 
     try {
       this.currentFilePath = filePath
@@ -319,8 +533,39 @@ export class DtmWorkspace {
 
       const metaPath = path.join(this.tempDir, 'meta.json')
       let rawMeta: any = {}
-      const headerPrefix = zipBuffer.subarray(0, Math.min(zipBuffer.length, 512)).toString('latin1')
-      const isRawSqlite = headerPrefix.includes('SQLite format 3')
+      const openedFromEncryptedPackage = isEncryptedPackageBuffer(zipBuffer)
+      let effectiveZipBuffer: Buffer | null = null
+
+      if (openedFromEncryptedPackage) {
+        const { header } = parseEncryptedPackageHeader(zipBuffer)
+        const outcome = workspaceKeyring.activateForWorkspace({
+          projectId: header.projectId,
+          encryptionMeta: header.encryption,
+          hasAdminPassword: Boolean(header.encryption.slots.passphrase),
+          passphrase: unlockOptions?.passphrase,
+          recoveryKey: unlockOptions?.recoveryKey
+        })
+        if (outcome.status === 'LOCKED_PENDING_AUTH') {
+          const lockPayload = JSON.stringify({
+            requiresUnlock: true,
+            projectId: header.projectId,
+            keyId: header.encryption.keyId,
+            hasPassphrase: Boolean(header.encryption.slots.passphrase),
+            hasRecovery: Boolean(header.encryption.slots.recovery)
+          })
+          throw new Error(`ENCRYPTION_LOCKED|${lockPayload}`)
+        }
+        const activeKeys = workspaceKeyring.getActiveKeys()
+        if (!activeKeys) {
+          throw new Error('Şifreli çalışma alanı anahtarı açılamadı.')
+        }
+        effectiveZipBuffer = decryptPackageBuffer(zipBuffer, activeKeys)
+      }
+
+      const headerPrefix = effectiveZipBuffer
+        ? ''
+        : zipBuffer.subarray(0, Math.min(zipBuffer.length, 512)).toString('latin1')
+      const isRawSqlite = !openedFromEncryptedPackage && headerPrefix.includes('SQLite format 3')
 
       if (isRawSqlite) {
         const targetDb = path.join(this.tempDir, 'database.sqlite')
@@ -337,7 +582,7 @@ export class DtmWorkspace {
         fs.writeFileSync(metaPath, JSON.stringify(rawMeta, null, 2))
       } else {
         try {
-          const zip = new AdmZip(filePath)
+          const zip = effectiveZipBuffer ? new AdmZip(effectiveZipBuffer) : new AdmZip(filePath)
           const resolvedTemp = path.resolve(this.tempDir)
           for (const entry of zip.getEntries()) {
             const entryTarget = path.resolve(resolvedTemp, entry.entryName)
@@ -347,7 +592,7 @@ export class DtmWorkspace {
           }
           zip.extractAllTo(this.tempDir, true)
         } catch (zipErr: any) {
-          if (zipErr?.message?.includes('Zip Slip')) {
+          if (zipErr?.message?.includes('Zip Slip') || openedFromEncryptedPackage) {
             throw zipErr
           }
           const targetDb = path.join(this.tempDir, 'database.sqlite')
@@ -389,6 +634,14 @@ export class DtmWorkspace {
         }
       }
       const meta = normalizeMeta(rawMeta, projectDifferentiator)
+      const actualPackageFormat: WorkspacePackageFormat = openedFromEncryptedPackage
+        ? 'TM36PKG1'
+        : isRawSqlite
+          ? 'raw-sqlite'
+          : 'legacy-zip'
+      const claimedPackageFormat = meta.package_format
+      const claimedSecuritySignature = meta.security_signature
+      meta.package_format = actualPackageFormat
       const fromVersion = meta.schema_version || 1
       const targetSchemaMax = getAppSchemaMax('temin360-desktop')
 
@@ -407,9 +660,11 @@ export class DtmWorkspace {
         const dbFileName = meta.active_db_file || 'database.sqlite'
         const dbPath = path.join(this.tempDir, dbFileName)
         this.db = new Database(dbPath)
+        this.db.pragma('secure_delete = ON')
+        registerSqliteTextFunctions(this.db)
         const previousUserMutationAt = meta.last_user_mutation_at
         const previousUpdatedAt = meta.updated_at
-        runMigrations(this.db, fromVersion, schema, { appId: 'temin360-desktop' })
+        runMigrations(this.db, fromVersion, schema, { appId: 'temin360-desktop', filePath: this.currentFilePath || filePath })
         ensureSchemaIntegrity(this.db)
         meta.schema_version = targetSchemaMax
         // Schema migration does NOT alter user mutation or user updated_at timestamp!
@@ -422,6 +677,8 @@ export class DtmWorkspace {
         const dbFileName = meta.active_db_file || 'database.sqlite'
         const dbPath = path.join(this.tempDir, dbFileName)
         this.db = new Database(dbPath)
+        this.db.pragma('secure_delete = ON')
+        registerSqliteTextFunctions(this.db)
 
         // Eski projelerde projectId kalıcılığı (migration):
         // Dosyada önceden açıkça project_id yoksa, deterministik türetilen kimliği
@@ -526,6 +783,80 @@ export class DtmWorkspace {
           this.isTampered = true
           this.tamperReason = errMsg
         }
+
+        // Paket format imzası (meta.json package_format & security_signature) doğrulaması
+        if (claimedPackageFormat === 'TM36PKG1' && actualPackageFormat !== 'TM36PKG1') {
+          const fmtTamperMsg = `Paket format imzası uyuşmuyor: meta.json '${claimedPackageFormat}' belirtiyor ancak dosya diskte '${actualPackageFormat}' formatında.`
+          if (!meta.warnings) meta.warnings = []
+          meta.warnings.push(`GÜVENLİK ALARMI: ${fmtTamperMsg}`)
+          meta.is_tampered = true
+          meta.tamper_reason = fmtTamperMsg
+          this.isTampered = true
+          this.tamperReason = fmtTamperMsg
+        } else if (
+          claimedPackageFormat === 'TM36PKG1' &&
+          claimedSecuritySignature &&
+          claimedSecuritySignature !== calculateSecuritySignature(meta)
+        ) {
+          if (!meta.warnings) meta.warnings = []
+          meta.warnings.push(
+            'GÜVENLİK UYARISI: Çalışma alanı meta.json güvenlik imzası doğrulanamadı; dosya harici olarak değiştirilmiş olabilir.'
+          )
+        }
+
+        // Eski (<= rc.122) düz ZIP çalışma dosyaları için güvenlik yükseltme bildirimi
+        if (!openedFromEncryptedPackage || isLegacyInsecureAppVersion(rawMeta?.app_version)) {
+          if (!meta.warnings) meta.warnings = []
+          meta.warnings.push(
+            `GÜVENLİK UYARISI: Bu çalışma dosyası eski/şifresiz bir sürümle (${rawMeta?.app_version || 'bilinmiyor'}) oluşturulmuş olabilir. Güvenlik için en son sürüme (>= ${MIN_SECURE_APP_VERSION}) güncelleyip dosyayı yeniden kaydedin.`
+          )
+        }
+
+        // Alan düzeyinde AES-256-GCM şifreleme anahtarı aktivasyonu (v57)
+        try {
+          if (meta.project_id) {
+            const keyringOutcome =
+              openedFromEncryptedPackage && workspaceKeyring.getStatus() === 'UNLOCKED'
+                ? {
+                    status: 'UNLOCKED' as const,
+                    encryptionMeta: workspaceKeyring.getActiveEncryptionMeta() || meta.encryption!,
+                    metaChanged: false
+                  }
+                : workspaceKeyring.activateForWorkspace({
+                    projectId: meta.project_id,
+                    encryptionMeta: meta.encryption ?? null,
+                    hasAdminPassword: this.hasConfiguredAdminPassword(this.db),
+                    passphrase: unlockOptions?.passphrase,
+                    recoveryKey: unlockOptions?.recoveryKey
+                  })
+            meta.encryption = keyringOutcome.encryptionMeta
+            if (keyringOutcome.encryptionMeta?.slots?.unprotectedBootstrap) {
+              if (!meta.warnings) meta.warnings = []
+              meta.warnings.push(
+                'GÜVENLİK ÖNERİSİ: Çalışma dosyası henüz yönetici parolası ile korunmuyor. Tam gizlilik (özellikle Google Drive yedekleri) için güçlü bir yönetici parolası belirleyin.'
+              )
+            }
+            let shouldPersistMetaOrEnc = keyringOutcome.metaChanged || !openedFromEncryptedPackage
+            if (keyringOutcome.status === 'UNLOCKED' && !this.isReadOnly && !this.isTampered) {
+              const keys = workspaceKeyring.getActiveKeys()
+              if (keys) {
+                const encRes = encryptExistingDatabaseRecords(this.db, keys)
+                const attRes = this.encryptPlaintextAttachments(keys)
+                if (encRes.encryptedCells > 0 || attRes > 0) {
+                  shouldPersistMetaOrEnc = true
+                }
+              }
+            }
+            if (shouldPersistMetaOrEnc && !this.isReadOnly && !this.isTampered) {
+              meta.integrity_hash = calculateIntegrityHash(meta)
+              fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2))
+              this.meta = meta
+              this.saveWorkspace(true)
+            }
+          }
+        } catch (cryptoErr) {
+          console.warn('[DtmWorkspace] Şifreleme anahtarı aktivasyon uyarısı:', cryptoErr)
+        }
       }
 
       this.meta = meta
@@ -603,7 +934,11 @@ export class DtmWorkspace {
     }
   }
 
-  public createWorkspace(filePath: string, institutionName: string): WorkspaceMeta {
+  public createWorkspace(
+    filePath: string,
+    institutionName: string,
+    adminUsername?: string
+  ): WorkspaceMeta {
     const ext = path.extname(filePath).toLowerCase().replace(/^\./, '')
     if (!ext || !allExtensions.includes(ext)) {
       const base = ext ? filePath.substring(0, filePath.length - (ext.length + 1)) : filePath
@@ -611,14 +946,44 @@ export class DtmWorkspace {
     }
     filePath = path.resolve(filePath)
     this.acquireFileLock(filePath)
+    this.cleanupOrphanedTempDirs()
+
+    try {
+      const cleanup = cleanupStaleWorkspaceArtifacts(filePath)
+      if (cleanup.removedTempFiles.length > 0) {
+        console.log(
+          `[DtmWorkspace] ${cleanup.removedTempFiles.length} yarım kalan geçici dosya (.tmp/.old) temizlendi.`
+        )
+      }
+      if (cleanup.recoveryBackups.length > 0) {
+        console.warn(
+          `[DtmWorkspace] Önceki beklenmedik kapanıştan kalan ${cleanup.recoveryBackups.length} kurtarma yedeği (.bak) bulundu:`,
+          cleanup.recoveryBackups
+        )
+      }
+    } catch {
+      /* best-effort startup cleanup */
+    }
 
     try {
       this.currentFilePath = filePath
       this.ensureTempDir()
       const dbPath = path.join(this.tempDir, 'database.sqlite')
       this.db = new Database(dbPath)
-      initializeDatabase(this.db, institutionName)
+      this.db.pragma('secure_delete = ON')
+      registerSqliteTextFunctions(this.db)
+      initializeDatabase(this.db, institutionName, app.getVersion(), 'temin360-desktop')
       ensureSchemaIntegrity(this.db)
+
+      if (adminUsername && adminUsername.trim()) {
+        try {
+          this.db
+            .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('adminUsername', ?)")
+            .run(adminUsername.trim())
+        } catch {
+          /* ignore */
+        }
+      }
 
       try {
         const insertStmt = this.db.prepare(`
@@ -662,6 +1027,19 @@ export class DtmWorkspace {
       fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2))
       fs.mkdirSync(path.join(this.tempDir, 'attachments'))
       seedTemplates(this.db)
+
+      try {
+        const keyringOutcome = workspaceKeyring.activateForWorkspace({
+          projectId: meta.project_id!,
+          encryptionMeta: null,
+          hasAdminPassword: false
+        })
+        meta.encryption = keyringOutcome.encryptionMeta
+        meta.integrity_hash = calculateIntegrityHash(meta)
+        fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2))
+      } catch (cryptoErr) {
+        console.warn('[DtmWorkspace] Yeni çalışma alanı şifreleme kurulum uyarısı:', cryptoErr)
+      }
 
       // Sıfırdan oluşturulan yeni veritabanı için kurulum takibi başlat
       try {
@@ -726,6 +1104,17 @@ export class DtmWorkspace {
       /* ignore checkpoint error */
     }
 
+    const keyringProjectId = workspaceKeyring.getActiveProjectId()
+    const metaProjectId = this.meta?.project_id
+    const projectId = metaProjectId || keyringProjectId
+    const keyringMatchesProject = Boolean(projectId && keyringProjectId === projectId)
+    const activeKeys = keyringMatchesProject ? workspaceKeyring.getActiveKeys() : null
+    const encMeta = keyringMatchesProject
+      ? this.meta?.encryption || workspaceKeyring.getActiveEncryptionMeta()
+      : undefined
+    const shouldWrapPackage = Boolean(activeKeys && encMeta && projectId)
+    const savedPackageFormat: WorkspacePackageFormat = shouldWrapPackage ? 'TM36PKG1' : 'legacy-zip'
+
     const metaPath = path.join(this.tempDir, 'meta.json')
     if (fs.existsSync(metaPath)) {
       const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as WorkspaceMeta
@@ -742,9 +1131,14 @@ export class DtmWorkspace {
       if (meta.data_revision === undefined) {
         meta.data_revision = 1
       }
+      if (this.meta?.last_backup_id && meta.last_backup_id !== this.meta.last_backup_id) {
+        meta.last_backup_id = this.meta.last_backup_id
+      }
       meta.app_version = app.getVersion()
       meta.platform = process.platform
+      meta.package_format = savedPackageFormat
       meta.integrity_hash = calculateIntegrityHash(meta)
+      meta.security_signature = calculateSecuritySignature(meta)
       fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2))
       this.meta = meta
     }
@@ -761,7 +1155,10 @@ export class DtmWorkspace {
     }
 
     const zip = new AdmZip()
-    zip.addLocalFolder(this.tempDir)
+    zip.addLocalFolder(this.tempDir, undefined, (entryPath) => {
+      const normalized = entryPath.replace(/\\/g, '/')
+      return !normalized.startsWith('preview_cache/') && normalized !== 'preview_cache'
+    })
 
     // Atomik ve güvenli kaydetme: Önce aynı dizinde geçici bir dosyaya yaz,
     // arşivi bütünlük kontrolünden geçir, ardından atomik değiştirme yap.
@@ -771,14 +1168,14 @@ export class DtmWorkspace {
     )
 
     try {
-      zip.writeZip(tempFile)
-      if (!fs.existsSync(tempFile) || fs.statSync(tempFile).size === 0) {
+      const rawZipBuffer = zip.toBuffer()
+      if (!rawZipBuffer || rawZipBuffer.length === 0) {
         throw new Error('Geçici arşiv dosyası oluşturulamadı veya boş.')
       }
 
-      // Arşiv bütünlüğü doğrulaması
+      // Arşiv bütünlüğü doğrulaması (bellek içinde)
       try {
-        const testZip = new AdmZip(tempFile)
+        const testZip = new AdmZip(rawZipBuffer)
         const entries = testZip.getEntries()
         if (!entries || entries.length === 0) {
           throw new Error('Arşiv içeriği boş.')
@@ -793,10 +1190,23 @@ export class DtmWorkspace {
         throw new Error(`Oluşturulan geçici arşiv doğrulanamadı: ${msg}`)
       }
 
+      const finalPayload = shouldWrapPackage
+        ? encryptPackageBuffer(rawZipBuffer, activeKeys!, projectId!, encMeta!)
+        : rawZipBuffer
+
+      fs.writeFileSync(tempFile, finalPayload)
+      if (!fs.existsSync(tempFile) || fs.statSync(tempFile).size === 0) {
+        throw new Error('Geçici arşiv dosyası diske yazılamadı.')
+      }
+
       atomicReplaceWorkspaceFile(tempFile, targetPath, 10, (verifiedPath: string) => {
-        // Post-replacement verification: verify destination file actually exists, is non-empty, and is valid zip
         if (!fs.existsSync(verifiedPath) || fs.statSync(verifiedPath).size === 0) {
           throw new Error('Hedef arşiv dosyası oluşturulamadı veya boş.')
+        }
+        if (shouldWrapPackage) {
+          const verifiedBuf = fs.readFileSync(verifiedPath)
+          parseEncryptedPackageHeader(verifiedBuf)
+          return
         }
         const verifiedZip = new AdmZip(verifiedPath)
         const verifiedEntries = verifiedZip.getEntries()
@@ -914,6 +1324,7 @@ export class DtmWorkspace {
   }
 
   public closeWorkspace(): void {
+    workspaceKeyring.clearActiveKeys()
     if (this.db) {
       this.db.close()
       this.db = null
@@ -923,6 +1334,7 @@ export class DtmWorkspace {
     }
     this.currentFilePath = null
     this.meta = null
+    this.previewCacheDir = null
     if (fs.existsSync(this.tempDir)) fs.rmSync(this.tempDir, { recursive: true, force: true })
   }
 
@@ -935,6 +1347,8 @@ export class DtmWorkspace {
     fs.copyFileSync(sourceSqlitePath, dbPath)
     this.meta.active_db_file = newDbName
     this.db = new Database(dbPath)
+    this.db.pragma('secure_delete = ON')
+    registerSqliteTextFunctions(this.db)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
     ensureSchemaIntegrity(this.db)

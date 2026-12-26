@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { BaseTemplate } from "../base.schema";
 import { GLOBAL_THEME } from "../theme.config";
 import { InstitutionalHeaderProvider } from "../header";
+import { templateLogger } from "../utils/logger";
 
 /**
  * Antet ek satırını güvenli biçimde temizler. DETSİS veya eski aktarımlardan
@@ -72,7 +73,7 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = (
           return dynLines;
         }
       } catch (err) {
-        console.warn("[DocumentHeader] resolveDynamicHeader fallback:", err);
+        templateLogger.warnFallback("DocumentHeader", "resolveDynamicHeader fallback", err);
       }
     }
 

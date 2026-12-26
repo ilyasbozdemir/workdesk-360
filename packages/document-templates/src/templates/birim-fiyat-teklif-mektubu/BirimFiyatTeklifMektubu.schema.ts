@@ -33,4 +33,6 @@ export const BirimFiyatTeklifMektubuSchema = z.object({
   })).optional(),
 });
 
-export type BirimFiyatTeklifMektubuType = z.infer<typeof BirimFiyatTeklifMektubuSchema>;
+export type BirimFiyatTeklifMektubuType = z.infer<
+  typeof BirimFiyatTeklifMektubuSchema
+>;

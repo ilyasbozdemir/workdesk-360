@@ -28,7 +28,10 @@ export function WorkspaceCloseModal({
   onConfirm
 }: WorkspaceCloseModalProps): React.JSX.Element {
   const [settings, setSettings] = useState<Record<string, string>>({})
-  const isMailConfigured = !!settings.smtp_host
+  const isMailConfigured =
+    settings.smtpBackupUseSeparate === 'true' || settings.smtp_backup_use_separate === 'true'
+      ? !!(settings.smtpBackupHost || settings.smtp_backup_host)
+      : !!(settings.smtp_host || settings.smtpHost)
   const isGDriveConfigured =
     !!settings.gdriveAccessToken ||
     !!settings.gdriveRefreshToken ||

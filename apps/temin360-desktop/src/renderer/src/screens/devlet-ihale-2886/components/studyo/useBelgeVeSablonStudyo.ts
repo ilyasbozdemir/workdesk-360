@@ -7,6 +7,7 @@ import {
   persist2886ActiveDosya
 } from '../../../../components/layout/temin-selector/teminSelector.storage'
 import { sayiyiYaziyaCevir } from '../../../../constants/sayiEslesmeleri'
+import { sanitizeHtml } from '../../../../utils/sanitize'
 import type { FormDataType, CustomField, StudyoLeftTab } from './studyoTypes'
 import { STANDARD_2886_TEMPLATES } from './standard2886Templates.data'
 import {
@@ -326,7 +327,7 @@ export function useBelgeVeSablonStudyo(initialDosyaId?: string) {
       printWindow.document.write(`
         <html>
           <head>
-            <title>${formData.ihaleAdi} - 2886 Belge</title>
+            <title>${String(formData.ihaleAdi || '').replace(/[<>&"]/g, '')} - 2886 Belge</title>
             <style>
               @page { size: A4; margin: 20mm; }
               body { font-family: Arial, sans-serif; color: #1e293b; padding: 10px; }
@@ -335,7 +336,7 @@ export function useBelgeVeSablonStudyo(initialDosyaId?: string) {
             </style>
           </head>
           <body>
-            ${editorContent}
+            ${sanitizeHtml(editorContent)}
           </body>
         </html>
       `)

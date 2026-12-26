@@ -1,6 +1,7 @@
 import React from 'react'
 import { Search, UserPlus } from 'lucide-react'
 import { cn } from '../../../../utils/cn'
+import { DogrudanTeminMevzuatUyarisi } from '../../../../components/mevzuat/DogrudanTeminMevzuatUyarisi'
 import { TeminFirmaItem } from './useIstekliFirmalarLogic'
 
 interface IstekliFirmalarInvitePanelProps {
@@ -22,6 +23,7 @@ export function IstekliFirmalarInvitePanel({
         <UserPlus className="w-4 h-4 text-blue-600" />
         Tedarikçi Davet Et
       </h3>
+      <DogrudanTeminMevzuatUyarisi variant="compact" />
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <input

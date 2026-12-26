@@ -15,10 +15,9 @@ export const AmbarTiflerTab: React.FC<AmbarTiflerTabProps> = ({
   onDeleteTif
 }) => {
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs border-collapse">
-          <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-bold text-slate-600 dark:text-slate-400 uppercase text-[11px]">
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs border-collapse">
+        <thead className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-500 dark:text-slate-400 uppercase text-[11px]">
             <tr>
               <th className="p-3">Fiş No</th>
               <th className="p-3">Fiş Tarihi</th>
@@ -107,7 +106,6 @@ export const AmbarTiflerTab: React.FC<AmbarTiflerTabProps> = ({
             )}
           </tbody>
         </table>
-      </div>
     </div>
   )
 }

@@ -7,11 +7,15 @@ import {
   TemplateKey,
   toTrDate,
 } from "@temin360/document-templates";
-import { DocumentRenderer } from "@worksuite-360/document-engine";
+import {
+  type DocumentDataLayers,
+  DocumentRenderer,
+} from "@worksuite-360/document-engine";
 import { Personel } from "../types";
-import { TemplateOptionItem } from "../templateResolver";
-import { useSettingsStore } from "../../../../../store/settingsStore";
-import { formatDateString } from "../../../contextBuilder/dateHelpers";
+import { TemplateOptionItem } from "../utils/templateResolver";
+import { useDocumentMasterLookups } from "../hooks/useDocumentMasterLookups";
+import { buildProjectedDocumentData } from "../hooks/helpers/previewExportUtils";
+import { withClearedFieldTracking } from "../hooks/helpers/clearedFields";
 
 interface DocumentPreviewCanvasProps {
   isLoading?: boolean;
@@ -20,13 +24,15 @@ interface DocumentPreviewCanvasProps {
   orientation: "portrait" | "landscape";
   ActiveComponent?: TemplateComponentType | null;
   selectedDocId?: string;
+  dosyaId?: number | null;
   isEditingMode: boolean;
   formData: Partial<IhtiyacListesiType>;
   setFormData: React.Dispatch<
     React.SetStateAction<Partial<IhtiyacListesiType>>
   >;
-  personelListesi: Personel[];
-  firmaListesi: any[];
+  documentLayers?: DocumentDataLayers;
+  personelListesi?: Personel[];
+  firmaListesi?: any[];
   birimListesi?: any[];
   localShowLogoLeft: boolean;
   localShowLogoRight: boolean;
@@ -41,17 +47,29 @@ export function DocumentPreviewCanvas({
   orientation,
   ActiveComponent,
   selectedDocId,
+  dosyaId,
   isEditingMode,
   formData,
   setFormData,
+  documentLayers,
   personelListesi,
   firmaListesi,
-  birimListesi = [],
+  birimListesi,
   localShowLogoLeft,
   localShowLogoRight,
   onSelectTemplate,
   templateOptions = [],
 }: DocumentPreviewCanvasProps): React.JSX.Element {
+  // Veri değiştirme/seçim listeleri belge verisinden bağımsız ayrı sorguyla yalnızca düzenleme modunda çekilir
+  const hasExplicitLookups = Boolean(
+    (personelListesi && personelListesi.length > 0) ||
+      (firmaListesi && firmaListesi.length > 0) ||
+      (birimListesi && birimListesi.length > 0),
+  );
+  const separateLookups = useDocumentMasterLookups(
+    isEditingMode && !hasExplicitLookups,
+    dosyaId,
+  );
   const resolvedKey = selectedDocId
     ? resolveTemplateKey(selectedDocId)
     : undefined;
@@ -121,41 +139,30 @@ export function DocumentPreviewCanvas({
     );
   }
 
-  const mergedData = {
-    ...formData,
-    personelListesi: (formData as any).personelListesi || personelListesi,
-    firmaListesi: (formData as any).firmaListesi || firmaListesi,
-    birimListesi: (formData as any).birimListesi || birimListesi,
-    tarih: formatDateString(formData.tarih) ||
-      formatDateString(formData.onayaSunulanTarih) ||
-      toTrDate(new Date()),
-    onayaSunulanTarih: formatDateString(formData.onayaSunulanTarih) ||
-      formatDateString(formData.tarih) ||
-      toTrDate(new Date()),
-    onayTarihi: formatDateString(formData.onayTarihi) ||
-      formatDateString(formData.olurTarihi) ||
-      formatDateString(formData.dosyaTarihi) ||
-      "",
-    dosyaTarihi: formatDateString((formData as any).dosyaTarihi) || "",
-    teslimTarihi: formatDateString((formData as any).teslimTarihi) || "",
-    solLogo: localShowLogoLeft
-      ? (formData.solLogo && String(formData.solLogo).trim() !== ""
-        ? formData.solLogo
-        : null) ||
-        useSettingsStore.getState().logoLeft ||
-        useSettingsStore.getState().institutionLogo ||
-        null
-      : null,
-    sagLogo: localShowLogoRight
-      ? (formData.sagLogo && String(formData.sagLogo).trim() !== ""
-        ? formData.sagLogo
-        : null) ||
-        useSettingsStore.getState().logoRight ||
-        null
-      : null,
-    olurYazisi: formData.olurYazisi !== false,
+  const effectivePersonelListesi =
+    personelListesi && personelListesi.length > 0
+      ? personelListesi
+      : isEditingMode
+        ? separateLookups.personelListesi
+        : [];
+  const effectiveFirmaListesi =
+    firmaListesi && firmaListesi.length > 0
+      ? firmaListesi
+      : separateLookups.firmaListesi;
+  const effectiveBirimListesi =
+    birimListesi && birimListesi.length > 0
+      ? birimListesi
+      : separateLookups.birimListesi;
+
+  // Preview ve Export (PDF / DOCX / Print) aynı ortak projection hazırlayıcısını kullanır
+  const mergedData = buildProjectedDocumentData({
+    templateKey: effectiveTemplateKey,
+    formData: formData as Record<string, any>,
+    documentLayers,
+    localShowLogoLeft,
+    localShowLogoRight,
     orientation,
-  };
+  });
 
   return (
     <div
@@ -171,7 +178,12 @@ export function DocumentPreviewCanvas({
         isEditing={isEditingMode}
         onFieldChange={(key, val) =>
           setFormData((prev) => {
-            const updated = { ...prev, [key]: val };
+            const updated: Record<string, any> = { ...prev };
+            if (val === undefined) {
+              delete updated[key];
+            } else {
+              updated[key] = val;
+            }
             if (key === "onayaSunulanTarih" || key === "tarih") {
               const trVal = toTrDate(val);
               updated.tarih = trVal;
@@ -200,11 +212,13 @@ export function DocumentPreviewCanvas({
               (updated as any).mutemetUnvan = strVal;
               (updated as any).muhasebeYetkilisiUnvan = strVal;
             }
-            return updated;
+            // Kullanıcının bilerek temizlediği alanlar snapshot'ta işaretlenir
+            // (refresh/smartMerge bu alanları taze DB verisiyle geri doldurmaz).
+            return withClearedFieldTracking(prev, updated);
           })}
-        personelListesi={personelListesi}
-        firmaListesi={firmaListesi}
-        birimListesi={birimListesi}
+        personelListesi={effectivePersonelListesi}
+        firmaListesi={effectiveFirmaListesi}
+        birimListesi={effectiveBirimListesi}
         firstPageLimit={formData.firstPageLimit}
       />
 

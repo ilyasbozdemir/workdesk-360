@@ -4,6 +4,7 @@ import {
   isExcludedFromCommissionTable,
   KomisyonGorevlendirmeUye,
 } from "../komisyon-gorevlendirme-onayi/KomisyonGorevlendirmeOnayi.hook";
+import { normalizeCommissionMemberList } from "../../services/commissionResolver";
 
 export function formatAlimTuru(alimTuru?: string, tur?: string): string {
   const raw = (alimTuru || tur || "").trim();
@@ -29,22 +30,6 @@ export function formatAlimTuru(alimTuru?: string, tur?: string): string {
   }
 
   return `${raw} alımı`;
-}
-
-function normalizeMember(u: any): KomisyonGorevlendirmeUye {
-  if (typeof u === "string") {
-    return {
-      adSoyad: u.trim(),
-      unvan: "",
-      gorevi: "Üye",
-    };
-  }
-  return {
-    adSoyad: (u.adSoyad || u.ad_soyad || u.adi || u.ad || "").trim(),
-    unvan: (u.unvan || u.unvani || "").trim(),
-    gorevi: (u.gorevi || u.gorev || "Üye").trim(),
-    pozisyonu: (u.pozisyonu || u.unvan || u.unvani || "").trim(),
-  };
 }
 
 export interface UseKomisyonGorevlendirmeOnayiEkiParams {
@@ -79,29 +64,15 @@ export function useKomisyonGorevlendirmeOnayiEki(
       : (data as any)?.gorevliler || [];
     const rawMuayene = data.muayeneKomisyonu || [];
 
-    const dedupe = (list: any[]) => {
-      const seen = new Set<string>();
-      return list.filter((item) => {
-        const key = (item.adSoyad || item.ad_soyad || item.adi || item.ad || "").trim().toLowerCase();
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-    };
+    const fiyatUyeleri: KomisyonGorevlendirmeUye[] = normalizeCommissionMemberList(
+      rawFiyat,
+      { isExcluded: (m) => isExcludedFromCommissionTable(m, onaylayanAdi) },
+    );
 
-    const fiyatUyeleri: KomisyonGorevlendirmeUye[] = dedupe(
-      Array.isArray(rawFiyat) ? rawFiyat : [],
-    )
-      .filter((m) => !isExcludedFromCommissionTable(m, onaylayanAdi))
-      .map(normalizeMember)
-      .filter((m) => m.adSoyad.length > 0);
-
-    const muayeneUyeleri: KomisyonGorevlendirmeUye[] = dedupe(
-      Array.isArray(rawMuayene) ? rawMuayene : [],
-    )
-      .filter((m) => !isExcludedFromCommissionTable(m, onaylayanAdi))
-      .map(normalizeMember)
-      .filter((m) => m.adSoyad.length > 0);
+    const muayeneUyeleri: KomisyonGorevlendirmeUye[] = normalizeCommissionMemberList(
+      rawMuayene,
+      { isExcluded: (m) => isExcludedFromCommissionTable(m, onaylayanAdi) },
+    );
 
     const ekNo = data.ekNo || "2";
     const kurumumuzMetni = data.kurumumuz ?? (data.kurumAdi || "Kurumumuz");

@@ -187,5 +187,21 @@ describe('Google Drive Version Evaluation & Project Matching', () => {
       expect(res.hasNewerVersion).toBe(false)
       expect(res.newerFile).toBeNull()
     })
+
+    it('Scenario 6: Ignores deleted or dismissed cloud backup IDs (no nagging)', () => {
+      const res = evaluateNewerVersion({
+        currentFileName: 'Proje.temin',
+        activeMeta: {
+          updated_at: '2026-10-19T14:00:00.000Z',
+          last_user_mutation_at: '2026-10-19T14:00:00.000Z'
+        },
+        cloudFiles: [pcABackup],
+        dismissedFileIds: ['gdrive-file-pca'],
+        isDirty: false
+      })
+
+      expect(res.hasNewerVersion).toBe(false)
+      expect(res.newerFile).toBeNull()
+    })
   })
 })

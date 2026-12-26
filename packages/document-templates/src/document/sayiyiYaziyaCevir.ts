@@ -6,6 +6,8 @@
  * büyük harfli Türkçe yazıya çevirir.
  */
 
+import { Money } from '@temin360/direct-procurement-core';
+
 const ONES = ['', 'BİR', 'İKİ', 'ÜÇ', 'DÖRT', 'BEŞ', 'ALTI', 'YEDİ', 'SEKİZ', 'DOKUZ'];
 const TENS = ['', 'ON', 'YİRMİ', 'OTUZ', 'KIRK', 'ELLİ', 'ALTMIŞ', 'YETMİŞ', 'SEKSEN', 'DOKSAN'];
 const SCALES = ['', 'BİN', 'MİLYON', 'MİLYAR', 'TRİLYON', 'KATRİLYON'];
@@ -98,8 +100,10 @@ export function amountToWordsTL(
 
   if (isNaN(value) || value < 0) return '';
 
-  const tam = Math.floor(value);
-  const kurus = Math.round((value - tam) * 100);
+  // Kuruş altı değerleri kanuna uygun HALF_UP (yarı yukarı) yuvarlayarak tam/kuruş taşmasını önle
+  const totalKurus = Money.fromDecimal(value, 'yariYukari').kurus;
+  const tam = Number(totalKurus / 100n);
+  const kurus = Number(totalKurus % 100n);
 
   const cleanParaBirimi = paraBirimi ? ` ${paraBirimi.trim()}` : '';
   const cleanAltBirim = altBirim ? ` ${altBirim.trim()}` : '';

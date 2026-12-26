@@ -1,6 +1,6 @@
 {
   "name": "temin360-desktop",
-  "version": "1.0.0-rc.38",
+  "version": "1.0.0-rc.123",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -23,7 +23,7 @@
     "start": "electron-vite preview",
     "dev": "chcp 65001 >nul 2>&1 && pnpm --filter @dt/database build && node scripts/count-loc.js && electron-vite dev",
     "dev:multi": "node scripts/dev-multi.js",
-    "build": "pnpm --filter @dt/database build && node scripts/count-loc.js && npm run typecheck && electron-vite build",
+    "build": "pnpm --filter @worksuite-360/telemetry-node... build && pnpm --filter @dt/database build && node scripts/count-loc.js && npm run typecheck && electron-vite build",
     "install-deps": "electron-builder install-app-deps",
     "rebuild": "electron-rebuild -f -w better-sqlite3",
     "build:unpack": "npm run build && electron-builder --dir",
@@ -62,7 +62,6 @@
     "@tanstack/react-query": "^5.100.14",
     "@tanstack/react-router": "^1.170.8",
     "@tanstack/react-table": "^8.21.3",
-    "@temin360/contracts": "workspace:*",
     "@temin360/direct-procurement-core": "workspace:*",
     "@temin360/document-templates": "workspace:*",
     "@tiptap/extension-table": "^3.26.0",
@@ -75,6 +74,10 @@
     "@tiptap/starter-kit": "^3.26.0",
     "@workdesk-360/workflow-engine": "workspace:*",
     "@worksuite-360/document-engine": "workspace:*",
+    "@worksuite-360/export": "workspace:*",
+    "@worksuite-360/telemetry-node": "workspace:*",
+    "@worksuite-360/telemetry-client": "workspace:*",
+    "@temin360/template-platform": "workspace:*",
     "adm-zip": "^0.5.17",
     "better-sqlite3": "^12.10.0",
     "call-bind": "^1.0.9",

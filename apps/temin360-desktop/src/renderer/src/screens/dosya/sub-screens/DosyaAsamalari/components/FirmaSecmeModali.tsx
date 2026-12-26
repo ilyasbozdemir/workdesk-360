@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Search, LayoutGrid, List, Table } from 'lucide-react'
 import { useModalOverlay } from '../../../../../services/overlay/useModalOverlay'
+import { DogrudanTeminMevzuatUyarisi } from '../../../../../components/mevzuat/DogrudanTeminMevzuatUyarisi'
 
 interface PoolFirm {
   id: number
@@ -156,7 +157,8 @@ export const FirmaSecmeModali: React.FC<FirmaSecmeModaliProps> = ({
         </div>
 
         {/* Content Container */}
-        <div className="p-5 overflow-y-auto flex-1 bg-slate-50/20 dark:bg-slate-950/20">
+        <div className="p-5 overflow-y-auto flex-1 bg-slate-50/20 dark:bg-slate-950/20 space-y-4">
+          <DogrudanTeminMevzuatUyarisi variant="compact" />
           {filteredFirms.length === 0 ? (
             <div className="text-center py-16 text-sm text-slate-500 dark:text-slate-400 italic">
               Arama kriterlerine uygun eklenebilecek yeni tedarikçi bulunamadı.

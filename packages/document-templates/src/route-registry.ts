@@ -5,19 +5,24 @@
  * Ortak rota paneli (DocumentPreviewRotaSection & RotaYonetimiScreen) seçili
  * şablonun buradaki tanımına göre dinamik form üretir.
  */
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 import { ihtiyacListesiRoute } from "./templates/ihtiyac-listesi/route.definition";
 import { piyasaFiyatRoute } from "./templates/piyasa-fiyat-arastirma-tutanagi/route.definition";
 import { yaklasikMaliyetRoute } from "./templates/yaklasik-maliyet-cetveli/route.definition";
 import { onayBelgesiRoute } from "./templates/dogrudan-temin-onay-belgesi/route.definition";
 import { komisyonGorevlendirmeRoute } from "./templates/komisyon-gorevlendirme-onayi/route.definition";
-import { muayeneKabulRoute } from "./templates/muayene-kabul-komisyonu/route.definition";
+import { muayeneKabulRoute } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/route.definition";
 import { luzumMuzekkeresiRoute } from "./templates/luzum-muzekkeresi/route.definition";
 import { luzumMuzekkeresiOnayEkiRoute } from "./templates/luzum-muzekkeresi-onay-eki/route.definition";
 import { luzumMuzekkeresiTeslimTesellumRoute } from "./templates/luzum-muzekkeresi-teslim-tesellum/route.definition";
 import { harcamaTalimatiRoute } from "./templates/harcama-talimati/route.definition";
 import { harcamaPusulasiRoute } from "./templates/harcama-pusulasi/route.definition";
 import { piyasaFiyatGorevlendirmeRoute } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/route.definition";
+import { arastirmaMektubuRoute } from "./templates/arastirma-mektubu/route.definition";
+import { dagitimCizelgesiRoute } from "./templates/dagitim-cizelgesi/route.definition";
+import { fiyatArastirmaMektubuRoute } from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/route.definition";
+import { birimFiyatTeklifMektubuRoute } from "./templates/birim-fiyat-teklif-mektubu/route.definition";
+import { birimFiyatCetveliRoute } from "./templates/birim-fiyat-teklif-cetveli/route.definition";
 import { toCanonicalDocId } from "./constants/template-constants";
 import { resolveTemplateKey } from "./registry";
 
@@ -34,6 +39,11 @@ export {
   luzumMuzekkeresiRoute,
   luzumMuzekkeresiOnayEkiRoute,
   luzumMuzekkeresiTeslimTesellumRoute,
+  arastirmaMektubuRoute,
+  dagitimCizelgesiRoute,
+  fiyatArastirmaMektubuRoute,
+  birimFiyatTeklifMektubuRoute,
+  birimFiyatCetveliRoute,
 };
 
 function normalizeRouteTemplateKey(templateId: string): string {
@@ -99,6 +109,18 @@ const BASE_ROUTE_DEFINITIONS: ReadonlyArray<TemplateRouteDefinition> = [
   piyasaFiyatRoute,
   { ...piyasaFiyatRoute, templateId: "piyasa-fiyat-arastirma" },
   { ...piyasaFiyatRoute, templateId: "teklif_cetveli" },
+  arastirmaMektubuRoute,
+  { ...arastirmaMektubuRoute, templateId: "arastirma_mektubu" },
+  dagitimCizelgesiRoute,
+  { ...dagitimCizelgesiRoute, templateId: "dagitim_cizelgesi" },
+  { ...dagitimCizelgesiRoute, templateId: "teklif-mektubu-dagitim-cizelgesi" },
+  { ...dagitimCizelgesiRoute, templateId: "teklif-mektubu-dagitim" },
+  fiyatArastirmaMektubuRoute,
+  { ...fiyatArastirmaMektubuRoute, templateId: "fiyat_arastirma_mektubu" },
+  birimFiyatTeklifMektubuRoute,
+  { ...birimFiyatTeklifMektubuRoute, templateId: "birim_fiyat_teklif_mektubu" },
+  birimFiyatCetveliRoute,
+  { ...birimFiyatCetveliRoute, templateId: "birim_fiyat_teklif_cetveli" },
   onayBelgesiRoute,
   { ...onayBelgesiRoute, templateId: "onay_belgesi" },
   harcamaTalimatiRoute,
@@ -125,10 +147,14 @@ const BASE_ROUTE_DEFINITIONS: ReadonlyArray<TemplateRouteDefinition> = [
 
 const registryMap = new Map<string, TemplateRouteDefinition>();
 
+// Önce doğrudan tanımlı templateId anahtarlarını kaydet ki alias çakışmaları kanonik kimliği ezmesin
 for (const def of BASE_ROUTE_DEFINITIONS) {
   if (!registryMap.has(def.templateId)) {
     registryMap.set(def.templateId, def);
   }
+}
+
+for (const def of BASE_ROUTE_DEFINITIONS) {
   const norm = normalizeRouteTemplateKey(def.templateId);
   if (norm && !registryMap.has(norm)) {
     registryMap.set(norm, def);

@@ -147,7 +147,7 @@ function getYonetimVeYardimMenu(
           navigate({ to: APP_ROUTES.MEVZUAT, search: { tab: 'yi-ufe' } as Record<string, string> })
       },
       {
-        label: 'Şablon Yönetimi',
+        label: 'Şablon Yönetimi (BETA)',
         onClick: (): Promise<void> => navigate({ to: APP_ROUTES.SABLONLAR })
       },
       {

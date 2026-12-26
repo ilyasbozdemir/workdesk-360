@@ -3,16 +3,46 @@ import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { useSettingsStore } from '@renderer/store/settingsStore'
 import { EvrakItem, DosyaSummaryInfo } from './types'
 import { loadDocumentPreviewData } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewDataLoader'
-import { compileDocumentHtml } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
-import { resolveTemplateConfig } from '../../components/DocumentPreviewModalV3/templateResolver'
+import { compileDocumentHtmlViaEngine } from '../../components/DocumentPreviewModalV3/hooks/helpers/previewExportUtils'
+import { resolveTemplateConfig } from '../../components/DocumentPreviewModalV3/utils'
 import {
   resolveTemplateRouteForDocument,
   getRotaConfigForTemplate
 } from '@renderer/services/rotaDefaultsService'
 import { formatDateString } from '../../contextBuilder/dateHelpers'
 import { resolveTemplateKey, toTrDate } from '@temin360/document-templates'
+import { guessDocumentTemplateCodeFromFileName } from '@temin360/direct-procurement-core'
 import { PrintSettings } from '@renderer/components/ui/ExcelStylePrintModal'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
+
+/**
+ * KANONİK HTML derlemesi: renderer'da React render/lokal derleme yapılmaz.
+ * Tüm çıktı yolları (PDF önizleme, harici açma, yazdırma, PDF kaydetme)
+ * `DocumentEngine.compileHtml` IPC hattını kullanır (AGENTS kural #8).
+ */
+async function compileTemplateHtmlCanonical(params: {
+  templateCode: string
+  formData: Record<string, any>
+  personelListesi: any[]
+  firmaListesi: any[]
+  orientation: 'portrait' | 'landscape'
+}): Promise<string> {
+  const storeSettings = useSettingsStore.getState()
+  const { config: activeTemplateConf } = resolveTemplateConfig(params.templateCode)
+  const { html } = await compileDocumentHtmlViaEngine({
+    activeTemplateConf,
+    formData: params.formData,
+    personelListesi: params.personelListesi,
+    firmaListesi: params.firmaListesi,
+    localShowLogoLeft: storeSettings.showLogoLeft,
+    localShowLogoRight: storeSettings.showLogoRight,
+    logoLeft: storeSettings.logoLeft,
+    logoRight: storeSettings.logoRight,
+    institutionLogo: storeSettings.institutionLogo,
+    orientation: params.orientation
+  })
+  return html
+}
 
 export function getStageRoute(stage: number): string {
   switch (stage) {
@@ -156,9 +186,10 @@ export function useDosyaEvrakAkisi() {
       try {
         const firmRes = await window.electron.ipcRenderer.invoke(
           'db:query',
-          `SELECT unvan, vergi_no FROM DATA_TeminFirma 
-           WHERE temin_dosya_id = ? AND (kazanan_mi = 1 OR kazandi_mi = 1) 
-           ORDER BY id DESC LIMIT 1`,
+          `SELECT df.unvan, f.vergi_no FROM DATA_TeminFirma df
+           LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
+           WHERE df.temin_dosya_id = ? AND df.teklif_durumu = 'Kazandı' AND COALESCE(df.aktif_mi, 1) = 1
+           ORDER BY df.id DESC LIMIT 1`,
           [actualDosyaId]
         )
         if (firmRes?.success && firmRes.data?.[0]) {
@@ -167,7 +198,10 @@ export function useDosyaEvrakAkisi() {
         } else {
           const fallbackFirm = await window.electron.ipcRenderer.invoke(
             'db:query',
-            'SELECT unvan, vergi_no FROM DATA_TeminFirma WHERE temin_dosya_id = ? ORDER BY id ASC LIMIT 1',
+            `SELECT df.unvan, f.vergi_no FROM DATA_TeminFirma df
+             LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
+             WHERE df.temin_dosya_id = ? AND COALESCE(df.aktif_mi, 1) = 1
+             ORDER BY df.id ASC LIMIT 1`,
             [actualDosyaId]
           )
           if (fallbackFirm?.success && fallbackFirm.data?.[0]) {
@@ -180,7 +214,7 @@ export function useDosyaEvrakAkisi() {
       }
 
       const sozlesmeliMi = Number(d.sozlesme_yapilacak_mi) === 1 || d.sozlesme_yapilacak_mi === true
-      const alimTuru = (d.alim_turu || d.tur || 'mal').toLowerCase()
+      const alimTuru = (d.tur || 'mal').toLowerCase()
 
       const summary: DosyaSummaryInfo = {
         id: actualDosyaId,
@@ -520,23 +554,7 @@ export function useDosyaEvrakAkisi() {
           }
         }
         if (!targetCode) {
-          const bName = (signed.belge_adi || '').toLowerCase()
-          if (bName.includes('ihtiyaç') || bName.includes('ihtiyac') || bName.includes('lüzum') || bName.includes('talep')) targetCode = 'ihtiyac-listesi'
-          else if (bName.includes('onay')) targetCode = 'dogrudan-temin-onay-belgesi'
-          else if (bName.includes('harcama') && bName.includes('talimat')) targetCode = 'harcama-talimati'
-          else if (bName.includes('görev') || bName.includes('gorev') || bName.includes('atama')) targetCode = 'piyasa-fiyat-arastirma-gorevlendirmesi'
-          else if (bName.includes('isteme') || (bName.includes('fiyat') && bName.includes('mektup'))) targetCode = 'fiyat-arastirma-mektubu'
-          else if (bName.includes('birim') && bName.includes('fiyat')) targetCode = 'birim-fiyat-teklif-mektubu'
-          else if (bName.includes('piyasa') || bName.includes('tutanak') || bName.includes('arastirma')) targetCode = 'piyasa-fiyat-arastirma-tutanagi'
-          else if (bName.includes('maliyet')) targetCode = 'yaklasik-maliyet-cetveli'
-          else if (bName.includes('kabul') && bName.includes('teklif')) targetCode = 'kabul-edilen-teklif'
-          else if (bName.includes('karar') || bName.includes('sonuç') || bName.includes('sonuc')) targetCode = 'dogrudan-temin-onay-belgesi'
-          else if (bName.includes('sözleşme') || bName.includes('sozlesme')) targetCode = 'dogrudan-temin-sozlesmesi'
-          else if (bName.includes('sipariş') || bName.includes('siparis')) targetCode = 'fiyat-arastirma-mektubu'
-          else if (bName.includes('muayene') || bName.includes('kabul')) targetCode = 'muayene-kabul-tutanagi'
-          else if (bName.includes('teslim') || bName.includes('tesellüm') || bName.includes('tesellum')) targetCode = 'luzum-muzekkeresi-teslim-tesellum'
-          else if (bName.includes('ödeme') || bName.includes('odeme') || bName.includes('mif') || bName.includes('tahakkuk')) targetCode = 'odeme-yazisi'
-          else if (bName.includes('pusula') || bName.includes('makbuz')) targetCode = 'harcama-pusulasi'
+          targetCode = guessDocumentTemplateCodeFromFileName(signed.belge_adi)
         }
 
         if (targetCode) {
@@ -810,24 +828,24 @@ export function useDosyaEvrakAkisi() {
             setActiveTemplateData(mergedData)
           }
 
-          // DocumentPreviewModalV3 A4 derleyicisi ile tam stilli ve hatasız gerçek PDF üret
+          // DocumentPreviewModalV3 ile aynı kanonik DocumentEngine derleyicisi üzerinden A4 HTML üret
           if (window.electron?.ipcRenderer) {
             try {
-              const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-              const html = compileDocumentHtml({
-                activeTemplateConf,
+              const pdfOrientation: 'portrait' | 'landscape' =
+                mergedData.orientation === 'landscape' ? 'landscape' : 'portrait'
+              const html = await compileTemplateHtmlCanonical({
+                templateCode: selectedEvrak.code,
                 formData: mergedData,
                 personelListesi: pList,
                 firmaListesi: fList,
-                localShowLogoLeft: storeSettings.showLogoLeft,
-                localShowLogoRight: storeSettings.showLogoRight,
-                logoLeft: storeSettings.logoLeft,
-                logoRight: storeSettings.logoRight,
-                institutionLogo: storeSettings.institutionLogo,
-                orientation: mergedData.orientation || 'portrait'
+                orientation: pdfOrientation
               })
 
-              const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', html)
+              // Yönlendirme payload ile taşınmalı; aksi halde landscape belgeler portrait PDF'e döner.
+              const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', {
+                html,
+                orientation: pdfOrientation
+              })
               if (isMounted && pdfRes?.success && pdfRes.data) {
                 const byteCharacters = atob(pdfRes.data)
                 const byteNumbers = new Array(byteCharacters.length)
@@ -903,22 +921,20 @@ export function useDosyaEvrakAkisi() {
 
     try {
       setPdfGenerating(true)
-      const storeSettings = useSettingsStore.getState()
-      const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-      const html = compileDocumentHtml({
-        activeTemplateConf,
+      const orientation: 'portrait' | 'landscape' =
+        activeTemplateData.orientation === 'landscape' ? 'landscape' : 'portrait'
+      const html = await compileTemplateHtmlCanonical({
+        templateCode: selectedEvrak.code,
         formData: activeTemplateData,
         personelListesi,
         firmaListesi,
-        localShowLogoLeft: storeSettings.showLogoLeft,
-        localShowLogoRight: storeSettings.showLogoRight,
-        logoLeft: storeSettings.logoLeft,
-        logoRight: storeSettings.logoRight,
-        institutionLogo: storeSettings.institutionLogo,
-        orientation: activeTemplateData.orientation || 'portrait'
+        orientation
       })
 
-      const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', html)
+      const pdfRes = await window.electron.ipcRenderer.invoke('belge:preview-pdf', {
+        html,
+        orientation
+      })
       if (pdfRes?.success && pdfRes.data) {
         const byteCharacters = atob(pdfRes.data)
         const byteNumbers = new Array(byteCharacters.length)
@@ -1018,21 +1034,16 @@ export function useDosyaEvrakAkisi() {
       if (selectedEvrak.filePath) {
         await window.electron.ipcRenderer.invoke('workspace:open-file', selectedEvrak.filePath)
       } else if (activeTemplateData) {
-        const storeSettings = useSettingsStore.getState()
-        const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-        const html = compileDocumentHtml({
-          activeTemplateConf,
+        const orientation: 'portrait' | 'landscape' =
+          activeTemplateData.orientation === 'landscape' ? 'landscape' : 'portrait'
+        const html = await compileTemplateHtmlCanonical({
+          templateCode: selectedEvrak.code,
           formData: activeTemplateData,
           personelListesi,
           firmaListesi,
-          localShowLogoLeft: storeSettings.showLogoLeft,
-          localShowLogoRight: storeSettings.showLogoRight,
-          logoLeft: storeSettings.logoLeft,
-          logoRight: storeSettings.logoRight,
-          institutionLogo: storeSettings.institutionLogo,
-          orientation: activeTemplateData.orientation || 'portrait'
+          orientation
         })
-        await window.electron.ipcRenderer.invoke('belge:open-pdf-external', { html })
+        await window.electron.ipcRenderer.invoke('belge:open-pdf-external', { html, orientation })
       }
     } catch (e) {
       console.error('[DosyaEvrakAkisi] Harici açma hatası:', e)
@@ -1051,31 +1062,36 @@ export function useDosyaEvrakAkisi() {
       try {
         setIsPrinting(true)
         if (selectedEvrak?.type === 'template' && activeTemplateData) {
-          const storeSettings = useSettingsStore.getState()
-          const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-          const orientation = settings.orientation || activeTemplateData.orientation || 'portrait'
-          const html = compileDocumentHtml({
-            activeTemplateConf,
+          const orientation: 'portrait' | 'landscape' =
+            settings.orientation === 'landscape' || settings.orientation === 'portrait'
+              ? settings.orientation
+              : activeTemplateData.orientation === 'landscape'
+                ? 'landscape'
+                : 'portrait'
+          const html = await compileTemplateHtmlCanonical({
+            templateCode: selectedEvrak.code,
             formData: activeTemplateData,
             personelListesi,
             firmaListesi,
-            localShowLogoLeft: storeSettings.showLogoLeft,
-            localShowLogoRight: storeSettings.showLogoRight,
-            logoLeft: storeSettings.logoLeft,
-            logoRight: storeSettings.logoRight,
-            institutionLogo: storeSettings.institutionLogo,
             orientation
           })
 
           const count = Math.max(1, settings.copies || 1)
-          for (let i = 0; i < count; i++) {
-            await window.electron.ipcRenderer.invoke('belge:print-html', {
-              html,
-              deviceName: settings.printerName,
-              silent: settings.silent,
-              color: settings.color,
-              orientation
-            })
+          const res = await window.electron.ipcRenderer.invoke('belge:print-html', {
+            html,
+            deviceName: settings.printerName,
+            copies: count,
+            silent: settings.silent,
+            color: settings.color,
+            orientation,
+            pageSize: settings.pageSize,
+            duplexMode: settings.duplexMode,
+            forceCopyLoop: settings.forceCopyLoop
+          })
+          if (res && res.success === false) {
+            const msg = res.error || 'Yazdırma işlemi başarısız oldu.'
+            console.error('[DosyaEvrakAkisi] Yazdırma hatası:', msg, res)
+            throw new Error(msg)
           }
         } else if (selectedEvrak?.filePath) {
           await window.electron.ipcRenderer.invoke('workspace:open-file', selectedEvrak.filePath)
@@ -1083,6 +1099,7 @@ export function useDosyaEvrakAkisi() {
         setIsPrintModalOpen(false)
       } catch (e) {
         console.error('[DosyaEvrakAkisi] Yazdırma hatası:', e)
+        throw e
       } finally {
         setIsPrinting(false)
       }
@@ -1095,22 +1112,18 @@ export function useDosyaEvrakAkisi() {
     if (!selectedEvrak || !window.electron?.ipcRenderer) return
     try {
       if (selectedEvrak.type === 'template' && activeTemplateData) {
-        const storeSettings = useSettingsStore.getState()
-        const { config: activeTemplateConf } = resolveTemplateConfig(selectedEvrak.code)
-        const html = compileDocumentHtml({
-          activeTemplateConf,
+        const orientation: 'portrait' | 'landscape' =
+          activeTemplateData.orientation === 'landscape' ? 'landscape' : 'portrait'
+        const html = await compileTemplateHtmlCanonical({
+          templateCode: selectedEvrak.code,
           formData: activeTemplateData,
           personelListesi,
           firmaListesi,
-          localShowLogoLeft: storeSettings.showLogoLeft,
-          localShowLogoRight: storeSettings.showLogoRight,
-          logoLeft: storeSettings.logoLeft,
-          logoRight: storeSettings.logoRight,
-          institutionLogo: storeSettings.institutionLogo,
-          orientation: activeTemplateData.orientation || 'portrait'
+          orientation
         })
         await window.electron.ipcRenderer.invoke('app:save-pdf-as', {
           html,
+          orientation,
           defaultFileName: `${dosyaInfo?.teminNo || 'Dosya'}_${selectedEvrak.title}.pdf`
         })
       } else if (selectedEvrak.filePath) {
@@ -1121,9 +1134,15 @@ export function useDosyaEvrakAkisi() {
     }
   }, [selectedEvrak, activeTemplateData, personelListesi, firmaListesi, dosyaInfo])
 
-  // 10. Klavye Kısayolları (Yukarı / Aşağı ok ile belge değiştirme)
+  // 10. Klavye Kısayolları (Esc ile tam ekrandan çıkma, Yukarı / Aşağı ok ile belge değiştirme)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen && !isModalOpen && !isPrintModalOpen && !isUploadModalOpen) {
+        e.preventDefault()
+        setIsFullscreen(false)
+        return
+      }
+
       // Eğer bir input veya textarea üzerinde yazı yazılıyorsa engelleme
       const target = e.target as HTMLElement
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) {
@@ -1151,7 +1170,7 @@ export function useDosyaEvrakAkisi() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [hasPrev, hasNext, selectPrevEvrak, selectNextEvrak])
+  }, [hasPrev, hasNext, selectPrevEvrak, selectNextEvrak, isFullscreen, isModalOpen, isPrintModalOpen, isUploadModalOpen])
 
   return {
     loading,

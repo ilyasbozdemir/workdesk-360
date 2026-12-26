@@ -1,6 +1,6 @@
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join, resolve, basename } from 'path'
-import { spawn } from 'child_process'
+import { spawn, execFileSync } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import fs from 'fs'
 import { resolveKnownApp, isWorkspaceAppId, isTrustedDevPackage } from './appAllowlist'
@@ -55,6 +55,49 @@ function readDevScriptInfo(
   } catch {
     return null
   }
+}
+
+function findExeInWindowsRegistry(displayName: string, exeName: string): string | null {
+  if (process.platform !== 'win32') return null
+  const roots = [
+    'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+  ]
+  for (const root of roots) {
+    try {
+      const output = execFileSync('reg', ['query', root, '/s', '/f', displayName, '/d'], {
+        encoding: 'utf-8',
+        windowsHide: true,
+        timeout: 1500
+      })
+      const keyLines = output
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith('HKEY_'))
+      for (const key of keyLines) {
+        try {
+          const valOut = execFileSync('reg', ['query', key, '/v', 'InstallLocation'], {
+            encoding: 'utf-8',
+            windowsHide: true,
+            timeout: 1000
+          })
+          const match = valOut.match(/InstallLocation\s+REG_(?:EXPAND_)?SZ\s+(.+)/i)
+          if (match?.[1]) {
+            const candidate = join(match[1].trim().replace(/^"|"$/g, ''), exeName)
+            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+              return candidate
+            }
+          }
+        } catch {
+          // Bu anahtarda InstallLocation yoksa devam et
+        }
+      }
+    } catch {
+      // Erişim veya kayıt bulunamadığında diğer köke geç
+    }
+  }
+  return null
 }
 
 function detectApp(appId: unknown): AppDetectionResult {
@@ -117,6 +160,17 @@ function detectApp(appId: unknown): AppDetectionResult {
         path: p,
         details: 'Windows kurulu sürüm'
       }
+    }
+  }
+
+  // 2b. Windows Kayıt Defteri (Uninstall InstallLocation) kontrolü
+  const registryExe = findExeInWindowsRegistry(known.displayName, exeName)
+  if (registryExe) {
+    return {
+      installed: true,
+      isDevSource: false,
+      path: registryExe,
+      details: 'Windows Kayıt Defteri (kurulu sürüm)'
     }
   }
 

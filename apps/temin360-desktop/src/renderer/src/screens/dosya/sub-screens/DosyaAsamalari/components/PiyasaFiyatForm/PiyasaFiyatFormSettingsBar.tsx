@@ -2,6 +2,11 @@ import React from 'react'
 import { Award, Calendar } from 'lucide-react'
 
 import { PiyasaFiyatFormSettingsBarProps } from './types'
+import {
+  normalizeHesaplamaEsasi,
+  HESAPLAMA_ESASI_ORTALAMA,
+  HESAPLAMA_ESASI_EN_DUSUK
+} from '../../../../../../services/dossier/dossierPriceSyncService'
 
 export function PiyasaFiyatFormSettingsBar({
   formMode,
@@ -17,6 +22,7 @@ export function PiyasaFiyatFormSettingsBar({
   setManualWinnerFirmaId,
   invitedFirms
 }: PiyasaFiyatFormSettingsBarProps): React.JSX.Element {
+  const normalizedEsas = normalizeHesaplamaEsasi(hesaplamaEsasi)
   return (
     <div className="bg-slate-50/90 dark:bg-slate-900/80 p-3 px-4 md:px-8 flex flex-wrap items-center justify-between gap-3 text-xs border-b border-slate-100 dark:border-slate-800/40">
       {/* Dates & Basis Info */}
@@ -25,16 +31,16 @@ export function PiyasaFiyatFormSettingsBar({
           <span className="text-slate-500 dark:text-slate-400 font-medium">Hesaplama Esası:</span>
           {setHesaplamaEsasi ? (
             <select
-              value={hesaplamaEsasi || 'Ortalama fiyat esasına göre'}
+              value={normalizedEsas}
               onChange={(e) => setHesaplamaEsasi(e.target.value)}
               className="bg-transparent border-none text-xs font-extrabold focus:outline-none cursor-pointer text-indigo-600 dark:text-indigo-400"
             >
-              <option value="Ortalama fiyat esasına göre">Ortalama Fiyat Esası</option>
-              <option value="En Düşük fiyat esasına göre">En Düşük Fiyat Esası</option>
+              <option value={HESAPLAMA_ESASI_ORTALAMA}>Ortalama Fiyat Esası</option>
+              <option value={HESAPLAMA_ESASI_EN_DUSUK}>En Düşük Fiyat Esası</option>
             </select>
           ) : (
             <strong className="text-slate-700 dark:text-slate-200 font-semibold">
-              {hesaplamaEsasi}
+              {normalizedEsas}
             </strong>
           )}
         </div>

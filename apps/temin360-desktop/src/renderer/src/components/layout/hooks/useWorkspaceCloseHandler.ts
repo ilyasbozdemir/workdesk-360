@@ -134,9 +134,7 @@ export function useWorkspaceCloseHandler(
         } else if (type === 'gdrive') {
           setShutdownStatusText('Google Drive bulutuna yükleniyor...')
           const res = await withTimeout(
-            window.electron.ipcRenderer.invoke('workspace:backup-gdrive', {
-              force: true
-            }),
+            window.electron.ipcRenderer.invoke('workspace:backup-gdrive'),
             15000
           )
           if (res?.fileId) {
@@ -190,28 +188,51 @@ export function useWorkspaceCloseHandler(
   }
 
   // Otomatik Arka Plan Google Drive Senkronizasyonu
+  // Yalnızca kullanıcı kapatış tercihinde Google Drive'ı açıkça etkinleştirdiyse
+  // ve harici gdrive-sync.sqlite'a göre gerçek içerik değişikliği varsa çalışır.
   const autoSyncTimerRef = useRef<NodeJS.Timeout | null>(null)
   useAppEventListener(['dossier:created', 'dossier:updated'], () => {
     if (autoSyncTimerRef.current) clearTimeout(autoSyncTimerRef.current)
     autoSyncTimerRef.current = setTimeout(async () => {
       try {
         const s = await window.electron?.ipcRenderer?.invoke('db:get-settings')
+        const savedPref =
+          s?.closeActionRemember === 'true' && s?.closeActionPreference !== 'ask'
+            ? parseSavedClosePreferences(s?.closeActionPreference)
+            : []
+        if (!savedPref.includes('gdrive')) {
+          return
+        }
+
         const isDriveConfigured =
           !!s?.gdriveAccessToken ||
           !!s?.gdriveRefreshToken ||
           (!!s?.gdriveClientId && !!s?.gdriveClientSecret)
+        if (!isDriveConfigured) return
 
-        if (isDriveConfigured) {
-          console.log(
-            '[Auto-Sync] Veri değişikliği algılandı, Google Drive bulutuna arka planda eşitleniyor...'
-          )
-          const syncRes = await window.electron?.ipcRenderer?.invoke('workspace:backup-gdrive')
-          if (syncRes?.fileId) {
-            localStorage.setItem('lastGdriveUploadedFileId', syncRes.fileId)
-          }
-          if (syncRes?.backupFileName) {
-            localStorage.setItem('lastGdriveUploadedFileName', syncRes.backupFileName)
-          }
+        const gdriveState = await window.electron?.ipcRenderer?.invoke('workspace:get-gdrive-state')
+        if (gdriveState?.disconnectedAt || gdriveState?.hasUnpushedChanges === false) {
+          return
+        }
+
+        const changesRes = await window.electron?.ipcRenderer?.invoke('workspace:check-changes')
+        if (!changesRes?.hasGdriveChanges && !gdriveState?.hasUnpushedChanges) {
+          return
+        }
+
+        console.log(
+          '[Auto-Sync] Gerçek veri değişikliği algılandı, Google Drive bulutuna arka planda eşitleniyor...'
+        )
+        const syncRes = await window.electron?.ipcRenderer?.invoke('workspace:backup-gdrive')
+        if (syncRes?.fileId) {
+          localStorage.setItem('lastGdriveUploadedFileId', syncRes.fileId)
+        }
+        if (syncRes?.backupFileName) {
+          localStorage.setItem('lastGdriveUploadedFileName', syncRes.backupFileName)
+        }
+        if (syncRes?.conflict) {
+          console.warn('[Auto-Sync] Google Drive yüklemesi çakışma nedeniyle durduruldu:', syncRes.error)
+        } else if (!syncRes?.skipped) {
           window.dispatchEvent(new CustomEvent('workspace-saved'))
         }
       } catch (e) {
@@ -236,22 +257,30 @@ export function useWorkspaceCloseHandler(
           null
         )
 
+        const gdriveState = await withTimeout(
+          window.electron?.ipcRenderer?.invoke('workspace:get-gdrive-state'),
+          1000,
+          null
+        )
+
         let actionsToRun: CloseActionType[] = []
 
-        // 1. Kullanıcının kaydedilmiş bir yedekleme tercihi var mı?
+        // Yalnızca kullanıcının açıkça kaydettiği kapanış tercihlerini uygula;
+        // tercih seçilmemişse ('ask') kapanışta otomatik Google Drive push YAPMA!
         if (s?.closeActionRemember === 'true' && s?.closeActionPreference) {
           if (s.closeActionPreference !== 'ask') {
             const parsed = parseSavedClosePreferences(s.closeActionPreference)
-            actionsToRun = parsed.filter((x) => x !== 'none')
-          }
-        } else {
-          // 2. Otomatik Google Drive yedekleme ayarlanmış ve değişiklik var mı?
-          const isDriveConfigured =
-            !!s?.gdriveAccessToken ||
-            !!s?.gdriveRefreshToken ||
-            (!!s?.gdriveClientId && !!s?.gdriveClientSecret)
-          if (isDriveConfigured && changesRes?.hasGdriveChanges) {
-            actionsToRun = ['gdrive']
+            actionsToRun = parsed.filter((x) => {
+              if (x === 'none') return false
+              if (x === 'gdrive') {
+                const canPushGdrive =
+                  !gdriveState?.disconnectedAt &&
+                  Boolean(gdriveState?.hasUnpushedChanges) &&
+                  changesRes?.hasGdriveChanges !== false
+                return canPushGdrive
+              }
+              return true
+            })
           }
         }
 
@@ -280,11 +309,23 @@ export function useWorkspaceCloseHandler(
           s?.closeActionPreference &&
           s.closeActionPreference !== 'ask'
         ) {
-          const actions = parseSavedClosePreferences(s.closeActionPreference)
-          if (actions.length > 0 && !actions.includes('none')) {
+          const gdriveState = await withTimeout(
+            window.electron?.ipcRenderer?.invoke('workspace:get-gdrive-state'),
+            1000,
+            null
+          )
+          const parsed = parseSavedClosePreferences(s.closeActionPreference)
+          const actions = parsed.filter((x) => {
+            if (x === 'none') return false
+            if (x === 'gdrive') {
+              return !gdriveState?.disconnectedAt && Boolean(gdriveState?.hasUnpushedChanges)
+            }
+            return true
+          })
+          if (actions.length > 0) {
             await handleConfirmClose(actions, false)
             return
-          } else if (actions.includes('none')) {
+          } else {
             await handleConfirmClose([], false)
             return
           }

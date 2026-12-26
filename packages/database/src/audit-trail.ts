@@ -259,11 +259,12 @@ export function registerDefaultAuditTriggers(
       if (tableExists('DATA_TeminFirma')) {
         enableAuditLogForTable(db, 'DATA_TeminFirma', [
           'unvan',
-          'vergi_no',
           'telefon',
           'email',
           'ilgili_kisi',
-          'teklif_verdi_mi'
+          'teklif_durumu',
+          'teklif_toplami_kurus',
+          'yasaklilik_durumu'
         ])
       }
       if (tableExists('DATA_TeminDosyasi')) {

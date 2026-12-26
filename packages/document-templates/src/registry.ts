@@ -1,5 +1,5 @@
 import type { ProcessMapping } from "./resolver/types";
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 import { ANCILLARY_MAPPINGS } from "./constants/ancillary-mappings";
 import { toCanonicalDocId } from "./constants/template-constants";
 import type React from "react";
@@ -15,9 +15,26 @@ import { KomisyonGorevlendirmeOnayi } from "./templates/komisyon-gorevlendirme-o
 import { KomisyonGorevlendirmeOnayiEki } from "./templates/komisyon-gorevlendirme-onayi-eki";
 import { PiyasaFiyatArastirmaGorevlendirmesi } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi";
 import { SonAlimFiyatCetveli } from "./templates/son-alim-fiyat-cetveli";
-import { FiyatArastirmaMektubu } from "./templates/fiyat-arastirma-mektubu";
-import { BirimFiyatTeklifMektubu } from "./templates/birim-fiyat-teklif-mektubu";
-import { ArastirmaMektubu } from "./templates/arastirma-mektubu";
+import {
+  FiyatArastirmaMektubu,
+  fiyatArastirmaMektubuRoute,
+} from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu";
+import {
+  BirimFiyatTeklifMektubu,
+  birimFiyatTeklifMektubuRoute,
+} from "./templates/birim-fiyat-teklif-mektubu";
+import {
+  BirimFiyatCetveli,
+  birimFiyatCetveliRoute,
+} from "./templates/birim-fiyat-teklif-cetveli";
+import {
+  ArastirmaMektubu,
+  arastirmaMektubuRoute,
+} from "./templates/arastirma-mektubu";
+import {
+  DagitimCizelgesi,
+  dagitimCizelgesiRoute,
+} from "./templates/dagitim-cizelgesi";
 import { YaklasikMaliyetCetveli } from "./templates/yaklasik-maliyet-cetveli";
 import { PiyasaFiyatArastirmaTutanagi } from "./templates/piyasa-fiyat-arastirma-tutanagi";
 import { KabulEdilenTeklif } from "./templates/kabul-edilen-teklif";
@@ -25,7 +42,7 @@ import { DogrudanTeminOnayBelgesi } from "./templates/dogrudan-temin-onay-belges
 import { ButceSorgusu } from "./templates/butce-sorgusu";
 import { DogrudanTeminSozlesmesi } from "./templates/dogrudan-temin-sozlesmesi";
 import { SozlesmeyeDavet } from "./templates/sozlesmeye-davet";
-import { MuayeneKabulKomisyonu } from "./templates/muayene-kabul-komisyonu";
+import { MuayeneKabulKomisyonu } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi";
 import { MuayeneKabulTutanagi } from "./templates/muayene-kabul-tutanagi";
 import { HarcamaPusulasi } from "./templates/harcama-pusulasi";
 import { OdemeYazisi } from "./templates/odeme-yazisi";
@@ -57,9 +74,11 @@ import { dataMapping as komisyonGorevlendirmeOnayiMapping } from "./templates/ko
 import { dataMapping as komisyonGorevlendirmeOnayiEkiMapping } from "./templates/komisyon-gorevlendirme-onayi-eki/data.mapping";
 import { dataMapping as piyasaFiyatArastirmaGorevlendirmesiMapping } from "./templates/piyasa-fiyat-arastirma-gorevlendirmesi/data.mapping";
 import { dataMapping as sonAlimFiyatCetveliMapping } from "./templates/son-alim-fiyat-cetveli/data.mapping";
-import { dataMapping as fiyatArastirmaMektubuMapping } from "./templates/fiyat-arastirma-mektubu/data.mapping";
+import { dataMapping as fiyatArastirmaMektubuMapping } from "./templates/fiyat-arastirma-ve-birim-fiyat-teklif-mektubu/data.mapping";
 import { dataMapping as birimFiyatTeklifMektubuMapping } from "./templates/birim-fiyat-teklif-mektubu/data.mapping";
+import { dataMapping as birimFiyatCetveliMapping } from "./templates/birim-fiyat-teklif-cetveli/data.mapping";
 import { dataMapping as arastirmaMektubuMapping } from "./templates/arastirma-mektubu/data.mapping";
+import { dataMapping as dagitimCizelgesiMapping } from "./templates/dagitim-cizelgesi/data.mapping";
 import { dataMapping as yaklasikMaliyetCetveliMapping } from "./templates/yaklasik-maliyet-cetveli/data.mapping";
 import { dataMapping as piyasaFiyatArastirmaTutanagiMapping } from "./templates/piyasa-fiyat-arastirma-tutanagi/data.mapping";
 import { dataMapping as kabulEdilenTeklifMapping } from "./templates/kabul-edilen-teklif/data.mapping";
@@ -67,7 +86,7 @@ import { dataMapping as dogrudanTeminOnayBelgesiMapping } from "./templates/dogr
 import { dataMapping as butceSorgusuMapping } from "./templates/butce-sorgusu/data.mapping";
 import { dataMapping as dogrudanTeminSozlesmesiMapping } from "./templates/dogrudan-temin-sozlesmesi/data.mapping";
 import { dataMapping as sozlesmeyeDavetMapping } from "./templates/sozlesmeye-davet/data.mapping";
-import { dataMapping as muayeneKabulKomisyonuMapping } from "./templates/muayene-kabul-komisyonu/data.mapping";
+import { dataMapping as muayeneKabulKomisyonuMapping } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/data.mapping";
 import { dataMapping as muayeneKabulTutanagiMapping } from "./templates/muayene-kabul-tutanagi/data.mapping";
 import { dataMapping as harcamaPusulasiMapping } from "./templates/harcama-pusulasi/data.mapping";
 import { dataMapping as odemeYazisiMapping } from "./templates/odeme-yazisi/data.mapping";
@@ -132,7 +151,7 @@ export const templateRegistry = {
   ihtiyac_listesi: {
     id: "ihtiyac-listesi",
     name: "IhtiyacListesi",
-    title: "İhtiyaç Listesi Cetveli",
+    title: "İhtiyaç Listesi",
     category: "1-ihtiyac-tespiti-ve-baslangic",
     categoryLabel: "Hazırlık & İhtiyaç",
     description:
@@ -145,7 +164,7 @@ export const templateRegistry = {
     version: 1,
     capabilities: { ...DEFAULT_CAPS, supportsOlur: false, supportsLogos: true },
     standartFormKodu: "",
-    standartFormAdi: "İhtiyaç Listesi Cetveli",
+    standartFormAdi: "İhtiyaç Listesi",
   },
   ihtiyac_talep_formu: {
     id: "ihtiyac-talep-formu",
@@ -272,11 +291,11 @@ export const templateRegistry = {
   komisyon_gorevlendirme_onayi: {
     id: "komisyon-gorevlendirme-onayi",
     name: "KomisyonGorevlendirmeOnayi",
-    title: "Piyasa Fiyat Araştırması ve Muayene Kabul Görevlendirme Onayı",
+    title: "Komisyon Görevlendirme Onayı",
     category: "1-ihtiyac-tespiti-ve-baslangic",
     categoryLabel: "Hazırlık & İhtiyaç",
     description:
-      "Piyasa Araştırma veya Muayene Kabul Komisyon üyelerinin görevlendirme oluru",
+      "Piyasa fiyat araştırma ve muayene kabul komisyonlarının görevlendirme onay yazısı",
     component: KomisyonGorevlendirmeOnayi,
     orientation: "portrait",
     groups: ["piyasa_arastirma", "muayene_kabul", "olur_onay"],
@@ -302,7 +321,7 @@ export const templateRegistry = {
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
-      supportsOlur: true,
+      supportsOlur: false,
       supportsCommission: true,
       supportedCommissionTypes: [
         "piyasa_fiyat",
@@ -318,9 +337,7 @@ export const templateRegistry = {
         onaylayan: "show",
       },
     },
-    standartFormKodu: "4734 KİK m.22",
-    standartFormAdi:
-      "Piyasa Fiyat Araştırması ve Muayene Kabul Görevlendirme Onayı",
+    standartFormAdi: "Komisyon Görevlendirme Onayı",
   },
   komisyon_gorevlendirme_onayi_eki: {
     id: "komisyon-gorevlendirme-onayi-eki",
@@ -404,7 +421,7 @@ export const templateRegistry = {
   son_alim_fiyat_cetveli: {
     id: "son-alim-fiyat-cetveli",
     name: "SonAlimFiyatCetveli",
-    title: "Son Alım Fiyat Araştırma ve Mukayese Cetveli",
+    title: "Son Alım Fiyat Cetveli",
     category: "1-ihtiyac-tespiti-ve-baslangic",
     categoryLabel: "Hazırlık & İhtiyaç",
     description:
@@ -417,14 +434,14 @@ export const templateRegistry = {
     mapping: sonAlimFiyatCetveliMapping,
     version: 1,
     capabilities: { ...DEFAULT_CAPS, supportsOlur: true, supportsLogos: true },
-    standartFormAdi: "Son Alım Fiyat Araştırma ve Mukayese Cetveli",
+    standartFormAdi: "Son Alım Fiyat Cetveli",
   },
 
   // 2. Piyasa Fiyat Araştırması
   fiyat_arastirma_mektubu: {
     id: "fiyat-arastirma-mektubu",
     name: "FiyatArastirmaMektubu",
-    title: "Birim Fiyat Teklif Mektubu ve Fiyat İsteme Formu",
+    title: "Fiyat Araştırma ve Birim Fiyat Teklif Mektubu",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
@@ -435,14 +452,17 @@ export const templateRegistry = {
     workflowProfile: "dis_yazi",
     dataMapping: fiyatArastirmaMektubuMapping,
     mapping: fiyatArastirmaMektubuMapping,
+    routeDefinition: fiyatArastirmaMektubuRoute,
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
+      supportsCommission: true,
+      supportedCommissionTypes: ["piyasa_fiyat", "yaklasik_maliyet"],
       supportsFirmaListesi: true,
       supportsLogos: true,
     },
     kikKodu: "KİK027.0/M",
-    kikAdi: "Birim Fiyat Teklif Mektubu ve Fiyat İsteme Formu",
+    kikAdi: "Fiyat Araştırma ve Birim Fiyat Teklif Mektubu",
   },
   birim_fiyat_teklif_mektubu: {
     id: "birim-fiyat-teklif-mektubu",
@@ -451,13 +471,14 @@ export const templateRegistry = {
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
-      "Firmaların birim fiyatlarını doldurarak imzaladığı teklif mektubu",
+      "Firmaların teklif sahibi bilgileri, yasal beyanlar ve birim fiyatlarını doldurduğu teklif mektubu",
     component: BirimFiyatTeklifMektubu,
     orientation: "portrait",
     group: "piyasa_arastirma",
     workflowProfile: "firma_belgesi",
     dataMapping: birimFiyatTeklifMektubuMapping,
     mapping: birimFiyatTeklifMektubuMapping,
+    routeDefinition: birimFiyatTeklifMektubuRoute,
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
@@ -473,28 +494,86 @@ export const templateRegistry = {
     kikKodu: "KİK015.1/M",
     kikAdi: "Birim Fiyat Teklif Mektubu",
   },
-  arastirma_mektubu: {
-    id: "arastirma-mektubu",
-    name: "ArastirmaMektubu",
-    title: "Piyasa Fiyat Araştırma ve Teklif İsteme Mektubu",
+  birim_fiyat_teklif_cetveli: {
+    id: "birim-fiyat-teklif-cetveli",
+    name: "BirimFiyatCetveli",
+    title: "Birim Fiyat Teklif Cetveli",
     category: "2-piyasa-fiyat-arastirmasi",
     categoryLabel: "Teklifler & Piyasa",
     description:
-      "Piyasa araştırması kapsamında gönderilen bilgi ve teklif toplama yazısı",
+      "Doğrudan temin numarası, son teklif verme tarih/saati, kalem listesi ve taahhüt imzası içeren standart birim fiyat teklif cetveli",
+    component: BirimFiyatCetveli,
+    orientation: "portrait",
+    group: "piyasa_arastirma",
+    workflowProfile: "firma_belgesi",
+    dataMapping: birimFiyatCetveliMapping,
+    mapping: birimFiyatCetveliMapping,
+    routeDefinition: birimFiyatCetveliRoute,
+    version: 1,
+    capabilities: {
+      ...DEFAULT_CAPS,
+      supportsPersonnelList: false,
+      supportsFirmaListesi: true,
+      supportsLogos: true,
+      roleVisibility: {
+        harcama_yetkilisi: "hide",
+        onaylayan: "hide",
+        hazirlayan: "hide",
+      },
+    },
+    kikKodu: "KİK015.2/M",
+    kikAdi: "Birim Fiyat Teklif Cetveli",
+  },
+  arastirma_mektubu: {
+    id: "arastirma-mektubu",
+    name: "ArastirmaMektubu",
+    title: "Fiyat Araştırması",
+    category: "2-piyasa-fiyat-arastirmasi",
+    categoryLabel: "Teklifler & Piyasa",
+    description:
+      "Yaklaşık maliyet tespiti ve piyasa araştırması kapsamında gönderilen araştırma ve teklif toplama yazısı",
     component: ArastirmaMektubu,
     orientation: "portrait",
     group: "piyasa_arastirma",
     workflowProfile: "dis_yazi",
     dataMapping: arastirmaMektubuMapping,
     mapping: arastirmaMektubuMapping,
+    routeDefinition: arastirmaMektubuRoute,
     version: 1,
     capabilities: {
       ...DEFAULT_CAPS,
+      supportsCommission: true,
+      supportedCommissionTypes: ["piyasa_fiyat", "yaklasik_maliyet"],
       supportsFirmaListesi: true,
       supportsLogos: true,
     },
     kikKodu: "KİK027.0/M",
     kikAdi: "Piyasa Fiyat Araştırma ve Teklif İsteme Mektubu",
+  },
+  dagitim_cizelgesi: {
+    id: "dagitim-cizelgesi",
+    name: "DagitimCizelgesi",
+    title: "Piyasa Araştırma ve Teklif Mektubu Dağıtım Çizelgesi",
+    category: "2-piyasa-fiyat-arastirmasi",
+    categoryLabel: "Teklifler & Piyasa",
+    description:
+      "Firmalara teslim edilen piyasa araştırma ve teklif mektubu evraklarının imza, kaşe ve tarih takip çizelgesi",
+    component: DagitimCizelgesi,
+    orientation: "portrait",
+    group: "piyasa_arastirma",
+    workflowProfile: "ic_form",
+    dataMapping: dagitimCizelgesiMapping,
+    mapping: dagitimCizelgesiMapping,
+    routeDefinition: dagitimCizelgesiRoute,
+    version: 1,
+    capabilities: {
+      ...DEFAULT_CAPS,
+      supportsPersonnelList: false,
+      supportsFirmaListesi: true,
+      supportsDagitim: true,
+      supportsLogos: true,
+    },
+    standartFormAdi: "Piyasa Araştırma ve Teklif Mektubu Dağıtım Çizelgesi",
   },
   yaklasik_maliyet_cetveli: {
     id: "yaklasik-maliyet-cetveli",
@@ -553,7 +632,7 @@ export const templateRegistry = {
   kabul_edilen_teklif: {
     id: "kabul-edilen-teklif",
     name: "KabulEdilenTeklif",
-    title: "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+    title: "Kabul Edilen Teklif Mektubu",
     category: "3-siparis-ve-sozlesme",
     categoryLabel: "Sipariş & Sözleşme",
     description:
@@ -571,14 +650,14 @@ export const templateRegistry = {
       supportsLogos: true,
     },
     standartFormKodu: "KİK Tebliği m.22",
-    standartFormAdi: "Sipariş Mektubu ve Tebliğ-Tebellüğ Belgesi",
+    standartFormAdi: "Kabul Edilen Teklif Mektubu",
   },
   dogrudan_temin_onay_belgesi: {
     id: "dogrudan-temin-onay-belgesi",
     name: "DogrudanTeminOnayBelgesi",
-    title: "Harcama Talimatı",
-    category: "3-siparis-ve-sozlesme",
-    categoryLabel: "Sipariş & Sözleşme",
+    title: "Doğrudan Temin Onay Belgesi",
+    category: "2-piyasa-fiyat-arastirmasi",
+    categoryLabel: "Piyasa Fiyat Araştırması",
     description: "Karara bağlanan alımın yetkili makam onay belgesi",
     component: DogrudanTeminOnayBelgesi,
     orientation: "portrait",
@@ -596,33 +675,10 @@ export const templateRegistry = {
     kikKodu: "KİK024.0/M",
     kikAdi: "Harcama Talimatı",
   },
-  dogrudan_temin_sonuc_onay_belgesi: {
-    id: "dogrudan-temin-sonuc-onay-belgesi",
-    name: "DogrudanTeminSonucOnayBelgesi",
-    title: "Piyasa Fiyat Araştırması Sonuç Onay Belgesi",
-    category: "3-siparis-ve-sozlesme",
-    categoryLabel: "Sipariş & Sözleşme",
-    description: "Alım sonucunun yetkili makam onay belgesi",
-    component: DogrudanTeminOnayBelgesi,
-    orientation: "portrait",
-    group: "olur_onay",
-    workflowProfile: "olur_onay",
-    dataMapping: dogrudanTeminOnayBelgesiMapping,
-    mapping: dogrudanTeminOnayBelgesiMapping,
-    version: 1,
-    capabilities: {
-      ...DEFAULT_CAPS,
-      supportsOlur: true,
-      supportsFirmaListesi: true,
-      supportsLogos: true,
-    },
-    standartFormKodu: "4734 KİK m.22",
-    standartFormAdi: "Piyasa Fiyat Araştırması Sonuç Onay Belgesi",
-  },
   butce_sorgusu: {
     id: "butce-sorgusu",
     name: "ButceSorgusu",
-    title: "Bütçe Ödenek Kontrol ve Bloke Belgesi",
+    title: "Bütçe Sorgusu",
     category: "3-siparis-ve-sozlesme",
     categoryLabel: "Sipariş & Sözleşme",
     description:
@@ -635,7 +691,7 @@ export const templateRegistry = {
     mapping: butceSorgusuMapping,
     version: 1,
     capabilities: { ...DEFAULT_CAPS, supportsOlur: false, supportsLogos: true },
-    standartFormAdi: "Bütçe Ödenek Kontrol ve Bloke Belgesi",
+    standartFormAdi: "Bütçe Sorgusu",
   },
   dogrudan_temin_sozlesmesi: {
     id: "dogrudan-temin-sozlesmesi",
@@ -881,7 +937,7 @@ export const templateRegistry = {
   odeme_yazisi: {
     id: "odeme-yazisi",
     name: "OdemeYazisi",
-    title: "Muhasebe / Malmüdürlüğü Ödeme Gönderme Müzekkeresi",
+    title: "Ödeme Yazısı",
     category: "4-kabul-ve-odeme-islemleri",
     categoryLabel: "Muayene & Kabul & Ödeme",
     description:
@@ -903,7 +959,7 @@ export const templateRegistry = {
       supportsEk: true,
       supportsLogos: true,
     },
-    standartFormAdi: "Muhasebe / Malmüdürlüğü Ödeme Gönderme Müzekkeresi",
+    standartFormAdi: "Ödeme Yazısı",
   },
   // 5. Klasör & Kapaklar
   dogrudan_temin_dosyasi: {
@@ -957,12 +1013,15 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   son_alim_fiyat_cetveli: "son_alim_fiyat_cetveli",
   fiyat_arastirma_mektubu: "fiyat_arastirma_mektubu",
   birim_fiyat_teklif_mektubu: "birim_fiyat_teklif_mektubu",
+  birim_fiyat_teklif_cetveli: "birim_fiyat_teklif_cetveli",
   arastirma_mektubu: "arastirma_mektubu",
+  dagitim_cizelgesi: "dagitim_cizelgesi",
+  teklif_mektubu_dagitim_cizelgesi: "dagitim_cizelgesi",
   yaklasik_maliyet_cetveli: "yaklasik_maliyet_cetveli",
   piyasa_fiyat_arastirma_tutanagi: "piyasa_fiyat_arastirma_tutanagi",
   kabul_edilen_teklif: "kabul_edilen_teklif",
   dogrudan_temin_onay_belgesi: "dogrudan_temin_onay_belgesi",
-  dogrudan_temin_sonuc_onay_belgesi: "dogrudan_temin_sonuc_onay_belgesi",
+  dogrudan_temin_sonuc_onay_belgesi: "dogrudan_temin_onay_belgesi",
   butce_sorgusu: "butce_sorgusu",
   dogrudan_temin_sozlesmesi: "dogrudan_temin_sozlesmesi",
   sozlesmeye_davet: "sozlesmeye_davet",
@@ -997,14 +1056,19 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   "fiyat-arastirma-komisyonu": "piyasa_fiyat_arastirma_gorevlendirmesi",
   "son-alim-fiyat-cetveli": "son_alim_fiyat_cetveli",
   "fiyat-arastirma-mektubu": "fiyat_arastirma_mektubu",
+  "fiyat-arastirma-ve-birim-fiyat-teklif-mektubu": "fiyat_arastirma_mektubu",
+  "fiyat_arastirma_ve_birim_fiyat_teklif_mektubu": "fiyat_arastirma_mektubu",
   "birim-fiyat-teklif-mektubu": "birim_fiyat_teklif_mektubu",
-  "birim-fiyat-teklif-cetveli": "birim_fiyat_teklif_mektubu",
+  "birim-fiyat-teklif-cetveli": "birim_fiyat_teklif_cetveli",
   "arastirma-mektubu": "arastirma_mektubu",
+  "dagitim-cizelgesi": "dagitim_cizelgesi",
+  "teklif-mektubu-dagitim": "dagitim_cizelgesi",
+  "teklif-mektubu-dagitim-cizelgesi": "dagitim_cizelgesi",
   "yaklasik-maliyet-cetveli": "yaklasik_maliyet_cetveli",
   "piyasa-fiyat-arastirma-tutanagi": "piyasa_fiyat_arastirma_tutanagi",
   "kabul-edilen-teklif": "kabul_edilen_teklif",
   "dogrudan-temin-onay-belgesi": "dogrudan_temin_onay_belgesi",
-  "dogrudan-temin-sonuc-onay-belgesi": "dogrudan_temin_sonuc_onay_belgesi",
+  "dogrudan-temin-sonuc-onay-belgesi": "dogrudan_temin_onay_belgesi",
   "butce-sorgusu": "butce_sorgusu",
   "dogrudan-temin-sozlesmesi": "dogrudan_temin_sozlesmesi",
   "sozlesmeye-davet": "sozlesmeye_davet",

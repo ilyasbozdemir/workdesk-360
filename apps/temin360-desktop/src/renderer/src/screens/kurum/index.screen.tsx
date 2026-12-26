@@ -29,7 +29,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 
 import BirimlerScreen from '../birimler/index.screen'
 import PersonelScreen from '../personel/index.screen'
-import KomisyonlarScreen from '../komisyonlar/index.screen'
+import KomisyonlarScreen from '../komisyonlar/index.v2.screen'
 import KomisyonGorevleriScreen from '../komisyon-gorevleri/index.screen'
 import AmbarScreen from '../ambar/index.screen'
 import ProjelerScreen from '../projeler/index.screen'
@@ -89,6 +89,7 @@ export default function KurumScreen(): React.JSX.Element {
         'mali',
         'iletisim',
         'logolar',
+        'butce-odenek',
         'birimler',
         'personel',
         'komisyonlar',

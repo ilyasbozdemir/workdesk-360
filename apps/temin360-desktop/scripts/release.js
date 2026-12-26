@@ -243,13 +243,21 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
 
     let tsContent = fs.readFileSync(currentTsPath, 'utf-8')
     tsContent = tsContent.replace(
-      /app:\s*["']1\.0\.0-(?:beta|rc)\.current["']/,
+      /app:\s*["']1\.0\.0-(?:(?:beta|rc)\.)?current["']/,
       `app: "${version}"`
     )
     if (isRc) {
       tsContent = tsContent.replace(
+        /"temin360-desktop":\s*["'][^"']+["']/,
+        `"temin360-desktop": "${version}"`
+      )
+      tsContent = tsContent.replace(
         /AKTİF GELİŞTİRME ŞEMA MANİFESTİ \([^)]+\)/,
         `RC SÜRÜM ŞEMA MANİFESTİ (${version})`
+      )
+      tsContent = tsContent.replace(
+        /Bu dosya [^\n]+ dosyasından otomatik derlenir\./,
+        `Bu dosya yaml/rc/${newYamlName} dosyasından otomatik derlenir.`
       )
     }
     fs.writeFileSync(targetTsPath, tsContent, 'utf-8')
@@ -260,7 +268,16 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
 
     if (fs.existsSync(currentYamlPath)) {
       let yamlContent = fs.readFileSync(currentYamlPath, 'utf-8')
-      yamlContent = yamlContent.replace(/app:\s*1\.0\.0-(?:beta|rc)\.current/, `app: ${version}`)
+      yamlContent = yamlContent.replace(
+        /app:\s*["']?1\.0\.0-(?:(?:beta|rc)\.)?current["']?/,
+        `app: ${version}`
+      )
+      if (isRc) {
+        yamlContent = yamlContent.replace(
+          /temin360-desktop:\s*[^\n]+/,
+          `temin360-desktop: ${version}`
+        )
+      }
       fs.writeFileSync(targetYamlPath, yamlContent, 'utf-8')
     } else {
       const defaultYaml = `app: ${version}\nschema_min: 1\nschema_max: ${currentMaxSchema}\nrelease_date: "${todayStr}"\nchanges: []\n`
@@ -306,7 +323,7 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
       }
     }
 
-    // apps/temin360/manifest.ts ve manifest.yaml güncelle (app alanı korunur, version güncellenir)
+    // apps/temin360/manifest.ts ve manifest.yaml güncelle (app alanı korunur, version ve tarih güncellenir)
     const appManifestPath = path.join(
       GIT_ROOT,
       'packages/database/src/schema-manifest/apps/temin360/manifest.ts'
@@ -315,6 +332,7 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
       let content = fs.readFileSync(appManifestPath, 'utf-8')
       content = content.replace(/app:\s*["'][^"']+["']/, `app: "temin360-desktop"`)
       content = content.replace(/version:\s*["'][^"']+["']/, `version: "${version}"`)
+      content = content.replace(/release_date:\s*["'][^"']+["']/, `release_date: "${todayStr}"`)
       fs.writeFileSync(appManifestPath, content, 'utf-8')
     }
     const appManifestYaml = path.join(
@@ -325,6 +343,7 @@ function finalizeCurrentSchemaManifest(version, dryRun) {
       let content = fs.readFileSync(appManifestYaml, 'utf-8')
       content = content.replace(/app:\s*[^\n]+/, `app: temin360-desktop`)
       content = content.replace(/version:\s*[^\n]+/, `version: ${version}`)
+      content = content.replace(/release_date:\s*[^\n]+/, `release_date: "${todayStr}"`)
       fs.writeFileSync(appManifestYaml, content, 'utf-8')
     }
   }
@@ -334,7 +353,6 @@ const releaseTargets = [
   'package.json',
   'apps/temin360-desktop/package.json',
   'apps/ihale360-desktop/package.json',
-  'apps/flowdesk-desktop/package.json',
   'packages/database/package.json',
   'packages/document-templates/package.json',
   'packages/document-engine/package.json',
@@ -463,6 +481,25 @@ function main() {
     process.exit(1)
   }
 
+  // 1.2 Dal kuralı: Release, çalışılan MEVCUT dal üzerinde alınır.
+  // Geliştirme commit'leri feat/fix/chore dallarında birikir; her RC için
+  // otomatik "release/vX" dalı AÇILMAZ. Release yalnızca açıkça istendiğinde
+  // bu script çalıştırılır.
+  const currentBranch = execSilent('git rev-parse --abbrev-ref HEAD').trim()
+  if (!flags.dryRun) {
+    if (/^release\//i.test(currentBranch)) {
+      console.log(
+        c.yellow(
+          `⚠️  Mevcut dal "${currentBranch}" bir release dalı. Geliştirme commit'leri için feat/fix/chore dalı önerilir.`
+        )
+      )
+    } else {
+      console.log(c.cyan(`🌿 Release mevcut dal üzerinde alınacak: ${currentBranch}`))
+    }
+  } else {
+    console.log(c.yellow(`[DRY RUN] 🌿 Release dalı: ${currentBranch}`))
+  }
+
   if (shouldBump && version !== oldVersion) {
     console.log(c.cyan(`🔄 Versiyon geçişi: ${oldVersion} → ${c.bold(version)}`))
 
@@ -563,12 +600,12 @@ function main() {
   // 7. Push
   if (!flags.noPush && !flags.dryRun) {
     console.log(c.cyan("\n🚀 Remote'a push ediliyor..."))
-    exec('git push')
+    exec('git push -u origin HEAD')
     exec(`git push origin ${tag}`)
     console.log(c.green('✅ Commit ve tag push edildi'))
   } else if (flags.noPush) {
     console.log(c.yellow('\nℹ️  Push atlandı (--no-push). Manuel push için:'))
-    console.log(c.dim(`    git push && git push origin ${tag}`))
+    console.log(c.dim(`    git push -u origin HEAD && git push origin ${tag}`))
   }
 
   // 8. Özet

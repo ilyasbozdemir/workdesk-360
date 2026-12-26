@@ -5,23 +5,33 @@ import { electronAPI } from '@electron-toolkit/preload'
 const allowedChannels = new Set([
   // DB
   'db:query',
+  'search:query', // Global Search (FTS5) — mevcut useEntitySearch sözleşmesi
   'db:run',
   'db:execute',
   'db:get',
   'db:all',
   'db:transaction',
+  'db:hard-delete-firma',
   'db:bulk-import',
   'db:get-settings',
   'db:save-settings',
   'db:check-auth-setup',
   'db:setup-auth',
+  'db:set-remember-me',
   'db:get-password-history',
   'system:get-pc-info',
   'db:send-recovery-email',
   'db:verify-recovery-code',
   'db:reset-password',
+  // Security & Field Encryption Recovery
+  'security:get-encryption-status',
+  'security:get-recovery-key',
+  'security:export-recovery-kit',
+  'security:unlock-with-recovery-key',
   'db:export-smtp',
   'db:import-smtp',
+  'email:verify-smtp',
+  'email:send-firm-distribution',
   // Excel / CSV / Import / Export
   'db:export-kalem-excel',
   'db:import-kalem-excel',
@@ -36,8 +46,10 @@ const allowedChannels = new Set([
   'excel:import-raw',
   'export-excel',
   'import-xlsx',
+  'db:get-mutation-log',
   'db:login',
   'db:get-schema-dict',
+  'db:export-sqlite',
   'db:resetPlaceholders',
   // Archive & Year Summary
   'db:get-year-summary',
@@ -64,10 +76,18 @@ const allowedChannels = new Set([
   'workspace:list-gdrive-files',
   'workspace:download-gdrive-file',
   'workspace:delete-gdrive-file',
+  'workspace:get-gdrive-state',
+  'workspace:dismiss-gdrive-file',
+  'workspace:disconnect-gdrive',
   'workspace:get-device-info',
+  'workspace:get-device-presence',
+  'workspace:refresh-device-presence',
   'workspace:get-session-status',
   'get-active-session-status',
   'workspace:upload-file',
+  'workspace:upload-file-buffer',
+  'workspace:delete-attachment',
+  'workspace:read-attachment-base64',
   'workspace:export-attachments-zip',
   'workspace:open-attachments-folder',
   'workspace:open-file',
@@ -124,7 +144,12 @@ const allowedChannels = new Set([
   'import-xlsx',
   'belge:open-excel',
   'open-excel',
+  'belge:convert-docx-to-pdf',
+  'belge:convert-images-to-pdf',
+  'belge:save-base64-file',
   // Network / Sync
+  'network:is-online',
+  'network:get-status',
   'network:start-server',
   'network:stop-server',
   'network:connect-client',
@@ -151,6 +176,7 @@ const allowedChannels = new Set([
   'template:import',
   'template:read-system',
   'template:write-system',
+  'template-platform:render',
   // App
   'app:get-version',
   'app:isPackaged',
@@ -221,6 +247,7 @@ const allowedChannels = new Set([
   // Audit Trail & Inspection
   'audit:get-history',
   'audit:verify-chain',
+  'audit:seal-pending',
   // Finance & Accounting Service Channels
   'finance:get-incoming-procurements',
   'finance:get-budget-summary',
@@ -236,9 +263,83 @@ const allowedChannels = new Set([
   'workflow:get-notifications',
   'workflow:mark-notification-read',
   'workflow:mark-all-notifications-read',
+  // Direct Procurement Core Channels (@temin360/direct-procurement-core)
+  'procurement:get-file',
+  'procurement:enter-quote',
+  'procurement:select-winner',
+  'procurement:approve-result',
+  'procurement:record-acceptance',
+  'procurement:approve-acceptance',
+  'procurement:calculate-deductions',
+  'procurement:get-printers',
+  'procurement:print-document',
+  'procurement:get-file-list-item',
+  'procurement:get-file-detail-view',
+  'procurement:check-compliance',
+  'procurement:generate-ekap-form',
+  'procurement:firms:list-pool',
+  'procurement:firms:list-dossier',
+  'procurement:firms:invite',
+  'procurement:firms:create-and-invite',
+  'procurement:firms:update',
+  'procurement:firms:remove',
+  'procurement:items:fetch-bundle',
+  'procurement:items:insert',
+  'procurement:items:update',
+  'procurement:items:delete',
+  'procurement:items:reorder',
+  'procurement:items:batch-insert',
+  'procurement:items:duplicate',
+  'procurement:items:sync-library',
+  'procurement:files:list',
+  'procurement:files:create',
+  'procurement:files:update',
+  'procurement:files:open',
+  'procurement:files:next-number',
+  'procurement:files:counts',
+  'procurement:files:clone',
+  'procurement:documents:get-context',
+  'procurement:documents:list-templates',
+  'procurement:documents:preview',
+  'procurement:documents:export-pdf',
+  'procurement:documents:compile-html',
+  'procurement:doc-instance:create',
+  'procurement:doc-instance:open',
+  'procurement:doc-instance:get',
+  'procurement:doc-instance:list',
+  'procurement:doc-instance:update',
+  'procurement:doc-instance:patch',
+  'procurement:doc-instance:save',
+  'procurement:doc-instance:delete',
+  'procurement:doc-instance:reset',
+  'procurement:doc-instance:lock',
+  'procurement:doc-instance:unlock',
+  'procurement:doc-instance:revisions',
+  // Unified Export Platform & Calendar (.ics)
+  'export:save-file',
+  'calendar:list-dossiers',
+  'calendar:build-ics-preview',
+  'calendar:export-ics',
   // Native Electron Dialog Sync Channels (Issue #20400 Focus Lock Fix)
   'dialog:alert-sync',
-  'dialog:confirm-sync'
+  'dialog:confirm-sync',
+  // Fatura (5018 / BKMYBS) Channels
+  'fatura:list',
+  'fatura:check-duplicate',
+  'fatura:create',
+  'fatura:cancel',
+  'fatura:scan-duplicates',
+  // Observability / Telemetry Channels (PostHog + GlitchTip via Main Process)
+  'telemetry:track-event',
+  'telemetry:capture-error',
+  'telemetry:operation-event',
+  'telemetry:get-status',
+  'telemetry:set-consent',
+  'telemetry:flush',
+  // Şablon Doğrulama Channels
+  'sablon-dogrulama:get',
+  'sablon-dogrulama:list',
+  'sablon-dogrulama:save'
 ])
 
 // Native Dialogs synchronous bridge for standard alert() and confirm() APIs
@@ -251,6 +352,43 @@ const electronDialogs = {
   }
 }
 
+// Whitelist of authorized fire-and-forget IPC send channels
+const allowedSendChannels = new Set([
+  'window-minimize',
+  'window-maximize',
+  'window-close',
+  'window-toggle-devtools',
+  'window:open-external',
+  'window:open-secondary',
+  'window:open-dosya',
+  'window:close-secondary-windows',
+  'tab:open-in-window',
+  'tab:return-to-parent',
+  'app:cancel-quit-timeout',
+  'app:data-changed',
+  'find-in-page:start',
+  'find-in-page:stop',
+  'open-external-url',
+  'open-external'
+])
+
+// Whitelist of authorized main -> renderer IPC event channels
+const allowedListenChannels = new Set([
+  'updater:status',
+  'app:quit-request',
+  'app:navigate',
+  'app:data-changed',
+  'db:invalidated',
+  'tab:returned-from-window',
+  'open-external-file',
+  'find-in-page:toggle',
+  'find-in-page:result',
+  'workspace:dirty-changed',
+  'workspace:gdrive-status',
+  'network:db-pushed',
+  'sync:document-updated'
+])
+
 // Secure gated wrapper exposing only authorized channels to renderer
 const secureElectronAPI = {
   ...electronAPI,
@@ -259,7 +397,6 @@ const secureElectronAPI = {
   },
   dialog: electronDialogs,
   ipcRenderer: {
-    ...electronAPI.ipcRenderer,
     invoke: (channel: string, ...args: any[]) => {
       if (!allowedChannels.has(channel)) {
         console.error(`[Preload Security] Access denied for unauthorized channel: '${channel}'`)
@@ -273,6 +410,39 @@ const secureElectronAPI = {
         return undefined
       }
       return ipcRenderer.sendSync(channel, ...args)
+    },
+    send: (channel: string, ...args: any[]) => {
+      if (!allowedSendChannels.has(channel)) {
+        console.error(`[Preload Security] Access denied for unauthorized send channel: '${channel}'`)
+        return
+      }
+      ipcRenderer.send(channel, ...args)
+    },
+    on: (channel: string, listener: (...args: any[]) => void) => {
+      if (!allowedListenChannels.has(channel)) {
+        console.error(`[Preload Security] Access denied for unauthorized listen channel: '${channel}'`)
+        return () => {}
+      }
+      return electronAPI.ipcRenderer.on(channel, listener)
+    },
+    once: (channel: string, listener: (...args: any[]) => void) => {
+      if (!allowedListenChannels.has(channel)) {
+        console.error(`[Preload Security] Access denied for unauthorized listen channel: '${channel}'`)
+        return () => {}
+      }
+      return electronAPI.ipcRenderer.once(channel, listener)
+    },
+    removeListener: (channel: string, listener: (...args: any[]) => void) => {
+      if (!allowedListenChannels.has(channel)) {
+        return
+      }
+      ipcRenderer.removeListener(channel, listener)
+    },
+    removeAllListeners: (channel: string) => {
+      if (!allowedListenChannels.has(channel)) {
+        return
+      }
+      ipcRenderer.removeAllListeners(channel)
     }
   }
 }
@@ -298,6 +468,14 @@ const api = {
     ipcRenderer.invoke('audit:get-history', filter),
   verifyAuditChain: () => ipcRenderer.invoke('audit:verify-chain'),
   getActiveSessionStatus: () => ipcRenderer.invoke('get-active-session-status'),
+  templatePlatform: {
+    render: (request: {
+      templateId: string
+      data?: Record<string, unknown>
+      orientation?: 'portrait' | 'landscape'
+      margins?: { top?: number; right?: number; bottom?: number; left?: number }
+    }) => ipcRenderer.invoke('template-platform:render', request)
+  },
   finance: {
     getIncomingProcurements: () => ipcRenderer.invoke('finance:get-incoming-procurements'),
     getBudgetSummary: () => ipcRenderer.invoke('finance:get-budget-summary'),
@@ -330,6 +508,21 @@ const api = {
       ipcRenderer.invoke('workflow:mark-notification-read', id),
     markAllNotificationsRead: () =>
       ipcRenderer.invoke('workflow:mark-all-notifications-read')
+  },
+  telemetry: {
+    trackEvent: (payload: {
+      event: string
+      properties?: Record<string, unknown>
+      correlation?: Record<string, unknown>
+    }) => ipcRenderer.invoke('telemetry:track-event', payload),
+    captureError: (payload: Record<string, unknown>) =>
+      ipcRenderer.invoke('telemetry:capture-error', payload),
+    reportOperation: (payload: Record<string, unknown>) =>
+      ipcRenderer.invoke('telemetry:operation-event', payload),
+    getStatus: () => ipcRenderer.invoke('telemetry:get-status'),
+    setConsent: (consent: { analyticsEnabled?: boolean; errorReportingEnabled?: boolean }) =>
+      ipcRenderer.invoke('telemetry:set-consent', consent),
+    flush: () => ipcRenderer.invoke('telemetry:flush')
   }
 }
 

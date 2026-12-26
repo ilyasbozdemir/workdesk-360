@@ -19,9 +19,9 @@ export const KonuVeAciklamaFields: React.FC<YeniDosyaTabProps> = (props) => {
   return (
     <>
       <div className="md:col-span-2 relative">
-        <div className="flex items-center justify-between mb-1.5">
+        <div className="flex items-center justify-between mb-1">
           <label className="block text-xs font-bold text-slate-600 dark:text-slate-450">
-            İhale / Dosya Konusu (İşin Adı) *
+            İşin Adı (İhale / Dosya Konusu) *
           </label>
           <button
             type="button"
@@ -29,7 +29,7 @@ export const KonuVeAciklamaFields: React.FC<YeniDosyaTabProps> = (props) => {
               openTextGenerator?.(
                 'konu',
                 'Konuyu AI ile Üret',
-                'İhale Konusu',
+                'İşin Adı',
                 'Verilen metin veya alım işlemine göre en uygun, resmi ve kısa ihale konusunu (İşin Adı) üret. Başka hiçbir açıklama yazma. KESİNLİKLE metnin içerisine veya sonuna "Doğrudan Temin", "Doğrudan Temini" veya "Doğrudan Temin İşi" gibi ifadeler EKLEME. (Örn: "Bez Bayrak ve Sopalı Bayrak Alımı", "Kırtasiye Malzemesi Alımı" şeklinde bitir).'
               )
             }
@@ -38,6 +38,9 @@ export const KonuVeAciklamaFields: React.FC<YeniDosyaTabProps> = (props) => {
             <Sparkles size={11} /> AI ile Üret
           </button>
         </div>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-1.5">
+          Gerçekleştirilecek harcamanın adı yazılır. (Örn; Mal Alımı)
+        </p>
         <input
           type="text"
           required
@@ -50,7 +53,7 @@ export const KonuVeAciklamaFields: React.FC<YeniDosyaTabProps> = (props) => {
           onBlur={() => {
             setTimeout(() => setShowKonuSuggestions?.(false), 200)
           }}
-          placeholder="Alımın konusunu resmi dilde açıklayıcı şekilde girin (Örn: Fen İşleri Kırtasiye Malzemesi Alımı)"
+          placeholder="Örn: Mal Alımı (veya Fen İşleri Kırtasiye Malzemesi Alımı)"
           className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-850 dark:text-slate-200 font-semibold"
         />
         {(exactMatchCount ?? 0) > 0 && (
@@ -89,11 +92,63 @@ export const KonuVeAciklamaFields: React.FC<YeniDosyaTabProps> = (props) => {
       </div>
 
       <div className="md:col-span-2">
-        <div className="flex items-center justify-between mb-1.5">
+        <div className="flex items-center justify-between mb-1">
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-450">
+            İşin Tanımı
+          </label>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                openTextGenerator?.(
+                  'isin_tanimi',
+                  'İşin Tanımını AI ile Üret',
+                  'İşin Tanımı',
+                  'Verilen işin adına ve bilgilerine göre gerçekleştirilecek harcamanın kısa ve resmi tanımını üret (Örn: "Demirbaş Alımı", "Kırtasiye Malzemesi Alımı", "Bina Bakım Onarım Hizmeti"). Başka hiçbir açıklama yazma.'
+                )
+              }
+              className="text-[10px] text-blue-600 hover:text-blue-700 font-bold flex items-center gap-1 cursor-pointer bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded border-none"
+            >
+              <Sparkles size={11} /> AI ile Üret
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setFormData((prev) => ({
+                  ...prev,
+                  isin_tanimi: prev.konu || ''
+                }))
+              }
+              className="text-[10px] text-blue-600 hover:text-blue-700 font-bold flex items-center gap-1 cursor-pointer bg-blue-50 dark:bg-blue-900/10 px-2 py-1 rounded border-none"
+            >
+              <Copy size={11} />
+              İşin Adını Kopyala
+            </button>
+          </div>
+        </div>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-1.5">
+          Gerçekleştirilecek harcamanın tanımı yazılır. (Örn; Demirbaş Alımı)
+        </p>
+        <input
+          type="text"
+          value={formData.isin_tanimi || ''}
+          onChange={(e) =>
+            setFormData({
+              ...formData,
+              isin_tanimi: e.target.value
+            })
+          }
+          placeholder="Örn: Demirbaş Alımı"
+          className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-850 dark:text-slate-200 font-semibold"
+        />
+      </div>
+
+      <div className="md:col-span-2">
+        <div className="flex items-center justify-between mb-1">
           <label className="block text-xs font-bold text-slate-600 dark:text-slate-455">
-            İşin Açıklaması / Kapsamı{' '}
+            Açıklama{' '}
             <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
-              (Markdown Desteklenir)
+              (İşin Kapsamı / Markdown Desteklenir)
             </span>
           </label>
           <div className="flex items-center gap-2">
@@ -121,6 +176,9 @@ export const KonuVeAciklamaFields: React.FC<YeniDosyaTabProps> = (props) => {
             </button>
           </div>
         </div>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-1.5">
+          Gerçekleştirilecek harcamaya ilişkin açıklamaların girileceği alandır.
+        </p>
         <textarea
           rows={3}
           value={formData.isin_aciklamasi || ''}
@@ -130,7 +188,7 @@ export const KonuVeAciklamaFields: React.FC<YeniDosyaTabProps> = (props) => {
               isin_aciklamasi: e.target.value
             })
           }
-          placeholder="İşin detaylı açıklaması veya şartnamedeki kapsam açıklaması..."
+          placeholder="Gerçekleştirilecek harcamaya ilişkin açıklamaları girin..."
           className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 text-slate-800 dark:text-white leading-normal resize-none"
         />
       </div>

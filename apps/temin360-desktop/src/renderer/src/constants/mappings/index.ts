@@ -1,6 +1,6 @@
+import { toCanonicalDocId } from '@temin360/direct-procurement-core'
 import {
   getTemplateMapping,
-  toCanonicalDocId,
   resolveTemplateKey,
   type ProcessMapping,
   type TableColumnMapping
@@ -43,48 +43,7 @@ export const screenTemplateMap: Record<string, string> = {
   '/dosya/kabul-ve-odeme': 'muayene-kabul-tutanagi',
   '/dosya/fatura-ve-irsaliye': 'hakedis-raporu',
   '/dosya/klasor-ve-kapaklar': 'ihale-kapagi',
-  '/dosya/imzali-belgeler': 'dogrudan-temin-sonuc-onay-belgesi',
-
-  // URL Segment alias'ları
-  'ihtiyac-listesi': 'ihtiyac-listesi',
-  'malzeme-hizmet-kalem-listesi': 'ihtiyac-listesi',
-  'liste': 'ihtiyac-listesi',
-  'hazirlik-ve-ihtiyac': 'ihtiyac-listesi',
-  'luzum-muzekkeresi': 'luzum-muzekkeresi',
-  'luzum-muzekkeresi-belgesi': 'luzum-muzekkeresi',
-  'belge': 'luzum-muzekkeresi',
-  'luzum-muzekkeresi-onay-eki': 'luzum-muzekkeresi-onay-eki',
-  'luzum-onay-eki': 'luzum-muzekkeresi-onay-eki',
-  'onay-eki': 'luzum-muzekkeresi-onay-eki',
-  'luzum-muzekkeresi-teslim-tesellum': 'luzum-muzekkeresi-teslim-tesellum',
-  'teslim-tesellum-belgesi': 'luzum-muzekkeresi-teslim-tesellum',
-  'teslim-tesellum': 'luzum-muzekkeresi-teslim-tesellum',
-  'ihtiyac-talep-formu': 'ihtiyac-talep-formu',
-  'talep-formu': 'ihtiyac-talep-formu',
-  'son-alim-fiyat-cetveli': 'son-alim-fiyat-cetveli',
-  'son-alim': 'son-alim-fiyat-cetveli',
-  'komisyon-gorevlendirme-onayi': 'komisyon-gorevlendirme-onayi',
-  'fiyat-arastirma': 'komisyon-gorevlendirme-onayi',
-  'yaklasik-maliyet-tespit-komisyonu': 'komisyon-gorevlendirme-onayi',
-  'yaklasik-maliyet-komisyonu': 'komisyon-gorevlendirme-onayi',
-  'komisyon-gorevlendirme-onayi-eki': 'komisyon-gorevlendirme-onayi-eki',
-  'muayene-kabul-komisyonu': 'muayene-kabul-komisyonu',
-  'muayene-kabul': 'muayene-kabul-komisyonu',
-  'piyasa-fiyat-arastirma-gorevlendirmesi': 'piyasa-fiyat-arastirma-gorevlendirmesi',
-  'harcama-talimati': 'harcama-talimati',
-  'talimat': 'harcama-talimati',
-  'yaklasik-maliyet-cetveli': 'yaklasik-maliyet-cetveli',
-  'yaklasik-maliyet-hesap-cetveli': 'yaklasik-maliyet-cetveli',
-  'yaklasik': 'yaklasik-maliyet-cetveli',
-  'tutanak': 'piyasa-fiyat-arastirma-tutanagi',
-  'butce-sorgu': 'butce-sorgusu',
-  'dt-onay': 'dogrudan-temin-onay-belgesi',
-  'ihale-onay': 'idare-onay-belgesi',
-  'pusula': 'harcama-pusulasi',
-  'kik048': 'kik048-yapim-gecici-kabul-teklif',
-  'kik049': 'kik049-yapim-gecici-kabul-tutanagi',
-  'kik050': 'kik050-yapim-kesin-kabul-teklif',
-  'kik051': 'kik051-yapim-kesin-kabul-tutanagi'
+  '/dosya/imzali-belgeler': 'dogrudan-temin-sonuc-onay-belgesi'
 }
 
 /**

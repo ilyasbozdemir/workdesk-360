@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useTabStore } from '@renderer/store/tabStore'
 import { useDosyaEvrakAkisi, getStageRoute } from './useDosyaEvrakAkisi'
@@ -7,11 +7,21 @@ import { DosyaEvrakListesiSidebar } from './components/DosyaEvrakListesiSidebar'
 import { DosyaEvrakGoruntuleyici } from './components/DosyaEvrakGoruntuleyici'
 import { ImzaliBelgeYukleModal } from './components/ImzaliBelgeYukleModal'
 import { ImzaliBelgelerYonetimModal } from './components/ImzaliBelgelerYonetimModal'
-import { DocumentPreviewModalV3 } from '../../components/DocumentPreviewModalV3'
+import { DocumentPreviewModalV3 } from '../../components/DocumentPreviewModalV3/index.screen'
 import { ExcelStylePrintModal } from '@renderer/components/ui/ExcelStylePrintModal'
 import { Loader2 } from 'lucide-react'
 
-export function DosyaEvrakAkisiScreen(): React.JSX.Element {
+export interface DosyaEvrakAkisiScreenProps {
+  /** Dosya Detay → Belgeler sekmesi içine gömüldüğünde üst dosya seçici barını gizler. */
+  embedded?: boolean
+  /** Gömülü kullanımda aktif dosya ID'sini senkronize eder. */
+  initialDosyaId?: number
+}
+
+export function DosyaEvrakAkisiScreen({
+  embedded = false,
+  initialDosyaId
+}: DosyaEvrakAkisiScreenProps = {}): React.JSX.Element {
   const [isSignedDocsModalOpen, setIsSignedDocsModalOpen] = useState(false)
   const {
     loading,
@@ -80,6 +90,12 @@ export function DosyaEvrakAkisiScreen(): React.JSX.Element {
   const navigate = useNavigate()
   const addTab = useTabStore((s) => s.addTab)
 
+  useEffect(() => {
+    if (initialDosyaId && initialDosyaId !== activeDosyaId) {
+      setActiveDosyaId(initialDosyaId)
+    }
+  }, [initialDosyaId, activeDosyaId, setActiveDosyaId])
+
   const handleNavigateToStage = (doc: any) => {
     if (!doc?.stage) return
     const route = getStageRoute(doc.stage)
@@ -102,18 +118,26 @@ export function DosyaEvrakAkisiScreen(): React.JSX.Element {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-50 dark:bg-slate-950 overflow-hidden min-h-0 select-none">
-      {/* 1. ÜST BAŞLIK & DOSYA SEÇİCİ BARI */}
-      <DosyaEvrakAkisiHeader
-        dosyaInfo={dosyaInfo}
-        dosyalarList={dosyalarList}
-        activeDosyaId={activeDosyaId}
-        onSelectDosya={setActiveDosyaId}
-        onRefresh={refreshAll}
-        loading={loading}
-        evraklar={evraklar}
-        onOpenSignedDocsManagement={() => setIsSignedDocsModalOpen(true)}
-      />
+    <div
+      className={
+        embedded
+          ? 'flex flex-col h-[calc(100vh-220px)] min-h-[600px] rounded-2xl border border-slate-200/80 bg-slate-50 dark:border-slate-700/70 dark:bg-slate-950 overflow-hidden shadow-sm select-none'
+          : 'flex-1 flex flex-col h-full bg-slate-50 dark:bg-slate-950 overflow-hidden min-h-0 select-none'
+      }
+    >
+      {/* 1. ÜST BAŞLIK & DOSYA SEÇİCİ BARI (yalnızca tam ekran modunda) */}
+      {!embedded && (
+        <DosyaEvrakAkisiHeader
+          dosyaInfo={dosyaInfo}
+          dosyalarList={dosyalarList}
+          activeDosyaId={activeDosyaId}
+          onSelectDosya={setActiveDosyaId}
+          onRefresh={refreshAll}
+          loading={loading}
+          evraklar={evraklar}
+          onOpenSignedDocsManagement={() => setIsSignedDocsModalOpen(true)}
+        />
+      )}
 
       {/* 2. ANA ÇALIŞMA ALANI (SOL LİSTE + SAĞ/ORTA GÖRÜNTÜLEYİCİ) */}
       <div className="flex-1 flex min-h-0 overflow-hidden relative">

@@ -342,11 +342,12 @@ export default function TaslakYoneticisi(): React.JSX.Element {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-3">
             <Star className="w-8 h-8 text-amber-500 fill-amber-500 animate-pulse" />
-            Hızlı Erişim Paneli
+            Çıktı Paketleri &amp; Hızlı Erişim
           </h1>
           <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm max-w-2xl">
-            Sık kullandığınız belge şablonlarını yıldızlayarak hızlı erişim listesine ekleyin.
-            Yıldızladığınız belgeler sol panelde ve menülerde görünecektir.
+            Hangi belgelerin çıktı paketlerinde ve hızlı erişim listelerinde yer alacağını buradan
+            düzenleyin. Seçtiğiniz paketler ve yıldızlı belgeler sol panelde ve yazdırma menülerinde
+            görünür.
           </p>
         </div>
 

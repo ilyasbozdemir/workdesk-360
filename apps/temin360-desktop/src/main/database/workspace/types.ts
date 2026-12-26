@@ -1,6 +1,9 @@
 import crypto from 'crypto'
 import Database from 'better-sqlite3'
+import type { WorkspaceEncryptionMetadata } from '@dt/database'
 import { TABLE_FRIENDLY_NAMES } from '../../../shared/constants/databaseConstants'
+
+export type WorkspacePackageFormat = 'TM36PKG1' | 'legacy-zip' | 'raw-sqlite'
 
 export interface WorkspaceMeta {
   dtal_version: string
@@ -14,9 +17,12 @@ export interface WorkspaceMeta {
   updated_at?: string
   last_user_mutation_at?: string
   integrity_hash?: string
+  package_format?: WorkspacePackageFormat
+  security_signature?: string
   project_id?: string
   data_revision?: number
   last_backup_id?: string | null
+  encryption?: WorkspaceEncryptionMetadata
   warnings?: string[]
   is_read_only?: boolean
   is_tampered?: boolean
@@ -44,6 +50,18 @@ export function calculateIntegrityHash(meta: Partial<WorkspaceMeta>): string {
     platform: meta.platform,
     project_id: meta.project_id,
     data_revision: meta.data_revision
+  }
+  return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex')
+}
+
+export function calculateSecuritySignature(meta: Partial<WorkspaceMeta>): string {
+  const payload = {
+    package_format: meta.package_format || 'legacy-zip',
+    encryption_version: meta.encryption?.version ?? 0,
+    encryption_key_id: meta.encryption?.keyId ?? null,
+    schema_version: meta.schema_version ?? 1,
+    project_id: meta.project_id ?? null,
+    data_revision: meta.data_revision ?? 1
   }
   return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex')
 }
@@ -84,6 +102,14 @@ export function normalizeMeta(raw: any, discriminator?: string): WorkspaceMeta {
       raw?.updated_at ||
       new Date().toISOString(),
     integrity_hash: raw?.integrity_hash,
+    package_format:
+      raw?.package_format === 'TM36PKG1' ||
+      raw?.package_format === 'legacy-zip' ||
+      raw?.package_format === 'raw-sqlite'
+        ? raw.package_format
+        : undefined,
+    security_signature:
+      typeof raw?.security_signature === 'string' ? raw.security_signature : undefined,
     project_id:
       raw?.project_id ||
       raw?.projectId ||
@@ -95,6 +121,7 @@ export function normalizeMeta(raw: any, discriminator?: string): WorkspaceMeta {
           ? raw.dataRevision
           : 1,
     last_backup_id: raw?.last_backup_id || raw?.lastBackupId || null,
+    encryption: raw?.encryption && raw.encryption.version === 1 ? raw.encryption : undefined,
     warnings: []
   }
 }

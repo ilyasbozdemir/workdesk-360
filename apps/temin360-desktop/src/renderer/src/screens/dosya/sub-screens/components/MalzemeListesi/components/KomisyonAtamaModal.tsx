@@ -1,9 +1,11 @@
 import React from 'react'
 import { Modal } from '../../../../../../components/ui/Modal'
 import {
+  DossierPendingCommissionProposalHost,
   KomisyonAtamaFooter,
   KomisyonAtamaTable,
   KomisyonAtamaTabs,
+  KomisyonOverlapWarning,
   KomisyonSyncToggle,
   KurumInfoBar,
   useKomisyonAtama
@@ -22,6 +24,8 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
   const {
     activeTab,
     setActiveTab,
+    alimYontemi,
+    overlapWarnings,
     personeller,
     gorevler,
     kurumInfo,
@@ -55,6 +59,7 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
   const modalFooter = (
     <KomisyonAtamaFooter
       activeTab={activeTab}
+      alimYontemi={alimYontemi}
       loading={loading}
       saving={saving}
       saveSuccess={saveSuccess}
@@ -79,6 +84,8 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
       <div className="space-y-3.5">
         <KurumInfoBar kurumInfo={kurumInfo} />
 
+        <DossierPendingCommissionProposalHost dosyaId={activeDosyaId} />
+
         {sourceDossierInfo && (
           <div className="flex items-center gap-2.5 p-3 rounded-xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-xs text-blue-700 dark:text-blue-300 shadow-xs animate-in fade-in">
             <span className="font-semibold shrink-0">💡 Otomatik Kadro Aktarımı:</span>
@@ -91,7 +98,13 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
           </div>
         )}
 
-        <KomisyonAtamaTabs activeTab={activeTab} onSelectTab={setActiveTab} />
+        <KomisyonAtamaTabs
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          alimYontemi={alimYontemi}
+        />
+
+        <KomisyonOverlapWarning warnings={overlapWarnings} />
 
         <KomisyonSyncToggle checked={syncToGlobalCommission} onChange={setSyncToGlobalCommission} />
 
@@ -99,6 +112,8 @@ export const KomisyonAtamaModal: React.FC<KomisyonAtamaModalProps> = ({
           rows={currentRows}
           personeller={personeller}
           gorevler={gorevler}
+          activeTab={activeTab}
+          alimYontemi={alimYontemi}
           onPersonelChange={handlePersonelChange}
           onGorevChange={handleGorevChange}
           onToggleBelgedeGoster={handleToggleBelgedeGoster}

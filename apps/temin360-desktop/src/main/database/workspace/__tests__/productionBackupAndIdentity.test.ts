@@ -6,7 +6,14 @@ import os from 'os'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
 
-import { CURRENT_SCHEMA_VERSION } from '@dt/database'
+import {
+  getAppSchemaMax,
+  isEncryptedPackageBuffer,
+  decryptPackageBuffer
+} from '@dt/database'
+import { workspaceKeyring } from '../../../security/workspaceKeyring'
+
+const TEMIN_SCHEMA_MAX = getAppSchemaMax('temin360-desktop')
 
 vi.mock('better-sqlite3', () => {
   return {
@@ -81,7 +88,11 @@ import {
   normalizeMeta,
   generateUuidV5
 } from '../../../../shared/types/workspaceMeta'
-import { DtmWorkspace, atomicReplaceWorkspaceFile } from '../DtmWorkspace'
+import {
+  DtmWorkspace,
+  atomicReplaceWorkspaceFile,
+  cleanupStaleWorkspaceArtifacts
+} from '../DtmWorkspace'
 import { verifyAndRestoreBackupBuffer } from '../../../ipc/workspace/gdrive.ipc'
 import type { BackupManifest } from '../../../../shared/types/backupManifest'
 
@@ -117,7 +128,7 @@ function createValidTeminBuffer(options?: {
   const zip = new AdmZip()
   const metaObj = {
     dtal_version: '1.0',
-    schema_version: CURRENT_SCHEMA_VERSION,
+    schema_version: TEMIN_SCHEMA_MAX,
     institution: options?.institution || 'Örnek Hastane',
     created_at: options?.createdAt || '2026-10-19',
     project_id: options?.projectId || '7b399d8b-5776-562a-8cb0-fa06fa70d10b',
@@ -217,7 +228,7 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
         Buffer.from(
           JSON.stringify({
             dtal_version: '1.0',
-            schema_version: CURRENT_SCHEMA_VERSION,
+            schema_version: TEMIN_SCHEMA_MAX,
             institution: 'Kayseri Şehir Hastanesi',
             created_at: '2024-03-12'
             // project_id kasıtlı olarak yok
@@ -232,14 +243,24 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
       fs.writeFileSync(fileCompA, legacyBuffer)
       fs.writeFileSync(fileCompB, legacyBuffer)
 
+      const readMeta = (filePath: string) => {
+        const diskBuf = fs.readFileSync(filePath)
+        const zip = isEncryptedPackageBuffer(diskBuf)
+          ? new AdmZip(decryptPackageBuffer(diskBuf, workspaceKeyring.getActiveKeys()!))
+          : new AdmZip(diskBuf)
+        return JSON.parse(zip.readAsText('meta.json'))
+      }
+
       // Bilgisayar A'da DtmWorkspace açılır
       const wsA = new DtmWorkspace()
       const metaA = wsA.openWorkspace(fileCompA)
+      const persistedMetaA = readMeta(fileCompA)
       wsA.closeWorkspace()
 
       // Bilgisayar B'de DtmWorkspace açılır
       const wsB = new DtmWorkspace()
       const metaB = wsB.openWorkspace(fileCompB)
+      const persistedMetaB = readMeta(fileCompB)
       wsB.closeWorkspace()
 
       // 1. Her iki bilgisayarda da üretilen kimlik BİREBİR AYNI olmalıdır (dosya adı farklı olmasına rağmen!)
@@ -251,12 +272,7 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
       )
 
       // 2. Açılma sonrasında project_id her iki dosyanın meta.json'ına kalıcı olarak yazılmış olmalıdır
-      const zipA = new AdmZip(fileCompA)
-      const persistedMetaA = JSON.parse(zipA.readAsText('meta.json'))
       expect(persistedMetaA.project_id).toBe(metaA.project_id)
-
-      const zipB = new AdmZip(fileCompB)
-      const persistedMetaB = JSON.parse(zipB.readAsText('meta.json'))
       expect(persistedMetaB.project_id).toBe(metaB.project_id)
     })
 
@@ -560,6 +576,37 @@ describe('Temin 360 - Production Identity & Security Test Suite', () => {
       expect(result.verifiedSize).toBe(true)
       expect(result.contentVerified).toBe(true)
       expect(fs.existsSync(destFile)).toBe(true)
+    })
+  })
+
+  describe('4. cleanupStaleWorkspaceArtifacts Çökme Sonrası Geçici Dosya Temizliği', () => {
+    it('eski .tmp ve .old dosyalarını temizler, taze .tmp ve kurtarma .bak dosyalarını korur', () => {
+      const targetFile = path.join(testDir, 'proje.temin')
+      fs.writeFileSync(targetFile, 'aktif_dosya')
+
+      const oldTmp = path.join(testDir, '.proje.temin.tmp.1111.aaaa')
+      const freshTmp = path.join(testDir, '.proje.temin.tmp.2222.bbbb')
+      const oldBak = path.join(testDir, '.proje.temin.bak.3333.cccc')
+      const oldLegacy = path.join(testDir, 'proje.temin.old.4444.dddd')
+
+      fs.writeFileSync(oldTmp, 'eski_tmp')
+      fs.writeFileSync(freshTmp, 'taze_tmp')
+      fs.writeFileSync(oldBak, 'kurtarma_yedegi')
+      fs.writeFileSync(oldLegacy, 'eski_old')
+
+      const pastDate = new Date(Date.now() - 20 * 60 * 1000)
+      fs.utimesSync(oldTmp, pastDate, pastDate)
+      fs.utimesSync(oldBak, pastDate, pastDate)
+      fs.utimesSync(oldLegacy, pastDate, pastDate)
+
+      const result = cleanupStaleWorkspaceArtifacts(targetFile, 10 * 60 * 1000)
+
+      expect(fs.existsSync(oldTmp)).toBe(false)
+      expect(fs.existsSync(oldLegacy)).toBe(false)
+      expect(fs.existsSync(freshTmp)).toBe(true)
+      expect(fs.existsSync(oldBak)).toBe(true)
+      expect(result.removedTempFiles).toHaveLength(2)
+      expect(result.recoveryBackups).toEqual([oldBak])
     })
   })
 })

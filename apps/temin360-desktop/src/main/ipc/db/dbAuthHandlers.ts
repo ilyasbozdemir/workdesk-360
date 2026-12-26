@@ -5,13 +5,75 @@ import child_process from 'child_process'
 import crypto from 'crypto'
 import { workspaceManager } from '../../database/workspace'
 import { getSetting } from '../../utils/settingsHelper'
+import { readLocalProfile } from '../../utils/localProfile'
 import { hashPassword, verifyPassword, isHashedPassword } from './authCrypto'
 import { initSessionContext } from '@dt/database'
+import { localSecretVault } from '../../security/localSecretVault'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
+import { invalidateActiveDocumentContext } from '../procurement.ipc'
+
+export const REMEMBERED_SESSION_SENTINEL = '__OS_VAULT_SESSION__'
+
+function sessionVaultKey(user: string, hostname: string): string {
+  return `pcSession_${user}_${hostname}`
+}
+
+function hashDeviceFingerprint(hostname: string, osUsername: string): string {
+  return crypto.createHash('sha256').update(`${hostname}:${osUsername}`).digest('hex').slice(0, 32)
+}
+
+function syncWorkspaceEncryptionWithPassphrase(pass: string): void {
+  try {
+    if (!pass || typeof pass !== 'string') return
+    const res = workspaceKeyring.bindOrUnlockWithPassphrase(pass)
+    if (res.unlocked) {
+      if (res.metaChanged && res.encryptionMeta) {
+        workspaceManager.updateEncryptionMeta(res.encryptionMeta, false)
+      }
+      workspaceManager.encryptWorkspaceNowIfUnlocked()
+      invalidateActiveDocumentContext()
+    }
+  } catch (encErr) {
+    console.warn('[WorkspaceKeyring] Parola bağlama/çözme uyarısı:', encErr)
+  }
+}
 
 const RECOVERY_TTL_MS = 10 * 60 * 1000
 const RECOVERY_MAX_ATTEMPTS = 5
 const RECOVERY_RESEND_COOLDOWN_MS = 30 * 1000
 const MIN_PASSWORD_LENGTH = 6
+const LOGIN_MAX_ATTEMPTS = 5
+const LOGIN_LOCKOUT_MS = 30 * 1000
+
+const loginAttempts = new Map<string, { count: number; lockedUntil: number }>()
+
+function checkLoginRateLimit(key: string): string | null {
+  const entry = loginAttempts.get(key)
+  if (!entry) return null
+  const now = Date.now()
+  if (entry.lockedUntil > now) {
+    const waitSec = Math.ceil((entry.lockedUntil - now) / 1000)
+    return `Çok fazla hatalı giriş denemesi. Lütfen ${waitSec} saniye bekleyin.`
+  }
+  if (entry.lockedUntil && entry.lockedUntil <= now) {
+    loginAttempts.delete(key)
+  }
+  return null
+}
+
+function recordFailedLogin(key: string): void {
+  const entry = loginAttempts.get(key) || { count: 0, lockedUntil: 0 }
+  entry.count += 1
+  if (entry.count >= LOGIN_MAX_ATTEMPTS) {
+    entry.lockedUntil = Date.now() + LOGIN_LOCKOUT_MS
+    entry.count = 0
+  }
+  loginAttempts.set(key, entry)
+}
+
+function clearFailedLogin(key: string): void {
+  loginAttempts.delete(key)
+}
 
 // Recovery state is kept in main-process memory only. The code itself is never stored
 // in plain form and never returned over IPC or written to logs.
@@ -89,9 +151,14 @@ export function scrubPasswordHistory(db: any): void {
 export function savePasswordToHistory(db: any, user: string, _pass: string, hostname: string): void {
   try {
     let history = readHistory(db)
+    // Denetim kaydı işlem anındaki PC'ye özel lokal görüntü adıyla yazılır:
+    // X PC'de işlem yapan kişi X adıyla, Y PC'deki kişi M adıyla görünür;
+    // paylaşılan kullanıcı adı (adminUsername) tek başına karışıklığa yol açmaz.
+    const localDisplayName = readLocalProfile().adminName || undefined
     history.unshift({
       id: `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
       username: user,
+      displayName: localDisplayName,
       hostname,
       osUsername: os.userInfo().username,
       createdAt: new Date().toISOString()
@@ -517,12 +584,38 @@ export function registerDbAuthHandlers(): void {
 
       const isKnown = hasCredentials ? isDeviceKnown(db, hostname) : false
 
+      const rememberMeRow = db.prepare("SELECT value FROM settings WHERE key = 'rememberMe'").get() as
+        | { value: string }
+        | undefined
+      const isRemembered = rememberMeRow?.value === 'true'
+      let rememberedUser = ''
+      let hasRememberedSession = false
+      // Eski düz metin rememberedPassword varsa otomatik temizle
+      try {
+        db.prepare("DELETE FROM settings WHERE key = 'rememberedPassword'").run()
+      } catch {}
+      if (isRemembered) {
+        const remUserRow = db.prepare("SELECT value FROM settings WHERE key = 'rememberedUsername'").get() as
+          | { value: string }
+          | undefined
+        rememberedUser = remUserRow?.value || userRow?.value || ''
+        if (rememberedUser) {
+          hasRememberedSession = Boolean(
+            localSecretVault.getSecret(sessionVaultKey(rememberedUser, hostname))
+          )
+        }
+      }
+
       return {
         hasCredentials,
         isKnownDevice: isKnown,
         hostname,
         osUsername: os.userInfo().username,
-        expectedUser: userRow?.value || 'admin'
+        expectedUser: userRow?.value || 'admin',
+        rememberMe: isRemembered && hasRememberedSession,
+        rememberedUser,
+        rememberedPass: hasRememberedSession ? REMEMBERED_SESSION_SENTINEL : '',
+        hasRememberedSession
       }
     } catch (error: any) {
       console.error('Check auth setup error:', error)
@@ -575,6 +668,7 @@ export function registerDbAuthHandlers(): void {
         code
       )
       applyPassword(db, user, pass, os.hostname())
+      syncWorkspaceEncryptionWithPassphrase(pass)
       workspaceManager.recordMutation('SETTINGS')
       workspaceManager.save()
       return { success: true }
@@ -586,27 +680,122 @@ export function registerDbAuthHandlers(): void {
 
   /**
    * <summary>
+   * Veritabanı Düzeyinde "Beni Hatırla" (Remember Me) Kaydı
+   * Kullanıcı adı ve şifreyi SQLite settings tablosunda kalıcı olarak saklar veya temizler.
+   * </summary>
+   */
+  ipcMain.handle(
+    'db:set-remember-me',
+    async (_, user: string, pass: string, remember: boolean) => {
+      try {
+        const db = workspaceManager.getDb()
+        const hostname = os.hostname()
+        db.prepare("DELETE FROM settings WHERE key IN ('rememberedPassword')").run()
+        if (remember && user) {
+          const isValidInput = Boolean(pass && pass !== REMEMBERED_SESSION_SENTINEL)
+          if (!isValidInput) {
+            return {
+              success: false,
+              error: 'Oturum jetonu oluşturmak için geçerli parola doğrulaması gereklidir.'
+            }
+          }
+          // Parolayı veritabanındaki hash ile doğrula (auth bypass engeli)
+          const passRow = db
+            .prepare("SELECT value FROM settings WHERE key = 'adminPassword'")
+            .get() as { value?: string } | undefined
+          const pcRow = db
+            .prepare('SELECT value FROM settings WHERE key = ?')
+            .get(`pcPass_${user}_${hostname}`) as { value?: string } | undefined
+          const matchedHash =
+            (pcRow?.value && verifyPassword(pass, pcRow.value)) ||
+            (passRow?.value && verifyPassword(pass, passRow.value))
+          if (!matchedHash) {
+            return {
+              success: false,
+              error: 'Oturum jetonu oluşturmak için parola doğrulaması başarısız.'
+            }
+          }
+          const token = crypto.randomBytes(32).toString('hex')
+          localSecretVault.setSecret(sessionVaultKey(user, hostname), token)
+          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'true')").run()
+          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberedUsername', ?)").run(user)
+        } else {
+          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'false')").run()
+          if (user) localSecretVault.deleteSecret(sessionVaultKey(user, hostname))
+        }
+        workspaceManager.recordMutation('SETTINGS')
+        workspaceManager.save()
+        return { success: true }
+      } catch (error: any) {
+        console.error('Set remember me error:', error)
+        return { success: false, error: error.message }
+      }
+    }
+  )
+
+  /**
+   * <summary>
    * Kullanıcı Giriş İşleyicisi & Çoklu Bilgisayar Eşleştirme (Workstation Pairing)
    * Başarılı girişte kullanıcının kimliği veritabanı denetim bağlamına (sys_session_context) mühürlenir.
    * Başka bir bilgisayarda açıldığında cihazı yetkilendirir ve audit günlüğünde ilgili PC ile eşleştirir.
    * </summary>
    */
-  ipcMain.handle('db:login', async (_, _code: string, user: string, pass: string) => {
-    try {
-      const db = workspaceManager.getDb()
-      const hostname = os.hostname()
-      const finish = <T extends Record<string, unknown>>(result: T): T => {
-        scrubPasswordHistory(db)
-        const loggedUser = String(result.username || user || 'admin')
-        try {
-          initSessionContext(db, {
-            userId: loggedUser,
-            macHash: `${hostname} [${os.userInfo().username}]`
-          })
-        } catch (ctxErr) {
-          console.warn('[AuditTrail] Failed to set session context on login:', ctxErr)
+  ipcMain.handle(
+    'db:login',
+    async (_, _code: string, user: string, pass: string, rememberMe?: boolean) => {
+      const rateLimitKey = `${os.hostname()}:${String(user || '').toLowerCase()}`
+      const rateLimitErr = checkLoginRateLimit(rateLimitKey)
+      if (rateLimitErr) {
+        return { success: false, error: rateLimitErr }
+      }
+      try {
+        const db = workspaceManager.getDb()
+        const hostname = os.hostname()
+        const finish = <T extends Record<string, unknown>>(result: T): T => {
+          clearFailedLogin(rateLimitKey)
+          scrubPasswordHistory(db)
+          const loggedUser = String(result.username || user || 'admin')
+          if (pass && pass !== REMEMBERED_SESSION_SENTINEL) {
+            syncWorkspaceEncryptionWithPassphrase(pass)
+          }
+          try {
+            db.prepare("DELETE FROM settings WHERE key IN ('rememberedPassword')").run()
+          } catch {}
+          if (typeof rememberMe === 'boolean') {
+            try {
+              if (rememberMe) {
+                const token = crypto.randomBytes(32).toString('hex')
+                localSecretVault.setSecret(sessionVaultKey(loggedUser, hostname), token)
+                db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'true')").run()
+                db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberedUsername', ?)").run(loggedUser)
+              } else {
+                localSecretVault.deleteSecret(sessionVaultKey(loggedUser, hostname))
+                db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('rememberMe', 'false')").run()
+              }
+              workspaceManager.recordMutation('SETTINGS')
+              workspaceManager.save()
+            } catch (remErr) {
+              console.warn('[RememberMe] Failed to update settings on login:', remErr)
+            }
+          }
+          try {
+            initSessionContext(db, {
+              userId: loggedUser,
+              macHash: hashDeviceFingerprint(hostname, os.userInfo().username)
+            })
+          } catch (ctxErr) {
+            console.warn('[AuditTrail] Failed to set session context on login:', ctxErr)
+          }
+          return result
         }
-        return result
+
+      // Oturum tokenı ile hızlı giriş (düz metin parola yerine OS kasasındaki token doğrulanır)
+      if (pass === REMEMBERED_SESSION_SENTINEL && user) {
+        const storedToken = localSecretVault.getSecret(sessionVaultKey(user, hostname))
+        if (storedToken && isDeviceKnown(db, hostname)) {
+          return finish({ success: true, username: user, hostname, isKnownDevice: true, sessionLogin: true })
+        }
+        return { success: false, error: 'Kayıtlı oturum geçersiz. Lütfen parolanızı girin.' }
       }
 
       const userRow = db.prepare("SELECT value FROM settings WHERE key = 'adminUsername'").get() as
@@ -714,6 +903,7 @@ export function registerDbAuthHandlers(): void {
         })
       }
 
+      recordFailedLogin(rateLimitKey)
       return { success: false, error: 'Kullanıcı adı veya şifre hatalı!' }
     } catch (error: any) {
       console.error('Login error:', error)
@@ -897,6 +1087,7 @@ export function registerDbAuthHandlers(): void {
         | undefined
       const username = userRow?.value || 'admin'
       applyPassword(db, username, newPassword, os.hostname())
+      syncWorkspaceEncryptionWithPassphrase(newPassword)
       workspaceManager.recordMutation('SETTINGS')
       workspaceManager.save()
       activeRecovery = null

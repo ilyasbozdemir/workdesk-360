@@ -8,6 +8,7 @@ import {
   DocumentHeaderContext,
   DocumentHeaderProvider,
   DocumentRecord,
+  DocumentRenderEngineType,
   DocumentResolveContext,
   DocumentStorageAdapter,
   InstitutionalHeaderData,
@@ -19,6 +20,38 @@ import {
   ValidationReport,
 } from "./types/contracts";
 import { smartMergeDocumentData } from "./mergers/smartMerge";
+import { buildDocumentHtmlShell } from "./format/pageFormat";
+import {
+  migrateDocumentToV2,
+  normalizeDocumentForStorage,
+  projectTemplateData,
+  resolveDocument,
+} from "./adapters/documentNormalizer";
+import {
+  reconcileDataWithHeader,
+} from "./adapters/hbsDataProjector";
+import {
+  createDefaultRenderProviders,
+  type DocumentProjectionSummary,
+  type DocumentRenderProvider,
+} from "./providers/documentRenderProviders";
+
+/** Merkezi şablon snapshot şema sürümü */
+export const DEFAULT_TEMPLATE_SNAPSHOT_VERSION = 1;
+
+/**
+ * Eski snapshot sürümlerini mevcut sürüme veri kaybı olmadan uyarlar.
+ */
+export function migrateSnapshotDataIfNeeded<T extends Record<string, unknown>>(
+  data: T,
+  fromVersion: number = DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+  toVersion: number = DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+): T {
+  if (!data || typeof data !== "object" || fromVersion >= toVersion) {
+    return data;
+  }
+  return { ...data };
+}
 
 export type HeaderResolverFn<THeader = unknown> = (
   contextOrDosyaId: DocumentHeaderContext | number,
@@ -53,6 +86,65 @@ export class DocumentEngine {
   private static headerResolver: HeaderResolverFn<any> | null = null;
   private static validator: DocumentValidatorFn | null = null;
   private static savedListeners: Set<DocumentSavedListener> = new Set();
+  private static renderProviders: Map<
+    DocumentRenderEngineType,
+    DocumentRenderProvider
+  > = createDefaultRenderProviders();
+
+  /**
+   * Render motoru provider'ını kaydeder veya üzerine yazar ('react' | 'hbs' | 'mustache').
+   */
+  static registerRenderProvider(provider: DocumentRenderProvider): void {
+    this.renderProviders.set(provider.engine, provider);
+  }
+
+  /**
+   * Kayıtlı render provider'ı döndürür.
+   */
+  static getRenderProvider(
+    engine: DocumentRenderEngineType = "react",
+  ): DocumentRenderProvider {
+    const provider = this.renderProviders.get(engine);
+    if (!provider) {
+      throw new Error(
+        `Kayıtlı render provider bulunamadı: "${engine}". Mevcut provider'lar: ${Array.from(this.renderProviders.keys()).join(", ")}`,
+      );
+    }
+    return provider;
+  }
+
+  /**
+   * Kayıtlı tüm render provider anahtarlarını döndürür.
+   */
+  static listRenderProviders(): DocumentRenderEngineType[] {
+    return Array.from(this.renderProviders.keys());
+  }
+
+  /**
+   * Seçilen engine/provider'a göre veriyi projekte eder (render etmeden önizleme/debug için).
+   */
+  static projectForEngine(params: {
+    templateKey: string;
+    data: Record<string, unknown>;
+    headerData?: Record<string, unknown> | null;
+    engine?: DocumentRenderEngineType;
+    orientation?: "portrait" | "landscape";
+    skipProjection?: boolean;
+  }): DocumentProjectionSummary {
+    const canonicalKey = this.resolveKey(params.templateKey);
+    const definition = TemplateRegistry.get(canonicalKey);
+    const targetEngine: DocumentRenderEngineType =
+      params.engine ?? definition.engine ?? "react";
+    const provider = this.getRenderProvider(targetEngine);
+    return provider.projectData({
+      canonicalKey,
+      definition,
+      data: params.data,
+      headerData: params.headerData ?? null,
+      orientation: params.orientation ?? definition.orientation ?? "portrait",
+      skipProjection: params.skipProjection,
+    });
+  }
 
   /**
    * Depolama adaptörünü tanımlar (Masaüstü IPC veya Mock)
@@ -224,12 +316,12 @@ export class DocumentEngine {
 
     const definition = TemplateRegistry.get<T, THeader>(canonicalKey);
     const headerContext: DocumentHeaderContext = {
+      ...(context && typeof context === "object" ? context : {}),
       dosyaId,
-      documentId: documentId ?? dosyaId,
+      documentId: typeof documentId === "string" && documentId.length > 0 ? documentId : dosyaId,
       templateKey: canonicalKey,
       queryExecutor: this.queryExecutor,
       invitedFirms,
-      ...(context && typeof context === "object" ? context : {}),
     };
     const headerData = await this.resolveHeaderData<THeader>(headerContext);
 
@@ -281,9 +373,13 @@ export class DocumentEngine {
     const dosyaId = typeof documentId === "number"
       ? documentId
       : Number(documentId) || 0;
+    const instanceDocumentId =
+      typeof documentId === "string" && Number.isNaN(Number(documentId))
+        ? documentId
+        : undefined;
     return await this.loadOrCreateDocument<T, THeader>({
       dosyaId,
-      documentId,
+      documentId: instanceDocumentId,
       templateKey: templateId,
       context,
       forceDefault,
@@ -305,16 +401,29 @@ export class DocumentEngine {
     T = Record<string, unknown>,
     THeader = InstitutionalHeaderData,
   >(
-    params: LoadOrCreateDocumentParams & { documentId?: string | number },
+    params: LoadOrCreateDocumentParams & { documentId?: string | number | null },
   ): Promise<DocumentRecord<T, THeader>> {
     const {
       dosyaId,
       documentId,
       templateKey,
+      scopeType,
+      scopeId,
+      scopeKey,
       context,
       forceDefault = false,
       persistIfMissing = false,
     } = params;
+    const rawInstanceId =
+      typeof documentId === "string" && documentId.trim() !== ""
+        ? documentId.trim()
+        : typeof context?.documentId === "string" && context.documentId.trim() !== ""
+        ? context.documentId.trim()
+        : undefined;
+    const effectiveScopeType = scopeType ?? context?.scopeType;
+    const effectiveScopeId = scopeId ?? context?.scopeId;
+    const effectiveScopeKey = scopeKey ?? context?.scopeKey;
+
     let canonicalKey: string;
     try {
       canonicalKey = this.resolveKey(templateKey);
@@ -325,8 +434,12 @@ export class DocumentEngine {
         const fallbackKey = TemplateRegistry.normalizeKey(templateKey);
         try {
           const storageRes = await adapter.getDocument({
+            documentId: rawInstanceId,
             dosyaId,
             templateKey: fallbackKey,
+            scopeType: effectiveScopeType,
+            scopeId: effectiveScopeId,
+            scopeKey: effectiveScopeKey,
           });
           if (storageRes?.success && storageRes.exists && storageRes.record) {
             console.warn(
@@ -334,10 +447,17 @@ export class DocumentEngine {
             );
             return {
               id: storageRes.record.id,
+              documentId: storageRes.record.documentId,
               dosyaId,
               templateKey: fallbackKey,
+              scopeType: storageRes.record.scopeType,
+              scopeId: storageRes.record.scopeId,
+              scopeKey: storageRes.record.scopeKey,
+              title: storageRes.record.title,
+              version: storageRes.record.version ?? 1,
+              isLocked: storageRes.record.isLocked ?? false,
               data: storageRes.record.data as T,
-              sablonVersiyon: storageRes.record.sablonVersiyon || 1,
+              sablonVersiyon: storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
               createdAt: storageRes.record.createdAt,
               updatedAt: storageRes.record.updatedAt,
               isExisting: true,
@@ -349,11 +469,11 @@ export class DocumentEngine {
       throw keyErr;
     }
     const headerContext: DocumentHeaderContext = {
+      ...(context && typeof context === "object" ? context : {}),
       dosyaId,
-      documentId: documentId ?? dosyaId,
+      documentId: typeof rawInstanceId === "string" && rawInstanceId.length > 0 ? rawInstanceId : dosyaId,
       templateKey: canonicalKey,
       queryExecutor: this.queryExecutor,
-      ...(context && typeof context === "object" ? context : {}),
     };
     const headerData = await this.resolveHeaderData<THeader>(headerContext);
     const adapter = this.getEffectiveStorageAdapter();
@@ -361,8 +481,12 @@ export class DocumentEngine {
     // 1. Mevcut kayıtlı snapshot kontrolü
     if (adapter && !forceDefault) {
       const storageRes = await adapter.getDocument({
+        documentId: rawInstanceId,
         dosyaId,
         templateKey: canonicalKey,
+        scopeType: effectiveScopeType,
+        scopeId: effectiveScopeId,
+        scopeKey: effectiveScopeKey,
       });
 
       if (!storageRes?.success) {
@@ -376,45 +500,101 @@ export class DocumentEngine {
           string,
           unknown
         >;
-        const hasKalemler = (Array.isArray(existingData.ihtiyacKalemleri) &&
-          existingData.ihtiyacKalemleri.length > 0) ||
-          (Array.isArray(existingData.kalemler) &&
-            existingData.kalemler.length > 0) ||
-          (Array.isArray(existingData.malzemeler) &&
-            existingData.malzemeler.length > 0) ||
-          (Array.isArray(existingData.items) && existingData.items.length > 0);
+        const sourceVersion = storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION;
+        const migratedExistingData = migrateSnapshotDataIfNeeded(
+          existingData,
+          sourceVersion,
+          DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+        );
+        let finalData = migratedExistingData as T;
+        const isLockedSnapshot = Boolean(
+          storageRes.record.isLocked ||
+            (migratedExistingData.snapshot as { locked?: boolean } | undefined)?.locked,
+        );
 
-        let finalData = storageRes.record.data as T;
-
-        // Kaydedilmiş snapshot'ta kalemler boşsa fakat veritabanında taze kalemler varsa, akıllıca harmanla
-        if (!hasKalemler) {
+        // Kilitli (onaylı) snapshot değilse açılışta antet, güncel kalemler/fiyatlar ve
+        // güncel komisyon/yetkili personel kadrosunu veritabanından akıllı birleştir;
+        // kullanıcının manuel metin düzenlemelerini koru.
+        let resolvedMasterData: Record<string, unknown> | undefined;
+        if (!isLockedSnapshot) {
           try {
-            const { data: freshSourceData } = await this.resolveDocumentData<T>(
-              {
-                dosyaId,
-                templateKey: canonicalKey,
-                invitedFirms: context?.invitedFirms as unknown[],
-              },
-            );
+            const { data: freshSourceData } = await this.resolveDocumentData<T>({
+              dosyaId,
+              templateKey: canonicalKey,
+              invitedFirms: context?.invitedFirms as unknown[],
+              context,
+            });
+            resolvedMasterData = freshSourceData as Record<string, unknown>;
+            const v2Existing =
+              migratedExistingData.schemaVersion === undefined ||
+                Number(migratedExistingData.schemaVersion) < 2
+                ? migrateDocumentToV2(migratedExistingData)
+                : migratedExistingData;
             finalData = smartMergeDocumentData(
-              existingData,
+              v2Existing,
               freshSourceData as Record<string, unknown>,
+              { overwritePersonnel: 'titles-and-commissions' },
             ) as T;
           } catch {
             // Taze veri çözülemezse mevcut snapshot verisi korunur
           }
         }
 
+        const pickNonEmptyMasterList = <M>(ctxList: unknown, freshList: unknown): M[] => {
+          if (Array.isArray(ctxList) && ctxList.length > 0) return ctxList as M[];
+          if (Array.isArray(freshList) && freshList.length > 0) return freshList as M[];
+          return [];
+        };
+
+        const masterBundle = {
+          personelListesi: pickNonEmptyMasterList<{
+            id: number;
+            ad_soyad?: string;
+            adSoyad?: string;
+            unvan?: string;
+            unvani?: string;
+          }>(context?.personelListesi, resolvedMasterData?.personelListesi),
+          birimListesi: pickNonEmptyMasterList<{
+            id: number;
+            ad?: string;
+            birim_adi?: string;
+            makam_adi?: string;
+          }>(context?.birimListesi, resolvedMasterData?.birimListesi),
+          firmaListesi: pickNonEmptyMasterList<{
+            id: number;
+            unvan?: string;
+            firma_adi?: string;
+            vergi_no?: string;
+            adres?: string;
+          }>(context?.firmaListesi, resolvedMasterData?.firmaListesi),
+        };
+
+        const hydratedData = resolveDocument(
+          (finalData || {}) as Record<string, unknown>,
+          masterBundle,
+        ) as T;
+        const reconciled = reconcileDataWithHeader(
+          hydratedData as Record<string, unknown>,
+          headerData as Record<string, unknown> | undefined,
+        );
+
         return {
           id: storageRes.record.id,
+          documentId: storageRes.record.documentId,
           dosyaId,
           templateKey: canonicalKey,
-          data: finalData,
-          sablonVersiyon: storageRes.record.sablonVersiyon || 1,
+          scopeType: storageRes.record.scopeType,
+          scopeId: storageRes.record.scopeId,
+          scopeKey: storageRes.record.scopeKey,
+          title: storageRes.record.title,
+          version: storageRes.record.version ?? 1,
+          isLocked: isLockedSnapshot,
+          data: reconciled.data as T,
+          sablonVersiyon: storageRes.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
           createdAt: storageRes.record.createdAt,
           updatedAt: storageRes.record.updatedAt,
           isExisting: true,
-          headerData,
+          headerData: (reconciled.headerData ?? headerData) as THeader,
         };
       }
     }
@@ -424,22 +604,37 @@ export class DocumentEngine {
       dosyaId,
       templateKey: canonicalKey,
       invitedFirms: context?.invitedFirms as unknown[],
+      context,
     });
 
     // 3. Yalnızca persistIfMissing === true istendiğinde ilk snapshot'ı otomatik kaydet
     if (adapter && !forceDefault && persistIfMissing) {
       try {
+        const storagePayload = this.preparePayloadForStorage(
+          canonicalKey,
+          initialData as Record<string, unknown>,
+        );
         const saveRes = await adapter.saveDocument({
+          documentId: rawInstanceId,
           dosyaId,
           templateKey: canonicalKey,
-          data: initialData as Record<string, unknown>,
-          sablonVersiyon: 1,
+          scopeType: effectiveScopeType,
+          scopeId: effectiveScopeId,
+          scopeKey: effectiveScopeKey,
+          data: storagePayload,
+          sablonVersiyon: DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
         });
 
         return {
           id: saveRes.id,
+          documentId: saveRes.documentId ?? rawInstanceId,
           dosyaId,
           templateKey: canonicalKey,
+          scopeType: saveRes.scopeType ?? effectiveScopeType,
+          scopeId: saveRes.scopeId ?? (effectiveScopeId != null ? String(effectiveScopeId) : null),
+          scopeKey: saveRes.scopeKey ?? effectiveScopeKey ?? "default",
+          version: saveRes.version ?? 1,
+          isLocked: saveRes.isLocked ?? false,
           data: initialData,
           sablonVersiyon: 1,
           createdAt: saveRes.updatedAt,
@@ -456,8 +651,14 @@ export class DocumentEngine {
     }
 
     return {
+      documentId: rawInstanceId,
       dosyaId,
       templateKey: canonicalKey,
+      scopeType: effectiveScopeType,
+      scopeId: effectiveScopeId != null ? String(effectiveScopeId) : null,
+      scopeKey: effectiveScopeKey ?? "default",
+      version: 1,
+      isLocked: false,
       data: initialData,
       sablonVersiyon: 1,
       isExisting: false,
@@ -466,17 +667,131 @@ export class DocumentEngine {
   }
 
   /**
+   * Kayıt öncesi normalizasyon + şablon mapping projeksiyonu (kilit/şema meta alanlarını koruyarak).
+   */
+  private static preparePayloadForStorage(
+    canonicalKey: string,
+    rawData: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const normalized = normalizeDocumentForStorage(rawData || {});
+    if (!TemplateRegistry.has(canonicalKey)) {
+      return normalized;
+    }
+    const definition = TemplateRegistry.get(canonicalKey);
+    if (!definition.dataMapping) {
+      return normalized;
+    }
+    const projected = projectTemplateData(normalized, definition.dataMapping);
+    const metaKeys = [
+      "schemaVersion",
+      "snapshot",
+      "documentId",
+      "scopeKey",
+      "version",
+      "dosyaId",
+      "birimId",
+      "kurumId",
+      "showLogoLeft",
+      "showLogoRight",
+      "allowCrossUnitPersonnel",
+      "routeOverrides",
+      "firmaId",
+      "selectedFirma",
+      "firmaUnvani",
+      "sayinIlgili",
+      "firmaAdresi",
+      "firmaSehir",
+      "ilgi",
+      "ekler",
+      "teslimTarihi",
+      "faturaNo",
+      "faturaTarihi",
+      "_clearedFields",
+    ] as const;
+    for (const mk of metaKeys) {
+      if (normalized[mk] !== undefined) {
+        projected[mk] = normalized[mk];
+      }
+    }
+    return projected;
+  }
+
+  /**
+   * Depodaki mevcut belgenin snapshot.locked === true veya is_locked === 1 olup olmadığını denetler.
+   */
+  private static async isStoredSnapshotLocked(
+    adapter: DocumentStorageAdapter,
+    lookup: {
+      documentId?: string | null;
+      dosyaId: number;
+      canonicalKey: string;
+      scopeType?: "general" | "firm" | "custom";
+      scopeId?: string | number | null;
+      scopeKey?: string | null;
+    },
+  ): Promise<boolean> {
+    try {
+      const existing = await adapter.getDocument({
+        documentId: lookup.documentId,
+        dosyaId: lookup.dosyaId,
+        templateKey: lookup.canonicalKey,
+        scopeType: lookup.scopeType,
+        scopeId: lookup.scopeId,
+        scopeKey: lookup.scopeKey,
+      });
+      if (!existing?.success) {
+        throw new Error(
+          existing?.error || "Belge kilit durumu doğrulanamadı; yazma işlemi güvenlik nedeniyle durduruldu.",
+        );
+      }
+      if (!existing.exists || !existing.record) {
+        return false;
+      }
+      if (existing.record.isLocked) {
+        return true;
+      }
+      const snap = (existing.record.data as Record<string, unknown> | undefined)?.snapshot as
+        | { locked?: boolean }
+        | undefined;
+      return snap?.locked === true;
+    } catch (err) {
+      throw err instanceof Error
+        ? err
+        : new Error("Belge kilit durumu doğrulanamadı; yazma işlemi güvenlik nedeniyle durduruldu.");
+    }
+  }
+
+  /**
    * Belgeyi depolar ve dinleyicilere haber verir.
    */
   static async saveDocument<T = Record<string, unknown>>(
     params: SaveDocumentParams<T>,
-  ): Promise<{ success: boolean; id?: number; updatedAt?: string }> {
+  ): Promise<{
+    success: boolean;
+    id?: number;
+    documentId?: string;
+    version?: number;
+    isLocked?: boolean;
+    scopeType?: "general" | "firm" | "custom";
+    scopeId?: string | null;
+    scopeKey?: string;
+    updatedAt?: string;
+  }> {
     const {
+      documentId,
       dosyaId,
       templateKey,
+      scopeType,
+      scopeId,
+      scopeKey,
+      title,
       data,
-      sablonVersiyon = 1,
+      expectedVersion,
+      sablonVersiyon = DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
       validateBeforeSave = true,
+      allowUnlock = false,
+      lockAfterSave,
+      revisionReason,
     } = params;
     const canonicalKey = this.resolveKey(templateKey);
 
@@ -499,15 +814,58 @@ export class DocumentEngine {
       throw new Error("Depolama adaptörü tanımlanmamış, belge kaydedilemedi.");
     }
 
+    // Kilitli (onaylı) snapshot sıradan kayıtla (data.snapshot.locked: false gönderilse bile)
+    // asla açılamaz; yalnızca açık allowUnlock: true + snapshot.locked === false aksiyonu ile açılabilir.
+    const incomingSnapshot = (
+      (data || {}) as Record<string, unknown>
+    ).snapshot as { locked?: boolean } | undefined;
+    const isExplicitUnlock =
+      allowUnlock === true && incomingSnapshot?.locked === false;
+    if (
+      !isExplicitUnlock &&
+      (await this.isStoredSnapshotLocked(adapter, {
+        documentId,
+        dosyaId,
+        canonicalKey,
+        scopeType,
+        scopeId,
+        scopeKey,
+      }))
+    ) {
+      throw new Error(
+        "Kilitli (onaylı) belge snapshot'ı üzerine yazılamaz.",
+      );
+    }
+
+    const normalizedPayload = this.preparePayloadForStorage(
+      canonicalKey,
+      (data || {}) as Record<string, unknown>,
+    );
+
     const res = await adapter.saveDocument({
+      documentId,
       dosyaId,
       templateKey: canonicalKey,
-      data: data as Record<string, unknown>,
+      scopeType,
+      scopeId,
+      scopeKey,
+      title,
+      data: normalizedPayload,
+      expectedVersion,
       sablonVersiyon,
+      allowUnlock,
+      lockAfterSave,
+      revisionReason,
     });
 
     if (!res?.success) {
-      throw new Error(res?.error || "Belge kaydedilirken hata oluştu.");
+      const err = new Error(res?.error || "Belge kaydedilirken hata oluştu.") as Error & {
+        code?: string;
+        conflict?: unknown;
+      };
+      if (res?.code) err.code = res.code;
+      if (res?.conflict) err.conflict = res.conflict;
+      throw err;
     }
 
     // Dinleyicileri bilgilendir
@@ -526,8 +884,84 @@ export class DocumentEngine {
     return {
       success: true,
       id: res.id,
+      documentId: res.documentId,
+      version: res.version,
+      isLocked: res.isLocked,
+      scopeType: res.scopeType,
+      scopeId: res.scopeId,
+      scopeKey: res.scopeKey,
       updatedAt: res.updatedAt,
     };
+  }
+
+  /**
+   * Kilitli (onaylı) bir belgenin kilidini yalnızca açık ve kontrollü bir kullanıcı
+   * aksiyonu ile kaldırır; kilit açma zamanını ve gerekçesini snapshot metasına işler.
+   */
+  static async unlockDocument(params: {
+    documentId?: string | null;
+    dosyaId: number;
+    templateKey: string;
+    scopeType?: "general" | "firm" | "custom";
+    scopeId?: string | number | null;
+    scopeKey?: string | null;
+    expectedVersion?: number;
+    reason?: string;
+  }): Promise<{ success: boolean; id?: number; documentId?: string; version?: number; updatedAt?: string }> {
+    const {
+      documentId,
+      dosyaId,
+      templateKey,
+      scopeType,
+      scopeId,
+      scopeKey,
+      expectedVersion,
+      reason,
+    } = params;
+    const canonicalKey = this.resolveKey(templateKey);
+    const adapter = this.getEffectiveStorageAdapter();
+    if (!adapter) {
+      throw new Error("Depolama adaptörü tanımlanmamış, belge kilidi açılamadı.");
+    }
+
+    const existing = await adapter.getDocument({
+      documentId,
+      dosyaId,
+      templateKey: canonicalKey,
+      scopeType,
+      scopeId,
+      scopeKey,
+    });
+    if (!existing?.success || !existing.exists || !existing.record?.data) {
+      throw new Error("Kilidi açılacak kayıtlı belge bulunamadı.");
+    }
+
+    const currentData = existing.record.data as Record<string, unknown>;
+    const prevSnap = (currentData.snapshot as Record<string, unknown> | undefined) || {};
+    const unlockedData: Record<string, unknown> = {
+      ...currentData,
+      snapshot: {
+        ...prevSnap,
+        locked: false,
+        unlockedAt: new Date().toISOString(),
+        ...(reason ? { unlockReason: reason } : {}),
+      },
+    };
+
+    return await this.saveDocument({
+      documentId: existing.record.documentId ?? documentId,
+      dosyaId,
+      templateKey: canonicalKey,
+      scopeType: existing.record.scopeType ?? scopeType,
+      scopeId: existing.record.scopeId ?? scopeId,
+      scopeKey: existing.record.scopeKey ?? scopeKey,
+      data: unlockedData,
+      expectedVersion: expectedVersion ?? existing.record.version,
+      sablonVersiyon: existing.record.sablonVersiyon || DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+      validateBeforeSave: false,
+      allowUnlock: true,
+      revisionReason: "PRE_UNLOCK",
+    });
   }
 
   /**
@@ -539,7 +973,7 @@ export class DocumentEngine {
   >(
     params: ResetDocumentParams,
   ): Promise<DocumentRecord<T, THeader>> {
-    const { dosyaId, templateKey, context } = params;
+    const { documentId, dosyaId, templateKey, scopeType, scopeId, scopeKey, context } = params;
     const canonicalKey = this.resolveKey(templateKey);
     const adapter = this.getEffectiveStorageAdapter();
     if (!adapter) {
@@ -548,17 +982,40 @@ export class DocumentEngine {
       );
     }
 
+    if (
+      await this.isStoredSnapshotLocked(adapter, {
+        documentId,
+        dosyaId,
+        canonicalKey,
+        scopeType,
+        scopeId,
+        scopeKey,
+      })
+    ) {
+      throw new Error(
+        "Kilitli (onaylı) belge sıfırlanamaz.",
+      );
+    }
+
     const res = await adapter.resetDocument({
+      documentId,
       dosyaId,
       templateKey: canonicalKey,
+      scopeType,
+      scopeId,
+      scopeKey,
     });
     if (!res?.success) {
       throw new Error(res?.error || "Belge sıfırlanırken hata oluştu.");
     }
 
     return await this.loadOrCreateDocument<T, THeader>({
+      documentId,
       dosyaId,
       templateKey: canonicalKey,
+      scopeType,
+      scopeId,
+      scopeKey,
       context,
       forceDefault: true,
     });
@@ -578,6 +1035,28 @@ export class DocumentEngine {
     const { dosyaId, templateKey, existingData, context } = params;
     const canonicalKey = this.resolveKey(templateKey);
 
+    // Kilitli (onaylı) snapshot kaynak veri ile birleştirilemez; mevcut kayıt aynen korunur
+    const existingObj = (existingData || {}) as Record<string, unknown>;
+    const existingSnap = existingObj.snapshot as { locked?: boolean } | undefined;
+    if (
+      existingSnap?.locked === true ||
+      existingObj.isLocked === true ||
+      existingObj.is_locked === true ||
+      existingObj.is_locked === 1
+    ) {
+      return {
+        dosyaId,
+        templateKey: canonicalKey,
+        data: existingData,
+        sablonVersiyon: DEFAULT_TEMPLATE_SNAPSHOT_VERSION,
+        isExisting: true,
+        validationReport: this.validate(
+          canonicalKey,
+          existingData as Record<string, unknown>,
+        ),
+      };
+    }
+
     // Resolver'dan en taze kaynak veriyi çek
     const { data: freshData, headerData } = await this.resolveDocumentData<
       T,
@@ -589,10 +1068,11 @@ export class DocumentEngine {
       context,
     });
 
-    // Akıllı birleştirici ile snapshot + kaynak veriyi harmanla
+    // Akıllı birleştirici ile snapshot + kaynak veriyi harmanla (güncel komisyon/personel dahil)
     const mergedData = smartMergeDocumentData(
       existingData as Record<string, unknown>,
       freshData as Record<string, unknown>,
+      { overwritePersonnel: true },
     ) as T;
 
     const valReport = this.validate(
@@ -615,7 +1095,7 @@ export class DocumentEngine {
    * Belirli bir dosyanın belirli belge kaydını siler.
    */
   static async deleteDocument(params: DeleteDocumentParams): Promise<boolean> {
-    const { dosyaId, templateKey } = params;
+    const { documentId, dosyaId, templateKey, scopeType, scopeId, scopeKey } = params;
     const canonicalKey = this.resolveKey(templateKey);
     const adapter = this.getEffectiveStorageAdapter();
     if (!adapter) {
@@ -624,9 +1104,28 @@ export class DocumentEngine {
       );
     }
 
+    if (
+      await this.isStoredSnapshotLocked(adapter, {
+        documentId,
+        dosyaId,
+        canonicalKey,
+        scopeType,
+        scopeId,
+        scopeKey,
+      })
+    ) {
+      throw new Error(
+        "Kilitli (onaylı) belge silinemez.",
+      );
+    }
+
     const res = await adapter.deleteDocument({
+      documentId,
       dosyaId,
       templateKey: canonicalKey,
+      scopeType,
+      scopeId,
+      scopeKey,
     });
     if (!res?.success) {
       throw new Error(res?.error || "Belge silinirken hata oluştu.");
@@ -641,61 +1140,41 @@ export class DocumentEngine {
     const {
       templateKey,
       data,
+      engine,
+      headerData = null,
       orientation = "portrait",
       personelListesi = [],
       firmaListesi = [],
       birimListesi = [],
       firstPageLimit,
+      skipProjection = false,
     } = params;
 
     const canonicalKey = this.resolveKey(templateKey);
     const definition = TemplateRegistry.get(canonicalKey);
-    const SpecificRenderer = definition.renderer;
-
-    const renderedBody = renderToString(
-      React.createElement(SpecificRenderer, {
-        data,
-        orientation,
-        chrome: "bare",
-        scale: 1,
-        isEditing: false,
-        personelListesi,
-        firmaListesi,
-        birimListesi,
-        firstPageLimit,
-      }),
-    );
-
     const isLandscape = orientation === "landscape";
-    const pageSize = isLandscape ? "297mm 210mm" : "210mm 297mm";
+    const targetEngine: DocumentRenderEngineType =
+      engine ?? definition.engine ?? "react";
+    const provider = this.getRenderProvider(targetEngine);
 
-    return `<!DOCTYPE html>
-<html lang="tr">
-<head>
-  <meta charset="UTF-8" />
-  <title>${definition.title || canonicalKey}</title>
-  <style>
-    @page {
-      size: ${pageSize};
-      margin: 0;
-    }
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #ffffff;
-      color: #000000;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-      font-family: Arial, sans-serif;
-    }
-  </style>
-</head>
-<body>
-  ${renderedBody}
-</body>
-</html>`;
+    const rendered = provider.renderHtml({
+      canonicalKey,
+      definition,
+      data: data && typeof data === "object" ? data : {},
+      headerData,
+      orientation,
+      personelListesi,
+      firmaListesi,
+      birimListesi,
+      firstPageLimit,
+      skipProjection,
+    });
+
+    return buildDocumentHtmlShell({
+      title: definition.title || canonicalKey,
+      orientation: isLandscape ? "landscape" : "portrait",
+      bodyHtml: rendered.bodyHtml,
+      wrapBody: false,
+    });
   }
 }

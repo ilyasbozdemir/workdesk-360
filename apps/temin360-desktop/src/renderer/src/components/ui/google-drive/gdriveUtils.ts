@@ -177,6 +177,7 @@ export interface VersionEvaluationInput {
   lastBackupFileId?: string | null
   lastBackupFileName?: string | null
   knownBackupFileIds?: string[]
+  dismissedFileIds?: string[]
   isDirty?: boolean
   currentDeviceName?: string
   currentDeviceLabel?: string
@@ -201,13 +202,17 @@ export function evaluateNewerVersion(input: VersionEvaluationInput): VersionEval
     lastBackupFileId,
     lastBackupFileName,
     knownBackupFileIds = [],
+    dismissedFileIds = [],
     isDirty = false,
     currentDeviceName,
     currentDeviceLabel,
     cloudFiles = []
   } = input
 
-  const validBackups = cloudFiles.filter((f) => f.name.toLowerCase().endsWith('.temin'))
+  const dismissedSet = new Set(dismissedFileIds)
+  const validBackups = cloudFiles.filter(
+    (f) => f.name.toLowerCase().endsWith('.temin') && !dismissedSet.has(f.id)
+  )
   if (validBackups.length === 0) {
     return {
       hasNewerVersion: false,

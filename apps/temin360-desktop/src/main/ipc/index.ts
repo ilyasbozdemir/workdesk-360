@@ -3,6 +3,7 @@ import { registerWorkspaceIpcHandlers } from './workspace.ipc'
 import { registerNetworkIpcHandlers } from './network.ipc'
 import { registerDocumentIpcHandlers } from './document.ipc'
 import { registerTemplateIpcHandlers } from './template.ipc'
+import { registerTemplatePlatformIpcHandlers } from './templatePlatform.ipc'
 import { registerAppIpcHandlers } from './app.ipc'
 import { registerDialogIpcHandlers } from './dialog.ipc'
 import { registerAiIpcHandlers } from './ai.ipc'
@@ -13,6 +14,15 @@ import { registerArchiveHandlers } from '../archive'
 import { registerKutuphaneIpc } from './kutuphane.ipc'
 import { registerFinanceServiceHandlers } from './finance/financeServiceHandlers'
 import { registerWorkflowHandlers } from './workflow/workflowHandlers'
+import { registerProcurementIpc } from './procurement.ipc'
+import { registerCalendarIpcHandlers } from './calendar/icsExportHandlers'
+import { registerExportIpcHandlers } from '../export/ElectronExportHandlers'
+import { registerFaturaHandlers } from './fatura/faturaHandlers'
+import { registerSearchHandlers } from './search/searchHandlers'
+import { registerSablonDogrulamaHandlers } from './sablonDogrulama/sablonDogrulamaHandlers'
+import { registerSecurityIpcHandlers } from './security.ipc'
+import { registerTelemetryIpcHandlers, getMainTelemetry } from '../telemetry'
+import { workspaceManager } from '../database/workspace'
 
 export interface IpcRegistrationOptions {
   closeAllSecondaryWindows: () => void
@@ -27,6 +37,17 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
       fn()
     } catch (err: unknown) {
       console.error(`[IPC Register Error] ${name} kaydedilirken hata oluştu:`, err)
+      try {
+        getMainTelemetry().captureError(err, {
+          code: 'IPC_REGISTER_ERROR',
+          severity: 'error',
+          processType: 'main',
+          component: `ipc:${name}`,
+          handled: true
+        })
+      } catch {
+        // ignore telemetry errors during IPC registration
+      }
     }
   }
 
@@ -35,6 +56,7 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Network', () => registerNetworkIpcHandlers())
   safeRegister('Document', () => registerDocumentIpcHandlers())
   safeRegister('Template', () => registerTemplateIpcHandlers())
+  safeRegister('TemplatePlatform', () => registerTemplatePlatformIpcHandlers())
   safeRegister('App', () =>
     registerAppIpcHandlers(options.setForceQuit, options.initialFilePath, options.safeExitApp)
   )
@@ -47,4 +69,12 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Kutuphane', () => registerKutuphaneIpc())
   safeRegister('Finance', () => registerFinanceServiceHandlers())
   safeRegister('Workflow', () => registerWorkflowHandlers())
+  safeRegister('Procurement', () => registerProcurementIpc())
+  safeRegister('Calendar', () => registerCalendarIpcHandlers())
+  safeRegister('Export', () => registerExportIpcHandlers())
+  safeRegister('Fatura', () => registerFaturaHandlers(() => workspaceManager.getDb()))
+  safeRegister('Search', () => registerSearchHandlers(() => workspaceManager.getDb()))
+  safeRegister('SablonDogrulama', () => registerSablonDogrulamaHandlers(() => workspaceManager.getDb()))
+  safeRegister('Security', () => registerSecurityIpcHandlers())
+  safeRegister('Telemetry', () => registerTelemetryIpcHandlers())
 }

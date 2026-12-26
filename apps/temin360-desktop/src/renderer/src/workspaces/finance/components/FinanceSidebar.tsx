@@ -3,13 +3,8 @@ import {
   Coins,
   ChevronLeft,
   ChevronRight,
-  Building2,
   PieChart,
-  Layers,
-  Sparkles,
-  ArrowRightLeft,
   ShieldCheck,
-  FileText,
   ShoppingCart
 } from 'lucide-react'
 import { useWorkspaceContextStore } from '@renderer/store/workspaceContextStore'
@@ -17,9 +12,32 @@ import { useSettingsStore } from '@renderer/store/settingsStore'
 import { useTabStore } from '@renderer/store/tabStore'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
 import { useNavigate } from '@tanstack/react-router'
-import { FINANCE_SERVICES_NAVIGATION } from '../navigation/financeNavigation'
-import { ACCOUNTING_NAVIGATION } from '../navigation/accountingNavigation'
-import { isValidTabForSection } from '../navigation/financeRegistry'
+import { FINANCE_SERVICES_NAVIGATION, type FinanceNavItem } from '../navigation/financeNavigation'
+import { ACCOUNTING_NAVIGATION, type AccountingNavItem } from '../navigation/accountingNavigation'
+
+type SidebarNavItem = FinanceNavItem | AccountingNavItem
+
+const SHARED_NAV_IDS = new Set([
+  'dosyalar-ve-faturalari',
+  'hakedis-masasi',
+  'bkmybs-yonetim',
+  'mevzuat-parametreleri'
+])
+
+const NAV_GROUPS: Array<{ title: string; items: SidebarNavItem[] }> = [
+  {
+    title: 'Bütçe & Mali Hizmetler',
+    items: FINANCE_SERVICES_NAVIGATION.filter((item) => !SHARED_NAV_IDS.has(item.id))
+  },
+  {
+    title: 'Muhasebe',
+    items: ACCOUNTING_NAVIGATION.filter((item) => !SHARED_NAV_IDS.has(item.id))
+  },
+  {
+    title: 'Ortak & Mevzuat',
+    items: FINANCE_SERVICES_NAVIGATION.filter((item) => SHARED_NAV_IDS.has(item.id))
+  }
+]
 
 interface FinanceSidebarProps {
   activeTab: string
@@ -31,13 +49,7 @@ export const FinanceSidebar: React.FC<FinanceSidebarProps> = ({
   onSelectTab
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false)
-  const {
-    activeFinanceSection,
-    setActiveFinanceSection,
-    setActiveWorkspace,
-    canAccessFinancialServices,
-    canAccessAccounting
-  } = useWorkspaceContextStore()
+  const { setActiveWorkspace } = useWorkspaceContextStore()
 
   const navigate = useNavigate()
   const { addTab, setActiveTab, activeTabPath } = useTabStore()
@@ -51,19 +63,7 @@ export const FinanceSidebar: React.FC<FinanceSidebarProps> = ({
     navigate({ to: targetPath })
   }
 
-  const handleSectionSwitch = (sec: 'financial-services' | 'accounting') => {
-    setActiveFinanceSection(sec)
-    if (!isValidTabForSection(activeTab, sec)) {
-      onSelectTab('dashboard')
-    }
-  }
-
   const { institutionLogo } = useSettingsStore()
-
-  const navItems =
-    activeFinanceSection === 'financial-services'
-      ? FINANCE_SERVICES_NAVIGATION
-      : ACCOUNTING_NAVIGATION
 
   return (
     <aside
@@ -114,48 +114,6 @@ export const FinanceSidebar: React.FC<FinanceSidebarProps> = ({
           {!isCollapsed && <span className="truncate">Satın Alma Masası (4734)</span>}
         </button>
 
-        {/* Modül / Bölüm Seçici (Mali Hizmetler vs Muhasebe) */}
-        {!isCollapsed ? (
-          <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex items-center gap-1">
-            <button
-              onClick={() => handleSectionSwitch('financial-services')}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all text-center ${
-                activeFinanceSection === 'financial-services'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              Mali Hizmetler
-            </button>
-            <button
-              onClick={() => handleSectionSwitch('accounting')}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all text-center ${
-                activeFinanceSection === 'accounting'
-                  ? 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              Muhasebe
-            </button>
-          </div>
-        ) : (
-          <div className="flex justify-center">
-            <button
-              onClick={() =>
-                handleSectionSwitch(
-                  activeFinanceSection === 'financial-services' ? 'accounting' : 'financial-services'
-                )
-              }
-              className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600"
-              title={`Şu an: ${
-                activeFinanceSection === 'financial-services' ? 'Mali Hizmetler' : 'Muhasebe'
-              } (Değiştirmek için tıkla)`}
-            >
-              <ArrowRightLeft size={14} />
-            </button>
-          </div>
-        )}
-
         {/* Ana Dashboard Butonu */}
         <button
           onClick={() => onSelectTab('dashboard')}
@@ -170,46 +128,48 @@ export const FinanceSidebar: React.FC<FinanceSidebarProps> = ({
           {!isCollapsed && <span className="flex-1">Mali Dashboard</span>}
         </button>
 
-        {/* Dinamik Bölüm Menüsü */}
-        <div className="space-y-1 pt-1">
-          {!isCollapsed && (
-            <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              {activeFinanceSection === 'financial-services'
-                ? '5018 Mali Yönetim & Bütçe'
-                : 'Merkezi Yönetim Muhasebe'}
-            </div>
-          )}
+        {/* Birleştirilmiş Grup Menüsü */}
+        <div className="space-y-3 pt-1">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="space-y-1">
+              {!isCollapsed && (
+                <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  {group.title}
+                </div>
+              )}
 
-          {navItems.map((item) => {
-            const Icon = item.icon
-            const isActive = activeTab === item.id
-            return (
-              <button
-                key={item.id}
-                onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs transition-colors ${
-                  isActive
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/20'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-                title={item.label}
-              >
-                <Icon size={16} className="shrink-0" />
-                {!isCollapsed && (
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="truncate">{item.shortLabel}</span>
-                      {item.badge && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                          {item.badge}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </button>
-            )
-          })}
+              {group.items.map((item) => {
+                const Icon = item.icon
+                const isActive = activeTab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onSelectTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs transition-colors ${
+                      isActive
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/20'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                    title={item.label}
+                  >
+                    <Icon size={16} className="shrink-0" />
+                    {!isCollapsed && (
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <span className="truncate">{item.shortLabel}</span>
+                          {item.badge && (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </div>
       </div>
 

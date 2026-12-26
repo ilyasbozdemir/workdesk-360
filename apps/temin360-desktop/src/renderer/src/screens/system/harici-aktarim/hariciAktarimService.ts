@@ -589,10 +589,8 @@ export async function executeDossierEzmeSync(
         resolvedKayitKaynagi,
         options.aktarimGrubuId || null,
         resolvedKaynakKayitId,
-        options.lockImported ? 1 : 0,
-        options.lockImported
-          ? options.lockReason || 'Eski sistemden aktarıldı (İmzalı dosya / salt okunur)'
-          : null
+        0,
+        null
       ]
     })
     updatedFields.push('Yeni Dosya Kaydı Oluşturuldu')
@@ -600,7 +598,7 @@ export async function executeDossierEzmeSync(
     // 3. Mevcut Dosya Güncelleniyorsa Header Güncellemesini Transaction'a Ekle
     txQueries.push({
       sql: `UPDATE DATA_TeminDosyasi SET
-        temin_no = ?, ekap_no = ?, konu = ?, isin_aciklamasi = ?, dosya_acilis_tarihi = ?,
+        temin_no = ?, ekap_no = ?, konu = COALESCE(NULLIF(?, ''), konu, 'Doğrudan Temin Alımı'), isin_aciklamasi = ?, dosya_acilis_tarihi = ?,
         butce_yili = ?, butce_tipi = ?, birim = ?, sunulacak_makam = ?, ihtiyac_yeri = ?,
         ihale_sekli = ?, ihale_tipi = ?, tur = ?, teklif_sozlesme_turu = ?,
         alt_yuklenici_olacak_mi = ?, kismi_teklif_verilecek_mi = ?, yatirim_proje_no = ?,
@@ -618,7 +616,7 @@ export async function executeDossierEzmeSync(
       params: [
         resolvedTeminNo,
         info.ekapNo || null,
-        info.isinAdi,
+        info.isinAdi?.trim() || null,
         info.aciklama || null,
         info.dosyaAcilisTarihi || null,
         butceYiliInt,
@@ -780,37 +778,38 @@ export async function executeDossierEzmeSync(
               ? 1
               : 0
 
-          // DATA_TeminFirma kaydını oluştur
+          // DATA_TeminFirma kaydını oluştur (v53: tek kaynak teklif_durumu + kuruş)
+          const teklifKurus =
+            Number(t.tutarKdvHaric) > 0 ? Math.round(Number(t.tutarKdvHaric) * 100) : null
+          const normalizedDurum = isKazanan
+            ? 'Kazandı'
+            : teklifKurus && teklifKurus > 0
+              ? 'Teklif Verdi'
+              : 'Davet Edildi'
           txQueries.push({
-            sql: `INSERT INTO DATA_TeminFirma (
-              temin_dosya_id, dosya_id, firma_id, unvan, vergi_no, telefon,
-              teklif_verdi_mi, teklif_toplami, kazandi_mi, kazanan_mi, teklif_durumu,
-              davet_tarihi, teklif_tarihi
+            sql: `INSERT OR IGNORE INTO DATA_TeminFirma (
+              temin_dosya_id, firma_id, unvan, telefon,
+              teklif_toplami_kurus, teklif_toplami_try_kurus, teklif_durumu,
+              davet_tarihi, teklif_tarihi, aktif_mi
             ) VALUES (
-              ?, ?,
-              COALESCE(
-                (SELECT id FROM TANIM_Firma
-                 WHERE (? IS NOT NULL AND TRIM(?) != '' AND vergi_no = TRIM(?))
-                    OR LOWER(TRIM(unvan)) = LOWER(TRIM(?))
-                 ORDER BY id ASC LIMIT 1),
-                0
-              ),
-              ?, ?, ?, 1, ?, ?, ?, ?, ?, ?
+              ?,
+              (SELECT id FROM TANIM_Firma
+               WHERE (? IS NOT NULL AND TRIM(?) != '' AND vergi_no = TRIM(?))
+                  OR LOWER(TRIM(unvan)) = LOWER(TRIM(?))
+               ORDER BY id ASC LIMIT 1),
+              ?, ?, ?, ?, ?, ?, ?, 1
             )`,
             params: [
               targetDosyaParam,
-              targetDosyaParam,
               cleanVergiNo,
               cleanVergiNo,
               cleanVergiNo,
               firmaAdi,
               firmaAdi,
-              cleanVergiNo,
               t.iletisim || null,
-              t.tutarKdvHaric || 0,
-              isKazanan,
-              isKazanan,
-              t.durum || 'Teklif Geldi',
+              teklifKurus,
+              teklifKurus,
+              normalizedDurum,
               t.istekTarihi || null,
               t.teklifTarihi || null
             ]
@@ -947,6 +946,17 @@ export async function executeDossierEzmeSync(
       } else {
         updatedFields.push('Komisyon Üyeleri Temizlendi')
       }
+    }
+
+    // Yeni dosya içe aktarıldıysa, alt tablolar dossierLockGuard'a takılmadan yazıldıktan sonra kilitle
+    if (isNew && options.lockImported) {
+      txQueries.push({
+        sql: `UPDATE DATA_TeminDosyasi SET is_locked = 1, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        params: [
+          options.lockReason || 'Eski sistemden aktarıldı (İmzalı dosya / salt okunur)',
+          targetDosyaParam
+        ]
+      })
     }
 
     // 6. ATOMİK TRANZAKSİYON YÜRÜTME (SQLite BEGIN TRANSACTION -> RUN ALL -> COMMIT / ROLLBACK)
@@ -1288,12 +1298,12 @@ export async function toggleDossierLock(
 ): Promise<boolean> {
   const ipc = window.electron?.ipcRenderer
   if (!ipc) return false
-  await ipc.invoke(
-    'db:query',
+  const res = await ipc.invoke(
+    'db:run',
     'UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
     [isLocked ? 1 : 0, isLocked ? reason || 'Kullanıcı tarafından kilitlendi' : null, dosyaId]
   )
-  return true
+  return Boolean(res?.success)
 }
 
 /**

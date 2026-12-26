@@ -5,6 +5,7 @@ import {
 } from '@worksuite-360/contracts'
 import {
   Scale,
+  Landmark,
   Files,
   GitPullRequest,
   MapPin,
@@ -33,6 +34,8 @@ function getCategoryIcon(cat: AppCategory) {
   switch (cat) {
     case 'procurement':
       return <Scale size={24} className="text-amber-500" />
+    case 'finance':
+      return <Landmark size={24} className="text-emerald-600" />
     case 'file-management':
       return <Files size={24} className="text-sky-500" />
     case 'workflow':

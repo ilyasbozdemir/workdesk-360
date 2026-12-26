@@ -236,7 +236,7 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
   });
 
   // 14. Old-format evrakSayisi replacement
-  it("14. Eski Biçim Düzeltme: Bölü çizgili (/) eski evrak numaraları resmi standarda yükseltilir", async () => {
+  it("14. Eski Biçim Düzeltme: Kısa (2026/99) evrak numaraları resmi standarda yükseltilir", async () => {
     const mapping: ProcessMapping = {
       evrakSayisi: { deger: "2026/99" }, // Eski usul numara
     };
@@ -252,8 +252,7 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
 
     const result = await resolveTemplateData(mapping, 1, mockQuery);
 
-    expect(result.evrakSayisi).not.toContain("/");
-    expect(result.evrakSayisi).toMatch(/^\d+-\d+\.\d+-\d+$/);
+    expect(result.evrakSayisi).toMatch(/^\d+-\d+\.\d+-\d{4}\/\d+$/);
   });
 
   // 15. Automatic antetSatirlari resolution
@@ -443,5 +442,52 @@ describe("resolveTemplateData — Query Cache, Pre-fetch, Logo & Payload Resolut
 
     expect(result.kalemler).toBeDefined();
     expect(result.kalemler).toHaveLength(1);
+  });
+
+  it("25. son_teklif_verme_tarihi tarih ve saat alanlarına doğru ayrıştırılır (saat formatDateTR ile silinmez)", async () => {
+    const mapping: ProcessMapping = {
+      son_teklif_verme_tarihi: {
+        tablo: "DATA_TeminDosyasi",
+        sutun: "son_teklif_verme_tarihi",
+      },
+      sonTeklifVermeTarihi: {
+        tablo: "DATA_TeminDosyasi",
+        sutun: "son_teklif_verme_tarihi",
+      },
+      sonTeklifVermeSaati: {
+        tablo: "DATA_TeminDosyasi",
+        sutun: "son_teklif_verme_tarihi",
+      },
+    };
+
+    const runWith = async (sonTeklifValue: string) => {
+      const mockQuery = vi.fn().mockImplementation((sql: string) => {
+        if (sql.includes("FROM DATA_TeminDosyasi")) {
+          return Promise.resolve([{ id: 1, son_teklif_verme_tarihi: sonTeklifValue }]);
+        }
+        return Promise.resolve([]);
+      });
+      return resolveTemplateData(mapping, 1, mockQuery);
+    };
+
+    const isoRes = await runWith("2025-10-22T14:30");
+    expect(isoRes.son_teklif_verme_tarihi).toBe("22.10.2025 14:30");
+    expect(isoRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(isoRes.sonTeklifVermeSaati).toBe("14:30");
+
+    const spaceRes = await runWith("2025-10-22 09:45:00");
+    expect(spaceRes.son_teklif_verme_tarihi).toBe("22.10.2025 09:45");
+    expect(spaceRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(spaceRes.sonTeklifVermeSaati).toBe("09:45");
+
+    const dateOnlyRes = await runWith("2025-10-22");
+    expect(dateOnlyRes.son_teklif_verme_tarihi).toBe("22.10.2025");
+    expect(dateOnlyRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(dateOnlyRes.sonTeklifVermeSaati).toBe("");
+
+    const midnightRes = await runWith("2025-10-22T00:00");
+    expect(midnightRes.son_teklif_verme_tarihi).toBe("22.10.2025");
+    expect(midnightRes.sonTeklifVermeTarihi).toBe("22.10.2025");
+    expect(midnightRes.sonTeklifVermeSaati).toBe("");
   });
 });

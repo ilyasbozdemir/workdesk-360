@@ -361,9 +361,9 @@ export async function enrichExistingDosyalar(
       const fRes = await window.electron.ipcRenderer.invoke(
         'db:run',
         `INSERT INTO DATA_TeminFirma (
-          temin_dosya_id, firma_id, unvan, vergi_no, ilgili_kisi, telefon, email, davet_edildi_mi, teklif_verdi_mi, kazandi_mi, teklif_durumu, para_birimi
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, 'Teklif Alındı', 'TRY')`,
-        [dosyaId, f.id, f.unvan, f.vergi_no, f.ilgili_adi, f.telefon, f.email, isWinner ? 1 : 0]
+          temin_dosya_id, firma_id, unvan, ilgili_kisi, telefon, email, teklif_durumu, para_birimi, aktif_mi
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'TRY', 1)`,
+        [dosyaId, f.id, f.unvan, f.ilgili_adi, f.telefon, f.email, isWinner ? 'Kazandı' : 'Teklif Verdi']
       )
 
       if (fRes.success && fRes.lastInsertRowid) {
@@ -405,10 +405,11 @@ export async function enrichExistingDosyalar(
 
     for (const tf of teminFirmaIds) {
       if (tf.teklifTotal > 0) {
+        const kurus = Math.round(tf.teklifTotal * 100)
         await window.electron.ipcRenderer.invoke(
           'db:run',
-          'UPDATE DATA_TeminFirma SET teklif_toplami = ? WHERE id = ?',
-          [tf.teklifTotal, tf.id]
+          'UPDATE DATA_TeminFirma SET teklif_toplami_kurus = ?, teklif_toplami_try_kurus = ? WHERE id = ?',
+          [kurus, kurus, tf.id]
         )
       }
     }

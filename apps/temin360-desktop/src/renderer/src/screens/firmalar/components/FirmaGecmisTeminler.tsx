@@ -68,8 +68,8 @@ export const FirmaGecmisTeminler: React.FC<FirmaGecmisTeminlerProps> = ({
             d.status,
             d.yaklasik_maliyet,
             d.firma_id as firma_id_kazanan,
-            df.teklif_toplami,
-            df.kazandi_mi,
+            ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami,
+            CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
             df.teklif_durumu,
             df.davet_tarihi,
             COALESCE(winner.unvan, '') as firma_unvan_kazanan
@@ -397,7 +397,7 @@ export const FirmaGecmisTeminler: React.FC<FirmaGecmisTeminlerProps> = ({
                         )}
                       >
                         {rec.teklif_toplami > 0
-                          ? `${formatCurrency(rec.teklif_toplami)} TL`
+                          ? formatCurrency(rec.teklif_toplami)
                           : 'Girilmedi'}
                       </span>
                     </div>
@@ -430,7 +430,7 @@ export const FirmaGecmisTeminler: React.FC<FirmaGecmisTeminlerProps> = ({
                         </span>
                         <span className="text-sm font-bold text-slate-700 dark:text-slate-300 font-mono">
                           {rec.yaklasik_maliyet > 0
-                            ? `${formatCurrency(rec.yaklasik_maliyet)} TL`
+                            ? formatCurrency(rec.yaklasik_maliyet)
                             : '-'}
                         </span>
                       </div>
@@ -491,11 +491,11 @@ export const FirmaGecmisTeminler: React.FC<FirmaGecmisTeminlerProps> = ({
                                   {k.miktar} {k.birim}
                                 </td>
                                 <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-700 dark:text-slate-300">
-                                  {k.birim_fiyat > 0 ? `${formatCurrency(k.birim_fiyat)} TL` : '-'}
+                                  {k.birim_fiyat > 0 ? formatCurrency(k.birim_fiyat) : '-'}
                                 </td>
                                 <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
                                   {k.birim_fiyat > 0
-                                    ? `${formatCurrency(k.birim_fiyat * (k.miktar || 1))} TL`
+                                    ? formatCurrency(k.birim_fiyat * (k.miktar || 1))
                                     : '-'}
                                 </td>
                               </tr>

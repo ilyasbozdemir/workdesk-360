@@ -20,12 +20,15 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react'
-import type { RouteAssignee, RouteOverride, RouteValues } from '@temin360/contracts'
+import type { RouteAssignee, RouteOverride, RouteValues } from '@temin360/direct-procurement-core/contracts'
 import {
   buildMergedPersonelList,
   getTemplateRouteDefinition,
-  InstitutionalHeaderProvider
+  InstitutionalHeaderProvider,
+  isMuayeneOrKabulTemplate,
+  resolveDossierCommissionForTemplate
 } from '@temin360/document-templates'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 import {
   DocumentEngine,
   DocumentRenderer,
@@ -35,13 +38,13 @@ import {
 } from '@worksuite-360/document-engine'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useSettingsStore } from '../../store/settingsStore'
-import { TEMPLATE_OPTIONS } from '../dosya/components/DocumentPreviewModalV3/templateResolver'
 import {
   DOCUMENT_STAGES,
-  filterTemplatesByStage
-} from '../dosya/components/DocumentPreviewModalV3/stages'
+  filterTemplatesByStage,
+  TEMPLATE_OPTIONS
+} from '../dosya/components/DocumentPreviewModalV3/utils'
 import { DocumentPreviewRotaSection } from '../dosya/components/DocumentPreviewModalV3/components/DocumentPreviewRotaSection'
-import { TemplateErrorBoundary } from '../dosya/components/DocumentPreviewModalV3/TemplateErrorBoundary'
+import { TemplateErrorBoundary } from '../dosya/components/DocumentPreviewModalV3/components/TemplateErrorBoundary'
 import {
   GLOBAL_ROTA_KEY,
   applyRotaConfigToAllTemplates,
@@ -70,6 +73,7 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
   const [kurumInfo, setKurumInfo] = useState<any>(null)
   const [dosyaInfo, setDosyaInfo] = useState<any>(null)
   const [dosyaKomisyonListesi, setDosyaKomisyonListesi] = useState<any[]>([])
+  const [commissionReloadNonce, setCommissionReloadNonce] = useState<number>(0)
   const [savedConfigs, setSavedConfigs] = useState<Record<string, any>>(() =>
     getAllSavedRotaConfigs()
   )
@@ -126,16 +130,20 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
             const dRow = dRes.data[0]
             setDosyaInfo(dRow)
 
-            // Aktif dosyanın komisyon atamalarını çek (TANIM_Personel ile zenginleştirilmiş)
+            // Aktif dosyanın komisyon atamalarını çek (sourceResolvers ile birebir aynı JOIN kuralları)
             try {
               const komRes = await ipc.invoke(
                 'db:query',
                 `SELECT tk.*, 
                         COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as resolved_ad_soyad,
-                        COALESCE(NULLIF(tk.unvan, ''), NULLIF(p.unvan, ''), '') as resolved_unvan,
+                        p.unvan as personel_unvan,
                         COALESCE(NULLIF(tk.birim, ''), NULLIF(p.birim, ''), '') as resolved_birim
                  FROM DATA_TeminKomisyon tk
-                 LEFT JOIN TANIM_Personel p ON tk.personel_id = p.id
+                 LEFT JOIN TANIM_Personel p ON (
+                   (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
+                   OR
+                   ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
+                 )
                  WHERE tk.temin_dosya_id = ? AND (tk.belgede_goster = 1 OR tk.belgede_goster IS NULL)
                  ORDER BY tk.id ASC`,
                 [activeDosyaId]
@@ -217,13 +225,18 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
     return () => {
       mounted = false
     }
-  }, [activeDosyaId])
+  }, [activeDosyaId, commissionReloadNonce])
 
-  // Kayıtlı rota değişikliklerini dinle
+  // Kayıtlı rota ve komisyon kadrosu değişikliklerini dinle
   useEffect(() => {
     const refresh = () => setSavedConfigs(getAllSavedRotaConfigs())
+    const refreshCommissions = () => setCommissionReloadNonce((n) => n + 1)
     window.addEventListener('temin360:rota-defaults-updated', refresh)
-    return () => window.removeEventListener('temin360:rota-defaults-updated', refresh)
+    window.addEventListener('commissions:changed', refreshCommissions)
+    return () => {
+      window.removeEventListener('temin360:rota-defaults-updated', refresh)
+      window.removeEventListener('commissions:changed', refreshCommissions)
+    }
   }, [])
 
   const activeDefinition = useMemo(
@@ -323,38 +336,37 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
         birimRes.sunulacakMakamAdi ||
         '',
       komisyonUyeleri: (() => {
-        if (Array.isArray(conf?.komisyonUyeleri) && conf.komisyonUyeleri.length > 0) {
+        const hasLiveDossierCommission =
+          Boolean(effectiveDosyaId) &&
+          Array.isArray(dosyaKomisyonListesi) &&
+          dosyaKomisyonListesi.length > 0
+
+        if (
+          !hasLiveDossierCommission &&
+          selectedTemplateId !== GLOBAL_ROTA_KEY &&
+          Array.isArray(conf?.komisyonUyeleri) &&
+          conf.komisyonUyeleri.length > 0
+        ) {
           return conf.komisyonUyeleri
         }
-        // Eğer Rota Yönetimi'nde henüz özel bir şablon ayarı kaydedilmemişse,
-        // dosyanın DATA_TeminKomisyon masasındaki güncel personellerini kullan:
+
+        // Tek merkezî komisyon çözümleyicisi (sourceResolvers ve DocumentEngine ile %100 aynı otorite)
         if (Array.isArray(dosyaKomisyonListesi) && dosyaKomisyonListesi.length > 0) {
-          const isMuayeneTemplate =
-            selectedTemplateId.includes('muayene') || selectedTemplateId.includes('kabul')
-          const filtered = dosyaKomisyonListesi.filter((tk) => {
-            const gorev = String(tk.gorev || '').toLowerCase()
-            const tur = String(tk.komisyon_turu || '').toLowerCase()
-            if (isMuayeneTemplate) {
-              return tur.includes('muayene') || tur.includes('kabul')
-            }
-            // Maliyet & Piyasa Fiyat Araştırması için Harcama Yetkilisi ve Gerçekleştirme Hariç
-            return (
-              !gorev.includes('harcama yetkili') &&
-              !gorev.includes('gerçekleştirme') &&
-              !gorev.includes('gerceklestirme') &&
-              !gorev.includes('muhasebe')
-            )
+          const targetTpl =
+            selectedTemplateId === GLOBAL_ROTA_KEY
+              ? samplePreviewTemplateKey || 'piyasa-fiyat-arastirma-gorevlendirmesi'
+              : selectedTemplateId
+          const resolvedOnaylayan =
+            conf?.onaylayanPersonelAdi ||
+            dosyaInfo?.harcama_yetkilisi_ad_soyad ||
+            birimRes.harcamaYetkilisiAdi ||
+            ''
+
+          return resolveDossierCommissionForTemplate(dosyaKomisyonListesi, {
+            templateId: targetTpl,
+            personelList: personelListesi,
+            onaylayanAdi: resolvedOnaylayan
           })
-          return filtered.map((tk) => ({
-            id: tk.personel_id || tk.id,
-            adSoyad: tk.resolved_ad_soyad || tk.ad_soyad || '',
-            unvan: tk.resolved_unvan || tk.unvan || '',
-            gorevi: tk.gorev || 'Fiyat Araştırma Görevlisi',
-            imzaTuru: tk.imza_turu || 'İmza',
-            asilMi: tk.asli_yedek === 'Yedek' ? 0 : 1,
-            birimId: tk.birim_id,
-            birim: tk.resolved_birim || tk.birim
-          }))
         }
         return []
       })(),
@@ -382,7 +394,8 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
     personelListesi,
     dosyaKomisyonListesi,
     institutionName,
-    activeDefinition
+    activeDefinition,
+    samplePreviewTemplateKey
   ])
 
   const mergedPersonel = useMemo(
@@ -503,13 +516,40 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
       merged.gerceklestirmeGorevlisiUnvan =
         formData.gerceklestirmeGorevlisiUnvan || formData.hazirlayanPersonelUnvan
     }
-    if (Array.isArray(formData.komisyonUyeleri)) {
-      merged.komisyonUyeleri = formData.komisyonUyeleri
-      merged.gorevliler = formData.komisyonUyeleri
-      merged.fiyatKomisyonu = formData.komisyonUyeleri
-      merged.muayeneKomisyonu = formData.komisyonUyeleri
-      merged.gorevlendirilenler = formData.komisyonUyeleri
-      merged.dagitimListesi = formData.komisyonUyeleri
+    const isPreviewMuayene = isMuayeneOrKabulTemplate(effectivePreviewTemplateKey)
+    const hasManualKomisyonOverride =
+      Array.isArray(formData.routeOverrides) &&
+      formData.routeOverrides.some(
+        (o: any) =>
+          o &&
+          (o.slotId === 'komisyon' ||
+            o.slotId === 'fiyatArastirmaGorevlileri' ||
+            o.slotId === 'muayeneKomisyonu')
+      )
+
+    const previewCommissionMembers = (() => {
+      if (hasManualKomisyonOverride && Array.isArray(formData.komisyonUyeleri)) {
+        return formData.komisyonUyeleri
+      }
+      if (effectiveDosyaId && Array.isArray(dosyaKomisyonListesi) && dosyaKomisyonListesi.length > 0) {
+        return resolveDossierCommissionForTemplate(dosyaKomisyonListesi, {
+          templateId: effectivePreviewTemplateKey,
+          personelList: personelListesi,
+          onaylayanAdi: merged.onaylayanPersonelAdi || ''
+        })
+      }
+      return Array.isArray(formData.komisyonUyeleri) ? formData.komisyonUyeleri : []
+    })()
+
+    merged.personelListesi = personelListesi
+    merged.komisyonUyeleri = previewCommissionMembers
+    merged.gorevliler = previewCommissionMembers
+    merged.gorevlendirilenler = previewCommissionMembers
+    merged.dagitimListesi = previewCommissionMembers
+    if (isPreviewMuayene) {
+      merged.muayeneKomisyonu = previewCommissionMembers
+    } else {
+      merged.fiyatKomisyonu = previewCommissionMembers
     }
     if (formData.sunulacakMakamAdi) {
       merged.sunulacakMakamAdi = formData.sunulacakMakamAdi
@@ -524,7 +564,16 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
     merged.sagLogo = formData.sagLogo || logoRight || null
 
     return merged
-  }, [baseDocData, formData, logoLeft, logoRight])
+  }, [
+    baseDocData,
+    formData,
+    logoLeft,
+    logoRight,
+    effectivePreviewTemplateKey,
+    effectiveDosyaId,
+    dosyaKomisyonListesi,
+    personelListesi
+  ])
 
   const buildCurrentConfigToSave = () => {
     const docValues = extractDocumentRouteValues(formData, activeDefinition)
@@ -606,6 +655,7 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
       try {
         const ipc = (window as any)?.electron?.ipcRenderer
         if (ipc) {
+          const isTplMuayene = isMuayeneOrKabulTemplate(selectedTemplateId)
           const snapshotPatch = {
             antetSatirlari: configToSave.antetSatirlari,
             birimAdi: configToSave.birimAdi,
@@ -621,40 +671,26 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
             olurYazisi: configToSave.olurYazisi,
             komisyonUyeleri: configToSave.komisyonUyeleri,
             gorevlendirilenler: configToSave.komisyonUyeleri,
-            fiyatKomisyonu: configToSave.komisyonUyeleri,
+            ...(isTplMuayene
+              ? { muayeneKomisyonu: configToSave.komisyonUyeleri }
+              : { fiyatKomisyonu: configToSave.komisyonUyeleri }),
             dagitimListesi: configToSave.komisyonUyeleri
           }
-          const updRes = await ipc.invoke(
-            'db:run',
-            `UPDATE DATA_TeminBelgeSnapshot 
-             SET veri_json = json_patch(COALESCE(veri_json, '{}'), ?),
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE dosya_id = ? AND (
-               sablon_kodu = ? 
-               OR sablon_kodu = ? 
-               OR sablon_kodu = ? 
-               OR sablon_kodu = ?
-               OR sablon_kodu = ?
-               OR sablon_kodu = ?
-             )`,
-            [
-              JSON.stringify(snapshotPatch),
-              effectiveDosyaId,
-              selectedTemplateId,
-              selectedTemplateId.replace(/-/g, '_'),
-              selectedTemplateId.replace(/_/g, '-'),
-              `${selectedTemplateId}.html`,
-              `${selectedTemplateId.replace(/-/g, '_')}.html`,
-              `${selectedTemplateId.replace(/_/g, '-')}.html`
-            ]
-          )
-          if (!updRes?.changes || updRes.changes === 0) {
-            await ipc.invoke(
-              'db:run',
-              `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, sablon_versiyon, created_at, updated_at)
-               VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-              [effectiveDosyaId, selectedTemplateId, JSON.stringify(snapshotPatch)]
-            )
+          const opened = await getProcurementClient(ipc).openDocumentInstance({
+            dosyaId: effectiveDosyaId,
+            templateKey: selectedTemplateId,
+            initialData: snapshotPatch,
+            createIfMissing: true
+          })
+          if (opened.success && opened.data?.documentId) {
+            if (!opened.data.isLocked) {
+              await getProcurementClient(ipc).patchDocumentInstance({
+                documentId: opened.data.documentId,
+                patch: snapshotPatch,
+                expectedVersion: opened.data.version,
+                revisionReason: 'REFRESH_SOURCE'
+              })
+            }
           }
           window.dispatchEvent(
             new CustomEvent('documents:changed', { detail: { dosyaId: effectiveDosyaId } })
@@ -676,7 +712,8 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
     applyRotaConfigToAllTemplates(
       TEMPLATE_OPTIONS.map((t) => t.id),
       buildCurrentConfigToSave(),
-      effectiveDosyaId
+      effectiveDosyaId,
+      selectedTemplateId
     )
     showToast('Rota ve görevli ayarları tüm 30 belge şablonuna varsayılan olarak uygulandı!')
   }

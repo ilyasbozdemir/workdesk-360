@@ -1,0 +1,800 @@
+import React from "react";
+import { DocumentLayout } from "../../document/DocumentLayout";
+import { EditableField } from "../../document/EditableField";
+import { TableRowSplitDivider } from "../../document/TableRowSplitDivider";
+import { appendTL } from "../../utils/textHelpers";
+import { FiyatArastirmaMektubuType } from "./FiyatArastirmaVeBirimFiyatTeklifMektubu.schema";
+import { useFiyatArastirmaMektubu } from "./FiyatArastirmaVeBirimFiyatTeklifMektubu.hook";
+
+interface FiyatArastirmaMektubuProps {
+  data?: Partial<FiyatArastirmaMektubuType> & Record<string, any>;
+  pageSize?: "A4" | "A3";
+  orientation?: "portrait" | "landscape";
+}
+
+export function FiyatArastirmaMektubu({
+  data = {},
+  pageSize = "A4",
+  orientation = "portrait",
+}: FiyatArastirmaMektubuProps) {
+  const {
+    items,
+    tableFontSize,
+    komisyon,
+    displayGunSayisi,
+    displayGunSayisiYazi,
+    displayTeklifGecerlilikTarihi,
+    firstPageLimit,
+    isMultiPage,
+    page1Items,
+    page2Items,
+  } = useFiyatArastirmaMektubu(data);
+
+  const kdvRates = React.useMemo<number[]>(() => {
+    const defaultRate = Number(data.kdvOrani ?? 20);
+    const ratesSet = new Set<number>();
+
+    for (const item of items as Array<Record<string, any>>) {
+      const raw = item?.kdvOrani ?? item?.kdv_orani ?? item?.kdv;
+      if (raw !== undefined && raw !== null && String(raw).trim() !== "") {
+        const parsed = Number(String(raw).replace("%", "").replace(",", ".").trim());
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          ratesSet.add(parsed);
+        }
+      }
+    }
+
+    if (ratesSet.size === 0) {
+      return [Number.isFinite(defaultRate) ? defaultRate : 20];
+    }
+
+    return Array.from(ratesSet).sort((a, b) => a - b);
+  }, [items, data.kdvOrani]);
+
+  const renderHeaderSection = () => (
+    <>
+      {/* BÖLÜM 1: FİYAT ARAŞTIRMA MEKTUBU */}
+      <div
+        style={{
+          textAlign: "center",
+          fontWeight: "bold",
+          fontSize: "11.5pt",
+          margin: "8px 0",
+          textTransform: "uppercase",
+        }}
+      >
+        FİYAT ARAŞTIRMA MEKTUBU
+      </div>
+
+      <div
+        style={{
+          textIndent: "30px",
+          textAlign: "justify",
+          marginBottom: "12px",
+        }}
+      >
+        <EditableField
+          name="idareHitapMetni"
+          value={data.idareHitapMetni || data.idareAdi || "Kurumumuza ait"}
+          placeholder="Kurumumuza ait / İdare Adı"
+        />,{" "}
+        <EditableField
+          name="isinAdi"
+          value={data.isinAdi}
+          placeholder="İşin Adı"
+        />{" "}
+        için fiyat araştırması yapılmaktadır. Birim fiyatlarını KDV hariç olarak
+        {" "}
+        <span
+          title="Dosyanın açılış tarihi ile son teklif verme / bitiş tarihi arasındaki günden otomatik hesaplanır."
+          style={{ fontWeight: "normal" }}
+        >
+          {displayGunSayisi || "..."} ({displayGunSayisiYazi || "..."})
+        </span>{" "}
+        gün içinde bildirmenizi rica ederim.
+      </div>
+
+      {/* KOMİSYON ÜYELERİ */}
+      {komisyon.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-around",
+            alignItems: "flex-start",
+            gap: "12px 16px",
+            margin: "14px 0",
+            textAlign: "center",
+            pageBreakInside: "avoid",
+          }}
+        >
+          {komisyon.map((uye: any, idx: number) => {
+            const gorevBaslik = uye.komisyonGorevi ||
+              uye.gorevi ||
+              uye.gorev ||
+              uye.rol ||
+              "Üye";
+
+            const count = komisyon.length;
+            const flexWidth = count === 1
+              ? "280px"
+              : count === 2
+              ? "45%"
+              : count === 3
+              ? "30%"
+              : count === 4
+              ? "22%"
+              : "28%";
+
+            return (
+              <div
+                key={idx}
+                style={{
+                  flex: `0 1 ${flexWidth}`,
+                  minWidth: "160px",
+                  maxWidth: count <= 2 ? "320px" : "100%",
+                  fontSize: "9.5pt",
+                  padding: "4px 6px",
+                  lineHeight: 1.35,
+                  boxSizing: "border-box",
+                }}
+              >
+                {gorevBaslik && (
+                  <div style={{ fontWeight: "bold", marginBottom: "2px" }}>
+                    {gorevBaslik}
+                  </div>
+                )}
+                <div>
+                  {uye.adSoyad || uye.ad_soyad || ""}
+                </div>
+                <div style={{ fontSize: "9pt", color: "#111" }}>
+                  {uye.unvan || ""}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+
+  const renderFormBolum2 = () => (
+    <>
+      {/* BÖLÜM 2: FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU */}
+      <table
+        style={{
+          width: "100%",
+          borderCollapse: "collapse",
+          marginBottom: "10px",
+          fontSize: "9.5pt",
+        }}
+      >
+        <tbody>
+          <tr>
+            <td
+              colSpan={2}
+              style={{
+                border: "1px solid #000",
+                padding: "4px 8px",
+                fontWeight: "bold",
+                width: "45%",
+              }}
+            >
+              <div
+                style={{
+                  textAlign: "center",
+                  fontWeight: "bold",
+                  margin: "8px 0",
+                  textTransform: "uppercase",
+                }}
+              >
+                FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td
+              colSpan={2}
+              style={{
+                border: "1px solid #000",
+                padding: "4px 4px",
+                fontWeight: "bold",
+              }}
+            >
+              <div
+                style={{
+                  textAlign: "center",
+                  fontWeight: "bold",
+                  fontSize: "10.5pt",
+                  marginBottom: "8px",
+                }}
+              >
+                <EditableField
+                  name="idareAdi"
+                  value={data.idareAdi || data.kurumAdi}
+                  placeholder="KURUM / İDARE ADI"
+                />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td
+              style={{
+                border: "1px solid #000",
+                padding: "4px 8px",
+                fontWeight: "bold",
+                width: "45%",
+              }}
+            >
+              Teklif Sahibinin Adı Soyadı / Ticaret Ünvanı
+            </td>
+            <td
+              style={{
+                border: "1px solid #000",
+                padding: "4px 8px",
+                width: "55%",
+              }}
+            >
+              <EditableField
+                name="teklifSahibi"
+                value={data.teklifSahibi || data.firmaUnvani ||
+                  data.selectedFirma?.unvan}
+                placeholder="Firma Ünvanı"
+              />
+            </td>
+          </tr>
+          <tr>
+            <td
+              style={{
+                border: "1px solid #000",
+                padding: "4px 8px",
+                fontWeight: "bold",
+              }}
+            >
+              Açık Tebligat Adresi
+            </td>
+            <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
+              <EditableField
+                name="tebligatAdresi"
+                value={data.tebligatAdresi || data.firmaAdresi ||
+                  data.selectedFirma?.adres}
+                placeholder="Adres"
+              />
+            </td>
+          </tr>
+          <tr>
+            <td
+              style={{
+                border: "1px solid #000",
+                padding: "4px 8px",
+                fontWeight: "bold",
+              }}
+            >
+              Bağlı Olduğu Vergi Dairesi ve Numarası
+            </td>
+            <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
+              <EditableField
+                name="vergiNo"
+                value={data.vergiNo || data.firmaVergiNo ||
+                  data.selectedFirma?.vergi_no}
+                placeholder="Vergi Dairesi / No"
+              />
+            </td>
+          </tr>
+          <tr>
+            <td
+              style={{
+                border: "1px solid #000",
+                padding: "4px 8px",
+                fontWeight: "bold",
+              }}
+            >
+              Telefon ve Faks Numarası
+            </td>
+            <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
+              <EditableField
+                name="telefonFaks"
+                value={data.telefonFaks || data.selectedFirma?.telefon}
+                placeholder="Telefon / Faks"
+              />
+            </td>
+          </tr>
+          <tr>
+            <td
+              style={{
+                border: "1px solid #000",
+                padding: "4px 8px",
+                fontWeight: "bold",
+              }}
+            >
+              Elektronik Posta Adresi (varsa)
+            </td>
+            <td style={{ border: "1px solid #000", padding: "4px 8px" }}>
+              <EditableField
+                name="eposta"
+                value={data.eposta}
+                placeholder="E-Posta"
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      {/* AÇIKLAMA / TAAHHÜT METNİ */}
+      <div
+        style={{
+          border: "1px solid #000",
+          padding: "8px 12px",
+          fontSize: "9pt",
+          lineHeight: 1.35,
+          marginTop: "8px",
+        }}
+      >
+        {data.aciklama
+          ? (
+            <div style={{ whiteSpace: "pre-wrap", textAlign: "justify" }}>
+              {data.aciklama}
+            </div>
+          )
+          : (
+            <ol
+              style={{
+                margin: 0,
+                paddingLeft: "22px",
+                listStyleType: "decimal",
+              }}
+            >
+              <li style={{ marginBottom: "2px" }}>
+                Teklifimize Damga Vergisi, Resim Harç, Pul ve Ulaştırma
+                Giderleri dahildir.
+              </li>
+              <li style={{ marginBottom: "2px" }}>
+                Teklifimiz{" "}
+                <span title="Dosyanın açılış ve son teklif verme / bitiş tarihinden otomatik alınır.">
+                  {displayTeklifGecerlilikTarihi}
+                </span>{" "}
+                tarihine kadar geçerlidir.
+              </li>
+              <li style={{ marginBottom: "2px" }}>
+                Alım konusu iş için sermayesinin %50 sinden fazlasına sahip
+                olduğumuz başka bir tüzel kişinin bu işe ayrı bir teklif
+                vermediğini beyan ediyoruz.
+              </li>
+              <li style={{ marginBottom: "2px" }}>
+                Aldığınız herhangi bir teklifi veya en düşük teklifi seçmek
+                zorunda olmadığınızı kabul ediyoruz.
+              </li>
+              <li style={{ marginBottom: "2px" }}>
+                Alım konusu işle ilgili olmak üzere idarenizce
+                yapılacak/yaptırılacak diğer işlerde idarenizin çıkarlarına
+                aykırı düşecek hiçbir eylem ve oluşum içerisinde olmayacağımızı
+                taahhüt ediyoruz.
+              </li>
+              <li style={{ marginBottom: "2px" }}>
+                4734 Sayılı Kamu İhale Kanununun 4.maddesindeki "Yerli İstekli"
+                tanımı gereğince yerli istekli durumundayız.
+              </li>
+              <li>
+                Alım konusu işin tamamını Teklif Mektubumuzun ekindeki Birim
+                Fiyat Teklif Cetvelinde belirtilen her bir iş kalemi için teklif
+                ettiğimiz birim fiyatları üzerinden <strong>KDV HARİÇ</strong>
+                {" "}
+                toplam (rakamla){" "}
+                <span
+                  style={{
+                    display: "inline-block",
+                    borderBottom: "1px dotted #000",
+                    minWidth: "120px",
+                  }}
+                >
+                  &nbsp;
+                </span>{" "}
+                TL (yazı ile){" "}
+                <span
+                  style={{
+                    display: "inline-block",
+                    borderBottom: "1px dotted #000",
+                    minWidth: "200px",
+                  }}
+                >
+                  &nbsp;
+                </span>{" "}
+                TL bedel karşılığında kabul ve taahhüt ederiz.
+              </li>
+            </ol>
+          )}
+      </div>
+
+      {/* KAŞE VE İMZA */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          marginTop: "12px",
+          marginBottom: "12px",
+        }}
+      >
+        <div style={{ fontStyle: "italic", color: "#333", fontSize: "10pt" }}>
+          Para Birimi: Türk Lirası (TL)
+        </div>
+        <div
+          style={{
+            textAlign: "center",
+            width: "220px",
+            fontSize: "10.5pt",
+            lineHeight: 1.4,
+            marginLeft: "auto",
+          }}
+        >
+          …… / …… / 20……
+          <br />
+          <br />
+          Kaşe ve İmza
+        </div>
+      </div>
+    </>
+  );
+
+  const renderTable = (
+    tableItems: typeof items,
+    startIndex = 0,
+    showTotals = true,
+  ) => (
+    <table
+      style={{
+        width: "100%",
+        borderCollapse: "collapse",
+        marginTop: "8px",
+        fontSize: tableFontSize,
+      }}
+    >
+      <thead>
+        <tr>
+          <th
+            style={{
+              border: "1px solid #000",
+              padding: "5px",
+              width: "5%",
+              textAlign: "center",
+              fontWeight: "bold",
+            }}
+          >
+            Sıra No
+          </th>
+          <th
+            style={{
+              border: "1px solid #000",
+              padding: "5px",
+              width: "37%",
+              textAlign: "left",
+              fontWeight: "bold",
+            }}
+          >
+            Mal/Hizmet Kaleminin Adı ve Kısa Açıklaması
+          </th>
+          <th
+            style={{
+              border: "1px solid #000",
+              padding: "5px",
+              width: "17%",
+              textAlign: "left",
+              fontWeight: "bold",
+            }}
+          >
+            Özelliği
+          </th>
+          <th
+            style={{
+              border: "1px solid #000",
+              padding: "5px",
+              width: "9%",
+              textAlign: "center",
+              fontWeight: "bold",
+            }}
+          >
+            Birimi
+          </th>
+          <th
+            style={{
+              border: "1px solid #000",
+              padding: "5px",
+              width: "9%",
+              textAlign: "center",
+              fontWeight: "bold",
+            }}
+          >
+            Miktar
+          </th>
+          <th
+            style={{
+              border: "1px solid #000",
+              padding: "5px",
+              width: "14%",
+              textAlign: "center",
+              fontWeight: "bold",
+            }}
+          >
+            Birim Fiyatı
+          </th>
+          <th
+            style={{
+              border: "1px solid #000",
+              padding: "5px",
+              width: "14%",
+              textAlign: "center",
+              fontWeight: "bold",
+            }}
+          >
+            Tutarı
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {tableItems.length > 0
+          ? (
+            tableItems.map((item, idx) => {
+              const rowNum = startIndex + idx + 1;
+              return (
+                <React.Fragment key={idx}>
+                  <tr>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {item.siraNo || rowNum}
+                    </td>
+                    <td style={{ border: "1px solid #000", padding: "5px" }}>
+                      {item.malzemeAdi}
+                    </td>
+                    <td style={{ border: "1px solid #000", padding: "5px" }}>
+                      {item.ozelligi || "-"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px",
+                        textAlign: "center",
+                      }}
+                    >
+                      {item.birimi || "-"}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {item.miktar}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {appendTL(item.birimFiyat)}
+                    </td>
+                    <td
+                      style={{
+                        border: "1px solid #000",
+                        padding: "5px",
+                        textAlign: "right",
+                      }}
+                    >
+                      {appendTL(item.tutar)}
+                    </td>
+                  </tr>
+                  <TableRowSplitDivider
+                    rowIndex={rowNum}
+                    colSpan={7}
+                    currentSplitIndex={data.firstPageLimit
+                      ? Number(data.firstPageLimit)
+                      : null}
+                  />
+                </React.Fragment>
+              );
+            })
+          )
+          : (
+            <tr>
+              <td
+                colSpan={7}
+                style={{
+                  border: "1px solid #000",
+                  padding: "8px",
+                  textAlign: "center",
+                  fontStyle: "italic",
+                }}
+              >
+                Kalem bulunamadı
+              </td>
+            </tr>
+          )}
+
+        {showTotals && (
+          <>
+            <tr>
+              <td colSpan={5} style={{ border: "none" }} />
+              <td
+                style={{
+                  border: "1px solid #000",
+                  padding: "5px",
+                  textAlign: "center",
+                  fontWeight: "bold",
+                }}
+              >
+                TOPLAM
+              </td>
+              <td
+                style={{
+                  border: "1px solid #000",
+                  padding: "5px",
+                  height: "24px",
+                }}
+              />
+            </tr>
+            {kdvRates.map((rate) => (
+              <tr key={`kdv-${rate}`}>
+                <td colSpan={5} style={{ border: "none" }} />
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "5px",
+                    textAlign: "center",
+                    fontWeight: "bold",
+                  }}
+                >
+                  KDV %{rate}
+                </td>
+                <td
+                  style={{
+                    border: "1px solid #000",
+                    padding: "5px",
+                    height: "24px",
+                  }}
+                />
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={5} style={{ border: "none" }} />
+              <td
+                style={{
+                  border: "1px solid #000",
+                  padding: "5px",
+                  textAlign: "center",
+                  fontWeight: "bold",
+                }}
+              >
+                G.TOPLAM
+              </td>
+              <td
+                style={{
+                  border: "1px solid #000",
+                  padding: "5px",
+                  height: "24px",
+                }}
+              />
+            </tr>
+          </>
+        )}
+      </tbody>
+    </table>
+  );
+
+  if (!isMultiPage) {
+    return (
+      <DocumentLayout
+        data={data as any}
+        hideFooter={false}
+        pageSize={pageSize}
+        orientation={orientation}
+        pageNumber={1}
+        totalPages={1}
+      >
+        <div
+          style={{
+            width: "100%",
+            fontSize: "10.5pt",
+            color: "#000",
+            fontFamily: "'Times New Roman', Times, serif",
+            lineHeight: 1.4,
+          }}
+        >
+          {renderHeaderSection()}
+          {renderFormBolum2()}
+          {renderTable(items, 0, true)}
+        </div>
+      </DocumentLayout>
+    );
+  }
+
+  return (
+    <>
+      {/* 1. SAYFA */}
+      <DocumentLayout
+        data={data as any}
+        hideFooter={false}
+        pageSize={pageSize}
+        orientation={orientation}
+        pageNumber={1}
+        totalPages={2}
+      >
+        <div
+          style={{
+            width: "100%",
+            fontSize: "10.5pt",
+            color: "#000",
+            fontFamily: "'Times New Roman', Times, serif",
+            lineHeight: 1.4,
+          }}
+        >
+          {renderHeaderSection()}
+          {renderFormBolum2()}
+          {renderTable(page1Items, 0, false)}
+        </div>
+      </DocumentLayout>
+
+      {/* 2. SAYFA */}
+      <DocumentLayout
+        data={data as any}
+        hideHeader={true}
+        hideFooter={false}
+        pageSize={pageSize}
+        orientation={orientation}
+        pageNumber={2}
+        totalPages={2}
+      >
+        <div
+          style={{
+            width: "100%",
+            fontSize: "10.5pt",
+            color: "#000",
+            fontFamily: "'Times New Roman', Times, serif",
+            lineHeight: 1.4,
+          }}
+        >
+          <div
+            style={{
+              textAlign: "center",
+              fontWeight: "bold",
+              fontSize: "11pt",
+              margin: "4px 0 10px 0",
+              textTransform: "uppercase",
+              letterSpacing: "0.5px",
+            }}
+          >
+            FİYAT ARAŞTIRMA VE BİRİM FİYAT TEKLİF MEKTUBU
+          </div>
+          {renderTable(page2Items, firstPageLimit, true)}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              marginTop: "24px",
+            }}
+          >
+            <div
+              style={{
+                textAlign: "center",
+                width: "220px",
+                fontSize: "10.5pt",
+                lineHeight: 1.4,
+              }}
+            >
+              …… / …… / 20……
+              <br />
+              <br />
+              Kaşe ve İmza
+            </div>
+          </div>
+        </div>
+      </DocumentLayout>
+    </>
+  );
+}

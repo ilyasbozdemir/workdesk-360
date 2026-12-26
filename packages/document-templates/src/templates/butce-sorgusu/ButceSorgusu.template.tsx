@@ -2,7 +2,11 @@ import React from "react";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { DocumentHeader } from "../../document/DocumentHeader";
 import { EditableField } from "../../document/EditableField";
-import { DateEditableField, BirimInlineSelect, PersonelInlineSelect } from "../../document/ApprovalSignature";
+import {
+  BirimInlineSelect,
+  DateEditableField,
+  PersonelInlineSelect,
+} from "../../document/ApprovalSignature";
 import { ButceSorgusuType } from "./ButceSorgusu.schema";
 
 interface ButceSorgusuProps {
@@ -16,19 +20,19 @@ export function ButceSorgusu({
   pageSize = "A4",
   orientation = "portrait",
 }: ButceSorgusuProps) {
-  const butceTertibiVal =
-    data.odenekTertibi !== undefined
-      ? data.odenekTertibi
-      : data.butceTertibi !== undefined
-      ? data.butceTertibi
-      : data.butceKodu !== undefined
-      ? data.butceKodu
-      : "";
+  const butceTertibiVal = data.odenekTertibi !== undefined
+    ? data.odenekTertibi
+    : data.butceTertibi !== undefined
+    ? data.butceTertibi
+    : data.butceKodu !== undefined
+    ? data.butceKodu
+    : "";
 
   const butceTertibiList =
     Array.isArray(butceTertibiVal) && butceTertibiVal.length > 0
       ? butceTertibiVal
-      : butceTertibiVal && String(butceTertibiVal).trim() !== "" && String(butceTertibiVal).trim() !== "-"
+      : butceTertibiVal && String(butceTertibiVal).trim() !== "" &&
+          String(butceTertibiVal).trim() !== "-"
       ? [String(butceTertibiVal)]
       : [];
 
@@ -39,7 +43,7 @@ export function ButceSorgusu({
 
   return (
     <DocumentLayout
-      data={data as any}
+      data={{ ...(data as any), antetBirimGosterilsin: false }}
       hideFooter={false}
       pageSize={pageSize}
       orientation={orientation}
@@ -100,7 +104,7 @@ export function ButceSorgusu({
                     :{" "}
                     <EditableField
                       name="konu"
-                      value={data.konu !== undefined ? String(data.konu) : "Bütçe Sorgusu"}
+                      value={"Bütçe Sorgusu"}
                       placeholder="Konu"
                     />
                   </td>
@@ -124,18 +128,19 @@ export function ButceSorgusu({
             textAlign: "center",
             fontWeight: "bold",
             margin: "35px 0 20px 0",
-            textTransform: "uppercase",
             fontSize: "11.5pt",
             lineHeight: 1.4,
           }}
         >
           <BirimInlineSelect
             nameField="muhatapBirim"
-            value={
+            value={String(
               data.muhatapBirim ||
-              data.sunumMakami ||
-              "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"
-            }
+                data.muhasebeBirimAdi ||
+                data.muhasebeBirimi ||
+                data.sunumMakami ||
+                "STRATEJİ GELİŞTİRME DAİRE BAŞKANLIĞINA"
+            ).toLocaleUpperCase("tr-TR")}
             placeholder="Muhatap Birim"
           />
         </div>
@@ -185,26 +190,18 @@ export function ButceSorgusu({
             <PersonelInlineSelect
               nameField="harcamaYetkilisiAdi"
               unvanField="harcamaYetkilisiUnvan"
-              value={
-                data.harcamaYetkilisiAdi ||
+              value={data.harcamaYetkilisiAdi ||
                 data.onaylayanPersonelAdi ||
                 data.baskanAdi ||
                 data.hazirlayanPersonelAdi ||
-                ""
-              }
+                ""}
               placeholder="Ad Soyad"
             />
           </div>
           <div style={{ fontSize: "10pt", color: "#333" }}>
             <EditableField
               name="harcamaYetkilisiUnvan"
-              value={
-                data.harcamaYetkilisiUnvan ||
-                data.onaylayanPersonelUnvan ||
-                data.baskanUnvan ||
-                data.hazirlayanPersonelUnvan ||
-                "Harcama Yetkilisi"
-              }
+              value={data.harcamaYetkilisiUnvan || "Harcama Yetkilisi"}
               placeholder="Harcama Yetkilisi"
             />
           </div>
@@ -267,7 +264,9 @@ export function ButceSorgusu({
                       butceTertibiList.map((item: string, idx: number) => (
                         <div key={idx}>
                           <EditableField
-                            name={idx === 0 ? "odenekTertibi" : `butceTertibi_${idx}`}
+                            name={idx === 0
+                              ? "odenekTertibi"
+                              : `butceTertibi_${idx}`}
                             value={item}
                             placeholder="Örn: 03.2.1.01"
                           />
@@ -277,7 +276,10 @@ export function ButceSorgusu({
                     : (
                       <EditableField
                         name="odenekTertibi"
-                        value={typeof butceTertibiVal === "string" && butceTertibiVal !== "-" ? butceTertibiVal : ""}
+                        value={typeof butceTertibiVal === "string" &&
+                            butceTertibiVal !== "-"
+                          ? butceTertibiVal
+                          : ""}
                         placeholder="Örn: 03.2.1.01"
                       />
                     )}
@@ -297,12 +299,14 @@ export function ButceSorgusu({
                 <td style={{ padding: "3px 5px", fontWeight: "bold" }}>
                   <EditableField
                     name="kullanilabilirOdenek"
-                    value={data.kullanilabilirOdenek !== undefined
+                    value={data.kullanilabilirOdenek !== undefined &&
+                        data.kullanilabilirOdenek !== null
                       ? String(data.kullanilabilirOdenek)
-                      : data.odenekTutari !== undefined
+                      : data.odenekTutari !== undefined &&
+                          data.odenekTutari !== null
                       ? String(data.odenekTutari)
-                      : "Yeterli Ödenek Mevcuttur"}
-                    placeholder="Yeterli Ödenek Mevcuttur veya Tutar (TL)"
+                      : ""}
+                    placeholder=""
                   />
                 </td>
               </tr>

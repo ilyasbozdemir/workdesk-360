@@ -5,6 +5,8 @@ interface YiUfeHeroCardProps {
   latest: { yil: number; ay: number; ay_adi: string; endeks: number }
   aylikDegisim: number | null
   yillikDegisim: number | null
+  totalYears: number
+  totalMonths: number
   formatNumber: (val: number | null | undefined, digits?: number) => string
   onOpenAddForMonth: () => void
   onOpenHakedisOrg: () => void
@@ -14,6 +16,8 @@ export const YiUfeHeroCard: React.FC<YiUfeHeroCardProps> = ({
   latest,
   aylikDegisim,
   yillikDegisim,
+  totalYears,
+  totalMonths,
   formatNumber,
   onOpenAddForMonth,
   onOpenHakedisOrg
@@ -35,7 +39,8 @@ export const YiUfeHeroCard: React.FC<YiUfeHeroCardProps> = ({
           </h2>
           <p className="text-xs text-indigo-200/80 max-w-2xl leading-relaxed">
             Kamu ihale mevzuatı (KİK Md. 53/Kararname), doğrudan temin piyasa fiyat araştırması ve
-            hakediş fiyat farkı hesaplamalarında esas alınan 1994 - 2026 aylık endeks matrisi.
+            hakediş fiyat farkı hesaplamalarında esas alınan 1994 - {latest.yil} aylık endeks
+            matrisi. Varsayılan endeks verileri hakedis.org sitesinden çekilmektedir.
           </p>
         </div>
 
@@ -97,8 +102,12 @@ export const YiUfeHeroCard: React.FC<YiUfeHeroCardProps> = ({
 
         <div className="bg-white/5 rounded-2xl p-3 border border-white/10">
           <div className="text-[11px] text-indigo-200 font-medium">Kapsanan Veri Seti</div>
-          <div className="text-xl sm:text-2xl font-black text-white mt-0.5 font-mono">33 Yıl</div>
-          <div className="text-[10px] text-indigo-300/80 mt-0.5">1994 - 2026 (392 Ay)</div>
+          <div className="text-xl sm:text-2xl font-black text-white mt-0.5 font-mono">
+            {totalYears} Yıl
+          </div>
+          <div className="text-[10px] text-indigo-300/80 mt-0.5">
+            1994 - {latest.yil} ({totalMonths} Ay)
+          </div>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@
  * Komisyon (Araştırma Görevlileri): person-list => birden çok araştırma görevlisi.
  * Onaylayan: person => tek kişi.
  */
-import type { TemplateRouteDefinition } from "@temin360/contracts";
+import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 
 export const piyasaFiyatRoute = {
   templateId: "piyasa-fiyat-arastirma-tutanagi",

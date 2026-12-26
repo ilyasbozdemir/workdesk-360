@@ -1,5 +1,5 @@
 import { DocumentPreviewTab } from '../../../../store/globalDocumentPreviewStore'
-import { TemplateOptionItem } from './templateResolver'
+import { TemplateOptionItem } from './utils/templateResolver'
 
 export type DocumentSource =
   | { kind: 'ihtiyacRaporu'; raporId: number }
@@ -7,12 +7,25 @@ export type DocumentSource =
 
 export interface DocumentResolveContext {
   invitedFirms?: unknown[]
+  selectedFirma?: Record<string, unknown> | null
+  persistentDocumentId?: string | null
+  scopeType?: 'general' | 'firm' | 'custom'
+  scopeId?: string | number | null
+  scopeKey?: string | null
+  allowDuplicateCopy?: boolean
+  initialData?: Record<string, unknown> | null
   [key: string]: unknown
 }
 
 export interface DocumentResolveResult {
   resolvedData: Record<string, unknown>
   formData: Record<string, unknown>
+  persistentDocumentId?: string | null
+  scopeType?: 'general' | 'firm' | 'custom'
+  scopeId?: string | number | null
+  scopeKey?: string | null
+  version?: number
+  isLocked?: boolean
   personelListesi?: unknown[]
   birimListesi?: unknown[]
   firmaListesi?: unknown[]
@@ -36,6 +49,12 @@ export interface DocumentResolver {
 export interface DocumentPreviewModalV3Props {
   isOpen: boolean
   documentId?: string | null
+  persistentDocumentId?: string | null
+  scopeType?: 'general' | 'firm' | 'custom'
+  scopeId?: string | number | null
+  scopeKey?: string | null
+  allowDuplicateCopy?: boolean
+  copyId?: string | null
   dosyaId?: number | null
   /** Yeni nesil genel belge kaynağı (ihtiyacRaporu veya dosya) */
   source?: DocumentSource
@@ -55,6 +74,13 @@ export interface DocumentPreviewModalV3Props {
     documentId: string
     dosyaId?: number | null
     documentTitle?: string
+    selectedFirma?: Record<string, unknown> | null
+    persistentDocumentId?: string | null
+    scopeType?: 'general' | 'firm' | 'custom'
+    scopeId?: string | number | null
+    scopeKey?: string | null
+    allowDuplicateCopy?: boolean
+    initialData?: Record<string, unknown> | null
   }) => void
   /** İsteğe bağlı aşama kimliği veya numarası (1: Hazırlık, 2: Araştırma, 3: Sipariş, 4: Kabul) */
   currentStage?: number | string

@@ -1,8 +1,16 @@
 import React from 'react'
-import { FileText, FolderClosed, Gavel, Plus, TrendingUp } from 'lucide-react'
-import { formatDosyaNo } from '../../../../utils/formatDosyaNo'
+import { ArrowRight, FileText, FolderClosed, Gavel, Plus, TrendingUp } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { APP_ROUTES } from '../../../../constants/routeConstants'
+import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { useTabStore } from '../../../../store/tabStore'
 import { TUR_COLOR, TUR_LABEL } from '../teminSelector.constants'
-import { formatMoney, getMevzuatBadgeInfo, isIhaleOrYapim } from '../teminSelector.utils'
+import {
+  getDosyaSelectorDisplayMeta,
+  getMevzuatBadgeInfo,
+  isIhaleOrYapim
+} from '../teminSelector.utils'
+import { formatMoney } from '@renderer/utils/formatters'
 import { DosyaListItem } from '../teminSelector.types'
 
 interface TeminSelectorList4734Props {
@@ -11,6 +19,7 @@ interface TeminSelectorList4734Props {
   activeDosyaId: number | null
   isDt: boolean
   handleSelect: (id: number) => void
+  onOpenPiyasa?: (id: number) => void
   handleCreateYeniDosya: (e: React.MouseEvent) => void
 }
 
@@ -20,8 +29,11 @@ export const TeminSelectorList4734: React.FC<TeminSelectorList4734Props> = ({
   activeDosyaId,
   isDt,
   handleSelect,
+  onOpenPiyasa,
   handleCreateYeniDosya
 }) => {
+  const navigate = useNavigate()
+  const addTab = useTabStore((s) => s.addTab)
   if (isLoadingDosyalar) {
     return (
       <div className="p-8 text-center text-xs text-slate-500 font-medium">
@@ -58,11 +70,13 @@ export const TeminSelectorList4734: React.FC<TeminSelectorList4734Props> = ({
         const itemIsIhale = isIhaleOrYapim(dosya)
         const isActive = activeDosyaId === dosya.id
         const mevzuat = getMevzuatBadgeInfo(dosya)
+        const meta = getDosyaSelectorDisplayMeta(dosya)
 
         return (
           <div
             key={`dt4734_${dosya.id}_${idx}`}
             onClick={() => handleSelect(dosya.id)}
+            title={[meta.fullLabel, dosya.konu].filter(Boolean).join(' — ')}
             className={`group w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all border cursor-pointer ${
               isActive
                 ? itemIsIhale
@@ -86,16 +100,24 @@ export const TeminSelectorList4734: React.FC<TeminSelectorList4734Props> = ({
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <span
-                  className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
-                    itemIsIhale
-                      ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/40'
-                      : 'bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/60 dark:border-blue-800/40'
-                  }`}
-                >
-                  {formatDosyaNo(dosya)}
-                </span>
+              <div className="flex flex-wrap items-center gap-1.5 mb-0.5 min-w-0">
+                {meta.dosyaNo && (
+                  <span
+                    className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border truncate max-w-[160px] ${
+                      itemIsIhale
+                        ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/40'
+                        : 'bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/60 dark:border-blue-800/40'
+                    }`}
+                  >
+                    {meta.dosyaNo}
+                  </span>
+                )}
+
+                {meta.yil && (
+                  <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70 shrink-0">
+                    {meta.yil}
+                  </span>
+                )}
 
                 {dosya.tur && (
                   <span
@@ -127,14 +149,33 @@ export const TeminSelectorList4734: React.FC<TeminSelectorList4734Props> = ({
               </div>
             </div>
 
-            {dosya.yaklasik_maliyet ? (
+            {Number(dosya.yaklasik_maliyet || 0) > 0 ? (
               <div className="flex items-center gap-1 shrink-0 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40">
                 <TrendingUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                 <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 font-mono whitespace-nowrap">
                   ₺{formatMoney(dosya.yaklasik_maliyet)}
                 </span>
               </div>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={(e): void => {
+                  e.stopPropagation()
+                  if (onOpenPiyasa) {
+                    onOpenPiyasa(dosya.id)
+                  } else {
+                    useWorkspaceStore.getState().setActiveDosyaId(dosya.id)
+                    addTab(APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI)
+                    void navigate({ to: APP_ROUTES.PIYASA_FIYAT_ARASTIRMASI })
+                  }
+                }}
+                title="Yaklaşık maliyet henüz belirlenmedi — Piyasa Araştırmasına git"
+                className="inline-flex items-center gap-1 shrink-0 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 border border-amber-300/90 dark:border-amber-500/40 text-[10px] font-bold text-amber-800 dark:text-amber-300 transition-colors cursor-pointer"
+              >
+                <span>Piyasa Arş.</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            )}
           </div>
         )
       })}

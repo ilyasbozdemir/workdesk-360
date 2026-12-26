@@ -13,6 +13,7 @@ import {
   Tag
 } from 'lucide-react'
 import { A4Editor } from '../../../../components/editor/A4Editor'
+import { sanitizeHtml } from '../../../../utils/sanitize'
 import { useEbysStudioStore, type EbysDraftItem } from '../../store/ebysStudioStore'
 import { SaveTemplateModal } from './SaveTemplateModal'
 import { DraftsModal } from './DraftsModal'
@@ -131,7 +132,7 @@ export const EbysTipTapEditorTab: React.FC<EbysTipTapEditorTabProps> = ({
       <html lang="tr">
       <head>
         <meta charset="UTF-8">
-        <title>${currentTitle}</title>
+        <title>${String(currentTitle || '').replace(/[<>&"]/g, '')}</title>
         <style>
           @page { size: A4 portrait; margin: 20mm 25mm 20mm 25mm; }
           body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.45; color: #000; margin: 0; padding: 0; background: #fff; }
@@ -143,7 +144,7 @@ export const EbysTipTapEditorTab: React.FC<EbysTipTapEditorTabProps> = ({
         </style>
       </head>
       <body>
-        ${currentHtml}
+        ${sanitizeHtml(currentHtml)}
         <script>
           window.onload = function() {
             window.print();

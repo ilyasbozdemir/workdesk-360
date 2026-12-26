@@ -1,20 +1,37 @@
 import { IRequestHandler } from '../../../core/mediator/types'
 import { SaveDosyaSablonVeriCommand } from './SaveDosyaSablonVeriCommand'
 import { SaveDosyaSablonVeriResultDto } from '../dtos/DosyaSablonVeriDto'
-import { dbClient } from '../../../services/db/dbClient'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 export class SaveDosyaSablonVeriCommandHandler implements IRequestHandler<
   SaveDosyaSablonVeriCommand,
   SaveDosyaSablonVeriResultDto
 > {
   async handle(command: SaveDosyaSablonVeriCommand): Promise<SaveDosyaSablonVeriResultDto> {
-    await dbClient.run(
-      `INSERT INTO DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, veri_json, is_active, is_deleted, updated_at)
-       VALUES (?, ?, ?, 1, 0, CURRENT_TIMESTAMP)
-       ON CONFLICT(dosya_id, sablon_kodu)
-       DO UPDATE SET veri_json = excluded.veri_json, is_active = 1, is_deleted = 0, updated_at = CURRENT_TIMESTAMP`,
-      [command.dosyaId, command.sablonKodu, command.veriJson]
-    )
+    let parsedData: Record<string, unknown> = {}
+    if (command.veriJson) {
+      try {
+        const parsed = JSON.parse(command.veriJson)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          parsedData = parsed as Record<string, unknown>
+        }
+      } catch {
+        throw new Error('Geçersiz belge JSON verisi.')
+      }
+    }
+
+    const res = await getProcurementClient().saveDocumentInstance({
+      dosyaId: command.dosyaId,
+      templateKey: command.sablonKodu,
+      data: parsedData,
+      revisionReason: 'MANUAL_SAVE'
+    })
+
+    if (!res.success) {
+      const errMsg =
+        typeof res.error === 'string' ? res.error : res.error?.message
+      throw new Error(errMsg || 'Belge verisi kaydedilemedi.')
+    }
 
     return {
       success: true,

@@ -5,7 +5,9 @@ import {
   getStageById,
   getStageForTemplate,
   filterTemplatesByStage,
-  getAdjacentStageTemplate
+  getAdjacentStageTemplate,
+  resolveDocumentTemplateCode,
+  guessDocumentTemplateCodeFromFileName
 } from '../ProcurementStages'
 
 describe('ProcurementStages (Direct Procurement Core)', () => {
@@ -20,7 +22,7 @@ describe('ProcurementStages (Direct Procurement Core)', () => {
     expect(getStageById('ihtiyac-raporu')).toEqual(IHTIYAC_RAPORU_STAGE)
     expect(getStageById(1)?.key).toBe('1-ihtiyac-tespiti-ve-baslangic')
     expect(getStageById('3-siparis-ve-sozlesme')?.id).toBe(3)
-    expect(getStageById(4)?.shortName).toBe('4. Kabul & Ödeme')
+    expect(getStageById(4)?.shortName).toBe('4. Muayene & Kabul & Ödeme')
     expect(getStageById(null)).toBeUndefined()
   })
 
@@ -62,5 +64,29 @@ describe('ProcurementStages (Direct Procurement Core)', () => {
 
     const prev = getAdjacentStageTemplate('harcama-talimati', 1, mockTemplates, 'prev')
     expect(prev?.id).toBe('luzum-muzekkeresi')
+  })
+
+  it('resolveDocumentTemplateCode: etiket, alias ve kodları tek kaynaktan çözümler', () => {
+    expect(resolveDocumentTemplateCode('İhtiyaç Listesi')).toBe('ihtiyac-listesi')
+    expect(resolveDocumentTemplateCode('Lüzum Onay Eki')).toBe('luzum-muzekkeresi-onay-eki')
+    expect(resolveDocumentTemplateCode('Doğrudan Temin Onay Belgesi')).toBe('dogrudan-temin-onay-belgesi')
+    expect(resolveDocumentTemplateCode('Sonuç Onay Belgesi')).toBe('dogrudan-temin-onay-belgesi')
+    expect(resolveDocumentTemplateCode('Araştırma Mektubu')).toBe('arastirma-mektubu')
+    expect(resolveDocumentTemplateCode('Yaklaşık Maliyet Araştırma Mektubu')).toBe('arastirma-mektubu')
+    expect(resolveDocumentTemplateCode('Birim Fiyat Teklif Cetveli')).toBe('birim-fiyat-teklif-cetveli')
+    expect(resolveDocumentTemplateCode('Piyasa Fiyat Tutanağı')).toBe('piyasa-fiyat-arastirma-tutanagi')
+    expect(resolveDocumentTemplateCode('Kabul ve Sipariş Formu')).toBe('kabul-edilen-teklif')
+    expect(resolveDocumentTemplateCode('TİF')).toBe('tasinir-islem-fisi')
+    expect(resolveDocumentTemplateCode('Ödeme Emri')).toBe('odeme-emri-belgesi')
+    expect(resolveDocumentTemplateCode('Klasör Kapağı')).toBe('arsiv-etiketi')
+    expect(resolveDocumentTemplateCode('Dosya Kapağı')).toBe('dogrudan-temin-dosyasi')
+    expect(resolveDocumentTemplateCode('Bilinmeyen Belge')).toBe('bilinmeyen-belge')
+  })
+
+  it('guessDocumentTemplateCodeFromFileName: dosya adından şablon kodunu tahmin eder', () => {
+    expect(guessDocumentTemplateCodeFromFileName('Harcama Talimatı Onayı.pdf')).toBe('harcama-talimati')
+    expect(guessDocumentTemplateCodeFromFileName('piyasa_fiyat_tutanak.pdf')).toBe('piyasa-fiyat-arastirma-tutanagi')
+    expect(guessDocumentTemplateCodeFromFileName('Muayene Kabul.pdf')).toBe('muayene-kabul-tutanagi')
+    expect(guessDocumentTemplateCodeFromFileName('rastgele.pdf')).toBe('')
   })
 })
