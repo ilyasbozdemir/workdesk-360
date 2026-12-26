@@ -1,23 +1,24 @@
-import React from 'react'
-import { AITextGeneratorModal } from '../../components/ui/AITextGeneratorModal'
-import { persist2886ActiveDosya } from '../../components/layout/temin-selector/teminSelector.storage'
+import React from "react";
+import { AITextGeneratorModal } from "../../components/ui/AITextGeneratorModal";
+import { persist2886ActiveDosya } from "../../components/layout/temin-selector/teminSelector.storage";
 
 // Modular Subcomponents & Helpers
-import { ActiveDosyaCard } from './components/ActiveDosyaCard'
-import { HomeHero } from './components/HomeHero'
-import { HomeKpiCards } from './components/HomeKpiCards'
-import { CostDistributionSection } from './components/CostDistributionSection'
-import { LivePipelineSection } from './components/LivePipelineSection'
-import { InstitutionCardV2 } from './components/InstitutionCardV2'
-import { AnnouncementsCardV2 } from './components/AnnouncementsCardV2'
-import { AiMissingModal } from './components/AiMissingModal'
-import { KikLimitVeBirimAnalizSection } from './components/KikLimitVeBirimAnalizSection'
-import { getDtFileColor, getDtFileText } from './components/home.helpers'
-import { useHomeLogic } from './components/useHomeLogic'
-import { APP_ROUTES } from '../../constants/routeConstants'
-import { formatTRY } from '@renderer/utils/formatters'
+import { ActiveDosyaCard } from "./components/ActiveDosyaCard";
+import { HomeHero } from "./components/HomeHero";
+import { HomeKpiCards } from "./components/HomeKpiCards";
+import { HomeChartsSection } from "./components/HomeChartsSection";
+import { CostDistributionSection } from "./components/CostDistributionSection";
+import { LivePipelineSection } from "./components/LivePipelineSection";
+import { InstitutionCardV2 } from "./components/InstitutionCardV2";
+import { AnnouncementsCardV2 } from "./components/AnnouncementsCardV2";
+import { AiMissingModal } from "./components/AiMissingModal";
+import { KikLimitVeBirimAnalizSection } from "./components/KikLimitVeBirimAnalizSection";
+import { getDtFileColor, getDtFileText } from "./components/home.helpers";
+import { useHomeLogic } from "./components/useHomeLogic";
+import { APP_ROUTES } from "../../constants/routeConstants";
+import { formatTRY } from "@renderer/utils/formatters";
 
-const formatCurrency = (value: number): string => formatTRY(value || 0)
+const formatCurrency = (value: number): string => formatTRY(value || 0);
 
 export default function HomeScreen(): React.JSX.Element {
   const {
@@ -60,8 +61,8 @@ export default function HomeScreen(): React.JSX.Element {
     smartAlerts,
     filteredDosyalar,
     activeDosya,
-    resolveAsamaDetails
-  } = useHomeLogic()
+    resolveAsamaDetails,
+  } = useHomeLogic();
 
   return (
     <div className="flex flex-col gap-6 w-full max-w-412.5 mx-auto pb-12 animate-in fade-in slide-in-from-bottom-3 duration-500 text-slate-800 dark:text-slate-100">
@@ -75,18 +76,18 @@ export default function HomeScreen(): React.JSX.Element {
           getDtFileText={getDtFileText}
           formatCurrency={formatCurrency}
           onOpenAi={(dosya) => {
-            setSelectedFileForAI(dosya)
+            setSelectedFileForAI(dosya);
             if (isAiConfigured) {
-              setShowAIModal(true)
+              setShowAIModal(true);
             } else {
-              setShowAiMissingModal(true)
+              setShowAiMissingModal(true);
             }
           }}
           onClose={() => {
             if ((activeDosya as any)?.ihaleKayitNo) {
-              persist2886ActiveDosya(null)
+              persist2886ActiveDosya(null);
             } else {
-              setActiveDosyaId(null)
+              setActiveDosyaId(null);
             }
           }}
         />
@@ -96,7 +97,7 @@ export default function HomeScreen(): React.JSX.Element {
       <HomeHero
         procurementMode={procurementMode}
         onSwitchMode={switchProcurementMode}
-        isIhale={isIhale || procurementMode === 'devlet_ihale_2886'}
+        isIhale={isIhale || procurementMode === "devlet_ihale_2886"}
         currentDate={currentDate}
         greeting={greeting}
         adminName={adminName}
@@ -107,21 +108,19 @@ export default function HomeScreen(): React.JSX.Element {
         stats={stats}
         onOpenAi={() => {
           setSelectedFileForAI({
-            temin_no:
-              procurementMode === 'devlet_ihale_2886'
-                ? '2886-ASISTAN'
-                : isIhale
-                  ? 'İHALE-ASISTAN'
-                  : 'TEMIN-ASISTAN',
-            konu:
-              procurementMode === 'devlet_ihale_2886'
-                ? '2886 Devlet İhale Kanunu (Satış, Kiralama, Takdir & Açık Artırma) Mevzuat Desteği'
-                : isIhale
-                  ? 'Kamu İhale Mevzuatı (KİK 19/21), Şartname ve Hakediş Karar Desteği'
-                  : 'Doğrudan Temin (KİK 22/d), Piyasa Araştırması ve Harcama Karar Desteği',
-            yaklasik_maliyet: stats.toplamYaklasikMaliyet
-          })
-          setShowAIModal(true)
+            temin_no: procurementMode === "devlet_ihale_2886"
+              ? "2886-ASISTAN"
+              : isIhale
+              ? "İHALE-ASISTAN"
+              : "TEMIN-ASISTAN",
+            konu: procurementMode === "devlet_ihale_2886"
+              ? "2886 Devlet İhale Kanunu (Satış, Kiralama, Takdir & Açık Artırma) Mevzuat Desteği"
+              : isIhale
+              ? "Kamu İhale Mevzuatı (KİK 19/21), Şartname ve Hakediş Karar Desteği"
+              : "Doğrudan Temin (KİK 22/d), Piyasa Araştırması ve Harcama Karar Desteği",
+            yaklasik_maliyet: stats.toplamYaklasikMaliyet,
+          });
+          setShowAIModal(true);
         }}
         onShowAiMissing={() => setShowAiMissingModal(true)}
         smartAlerts={smartAlerts}
@@ -132,6 +131,13 @@ export default function HomeScreen(): React.JSX.Element {
         stats={stats}
         isLoading={isLoading}
         kikLimit={kikLimit}
+        formatCurrency={formatCurrency}
+      />
+
+      {/* 3.5. İNTERAKTİF GRAFİKLER (Aylık Trend & Birim Bazlı Harcamalar) */}
+      <HomeChartsSection
+        stats={stats}
+        isLoading={isLoading}
         formatCurrency={formatCurrency}
       />
 
@@ -158,20 +164,20 @@ export default function HomeScreen(): React.JSX.Element {
             isAiConfigured={isAiConfigured}
             onOpenDosya={(id, dosya) => {
               if (dosya?.ihaleKayitNo || dosya?.islemTuru) {
-                persist2886ActiveDosya(dosya)
-                navigate({ to: APP_ROUTES.DEVLET_IHALE_2886 })
+                persist2886ActiveDosya(dosya);
+                navigate({ to: APP_ROUTES.DEVLET_IHALE_2886 });
               } else {
-                setActiveDosyaId(id as any)
-                navigate({ to: APP_ROUTES.TAKIP })
+                setActiveDosyaId(id as any);
+                navigate({ to: APP_ROUTES.DOSYA_DETAY });
               }
             }}
             onAiConsult={(dosya) => {
               if (!isAiConfigured) {
-                setShowAiMissingModal(true)
-                return
+                setShowAiMissingModal(true);
+                return;
               }
-              setSelectedFileForAI(dosya)
-              setShowAIModal(true)
+              setSelectedFileForAI(dosya);
+              setShowAIModal(true);
             }}
           />
 
@@ -210,25 +216,30 @@ export default function HomeScreen(): React.JSX.Element {
           isAdvisorMode={true}
           fieldName="TEMİN 360 AI Karar Desteği"
           title={`TEMİN 360 AI Asistanı - ${
-            selectedFileForAI.temin_no || selectedFileForAI.ihaleKayitNo || 'Mevzuat Rehberi'
+            selectedFileForAI.temin_no || selectedFileForAI.ihaleKayitNo ||
+            "Mevzuat Rehberi"
           }`}
           initialPrompt={`Aşağıdaki konu ve bütçe detaylarına sahip kamu satın alma süreci için çalışıyorum:\n- Dosya/Konu: ${
             selectedFileForAI.konu || selectedFileForAI.ihaleAdi
-          }\n- Tutar/Bedel: ${formatCurrency(
-            selectedFileForAI.yaklasik_maliyet || selectedFileForAI.muhammenBedel || 0
-          )}\n\nLütfen mevzuata uygun dikkat edilmesi gereken hususlar ve adımlar hakkında uzman tavsiyesi sun.`}
-          placeholderMappings={{
-            '[DOSYA_NO]':
-              selectedFileForAI.temin_no || selectedFileForAI.ihaleKayitNo || 'Belirtilmemiş',
-            '[DOSYA_KONU]': selectedFileForAI.konu || selectedFileForAI.ihaleAdi || 'Belirtilmemiş',
-            '[DOSYA_MALIYET]': formatCurrency(
-              selectedFileForAI.yaklasik_maliyet || selectedFileForAI.muhammenBedel || 0
+          }\n- Tutar/Bedel: ${
+            formatCurrency(
+              selectedFileForAI.yaklasik_maliyet ||
+                selectedFileForAI.muhammenBedel || 0,
             )
+          }\n\nLütfen mevzuata uygun dikkat edilmesi gereken hususlar ve adımlar hakkında uzman tavsiyesi sun.`}
+          placeholderMappings={{
+            "[DOSYA_NO]": selectedFileForAI.temin_no ||
+              selectedFileForAI.ihaleKayitNo || "Belirtilmemiş",
+            "[DOSYA_KONU]": selectedFileForAI.konu ||
+              selectedFileForAI.ihaleAdi || "Belirtilmemiş",
+            "[DOSYA_MALIYET]": formatCurrency(
+              selectedFileForAI.yaklasik_maliyet ||
+                selectedFileForAI.muhammenBedel || 0,
+            ),
           }}
           onClose={() => setShowAIModal(false)}
-          onApply={(text) => {
-            console.log('TEMİN 360 AI Yanıtı:', text)
-            setShowAIModal(false)
+          onApply={() => {
+            setShowAIModal(false);
           }}
           systemInstruction="Sen yetkin bir TEMİN 360 Kamu Satın Alma, Doğrudan Temin, 2886 Devlet İhale ve Hakediş mevzuat uzmanı ve karar destek asistanısın. Kullanıcıya net, Sayıştay denetim standartlarına uygun, pratik ve yasal tavsiyeler ver."
         />
@@ -239,10 +250,10 @@ export default function HomeScreen(): React.JSX.Element {
         isOpen={showAiMissingModal}
         onClose={() => setShowAiMissingModal(false)}
         onGoToSettings={() => {
-          setShowAiMissingModal(false)
-          navigate({ to: APP_ROUTES.AYARLAR, search: { tab: 'ai' } as any })
+          setShowAiMissingModal(false);
+          navigate({ to: APP_ROUTES.AYARLAR, search: { tab: "ai" } as any });
         }}
       />
     </div>
-  )
+  );
 }

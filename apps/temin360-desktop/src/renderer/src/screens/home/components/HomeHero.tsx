@@ -2,15 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   AlertTriangle,
+  Building2,
   ChevronLeft,
   ChevronRight,
+  Coins,
+  FileBarChart2,
   FileSpreadsheet,
   Gavel,
   Info,
   KeyRound,
+  Landmark,
   Plus,
   ShieldCheck,
   Sparkles,
+  Users,
   X
 } from 'lucide-react'
 import { APP_ROUTES } from '../../../constants/routeConstants'
@@ -82,19 +87,24 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
   onShowAiMissing,
   smartAlerts
 }) => {
+  const is2886Mode = procurementMode === 'devlet_ihale_2886'
   const isIhaleMode =
-    procurementMode === 'ihale' || (procurementMode !== 'dogrudan_temin' && Boolean(propIsIhale))
+    !is2886Mode &&
+    (procurementMode === 'ihale' || (procurementMode !== 'dogrudan_temin' && Boolean(propIsIhale)))
 
   const dogrudanTeminSayisi = Number(stats.dogrudanTeminSayisi || 0)
   const ihaleDosyaSayisi = Number(stats.ihaleDosyaSayisi || 0)
+  const kayitliFirmaSayisi = Number(stats.kayitliFirmaSayisi || 0)
   const displayName =
     adminName && !adminName.includes('YÖNETİCİ') ? adminName : adminUsername || 'İdare Yöneticisi'
   const roleLabel =
     adminTitle && !adminTitle.includes('YÖNETİCİ')
       ? adminTitle
-      : isIhaleMode
-        ? 'İhale Yetkilisi'
-        : 'Harcama Yetkilisi / Satın Alma'
+      : is2886Mode
+        ? '2886 İhale Yetkilisi'
+        : isIhaleMode
+          ? 'İhale Yetkilisi'
+          : 'Harcama Yetkilisi'
 
   const [dismissedIds, setDismissedIds] = useState<string[]>(() => readDismissedAlertIds())
   const [alertIndex, setAlertIndex] = useState(0)
@@ -148,86 +158,185 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
             isInfo: false
           }
 
+  const programCards = is2886Mode
+    ? [
+        {
+          to: APP_ROUTES.DEVLET_IHALE_2886,
+          title: '2886 İhale Masası',
+          subtitle: 'Satış & Kiralama',
+          icon: Landmark,
+          tone: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border-emerald-200/70 dark:border-emerald-900/50'
+        },
+        {
+          to: APP_ROUTES.DOSYALAR,
+          title: 'Tüm Dosyalar',
+          subtitle: `${ihaleDosyaSayisi} kayıt`,
+          icon: FileSpreadsheet,
+          tone: 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-200/70 dark:border-blue-900/50'
+        },
+        {
+          to: APP_ROUTES.FIRMALAR,
+          title: 'İstekli Firmalar',
+          subtitle: `${kayitliFirmaSayisi} firma`,
+          icon: Users,
+          tone: 'bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 border-teal-200/70 dark:border-teal-900/50'
+        },
+        {
+          to: APP_ROUTES.BUTCE_KOD,
+          title: 'Bütçe Kodları',
+          subtitle: '4 düzey tertip',
+          icon: Coins,
+          tone: 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-200/70 dark:border-amber-900/50'
+        },
+        {
+          to: APP_ROUTES.KURUM,
+          title: 'Kurum & Birimler',
+          subtitle: 'Yetkili & kodlar',
+          icon: Building2,
+          tone: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700'
+        },
+        {
+          to: APP_ROUTES.RAPORLAR,
+          title: 'Raporlar & Çıktı',
+          subtitle: 'Özet & belgeler',
+          icon: FileBarChart2,
+          tone: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border-indigo-200/70 dark:border-indigo-900/50'
+        }
+      ]
+    : isIhaleMode
+      ? [
+          {
+            to: APP_ROUTES.HARCAMA_MERKEZI,
+            title: 'Yeni İhale',
+            subtitle: '4734 Md. 19/21',
+            icon: Plus,
+            tone: 'bg-indigo-600 text-white border-indigo-600'
+          },
+          {
+            to: APP_ROUTES.DOSYALAR,
+            title: 'İhale Dosyaları',
+            subtitle: `${ihaleDosyaSayisi} dosya`,
+            icon: FileSpreadsheet,
+            tone: 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-200/70 dark:border-blue-900/50'
+          },
+          {
+            to: APP_ROUTES.FIRMALAR,
+            title: 'Firmalar',
+            subtitle: `${kayitliFirmaSayisi} kayıtlı`,
+            icon: Users,
+            tone: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border-emerald-200/70 dark:border-emerald-900/50'
+          },
+          {
+            to: APP_ROUTES.BUTCE_KOD,
+            title: 'Bütçe Kodları',
+            subtitle: '4 düzey tertip',
+            icon: Coins,
+            tone: 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-200/70 dark:border-amber-900/50'
+          },
+          {
+            to: APP_ROUTES.HAKEDIS,
+            title: 'Hakediş',
+            subtitle: 'İcmal & ödeme',
+            icon: Landmark,
+            tone: 'bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400 border-cyan-200/70 dark:border-cyan-900/50'
+          },
+          {
+            to: APP_ROUTES.RAPORLAR,
+            title: 'Raporlar',
+            subtitle: 'Analiz & çıktı',
+            icon: FileBarChart2,
+            tone: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700'
+          }
+        ]
+      : [
+          {
+            to: APP_ROUTES.YENI_DOSYA,
+            title: 'Yeni Temin',
+            subtitle: 'KİK Md. 22/d',
+            icon: Plus,
+            tone: 'bg-blue-600 text-white border-blue-600'
+          },
+          {
+            to: APP_ROUTES.DOSYALAR,
+            title: 'Dosyalar',
+            subtitle: `${dogrudanTeminSayisi} dosya`,
+            icon: FileSpreadsheet,
+            tone: 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-200/70 dark:border-blue-900/50'
+          },
+          {
+            to: APP_ROUTES.FIRMALAR,
+            title: 'Firmalar',
+            subtitle: `${kayitliFirmaSayisi} tedarikçi`,
+            icon: Users,
+            tone: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border-emerald-200/70 dark:border-emerald-900/50'
+          },
+          {
+            to: APP_ROUTES.BUTCE_KOD,
+            title: 'Bütçe Kodları',
+            subtitle: 'Tertip listesi',
+            icon: Coins,
+            tone: 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-200/70 dark:border-amber-900/50'
+          },
+          {
+            to: APP_ROUTES.KURUM,
+            title: 'Kurum & Birimler',
+            subtitle: 'Yetkili & imza',
+            icon: Building2,
+            tone: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700'
+          },
+          {
+            to: APP_ROUTES.RAPORLAR,
+            title: 'Raporlar',
+            subtitle: 'Özet & belgeler',
+            icon: FileBarChart2,
+            tone: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border-indigo-200/70 dark:border-indigo-900/50'
+          }
+        ]
+
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-      <div className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        {/* Sol: Tekil Mod Etiketi, Tarih ve Selamlama */}
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
-              {isIhaleMode ? (
-                <Gavel className="w-3.5 h-3.5" />
+    <div className="flex flex-col gap-3">
+      {/* Kompakt Üst Başlık Şeridi */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+              {is2886Mode ? (
+                <Landmark className="w-3 h-3" />
+              ) : isIhaleMode ? (
+                <Gavel className="w-3 h-3" />
               ) : (
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3 h-3" />
               )}
               <span>
-                {isIhaleMode
-                  ? 'Kamu İhale (4734 Md. 19/21)'
-                  : 'Doğrudan Temin (4734 KİK Md. 22/d)'}
+                {is2886Mode
+                  ? '2886 Devlet İhale'
+                  : isIhaleMode
+                    ? 'Kamu İhale (4734)'
+                    : 'Doğrudan Temin (22/d)'}
               </span>
             </span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="text-slate-500 dark:text-slate-400 font-medium inline-flex items-center gap-1.5">
+
+            <h1 className="text-base md:text-lg font-black text-slate-900 dark:text-white tracking-tight truncate">
+              {greeting}, {displayName}
+            </h1>
+
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+              {roleLabel}
+            </span>
+
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               {currentDate}
             </span>
           </div>
-
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h1 className="text-lg md:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-              {greeting}, {displayName}
-            </h1>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
-              {roleLabel}
-            </span>
-          </div>
-        </div>
-
-        {/* Sağ: Yalnızca Ana Aksiyon Butonları */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isIhaleMode ? (
-            <Link to={APP_ROUTES.HARCAMA_MERKEZI}>
-              <button
-                type="button"
-                className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Yeni İhale</span>
-              </button>
-            </Link>
-          ) : (
-            <Link to={APP_ROUTES.YENI_DOSYA}>
-              <button
-                type="button"
-                className="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Yeni Temin (22/d)</span>
-              </button>
-            </Link>
-          )}
-
-          <Link to={APP_ROUTES.DOSYALAR}>
-            <button
-              type="button"
-              className="h-9 px-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>
-                {isIhaleMode
-                  ? `İhale Dosyaları (${ihaleDosyaSayisi})`
-                  : `Dosyalar (${dogrudanTeminSayisi})`}
-              </span>
-            </button>
-          </Link>
 
           <button
             type="button"
             onClick={isAiConfigured ? onOpenAi : onShowAiMissing}
             className={
               isAiConfigured
-                ? 'h-9 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors'
-                : 'h-9 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-dashed border-slate-300 dark:border-slate-700 font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors'
+                ? 'h-8 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0'
+                : 'h-8 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-dashed border-slate-300 dark:border-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0'
             }
             title={
               isAiConfigured
@@ -243,76 +352,104 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
             <span>AI Asistan</span>
           </button>
         </div>
-      </div>
 
-      {/* Akıllı Durum Uyarısı (Varsa) */}
-      {activeAlert && (
-        <div
-          className={`px-5 py-2.5 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 ${alertStyles.wrap}`}
-        >
-          <div className={`flex items-center gap-2 text-xs min-w-0 ${alertStyles.text}`}>
-            {alertStyles.isInfo ? (
-              <Info className={`w-3.5 h-3.5 shrink-0 ${alertStyles.icon}`} />
-            ) : (
-              <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${alertStyles.icon}`} />
-            )}
-            <span className="min-w-0">
-              <strong className="font-bold">{activeAlert.title}:</strong>{' '}
-              <span className="text-slate-700 dark:text-slate-300">{activeAlert.message}</span>
-            </span>
-          </div>
+        {/* Akıllı Durum Uyarısı (Varsa) */}
+        {activeAlert && (
+          <div
+            className={`px-4 py-2 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 ${alertStyles.wrap}`}
+          >
+            <div className={`flex items-center gap-2 text-xs min-w-0 ${alertStyles.text}`}>
+              {alertStyles.isInfo ? (
+                <Info className={`w-3.5 h-3.5 shrink-0 ${alertStyles.icon}`} />
+              ) : (
+                <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${alertStyles.icon}`} />
+              )}
+              <span className="min-w-0">
+                <strong className="font-bold">{activeAlert.title}:</strong>{' '}
+                <span className="text-slate-700 dark:text-slate-300">{activeAlert.message}</span>
+              </span>
+            </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            {visibleAlerts.length > 1 && (
-              <div className="flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2.5 shrink-0">
+              {visibleAlerts.length > 1 && (
+                <div className="flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAlertIndex((i) => (i - 1 + visibleAlerts.length) % visibleAlerts.length)
+                    }
+                    className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                    aria-label="Önceki uyarı"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="tabular-nums px-0.5">
+                    {alertIndex + 1}/{visibleAlerts.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAlertIndex((i) => (i + 1) % visibleAlerts.length)}
+                    className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                    aria-label="Sonraki uyarı"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <Link
+                to={activeAlert.actionLink as unknown as string}
+                search={activeAlert.actionSearch as unknown as Record<string, unknown>}
+              >
                 <button
                   type="button"
-                  onClick={() =>
-                    setAlertIndex((i) => (i - 1 + visibleAlerts.length) % visibleAlerts.length)
-                  }
-                  className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                  aria-label="Önceki uyarı"
+                  className={`text-xs font-bold hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0 ${alertStyles.btn}`}
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
+                  {activeAlert.actionText} <ChevronRight className="w-3 h-3" />
                 </button>
-                <span className="tabular-nums px-0.5">
-                  {alertIndex + 1}/{visibleAlerts.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAlertIndex((i) => (i + 1) % visibleAlerts.length)}
-                  className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                  aria-label="Sonraki uyarı"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
+              </Link>
 
-            <Link
-              to={activeAlert.actionLink as unknown as string}
-              search={activeAlert.actionSearch as unknown as Record<string, unknown>}
-            >
               <button
                 type="button"
-                className={`text-xs font-bold hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0 ${alertStyles.btn}`}
+                onClick={() => handleDismissAlert(activeAlert)}
+                className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                title="Bu uyarıyı gizle"
+                aria-label="Bu uyarıyı gizle"
               >
-                {activeAlert.actionText} <ChevronRight className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => handleDismissAlert(activeAlert)}
-              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-              title="Bu uyarıyı gizle"
-              aria-label="Bu uyarıyı gizle"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      {/* Programa Göre Hızlı Erişim Kartları */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        {programCards.map((card) => {
+          const Icon = card.icon
+          return (
+            <Link
+              key={card.title}
+              to={card.to as unknown as string}
+              className="group p-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:shadow-xs transition-all flex items-center gap-2.5 min-w-0"
+            >
+              <div
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${card.tone}`}
+              >
+                <Icon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  {card.title}
+                </div>
+                <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  {card.subtitle}
+                </div>
+              </div>
+            </Link>
+          )
+        })}
+      </div>
     </div>
   )
 }

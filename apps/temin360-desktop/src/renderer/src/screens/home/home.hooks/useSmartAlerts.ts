@@ -42,21 +42,7 @@ export function useSmartAlerts(
       })
     }
 
-    // 3. Kodlar (Say2000i, e-Bütçe vs.)
-    if (!settings.kurumsalKod && !settings.harcamaBirimKodu && !settings.muhasebeBirimKodu) {
-      newAlerts.push({
-        id: 'missing_kurum_codes',
-        title: 'Birim Kodları Hatırlatması',
-        message:
-          'Muhasebat ve harcama birim kodlarınızı ekleyerek resmî yazışma ve evraklarınızın otomatik doldurulmasını sağlayabilirsiniz.',
-        type: 'info',
-        actionLink: '/kurum',
-        actionSearch: {},
-        actionText: 'Kodları Tanımla'
-      })
-    }
-
-    // 4. Aktif Dosya - Malzeme
+    // 3. Aktif Dosya - Malzeme
     if (activeDosyaId && activeSummary) {
       if (activeSummary.malzemeSayisi === 0) {
         newAlerts.push({
