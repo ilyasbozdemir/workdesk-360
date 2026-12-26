@@ -18,12 +18,19 @@ import {
 import { getAnonymousDeviceId } from '../utils/anonymousDevice'
 import { GlitchTipErrorAdapter } from './glitchTipAdapter'
 import { PostHogEventAdapter } from './postHogAdapter'
+import {
+  CompositeErrorTracker,
+  CompositeEventTracker,
+  ObservabilityAdapter
+} from './observabilityAdapter'
 
 let serviceInstance: TelemetryService | null = null
 let postHogAdapter: PostHogEventAdapter | null = null
 let glitchTipAdapter: GlitchTipErrorAdapter | null = null
+let observabilityAdapter: ObservabilityAdapter | null = null
 let isInitialized = false
 let globalHooksInstalled = false
+let detachElectronHandlers: (() => void) | null = null
 
 export function initMainTelemetry(options?: {
   env?: Record<string, string | undefined>
@@ -73,11 +80,38 @@ export function initMainTelemetry(options?: {
     fetchImpl: options?.fetchImpl
   })
 
+  const env = options?.env ?? process.env
+  const observabilityDisabled = env.TELEMETRY_DISABLED === 'true'
+  const observabilityEndpoint =
+    env.TELEMETRY_ENDPOINT?.trim() ||
+    (!isPackaged && env.NODE_ENV !== 'test' ? 'http://127.0.0.1:4318/api/ingest/events' : undefined)
+  const observabilityApiKey = env.TELEMETRY_API_KEY?.trim() || 'dev-local-key'
+
+  observabilityAdapter = new ObservabilityAdapter({
+    projectId: 'temin360-desktop',
+    environment:
+      config.environment === 'test'
+        ? 'development'
+        : config.environment,
+    release: config.release,
+    endpoint: observabilityEndpoint,
+    apiKey: observabilityApiKey,
+    enabled: !observabilityDisabled && Boolean(observabilityEndpoint),
+    batchSize: config.batchSize,
+    flushIntervalMs: config.flushIntervalMs,
+    requestTimeoutMs: config.requestTimeoutMs,
+    maxQueueSize: config.maxQueueSize
+  })
+
+  if (observabilityAdapter.isEnabled() && typeof app?.on === 'function') {
+    detachElectronHandlers = observabilityAdapter.getNodeClient().attachElectronHandlers(app)
+  }
+
   serviceInstance = new TelemetryService({
     config,
     processType: 'main',
-    eventTracker: postHogAdapter,
-    errorTracker: glitchTipAdapter
+    eventTracker: new CompositeEventTracker([postHogAdapter, observabilityAdapter]),
+    errorTracker: new CompositeErrorTracker([glitchTipAdapter, observabilityAdapter])
   })
 
   isInitialized = true
@@ -122,7 +156,8 @@ export function getMainTelemetryStatus(): TelemetryStatusSnapshot {
   const status = service.getStatus()
   return {
     ...status,
-    pendingEvents: postHogAdapter?.getPendingCount() ?? 0,
+    pendingEvents:
+      (postHogAdapter?.getPendingCount() ?? 0) + (observabilityAdapter?.getPendingCount() ?? 0),
     pendingErrors: glitchTipAdapter?.getPendingCount() ?? 0
   }
 }
@@ -180,8 +215,11 @@ export async function shutdownMainTelemetry(timeoutMs = 2000): Promise<void> {
 }
 
 export function resetMainTelemetryForTests(): void {
+  detachElectronHandlers?.()
+  detachElectronHandlers = null
   serviceInstance = null
   postHogAdapter = null
   glitchTipAdapter = null
+  observabilityAdapter = null
   isInitialized = false
 }

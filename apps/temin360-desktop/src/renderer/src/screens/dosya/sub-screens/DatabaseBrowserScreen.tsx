@@ -64,6 +64,7 @@ export function DatabaseBrowserScreen(): React.JSX.Element {
     handleInsertRow,
     handleDeleteRowConfirm,
     handleExportCsv,
+    handleExportSqlite,
     handleRunQuery
   } = useDatabaseBrowser()
 
@@ -152,6 +153,14 @@ export function DatabaseBrowserScreen(): React.JSX.Element {
                     <Download className="w-3.5 h-3.5" />
                     <span>Excel / CSV</span>
                   </button>
+                  <button
+                    onClick={handleExportSqlite}
+                    className="flex items-center gap-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 text-xs font-bold px-2.5 py-1 rounded-lg transition-all cursor-pointer border border-indigo-200 dark:border-indigo-800"
+                    title="Ham .sqlite / .db olarak dışa aktar (DB Browser ile şifreli alanları test etmek için)"
+                  >
+                    <Database className="w-3.5 h-3.5" />
+                    <span>.sqlite / .db</span>
+                  </button>
                 </>
               )}
 
@@ -211,15 +220,36 @@ export function DatabaseBrowserScreen(): React.JSX.Element {
 
           {/* System Relational Warning Banner */}
           {activeTab === 'data' && (
-            <div className="mb-3 p-2.5 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/40 rounded-xl text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2 shrink-0">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <>
+              <div className="mb-2.5 p-2.5 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-900/40 rounded-xl text-[11px] text-indigo-900 dark:text-indigo-200 flex items-start gap-2 shrink-0">
+                <Database className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                <div>
+                  <strong>Şifreleme Doğrulama Rehberi:</strong> Üstteki{' '}
+                  <strong>.sqlite / .db</strong> butonuyla ham veritabanını dışa aktarıp DB Browser
+                  for SQLite ile açın. Şu tablo/kolonlarda düz metin değil{' '}
+                  <code className="px-1 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 font-mono text-[10px]">
+                    enc:v1:...
+                  </code>{' '}
+                  görürsünüz:{' '}
+                  <strong>TANIM_Firma</strong> (<code>tc_kimlik_no</code>, <code>vergi_no</code>,{' '}
+                  <code>iban</code>, <code>telefon</code>, <code>email</code>, <code>adres</code>),{' '}
+                  <strong>TANIM_Personel</strong> (<code>sicil_no</code>, <code>telefon</code>,{' '}
+                  <code>eposta</code>), <strong>TANIM_FirmaBankaHesabi</strong> (<code>iban</code>,{' '}
+                  <code>hesap_no</code>), <strong>DATA_TeminKomisyon</strong> (<code>ad_soyad</code>,{' '}
+                  <code>unvan</code>, <code>gorev</code>, <code>rol</code>,{' '}
+                  <code>vekalet_unvani</code>, <code>birim</code>).
+                </div>
+              </div>
+              <div className="mb-3 p-2.5 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/40 rounded-xl text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2 shrink-0">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
                 <strong>⚠️ Sistem ve İlişkili ID Uyarısı:</strong> Primary Key (<code>PK</code>),
                 Foreign Key (<code>FK</code> / <code>*_id</code>) veya sistem durum alanlarını
                 değiştirirken veya bu satırları silerken dikkatli olun. Bu veriler diğer tablolarla
                 (Dosya, Firma, Kalemler, Belge vb.) ilişkilidir.
               </span>
-            </div>
+              </div>
+            </>
           )}
 
           {/* Interactive Screen Content */}

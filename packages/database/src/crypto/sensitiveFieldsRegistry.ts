@@ -23,9 +23,9 @@ export interface SensitiveTablePolicy {
  * TEMİN 360 Alan Bazlı Veri Sınıflandırma Politikası (L4 + L3).
  * Mimari karar gereği:
  * - Bütün tablolar otomatik şifrelenmez; yalnızca hassas kişisel, kimlik, vergi, banka,
- *   iletişim ve belge snapshot/JSON alanları şifrelenir.
- * - `TANIM_Firma.unvan` ve `TANIM_Personel.ad_soyad` / `DATA_TeminKomisyon.ad_soyad`
- *   L2 (kurumsal süreç/sıralama verisi) olarak açık bırakılır.
+ *   iletişim, komisyon üye bilgileri ve belge snapshot/JSON alanları şifrelenir.
+ * - `TANIM_Firma.unvan` ve `TANIM_Personel.ad_soyad` L2 (kurumsal süreç/sıralama verisi)
+ *   olarak açık bırakılır.
  */
 export const SENSITIVE_TABLE_POLICIES: readonly SensitiveTablePolicy[] = [
   {
@@ -123,6 +123,10 @@ export const SENSITIVE_TABLE_POLICIES: readonly SensitiveTablePolicy[] = [
   {
     tableName: 'DATA_IhtiyacRaporu',
     encryptedColumns: ['belge_snapshot_json', 'notlar']
+  },
+  {
+    tableName: 'DATA_TeminKomisyon',
+    encryptedColumns: ['ad_soyad', 'unvan', 'gorev', 'rol', 'vekalet_unvani', 'birim']
   },
   {
     tableName: 'DATA_TeminKomisyonHistory',

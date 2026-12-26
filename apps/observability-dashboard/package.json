@@ -1,0 +1,31 @@
+{
+  "name": "observability-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted & embeddable Sentry-style error tracking, performance and analytics server + dashboard for WorkDesk 360 desktop apps",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@worksuite-360/telemetry-core": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node ./dist/cli.js",
+    "dev": "tsc && node ./dist/cli.js",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.7"
+  }
+}

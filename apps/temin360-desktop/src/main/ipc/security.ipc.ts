@@ -1,5 +1,6 @@
-import { ipcMain, dialog } from 'electron'
+import { app, ipcMain, dialog } from 'electron'
 import fs from 'fs'
+import path from 'path'
 import { workspaceManager } from '../database/workspace'
 import { workspaceKeyring } from '../security/workspaceKeyring'
 import { validateIpcSender } from './utils/senderGuard'
@@ -78,13 +79,46 @@ export function registerSecurityIpcHandlers(): void {
     const keyId = workspaceKeyring.getActiveEncryptionMeta()?.keyId || 'unknown'
     const safeInst = (wsMeta?.institution || 'TEMIN360').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)
 
+    const safeDir = path.join(app.getPath('documents'), 'TEMIN360_Guvenli_Kurtarma')
+    if (!fs.existsSync(safeDir)) {
+      fs.mkdirSync(safeDir, { recursive: true, mode: 0o700 })
+    }
+
     const { canceled, filePath } = await dialog.showSaveDialog({
-      title: 'TEMİN 360 Acil Kurtarma Anahtarı Kitini Kaydet',
-      defaultPath: `${safeInst}_Kurtarma_Anahtari_${keyId.slice(0, 8)}.txt`,
+      title: 'TEMİN 360 Acil Kurtarma Anahtarı Kitini Güvenli Yere Kaydet',
+      defaultPath: path.join(safeDir, `${safeInst}_Kurtarma_Anahtari_${keyId.slice(0, 8)}.txt`),
       filters: [{ name: 'Metin Dosyası', extensions: ['txt'] }]
     })
     if (canceled || !filePath) {
       return { success: false, canceled: true }
+    }
+
+    // Bulut senkronizasyonu (Google Drive, OneDrive, Dropbox vb.) veya paylaşılan/açık dizin uyarısı
+    const normalizedTarget = filePath.toLowerCase()
+    const riskySegments = [
+      'google drive',
+      'gdrive',
+      'onedrive',
+      'dropbox',
+      'icloud',
+      '\\downloads\\',
+      '/downloads/'
+    ]
+    const isRiskyLocation = riskySegments.some((seg) => normalizedTarget.includes(seg))
+    if (isRiskyLocation) {
+      const confirm = await dialog.showMessageBox({
+        type: 'warning',
+        title: 'Güvenlik Uyarısı — Riskli Kayıt Konumu',
+        message: 'Kurtarma anahtarını bulut veya İndirilenler klasörüne kaydetmek üzeresiniz.',
+        detail:
+          'Bu dosya şifreli verilerinizi açabilen Acil Kurtarma Anahtarını içerir. Harici USB bellek veya şifreli kasa kullanmanız önerilir. Yine de bu konuma kaydedilsin mi?',
+        buttons: ['İptal Et', 'Yine de Kaydet'],
+        defaultId: 0,
+        cancelId: 0
+      })
+      if (confirm.response !== 1) {
+        return { success: false, canceled: true }
+      }
     }
 
     const lines = [
@@ -104,6 +138,8 @@ export function registerSecurityIpcHandlers(): void {
       '2. Parolanızı unuttuğunuzda veya dosyayı farklı bir bilgisayara',
       '   taşıdığınızda şifreli alanları bu anahtarla açabilirsiniz.',
       '3. Bu anahtarı e-posta, sohbet veya ortak ağ klasörlerinde paylaşmayın.',
+      '4. Hem parolanızı hem bu kurtarma anahtarını kaybederseniz şifreli',
+      '   veriler geliştirici dahil kimse tarafından çözülemez.',
       '============================================================',
       ''
     ]

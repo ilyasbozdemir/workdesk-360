@@ -1,5 +1,5 @@
 import React from 'react'
-import { Mail } from 'lucide-react'
+import { Mail, ShieldAlert } from 'lucide-react'
 
 interface LockScreenSendCodeProps {
   loading: boolean
@@ -29,6 +29,14 @@ export function LockScreenSendCode({
         kullanımlık, 10 dakika geçerli 6 haneli bir doğrulama kodu gönderilir. Çalışma dosyalarınız
         bu işlemden etkilenmez.
       </p>
+      <div className="flex gap-2 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed">
+        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+        <span>
+          Kayıtlı e-posta bağlantınız ve/veya acil kurtarma anahtarınız olduğu sürece hesabınız
+          kurtarılabilir. <strong>İkisine de erişiminiz yoksa</strong> şifreli hassas veriler (
+          <code>AES-256-GCM</code>) <strong>geliştirici dahil kimse tarafından çözülemez.</strong>
+        </span>
+      </div>
       <div>
         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 ml-1">
           Kayıtlı E-posta Adresi

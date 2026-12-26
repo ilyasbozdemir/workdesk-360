@@ -1,5 +1,7 @@
-import { ipcMain } from 'electron'
+import { dialog, ipcMain } from 'electron'
+import path from 'path'
 import { workspaceManager, ensureSchemaIntegrity } from '../../database/workspace'
+import { validateIpcSender } from '../utils/senderGuard'
 
 /**
  * <summary>
@@ -16,6 +18,44 @@ export function registerDbSchemaHandlers(): void {
    * </summary>
    * <returns>Şablon editöründe kullanılabilecek alan etiketleri ve sözlük nesnesi</returns>
    */
+  ipcMain.handle('db:export-sqlite', async (event) => {
+    validateIpcSender(event, 'db:export-sqlite')
+    try {
+      const db = workspaceManager.getDb()
+      if (!db) {
+        return { success: false, error: 'Aktif veritabanı bulunamadı.' }
+      }
+
+      const curFile = workspaceManager.getCurrentFilePath()
+      const baseName = curFile
+        ? path.basename(curFile).replace(/\.temin$/i, '')
+        : 'temin360-export'
+      const timestamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
+
+      const saveResult = await dialog.showSaveDialog({
+        title: 'Ham SQLite Veritabanını Dışa Aktar (.sqlite / .db)',
+        defaultPath: `${baseName}_${timestamp}.sqlite`,
+        filters: [
+          { name: 'SQLite Veritabanı', extensions: ['sqlite', 'db'] },
+          { name: 'Tüm Dosyalar', extensions: ['*'] }
+        ]
+      })
+
+      if (saveResult.canceled || !saveResult.filePath) {
+        return { success: false, canceled: true }
+      }
+
+      // Consistent snapshot preserving exact on-disk values (enc:v1:... encrypted cells stay encrypted)
+      await db.backup(saveResult.filePath)
+      return { success: true, filePath: saveResult.filePath }
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'SQLite dışa aktarma hatası.'
+      }
+    }
+  })
+
   ipcMain.handle('db:get-schema-dict', async () => {
     try {
       const schemaDict = {

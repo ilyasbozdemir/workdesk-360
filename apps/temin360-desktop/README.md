@@ -121,6 +121,38 @@ dosya.temin
 
 ---
 
+## 🔐 Veri Güvenliği, Şifreleme ve Kurtarma
+
+- **Hassas alan şifrelemesi:** Kurum ve firmalara ait hassas bilgiler ile ekli
+  dosyalar çalışma alanı içinde şifreli olarak saklanır; uygulama dışında
+  doğrudan okunamaz.
+- **Çoklu cihaz erişimi:** `.temin` çalışma dosyanızı farklı bir bilgisayara
+  taşıdığınızda (veya Google Drive yedeğinden indirdiğinizde) kendi uygulama
+  şifrenizle güvenle açabilirsiniz.
+- **Şifre unutma ve kurtarma:** Kayıtlı e-posta bağlantısı / doğrulama kodu ve
+  **Acil Kurtarma Anahtarı** sayesinde erişim kurtarılabilir. Kurtarma kiti
+  istendiğinde **Ayarlar → Güvenlik** bölümünden güncel hâliyle güvenli yerel
+  bir klasöre kaydedilebilir; bulut veya paylaşılan klasörlerde saklanması
+  önerilmez.
+- **E-posta kurulumu (önerilir):** Şifre kurtarma ve şifreli dosya/yedeklerin
+  adresinize ulaşabilmesi için yeni dosya oluştururken e-posta (SMTP)
+  bağlantınızı tamamlamanız önerilir.
+- **Kendiniz deneyin:** Uygulamadaki **SQLite Veritabanı Gezgini** ekranından
+  **`.sqlite / .db`** butonuyla ham veritabanını dışa aktarıp DB Browser for
+  SQLite ile açabilirsiniz. Şu hassas kolonların düz metin değil şifreli
+  olduğunu doğrudan görebilirsiniz:
+  - `TANIM_Firma`: `tc_kimlik_no`, `vergi_no`, `iban`, `telefon`, `email`,
+    `adres`
+  - `TANIM_Personel`: `sicil_no`, `telefon`, `eposta`
+  - `TANIM_FirmaBankaHesabi`: `iban`, `hesap_no`, `hesap_sahibi`
+  - `DATA_TeminKomisyon`: `ad_soyad`, `unvan`, `gorev`, `rol`, `vekalet_unvani`,
+    `birim`
+- **Önemli uyarı:** Hem uygulama şifrenizi hem de acil kurtarma anahtarınızı
+  kaybederseniz şifreli veriler **geliştirici dahil kimse tarafından
+  çözülemez**.
+
+---
+
 ## ☁️ Google Drive Yedekleme, Senkronizasyon Sınırları ve Çok Kullanıcılı Mimari
 
 TEMİN 360, **Google Drive modunu bu kapsama kadar destekler:**
