@@ -329,8 +329,10 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
     console.log('[Stage 4 Test] SQLite DATA_TeminKalemTeklif ve firma teklif toplamları (7500 TL vs 7000 TL) doğrulandı.')
 
     // Formu kapatıp Step 2 özetine dön
-    const backBtn = page.locator('button[title="Geri Dön / Kapat"]').first()
-    if (await backBtn.isVisible()) {
+    const backBtn = page
+      .locator('button:has-text("Özete Dön"), button[title="Geri Dön / Kapat"]')
+      .first()
+    if (await backBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await backBtn.click()
     }
     await page.waitForTimeout(500)
