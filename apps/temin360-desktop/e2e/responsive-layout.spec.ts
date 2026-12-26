@@ -4,6 +4,7 @@ import {
   launchTestApp,
   takeE2EScreenshot,
   DESKTOP_TEST_FILE,
+  createIsolatedFixtureCopy,
   TestAppInstance
 } from './helpers/electronHelper'
 
@@ -187,7 +188,8 @@ test.describe('E2E: Küçük ekran ve ölçekleme için responsive yerleşim', (
   test.beforeAll(async () => {
     test.setTimeout(120000)
     expect(fs.existsSync(DESKTOP_TEST_FILE)).toBe(true)
-    appInstance = await launchTestApp([DESKTOP_TEST_FILE])
+    const workingFile = createIsolatedFixtureCopy(DESKTOP_TEST_FILE, 'responsive')
+    appInstance = await launchTestApp([workingFile])
     const { page } = appInstance
 
     await page.waitForLoadState('domcontentloaded')

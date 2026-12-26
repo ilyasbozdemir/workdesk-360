@@ -7,6 +7,8 @@ import {
   takeE2EScreenshot,
   DESKTOP_TEST_FILE,
   DESKTOP_TEST_DIR,
+  createIsolatedFixtureCopy,
+  unlockEncryptedIfPrompted,
   TestAppInstance
 } from './helpers/electronHelper'
 
@@ -35,8 +37,10 @@ test.describe('E2E: Farklı Kaydet (Save As) ve Yeniden Açma Akışı Testi', (
   test('Farklı Kaydet işlemi yeni dosyayı oluşturmalı, uygulama kapatıldıktan sonra yeni dosya açılabilmelidir', async () => {
     expect(fs.existsSync(DESKTOP_TEST_FILE)).toBe(true)
 
-    // 1. Orijinal test dosyası ile uygulamayı başlat
-    appInstance = await launchTestApp([DESKTOP_TEST_FILE])
+    const workingSource = createIsolatedFixtureCopy(DESKTOP_TEST_FILE, 'save-as-src')
+
+    // 1. Orijinal test dosyasının izole kopyası ile uygulamayı başlat
+    appInstance = await launchTestApp([workingSource])
     const { page, electronApp } = appInstance
 
     await page.waitForLoadState('domcontentloaded')
@@ -70,10 +74,17 @@ test.describe('E2E: Farklı Kaydet (Save As) ve Yeniden Açma Akışı Testi', (
     expect(fs.existsSync(saveAsTarget)).toBe(true)
     expect(fs.statSync(saveAsTarget).size).toBeGreaterThan(0)
 
-    const zip = new AdmZip(saveAsTarget)
-    const entries = zip.getEntries()
-    expect(entries.some((e) => e.entryName === 'meta.json')).toBe(true)
-    expect(entries.some((e) => e.entryName.endsWith('.sqlite'))).toBe(true)
+    const rawBytes = fs.readFileSync(saveAsTarget)
+    const isEncryptedPkg = rawBytes.subarray(0, 8).toString('ascii') === 'TM36PKG1'
+    if (!isEncryptedPkg) {
+      const zip = new AdmZip(rawBytes)
+      const entries = zip.getEntries()
+      expect(entries.some((e) => e.entryName === 'meta.json')).toBe(true)
+      expect(entries.some((e) => e.entryName.endsWith('.sqlite'))).toBe(true)
+    } else {
+      // Şifreli TM36PKG1 paketi: başlık ve şifreli yük boyutu geçerli olmalı
+      expect(rawBytes.length).toBeGreaterThan(64)
+    }
 
     await takeE2EScreenshot(page, '07-after-save-as.png')
 
@@ -89,6 +100,7 @@ test.describe('E2E: Farklı Kaydet (Save As) ve Yeniden Açma Akışı Testi', (
     const newPage = appInstance.page
 
     await newPage.waitForLoadState('domcontentloaded')
+    await unlockEncryptedIfPrompted(newPage, '123456', 6000)
     const newInstitution = newPage.locator('text=E2E Otomasyon Test Kurumu').first()
     await expect(newInstitution).toBeVisible({ timeout: 20000 })
 

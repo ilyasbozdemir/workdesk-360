@@ -174,7 +174,7 @@ test.describe('Aşama 3: İhtiyaç ve Kalem İşlemleri (Gerçek UI ve Kalıcıl
 
     // 1. Kalemi doldur: A4 Fotokopi Kağıdı
     const kalem1Adi = 'Aşama 3 Kalem 1 - A4 Fotokopi Kağıdı'
-    const nameInput = page.locator('input[placeholder*="Fotokopi Kağıdı"], input[placeholder*="Örn:"]').first()
+    const nameInput = page.locator('input[placeholder*="Fotokopi Kağıdı"]').first()
     await nameInput.fill(kalem1Adi)
 
     // Formu gönder

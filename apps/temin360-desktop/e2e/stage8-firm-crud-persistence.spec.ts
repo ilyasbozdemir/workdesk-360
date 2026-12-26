@@ -223,7 +223,7 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
           dosyaId,
           teminFirmaId: linkB,
           patch: {
-            yasaklilik_durumu: 'Temiz',
+            yasaklilik_durumu: 'Yasaklı Değil',
             yasaklilik_belgesi: 'attachments/beta-ekap-temiz.pdf'
           }
         })
@@ -365,7 +365,7 @@ test.describe('Aşama 8 Adım 4: DirectProcurementCore Firma CRUD & .temin Kalı
       (f) => f.unvan === 'Gamma UI E2E Ltd.'
     )
     expect(persistedBeta).toBeDefined()
-    expect(persistedBeta?.yasaklilik_durumu).toBe('Temiz')
+    expect(persistedBeta?.yasaklilik_durumu).toBe('Yasaklı Değil')
     expect(persistedBeta?.yasaklilik_belgesi).toBe('attachments/beta-ekap-temiz.pdf')
     expect(persistedBeta?.offer_count).toBe(1)
     expect(persistedGamma).toBeDefined()

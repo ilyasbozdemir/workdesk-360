@@ -174,7 +174,7 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
 
     // Kalem 1: Dizüstü Bilgisayar i7 (Miktar: 10)
     const kalem1Adi = 'Aşama 6 Dizüstü Bilgisayar i7 16GB'
-    const nameInput = page.locator('input[placeholder*="Fotokopi Kağıdı"], input[placeholder*="Örn:"]').first()
+    const nameInput = page.locator('input[placeholder*="Fotokopi Kağıdı"]').first()
     await nameInput.fill(kalem1Adi)
 
     const miktarInput = page.locator('input[type="number"]').first()

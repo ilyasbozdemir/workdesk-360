@@ -1,4 +1,4 @@
-import { _electron as electron, ElectronApplication, Page } from '@playwright/test'
+import { _electron as electron, expect, ElectronApplication, Page } from '@playwright/test'
 import path from 'path'
 import os from 'os'
 import fs from 'fs'
@@ -308,6 +308,29 @@ export async function mockSaveFileDialog(
       filePath
     })
   }, targetFilePath)
+}
+
+export function createIsolatedFixtureCopy(sourceFile: string, tag: string): string {
+  const safeTag = tag.replace(/[^a-zA-Z0-9_-]/g, '-')
+  const target = path.join(DESKTOP_TEST_DIR, `temp-isolated-${safeTag}.temin`)
+  fs.copyFileSync(sourceFile, target)
+  return target
+}
+
+export async function unlockEncryptedIfPrompted(
+  page: Page,
+  password = '123456',
+  timeout = 4000
+): Promise<boolean> {
+  const unlockHeading = page.locator('text=Şifreli Çalışma Dosyasını Aç').first()
+  if (await unlockHeading.isVisible({ timeout }).catch(() => false)) {
+    const pwdInput = page.locator('input[type="password"]').first()
+    await pwdInput.fill(password)
+    await page.locator('button[type="submit"]').first().click()
+    await expect(unlockHeading).not.toBeVisible({ timeout: 15000 })
+    return true
+  }
+  return false
 }
 
 export async function takeE2EScreenshot(page: Page, fileName: string): Promise<string> {

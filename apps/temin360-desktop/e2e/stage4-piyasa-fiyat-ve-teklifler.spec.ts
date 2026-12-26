@@ -187,12 +187,11 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
       await newFirmButton.click({ force: true })
       const modalTitle = page.locator('text=Yeni Tedarikçi Firma Ekle').first()
       await expect(modalTitle).toBeVisible({ timeout: 10000 })
-      await page.locator('input[placeholder="Firma ticari ünvanı"]').first().fill(unvan)
-      const expandBtn = page.locator('button:has-text("Adres, Banka & Vergi Bilgilerini Göster")').first()
-      if (await expandBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await expandBtn.click()
-      }
-      await page.locator('input[placeholder="Vergi No"]').first().fill(vkn)
+      await page.locator('input[placeholder="Örn: Örnek Tedarik Ltd. Şti."]').first().fill(unvan)
+      await page.locator('input[placeholder="10 haneli VKN"]').first().fill(vkn)
+      const expandBtn = page.locator('button:has-text("Adres, İletişim & CRM Bilgilerini Göster")').first()
+      await expect(expandBtn).toBeVisible({ timeout: 5000 })
+      await expandBtn.click()
       await page.locator('input[placeholder="Telefon"]').first().fill(telefon)
       await page.locator('input[placeholder="E-mail"]').first().fill(email)
       await page.locator('input[placeholder="İl"]').first().fill(il)

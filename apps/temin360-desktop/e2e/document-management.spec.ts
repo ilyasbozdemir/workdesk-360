@@ -8,6 +8,8 @@ import {
   DESKTOP_SECOND_FILE,
   DESKTOP_TEST_DIR,
   cleanTestArtifacts,
+  createIsolatedFixtureCopy,
+  unlockEncryptedIfPrompted,
   TestAppInstance
 } from './helpers/electronHelper'
 
@@ -53,8 +55,10 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
     test.setTimeout(120000)
     expect(fs.existsSync(DESKTOP_TEST_FILE)).toBe(true)
 
+    const workingFile = createIsolatedFixtureCopy(DESKTOP_TEST_FILE, 'doc-mgmt-main')
+
     // 1. Birinci dosya ile uygulamayı aç
-    appInstance = await launchTestApp([DESKTOP_TEST_FILE])
+    appInstance = await launchTestApp([workingFile])
     const { page } = appInstance
 
     await page.waitForLoadState('domcontentloaded')
@@ -210,6 +214,9 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
     const newPage = appInstance.page
     await newPage.waitForLoadState('domcontentloaded')
 
+    // Şifreli TM36PKG1 zarfı farklı oturumda (yeni userDataDir) açılınca kilit çözme modalı gelebilir
+    await unlockEncryptedIfPrompted(newPage, '123456', 6000)
+
     // Şifre girişi
     const newPasswordInput = newPage.locator('input[type="password"]')
     if (await newPasswordInput.isVisible({ timeout: 5000 }).catch(() => false)) {
@@ -251,8 +258,10 @@ test.describe('E2E: Dosya Bazlı Belge Yönetimi, İzolasyon ve PDF Akışı', (
     test.setTimeout(120000)
     expect(fs.existsSync(DESKTOP_TEST_FILE)).toBe(true)
 
+    const workingFile = createIsolatedFixtureCopy(DESKTOP_TEST_FILE, 'doc-mgmt-v3')
+
     // 1. Masaüstü test dosyası ile uygulamayı başlat
-    appInstance = await launchTestApp([DESKTOP_TEST_FILE])
+    appInstance = await launchTestApp([workingFile])
     const { page } = appInstance
 
     await page.waitForLoadState('domcontentloaded')

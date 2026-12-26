@@ -384,6 +384,7 @@ const allowedListenChannels = new Set([
   'find-in-page:toggle',
   'find-in-page:result',
   'workspace:dirty-changed',
+  'workspace:gdrive-status',
   'network:db-pushed',
   'sync:document-updated'
 ])

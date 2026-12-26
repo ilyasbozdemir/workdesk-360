@@ -141,6 +141,10 @@ export function useLauncherLogic() {
           return
         }
 
+        if (result.requiresUnlock) {
+          return
+        }
+
         if (result.success) {
           queryClient.clear()
         } else {
@@ -166,6 +170,9 @@ export function useLauncherLogic() {
           pendingUpdates: result.pendingUpdates || []
         })
         setShowMigrationModal(true)
+        return
+      }
+      if (result.requiresUnlock) {
         return
       }
       if (result.success) {
