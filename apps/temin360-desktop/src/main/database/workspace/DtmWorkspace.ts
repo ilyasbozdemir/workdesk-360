@@ -28,8 +28,10 @@ import tasinirKodlariSeed from '../seed/tasinir_kodlari.json'
 import { allExtensions, defaultFormat } from '../../config/fileFormats'
 import {
   WorkspaceMeta,
+  WorkspacePackageFormat,
   MutationSummaryItem,
   calculateIntegrityHash,
+  calculateSecuritySignature,
   normalizeMeta,
   extractDbInfo,
   TABLE_FRIENDLY_NAMES
@@ -632,6 +634,14 @@ export class DtmWorkspace {
         }
       }
       const meta = normalizeMeta(rawMeta, projectDifferentiator)
+      const actualPackageFormat: WorkspacePackageFormat = openedFromEncryptedPackage
+        ? 'TM36PKG1'
+        : isRawSqlite
+          ? 'raw-sqlite'
+          : 'legacy-zip'
+      const claimedPackageFormat = meta.package_format
+      const claimedSecuritySignature = meta.security_signature
+      meta.package_format = actualPackageFormat
       const fromVersion = meta.schema_version || 1
       const targetSchemaMax = getAppSchemaMax('temin360-desktop')
 
@@ -772,6 +782,26 @@ export class DtmWorkspace {
           this.isReadOnly = true
           this.isTampered = true
           this.tamperReason = errMsg
+        }
+
+        // Paket format imzası (meta.json package_format & security_signature) doğrulaması
+        if (claimedPackageFormat === 'TM36PKG1' && actualPackageFormat !== 'TM36PKG1') {
+          const fmtTamperMsg = `Paket format imzası uyuşmuyor: meta.json '${claimedPackageFormat}' belirtiyor ancak dosya diskte '${actualPackageFormat}' formatında.`
+          if (!meta.warnings) meta.warnings = []
+          meta.warnings.push(`GÜVENLİK ALARMI: ${fmtTamperMsg}`)
+          meta.is_tampered = true
+          meta.tamper_reason = fmtTamperMsg
+          this.isTampered = true
+          this.tamperReason = fmtTamperMsg
+        } else if (
+          claimedPackageFormat === 'TM36PKG1' &&
+          claimedSecuritySignature &&
+          claimedSecuritySignature !== calculateSecuritySignature(meta)
+        ) {
+          if (!meta.warnings) meta.warnings = []
+          meta.warnings.push(
+            'GÜVENLİK UYARISI: Çalışma alanı meta.json güvenlik imzası doğrulanamadı; dosya harici olarak değiştirilmiş olabilir.'
+          )
         }
 
         // Eski (<= rc.122) düz ZIP çalışma dosyaları için güvenlik yükseltme bildirimi
@@ -1074,6 +1104,17 @@ export class DtmWorkspace {
       /* ignore checkpoint error */
     }
 
+    const keyringProjectId = workspaceKeyring.getActiveProjectId()
+    const metaProjectId = this.meta?.project_id
+    const projectId = metaProjectId || keyringProjectId
+    const keyringMatchesProject = Boolean(projectId && keyringProjectId === projectId)
+    const activeKeys = keyringMatchesProject ? workspaceKeyring.getActiveKeys() : null
+    const encMeta = keyringMatchesProject
+      ? this.meta?.encryption || workspaceKeyring.getActiveEncryptionMeta()
+      : undefined
+    const shouldWrapPackage = Boolean(activeKeys && encMeta && projectId)
+    const savedPackageFormat: WorkspacePackageFormat = shouldWrapPackage ? 'TM36PKG1' : 'legacy-zip'
+
     const metaPath = path.join(this.tempDir, 'meta.json')
     if (fs.existsSync(metaPath)) {
       const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as WorkspaceMeta
@@ -1095,7 +1136,9 @@ export class DtmWorkspace {
       }
       meta.app_version = app.getVersion()
       meta.platform = process.platform
+      meta.package_format = savedPackageFormat
       meta.integrity_hash = calculateIntegrityHash(meta)
+      meta.security_signature = calculateSecuritySignature(meta)
       fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2))
       this.meta = meta
     }
@@ -1147,10 +1190,6 @@ export class DtmWorkspace {
         throw new Error(`Oluşturulan geçici arşiv doğrulanamadı: ${msg}`)
       }
 
-      const activeKeys = workspaceKeyring.getActiveKeys()
-      const encMeta = this.meta?.encryption || workspaceKeyring.getActiveEncryptionMeta()
-      const projectId = this.meta?.project_id || workspaceKeyring.getActiveProjectId()
-      const shouldWrapPackage = Boolean(activeKeys && encMeta && projectId)
       const finalPayload = shouldWrapPackage
         ? encryptPackageBuffer(rawZipBuffer, activeKeys!, projectId!, encMeta!)
         : rawZipBuffer

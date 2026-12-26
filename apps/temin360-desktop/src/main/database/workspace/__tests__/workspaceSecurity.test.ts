@@ -4,7 +4,13 @@ import path from 'path'
 import fs from 'fs'
 import os from 'os'
 import AdmZip from 'adm-zip'
-import { getAppSchemaMax, AuditIntegrityVerifier } from '@dt/database'
+import {
+  getAppSchemaMax,
+  AuditIntegrityVerifier,
+  isEncryptedPackageBuffer,
+  decryptPackageBuffer
+} from '@dt/database'
+import { workspaceKeyring } from '../../../security/workspaceKeyring'
 
 vi.mock('better-sqlite3', () => {
   return {
@@ -249,19 +255,26 @@ describe('Workspace Security & Path Traversal Protections', () => {
       expect(meta1.project_id).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
       )
-      ws1.closeWorkspace()
 
-      // 2. Diskteki dosyanın fiziksel olarak güncellenmiş ve project_id kaydedilmiş olduğunu doğrula
-      const savedZip = new AdmZip(legacyPath)
+      // 2. Diskteki dosyanın fiziksel olarak güncellenmiş, TM36PKG1 imzalı ve project_id kaydedilmiş olduğunu doğrula
+      const diskBuf = fs.readFileSync(legacyPath)
+      const savedZip = isEncryptedPackageBuffer(diskBuf)
+        ? new AdmZip(decryptPackageBuffer(diskBuf, workspaceKeyring.getActiveKeys()!))
+        : new AdmZip(diskBuf)
       const metaEntry = savedZip.getEntry('meta.json')
       expect(metaEntry).not.toBeNull()
       const parsedDiskMeta = JSON.parse(metaEntry!.getData().toString('utf-8'))
       expect(parsedDiskMeta.project_id).toBe(meta1.project_id)
+      expect(parsedDiskMeta.package_format).toBe('TM36PKG1')
+      expect(parsedDiskMeta.security_signature).toMatch(/^[a-f0-9]{64}$/)
+
+      ws1.closeWorkspace()
 
       // 3. İkinci bir bilgisayarda / süreçte açıldığında diskteki kalıcı kimliğin aynen okunması
       const ws2 = new DtmWorkspace()
       const meta2 = ws2.openWorkspace(legacyPath)
       expect(meta2.project_id).toBe(meta1.project_id)
+      expect(meta2.package_format).toBe('TM36PKG1')
       ws2.closeWorkspace()
     })
 
@@ -326,13 +339,19 @@ describe('Workspace Security & Path Traversal Protections', () => {
       expect(res.success).toBe(true)
       expect(res.newPath).toBe(targetPath)
 
-      // Yeni dosya diskte fiziksel olarak oluşmuş ve geçerli bir zip olmalı
+      // Yeni dosya diskte fiziksel olarak oluşmuş ve geçerli bir arşiv (TM36PKG1 / ZIP) olmalı
       expect(fs.existsSync(targetPath)).toBe(true)
       expect(fs.statSync(targetPath).size).toBeGreaterThan(0)
 
-      const zip = new AdmZip(targetPath)
+      const targetBuf = fs.readFileSync(targetPath)
+      const zip = isEncryptedPackageBuffer(targetBuf)
+        ? new AdmZip(decryptPackageBuffer(targetBuf, workspaceKeyring.getActiveKeys()!))
+        : new AdmZip(targetBuf)
       expect(zip.getEntries().some((e) => e.entryName === 'meta.json')).toBe(true)
       expect(zip.getEntries().some((e) => e.entryName.endsWith('.sqlite'))).toBe(true)
+      const targetMeta = JSON.parse(zip.getEntry('meta.json')!.getData().toString('utf-8'))
+      expect(targetMeta.package_format).toBe('TM36PKG1')
+      expect(targetMeta.security_signature).toMatch(/^[a-f0-9]{64}$/)
 
       // Aktif dosya yolu yeni yol olmalı
       expect(ws.getCurrentFilePath()).toBe(targetPath)

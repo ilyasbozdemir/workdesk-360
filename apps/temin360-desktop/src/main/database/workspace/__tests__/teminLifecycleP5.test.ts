@@ -18,6 +18,13 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import AdmZip from 'adm-zip'
+import {
+  isEncryptedPackageBuffer,
+  decryptPackageBuffer,
+  isEncryptedEnvelope,
+  decryptFieldValue
+} from '@dt/database'
+import { workspaceKeyring } from '../../../security/workspaceKeyring'
 
 const hoisted = vi.hoisted(() => ({ userData: '' }))
 
@@ -336,7 +343,11 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     const beforeSnapshot = beforeSnapshotRow.veri_json
 
     // 5. KAPAT: gerçek arşiv dosyası diskte kalır, kilit temizlenir
-    const fileMetaBeforeClose = JSON.parse(new AdmZip(workspaceFile).readAsText('meta.json'))
+    const beforeCloseBuf = fs.readFileSync(workspaceFile)
+    const beforeCloseZip = isEncryptedPackageBuffer(beforeCloseBuf)
+      ? new AdmZip(decryptPackageBuffer(beforeCloseBuf, workspaceKeyring.getActiveKeys()!))
+      : new AdmZip(beforeCloseBuf)
+    const fileMetaBeforeClose = JSON.parse(beforeCloseZip.readAsText('meta.json'))
     activeWs.closeWorkspace()
     activeWs = null
     expect(fs.existsSync(workspaceFile + '.lock')).toBe(false)
@@ -376,7 +387,14 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     expect(storedSnapshot.document_id).toBe(snapshotDocId)
     expect(storedSnapshot.dosya_id).toBe(dossierId)
     expect(storedSnapshot.is_locked).toBe(1)
-    expect(storedSnapshot.veri_json).toBe(beforeSnapshot)
+    const activeKeys = workspaceKeyring.getActiveKeys()
+    const resolvedSnapshot =
+      isEncryptedEnvelope(storedSnapshot.veri_json) && activeKeys
+        ? decryptFieldValue(storedSnapshot.veri_json, activeKeys, {
+            expectedScope: 'DATA_TeminBelgeSnapshot.veri_json'
+          })
+        : storedSnapshot.veri_json
+    expect(resolvedSnapshot).toBe(beforeSnapshot)
 
     const storedKalem = reopenedDb
       .prepare('SELECT kalem_adi, miktar FROM DATA_TeminKalem WHERE temin_dosya_id = ?')
@@ -392,8 +410,20 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     const storedKomisyon = reopenedDb
       .prepare('SELECT ad_soyad, rol FROM DATA_TeminKomisyon WHERE temin_dosya_id = ?')
       .get(dossierId) as unknown as { ad_soyad: string; rol: string }
-    expect(storedKomisyon.ad_soyad).toBe('Mehmet Demir')
-    expect(storedKomisyon.rol).toBe('Asil')
+    const resolvedKomisyonName =
+      isEncryptedEnvelope(storedKomisyon.ad_soyad) && activeKeys
+        ? decryptFieldValue(storedKomisyon.ad_soyad, activeKeys, {
+            expectedScope: 'DATA_TeminKomisyon.ad_soyad'
+          })
+        : storedKomisyon.ad_soyad
+    expect(resolvedKomisyonName).toBe('Mehmet Demir')
+    const resolvedKomisyonRol =
+      isEncryptedEnvelope(storedKomisyon.rol) && activeKeys
+        ? decryptFieldValue(storedKomisyon.rol, activeKeys, {
+            expectedScope: 'DATA_TeminKomisyon.rol'
+          })
+        : storedKomisyon.rol
+    expect(resolvedKomisyonRol).toBe('Asil')
 
     // 8. KARŞILAŞTIR: yeniden açılan dosyadan aynı kanonik HTML/ViewModel/PDF stub çıktısı
     const afterPreview = await client.previewDocument({
@@ -431,8 +461,11 @@ describe('P5 — node:sqlite adaptörüyle gerçek dosya tabanlı .temin yaşam 
     expect(rendererInputs).toHaveLength(2)
     expect(rendererInputs[0]).toBe(rendererInputs[1])
 
-    // Yeniden açılan arşiv geçerli zip ve gerekli üyeleri içeriyor
-    const zip = new AdmZip(workspaceFile)
+    // Yeniden açılan arşiv geçerli TM36PKG1 / ZIP ve gerekli üyeleri içeriyor
+    const finalBuf = fs.readFileSync(workspaceFile)
+    const zip = isEncryptedPackageBuffer(finalBuf)
+      ? new AdmZip(decryptPackageBuffer(finalBuf, workspaceKeyring.getActiveKeys()!))
+      : new AdmZip(finalBuf)
     const entries = zip.getEntries().map((e) => e.entryName)
     expect(entries).toContain('meta.json')
     expect(entries.some((name) => name.endsWith('database.sqlite'))).toBe(true)

@@ -24,6 +24,8 @@ export interface WorkspaceMeta {
   updated_at?: string
   last_user_mutation_at?: string
   integrity_hash?: string
+  package_format?: 'TM36PKG1' | 'legacy-zip' | 'raw-sqlite'
+  security_signature?: string
   project_id?: string
   data_revision?: number
   last_backup_id?: string | null
