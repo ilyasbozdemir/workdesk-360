@@ -1,4 +1,6 @@
 import type Database from 'better-sqlite3'
+import { decryptQueryResultRows } from '@dt/database'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
 import type {
   SearchRequestDto,
   SearchResponseDto,
@@ -35,7 +37,7 @@ export class SearchRepository {
         const hasKisiTable = !!this.db
           .prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='TANIM_FirmaKisi'")
           .get()
-        const rows = this.db
+        const rawRows = this.db
           .prepare(
             hasKisiTable
               ? `SELECT f.id, f.unvan, f.firma_kodu, f.vergi_no,
@@ -47,7 +49,8 @@ export class SearchRepository {
               : `SELECT f.id, f.unvan, f.firma_kodu, f.vergi_no, f.ilgili_adi AS ilgili_kisi, f.telefon
                  FROM TANIM_Firma f ${where}`
           )
-          .all() as Array<{
+          .all() as Record<string, unknown>[]
+        const rows = decryptQueryResultRows(rawRows, workspaceKeyring.getActiveKeys()) as Array<{
           id: number
           unvan: string
           firma_kodu: string | null
@@ -109,12 +112,13 @@ export class SearchRepository {
 
       case 'personel': {
         const where = activeOnly ? 'WHERE COALESCE(aktif_mi, 1) = 1' : ''
-        const rows = this.db
+        const rawRows = this.db
           .prepare(
             `SELECT id, ad_soyad, unvan, gorev, birim, sicil_no
              FROM TANIM_Personel ${where}`
           )
-          .all() as Array<{
+          .all() as Record<string, unknown>[]
+        const rows = decryptQueryResultRows(rawRows, workspaceKeyring.getActiveKeys()) as Array<{
           id: number
           ad_soyad: string
           unvan: string | null

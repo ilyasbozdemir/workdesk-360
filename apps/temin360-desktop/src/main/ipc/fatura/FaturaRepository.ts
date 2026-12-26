@@ -1,4 +1,10 @@
 import type Database from 'better-sqlite3'
+import {
+  decryptQueryResultRow,
+  decryptQueryResultRows,
+  rewriteParameterizedSqlForCrypto
+} from '@dt/database'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
 import type {
   CheckFaturaDuplicateInput,
   CreateFaturaInput,
@@ -16,6 +22,26 @@ import { parseFaturaNoParts } from '../../../shared/utils/faturaHesaplama'
 
 export class FaturaRepository {
   constructor(private readonly db: Database.Database) {}
+
+  private runStmt(sql: string, params: unknown[]) {
+    const keys = workspaceKeyring.getActiveKeys()
+    const t = rewriteParameterizedSqlForCrypto(sql, params, keys)
+    return this.db.prepare(t.sql).run(...t.params)
+  }
+
+  private getRow<T = Record<string, unknown>>(sql: string, params: unknown[]): T | undefined {
+    const keys = workspaceKeyring.getActiveKeys()
+    const t = rewriteParameterizedSqlForCrypto(sql, params, keys)
+    const row = this.db.prepare(t.sql).get(...t.params) as Record<string, unknown> | undefined
+    return row ? (decryptQueryResultRow(row, keys) as T) : undefined
+  }
+
+  private getAll<T = Record<string, unknown>>(sql: string, params: unknown[] = []): T[] {
+    const keys = workspaceKeyring.getActiveKeys()
+    const t = rewriteParameterizedSqlForCrypto(sql, params, keys)
+    const rows = this.db.prepare(t.sql).all(...t.params) as Record<string, unknown>[]
+    return decryptQueryResultRows(rows, keys) as T[]
+  }
 
   /**
    * Önceden girilmiş faturaları silmeden, seri_kodu / sira_no alanları boş kalan
@@ -174,42 +200,6 @@ export class FaturaRepository {
 
     if (dossiers.length === 0) return 0
 
-    const getWinnerStmt = hasTeminFirma
-      ? this.db.prepare(
-          `SELECT tf.firma_id, f.vergi_no, COALESCE(NULLIF(tf.unvan, ''), f.unvan) AS unvan
-           FROM DATA_TeminFirma tf
-           LEFT JOIN TANIM_Firma f ON f.id = tf.firma_id
-           WHERE tf.temin_dosya_id = ? AND tf.teklif_durumu = 'Kazandı'
-           ORDER BY tf.id DESC
-           LIMIT 1`
-        )
-      : null
-
-    const getFirmaByIdStmt = this.db.prepare(
-      `SELECT id AS firma_id, vergi_no, unvan FROM TANIM_Firma WHERE id = ? LIMIT 1`
-    )
-
-    const existsStmt = this.db.prepare(
-      `SELECT id, temin_dosya_id, durum FROM faturalar
-       WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
-       LIMIT 1`
-    )
-
-    const insertStmt = this.db.prepare(
-      `INSERT OR IGNORE INTO faturalar (
-        temin_dosya_id, firma_id, tedarikci_vkn, tedarikci_unvan,
-        fatura_turu, seri_kodu, fatura_yili, sira_no,
-        fatura_no_orijinal, fatura_no_normalize, fatura_tarihi,
-        ara_toplam, kdv_toplam, genel_toplam, kdv_durumu, kdv_orani, aciklama, durum
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`
-    )
-
-    const upgradePlaceholderStmt = this.db.prepare(
-      `UPDATE OR IGNORE faturalar
-       SET tedarikci_vkn = ?, updated_at = datetime('now')
-       WHERE firma_id = ? AND tedarikci_vkn = ?`
-    )
-
     let inserted = 0
     const stats = {
       dossiersScanned: dossiers.length,
@@ -242,13 +232,22 @@ export class FaturaRepository {
         stats.dossiersWithPrefs++
 
         const winner =
-          (getWinnerStmt?.get(d.id) as
-            | { firma_id?: number | null; vergi_no?: string | null; unvan?: string | null }
-            | undefined) ||
+          (hasTeminFirma
+            ? this.getRow<{ firma_id?: number | null; vergi_no?: string | null; unvan?: string | null }>(
+                `SELECT tf.firma_id, f.vergi_no, COALESCE(NULLIF(tf.unvan, ''), f.unvan) AS unvan
+                 FROM DATA_TeminFirma tf
+                 LEFT JOIN TANIM_Firma f ON f.id = tf.firma_id
+                 WHERE tf.temin_dosya_id = ? AND tf.teklif_durumu = 'Kazandı'
+                 ORDER BY tf.id DESC
+                 LIMIT 1`,
+                [d.id]
+              )
+            : undefined) ||
           (d.firma_id
-            ? (getFirmaByIdStmt.get(d.firma_id) as
-                | { firma_id?: number | null; vergi_no?: string | null; unvan?: string | null }
-                | undefined)
+            ? this.getRow<{ firma_id?: number | null; vergi_no?: string | null; unvan?: string | null }>(
+                `SELECT id AS firma_id, vergi_no, unvan FROM TANIM_Firma WHERE id = ? LIMIT 1`,
+                [d.firma_id]
+              )
             : undefined)
 
         const resolvedFirmaId = winner?.firma_id ?? d.firma_id ?? null
@@ -268,10 +267,11 @@ export class FaturaRepository {
           try {
             vkn = normalizeVkn(winner.vergi_no)
             if (resolvedFirmaId) {
-              const upd = upgradePlaceholderStmt.run(
-                vkn,
-                resolvedFirmaId,
-                `FIRMA-${resolvedFirmaId}`
+              const upd = this.runStmt(
+                `UPDATE OR IGNORE faturalar
+                 SET tedarikci_vkn = ?, updated_at = datetime('now')
+                 WHERE firma_id = ? AND tedarikci_vkn = ?`,
+                [vkn, resolvedFirmaId, `FIRMA-${resolvedFirmaId}`]
               )
               if (upd.changes > 0) {
                 stats.upgradedPlaceholderVkn += upd.changes
@@ -369,9 +369,12 @@ export class FaturaRepository {
             continue
           }
 
-          const existing = existsStmt.get(vkn, built.faturaYili, built.normalize) as
-            | { id: number; temin_dosya_id: number | null; durum: string }
-            | undefined
+          const existing = this.getRow<{ id: number; temin_dosya_id: number | null; durum: string }>(
+            `SELECT id, temin_dosya_id, durum FROM faturalar
+             WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
+             LIMIT 1`,
+            [vkn, built.faturaYili, built.normalize]
+          )
           if (existing) {
             stats.skippedAlreadyExists++
             if (existing.temin_dosya_id !== d.id) {
@@ -395,24 +398,32 @@ export class FaturaRepository {
 
           const kdvOrani = Number.isFinite(Number(c.kdvOrani)) ? Number(c.kdvOrani) : 20
 
-          const info = insertStmt.run(
-            d.id,
-            resolvedFirmaId,
-            vkn,
-            winner?.unvan?.trim() || null,
-            faturaTuru,
-            built.seriKodu,
-            built.faturaYili,
-            built.siraNo,
-            built.orijinal,
-            built.normalize,
-            fatTarihi,
-            araToplam,
-            kdvToplam,
-            genelToplam,
-            'HARIC',
-            kdvOrani,
-            c.aciklama
+          const info = this.runStmt(
+            `INSERT OR IGNORE INTO faturalar (
+              temin_dosya_id, firma_id, tedarikci_vkn, tedarikci_unvan,
+              fatura_turu, seri_kodu, fatura_yili, sira_no,
+              fatura_no_orijinal, fatura_no_normalize, fatura_tarihi,
+              ara_toplam, kdv_toplam, genel_toplam, kdv_durumu, kdv_orani, aciklama, durum
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`,
+            [
+              d.id,
+              resolvedFirmaId,
+              vkn,
+              winner?.unvan?.trim() || null,
+              faturaTuru,
+              built.seriKodu,
+              built.faturaYili,
+              built.siraNo,
+              built.orijinal,
+              built.normalize,
+              fatTarihi,
+              araToplam,
+              kdvToplam,
+              genelToplam,
+              'HARIC',
+              kdvOrani,
+              c.aciklama
+            ]
           )
           if (info.changes > 0) {
             inserted++
@@ -455,9 +466,10 @@ export class FaturaRepository {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const rows = this.db
-      .prepare(`SELECT * FROM faturalar ${whereClause} ORDER BY fatura_tarihi DESC, id DESC`)
-      .all(...params) as FaturaRecord[]
+    const rows = this.getAll<FaturaRecord>(
+      `SELECT * FROM faturalar ${whereClause} ORDER BY fatura_tarihi DESC, id DESC`,
+      params
+    )
 
     if (rows.length === 0) {
       const totalRow = this.db
@@ -491,28 +503,26 @@ export class FaturaRepository {
       })
 
       const hardDuplicate =
-        (this.db
-          .prepare(
-            `SELECT * FROM faturalar
-             WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
-             LIMIT 1`
-          )
-          .get(vkn, built.faturaYili, built.normalize) as FaturaRecord | undefined) ?? null
+        this.getRow<FaturaRecord>(
+          `SELECT * FROM faturalar
+           WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
+           LIMIT 1`,
+          [vkn, built.faturaYili, built.normalize]
+        ) ?? null
 
       let similarInvoices: FaturaRecord[] = []
       if (input.genel_toplam && String(input.genel_toplam).trim() !== '') {
         const toplam = normalizeDecimalAmount(input.genel_toplam, 'Genel toplam')
-        similarInvoices = this.db
-          .prepare(
-            `SELECT * FROM faturalar
-             WHERE durum = 'AKTIF'
-               AND tedarikci_vkn = ?
-               AND fatura_tarihi = ?
-               AND genel_toplam = ?
-               AND fatura_no_normalize != ?
-             ORDER BY id DESC`
-          )
-          .all(vkn, input.fatura_tarihi.trim(), toplam, built.normalize) as FaturaRecord[]
+        similarInvoices = this.getAll<FaturaRecord>(
+          `SELECT * FROM faturalar
+           WHERE durum = 'AKTIF'
+             AND tedarikci_vkn = ?
+             AND fatura_tarihi = ?
+             AND genel_toplam = ?
+             AND fatura_no_normalize != ?
+           ORDER BY id DESC`,
+          [vkn, input.fatura_tarihi.trim(), toplam, built.normalize]
+        )
       }
 
       return {
@@ -575,13 +585,12 @@ export class FaturaRepository {
 
       const tx = this.db.transaction((): CreateFaturaResult => {
         const hardDuplicate =
-          (this.db
-            .prepare(
-              `SELECT * FROM faturalar
-               WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
-               LIMIT 1`
-            )
-            .get(vkn, built.faturaYili, built.normalize) as FaturaRecord | undefined) ?? null
+          this.getRow<FaturaRecord>(
+            `SELECT * FROM faturalar
+             WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
+             LIMIT 1`,
+            [vkn, built.faturaYili, built.normalize]
+          ) ?? null
 
         if (hardDuplicate) {
           return {
@@ -592,17 +601,16 @@ export class FaturaRepository {
           }
         }
 
-        const similarInvoices = this.db
-          .prepare(
-            `SELECT * FROM faturalar
-             WHERE durum = 'AKTIF'
-               AND tedarikci_vkn = ?
-               AND fatura_tarihi = ?
-               AND genel_toplam = ?
-               AND fatura_no_normalize != ?
-             ORDER BY id DESC`
-          )
-          .all(vkn, input.fatura_tarihi.trim(), genelToplam, built.normalize) as FaturaRecord[]
+        const similarInvoices = this.getAll<FaturaRecord>(
+          `SELECT * FROM faturalar
+           WHERE durum = 'AKTIF'
+             AND tedarikci_vkn = ?
+             AND fatura_tarihi = ?
+             AND genel_toplam = ?
+             AND fatura_no_normalize != ?
+           ORDER BY id DESC`,
+          [vkn, input.fatura_tarihi.trim(), genelToplam, built.normalize]
+        )
 
         if (similarInvoices.length > 0 && !input.confirmSimilar) {
           return {
@@ -613,16 +621,14 @@ export class FaturaRepository {
           }
         }
 
-        const info = this.db
-          .prepare(
-            `INSERT INTO faturalar (
-              temin_dosya_id, firma_id, tedarikci_vkn, tedarikci_unvan,
-              fatura_turu, seri_kodu, fatura_yili, sira_no,
-              fatura_no_orijinal, fatura_no_normalize, fatura_tarihi,
-              ara_toplam, kdv_toplam, genel_toplam, kdv_durumu, kdv_orani, aciklama, durum
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`
-          )
-          .run(
+        const info = this.runStmt(
+          `INSERT INTO faturalar (
+            temin_dosya_id, firma_id, tedarikci_vkn, tedarikci_unvan,
+            fatura_turu, seri_kodu, fatura_yili, sira_no,
+            fatura_no_orijinal, fatura_no_normalize, fatura_tarihi,
+            ara_toplam, kdv_toplam, genel_toplam, kdv_durumu, kdv_orani, aciklama, durum
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AKTIF')`,
+          [
             input.temin_dosya_id ?? null,
             input.firma_id ?? null,
             vkn,
@@ -640,11 +646,12 @@ export class FaturaRepository {
             kdvDurumu,
             kdvOrani,
             input.aciklama?.trim() || null
-          )
+          ]
+        )
 
-        const created = this.db
-          .prepare('SELECT * FROM faturalar WHERE id = ?')
-          .get(info.lastInsertRowid) as FaturaRecord
+        const created = this.getRow<FaturaRecord>('SELECT * FROM faturalar WHERE id = ?', [
+          info.lastInsertRowid
+        ])!
 
         return {
           success: true,
@@ -687,9 +694,7 @@ export class FaturaRepository {
       return { success: false, error: 'Aktif fatura kaydı bulunamadı veya zaten iptal edilmiş.' }
     }
 
-    const updated = this.db
-      .prepare('SELECT * FROM faturalar WHERE id = ?')
-      .get(id) as FaturaRecord
+    const updated = this.getRow<FaturaRecord>('SELECT * FROM faturalar WHERE id = ?', [id])!
     return { success: true, fatura: updated }
   }
 
@@ -697,30 +702,41 @@ export class FaturaRepository {
    * Mevcut kayıtlarda mükerrer aktif fatura olup olmadığını sessizce silmeden raporlar.
    */
   scanDuplicates(): FaturaDuplicateGroup[] {
-    const dupKeys = this.db
-      .prepare(
-        `SELECT tedarikci_vkn, fatura_yili, fatura_no_normalize, COUNT(*) as count
-         FROM faturalar
-         WHERE durum = 'AKTIF'
-         GROUP BY tedarikci_vkn, fatura_yili, fatura_no_normalize
-         HAVING COUNT(*) > 1`
-      )
-      .all() as Array<{
+    const dupKeys = this.getAll<{
+      group_key: string
       tedarikci_vkn: string
       fatura_yili: number
       fatura_no_normalize: string
       count: number
-    }>
+    }>(
+      `SELECT COALESCE(tedarikci_vkn_bidx, tedarikci_vkn) AS group_key,
+              MIN(tedarikci_vkn) AS tedarikci_vkn,
+              fatura_yili,
+              fatura_no_normalize,
+              COUNT(*) as count
+       FROM faturalar
+       WHERE durum = 'AKTIF'
+       GROUP BY COALESCE(tedarikci_vkn_bidx, tedarikci_vkn), fatura_yili, fatura_no_normalize
+       HAVING COUNT(*) > 1`
+    )
 
     return dupKeys.map((k) => {
-      const records = this.db
-        .prepare(
-          `SELECT * FROM faturalar
-           WHERE durum = 'AKTIF' AND tedarikci_vkn = ? AND fatura_yili = ? AND fatura_no_normalize = ?
-           ORDER BY id ASC`
-        )
-        .all(k.tedarikci_vkn, k.fatura_yili, k.fatura_no_normalize) as FaturaRecord[]
-      return { ...k, records }
+      const records = this.getAll<FaturaRecord>(
+        `SELECT * FROM faturalar
+         WHERE durum = 'AKTIF'
+           AND COALESCE(tedarikci_vkn_bidx, tedarikci_vkn) = ?
+           AND fatura_yili = ?
+           AND fatura_no_normalize = ?
+         ORDER BY id ASC`,
+        [k.group_key, k.fatura_yili, k.fatura_no_normalize]
+      )
+      return {
+        tedarikci_vkn: k.tedarikci_vkn,
+        fatura_yili: k.fatura_yili,
+        fatura_no_normalize: k.fatura_no_normalize,
+        count: k.count,
+        records
+      }
     })
   }
 }

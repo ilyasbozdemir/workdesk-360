@@ -7,7 +7,9 @@ import {
   initSessionContext,
   registerDefaultAuditTriggers,
   ensureFirmaSchemaObjects,
-  runV54DocumentInstanceMigration
+  runV54DocumentInstanceMigration,
+  ensureFieldEncryptionSchemaObjects,
+  runV57FieldEncryptionMigration
 } from '@dt/database'
 import { seedUnitConversions } from './conversionsSeed'
 import { seedDefaultCommissions } from './commissionsSeed'
@@ -810,6 +812,22 @@ export function ensureSchemaIntegrity(db: Database.Database): void {
     ensureFirmaSchemaObjects(db)
   } catch (firmaObjErr) {
     console.warn('[schemaIntegrity] Firma/DATA_TeminFirma v53 obje doğrulama uyarısı:', firmaObjErr)
+  }
+
+  // 11.1. Alan düzeyinde şifreleme v57 şema kolonları, CHECK uyumluluğu ve blind index doğrulaması
+  try {
+    ensureFieldEncryptionSchemaObjects(db)
+  } catch (encObjErr) {
+    console.warn('[schemaIntegrity] v57 şifreleme obje doğrulama uyarısı:', encObjErr)
+    try {
+      runV57FieldEncryptionMigration(db, ' [ensureSchemaIntegrity]')
+    } catch (encMigErr) {
+      const msg = encMigErr instanceof Error ? encMigErr.message : String(encMigErr)
+      throw new SchemaMigrationError(
+        `[ensureSchemaIntegrity Temin 360] v57 şifreleme şema göçü başarısız: ${msg}`,
+        encMigErr
+      )
+    }
   }
 
   if (isPhysicalTable(db, 'DATA_TeminFirma') && isPhysicalTable(db, 'TANIM_Firma')) {

@@ -95,6 +95,7 @@ import { DATA_DosyaRevizyon } from "./tables/DATA_DosyaRevizyon";
 import { DATA_SablonDogrulama } from "./tables/DATA_SablonDogrulama";
 import { ensureDocumentInstanceSchemaObjects } from "./migrations/v54DocumentInstance";
 import { ensureSablonDogrulamaSchemaObjects } from "./migrations/v55SablonDogrulama";
+import { ensureFieldEncryptionSchemaObjects } from "./migrations/v57FieldEncryption";
 import { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
 import { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
 import { DATA_IhaleDosyasi } from "./tables/DATA_IhaleDosyasi";
@@ -923,6 +924,7 @@ export function initializeDatabase(
     try {
       ensureDocumentInstanceSchemaObjects(db);
       ensureSablonDogrulamaSchemaObjects(db);
+      ensureFieldEncryptionSchemaObjects(db);
     } catch (docObjErr) {
       console.warn(
         "[DocumentInstanceSchema] İndeks/revizyon kurulum uyarısı:",
@@ -1182,6 +1184,11 @@ export {
   runV55SablonDogrulamaMigration,
 } from "./migrations/v55SablonDogrulama";
 export {
+  encryptExistingDatabaseRecords,
+  ensureFieldEncryptionSchemaObjects,
+  runV57FieldEncryptionMigration,
+} from "./migrations/v57FieldEncryption";
+export {
   ensureDocumentInstanceSchemaObjects,
   runV54DocumentInstanceMigration,
 } from "./migrations/v54DocumentInstance";
@@ -1218,3 +1225,4 @@ export * from "./audit-trail";
 export * from "./schema-sync";
 export * from "./schema";
 export * from "./gateway";
+export * from "./crypto";

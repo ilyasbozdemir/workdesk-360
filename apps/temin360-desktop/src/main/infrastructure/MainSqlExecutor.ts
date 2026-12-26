@@ -1,6 +1,8 @@
 import type { SqlExecutor, SqlStatement } from '@temin360/direct-procurement-core'
+import { decryptQueryResultRows, rewriteParameterizedSqlForCrypto } from '@dt/database'
 import { handleDbTransaction, type SqliteDatabaseLike } from '../ipc/db/dbTransaction'
 import { assertReadOnlyQuery, validateSqlQuery } from '../ipc/utils/sqlGuard'
+import { workspaceKeyring } from '../security/workspaceKeyring'
 
 /** Okuma için gereken yüzey (better-sqlite3 ve node:sqlite ikisi de uyar). */
 type ReadableStatement = ReturnType<SqliteDatabaseLike['prepare']> & {
@@ -59,9 +61,12 @@ export class MainSqlExecutor implements SqlExecutor {
   async query<T = Record<string, unknown>>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
     validateSqlQuery(sql, [...params])
     assertReadOnlyQuery(sql)
-    const stmt = this.workspace.getDb().prepare(sql) // her çağrıda: çalışma dosyası değişmiş olabilir
+    const keys = workspaceKeyring.getActiveKeys()
+    const transformed = rewriteParameterizedSqlForCrypto(sql, [...params], keys)
+    const stmt = this.workspace.getDb().prepare(transformed.sql) // her çağrıda: çalışma dosyası değişmiş olabilir
     if (stmt.reader === false) throw new Error('[MainSqlExecutor] query yalnızca okuma sorguları içindir.')
-    return stmt.all(...params) as T[]
+    const rows = stmt.all(...transformed.params)
+    return decryptQueryResultRows(rows as Record<string, unknown>[], keys) as T[]
   }
 
   async transaction(statements: readonly SqlStatement[]): Promise<void> {
@@ -70,6 +75,7 @@ export class MainSqlExecutor implements SqlExecutor {
 
     const res = await handleDbTransaction(this.workspace.getDb(), queries, {
       validateSql: true,
+      cryptoKeys: workspaceKeyring.getActiveKeys(),
       onMutation: (table, action, count) => this.workspace.recordMutation(table, action, count),
       onSave: () => {
         if (this.workspace.isDirty()) this.workspace.save()

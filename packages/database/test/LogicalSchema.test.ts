@@ -20,19 +20,19 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
   const tableMap = new Map<string, LogicalTable>(logicalTables.map((t) => [t.name, t]));
 
   // =========================================================================
-  // Layer 1: Tablo Tamlık ve Varlık Güvencesi (55 Tablo)
+  // Layer 1: Tablo Tamlık ve Varlık Güvencesi (58 Tablo)
   // =========================================================================
-  describe('Layer 1: 55 Tablo Tamlık ve Katalog Bütünlüğü', () => {
-    it('sistemdeki tüm 55 tablo eksiksiz olarak dönüştürülmeli', () => {
-      expect(rawTables.length).toBe(55);
-      expect(logicalTables.length).toBe(55);
-      expect(auditReport.totalTables).toBe(55);
+  describe('Layer 1: 58 Tablo Tamlık ve Katalog Bütünlüğü', () => {
+    it('sistemdeki tüm 58 tablo eksiksiz olarak dönüştürülmeli', () => {
+      expect(rawTables.length).toBe(58);
+      expect(logicalTables.length).toBe(58);
+      expect(auditReport.totalTables).toBe(58);
     });
 
     it('tablo isimleri benzersiz olmalı, mükerrer tablo bulunmamalı', () => {
       const names = logicalTables.map((t) => t.name);
       const uniqueNames = new Set(names);
-      expect(uniqueNames.size).toBe(55);
+      expect(uniqueNames.size).toBe(58);
     });
   });
 
@@ -85,7 +85,7 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
           expect(lt.primaryKey.length).toBeGreaterThan(0);
         }
       }
-      expect(auditReport.tablesWithPrimaryKey + auditReport.tablesWithoutPrimaryKey.length).toBe(55);
+      expect(auditReport.tablesWithPrimaryKey + auditReport.tablesWithoutPrimaryKey.length).toBe(58);
     });
   });
 
@@ -93,7 +93,7 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
   // Layer 4: Yabancı Anahtar Referans Bütünlüğü (Broken Reference Kontrolü)
   // =========================================================================
   describe('Layer 4: Foreign Key Referans Bütünlüğü', () => {
-    it('tüm foreign key referansları 55 tablo kataloğundaki geçerli bir tabloya işaret etmeli', () => {
+    it('tüm foreign key referansları 58 tablo kataloğundaki geçerli bir tabloya işaret etmeli', () => {
       const allTableNames = new Set(logicalTables.map((t) => t.name));
 
       for (const lt of logicalTables) {
@@ -218,7 +218,7 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
       expect(unresolved.reason).toContain('standart desteklenen SQL kısıt grameri');
     });
 
-    it('mevcut 55 tabloda çözümlenemeyen kısıt bulunmamalı, ihracata hazır olmalı', () => {
+    it('mevcut 58 tabloda çözümlenemeyen kısıt bulunmamalı, ihracata hazır olmalı', () => {
       expect(auditReport.unresolvedConstraints.length).toBe(0);
       expect(auditReport.isFullyExportReady).toBe(true);
       for (const lt of logicalTables) {
@@ -243,7 +243,7 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
     });
 
     it('audit raporu tüm sistem metriklerini doğru özetlemeli', () => {
-      expect(auditReport.totalTables).toBe(55);
+      expect(auditReport.totalTables).toBe(58);
       expect(auditReport.totalColumns).toBeGreaterThan(200);
       expect(auditReport.financialColumnsCount).toBeGreaterThan(15);
       expect(auditReport.totalConstraints).toBeGreaterThan(40);
@@ -256,7 +256,7 @@ describe('Adım 1: Database Logical Schema & 7-Layer Structural Verification', (
   // Layer 8: Motor Bazlı Export Readiness (SQLite, PostgreSQL, DuckDB, CDC)
   // =========================================================================
   describe('Layer 8: Motor Bazlı Dışa Aktarım Hazırlığı (Multi-Engine Readiness)', () => {
-    it('SQLite, PostgreSQL ve DuckDB için tüm 55 tablo aktarıma hazır olmalı', () => {
+    it('SQLite, PostgreSQL ve DuckDB için tüm 58 tablo aktarıma hazır olmalı', () => {
       expect(auditReport.engineReadiness.sqlite.ready).toBe(true);
       expect(auditReport.engineReadiness.postgres.ready).toBe(true);
       expect(auditReport.engineReadiness.duckdb.ready).toBe(true);

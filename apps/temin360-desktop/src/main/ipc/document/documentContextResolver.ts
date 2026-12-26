@@ -1,3 +1,5 @@
+import { decryptQueryResultRow, decryptQueryResultRows } from "@dt/database";
+import { workspaceKeyring } from "../../security/workspaceKeyring";
 import {
   cleanPersonelName,
   InstitutionalHeaderProvider,
@@ -13,16 +15,33 @@ import {
 import { generateOnayEvrakSayisi } from "./evrakSayisiGenerator";
 
 export function resolveDocumentPayload(
-  db: any,
+  rawDb: any,
   payload: { dosyaId?: number; documentId?: string },
 ): { success: boolean; data?: any; error?: string } {
   try {
-    if (!db || typeof db.prepare !== "function") {
+    if (!rawDb || typeof rawDb.prepare !== "function") {
       return {
         success: false,
         error: "Geçersiz veya kapalı veritabanı bağlantısı",
       };
     }
+    const activeKeys = workspaceKeyring.getActiveKeys();
+    const db = activeKeys
+      ? {
+          prepare(sql: string) {
+            const stmt = rawDb.prepare(sql);
+            return {
+              all: (...params: any[]) =>
+                decryptQueryResultRows(stmt.all(...params), activeKeys),
+              get: (...params: any[]) => {
+                const row = stmt.get(...params);
+                return row ? decryptQueryResultRow(row, activeKeys) : row;
+              },
+              run: (...params: any[]) => stmt.run(...params),
+            };
+          },
+        }
+      : rawDb;
     const dosyaId = Number(payload?.dosyaId || 0);
     const documentId = payload?.documentId || "";
 

@@ -10,7 +10,7 @@ export const temin360Manifest = {
   version: "1.0.0-rc.122",
   suite: "workdesk-360",
   schema_min: 1,
-  schema_max: 56,
+  schema_max: 57,
   release_date: "2026-12-26",
   inheritsHistoricalSuiteManifests: true,
   shared_schema_scope: "dogrudan-temin",
@@ -229,6 +229,45 @@ export const temin360Manifest = {
         {
           table: "DATA_TeminDosyasi",
           column: "isin_tanimi"
+        }
+      ]
+    },
+    {
+      schema: 57,
+      type: "update",
+      description: "Alan düzeyinde AES-256-GCM şifreleme ve HMAC-SHA256 blind index altyapısı eklendi (TANIM_Firma, TANIM_FirmaBankaHesabi CHECK uyumluluğu ve *_bidx kolon/indeksleri).",
+      columns_added: [
+        {
+          table: "TANIM_Firma",
+          column: "tc_kimlik_no_bidx"
+        },
+        {
+          table: "TANIM_Firma",
+          column: "vergi_no_bidx"
+        },
+        {
+          table: "TANIM_Firma",
+          column: "iban_bidx"
+        },
+        {
+          table: "TANIM_FirmaBankaHesabi",
+          column: "iban_bidx"
+        },
+        {
+          table: "TANIM_FirmaKisi",
+          column: "email_bidx"
+        },
+        {
+          table: "TANIM_Personel",
+          column: "sicil_no_bidx"
+        },
+        {
+          table: "TANIM_Personel",
+          column: "eposta_bidx"
+        },
+        {
+          table: "faturalar",
+          column: "tedarikci_vkn_bidx"
         }
       ]
     }

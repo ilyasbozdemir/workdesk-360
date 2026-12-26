@@ -1,5 +1,7 @@
 import { ipcMain } from 'electron'
+import { decryptQueryResultRows } from '@dt/database'
 import { workspaceManager } from '../../database/workspace'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
 import { validateIpcSender } from '../utils/senderGuard'
 
 export interface IncomingProcurementItem {
@@ -91,7 +93,8 @@ export function registerFinanceServiceHandlers(): void {
         WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
         ORDER BY d.id DESC
       `
-      return db.prepare(sql).all() as IncomingProcurementItem[]
+      const rows = db.prepare(sql).all() as Record<string, unknown>[]
+      return decryptQueryResultRows(rows, workspaceKeyring.getActiveKeys()) as unknown as IncomingProcurementItem[]
     } catch (err: any) {
       console.warn('[FinanceService] get-incoming-procurements error:', err?.message || err)
       return []
@@ -229,7 +232,8 @@ export function registerFinanceServiceHandlers(): void {
         WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
         ORDER BY d.id DESC
       `
-      return db.prepare(sql).all()
+      const rows = db.prepare(sql).all() as Record<string, unknown>[]
+      return decryptQueryResultRows(rows, workspaceKeyring.getActiveKeys())
     } catch (err: any) {
       console.warn('[AccountingService] get-mif-drafts error:', err?.message || err)
       return []
@@ -285,7 +289,8 @@ export function registerFinanceServiceHandlers(): void {
         WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
         ORDER BY d.id DESC
       `
-      return db.prepare(sql).all()
+      const rows = db.prepare(sql).all() as Record<string, unknown>[]
+      return decryptQueryResultRows(rows, workspaceKeyring.getActiveKeys())
     } catch (err: any) {
       console.warn('[AccountingService] get-oeb-drafts error:', err?.message || err)
       return []

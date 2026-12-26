@@ -1,3 +1,4 @@
+import { rewriteParameterizedSqlForCrypto, type DerivedWorkspaceKeys } from '@dt/database'
 import { validateSqlQuery, extractTableAndAction } from '../utils/sqlGuard'
 import {
   capturePreMutationSnapshot,
@@ -23,6 +24,7 @@ export interface TransactionResult {
 
 export interface ExecuteDbTransactionOptions {
   validateSql?: boolean
+  cryptoKeys?: DerivedWorkspaceKeys | null
   onMutation?: (
     tableName: string,
     action: 'insert' | 'update' | 'delete' | 'other',
@@ -102,7 +104,7 @@ export function executeDbTransaction(
       const q = stmts[i]
       // Dinamik ID Yayılımı: yalnızca açık referans nesnesi ({ __txRef: 'ROOT_ID' | 'PARENT_ID' })
       // ilk INSERT'ün rowid'si ile değiştirilir. Sıradan metin değerleri asla dönüştürülmez.
-      const params = (q.params || []).map((p) =>
+      const resolvedParams = (q.params || []).map((p) =>
         p !== null &&
         typeof p === 'object' &&
         ((p as { __txRef?: unknown }).__txRef === 'ROOT_ID' ||
@@ -110,11 +112,18 @@ export function executeDbTransaction(
           ? rootInsertRowid
           : p
       )
-      const preSnap = capturePreMutationSnapshot(db, q.sql, params)
-      const stmt = db.prepare(q.sql)
+      const transformed = rewriteParameterizedSqlForCrypto(
+        q.sql,
+        resolvedParams,
+        options?.cryptoKeys ?? null
+      )
+      const effectiveSql = transformed.sql
+      const params = transformed.params
+      const preSnap = capturePreMutationSnapshot(db, q.sql, resolvedParams)
+      const stmt = db.prepare(effectiveSql)
       const info = stmt.run(...params)
       lastInsertRowid = info.lastInsertRowid ?? lastInsertRowid
-      if (rootInsertRowid === 0 && info.lastInsertRowid && /^\s*INSERT\b/i.test(q.sql)) {
+      if (rootInsertRowid === 0 && info.lastInsertRowid && /^\s*INSERT\b/i.test(effectiveSql)) {
         rootInsertRowid = info.lastInsertRowid
       }
       const changesCount = Number(info.changes ?? 0)
@@ -122,13 +131,13 @@ export function executeDbTransaction(
       if (preSnap.watched) {
         pendingWatchLogs.push({
           sql: q.sql,
-          params,
+          params: resolvedParams,
           changes: changesCount,
           preSnap
         })
       }
       if (options?.onMutation && changesCount > 0) {
-        const { tableName, action } = extractTableAndAction(q.sql)
+        const { tableName, action } = extractTableAndAction(effectiveSql)
         pendingMutations.push({
           tableName,
           action,

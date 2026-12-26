@@ -2,6 +2,7 @@ import { app, shell, ipcMain } from 'electron'
 import { join } from 'path'
 import fs from 'fs'
 import util from 'util'
+import { redactSensitiveText } from './security/logRedaction'
 
 class AppLogger {
   private logDir: string = ''
@@ -68,7 +69,7 @@ class AppLogger {
         typeof arg === 'string' ? arg : util.inspect(arg, { depth: 4, colors: false })
       )
       .join(' ')
-    return `[${timestamp}] [${level.toUpperCase()}] ${formattedArgs}\n`
+    return `[${timestamp}] [${level.toUpperCase()}] ${redactSensitiveText(formattedArgs)}\n`
   }
 
   private writeToFile(line: string): void {

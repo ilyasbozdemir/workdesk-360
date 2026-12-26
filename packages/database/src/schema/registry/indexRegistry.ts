@@ -61,6 +61,28 @@ export const INDEX_REGISTRY: Record<string, LogicalIndex[]> = {
       filterPredicate: { kind: 'notNull', column: 'tc_kimlik_no' },
       origin: 'table_definition',
     },
+    {
+      name: 'ux_tanim_firma_vergi_no_bidx',
+      tableName: 'TANIM_Firma',
+      columns: ['vergi_no_bidx'],
+      unique: true,
+      filterPredicate: { kind: 'notNull', column: 'vergi_no_bidx' },
+      origin: 'table_definition',
+    },
+    {
+      name: 'ux_tanim_firma_tc_kimlik_no_bidx',
+      tableName: 'TANIM_Firma',
+      columns: ['tc_kimlik_no_bidx'],
+      unique: true,
+      filterPredicate: { kind: 'notNull', column: 'tc_kimlik_no_bidx' },
+      origin: 'table_definition',
+    },
+    {
+      name: 'idx_tanim_firma_iban_bidx',
+      tableName: 'TANIM_Firma',
+      columns: ['iban_bidx'],
+      origin: 'table_definition',
+    },
   ],
   TANIM_FirmaKisi: [
     {
@@ -103,6 +125,14 @@ export const INDEX_REGISTRY: Record<string, LogicalIndex[]> = {
           { kind: 'compare', column: 'aktif_mi', operator: 'eq', value: 1 },
         ],
       },
+      origin: 'table_definition',
+    },
+    {
+      name: 'ux_firma_banka_iban_bidx',
+      tableName: 'TANIM_FirmaBankaHesabi',
+      columns: ['firma_id', 'iban_bidx'],
+      unique: true,
+      filterPredicate: { kind: 'notNull', column: 'iban_bidx' },
       origin: 'table_definition',
     },
   ],

@@ -23,6 +23,11 @@ const allowedChannels = new Set([
   'db:send-recovery-email',
   'db:verify-recovery-code',
   'db:reset-password',
+  // Security & Field Encryption Recovery
+  'security:get-encryption-status',
+  'security:get-recovery-key',
+  'security:export-recovery-kit',
+  'security:unlock-with-recovery-key',
   'db:export-smtp',
   'db:import-smtp',
   'email:verify-smtp',
@@ -44,6 +49,7 @@ const allowedChannels = new Set([
   'db:get-mutation-log',
   'db:login',
   'db:get-schema-dict',
+  'db:export-sqlite',
   'db:resetPlaceholders',
   // Archive & Year Summary
   'db:get-year-summary',

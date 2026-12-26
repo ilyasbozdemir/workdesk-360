@@ -14,9 +14,10 @@ import {
 import { applyPassword } from './dbAuthHandlers'
 import { isSmtpRequiredForPassword, SMTP_REQUIRED_SETTING_KEY } from './passwordPolicy'
 import { verifyPassword } from './authCrypto'
+import { localSecretVault } from '../../security/localSecretVault'
 
 // Kimlik bilgisi anahtarları genel ayar IPC'si üzerinden okunamaz/yazılamaz.
-const PROTECTED_KEY_RE = /^(adminPassword|passwordHistory|additionalUsers|pcPass_.*)$/
+const PROTECTED_KEY_RE = /^(adminPassword|passwordHistory|additionalUsers|rememberedPassword|pcPass_.*|pcSession_.*)$/
 
 /**
  * Sistem Ayarları ve SMTP Konfigürasyonu IPC İşleyicileri
@@ -30,6 +31,11 @@ export function registerDbSettingsHandlers(): void {
   ipcMain.handle('db:get-settings', async () => {
     try {
       const db = workspaceManager.getDb()
+      try {
+        localSecretVault.migrateAndScrubDatabaseSecrets(db)
+      } catch {
+        // ignore secret scrub errors on read-only DB
+      }
       const rows = db.prepare('SELECT key, value FROM settings').all() as {
         key: string
         value: string

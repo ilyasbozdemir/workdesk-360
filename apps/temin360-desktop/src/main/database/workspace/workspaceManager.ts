@@ -2,7 +2,25 @@ import { shell } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import AdmZip from 'adm-zip'
+import {
+  isEncryptedAttachmentBuffer,
+  decryptAttachmentBuffer,
+  encryptAttachmentBuffer,
+  isEncryptedPackageBuffer,
+  parseEncryptedPackageHeader,
+  MIN_SECURE_APP_VERSION
+} from '@dt/database'
 import { DtmWorkspace } from './DtmWorkspace'
+import { workspaceKeyring } from '../../security/workspaceKeyring'
+
+function maybeDecryptAttachment(buf: Buffer): Buffer {
+  if (!isEncryptedAttachmentBuffer(buf)) return buf
+  const keys = workspaceKeyring.getActiveKeys()
+  if (!keys) {
+    throw new Error('Şifreli ek dosya için çalışma alanı anahtarı henüz açılmadı.')
+  }
+  return decryptAttachmentBuffer(buf, keys)
+}
 
 let activeWorkspace: DtmWorkspace | null = null
 let debouncedSaveTimer: NodeJS.Timeout | null = null
@@ -14,11 +32,51 @@ export const workspaceManager = {
     activeWorkspace = new DtmWorkspace()
     return activeWorkspace.createWorkspace(filePath, institutionName, adminUsername)
   },
-  open: (filePath: string, allowMigration: boolean = false) => {
+  open: (
+    filePath: string,
+    allowMigration: boolean = false,
+    unlockOptions?: { passphrase?: string; recoveryKey?: string }
+  ) => {
     workspaceManager.flushSave()
     if (activeWorkspace) activeWorkspace.closeWorkspace()
     activeWorkspace = new DtmWorkspace()
-    return activeWorkspace.openWorkspace(filePath, allowMigration)
+    return activeWorkspace.openWorkspace(filePath, allowMigration, unlockOptions)
+  },
+  getPackageSecurityInfo: (filePath?: string | null) => {
+    const targetPath = filePath || activeWorkspace?.getCurrentFilePath() || null
+    if (!targetPath || !fs.existsSync(targetPath)) {
+      return {
+        packageFormat: 'UNKNOWN' as const,
+        isPackageEncrypted: false,
+        hasPassphraseSlot: false,
+        minSecureAppVersion: MIN_SECURE_APP_VERSION
+      }
+    }
+    try {
+      const buf = fs.readFileSync(targetPath)
+      if (!isEncryptedPackageBuffer(buf)) {
+        return {
+          packageFormat: 'ZIP' as const,
+          isPackageEncrypted: false,
+          hasPassphraseSlot: false,
+          minSecureAppVersion: MIN_SECURE_APP_VERSION
+        }
+      }
+      const { header } = parseEncryptedPackageHeader(buf)
+      return {
+        packageFormat: 'TM36PKG1' as const,
+        isPackageEncrypted: true,
+        hasPassphraseSlot: Boolean(header.encryption?.slots?.passphrase),
+        minSecureAppVersion: MIN_SECURE_APP_VERSION
+      }
+    } catch {
+      return {
+        packageFormat: 'UNKNOWN' as const,
+        isPackageEncrypted: false,
+        hasPassphraseSlot: false,
+        minSecureAppVersion: MIN_SECURE_APP_VERSION
+      }
+    }
   },
   save: (force: boolean = false) => {
     if (debouncedSaveTimer) {
@@ -135,6 +193,17 @@ export const workspaceManager = {
     if (!activeWorkspace) throw new Error('Açık bir çalışma dosyası yok.')
     activeWorkspace.replaceDatabase(sourceSqlitePath)
   },
+  encryptWorkspaceNowIfUnlocked: () => {
+    if (!activeWorkspace) return { encryptedFields: 0, encryptedAttachments: 0 }
+    return activeWorkspace.encryptWorkspaceNowIfUnlocked()
+  },
+  updateEncryptionMeta: (
+    encryptionMeta: NonNullable<ReturnType<DtmWorkspace['getMeta']>>['encryption'],
+    persist: boolean = true
+  ) => {
+    if (!activeWorkspace) return
+    activeWorkspace.updateEncryptionMeta(encryptionMeta, persist)
+  },
   getDatabaseSchema: () => {
     if (!activeWorkspace) return null
     try {
@@ -175,12 +244,18 @@ export const workspaceManager = {
     const safeName = `${baseName}_${Date.now()}${fileExt}`.replace(/[^a-zA-Z0-9_.-]/g, '_')
     const destPath = path.join(attachmentsDir, safeName)
 
-    fs.copyFileSync(resolvedSource, destPath)
+    const rawBytes = fs.readFileSync(resolvedSource)
+    const activeKeys = workspaceKeyring.getActiveKeys()
+    const payloadToStore = activeKeys
+      ? encryptAttachmentBuffer(rawBytes, activeKeys)
+      : rawBytes
+    fs.writeFileSync(destPath, payloadToStore)
 
-    // Kullanıcının isteği: Projenin bulunduğu dizinde dosya/temin adıyla klasör açıp PDF kopyasını saklama
+    // Güvenlik gereği otomatik şifresiz yerel aynalama varsayılan olarak KAPALIDIR.
+    // Yalnızca kullanıcı açıkça `mirrorToProjectDir: true` talep ettiğinde dışa kopyalanır.
     let mirroredPath: string | null = null
     const currentFilePath = activeWorkspace.getCurrentFilePath()
-    if (currentFilePath && options?.mirrorToProjectDir !== false) {
+    if (currentFilePath && options?.mirrorToProjectDir === true) {
       try {
         const projectDir = path.dirname(currentFilePath)
         const projectBaseName = path.basename(currentFilePath, path.extname(currentFilePath))
@@ -224,11 +299,15 @@ export const workspaceManager = {
     const safeName = `${baseName}_${Date.now()}${fileExt}`.replace(/[^a-zA-Z0-9_.-]/g, '_')
     const destPath = path.join(attachmentsDir, safeName)
 
-    fs.writeFileSync(destPath, buffer)
+    const activeKeys = workspaceKeyring.getActiveKeys()
+    const payloadToStore = activeKeys
+      ? encryptAttachmentBuffer(buffer, activeKeys)
+      : buffer
+    fs.writeFileSync(destPath, payloadToStore)
 
     let mirroredPath: string | null = null
     const currentFilePath = activeWorkspace.getCurrentFilePath()
-    if (currentFilePath && options?.mirrorToProjectDir !== false) {
+    if (currentFilePath && options?.mirrorToProjectDir === true) {
       try {
         const projectDir = path.dirname(currentFilePath)
         const projectBaseName = path.basename(currentFilePath, path.extname(currentFilePath))
@@ -296,10 +375,25 @@ export const workspaceManager = {
     }
 
     const zip = new AdmZip()
-    zip.addLocalFolder(attachmentsDir)
+    const walk = (dir: string): number => {
+      let count = 0
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          count += walk(full)
+        } else if (entry.isFile()) {
+          const relName = path.relative(attachmentsDir, full).replace(/\\/g, '/')
+          const plain = maybeDecryptAttachment(fs.readFileSync(full))
+          zip.addFile(relName, plain)
+          count++
+        }
+      }
+      return count
+    }
+    const exportedCount = walk(attachmentsDir)
     zip.writeZip(destZip)
 
-    return { success: true, zipPath: destZip, count: fs.readdirSync(attachmentsDir).length }
+    return { success: true, zipPath: destZip, count: exportedCount }
   },
   openProjectAttachmentsFolder: async (teminNo?: string) => {
     if (!activeWorkspace) throw new Error('Açık bir çalışma dosyası yok.')
@@ -335,6 +429,15 @@ export const workspaceManager = {
     }
 
     if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+      const raw = fs.readFileSync(fullPath)
+      if (isEncryptedAttachmentBuffer(raw)) {
+        const plain = maybeDecryptAttachment(raw)
+        const previewDir = activeWorkspace.getOrCreatePreviewCacheDir()
+        const previewPath = path.join(previewDir, path.basename(fullPath))
+        fs.writeFileSync(previewPath, plain)
+        await shell.openPath(previewPath)
+        return true
+      }
       await shell.openPath(fullPath)
       return true
     }
@@ -355,7 +458,8 @@ export const workspaceManager = {
     }
 
     if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
-      const buffer = fs.readFileSync(fullPath)
+      const raw = fs.readFileSync(fullPath)
+      const buffer = maybeDecryptAttachment(raw)
       const base64 = buffer.toString('base64')
       const ext = path.extname(fullPath).toLowerCase().replace('.', '')
       const mimeType =

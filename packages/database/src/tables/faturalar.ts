@@ -5,7 +5,12 @@ export const faturalar = {
     { name: 'id', type: 'INTEGER', primaryKey: true, autoIncrement: true, description: 'Fatura birincil anahtarı' },
     { name: 'temin_dosya_id', type: 'INTEGER', description: 'İlişkili doğrudan temin dosyası ID (DATA_TeminDosyasi.id)' },
     { name: 'firma_id', type: 'INTEGER', description: 'İlişkili tedarikçi firma ID (TANIM_Firma.id)' },
-    { name: 'tedarikci_vkn', type: 'TEXT', notNull: true, description: 'Tedarikçi VKN veya TCKN' },
+    { name: 'tedarikci_vkn', type: 'TEXT', notNull: true, description: 'Tedarikçi VKN veya TCKN (AES-256-GCM)' },
+    {
+      name: 'tedarikci_vkn_bidx',
+      type: 'TEXT',
+      description: 'Tedarikçi VKN/TCKN HMAC-SHA256 Kör İndeksi'
+    },
     { name: 'tedarikci_unvan', type: 'TEXT', description: 'Tedarikçi unvanı' },
     { name: 'fatura_turu', type: 'TEXT', notNull: true, default: "'E_FATURA'", description: 'Fatura türü: E_FATURA, E_ARSIV, KAGIT' },
     { name: 'seri_kodu', type: 'TEXT', description: 'Fatura seri kodu (örn. ACA)' },
@@ -31,8 +36,10 @@ export const faturalar = {
     'FOREIGN KEY(firma_id) REFERENCES TANIM_Firma(id) ON DELETE SET NULL'
   ],
   indexes: [
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_faturalar_active_unique ON faturalar(tedarikci_vkn, fatura_yili, fatura_no_normalize) WHERE durum = 'AKTIF'",
-    "CREATE INDEX IF NOT EXISTS idx_faturalar_similar_lookup ON faturalar(tedarikci_vkn, fatura_tarihi, genel_toplam) WHERE durum = 'AKTIF'"
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_faturalar_active_unique ON faturalar(tedarikci_vkn, fatura_yili, fatura_no_normalize) WHERE durum = 'AKTIF' AND tedarikci_vkn NOT LIKE 'enc:v1:%'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_faturalar_active_bidx_unique ON faturalar(tedarikci_vkn_bidx, fatura_yili, fatura_no_normalize) WHERE durum = 'AKTIF' AND tedarikci_vkn_bidx IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS idx_faturalar_similar_lookup ON faturalar(tedarikci_vkn, fatura_tarihi, genel_toplam) WHERE durum = 'AKTIF'",
+    "CREATE INDEX IF NOT EXISTS idx_faturalar_similar_bidx_lookup ON faturalar(tedarikci_vkn_bidx, fatura_tarihi, genel_toplam) WHERE durum = 'AKTIF' AND tedarikci_vkn_bidx IS NOT NULL"
   ],
   initialData: []
 }

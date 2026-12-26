@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import Database from 'better-sqlite3'
+import type { WorkspaceEncryptionMetadata } from '@dt/database'
 import { TABLE_FRIENDLY_NAMES } from '../../../shared/constants/databaseConstants'
 
 export interface WorkspaceMeta {
@@ -17,6 +18,7 @@ export interface WorkspaceMeta {
   project_id?: string
   data_revision?: number
   last_backup_id?: string | null
+  encryption?: WorkspaceEncryptionMetadata
   warnings?: string[]
   is_read_only?: boolean
   is_tampered?: boolean
@@ -95,6 +97,7 @@ export function normalizeMeta(raw: any, discriminator?: string): WorkspaceMeta {
           ? raw.dataRevision
           : 1,
     last_backup_id: raw?.last_backup_id || raw?.lastBackupId || null,
+    encryption: raw?.encryption && raw.encryption.version === 1 ? raw.encryption : undefined,
     warnings: []
   }
 }

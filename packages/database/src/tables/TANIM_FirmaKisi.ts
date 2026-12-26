@@ -36,7 +36,8 @@ export const TANIM_FirmaKisi = {
     { name: 'telefon', type: 'TEXT', description: 'Sabit Telefon' },
     { name: 'dahili', type: 'TEXT', description: 'Dahili No' },
     { name: 'cep_telefonu', type: 'TEXT', description: 'Cep Telefonu' },
-    { name: 'email', type: 'TEXT', description: 'E-Posta Adresi' },
+    { name: 'email', type: 'TEXT', description: 'E-Posta Adresi (AES-256-GCM)' },
+    { name: 'email_bidx', type: 'TEXT', description: 'E-Posta HMAC-SHA256 Kör İndeksi' },
     { name: 'notlar', type: 'TEXT', description: 'Notlar' },
     {
       name: 'aktif_mi',

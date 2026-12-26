@@ -1024,7 +1024,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
 
   ipcMain.handle(
     'workspace:backup-gdrive',
-    async (_, args?: { token?: string; force?: boolean; allowConflictOverwrite?: boolean }) => {
+    async (_, args?: { token?: string; force?: boolean; allowConflictOverwrite?: boolean; allowUnprotectedCloudBackup?: boolean }) => {
       try {
         const filePath = workspaceManager.getCurrentFilePath()
         if (!filePath) {
@@ -1277,6 +1277,25 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
               }
             }
             currentData = fs.readFileSync(filePath)
+            const pkgSecurity =
+              typeof workspaceManager.getPackageSecurityInfo === 'function'
+                ? workspaceManager.getPackageSecurityInfo(filePath)
+                : null
+            if (
+              pkgSecurity &&
+              (!pkgSecurity.isPackageEncrypted || !pkgSecurity.hasPassphraseSlot) &&
+              !args?.allowUnprotectedCloudBackup
+            ) {
+              return {
+                success: false,
+                code: !pkgSecurity.isPackageEncrypted
+                  ? 'CLOUD_BACKUP_UNENCRYPTED_PACKAGE'
+                  : 'CLOUD_BACKUP_NO_PASSPHRASE',
+                error: !pkgSecurity.isPackageEncrypted
+                  ? `Güvenlik nedeniyle şifresiz (eski ZIP) çalışma dosyası Google Drive'a yüklenemedi. Lütfen uygulamayı en son sürüme (>= ${pkgSecurity.minSecureAppVersion}) güncelleyip dosyayı yeniden kaydedin.`
+                  : "Güvenlik nedeniyle yönetici parolası olmayan çalışma dosyası Google Drive'a yüklenemedi. Lütfen önce güçlü bir yönetici parolası belirleyin."
+              }
+            }
           } catch (readErr: any) {
             return {
               success: false,

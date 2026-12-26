@@ -7,7 +7,8 @@ export const TANIM_FirmaBankaHesabi = {
     { name: 'banka_adi', type: 'TEXT', notNull: true, description: 'Banka Adı' },
     { name: 'sube_kodu_adi', type: 'TEXT', description: 'Şube Kodu / Adı' },
     { name: 'hesap_no', type: 'TEXT', description: 'Hesap Numarası' },
-    { name: 'iban', type: 'TEXT', notNull: true, description: 'IBAN (TR + 24 hane)' },
+    { name: 'iban', type: 'TEXT', notNull: true, description: 'IBAN (TR + 24 hane / AES-256-GCM)' },
+    { name: 'iban_bidx', type: 'TEXT', description: 'IBAN HMAC-SHA256 Kör İndeksi' },
     {
       name: 'para_birimi',
       type: 'TEXT',
@@ -47,7 +48,7 @@ export const TANIM_FirmaBankaHesabi = {
   constraints: [
     'FOREIGN KEY(firma_id) REFERENCES TANIM_Firma(id) ON DELETE CASCADE',
     'UNIQUE(firma_id, iban)',
-    "CHECK(length(iban) = 26 AND substr(iban, 1, 2) = 'TR')",
+    "CHECK(iban LIKE 'enc:v1:%' OR (length(iban) = 26 AND substr(iban, 1, 2) = 'TR'))",
     'CHECK(varsayilan_mi IN (0, 1))',
     'CHECK(aktif_mi IN (0, 1))'
   ],

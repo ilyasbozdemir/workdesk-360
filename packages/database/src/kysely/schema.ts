@@ -41,8 +41,10 @@ export interface TanimPersonelTable {
   kurum_id: number | null;
   tc_kimlik: string | null;
   sicil_no: string | null;
+  sicil_no_bidx?: string | null;
   telefon: string | null;
   eposta: string | null;
+  eposta_bidx?: string | null;
   aktif_mi: number | null;
 }
 
@@ -51,12 +53,15 @@ export interface TanimFirmaTable {
   firma_kodu: string | null;
   unvan: string;
   vergi_no: string | null;
+  vergi_no_bidx?: string | null;
+  tc_kimlik_no_bidx?: string | null;
   vergi_dairesi: string | null;
   ilgili_adi: string | null;
   telefon: string | null;
   email: string | null;
   adres: string | null;
   iban: string | null;
+  iban_bidx?: string | null;
   varsayilan_fatura_seri: string | null;
   aktif_mi: number | null;
 }
@@ -149,6 +154,7 @@ export interface FaturalarTable {
   temin_dosya_id: number | null;
   firma_id: number | null;
   tedarikci_vkn: string;
+  tedarikci_vkn_bidx?: string | null;
   tedarikci_unvan: string | null;
   fatura_turu: "E_FATURA" | "E_ARSIV" | "KAGIT";
   seri_kodu: string | null;

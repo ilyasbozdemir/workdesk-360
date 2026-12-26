@@ -31,7 +31,17 @@ vi.mock('electron', () => ({
   BrowserWindow: vi.fn()
 }))
 
-import { schema, resolveMigrationChanges, runMigrations, getAppSchemaMax } from '@dt/database'
+import {
+  schema,
+  resolveMigrationChanges,
+  runMigrations,
+  getAppSchemaMax,
+  isEncryptedPackageBuffer,
+  parseEncryptedPackageHeader,
+  decryptPackageBuffer,
+  unwrapMasterKeyFromPasswordlessBootstrap,
+  deriveWorkspaceSubkeys
+} from '@dt/database'
 
 const TARGET_SCHEMA_MAX = getAppSchemaMax('temin360-desktop')
 import { DtmWorkspace, atomicReplaceWorkspaceFile } from '../DtmWorkspace'
@@ -114,12 +124,26 @@ function buildTeminArchive(
   zip.writeZip(targetPath)
 }
 
-/** Arşivin içindeki sqlite'ı çıkarıp salt-okunur açar. */
+/** Arşivin içindeki sqlite'ı çıkarıp salt-okunur açar (TM36PKG1 opak zarfını da doğrular ve çözer). */
 function openArchiveDb(
   archivePath: string,
   workDir: string
 ): { db: Database.Database; meta: Record<string, any>; entries: string[] } {
-  const zip = new AdmZip(archivePath)
+  const raw = fs.readFileSync(archivePath)
+  let zipInput: string | Buffer = archivePath
+  if (isEncryptedPackageBuffer(raw)) {
+    // Raw file must NOT be readable as a plain ZIP archive
+    expect(() => new AdmZip(archivePath)).toThrow()
+    const { header } = parseEncryptedPackageHeader(raw)
+    const bootstrap = header.encryption.slots.unprotectedBootstrap
+    if (!bootstrap) {
+      throw new Error('Test helper expected unprotectedBootstrap slot on passwordless archive')
+    }
+    const wmk = unwrapMasterKeyFromPasswordlessBootstrap(bootstrap, header.projectId)
+    const keys = deriveWorkspaceSubkeys(wmk)
+    zipInput = decryptPackageBuffer(raw, keys)
+  }
+  const zip = new AdmZip(zipInput)
   const entries = zip.getEntries().map((e) => e.entryName)
   const meta = JSON.parse(zip.readAsText('meta.json'))
   const dbName = meta.active_db_file || 'database.sqlite'

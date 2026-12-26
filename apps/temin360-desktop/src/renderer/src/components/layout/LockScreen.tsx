@@ -72,11 +72,23 @@ export default function LockScreen(): React.JSX.Element {
         const settings = await window.electron.ipcRenderer.invoke('db:get-settings').catch(() => ({}))
         const preferDesktop = settings?.useDesktopUserAsDefault === 'true'
 
-        // 1. Veritabanı settings tablosunda kayıtlı Beni Hatırla kontrolü
+        // Eski düz metin localStorage parola kopyalarını aktif olarak temizle
+        try {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i)
+            if (k && k.startsWith('rememberedPass_')) {
+              localStorage.removeItem(k)
+            }
+          }
+        } catch {
+          // ignore localStorage cleanup error
+        }
+
+        // 1. Veritabanı settings tablosunda kayıtlı Beni Hatırla kontrolü (OS kasası oturum tokenı)
         if (res?.rememberMe) {
           setRememberMe(true)
           setUsername(res.rememberedUser || 'admin')
-          setPassword(res.rememberedPass || '')
+          setPassword(res.hasRememberedSession ? res.rememberedPass || '' : '')
         } else if (fileName) {
           const isRemembered = localStorage.getItem(`rememberMe_${fileName}`) === 'true'
           setRememberMe(isRemembered)
@@ -85,9 +97,8 @@ export default function LockScreen(): React.JSX.Element {
               localStorage.getItem(`rememberedUser_${fileName}`) ||
               localStorage.getItem('active_username') ||
               (preferDesktop && info?.osUsername ? info.osUsername : 'admin')
-            const savedPass = localStorage.getItem(`rememberedPass_${fileName}`) || ''
             setUsername(savedUser)
-            setPassword(savedPass)
+            setPassword('')
           } else {
             const defaultUser =
               (preferDesktop && info?.osUsername) ||
@@ -121,7 +132,7 @@ export default function LockScreen(): React.JSX.Element {
     if (rememberMe && fileName) {
       localStorage.setItem(`rememberMe_${fileName}`, 'true')
       localStorage.setItem(`rememberedUser_${fileName}`, userToSave)
-      localStorage.setItem(`rememberedPass_${fileName}`, passToSave)
+      localStorage.removeItem(`rememberedPass_${fileName}`)
     } else if (fileName) {
       localStorage.setItem(`rememberMe_${fileName}`, 'false')
       localStorage.removeItem(`rememberedUser_${fileName}`)
