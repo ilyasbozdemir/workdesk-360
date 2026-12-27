@@ -515,7 +515,11 @@ test.describe('Aşama 4: İstekli Firmalar, Teklifler ve Piyasa Fiyat Araştırm
 
     // Yeniden açılışta Firma B'nin "Kazanan" statüsünde korunduğunu doğrula (kart veya tablo)
     await expect(
-      page.locator('div, tr', { hasText: 'Aşama 4 Firma B' }).locator('text=Kazanan').first()
+      page
+        .locator('tr:visible, div:visible', { hasText: 'Aşama 4 Firma B' })
+        .locator('text=Kazanan')
+        .and(page.locator(':visible'))
+        .first()
     ).toBeVisible({ timeout: 10000 })
     console.log('[Stage 4 Test] Yeniden açılışta Firma B Kazanan rozeti doğrulandı.')
 
