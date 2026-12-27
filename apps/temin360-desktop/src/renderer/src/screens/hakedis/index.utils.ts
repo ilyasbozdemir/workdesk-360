@@ -4,6 +4,7 @@ import {
   KesintiParametreleri,
   HakedisBilgileri
 } from './types'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 export * from './types'
 export {
@@ -96,22 +97,32 @@ export async function fetchHakedisDosyaData(
   activeDosyaId: number
 ): Promise<Partial<HakedisBilgileri> | null> {
   if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return null
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    `SELECT d.*, f.unvan as yuklenici_adi 
-     FROM DATA_TeminDosyasi d 
-     LEFT JOIN TANIM_Firma f ON d.firma_id = f.id 
-     WHERE d.id = ? LIMIT 1`,
-    [activeDosyaId]
-  )
-  const rows = res?.success ? res.data : []
-  if (!rows || rows.length === 0) return null
-  const row = rows[0]
+  const client = getProcurementClient()
+  const [bundleRes, summaryRes] = await Promise.all([
+    client.getDosyaScreenBundle(activeDosyaId),
+    client.getKabulDosyaSummary(activeDosyaId)
+  ])
+  if (!bundleRes?.success) {
+    throw new Error(bundleRes?.error?.message || 'Hakediş dosya bilgileri alınamadı.')
+  }
+  const row = bundleRes.data?.dosya
+  if (!row) return null
+  const summaryRow = summaryRes?.success ? summaryRes.data : null
+  const yukleniciAdi =
+    (typeof summaryRow?.unvan === 'string' && summaryRow.unvan) ||
+    (typeof row.yuklenici_adi === 'string' && row.yuklenici_adi) ||
+    undefined
+  const dosyaId = Number(row.id)
   return {
-    dosyaId: row.id,
-    dosyaNo: row.dosya_no || `2026/DT-${row.id}`,
-    isAdi: row.isin_adi || row.konu || undefined,
-    yukleniciFirma: row.yuklenici_adi || undefined,
+    dosyaId: Number.isFinite(dosyaId) ? dosyaId : activeDosyaId,
+    dosyaNo:
+      (typeof row.dosya_no === 'string' && row.dosya_no) ||
+      `2026/DT-${String(row.id ?? activeDosyaId)}`,
+    isAdi:
+      (typeof row.isin_adi === 'string' && row.isin_adi) ||
+      (typeof row.konu === 'string' && row.konu) ||
+      undefined,
+    yukleniciFirma: yukleniciAdi,
     sozlesmeBedeli:
       Number(row.sozlesme_bedeli) || Number(row.toplam_yaklasik_maliyet) || undefined
   }
@@ -121,15 +132,12 @@ export async function fetchHakedisDosyaKalemleri(
   activeDosyaId: number
 ): Promise<HakedisKalem[] | null> {
   if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return null
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    `SELECT id, sira_no, kalem_adi, aciklama, birim, miktar 
-     FROM DATA_TeminKalem 
-     WHERE temin_dosya_id = ? 
-     ORDER BY COALESCE(sira_no, id) ASC`,
-    [activeDosyaId]
-  )
-  const items = res?.success ? res.data : []
+  const client = getProcurementClient()
+  const res = await client.fetchDossierItemBundle(activeDosyaId)
+  if (!res?.success) {
+    throw new Error(res?.error?.message || 'Hakediş kalemleri alınamadı.')
+  }
+  const items = res.data?.items
   if (!items || items.length === 0) return null
   return items.map((it: Record<string, unknown>, idx: number) => ({
     id: 'kalem-' + String(it.id),
