@@ -238,6 +238,7 @@ export default defineConfig(({ mode, command }) => {
             '@worksuite-360/core',
             '@worksuite-360/export',
             '@temin360/direct-procurement-core',
+            '@temin360/inventory-core',
             '@temin360/template-platform'
           ]
         }
@@ -253,7 +254,8 @@ export default defineConfig(({ mode, command }) => {
             '@workdesk-360/workflow-engine',
             '@worksuite-360/core',
             '@worksuite-360/export',
-            '@temin360/direct-procurement-core'
+            '@temin360/direct-procurement-core',
+            '@temin360/inventory-core'
           ]
         }
       }
@@ -271,7 +273,8 @@ export default defineConfig(({ mode, command }) => {
           '@temin360/direct-procurement-core/contracts': resolve('../../packages/direct-procurement-core/src/contracts/index.ts'),
           '@temin360/direct-procurement-core/hooks': resolve('../../packages/direct-procurement-core/src/presentation/hooks/index.ts'),
           '@temin360/direct-procurement-core/text': resolve('../../packages/direct-procurement-core/src/shared/text/index.ts'),
-          '@temin360/direct-procurement-core': resolve('../../packages/direct-procurement-core/src/index.ts')
+          '@temin360/direct-procurement-core': resolve('../../packages/direct-procurement-core/src/index.ts'),
+          '@temin360/inventory-core': resolve('../../packages/inventory-core/src/index.ts')
         }
       },
       optimizeDeps: {

@@ -3,8 +3,8 @@ import type { AmbarInput } from '../types/ambar.types'
 import {
   AMBAR_QUERY_KEYS,
   fetchAmbarlar,
-  invalidateAllAmbarQueries,
-  invokeAmbar
+  getInventoryIpcClient,
+  invalidateAllAmbarQueries
 } from '../utils/ambarIpc'
 
 export function useAmbarCrud() {
@@ -18,7 +18,7 @@ export function useAmbarCrud() {
 
   const addAmbarMutation = useMutation({
     mutationFn: async (ambar: AmbarInput) => {
-      const data = await invokeAmbar<{ lastInsertRowid: number | null }>('ambar:create', ambar)
+      const data = await getInventoryIpcClient().createAmbar(ambar)
       return { success: true, lastInsertRowid: data.lastInsertRowid }
     },
     onSuccess
@@ -26,7 +26,7 @@ export function useAmbarCrud() {
 
   const updateAmbarMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: AmbarInput }) => {
-      await invokeAmbar<{ updated: boolean }>('ambar:update', { id, data })
+      await getInventoryIpcClient().updateAmbar({ id, data })
       return { success: true }
     },
     onSuccess
@@ -34,7 +34,7 @@ export function useAmbarCrud() {
 
   const deleteAmbarMutation = useMutation({
     mutationFn: async (id: number) => {
-      await invokeAmbar<{ deleted: boolean }>('ambar:delete', id)
+      await getInventoryIpcClient().deleteAmbar(id)
       return { success: true }
     },
     onSuccess

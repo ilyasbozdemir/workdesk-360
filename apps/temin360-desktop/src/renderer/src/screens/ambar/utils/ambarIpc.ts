@@ -1,7 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query'
+import {
+  createInventoryIpcClient,
+  type InventoryIpcClient,
+  type InventoryIpcResult
+} from '@temin360/inventory-core'
 import type { Ambar, AmbarHareket, AmbarStok, TifKayit } from '../types/ambar.types'
 
-export type AmbarIpcResponse<T> = { success: true; data: T } | { success: false; error: string }
+export type AmbarIpcResponse<T> = InventoryIpcResult<T>
 
 export const AMBAR_QUERY_KEYS = {
   ambarlar: ['ambarlar'] as const,
@@ -17,26 +22,16 @@ export const invalidateAllAmbarQueries = (queryClient: QueryClient): void => {
   queryClient.invalidateQueries({ queryKey: AMBAR_QUERY_KEYS.tifler })
 }
 
-export const invokeAmbar = async <T>(channel: string, ...args: unknown[]): Promise<T> => {
-  const res = (await window.electron.ipcRenderer.invoke(channel, ...args)) as AmbarIpcResponse<T>
-  if (!res?.success) {
-    throw new Error((res as { error?: string })?.error || 'Ambar işlemi başarısız oldu.')
-  }
-  return res.data
-}
+export const getInventoryIpcClient = (): InventoryIpcClient =>
+  createInventoryIpcClient(window.electron.ipcRenderer)
 
-export const fetchAmbarlar = async (): Promise<Ambar[]> => {
-  return (await invokeAmbar<Ambar[]>('ambar:list')) || []
-}
+export const fetchAmbarlar = (): Promise<Ambar[]> => getInventoryIpcClient().listAmbarlar()
 
-export const fetchAmbarStoklar = async (ambarId?: number): Promise<AmbarStok[]> => {
-  return (await invokeAmbar<AmbarStok[]>('ambar:stok:list', ambarId)) || []
-}
+export const fetchAmbarStoklar = (ambarId?: number): Promise<AmbarStok[]> =>
+  getInventoryIpcClient().listStoklar(ambarId)
 
-export const fetchAmbarHareketler = async (ambarId?: number): Promise<AmbarHareket[]> => {
-  return (await invokeAmbar<AmbarHareket[]>('ambar:hareket:list', ambarId)) || []
-}
+export const fetchAmbarHareketler = (ambarId?: number): Promise<AmbarHareket[]> =>
+  getInventoryIpcClient().listHareketler(ambarId)
 
-export const fetchTifListesi = async (teminDosyaId?: number): Promise<TifKayit[]> => {
-  return (await invokeAmbar<TifKayit[]>('ambar:tif:list', teminDosyaId)) || []
-}
+export const fetchTifListesi = (teminDosyaId?: number): Promise<TifKayit[]> =>
+  getInventoryIpcClient().listTifler(teminDosyaId)

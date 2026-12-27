@@ -6,7 +6,8 @@
     "src/renderer/src/**/*.tsx",
     "src/preload/*.d.ts",
     "src/shared/**/*",
-    "../../packages/direct-procurement-core/src/contracts/**/*"
+    "../../packages/direct-procurement-core/src/contracts/**/*",
+    "../../packages/inventory-core/src/**/*"
   ],
   "exclude": [
     "src/renderer/src/screens/system/harici-aktarim/__tests__/hariciAktarimRealSchema.test.ts",
@@ -22,6 +23,7 @@
     "paths": {
       "@renderer/*": ["src/renderer/src/*"],
       "@temin360/direct-procurement-core/contracts": ["../../packages/direct-procurement-core/src/contracts/index.ts"],
+      "@temin360/inventory-core": ["../../packages/inventory-core/src/index.ts"],
       "@workdesk-360/workflow-engine": ["../../packages/workflow-engine/src/index.ts"]
     }
   }
