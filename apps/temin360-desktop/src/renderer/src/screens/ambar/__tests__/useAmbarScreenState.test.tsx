@@ -3,6 +3,7 @@ import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import { useAmbarScreenState } from '../hooks/useAmbarScreenState'
 import type { Ambar, AmbarHareket, AmbarStok, TifKayit } from '../types/ambar.types'
 
@@ -93,14 +94,13 @@ function createWrapper() {
 
 describe('useAmbarScreenState', () => {
   const invokeMock = vi.fn()
-  const alertMock = vi.fn()
-  const confirmMock = vi.fn()
+  const alertMock = vi.spyOn(dialogs, 'alert')
+  const confirmMock = vi.spyOn(dialogs, 'confirm')
 
   beforeEach(() => {
     vi.clearAllMocks()
-    confirmMock.mockReturnValue(true)
-    vi.stubGlobal('alert', alertMock)
-    vi.stubGlobal('confirm', confirmMock)
+    alertMock.mockResolvedValue(undefined)
+    confirmMock.mockResolvedValue(true)
     Object.defineProperty(window, 'electron', {
       configurable: true,
       value: { ipcRenderer: { invoke: invokeMock } }
@@ -192,7 +192,9 @@ describe('useAmbarScreenState', () => {
         null
       )
     })
-    expect(alertMock).toHaveBeenCalledWith('Bu ambar adı zaten kayıtlı!')
+    expect(alertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Bu ambar adı zaten kayıtlı!' })
+    )
     expect(result.current.isAmbarModalOpen).toBe(true)
 
     // Genel güncelleme hatası
@@ -203,7 +205,9 @@ describe('useAmbarScreenState', () => {
         1
       )
     })
-    expect(alertMock).toHaveBeenCalledWith('Ambar güncellenirken hata oluştu!')
+    expect(alertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Ambar güncellenirken hata oluştu!' })
+    )
   })
 
   it('handleDeleteAmbar onaylandığında siler ve aktif detay görünümünü sıfırlar', async () => {
@@ -214,7 +218,7 @@ describe('useAmbarScreenState', () => {
     expect(result.current.viewingAmbar?.id).toBe(1)
 
     // İptal edilirse silme çalışmamalı
-    confirmMock.mockReturnValueOnce(false)
+    confirmMock.mockResolvedValueOnce(false)
     await act(async () => {
       await result.current.handleDeleteAmbar(1)
     })
@@ -222,7 +226,7 @@ describe('useAmbarScreenState', () => {
     expect(result.current.viewingAmbar?.id).toBe(1)
 
     // Onaylanınca silinmeli ve detay görünümü kapanmalı
-    confirmMock.mockReturnValueOnce(true)
+    confirmMock.mockResolvedValueOnce(true)
     await act(async () => {
       await result.current.handleDeleteAmbar(1)
     })

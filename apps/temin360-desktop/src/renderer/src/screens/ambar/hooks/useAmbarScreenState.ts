@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import type { DataViewMode } from '../../../components/ui/ViewToggle'
+import { useAlert, useConfirm } from '../../../components/ui/alertDialogContext'
 import type { AmbarTabType } from '../components/AmbarTabsHeader'
 import { emptyAmbar } from '../components/AmbarFormModal'
-import type { Ambar, AmbarInput, AmbarStok } from '../types/ambar.types'
+import type { Ambar, AmbarHareket, AmbarInput, AmbarStok, TifKayit } from '../types/ambar.types'
 import { useAmbarHooks } from './useAmbarHooks'
 import {
   filterAmbarlar,
@@ -12,7 +13,52 @@ import {
   toAmbarInput
 } from '../utils/ambarFilters'
 
-export function useAmbarScreenState() {
+export type HareketType = 'giris' | 'cikis' | 'zimmet' | 'iade' | 'hasar'
+
+export interface AmbarScreenState {
+  activeTab: AmbarTabType
+  setActiveTab: Dispatch<SetStateAction<AmbarTabType>>
+  dataViewMode: DataViewMode
+  setDataViewMode: Dispatch<SetStateAction<DataViewMode>>
+  selectedAmbarFilter: number | ''
+  setSelectedAmbarFilter: Dispatch<SetStateAction<number | ''>>
+  viewingAmbar: Ambar | null
+  setViewingAmbarId: Dispatch<SetStateAction<number | null>>
+  searchTerm: string
+  setSearchTerm: Dispatch<SetStateAction<string>>
+  ambarlar: Ambar[]
+  isLoadingAmbarlar: boolean
+  stoklar: AmbarStok[]
+  isLoadingStoklar: boolean
+  hareketler: AmbarHareket[]
+  isLoadingHareketler: boolean
+  tifler: TifKayit[]
+  isLoadingTifler: boolean
+  filteredAmbarlar: Ambar[]
+  filteredStoklar: AmbarStok[]
+  filteredHareketler: AmbarHareket[]
+  filteredTifler: TifKayit[]
+  form: AmbarInput
+  editId: number | null
+  isAmbarModalOpen: boolean
+  setIsAmbarModalOpen: Dispatch<SetStateAction<boolean>>
+  isHareketModalOpen: boolean
+  selectedStokForHareket: AmbarStok | null
+  defaultHareketType: HareketType
+  openNewAmbar: () => void
+  openEditAmbar: (ambar: Ambar) => void
+  handleSaveAmbar: (formData: AmbarInput, id: number | null) => Promise<void>
+  handleDeleteAmbar: (id: number) => Promise<void>
+  handleDeleteTif: (id: number) => Promise<void>
+  handleOpenHareketModal: (stok: AmbarStok, type: 'zimmet' | 'cikis') => void
+  handleOpenNewHareket: () => void
+  handleCloseHareketModal: () => void
+}
+
+export function useAmbarScreenState(): AmbarScreenState {
+  const confirmDialog = useConfirm()
+  const alertDialog = useAlert()
+
   const [activeTab, setActiveTab] = useState<AmbarTabType>('ambarlar')
   const [dataViewMode, setDataViewMode] = useState<DataViewMode>('grid')
   const [selectedAmbarFilter, setSelectedAmbarFilter] = useState<number | ''>('')
@@ -52,9 +98,7 @@ export function useAmbarScreenState() {
 
   const [isHareketModalOpen, setIsHareketModalOpen] = useState(false)
   const [selectedStokForHareket, setSelectedStokForHareket] = useState<AmbarStok | null>(null)
-  const [defaultHareketType, setDefaultHareketType] = useState<
-    'giris' | 'cikis' | 'zimmet' | 'iade' | 'hasar'
-  >('zimmet')
+  const [defaultHareketType, setDefaultHareketType] = useState<HareketType>('zimmet')
 
   const openNewAmbar = (): void => {
     setEditId(null)
@@ -81,32 +125,62 @@ export function useAmbarScreenState() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : ''
       if (msg.includes('UNIQUE')) {
-        alert('Bu ambar adı zaten kayıtlı!')
+        await alertDialog({
+          title: 'Kayıt Hatası',
+          message: 'Bu ambar adı zaten kayıtlı!',
+          variant: 'warning'
+        })
       } else {
-        alert(`Ambar ${id ? 'güncellenirken' : 'eklenirken'} hata oluştu!`)
+        await alertDialog({
+          title: 'Hata',
+          message: `Ambar ${id ? 'güncellenirken' : 'eklenirken'} hata oluştu!`,
+          variant: 'danger'
+        })
       }
     }
   }
 
   const handleDeleteAmbar = async (id: number): Promise<void> => {
-    if (confirm('Bu ambar kaydını silmek istediğinize emin misiniz?')) {
+    const confirmed = await confirmDialog({
+      title: 'Ambarı Sil',
+      message: 'Bu ambar kaydını silmek istediğinize emin misiniz?',
+      confirmText: 'Sil',
+      cancelText: 'İptal',
+      variant: 'danger'
+    })
+    if (confirmed) {
       try {
         await deleteAmbar(id)
         if (viewingAmbarId === id) {
           setViewingAmbarId(null)
         }
       } catch {
-        alert('Silme sırasında hata oluştu!')
+        await alertDialog({
+          title: 'Silme Hatası',
+          message: 'Silme sırasında hata oluştu!',
+          variant: 'danger'
+        })
       }
     }
   }
 
   const handleDeleteTif = async (id: number): Promise<void> => {
-    if (confirm('Bu TİF kaydını silmek istediğinize emin misiniz? (Stok hareketleri etkilenmez)')) {
+    const confirmed = await confirmDialog({
+      title: 'TİF Kaydını Sil',
+      message: 'Bu TİF kaydını silmek istediğinize emin misiniz? (Stok hareketleri etkilenmez)',
+      confirmText: 'Sil',
+      cancelText: 'İptal',
+      variant: 'danger'
+    })
+    if (confirmed) {
       try {
         await deleteTif(id)
       } catch {
-        alert('TİF silinirken hata oluştu!')
+        await alertDialog({
+          title: 'Silme Hatası',
+          message: 'TİF silinirken hata oluştu!',
+          variant: 'danger'
+        })
       }
     }
   }
