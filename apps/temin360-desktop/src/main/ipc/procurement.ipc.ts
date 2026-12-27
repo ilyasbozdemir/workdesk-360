@@ -701,6 +701,49 @@ export function registerProcurementIpc(options?: {
       })
   )
 
+  targetIpc.handle(
+    'procurement:closing:set-lock',
+    (event, params: { id: number; isLocked: 0 | 1; lockReason: string | null }) =>
+      handleSafeMainQuery(event, 'procurement:closing:set-lock', async () => {
+        const id = Number(params?.id)
+        const isLocked = params?.isLocked ? 1 : 0
+        const lockReason = params?.lockReason ?? null
+        await runtime.sqlExecutor.query(
+          `UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          [isLocked, lockReason, id]
+        )
+        return { updated: true }
+      })
+  )
+
+  targetIpc.handle(
+    'procurement:closing:close',
+    (event, params: { id: number }) =>
+      handleSafeMainQuery(event, 'procurement:closing:close', async () => {
+        const id = Number(params?.id)
+        await runtime.sqlExecutor.query(
+          `UPDATE DATA_TeminDosyasi SET status = 'kapandi', dosya_kapali_mi = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          [id]
+        )
+        return { updated: true }
+      })
+  )
+
+  targetIpc.handle(
+    'procurement:closing:update-ekap',
+    (event, params: { id: number; ekapNo: string | null; isEkapSent: 0 | 1 }) =>
+      handleSafeMainQuery(event, 'procurement:closing:update-ekap', async () => {
+        const id = Number(params?.id)
+        const ekapNo = params?.ekapNo ?? null
+        const isEkapSent = params?.isEkapSent ? 1 : 0
+        await runtime.sqlExecutor.query(
+          `UPDATE DATA_TeminDosyasi SET ekap_no = ?, is_ekap_sent = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          [ekapNo, isEkapSent, id]
+        )
+        return { updated: true }
+      })
+  )
+
   registerIhtiyacRaporuIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
