@@ -27,24 +27,21 @@ export function MaliAnalizVeButceSection(props: YeniDosyaTabProps): React.JSX.El
     const loadData = async (): Promise<void> => {
       try {
         if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return
-        const [birimRes, kurumRes] = await Promise.all([
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT id, birim_adi, ad, sunum_makami, muhasebe_kodu, muhasebe_adi FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
-          ),
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT id, muhasebe_birim_adi, muhasebe_birim_kodu FROM TANIM_Kurum WHERE id = ? LIMIT 1',
-            [Number(activeKurumId || 1)]
-          )
-        ])
+        const metaRes = await window.electron.ipcRenderer.invoke(
+          'procurement:reference:mali-analiz-meta',
+          { kurumId: Number(activeKurumId || 1) }
+        )
         if (!active) return
-        if (birimRes?.success && Array.isArray(birimRes.data)) {
-          setBirimList(birimRes.data)
+        if (metaRes?.success && metaRes.data) {
+          if (Array.isArray(metaRes.data.birimler)) {
+            setBirimList(metaRes.data.birimler)
+          }
+          const kurumRow = Array.isArray(metaRes.data.kurumRows)
+            ? metaRes.data.kurumRows[0]
+            : null
+          const resolved = String(kurumRow?.muhasebe_birim_adi || muhasebeBirimAdi || '').trim()
+          setGlobalMuhasebeAdi(resolved)
         }
-        const kurumRow = kurumRes?.success && Array.isArray(kurumRes.data) ? kurumRes.data[0] : null
-        const resolved = String(kurumRow?.muhasebe_birim_adi || muhasebeBirimAdi || '').trim()
-        setGlobalMuhasebeAdi(resolved)
       } catch {
         // sessiz geç
       }
@@ -63,21 +60,20 @@ export function MaliAnalizVeButceSection(props: YeniDosyaTabProps): React.JSX.El
       if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return
       const kurumId = Number(activeKurumId || 1)
       if (kod) {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE TANIM_Kurum SET muhasebe_birim_adi = ?, muhasebe_birim_kodu = ? WHERE id = ?',
-          [cleanAdi, kod, kurumId]
-        )
+        await window.electron.ipcRenderer.invoke('procurement:reference:update-kurum-muhasebe', {
+          kurumId,
+          muhasebeBirimAdi: cleanAdi,
+          muhasebeBirimKodu: kod
+        })
         await window.electron.ipcRenderer.invoke('db:save-settings', {
           muhasebeBirimAdi: cleanAdi,
           muhasebeBirimKodu: kod
         })
       } else {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE TANIM_Kurum SET muhasebe_birim_adi = ? WHERE id = ?',
-          [cleanAdi, kurumId]
-        )
+        await window.electron.ipcRenderer.invoke('procurement:reference:update-kurum-muhasebe', {
+          kurumId,
+          muhasebeBirimAdi: cleanAdi
+        })
         await window.electron.ipcRenderer.invoke('db:save-settings', {
           muhasebeBirimAdi: cleanAdi
         })

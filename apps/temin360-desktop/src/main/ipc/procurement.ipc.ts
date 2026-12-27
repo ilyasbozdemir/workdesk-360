@@ -258,5 +258,191 @@ export function registerProcurementIpc(options?: {
     }
   )
 
+  // Dosyalar Referans, Hızlı İçerik ve Inspector Kanalları (Main Composition Root)
+  const handleSafeMainQuery = async (
+    event: unknown,
+    channel: string,
+    fn: () => Promise<unknown>
+  ) => {
+    if (!options?.skipSenderGuard) {
+      validateIpcSender(event as IpcMainInvokeEvent, channel)
+    }
+    try {
+      const data = await fn()
+      return { success: true, data }
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'IPC_ERROR',
+          message: error instanceof Error ? error.message : String(error)
+        }
+      }
+    }
+  }
+
+  targetIpc.handle('procurement:reference:wizard-bundle', (event) =>
+    handleSafeMainQuery(event, 'procurement:reference:wizard-bundle', async () => {
+      const [birimler, personeller, kodlar, roller, kurumRows] = await Promise.all([
+        runtime.sqlExecutor.query('SELECT * FROM TANIM_Birim WHERE aktif_mi = 1'),
+        runtime.sqlExecutor.query('SELECT * FROM TANIM_Personel WHERE aktif_mi = 1'),
+        runtime.sqlExecutor.query('SELECT * FROM TANIM_KodSozlugu WHERE aktif_mi = 1'),
+        runtime.sqlExecutor.query('SELECT * FROM TANIM_Roller'),
+        runtime.sqlExecutor.query('SELECT * FROM TANIM_Kurum LIMIT 1')
+      ])
+      return { birimler, personeller, kodlar, roller, kurumRows }
+    })
+  )
+
+  targetIpc.handle(
+    'procurement:reference:library-summary',
+    (event) =>
+      handleSafeMainQuery(event, 'procurement:reference:library-summary', async () => {
+        const [kalemCountRows, firmaCountRows, sampleKalemler, sampleFirmalar] = await Promise.all([
+          runtime.sqlExecutor.query<{ count: number }>(
+            'SELECT COUNT(*) as count FROM TANIM_Kalem WHERE aktif_mi = 1'
+          ),
+          runtime.sqlExecutor.query<{ count: number }>(
+            'SELECT COUNT(*) as count FROM TANIM_Firma WHERE aktif_mi = 1'
+          ),
+          runtime.sqlExecutor.query(
+            'SELECT id, kalem_adi, birim, tasinir_kodu FROM TANIM_Kalem WHERE aktif_mi = 1 ORDER BY id DESC LIMIT 3'
+          ),
+          runtime.sqlExecutor.query(
+            'SELECT id, unvan, il, vergi_no FROM TANIM_Firma WHERE aktif_mi = 1 ORDER BY id DESC LIMIT 3'
+          )
+        ])
+        return {
+          totalKalem: kalemCountRows[0]?.count ?? 0,
+          totalFirma: firmaCountRows[0]?.count ?? 0,
+          sampleKalemler,
+          sampleFirmalar
+        }
+      })
+  )
+
+  targetIpc.handle(
+    'procurement:reference:quick-create-unit',
+    (
+      event,
+      params: { name: string; defaultSunumMakami: string }
+    ) =>
+      handleSafeMainQuery(event, 'procurement:reference:quick-create-unit', async () => {
+        const cleanName = String(params.name || '').trim()
+        await runtime.sqlExecutor.transaction([
+          {
+            sql: `INSERT INTO TANIM_Birim (ad, birim_adi, antet_ek_satir, sunum_makami, ihtiyac_yeri_eki, aktif_mi)
+                  VALUES (?, ?, ?, ?, ?, 1)`,
+            params: [
+              cleanName,
+              cleanName,
+              cleanName,
+              params.defaultSunumMakami,
+              `${cleanName} Hizmet Binası`
+            ]
+          }
+        ])
+        const [lastRow] = await runtime.sqlExecutor.query<{ id: number }>(
+          'SELECT last_insert_rowid() as id'
+        )
+        return { lastInsertRowid: lastRow?.id ?? null }
+      })
+  )
+
+  targetIpc.handle(
+    'procurement:reference:mali-analiz-meta',
+    (event, params: { kurumId?: number }) =>
+      handleSafeMainQuery(event, 'procurement:reference:mali-analiz-meta', async () => {
+        const [birimler, kurumRows] = await Promise.all([
+          runtime.sqlExecutor.query(
+            'SELECT id, birim_adi, ad, sunum_makami, muhasebe_kodu, muhasebe_adi FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
+          ),
+          runtime.sqlExecutor.query(
+            'SELECT id, muhasebe_birim_adi, muhasebe_birim_kodu FROM TANIM_Kurum WHERE id = ? LIMIT 1',
+            [Number(params?.kurumId || 1)]
+          )
+        ])
+        return { birimler, kurumRows }
+      })
+  )
+
+  targetIpc.handle(
+    'procurement:reference:update-kurum-muhasebe',
+    (
+      event,
+      params: { kurumId: number; muhasebeBirimAdi: string; muhasebeBirimKodu?: string }
+    ) =>
+      handleSafeMainQuery(event, 'procurement:reference:update-kurum-muhasebe', async () => {
+        if (params.muhasebeBirimKodu !== undefined) {
+          await runtime.sqlExecutor.transaction([
+            {
+              sql: 'UPDATE TANIM_Kurum SET muhasebe_birim_adi = ?, muhasebe_birim_kodu = ? WHERE id = ?',
+              params: [params.muhasebeBirimAdi, params.muhasebeBirimKodu, Number(params.kurumId || 1)]
+            }
+          ])
+        } else {
+          await runtime.sqlExecutor.transaction([
+            {
+              sql: 'UPDATE TANIM_Kurum SET muhasebe_birim_adi = ? WHERE id = ?',
+              params: [params.muhasebeBirimAdi, Number(params.kurumId || 1)]
+            }
+          ])
+        }
+        return { updated: true }
+      })
+  )
+
+  targetIpc.handle(
+    'procurement:dosyalar:get-raw-by-id',
+    (event, params: { dosyaId: number }) =>
+      handleSafeMainQuery(event, 'procurement:dosyalar:get-raw-by-id', async () => {
+        return await runtime.sqlExecutor.query(
+          'SELECT * FROM DATA_TeminDosyasi WHERE id = ?',
+          [Number(params.dosyaId)]
+        )
+      })
+  )
+
+  targetIpc.handle(
+    'procurement:dosyalar:inspector-meta',
+    (event, params: { dosyaId: number }) =>
+      handleSafeMainQuery(event, 'procurement:dosyalar:inspector-meta', async () => {
+        const numId = Number(params.dosyaId)
+        const [dosyaRows, komisyonRows, snapshotRows, belgeRows] = await Promise.all([
+          runtime.sqlExecutor.query(
+            `SELECT d.*,
+                    b.ad as birim_adi,
+                    p_irt.ad_soyad as irtibat_ad,
+                    p_onay.ad_soyad as onaylayan_ad,
+                    p_sunan.ad_soyad as sunan_ad,
+                    p_haz.ad_soyad as hazirlayan_ad,
+                    p_talep.ad_soyad as talep_eden_ad
+             FROM DATA_TeminDosyasi d
+             LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
+             LEFT JOIN TANIM_Personel p_irt ON d.irtibat_yetkilisi_id = p_irt.id
+             LEFT JOIN TANIM_Personel p_onay ON d.onay_personel_id = p_onay.id
+             LEFT JOIN TANIM_Personel p_sunan ON d.sunan_personel_id = p_sunan.id
+             LEFT JOIN TANIM_Personel p_haz ON d.hazirlayan_personel_id = p_haz.id
+             LEFT JOIN TANIM_Personel p_talep ON d.talep_eden_personel_id = p_talep.id
+             WHERE d.id = ?`,
+            [numId]
+          ),
+          runtime.sqlExecutor.query(
+            'SELECT tk.*, p.ad_soyad, p.unvan as personel_unvan, tk.gorev as gorev_adi FROM DATA_TeminKomisyon tk LEFT JOIN TANIM_Personel p ON tk.personel_id = p.id WHERE tk.temin_dosya_id = ? ORDER BY tk.id ASC',
+            [numId]
+          ),
+          runtime.sqlExecutor.query(
+            'SELECT * FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
+            [numId]
+          ),
+          runtime.sqlExecutor.query(
+            'SELECT id, belge_adi, is_signed, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC',
+            [numId]
+          )
+        ])
+        return { dosyaRows, komisyonRows, snapshotRows, belgeRows }
+      })
+  )
+
   return runtime
 }

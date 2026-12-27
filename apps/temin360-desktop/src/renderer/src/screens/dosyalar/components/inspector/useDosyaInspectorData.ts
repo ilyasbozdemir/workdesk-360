@@ -37,43 +37,18 @@ export function useDosyaInspectorData(dosyaOrId?: any, initialDosyaParam?: any) 
 
     setLoading(true)
     try {
-      const [canonicalPricing, dRes, komRes, sRes, belgeRes] = await Promise.all([
+      const [canonicalPricing, metaRes] = await Promise.all([
         fetchCanonicalDossierPricing(numId),
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT d.*, 
-                  b.ad as birim_adi, 
-                  p_irt.ad_soyad as irtibat_ad,
-                  p_onay.ad_soyad as onaylayan_ad,
-                  p_sunan.ad_soyad as sunan_ad,
-                  p_haz.ad_soyad as hazirlayan_ad,
-                  p_talep.ad_soyad as talep_eden_ad
-           FROM DATA_TeminDosyasi d
-           LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-           LEFT JOIN TANIM_Personel p_irt ON d.irtibat_yetkilisi_id = p_irt.id
-           LEFT JOIN TANIM_Personel p_onay ON d.onay_personel_id = p_onay.id
-           LEFT JOIN TANIM_Personel p_sunan ON d.sunan_personel_id = p_sunan.id
-           LEFT JOIN TANIM_Personel p_haz ON d.hazirlayan_personel_id = p_haz.id
-           LEFT JOIN TANIM_Personel p_talep ON d.talep_eden_personel_id = p_talep.id
-           WHERE d.id = ?`,
-          [numId]
-        ),
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT tk.*, p.ad_soyad, p.unvan as personel_unvan, tk.gorev as gorev_adi FROM DATA_TeminKomisyon tk LEFT JOIN TANIM_Personel p ON tk.personel_id = p.id WHERE tk.temin_dosya_id = ? ORDER BY tk.id ASC',
-          [numId]
-        ),
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-          [numId]
-        ),
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id, belge_adi, is_signed, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC',
-          [numId]
-        )
+        window.electron.ipcRenderer.invoke('procurement:dosyalar:inspector-meta', {
+          dosyaId: numId
+        })
       ])
+
+      const meta = metaRes?.success && metaRes.data ? metaRes.data : {}
+      const dRes = { success: Boolean(metaRes?.success), data: meta.dosyaRows || [] }
+      const komRes = { success: Boolean(metaRes?.success), data: meta.komisyonRows || [] }
+      const sRes = { success: Boolean(metaRes?.success), data: meta.snapshotRows || [] }
+      const belgeRes = { success: Boolean(metaRes?.success), data: meta.belgeRows || [] }
 
       const loadedDosya =
         dRes?.success && dRes.data?.length > 0

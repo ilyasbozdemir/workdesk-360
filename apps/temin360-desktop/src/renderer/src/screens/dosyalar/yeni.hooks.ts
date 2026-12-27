@@ -5,6 +5,7 @@ import { useTabStore } from '../../store/tabStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useKikLimitDonemleri } from '../system/kik-limitleri.hooks'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 import { DBBirim, DBPersonel, DBKodSozlugu, DBRol } from './types'
 import { buildAIFormContext, resolveDefaultPersonnel } from './yeni.config'
 import { AIFilledValues } from '../../components/ui/AIFormFillModal'
@@ -217,26 +218,13 @@ export function useYeniDosyaScreen(
     async function loadData() {
       setLoadingDb(true)
       try {
-        const resBirim = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Birim WHERE aktif_mi = 1'
-        )
-        const resPers = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Personel WHERE aktif_mi = 1'
-        )
-        const resKod = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_KodSozlugu WHERE aktif_mi = 1'
-        )
-        const resRoller = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Roller'
-        )
-        const resKurum = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Kurum LIMIT 1'
-        )
+        const refRes = await window.electron.ipcRenderer.invoke('procurement:reference:wizard-bundle')
+        const bundle = refRes?.success && refRes.data ? refRes.data : {}
+        const resBirim = { success: Boolean(refRes?.success), data: bundle.birimler || [] }
+        const resPers = { success: Boolean(refRes?.success), data: bundle.personeller || [] }
+        const resKod = { success: Boolean(refRes?.success), data: bundle.kodlar || [] }
+        const resRoller = { success: Boolean(refRes?.success), data: bundle.roller || [] }
+        const resKurum = { success: Boolean(refRes?.success), data: bundle.kurumRows || [] }
 
         if (resBirim.success) setBirimler(resBirim.data)
         if (resPers.success) setPersoneller(resPers.data)
@@ -249,9 +237,8 @@ export function useYeniDosyaScreen(
         // Load existing document if in Edit Mode
         if (isEdit) {
           const resDoc = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT * FROM DATA_TeminDosyasi WHERE id = ?',
-            [editId]
+            'procurement:dosyalar:get-raw-by-id',
+            { dosyaId: Number(editId) }
           )
           if (resDoc.success && resDoc.data.length > 0) {
             const doc = resDoc.data[0]
@@ -611,14 +598,13 @@ export function useYeniDosyaScreen(
         : `${upperTitle} MAKAMINA`
 
       const insertRes = await window.electron?.ipcRenderer?.invoke(
-        'db:run',
-        `INSERT INTO TANIM_Birim (ad, birim_adi, antet_ek_satir, sunum_makami, ihtiyac_yeri_eki, aktif_mi)
-         VALUES (?, ?, ?, ?, ?, 1)`,
-        [cleanName, cleanName, cleanName, defaultSunumMakami, `${cleanName} Hizmet Binası`]
+        'procurement:reference:quick-create-unit',
+        { name: cleanName, defaultSunumMakami }
       )
-      if (insertRes?.success && insertRes.lastInsertRowid) {
+      const insertedId = insertRes?.success ? insertRes.data?.lastInsertRowid : null
+      if (insertedId) {
         const newBirim: DBBirim = {
-          id: Number(insertRes.lastInsertRowid),
+          id: Number(insertedId),
           birim_adi: cleanName,
           antet_ek_satir: cleanName,
           sunum_makami: defaultSunumMakami,
@@ -757,19 +743,17 @@ export function useYeniDosyaScreen(
       }
     }
 
-    // Veritabanı seviyesinde gerçek zamanlı mükerrerlik kontrolü (Kayıt öncesi kesin engel)
+    // @temin360/direct-procurement-core üzerinden mükerrerlik kontrolü (Kayıt öncesi kesin engel)
     try {
-      const checkRaw = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT id, temin_no, konu, butce_yili, dosya_acilis_tarihi 
-         FROM DATA_TeminDosyasi 
-         WHERE (is_deleted = 0 OR is_deleted IS NULL)`
-      )
-      // db:query ya doğrudan dizi ya da {success, data} döndürebilir — ikisini de destekle
-      const checkRows: any[] = Array.isArray(checkRaw)
-        ? checkRaw
-        : Array.isArray(checkRaw?.data)
-        ? checkRaw.data
+      const listRes = await getProcurementClient().listFiles({ includeDeleted: false })
+      const checkRows: any[] = listRes.success
+        ? listRes.data.map((f) => ({
+            id: f.id,
+            temin_no: f.procurementNumber ?? '',
+            konu: f.subject,
+            butce_yili: f.budgetYear,
+            dosya_acilis_tarihi: f.openingDate ?? null
+          }))
         : []
 
       const existingCollision = checkRows.find((d: any) => {

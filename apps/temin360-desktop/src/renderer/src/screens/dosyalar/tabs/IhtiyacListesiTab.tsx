@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { YeniDosyaTabProps } from "../types";
 import { useMalzemeListesi } from "../../dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi";
+import { getProcurementClient } from "../../../services/procurement/procurementClient";
 import { MalzemeEkleModal } from "../../dosya/sub-screens/components/MalzemeListesi/MalzemeEkleModal";
 import { MalzemeDosyalariPopover } from "../../malzemeler/components/MalzemeDosyalariPopover";
 import { cn } from "../../../utils/cn";
@@ -193,12 +194,13 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
     ) return;
 
     try {
+      const client = getProcurementClient();
+      const dId = Number(targetDosyaId || 0);
       for (const id of ids) {
-        await (window as any).electron.ipcRenderer.invoke(
-          "db:run",
-          "DELETE FROM DATA_TeminKalem WHERE id = ?",
-          [id],
-        );
+        const res = await client.deleteDossierItem(dId, Number(id));
+        if (!res.success) {
+          throw new Error(res.error.message);
+        }
       }
       setSelectedIds(new Set());
       if (state.loadData) state.loadData();
