@@ -298,6 +298,7 @@ const allowedChannels = new Set([
   'procurement:files:list',
   'procurement:budget-ceiling:summary',
   'procurement:calendar:list-dossiers',
+  'procurement:closing:list-dossiers',
   'procurement:closing:set-lock',
   'procurement:closing:close',
   'procurement:closing:update-ekap',

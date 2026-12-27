@@ -170,6 +170,11 @@ export const IPC_PROCUREMENT_CHANNELS = {
         "procurement:denetim-masasi:load-dosya-detail",
     DENETIM_MASASI_TOGGLE_DOSYA_COMPLETED:
         "procurement:denetim-masasi:toggle-dosya-completed",
+    // Dosya Kapatma & EKAP Hazırlık Merkezi Kanalları
+    CLOSING_LIST_DOSSIERS: "procurement:closing:list-dossiers",
+    CLOSING_SET_LOCK: "procurement:closing:set-lock",
+    CLOSING_CLOSE: "procurement:closing:close",
+    CLOSING_UPDATE_EKAP: "procurement:closing:update-ekap",
     // Mali Yönetim & Fatura / Ödeme Süreçleri Kanalları
     MALI_YONETIM_LOAD_OVERVIEW: "procurement:mali-yonetim:load-overview",
     MALI_YONETIM_LIST_DOSYA_FATURALAR:
@@ -490,6 +495,26 @@ export interface DenetimMasasiToggleCompletedResultDto {
     durum_asama_id: 4 | 5;
     status: "devam_ediyor" | "tamamlandi";
     updated_at: string;
+}
+
+export interface ClosingSetLockInputDto {
+    id: number;
+    isLocked: 0 | 1;
+    lockReason: string | null;
+}
+
+export interface ClosingCloseInputDto {
+    id: number;
+}
+
+export interface ClosingUpdateEkapInputDto {
+    id: number;
+    ekapNo: string | null;
+    isEkapSent: 0 | 1;
+}
+
+export interface ClosingMutationResultDto {
+    updated: boolean;
 }
 
 export interface MaliYonetimOverviewDosyaRow {
@@ -2071,6 +2096,38 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         > {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.DENETIM_MASASI_TOGGLE_DOSYA_COMPLETED,
+                input,
+            );
+        },
+        // Dosya Kapatma & EKAP Hazırlık Merkezi İstemci Metotları
+        async listClosingDossiers(): Promise<
+            ProcurementIpcResponse<Record<string, unknown>[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.CLOSING_LIST_DOSSIERS,
+            );
+        },
+        async setClosingDossierLock(
+            input: ClosingSetLockInputDto,
+        ): Promise<ProcurementIpcResponse<ClosingMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.CLOSING_SET_LOCK,
+                input,
+            );
+        },
+        async closeClosingDossier(
+            input: ClosingCloseInputDto,
+        ): Promise<ProcurementIpcResponse<ClosingMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.CLOSING_CLOSE,
+                input,
+            );
+        },
+        async updateClosingDossierEkap(
+            input: ClosingUpdateEkapInputDto,
+        ): Promise<ProcurementIpcResponse<ClosingMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.CLOSING_UPDATE_EKAP,
                 input,
             );
         },
