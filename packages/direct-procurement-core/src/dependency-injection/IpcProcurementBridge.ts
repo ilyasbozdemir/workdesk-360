@@ -232,6 +232,22 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // Malzeme / Kalem Kütüphanesi Kanalları
+    MALZEME_LIST: "procurement:malzeme:list",
+    MALZEME_GET: "procurement:malzeme:get",
+    MALZEME_LIST_POZLAR: "procurement:malzeme:list-pozlar",
+    MALZEME_LIST_LINKED_DOSSIER_ROWS:
+        "procurement:malzeme:list-linked-dossier-rows",
+    MALZEME_COUNT_DOSSIER_LINKS: "procurement:malzeme:count-dossier-links",
+    MALZEME_CHECK_NAME: "procurement:malzeme:check-name",
+    MALZEME_CHECK_BARKOD: "procurement:malzeme:check-barkod",
+    MALZEME_ADD: "procurement:malzeme:add",
+    MALZEME_UPDATE: "procurement:malzeme:update",
+    MALZEME_DELETE: "procurement:malzeme:delete",
+    MALZEME_SEARCH_IN_DOSSIERS: "procurement:malzeme:search-in-dossiers",
+    MALZEME_LIST_DOSSIER_USAGES: "procurement:malzeme:list-dossier-usages",
+    MALZEME_LIST_DOSSIER_COMPANIONS:
+        "procurement:malzeme:list-dossier-companions",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1193,6 +1209,108 @@ export interface KurulumApplySetupInputDto {
         gorev: string;
         birim: string;
     }>;
+}
+
+export interface MalzemeKalemDto {
+    id: number;
+    barkod_id: string;
+    tasinir_kodu: string | null;
+    okas_kodu: string | null;
+    kalem_adi: string;
+    tipi: string;
+    birim: string;
+    kategori: string | null;
+    ozelligi: string | null;
+    kdv_orani: number;
+    mensei: string | null;
+    is_personel: number;
+    personel_asgari_fark_oran: number;
+    poz_no?: string | null;
+    poz_yili?: number | null;
+    poz_tanimi?: string | null;
+    poz_grubu_ref_id?: string | null;
+    olcu_birimi?: string | null;
+    yapi_sinifi?: string | null;
+    hizmet_kodu?: string | null;
+    hizmet_sinifi?: string | null;
+    sure?: string | null;
+    personel_sayisi?: number | null;
+    meslek_kodu?: string | null;
+    fiyat_donemi?: string | null;
+    gorsel_url?: string | null;
+    gorseller?: string | null;
+    aktif_mi: number;
+    notlar: string | null;
+}
+
+export interface MalzemeLinkedDossierRowDto {
+    temin_dosya_id: number;
+    barkod_id: string | null;
+    norm_name: string | null;
+    tasinir_kodu: string | null;
+    poz_no: string | null;
+}
+
+export interface MalzemeDossierLinkFilterDto {
+    barkod_id?: string | null;
+    kalem_adi?: string | null;
+    tasinir_kodu?: string | null;
+    poz_no?: string | null;
+}
+
+export interface MalzemeDossierSearchRowDto {
+    dosya_id: number;
+    temin_no?: string | null;
+    dosya_konu?: string | null;
+    harcama_birimi?: string | null;
+    temin_tarihi?: string | null;
+    dosya_acilis_tarihi?: string | null;
+    tur?: string | null;
+    status?: string | null;
+    temin_kalem_id: number;
+    kalem_adi: string;
+    miktar?: number | null;
+    birim?: string | null;
+    tasinir_kodu?: string | null;
+    poz_no?: string | null;
+    aciklama?: string | null;
+    kazanan_firma_unvan?: string | null;
+    birim_fiyat?: number | null;
+}
+
+export interface MalzemeDossierUsageRowDto {
+    dosya_id: number;
+    temin_no?: string;
+    konu?: string;
+    harcama_birimi?: string;
+    birim_adi?: string;
+    temin_tarihi?: string;
+    dosya_acilis_tarihi?: string;
+    tur?: string;
+    status?: string;
+    ihale_sekli?: string;
+    kazanan_firma_id?: number;
+    kazanan_firma_unvan?: string;
+    temin_kalem_id?: number;
+    dosya_kalem_adi?: string;
+    miktar?: number;
+    birim?: string;
+    kdv_orani?: number;
+    aciklama?: string;
+    birim_fiyat?: number;
+}
+
+export interface MalzemeDossierCompanionRowDto {
+    dosya_id: number;
+    temin_kalem_id: number;
+    kalem_adi: string;
+    aciklama?: string | null;
+    miktar?: number | null;
+    birim?: string | null;
+    tasinir_kodu?: string | null;
+    poz_no?: string | null;
+    tipi?: string | null;
+    birim_fiyat?: number | null;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3506,6 +3624,108 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
+            );
+        },
+        async listMalzemeler(): Promise<
+            ProcurementIpcResponse<MalzemeKalemDto[]>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.MALZEME_LIST);
+        },
+        async getMalzeme(
+            id: number,
+        ): Promise<ProcurementIpcResponse<MalzemeKalemDto | null>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.MALZEME_GET, {
+                id,
+            });
+        },
+        async listMalzemePozlar(): Promise<
+            ProcurementIpcResponse<MalzemeKalemDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_LIST_POZLAR,
+            );
+        },
+        async listMalzemeLinkedDossierRows(): Promise<
+            ProcurementIpcResponse<MalzemeLinkedDossierRowDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_LIST_LINKED_DOSSIER_ROWS,
+            );
+        },
+        async countMalzemeDossierLinks(
+            filter: MalzemeDossierLinkFilterDto,
+        ): Promise<ProcurementIpcResponse<{ count: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_COUNT_DOSSIER_LINKS,
+                filter,
+            );
+        },
+        async checkMalzemeNameExists(input: {
+            excludeId?: number;
+        }): Promise<
+            ProcurementIpcResponse<Array<{ id: number; kalem_adi: string }>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_CHECK_NAME,
+                input,
+            );
+        },
+        async checkMalzemeBarkodExists(input: {
+            barkodId: string;
+            excludeId?: number;
+        }): Promise<ProcurementIpcResponse<{ exists: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_CHECK_BARKOD,
+                input,
+            );
+        },
+        async addMalzeme(
+            input: Partial<MalzemeKalemDto>,
+        ): Promise<ProcurementIpcResponse<{ changes: number; lastInsertRowid?: number | bigint }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_ADD,
+                input,
+            );
+        },
+        async updateMalzeme(
+            input: Partial<MalzemeKalemDto> & { id: number },
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_UPDATE,
+                input,
+            );
+        },
+        async deleteMalzeme(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.MALZEME_DELETE, {
+                id,
+            });
+        },
+        async searchMalzemeInDossiers(
+            query: string,
+        ): Promise<ProcurementIpcResponse<MalzemeDossierSearchRowDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_SEARCH_IN_DOSSIERS,
+                { query },
+            );
+        },
+        async listMalzemeDossierUsages(input: {
+            kalemAdi?: string;
+            tasinirKodu?: string;
+            pozNo?: string;
+        }): Promise<ProcurementIpcResponse<MalzemeDossierUsageRowDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_LIST_DOSSIER_USAGES,
+                input,
+            );
+        },
+        async listMalzemeDossierCompanions(
+            dosyaIds: number[],
+        ): Promise<ProcurementIpcResponse<MalzemeDossierCompanionRowDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALZEME_LIST_DOSSIER_COMPANIONS,
+                { dosyaIds },
             );
         },
     };
