@@ -8,7 +8,7 @@ export {
   type DocumentStageInfo,
   type StageTemplateItem,
   STAGE_DOCUMENT_ITEMS,
-  IHTIYAC_RAPORU_STAGE,
+  REQUIREMENTS_REPORT_STAGE,
   DOCUMENT_STAGES,
   getStageDocumentItems,
   getStageToolbarItems,

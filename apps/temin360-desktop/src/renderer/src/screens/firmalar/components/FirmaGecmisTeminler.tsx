@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { formatCurrency } from '@renderer/utils/formatters'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 interface TeminRecord {
   dosya_id: number
@@ -56,30 +57,7 @@ export const FirmaGecmisTeminler: React.FC<FirmaGecmisTeminlerProps> = ({
       if (!firmaId) return
       setLoading(true)
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT
-            d.id as dosya_id,
-            d.temin_no,
-            d.konu,
-            d.tur,
-            d.dosya_acilis_tarihi,
-            d.temin_tarihi,
-            d.status,
-            d.yaklasik_maliyet,
-            d.firma_id as firma_id_kazanan,
-            ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami,
-            CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
-            df.teklif_durumu,
-            df.davet_tarihi,
-            COALESCE(winner.unvan, '') as firma_unvan_kazanan
-          FROM DATA_TeminFirma df
-          JOIN DATA_TeminDosyasi d ON df.temin_dosya_id = d.id
-          LEFT JOIN TANIM_Firma winner ON d.firma_id = winner.id
-          WHERE df.firma_id = ? AND d.is_deleted = 0
-          ORDER BY d.dosya_acilis_tarihi DESC, d.id DESC`,
-          [firmaId]
-        )
+        const res = await getProcurementClient().listSupplierHistory(firmaId)
         if (res.success) {
           setRecords(res.data || [])
         }
@@ -95,25 +73,7 @@ export const FirmaGecmisTeminler: React.FC<FirmaGecmisTeminlerProps> = ({
   const loadKalemler = async (dosyaId: number): Promise<void> => {
     if (expandedKalemler[dosyaId]) return
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT
-          k.kalem_adi,
-          k.miktar,
-          k.birim,
-          k.kdv_orani,
-          COALESCE(t.birim_fiyat, 0) as birim_fiyat
-        FROM DATA_TeminKalem k
-        LEFT JOIN DATA_TeminKalemTeklif t ON t.temin_kalem_id = k.id
-          AND t.temin_firma_id = (
-            SELECT id FROM DATA_TeminFirma
-            WHERE temin_dosya_id = ? AND firma_id = ?
-            LIMIT 1
-          )
-        WHERE k.temin_dosya_id = ?
-        ORDER BY k.id ASC`,
-        [dosyaId, firmaId, dosyaId]
-      )
+      const res = await getProcurementClient().listSupplierDossierItems(dosyaId, firmaId)
       if (res.success) {
         setExpandedKalemler((prev) => ({ ...prev, [dosyaId]: res.data || [] }))
       }

@@ -6,14 +6,14 @@ import { Money } from '../money';
  * 'hizmet': Hizmet alımları.
  * 'yapim': Yapım işleri.
  */
-export type AlimKategorisi = 'mal' | 'hizmet' | 'yapim';
+export type ProcurementCategory = 'mal' | 'hizmet' | 'yapim';
 
 /**
  * 4734 Sayılı Kanun Md. 62/ı ve ilgili Tebliğ uyarınca %10 sınırı kontrolü girdi parametreleri.
  */
-export interface Yuzde10Girdi {
+export interface TenPercentLimitInput {
   /** Alım kategorisi ('mal', 'hizmet' veya 'yapim'). */
-  kategori: AlimKategorisi;
+  kategori: ProcurementCategory;
   /** İdare bütçesine ilgili alım kategorisi için konulan yıllık ödenek tutarı. */
   odenek: Money;
   /** Yıl içinde ilgili kategoride kurumca gerçekleştirilmiş 21/f ve 22/d toplam harcaması. */
@@ -25,9 +25,9 @@ export interface Yuzde10Girdi {
 /**
  * %10 sınırı denetimi sonuç değerleri.
  */
-export interface Yuzde10Sonuc {
+export interface TenPercentLimitResult {
   /** Alım kategorisi. */
-  kategori: AlimKategorisi;
+  kategori: ProcurementCategory;
   /** Yıllık ödeneğin %10'u olarak hesaplanan azami izin verilen harcama limiti. */
   azamiTutar: Money;
   /** Mevcut harcama ile yeni alım tutarının toplamı. */
@@ -49,7 +49,7 @@ export interface Yuzde10Sonuc {
  * @returns Denetim sonucu, azami tutar, kalan kapasite ve Kurul görüşü gerekip gerekmediğini içeren sonuç nesnesi.
  * @throws {RangeError} Girdi parametrelerindeki ödenek, mevcutHarcama veya yeniAlim negatifse fırlatılır.
  */
-export function denetleYuzde10Siniri(g: Yuzde10Girdi): Yuzde10Sonuc {
+export function checkTenPercentLimit(g: TenPercentLimitInput): TenPercentLimitResult {
   for (const [ad, m] of [
     ['odenek', g.odenek],
     ['mevcutHarcama', g.mevcutHarcama],
@@ -70,7 +70,7 @@ export function denetleYuzde10Siniri(g: Yuzde10Girdi): Yuzde10Sonuc {
     kalanKapasite: azamiTutar.minus(yeniToplam).floorAtZero(),
     sinirAsilmadi,
     kurulUygunGorusuGerekir: !sinirAsilmadi,
-    oranBasisPuan: g.odenek.isZero() ? null : yeniToplam.oranBasisPuan(g.odenek),
+    oranBasisPuan: g.odenek.isZero() ? null : yeniToplam.ratioBasisPoints(g.odenek),
   };
 }
 

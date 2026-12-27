@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { denetleYuzde10Siniri } from './yuzde10';
+import { checkTenPercentLimit } from './tenPercentLimit';
 import { Money } from '../money';
 
 describe('Md. 62/ı %10 Harcama Sınırı Denetimi', () => {
   it('Ödenek %10 altındaki harcamalarda sınır aşılmaz', () => {
-    const r = denetleYuzde10Siniri({
+    const r = checkTenPercentLimit({
       kategori: 'mal',
       odenek: Money.fromTL('10000000'), // 10.000.000 TL
       mevcutHarcama: Money.fromTL('500000'), // 500.000 TL (%5)
@@ -20,7 +20,7 @@ describe('Md. 62/ı %10 Harcama Sınırı Denetimi', () => {
   });
 
   it('Ödenek %10 tam sınırında uygun görüş gerekmez', () => {
-    const r = denetleYuzde10Siniri({
+    const r = checkTenPercentLimit({
       kategori: 'hizmet',
       odenek: Money.fromTL('5000000'),
       mevcutHarcama: Money.fromTL('400000'),
@@ -34,7 +34,7 @@ describe('Md. 62/ı %10 Harcama Sınırı Denetimi', () => {
   });
 
   it('Ödenek %10 aşıldığında kurul uygun görüşü gerekir', () => {
-    const r = denetleYuzde10Siniri({
+    const r = checkTenPercentLimit({
       kategori: 'yapim',
       odenek: Money.fromTL('10000000'),
       mevcutHarcama: Money.fromTL('950000'),
@@ -49,7 +49,7 @@ describe('Md. 62/ı %10 Harcama Sınırı Denetimi', () => {
 
   it('Negatif ödenek/harcama hata fırlatır', () => {
     expect(() =>
-      denetleYuzde10Siniri({
+      checkTenPercentLimit({
         kategori: 'mal',
         odenek: Money.fromTL('-100'),
         mevcutHarcama: Money.ZERO,

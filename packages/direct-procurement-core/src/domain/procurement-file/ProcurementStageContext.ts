@@ -14,7 +14,7 @@ export interface ResolvedProcurementKind {
   isYapim: boolean;
 }
 
-export const DEFAULT_SONUC_ONAY_EKLER: readonly string[] = [
+export const DEFAULT_RESULT_APPROVAL_ATTACHMENTS: readonly string[] = [
   "Piyasa Fiyat Araştırması Tutanağı",
   "Teklif Mektupları",
   "İhtiyaç Raporu",
@@ -22,7 +22,7 @@ export const DEFAULT_SONUC_ONAY_EKLER: readonly string[] = [
   "Yaklaşık Maliyet Hesap Cetveli",
 ];
 
-export const HAZIRLIK_DAGITIM_TEMPLATE_FILES: readonly string[] = [
+export const PREPARATION_DISTRIBUTION_TEMPLATE_FILES: readonly string[] = [
   "birim-fiyat-teklif-mektubu.html",
   "fiyat-arastirma-mektubu.html",
   "teklif-mektubu-dagitim-cizelgesi.html",
@@ -130,14 +130,14 @@ export function matchesStageCategory(
  * Şablonun Hazırlık aşamasındaki teklif/dağıtım mektubu grubunda yer alıp almadığını kontrol eder.
  */
 export function isDagitimTemplate(dosyaAdi?: string | null): boolean {
-  return Boolean(dosyaAdi && HAZIRLIK_DAGITIM_TEMPLATE_FILES.includes(dosyaAdi));
+  return Boolean(dosyaAdi && PREPARATION_DISTRIBUTION_TEMPLATE_FILES.includes(dosyaAdi));
 }
 
 /**
  * `DATA_TeminDosyasi.sablon_tercihleri` JSON alanından sonuç onay belgesi ek listesini çözer.
  */
-export function parseSonucOnayEklerFromPrefs(rawPrefs: unknown): string[] {
-  if (!rawPrefs) return [...DEFAULT_SONUC_ONAY_EKLER];
+export function parseResultApprovalAttachmentsFromPrefs(rawPrefs: unknown): string[] {
+  if (!rawPrefs) return [...DEFAULT_RESULT_APPROVAL_ATTACHMENTS];
   try {
     const parsed =
       typeof rawPrefs === "string" ? JSON.parse(rawPrefs) : rawPrefs;
@@ -152,7 +152,7 @@ export function parseSonucOnayEklerFromPrefs(rawPrefs: unknown): string[] {
   } catch {
     // Bozuk JSON durumunda standart ek listesine dön
   }
-  return [...DEFAULT_SONUC_ONAY_EKLER];
+  return [...DEFAULT_RESULT_APPROVAL_ATTACHMENTS];
 }
 
 /**
@@ -243,7 +243,7 @@ export function resolveDeliveryScheduleFromDossier(
 /**
  * Komisyon listesinden Muayene & Kabul heyeti üyelerini ve başkanını ayıklar.
  */
-export function extractMuayeneCommissionSummary<
+export function extractInspectionCommissionSummary<
   T extends { ad_soyad: string; gorev?: string | null; komisyon_turu?: string | null },
 >(
   members: readonly T[],

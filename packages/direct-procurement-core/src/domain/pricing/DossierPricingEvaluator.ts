@@ -17,12 +17,12 @@ const PricingDecimal = Decimal.clone({
   rounding: Decimal.ROUND_HALF_UP,
 });
 
-export const PRICING_BASIS_ORTALAMA = "Ortalama fiyat esasına göre" as const;
-export const PRICING_BASIS_EN_DUSUK = "En Düşük fiyat esasına göre" as const;
+export const PRICING_BASIS_AVERAGE = "Ortalama fiyat esasına göre" as const;
+export const PRICING_BASIS_LOWEST = "En Düşük fiyat esasına göre" as const;
 
 export type CanonicalPricingBasis =
-  | typeof PRICING_BASIS_ORTALAMA
-  | typeof PRICING_BASIS_EN_DUSUK;
+  | typeof PRICING_BASIS_AVERAGE
+  | typeof PRICING_BASIS_LOWEST;
 
 export type PricingBasisCode = "ortalama" | "en_dusuk";
 
@@ -166,12 +166,12 @@ export function roundCurrency(value: number): number {
 /**
  * TL değerini `Money` / `Decimal` (ROUND_HALF_UP) ile kuruş tamsayısına çevirir.
  */
-export function tlToKurusExact(value: number | string | null | undefined): number {
+export function tlToCentsExact(value: number | string | null | undefined): number {
   if (value === null || value === undefined || value === "") return 0;
   const num = typeof value === "number" ? value : Number(String(value).trim());
   if (!Number.isFinite(num)) return 0;
   try {
-    return Money.fromDecimal(num, "yariYukari").toKurusNumber();
+    return Money.fromDecimal(num, "yariYukari").toCentsNumber();
   } catch {
     return new PricingDecimal(num).mul(100).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
   }
@@ -180,7 +180,7 @@ export function tlToKurusExact(value: number | string | null | undefined): numbe
 /**
  * Kuruş tamsayısını kesin ondalık bölmesiyle TL sayısına çevirir.
  */
-export function kurusToTlExact(kurus: number | bigint | null | undefined): number {
+export function centsToTlExact(kurus: number | bigint | null | undefined): number {
   if (kurus === null || kurus === undefined) return 0;
   if (typeof kurus === "bigint") {
     return new PricingDecimal(kurus.toString()).div(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
@@ -221,19 +221,19 @@ function toSafePositiveDecimal(value: unknown): Decimal | null {
  * Boş/tanımsız durumda kanonik varsayılan `Ortalama fiyat esasına göre`'dir.
  */
 export function normalizePricingBasis(val: unknown): CanonicalPricingBasis {
-  if (!val) return PRICING_BASIS_ORTALAMA;
+  if (!val) return PRICING_BASIS_AVERAGE;
   const str = String(val).trim().toLowerCase();
   if (str.includes("düşük") || str.includes("dusuk")) {
-    return PRICING_BASIS_EN_DUSUK;
+    return PRICING_BASIS_LOWEST;
   }
-  return PRICING_BASIS_ORTALAMA;
+  return PRICING_BASIS_AVERAGE;
 }
 
 /**
  * Verilen hesaplama esasının "En Düşük Fiyat Esası" olup olmadığını kontrol eder.
  */
 export function isLowestPriceBasis(val: unknown): boolean {
-  return normalizePricingBasis(val) === PRICING_BASIS_EN_DUSUK;
+  return normalizePricingBasis(val) === PRICING_BASIS_LOWEST;
 }
 
 /**
@@ -379,7 +379,7 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
   } = input;
 
   const canonicalBasisLabel = normalizePricingBasis(hesaplamaEsasi);
-  const isLowest = canonicalBasisLabel === PRICING_BASIS_EN_DUSUK;
+  const isLowest = canonicalBasisLabel === PRICING_BASIS_LOWEST;
   const pricingBasis: PricingBasisCode = isLowest ? "en_dusuk" : "ortalama";
 
   // 1. Firma bazlı toplamları Decimal hassasiyetiyle hesapla
@@ -453,20 +453,20 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
       miktar,
       validBidCount,
       lowestUnitPrice: minDec ? minDec.toNumber() : null,
-      lowestUnitPriceKurus: minDec ? tlToKurusExact(minDec.toNumber()) : null,
+      lowestUnitPriceKurus: minDec ? tlToCentsExact(minDec.toNumber()) : null,
       lowestFirmaId: minFirmaId,
       lowestFirmaAdi: minFirmaAdi,
       lowestTiedFirmaIds,
       averageUnitPrice: avgDec ? avgDec.toNumber() : null,
-      averageUnitPriceKurus: avgDec ? tlToKurusExact(avgDec.toNumber()) : null,
+      averageUnitPriceKurus: avgDec ? tlToCentsExact(avgDec.toNumber()) : null,
       selectedUnitPrice: selectedUnitDec ? selectedUnitDec.toNumber() : null,
-      selectedUnitPriceKurus: selectedUnitDec ? tlToKurusExact(selectedUnitDec.toNumber()) : null,
+      selectedUnitPriceKurus: selectedUnitDec ? tlToCentsExact(selectedUnitDec.toNumber()) : null,
       lowestLineTotal: lowestLineDec.toNumber(),
-      lowestLineTotalKurus: tlToKurusExact(lowestLineDec.toNumber()),
+      lowestLineTotalKurus: tlToCentsExact(lowestLineDec.toNumber()),
       averageLineTotal: avgLineDec.toNumber(),
-      averageLineTotalKurus: tlToKurusExact(avgLineDec.toNumber()),
+      averageLineTotalKurus: tlToCentsExact(avgLineDec.toNumber()),
       selectedLineTotal: selectedLineDec.toNumber(),
-      selectedLineTotalKurus: tlToKurusExact(selectedLineDec.toNumber()),
+      selectedLineTotalKurus: tlToCentsExact(selectedLineDec.toNumber()),
     });
   }
 
@@ -488,11 +488,11 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
       vergiNo: String(firm.vergi_no ?? "").trim(),
       kazandiMi: isExplicitKazandi,
       calculatedTotal: calculatedDec.toNumber(),
-      calculatedTotalKurus: tlToKurusExact(calculatedDec.toNumber()),
+      calculatedTotalKurus: tlToCentsExact(calculatedDec.toNumber()),
       storedTotal: storedDec.toNumber(),
-      storedTotalKurus: tlToKurusExact(storedDec.toNumber()),
+      storedTotalKurus: tlToCentsExact(storedDec.toNumber()),
       effectiveTotal: effectiveDec.toNumber(),
-      effectiveTotalKurus: tlToKurusExact(effectiveDec.toNumber()),
+      effectiveTotalKurus: tlToCentsExact(effectiveDec.toNumber()),
       quotedItemCount,
       isComplete: totalItemCount > 0 && quotedItemCount === totalItemCount,
     };
@@ -608,13 +608,13 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
     firms: evaluatedFirms,
     approximateCost: {
       itemLowestSum: itemLowestSumRounded.toNumber(),
-      itemLowestSumKurus: tlToKurusExact(itemLowestSumRounded.toNumber()),
+      itemLowestSumKurus: tlToCentsExact(itemLowestSumRounded.toNumber()),
       itemAverageSum: itemAverageSumRounded.toNumber(),
-      itemAverageSumKurus: tlToKurusExact(itemAverageSumRounded.toNumber()),
+      itemAverageSumKurus: tlToCentsExact(itemAverageSumRounded.toNumber()),
       computedTotal: computedTotalDec.toNumber(),
-      computedTotalKurus: tlToKurusExact(computedTotalDec.toNumber()),
+      computedTotalKurus: tlToCentsExact(computedTotalDec.toNumber()),
       effectiveTotal: effectiveTotalDec.toNumber(),
-      effectiveTotalKurus: tlToKurusExact(effectiveTotalDec.toNumber()),
+      effectiveTotalKurus: tlToCentsExact(effectiveTotalDec.toNumber()),
     },
     lowestFirm,
     winner,

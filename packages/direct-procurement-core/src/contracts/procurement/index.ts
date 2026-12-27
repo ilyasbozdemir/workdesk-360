@@ -1,2 +1,2 @@
-export * from "./alim-usulleri";
-export * from "./kanun-maddeleri";
+export * from "./procurement-methods";
+export * from "./law-articles";

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  denetleYuzde10Siniri,
-  md22dLimiti,
+  checkTenPercentLimit,
+  getMd22dLimit,
   Money,
 } from "@temin360/direct-procurement-core";
 import {
@@ -18,7 +18,7 @@ import { calculateDogrudanTeminInvoiceFinancials } from "../../dossier/dossierPr
 import { syncDossierCommissionSnapshots } from "../../commission/syncCommissionSnapshots";
 
 describe("P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması", () => {
-  it("calculateKikKotaFromData core md22dLimiti (2025/1 ve 2026/1) ve muhafazakar %10 tavanını kullanır", () => {
+  it("calculateKikKotaFromData core getMd22dLimit (2025/1 ve 2026/1) ve muhafazakar %10 tavanını kullanır", () => {
     const tertipler = [{ baslangicOdenegi: 1000000.09 } as any];
     const dosyalar = [{
       yaklasik_maliyet: 50000,
@@ -33,7 +33,7 @@ describe("P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması", () => {
       "2025-06-15",
     );
     expect(kota2025.esikDeger).toBe(
-      Number(md22dLimiti("2025-06-15", "buyuksehir").kurus) / 100,
+      Number(getMd22dLimit("2025-06-15", "buyuksehir").kurus) / 100,
     );
     expect(kota2025.esikDeger).toBe(800366);
 
@@ -44,12 +44,12 @@ describe("P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması", () => {
       "2026-03-01",
     );
     expect(kota2026Diger.esikDeger).toBe(
-      Number(md22dLimiti("2026-03-01", "diger").kurus) / 100,
+      Number(getMd22dLimit("2026-03-01", "diger").kurus) / 100,
     );
     expect(kota2026Diger.esikDeger).toBe(340391);
 
     // %10 tavanı core'un aşağı yuvarlama (floor) kuralıyla eşleşmeli: 1000000.09 / 10 = 100000.00 (kuruş altı aşağı)
-    const expectedCore = denetleYuzde10Siniri({
+    const expectedCore = checkTenPercentLimit({
       kategori: "mal",
       odenek: Money.fromTL("1000000.09"),
       mevcutHarcama: Money.fromTL("50000.00"),
@@ -63,7 +63,7 @@ describe("P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması", () => {
     );
   });
 
-  it("denetleButceYuzdeOnSiniri core denetleYuzde10Siniri ile birebir aynı sonucu verir", () => {
+  it("denetleButceYuzdeOnSiniri core checkTenPercentLimit ile birebir aynı sonucu verir", () => {
     const res = denetleButceYuzdeOnSiniri({
       yillikToplamOdenek: 1000000,
       oncekiHarcananToplam22d: 85000,
@@ -197,18 +197,18 @@ describe("P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması", () => {
     }
   });
 
-  it("2025/1 ve 2026/1 KİK limit senaryoları (büyükşehir + diğer) core md22dLimiti ile birebir eşleşir", () => {
+  it("2025/1 ve 2026/1 KİK limit senaryoları (büyükşehir + diğer) core getMd22dLimit ile birebir eşleşir", () => {
     expect(getCurrentKikMd22dLimit("buyuksehir", "2025-05-01")).toBe(
-      Number(md22dLimiti("2025-05-01", "buyuksehir").kurus) / 100,
+      Number(getMd22dLimit("2025-05-01", "buyuksehir").kurus) / 100,
     );
     expect(getCurrentKikMd22dLimit("diger", "2025-05-01")).toBe(
-      Number(md22dLimiti("2025-05-01", "diger").kurus) / 100,
+      Number(getMd22dLimit("2025-05-01", "diger").kurus) / 100,
     );
     expect(getCurrentKikMd22dLimit("buyuksehir", "2026-06-01")).toBe(
-      Number(md22dLimiti("2026-06-01", "buyuksehir").kurus) / 100,
+      Number(getMd22dLimit("2026-06-01", "buyuksehir").kurus) / 100,
     );
     expect(getCurrentKikMd22dLimit("diger", "2026-06-01")).toBe(
-      Number(md22dLimiti("2026-06-01", "diger").kurus) / 100,
+      Number(getMd22dLimit("2026-06-01", "diger").kurus) / 100,
     );
     // Eski hatalı sabitler asla dönmemeli
     expect(getCurrentKikMd22dLimit("buyuksehir", "2026-06-01")).not.toBe(

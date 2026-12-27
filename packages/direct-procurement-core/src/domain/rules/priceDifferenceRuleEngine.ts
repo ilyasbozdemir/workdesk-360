@@ -130,7 +130,7 @@ function isRuleValidAtDate(rule: Rule, isoDate: string): boolean {
     return true;
 }
 
-export function getApplicableFiyatFarkiEsasi(
+export function getApplicablePriceDifferenceBasis(
     alimKonusu?: ProcurementSubject | string,
 ): string {
     const normalized = (alimKonusu || "mal").toLowerCase();
@@ -221,7 +221,7 @@ export function evaluateProcurementRule(
         messages,
         applicableBasisHint:
             context.feature === "FIYAT_FARKI"
-                ? getApplicableFiyatFarkiEsasi(context.alimKonusu)
+                ? getApplicablePriceDifferenceBasis(context.alimKonusu)
                 : undefined,
         auditRecord: {
             procurementType: context.procurementType,

@@ -60,7 +60,7 @@ import type {
 } from "../application/contracts/IDossierCloneRepository";
 import type {
     CloneDossierSource,
-    CloneDosyaResult,
+    CloneDossierResult,
 } from "../application/usecases/CloneDossier";
 import type {
     CreateProcurementFileDto,
@@ -195,6 +195,17 @@ export const IPC_PROCUREMENT_CHANNELS = {
     CLOSING_SET_LOCK: "procurement:closing:set-lock",
     CLOSING_CLOSE: "procurement:closing:close",
     CLOSING_UPDATE_EKAP: "procurement:closing:update-ekap",
+    // Suppliers Management & Matching Channels
+    SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
+    SUPPLIERS_LIST_ATTACHED_DOSSIERS: "procurement:suppliers:list-attached-dossiers",
+    SUPPLIERS_MERGE: "procurement:suppliers:merge",
+    SUPPLIERS_ASSIGN_CODE: "procurement:suppliers:assign-code",
+    SUPPLIERS_DELETE_STUB: "procurement:suppliers:delete-stub",
+    SUPPLIERS_AUTO_ASSIGN_CODES: "procurement:suppliers:auto-assign-codes",
+    SUPPLIERS_SYNC_ORPHAN_BIDS: "procurement:suppliers:sync-orphan-bids",
+    SUPPLIERS_LIST_HISTORY: "procurement:suppliers:list-history",
+    SUPPLIERS_LIST_DOSSIER_ITEMS: "procurement:suppliers:list-dossier-items",
+    SUPPLIERS_LIST_WON_DOSSIERS: "procurement:suppliers:list-won-dossiers",
     // Dosya Detay & Alt Ekranlar (Evrak Akışı, Çıktı Merkezi, Kanban, İmzalı Belgeler) Kanalları
     DOSYA_DETAIL_GET_SUMMARY_FIELDS: "procurement:dosya:get-summary-fields",
     DOSYA_DETAIL_UPDATE_FIELDS: "procurement:dosya:update-fields",
@@ -660,6 +671,89 @@ export interface ClosingUpdateEkapInputDto {
 
 export interface ClosingMutationResultDto {
     updated: boolean;
+}
+
+export interface SupplierUsageStatsDto {
+    firma_id: number;
+    dosya_sayisi: number;
+    toplam_teklif: number;
+    kazandi_sayisi: number;
+}
+
+export interface SupplierMatchingDataDto {
+    firms: Record<string, unknown>[];
+    usages: SupplierUsageStatsDto[];
+}
+
+export interface SupplierAttachedDossierDto {
+    dosya_id: number;
+    temin_no: string;
+    konu: string;
+    tur: string;
+    teklif_toplami: number;
+    kazandi_mi: number;
+    status: string;
+    temin_tarihi: string;
+}
+
+export interface SupplierMergeInputDto {
+    sourceId: number;
+    targetId: number;
+}
+
+export interface SupplierMergeResultDto {
+    merged: boolean;
+    sourceId: number;
+    targetId: number;
+}
+
+export interface SupplierAssignCodeResultDto {
+    supplierId: number;
+    code: string;
+}
+
+export interface SupplierDeleteResultDto {
+    deleted: boolean;
+    supplierId: number;
+}
+
+export interface SupplierAutoAssignCodesResultDto {
+    assignedCount: number;
+}
+
+export interface SupplierSyncOrphanBidsResultDto {
+    updatedCount: number;
+}
+
+export interface SupplierHistoryRecordDto {
+    dosya_id: number;
+    temin_no: string;
+    konu: string;
+    tur: string;
+    dosya_acilis_tarihi: string;
+    temin_tarihi: string;
+    status: string;
+    teklif_toplami: number;
+    kazandi_mi: number;
+    teklif_durumu: string;
+    yaklasik_maliyet: number;
+    firma_id_kazanan: number;
+    firma_unvan_kazanan: string;
+    davet_tarihi: string;
+}
+
+export interface SupplierDossierItemDto {
+    kalem_adi: string;
+    miktar: number;
+    birim: string;
+    kdv_orani: number;
+    birim_fiyat: number;
+}
+
+export interface SupplierWonDossierDto {
+    temin_dosya_id: number;
+    temin_no: string;
+    konu: string;
 }
 
 export interface MaliYonetimOverviewDosyaRow {
@@ -1682,7 +1776,7 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         },
         async cloneFile(
             command: CloneDossierCommand,
-        ): Promise<ProcurementIpcResponse<CloneDosyaResult>> {
+        ): Promise<ProcurementIpcResponse<CloneDossierResult>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.CLONE_FILE,
                 command,
@@ -2274,6 +2368,85 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.CLOSING_UPDATE_EKAP,
                 input,
+            );
+        },
+        // Suppliers Management & Matching Client Methods
+        async listSupplierMatchingData(): Promise<
+            ProcurementIpcResponse<SupplierMatchingDataDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_MATCHING_DATA,
+            );
+        },
+        async listSupplierAttachedDossiers(
+            supplierId: number,
+        ): Promise<ProcurementIpcResponse<SupplierAttachedDossierDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_ATTACHED_DOSSIERS,
+                { supplierId },
+            );
+        },
+        async mergeSuppliers(
+            input: SupplierMergeInputDto,
+        ): Promise<ProcurementIpcResponse<SupplierMergeResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_MERGE,
+                input,
+            );
+        },
+        async assignSupplierCode(
+            supplierId: number,
+        ): Promise<ProcurementIpcResponse<SupplierAssignCodeResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_ASSIGN_CODE,
+                { supplierId },
+            );
+        },
+        async deleteStubSupplier(
+            supplierId: number,
+        ): Promise<ProcurementIpcResponse<SupplierDeleteResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_DELETE_STUB,
+                { supplierId },
+            );
+        },
+        async autoAssignSupplierCodes(): Promise<
+            ProcurementIpcResponse<SupplierAutoAssignCodesResultDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_AUTO_ASSIGN_CODES,
+            );
+        },
+        async syncOrphanSupplierBids(): Promise<
+            ProcurementIpcResponse<SupplierSyncOrphanBidsResultDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_SYNC_ORPHAN_BIDS,
+            );
+        },
+        async listSupplierHistory(
+            supplierId: number,
+        ): Promise<ProcurementIpcResponse<SupplierHistoryRecordDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_HISTORY,
+                { supplierId },
+            );
+        },
+        async listSupplierDossierItems(
+            dossierId: number,
+            supplierId: number,
+        ): Promise<ProcurementIpcResponse<SupplierDossierItemDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_DOSSIER_ITEMS,
+                { dossierId, supplierId },
+            );
+        },
+        async listSupplierWonDossiers(
+            supplierId: number,
+        ): Promise<ProcurementIpcResponse<SupplierWonDossierDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_WON_DOSSIERS,
+                { supplierId },
             );
         },
         // Dosya Detay & Alt Ekranlar İstemci Metotları

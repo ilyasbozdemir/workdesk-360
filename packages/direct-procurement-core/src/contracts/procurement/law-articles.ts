@@ -1,4 +1,4 @@
-export const KANUN_MADDELERI = {
+export const LAW_ARTICLES = {
   GENEL: "ilgili",
   ACIK_IHALE: "19",
   PAZARLIK_USULU: "21",
@@ -8,5 +8,5 @@ export const KANUN_MADDELERI = {
   DOGRUDAN_TEMIN_D: "22/d",
 } as const;
 
-export type KanunMaddesi =
-  (typeof KANUN_MADDELERI)[keyof typeof KANUN_MADDELERI];
+export type LawArticle =
+  (typeof LAW_ARTICLES)[keyof typeof LAW_ARTICLES];

@@ -21,7 +21,7 @@ import { TeminDosyasi } from "../index.hooks";
 import { cn } from "../../../utils/cn";
 import {
   calculateNextTeminNo,
-  CloneDosyaCustomOptions,
+  CloneDossierCustomOptions,
   getDosyaCounts,
 } from "../../../utils/cloneDosya";
 import { useModalOverlay } from "../../../services/overlay/useModalOverlay";
@@ -32,7 +32,7 @@ interface EskiDosyaKopyalaModalProps {
   dosyalar: TeminDosyasi[];
   onSelect: (
     dosya: TeminDosyasi,
-    options: CloneDosyaCustomOptions,
+    options: CloneDossierCustomOptions,
   ) => Promise<void> | void;
 }
 
@@ -68,7 +68,7 @@ export function EskiDosyaKopyalaModal({
   }>({ itemCount: 0, firmCount: 0, commissionCount: 0 });
 
   // Kopyalama Form Değerleri
-  const [formData, setFormData] = useState<CloneDosyaCustomOptions>({
+  const [formData, setFormData] = useState<CloneDossierCustomOptions>({
     temin_no: "",
     butce_yili: new Date().getFullYear(),
     konu: "",

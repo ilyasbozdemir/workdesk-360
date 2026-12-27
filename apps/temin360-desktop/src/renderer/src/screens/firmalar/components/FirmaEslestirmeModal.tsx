@@ -27,6 +27,7 @@ import { Badge } from '../../../components/ui/Badge'
 import { formatCurrency } from '@renderer/utils/formatters'
 import { useQueryClient } from '@tanstack/react-query'
 import { cn } from '../../../utils/cn'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 interface StubFirmUsage {
   firma_id: number
@@ -215,35 +216,18 @@ export function FirmaEslestirmeModal({
   const loadData = async () => {
     setLoading(true)
     try {
-      // 1. Fetch all TANIM_Firma
-      const firmRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_Firma ORDER BY unvan ASC'
-      )
-      if (!firmRes.success) throw new Error(firmRes.error)
-      const firms = firmRes.data || []
+      const res = await getProcurementClient().listSupplierMatchingData()
+      if (!res.success) throw new Error(res.error?.message || 'Firma verileri yüklenemedi.')
+      const firms = res.data?.firms || []
       setAllFirms(firms)
 
-      // 2. Fetch usage stats from DATA_TeminFirma
-      const usageRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT
-          df.firma_id,
-          COUNT(DISTINCT df.temin_dosya_id) as dosya_sayisi,
-          SUM(ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2)) as toplam_teklif,
-          SUM(CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END) as kazandi_sayisi
-        FROM DATA_TeminFirma df
-        GROUP BY df.firma_id`
-      )
       const usageMap: Record<number, StubFirmUsage> = {}
-      if (usageRes.success && usageRes.data) {
-        for (const row of usageRes.data) {
-          usageMap[row.firma_id] = {
-            firma_id: row.firma_id,
-            dosya_sayisi: Number(row.dosya_sayisi) || 0,
-            toplam_teklif: Number(row.toplam_teklif) || 0,
-            kazandi_sayisi: Number(row.kazandi_sayisi) || 0
-          }
+      for (const row of res.data?.usages || []) {
+        usageMap[row.firma_id] = {
+          firma_id: row.firma_id,
+          dosya_sayisi: Number(row.dosya_sayisi) || 0,
+          toplam_teklif: Number(row.toplam_teklif) || 0,
+          kazandi_sayisi: Number(row.kazandi_sayisi) || 0
         }
       }
       setUsages(usageMap)
@@ -319,23 +303,7 @@ export function FirmaEslestirmeModal({
     setExpandedStubId(stubId)
     if (!expandedDossiers[stubId]) {
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT
-            d.id as dosya_id,
-            d.temin_no,
-            d.konu,
-            d.tur,
-            d.status,
-            d.temin_tarihi,
-            ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami,
-            CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi
-          FROM DATA_TeminFirma df
-          JOIN DATA_TeminDosyasi d ON df.temin_dosya_id = d.id
-          WHERE df.firma_id = ? AND d.is_deleted = 0
-          ORDER BY d.id DESC`,
-          [stubId]
-        )
+        const res = await getProcurementClient().listSupplierAttachedDossiers(stubId)
         if (res.success) {
           setExpandedDossiers((prev) => ({ ...prev, [stubId]: res.data || [] }))
         }
@@ -383,91 +351,12 @@ export function FirmaEslestirmeModal({
 
     setActionInProgress(stub.id)
     try {
-      // 1. Detect existing tables in database
-      const tablesRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        "SELECT name FROM sqlite_master WHERE type = 'table'"
-      )
-      const existingTables = new Set((tablesRes.data || []).map((r: any) => r.name))
-
-      const txQueries: { sql: string; params: any[] }[] = []
-
-      // 2. DATA_TeminFirma update
-      if (existingTables.has('DATA_TeminFirma')) {
-        txQueries.push({
-          sql: `UPDATE DATA_TeminFirma
-                SET firma_id = ?,
-                    unvan = COALESCE(NULLIF(?, ''), unvan),
-                    vergi_no = COALESCE(NULLIF(?, ''), vergi_no)
-                WHERE firma_id = ?`,
-          params: [master.id, master.unvan, master.vergi_no || null, stub.id]
-        })
-      }
-
-      // 3. DATA_TeminDosyasi (kazanan yüklenici firma_id)
-      if (existingTables.has('DATA_TeminDosyasi')) {
-        txQueries.push({
-          sql: `UPDATE DATA_TeminDosyasi SET firma_id = ? WHERE firma_id = ?`,
-          params: [master.id, stub.id]
-        })
-      }
-
-      // 4. TANIM_FirmaIletisimNotu (not aktarımı)
-      if (existingTables.has('TANIM_FirmaIletisimNotu')) {
-        txQueries.push({
-          sql: `UPDATE TANIM_FirmaIletisimNotu SET firma_id = ? WHERE firma_id = ?`,
-          params: [master.id, stub.id]
-        })
-      }
-
-      // 5. DATA_IhaleFirma (ihale katılımı)
-      if (existingTables.has('DATA_IhaleFirma')) {
-        txQueries.push({
-          sql: `UPDATE DATA_IhaleFirma
-                SET firma_id = ?,
-                    unvan = COALESCE(NULLIF(?, ''), unvan),
-                    vergi_no = COALESCE(NULLIF(?, ''), vergi_no)
-                WHERE firma_id = ?`,
-          params: [master.id, master.unvan, master.vergi_no || null, stub.id]
-        })
-      }
-
-      // 6. DATA_IhaleDosyasi (ihale kazanan)
-      if (existingTables.has('DATA_IhaleDosyasi')) {
-        txQueries.push({
-          sql: `UPDATE DATA_IhaleDosyasi SET firma_id = ? WHERE firma_id = ?`,
-          params: [master.id, stub.id]
-        })
-      }
-
-      // 7. Hedef Ana Firmayı eksik iletişim bilgileriyle zenginleştir
-      txQueries.push({
-        sql: `UPDATE TANIM_Firma
-              SET telefon = CASE WHEN (telefon IS NULL OR TRIM(telefon) = '') THEN ? ELSE telefon END,
-                  email = CASE WHEN (email IS NULL OR TRIM(email) = '') THEN ? ELSE email END,
-                  adres = CASE WHEN (adres IS NULL OR TRIM(adres) = '') THEN ? ELSE adres END,
-                  il = CASE WHEN (il IS NULL OR TRIM(il) = '') THEN ? ELSE il END,
-                  ilce = CASE WHEN (ilce IS NULL OR TRIM(ilce) = '') THEN ? ELSE ilce END
-              WHERE id = ?`,
-        params: [
-          stub.telefon || null,
-          stub.email || null,
-          stub.adres || null,
-          stub.il || null,
-          stub.ilce || null,
-          master.id
-        ]
+      const mergeResult = await getProcurementClient().mergeSuppliers({
+        sourceId: stub.id,
+        targetId: master.id
       })
-
-      // 8. Silinecek taslak firma
-      txQueries.push({
-        sql: `DELETE FROM TANIM_Firma WHERE id = ?`,
-        params: [stub.id]
-      })
-
-      const txResult = await window.electron.ipcRenderer.invoke('db:transaction', txQueries)
-      if (!txResult.success) {
-        throw new Error(txResult.error || 'İşlem transaction sırasında başarısız oldu')
+      if (!mergeResult.success) {
+        throw new Error(mergeResult.error?.message || 'Birleştirme işlemi başarısız oldu')
       }
 
       // Success! Update local state & react query
@@ -512,22 +401,9 @@ export function FirmaEslestirmeModal({
 
     setActionInProgress(stubId)
     try {
-      const codeRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT firma_kodu FROM TANIM_Firma WHERE firma_kodu GLOB '[0-9][0-9][0-9][0-9]' ORDER BY CAST(firma_kodu AS INTEGER) DESC LIMIT 1`
-      )
-      let nextNum = 1
-      if (codeRes.success && codeRes.data?.length > 0) {
-        nextNum = parseInt(codeRes.data[0].firma_kodu, 10) + 1
-      }
-      const nextCode = String(nextNum).padStart(4, '0')
-
-      const updRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE TANIM_Firma SET firma_kodu = ? WHERE id = ?',
-        [nextCode, stubId]
-      )
-      if (!updRes.success) throw new Error(updRes.error)
+      const codeRes = await getProcurementClient().assignSupplierCode(stubId)
+      if (!codeRes.success) throw new Error(codeRes.error?.message || 'Kod atama hatası')
+      const nextCode = codeRes.data.code
 
       setFeedback({
         type: 'success',
@@ -569,8 +445,8 @@ export function FirmaEslestirmeModal({
 
     setActionInProgress(stubId)
     try {
-      const delRes = await window.electron.ipcRenderer.invoke('db:run', 'DELETE FROM TANIM_Firma WHERE id = ?', [stubId])
-      if (!delRes.success) throw new Error(delRes.error)
+      const delRes = await getProcurementClient().deleteStubSupplier(stubId)
+      if (!delRes.success) throw new Error(delRes.error?.message || 'Silme hatası')
 
       setFeedback({ type: 'info', message: `"${stub.unvan}" kaydı sistemden silindi.` })
       queryClient.invalidateQueries({ queryKey: ['firmalar'] })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
-  PRICING_BASIS_EN_DUSUK,
+  PRICING_BASIS_LOWEST,
   calculateMatrixEstimatedCost,
   findLowestTotalMatrixFirm,
   getAverageMatrixBid,
@@ -246,7 +246,7 @@ export function usePiyasaFiyatCalculation(
           )
           const isLowestBasis =
             isLowestPriceBasis(hesaplamaEsasi) ||
-            normalizePricingBasis(hesaplamaEsasi) === PRICING_BASIS_EN_DUSUK
+            normalizePricingBasis(hesaplamaEsasi) === PRICING_BASIS_LOWEST
 
           if (winnerFirma && winnerFirma.teklif_toplami && winnerFirma.teklif_toplami > 0) {
             if (isLowestBasis) {

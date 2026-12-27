@@ -1,5 +1,5 @@
 import {
-  parseSonucOnayEklerFromPrefs,
+  parseResultApprovalAttachmentsFromPrefs,
   resolveDeliveryScheduleFromDossier,
   resolveDirectProcurementContractEligibility
 } from '@temin360/direct-procurement-core'
@@ -25,7 +25,7 @@ export async function fetchSiparisVeSozlesmeData(
   }
 
   const dosyaRow = dosyaRes.data
-  const sonucOnayEkler = parseSonucOnayEklerFromPrefs(dosyaRow.sablon_tercihleri)
+  const sonucOnayEkler = parseResultApprovalAttachmentsFromPrefs(dosyaRow.sablon_tercihleri)
   const { sozlesmeYapilacakMi: effectiveSozlesme } =
     resolveDirectProcurementContractEligibility(dosyaRow)
   const { teslimGunu, teslimTarihi: formattedDate } = resolveDeliveryScheduleFromDossier(dosyaRow)

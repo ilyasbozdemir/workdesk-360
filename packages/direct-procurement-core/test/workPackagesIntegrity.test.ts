@@ -9,7 +9,7 @@ import {
   SqliteDossierCloneRepository,
   CloneDossierUseCase,
   ProcurementFileStatus,
-  cloneDosyaWithDb,
+  cloneDossierWithDb,
   type DossierDbExecutor
 } from '../src'
 
@@ -448,7 +448,7 @@ describe('İş Paketi 1 & 2 — Kapanış/Arşiv Sözleşmesi ve Klonlama Transa
       db.close()
     })
 
-    it('CloneDossier.ts içindeki fallback cloneDosyaWithDb adaptörü geriye dönük sözleşmeyi korur', async () => {
+    it('CloneDossier.ts içindeki fallback cloneDossierWithDb adaptörü geriye dönük sözleşmeyi korur', async () => {
       const db = createWorkspaceDb(true)
       const sourceId = Number(
         db
@@ -484,7 +484,7 @@ describe('İş Paketi 1 & 2 — Kapanış/Arşiv Sözleşmesi ve Klonlama Transa
         return { lastInsertRowid: Number(info.lastInsertRowid) }
       }
 
-      const result = await cloneDosyaWithDb(
+      const result = await cloneDossierWithDb(
         { id: sourceId, konu: 'Fallback Kaynak', tur: 'mal' },
         [],
         addDosyaFn,

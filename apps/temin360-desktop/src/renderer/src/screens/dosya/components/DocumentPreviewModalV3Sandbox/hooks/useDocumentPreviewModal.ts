@@ -8,7 +8,7 @@ import {
   getAdjacentStageTemplate,
   getStageById,
   getStageForTemplate,
-  IHTIYAC_RAPORU_STAGE,
+  REQUIREMENTS_REPORT_STAGE,
 } from "../stages";
 
 export function useDocumentPreviewModal(props: DocumentPreviewModalV3SandboxProps) {
@@ -97,7 +97,7 @@ export function useDocumentPreviewModal(props: DocumentPreviewModalV3SandboxProp
   const { disableDocumentGuidance } = useSettingsStore();
 
   const stageInfo = useMemo(() => {
-    if (source?.kind === "ihtiyacRaporu") return IHTIYAC_RAPORU_STAGE;
+    if (source?.kind === "ihtiyacRaporu") return REQUIREMENTS_REPORT_STAGE;
     if (rawStage !== undefined && rawStage !== null) {
       const found = getStageById(rawStage);
       if (found) return found;

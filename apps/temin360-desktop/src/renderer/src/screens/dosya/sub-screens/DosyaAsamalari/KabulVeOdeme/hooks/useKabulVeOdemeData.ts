@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import {
-  extractMuayeneCommissionSummary,
+  extractInspectionCommissionSummary,
   resolveProcurementKind
 } from '@temin360/direct-procurement-core'
 import { useSettingsStore } from '../../../../../../store/settingsStore'
@@ -654,7 +654,7 @@ export function useKabulVeOdemeData() {
 
         const komSummary =
           komRes.success && Array.isArray(komRes.data) && komRes.data.length > 0
-            ? extractMuayeneCommissionSummary<KomisyonUye>(
+            ? extractInspectionCommissionSummary<KomisyonUye>(
                 komRes.data as unknown as readonly KomisyonUye[],
                 (k) => resolveCommissionCategory(k) === 'muayene'
               )

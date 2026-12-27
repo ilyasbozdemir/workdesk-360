@@ -5,13 +5,13 @@ import { Money } from '../money';
  * 'buyuksehir': Büyükşehir belediye sınırları içindeki idareler.
  * 'diger': Büyükşehir belediye sınırları dışındaki idareler.
  */
-export type IdareTipi = 'buyuksehir' | 'diger';
+export type AuthorityType = 'buyuksehir' | 'diger';
 
 /**
  * Kamu İhale Kurumu (KİK) Tebliği ile belirlenen yıllık parasal limit dönemi.
  * Limitler takvim yılına değil, 1 Şubat – 31 Ocak dönemine göre geçerlidir (4734 Sayılı Kanun md. 67).
  */
-export interface KikLimitDonemi {
+export interface KikLimitPeriod {
   /** Dönem başlangıç tarihi (ISO biçimi YYYY-MM-DD, dahil). */
   readonly baslangic: string;
   /** Dönem bitiş tarihi (ISO biçimi YYYY-MM-DD, dahil). */
@@ -27,7 +27,7 @@ export interface KikLimitDonemi {
 /**
  * Resmî Gazete Tebliğleri ile doğrulanmış KİK parasal limit dönemleri listesi.
  */
-export const KIK_LIMIT_DONEMLERI: readonly KikLimitDonemi[] = [
+export const KIK_LIMIT_PERIODS: readonly KikLimitPeriod[] = [
   {
     baslangic: '2025-02-01',
     bitis: '2026-01-31',
@@ -46,7 +46,7 @@ export const KIK_LIMIT_DONEMLERI: readonly KikLimitDonemi[] = [
 
 const ISO_TARIH = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-function gecerliIsoTarih(s: string): boolean {
+function isValidIsoDate(s: string): boolean {
   const m = ISO_TARIH.exec(s);
   if (!m) return false;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -63,15 +63,15 @@ function gecerliIsoTarih(s: string): boolean {
  */
 export function getKikLimitForDate(
   isoTarih: string,
-  donemler: readonly KikLimitDonemi[] = KIK_LIMIT_DONEMLERI,
-): KikLimitDonemi {
-  if (!gecerliIsoTarih(isoTarih)) {
+  donemler: readonly KikLimitPeriod[] = KIK_LIMIT_PERIODS,
+): KikLimitPeriod {
+  if (!isValidIsoDate(isoTarih)) {
     throw new RangeError(`Geçersiz ISO tarih (YYYY-MM-DD bekleniyor): "${isoTarih}"`);
   }
   const bulunan = donemler.find((d) => isoTarih >= d.baslangic && isoTarih <= d.bitis);
   if (!bulunan) {
     throw new RangeError(
-      `${isoTarih} için tanımlı KİK limit dönemi yok. Yeni Tebliğ rakamlarını KIK_LIMIT_DONEMLERI listesine ekleyin.`,
+      `${isoTarih} için tanımlı KİK limit dönemi yok. Yeni Tebliğ rakamlarını KIK_LIMIT_PERIODS listesine ekleyin.`,
     );
   }
   return bulunan;
@@ -83,7 +83,7 @@ export function getKikLimitForDate(
  * @param idare - İdare tipi ('buyuksehir' veya 'diger').
  * @returns İlgili dönem ve idare tipine ait doğrudan temin limiti.
  */
-export function md22dLimiti(isoTarih: string, idare: IdareTipi): Money {
+export function getMd22dLimit(isoTarih: string, idare: AuthorityType): Money {
   return getKikLimitForDate(isoTarih).md22d[idare];
 }
 
@@ -92,7 +92,7 @@ export function md22dLimiti(isoTarih: string, idare: IdareTipi): Money {
  * @param isoTarih - İşlem tarihi (ISO formatında YYYY-MM-DD).
  * @returns İlgili döneme ait pazarlık usulü alım limiti.
  */
-export function md21fLimiti(isoTarih: string): Money {
+export function getMd21fLimit(isoTarih: string): Money {
   return getKikLimitForDate(isoTarih).md21f;
 }
 

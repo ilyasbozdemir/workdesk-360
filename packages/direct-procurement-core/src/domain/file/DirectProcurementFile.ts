@@ -466,7 +466,7 @@ export class DirectProcurementFile extends AggregateRoot {
       dosyaId: this.id,
       konu: this.subject,
       tur: "mal" as const,
-      yaklasikMaliyet: cost.toKurusNumber() / 100,
+      yaklasikMaliyet: cost.toCentsNumber() / 100,
       teklifSayisi: this._bidders.length,
       kazananFirmaId: this._winnerId,
       hasOnayBelgesi: this._resultApproved,

@@ -43,6 +43,7 @@ import { exportService } from "../../services/export/exportPlatform";
 import { firmaOdsMapper, firmVCardMapper } from "../../services/export/mappers/TeminExportMappers";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAlert } from "../../components/ui/alertDialogContext";
+import { getProcurementClient } from "../../services/procurement/procurementClient";
 
 const emptyFirma: FirmaInput = {
   firma_kodu: "",
@@ -284,22 +285,12 @@ export default function FirmalarScreen(): React.JSX.Element {
 
   const handleAutoAssignCodes = async () => {
     try {
-      const existingCodesRes = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT firma_kodu FROM TANIM_Firma WHERE firma_kodu GLOB '[0-9][0-9][0-9][0-9]'",
-      );
-      let maxNum = 0;
-      for (const row of existingCodesRes.data || []) {
-        const n = parseInt(row.firma_kodu, 10);
-        if (!isNaN(n) && n > maxNum) maxNum = n;
+      const client = getProcurementClient();
+      const res = await client.autoAssignSupplierCodes();
+      if (!res.success) {
+        throw new Error(res.error?.message || "Firma kodu güncellenemedi.");
       }
-
-      const stubsRes = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT id, unvan FROM TANIM_Firma WHERE firma_kodu IS NULL OR TRIM(firma_kodu) = '' OR TRIM(firma_kodu) = '0000' ORDER BY id ASC",
-      );
-      const stubs = stubsRes.data || [];
-      if (stubs.length === 0) {
+      if (res.data.assignedCount === 0) {
         await alert({
           title: "Bilgi",
           message: "Tüm firmaların geçerli firma kodları mevcut.",
@@ -307,23 +298,10 @@ export default function FirmalarScreen(): React.JSX.Element {
         });
         return;
       }
-
-      for (const s of stubs) {
-        maxNum++;
-        const newCode = maxNum.toString().padStart(4, "0");
-        const updRes = await window.electron.ipcRenderer.invoke(
-          "db:run",
-          "UPDATE TANIM_Firma SET firma_kodu = ? WHERE id = ?",
-          [newCode, s.id],
-        );
-        if (!updRes?.success) {
-          throw new Error(updRes?.error || "Firma kodu güncellenemedi.");
-        }
-      }
       queryClient.invalidateQueries({ queryKey: ["firmalar"] });
       await alert({
         title: "Başarılı",
-        message: `${stubs.length} adet firmaya sıralı firma kodu başarıyla tanımlandı!`,
+        message: `${res.data.assignedCount} adet firmaya sıralı firma kodu başarıyla tanımlandı!`,
         variant: "success",
       });
     } catch (err: any) {
@@ -337,20 +315,11 @@ export default function FirmalarScreen(): React.JSX.Element {
 
   const handleSyncOrphanBids = async () => {
     try {
-      await window.electron.ipcRenderer.invoke(
-        "db:run",
-        `UPDATE DATA_TeminFirma
-         SET firma_id = (
-           SELECT f.id FROM TANIM_Firma f
-           WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-           LIMIT 1
-         )
-         WHERE (firma_id IS NULL OR firma_id = 0)
-         AND EXISTS (
-           SELECT 1 FROM TANIM_Firma f
-           WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-         )`,
-      );
+      const client = getProcurementClient();
+      const res = await client.syncOrphanSupplierBids();
+      if (!res.success) {
+        throw new Error(res.error?.message || "Senkronizasyon başarısız oldu.");
+      }
       queryClient.invalidateQueries({ queryKey: ["firmalar"] });
       await alert({
         title: "Başarılı",

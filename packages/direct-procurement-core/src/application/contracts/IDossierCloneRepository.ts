@@ -1,8 +1,8 @@
 import type { AppError, Result } from "@worksuite-360/core";
 import type {
     CloneDossierSource,
-    CloneDosyaCustomOptions,
-    CloneDosyaResult,
+    CloneDossierCustomOptions,
+    CloneDossierResult,
 } from "../usecases/CloneDossier";
 
 export interface DossierCounts {
@@ -15,7 +15,7 @@ export interface CloneDossierCommand {
     sourceDossierId: number;
     sourceOverride?: CloneDossierSource;
     existingFiles?: readonly CloneDossierSource[];
-    options?: CloneDosyaCustomOptions;
+    options?: CloneDossierCustomOptions;
 }
 
 export interface IDossierCloneRepository {
@@ -28,5 +28,5 @@ export interface IDossierCloneRepository {
 
     cloneDossier(
         command: CloneDossierCommand,
-    ): Promise<Result<CloneDosyaResult, AppError>>;
+    ): Promise<Result<CloneDossierResult, AppError>>;
 }

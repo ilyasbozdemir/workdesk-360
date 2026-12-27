@@ -54,7 +54,7 @@ describe("Money x decimal.js entegrasyonu", () => {
     const rnd = () =>
       (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
     for (let i = 0; i < 500; i++) {
-      const m = Money.fromKurus(Math.floor(rnd() * 1e12) - 5e11);
+      const m = Money.fromCents(Math.floor(rnd() * 1e12) - 5e11);
       const pay = 1 + Math.floor(rnd() * 99999);
       const payda = 100000;
       for (const kip of ["yariYukari", "asagi"] as const) {

@@ -3,7 +3,7 @@ import { Building2, CheckCircle2, ChevronDown, ChevronUp, User, XCircle } from '
 import {
   sanitizeNumericInput,
   validateTckn,
-  validateVergiNo
+  validateTaxNumber
 } from '@temin360/direct-procurement-core'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
@@ -92,7 +92,7 @@ export const FirmaFormScreen: React.FC<FirmaFormScreenProps> = ({
   const tcknStr = (form.tc_kimlik_no || '').trim()
   const vknStr = (form.vergi_no || '').trim()
   const tcknValid = tcknStr.length > 0 && validateTckn(tcknStr)
-  const vknValid = vknStr.length > 0 && validateVergiNo(vknStr)
+  const vknValid = vknStr.length > 0 && validateTaxNumber(vknStr)
 
   const [firmaLogo, setFirmaLogo] = React.useState<string | null>(null)
   const [logoStatus, setLogoStatus] = React.useState<{ type: 'success' | 'error'; msg: string } | null>(null)

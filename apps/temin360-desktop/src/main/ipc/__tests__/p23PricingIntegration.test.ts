@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
 import { initializeDatabase } from '@dt/database'
 import {
-  PRICING_BASIS_EN_DUSUK,
-  PRICING_BASIS_ORTALAMA,
+  PRICING_BASIS_LOWEST,
+  PRICING_BASIS_AVERAGE,
   createProcurementIpcClient,
   evaluateDossierPricing,
   type IpcMainLike,
@@ -134,7 +134,7 @@ describe('P2.3 Gerçek SQLite Entegrasyonu — Merkezi Domain Fiyatlandırma, Do
 
     dbA
       .prepare('UPDATE DATA_TeminDosyasi SET hesaplama_esasi = ? WHERE id = ?')
-      .run(PRICING_BASIS_ORTALAMA, dossierId)
+      .run(PRICING_BASIS_AVERAGE, dossierId)
 
     // 2. Çok kalemli + küsuratlı miktarlı ihtiyaç kalemleri
     dbA
@@ -187,7 +187,7 @@ describe('P2.3 Gerçek SQLite Entegrasyonu — Merkezi Domain Fiyatlandırma, Do
         '102_202': 40.2,
         '102_203': 45.3
       },
-      hesaplamaEsasi: PRICING_BASIS_ORTALAMA
+      hesaplamaEsasi: PRICING_BASIS_AVERAGE
     })
 
     // 6. DocumentContext sonucu Domain sonucuyla birebir eşit olmalı
@@ -250,7 +250,7 @@ describe('P2.3 Gerçek SQLite Entegrasyonu — Merkezi Domain Fiyatlandırma, Do
     // 9. Hesaplama esası En Düşük yapılıp teklif değiştiğinde + cache invalidation sonrası güncel sonuç
     dbA
       .prepare('UPDATE DATA_TeminDosyasi SET hesaplama_esasi = ? WHERE id = ?')
-      .run(PRICING_BASIS_EN_DUSUK, dossierId)
+      .run(PRICING_BASIS_LOWEST, dossierId)
     dbA
       .prepare(
         `UPDATE DATA_TeminKalemTeklif
