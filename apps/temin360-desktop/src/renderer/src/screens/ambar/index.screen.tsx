@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Ambar, AmbarInput, AmbarStok, useAmbarHooks } from './ambar.hooks'
+import { Ambar, AmbarInput, AmbarStok, useAmbarHooks } from './index.hooks'
 import { Button } from '../../components/ui/Button'
 import { ExcelActions } from '../../components/ui/ExcelActions'
 import { DataViewMode } from '../../components/ui/ViewToggle'

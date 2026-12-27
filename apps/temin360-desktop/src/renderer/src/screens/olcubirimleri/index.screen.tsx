@@ -9,7 +9,7 @@ import {
   useDeleteBirimDonusum,
   OlcuBirimi,
   BirimDonusum
-} from './olcubirimleri.hooks'
+} from './index.hooks'
 import { cn } from '../../utils/cn'
 import { ExcelActions } from '../../components/ui/ExcelActions'
 import { BirimlerTable } from './components/BirimlerTable'

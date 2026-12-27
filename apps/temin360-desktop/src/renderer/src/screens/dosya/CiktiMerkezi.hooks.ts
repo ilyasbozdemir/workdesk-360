@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Sablon } from '../sablonlar/sablonlar.hooks'
+import { Sablon } from '../sablonlar/index.hooks'
 import { subPagesMapping } from '../../constants/surecler'
 import { getDefaultMappingForProcess } from '../../constants/mappings'
 import { filterContextForTemplate } from './CiktiMerkezi.mediator'

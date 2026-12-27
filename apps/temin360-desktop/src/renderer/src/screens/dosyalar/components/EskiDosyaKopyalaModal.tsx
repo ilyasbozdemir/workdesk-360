@@ -17,7 +17,7 @@ import {
   Users2,
   X,
 } from "lucide-react";
-import { TeminDosyasi } from "../dosyalar.hooks";
+import { TeminDosyasi } from "../index.hooks";
 import { cn } from "../../../utils/cn";
 import {
   calculateNextTeminNo,

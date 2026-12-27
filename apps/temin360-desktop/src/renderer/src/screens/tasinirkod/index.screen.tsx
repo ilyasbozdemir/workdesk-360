@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { ExcelActions } from '../../components/ui/ExcelActions'
-import { useTasinirKodHooks } from './tasinirkod.hooks'
+import { useTasinirKodHooks } from './index.hooks'
 import { cn } from '../../utils/cn'
 
 export default function TasinirKodScreen(): React.JSX.Element {

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Star, Trash2 } from 'lucide-react'
-import { useSablonlar } from '../../sablonlar/sablonlar.hooks'
+import { useSablonlar } from '../../sablonlar/index.hooks'
 import { subPagesMapping } from '../../../constants/surecler'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useDosyaAsamasiSablons } from '../../dosya/sub-screens/DosyaAsamalari/useDosyaAsamasiSablons'

@@ -591,7 +591,7 @@ export class WorkflowService {
     if (unreadOnly) {
       sql += ' AND read_at IS NULL'
     }
-    sql += ' ORDER BY created_at DESC LIMIT 50'
+    sql += ' ORDER BY created_at DESC LIMIT 500'
     return db.prepare(sql).all() as WorkflowNotification[]
   }
 

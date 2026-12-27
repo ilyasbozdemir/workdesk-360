@@ -22,7 +22,7 @@ import { ButceOdenekView } from './components/ButceOdenekView'
 import { AylikOzetView } from './components/AylikOzetView'
 import { YillikOzetView } from './components/YillikOzetView'
 import { ButceView } from './components/ButceView'
-import { RaporFilters } from './raporlar.hooks'
+import { RaporFilters } from './index.hooks'
 
 type RaporTipi =
   | 'olay-orgusu'

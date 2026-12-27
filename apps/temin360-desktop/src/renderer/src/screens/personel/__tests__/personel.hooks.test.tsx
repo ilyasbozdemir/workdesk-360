@@ -3,7 +3,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { usePersonelHooks, usePersonelUnvanGecmisi } from '../personel.hooks'
+import { usePersonelHooks, usePersonelUnvanGecmisi } from '../index.hooks'
 
 interface TxQuery {
   sql: string

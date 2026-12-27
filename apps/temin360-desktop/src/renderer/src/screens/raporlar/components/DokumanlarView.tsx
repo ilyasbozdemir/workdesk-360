@@ -11,7 +11,7 @@ import {
   ExternalLink,
   Printer
 } from 'lucide-react'
-import { RaporFilters } from '../raporlar.hooks'
+import { RaporFilters } from '../index.hooks'
 import { useDokumanlarRaporu, RaporDokumanItem } from '../useDokumanlarRaporu'
 import { DokumanEkleModal } from './DokumanEkleModal'
 import { exportCsv } from '../../../utils/csvExport'

@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   Download
 } from 'lucide-react'
-import { Personel } from '../personel.hooks'
+import { Personel } from '../index.hooks'
 import { useSettingsStore } from '../../../store/settingsStore'
 
 interface PersonelIzinMerkeziViewProps {

@@ -9,7 +9,7 @@ import {
   Maximize2,
   Thermometer
 } from 'lucide-react'
-import { OlcuBirimi, BirimDonusum, convertUnits } from '../olcubirimleri.hooks'
+import { OlcuBirimi, BirimDonusum, convertUnits } from '../index.hooks'
 import { BirimSelect } from './BirimSelect'
 
 interface BirimCeviriciProps {

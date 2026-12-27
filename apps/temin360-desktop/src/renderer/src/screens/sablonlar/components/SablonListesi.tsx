@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
-import { useSablonlar, Sablon, useSablonHistory, useDeleteSablon } from '../sablonlar.hooks'
+import { useSablonlar, Sablon, useSablonHistory, useDeleteSablon } from '../index.hooks'
 
 function SablonHistoryModal({
   sablon,

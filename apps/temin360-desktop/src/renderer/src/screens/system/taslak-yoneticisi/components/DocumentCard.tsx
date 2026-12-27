@@ -2,7 +2,7 @@ import React from 'react'
 import { Link } from '@tanstack/react-router'
 import { FileText, Eye, Printer, Download, ExternalLink, Star, Copy } from 'lucide-react'
 import { getStatusBadgeLightClass } from '../../utils/statusUtils'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 
 interface DocumentCardProps {
   sablon: Sablon | null | undefined

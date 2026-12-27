@@ -6,7 +6,7 @@ import {
 } from '@temin360/direct-procurement-core'
 import { Button } from '../../../components/ui/Button'
 import { dialogs } from '../../../components/ui/alertDialogContext'
-import { useFirmaKisileriHooks, useFirmaNotlariHooks } from '../firmalar.hooks'
+import { useFirmaKisileriHooks, useFirmaNotlariHooks } from '../index.hooks'
 import { cn } from '../../../utils/cn'
 
 interface FirmaIletisimNotlariTabProps {

@@ -6,7 +6,7 @@ import {
   type CloneDosyaResult,
   type DossierDbExecutor
 } from '@temin360/direct-procurement-core'
-import { TeminDosyasi } from '../screens/dosyalar/dosyalar.hooks'
+import { TeminDosyasi } from '../screens/dosyalar/index.hooks'
 import { getProcurementClient } from '../services/procurement/procurementClient'
 import { emitAppEvent } from './appEvents'
 

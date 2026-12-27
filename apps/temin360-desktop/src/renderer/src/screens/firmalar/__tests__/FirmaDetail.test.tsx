@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FirmaDetail, type FirmaDetailRecord } from '../components/FirmaDetail'
 
-vi.mock('../firmalar.hooks', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../firmalar.hooks')>()
+vi.mock('../index.hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../index.hooks')>()
   return {
     ...actual,
     useFirmaKisileriHooks: vi.fn(() => ({

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { ArrowLeft, LayoutTemplate, RefreshCw, Save } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
-import { Sablon } from '../sablonlar.hooks'
+import { Sablon } from '../index.hooks'
 import {
   getDefaultMappingForProcess,
   ProcessMapping,

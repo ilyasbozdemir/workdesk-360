@@ -2,7 +2,7 @@ import React from 'react'
 import { BookOpen, Building2, Loader2, Search, Sparkles } from 'lucide-react'
 import { getDinamikFiyatDonemleri } from './pozKitaplari.data'
 import { HIZMET_SINIFLARI, YAPI_SINIFLARI } from '../constants'
-import type { Kalem } from '../malzemeler.hooks'
+import type { Kalem } from '../index.hooks'
 
 interface TurOzelAlanlarCardProps {
   formData: Partial<Kalem>

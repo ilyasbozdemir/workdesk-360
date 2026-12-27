@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Clock, Coins, ExternalLink, ReceiptText, Save } from "lucide-react";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
-import { useButceKodHooks } from "@renderer/screens/butcekod/butcekod.hooks";
+import { useButceKodHooks } from "@renderer/screens/butcekod/index.hooks";
 
 interface ButceSorgusuTakipCardProps {
   activeDosyaId?: number | null;

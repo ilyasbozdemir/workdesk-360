@@ -12,7 +12,7 @@ import {
   Layers
 } from 'lucide-react'
 import { formatDate } from '../../../../utils/formatters'
-import type { TeminDosyasi } from '../../../dosyalar/dosyalar.hooks'
+import type { TeminDosyasi } from '../../../dosyalar/index.hooks'
 import { TakipFilterToolbar } from './TakipFilterToolbar'
 import { DosyaHizliIcerikPopover } from '../../../dosyalar/components/DosyaHizliIcerikPopover'
 import { DosyaActionMenu } from '../../../dosyalar/components/DosyaActionMenu'

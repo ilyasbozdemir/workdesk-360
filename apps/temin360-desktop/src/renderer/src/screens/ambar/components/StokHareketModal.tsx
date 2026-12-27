@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
-import { useAmbarHooks, AmbarStok, CreateHareketInput } from '../ambar.hooks'
+import { useAmbarHooks, AmbarStok, CreateHareketInput } from '../index.hooks'
 import {
   ArrowDownLeft,
   ArrowUpRight,

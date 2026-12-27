@@ -13,7 +13,7 @@ import {
   X
 } from 'lucide-react'
 import { NOT_KATEGORILERI, NotOncelik, NotRenk, NotTip, NotVeGorev } from '../types'
-import { DosyaOption } from '../notlar.hooks'
+import { DosyaOption } from '../index.hooks'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 
 interface NotModalProps {

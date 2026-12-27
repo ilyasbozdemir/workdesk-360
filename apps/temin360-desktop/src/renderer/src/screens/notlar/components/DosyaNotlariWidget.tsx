@@ -9,7 +9,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useNotlarHooks } from "../notlar.hooks";
+import { useNotlarHooks } from "../index.hooks";
 import { NotModal } from "./NotModal";
 import { NotVeGorev } from "../types";
 import { useWorkspaceStore } from "../../../store/workspaceStore";

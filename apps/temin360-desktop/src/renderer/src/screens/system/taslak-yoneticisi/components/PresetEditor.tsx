@@ -6,7 +6,7 @@ import {
   parseStatusAndName,
   STAGES
 } from '../../utils/statusUtils'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 import type { PackageDocumentItemConfig } from '../../../../services/print/DocumentPackageService'
 
 interface PresetEditorProps {

@@ -1,4 +1,4 @@
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 
 export type BelgeKanbanStatus = 'hazirlanacak' | 'hazirlaniyor' | 'beklemede' | 'tamamlandi'
 

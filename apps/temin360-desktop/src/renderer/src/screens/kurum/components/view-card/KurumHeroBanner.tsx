@@ -9,7 +9,7 @@ import {
   Check,
   Image as ImageIcon
 } from 'lucide-react'
-import { KurumVerisi } from '../../kurum.hooks'
+import { KurumVerisi } from '../../index.hooks'
 
 interface KurumHeroBannerProps {
   data: Partial<KurumVerisi>

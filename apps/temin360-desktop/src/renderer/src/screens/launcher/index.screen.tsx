@@ -1,7 +1,7 @@
 import React from 'react'
 import { FolderOpen, PlusCircle } from 'lucide-react'
 import { NetworkSyncModal } from '../../components/network/NetworkSyncModal'
-import { useLauncherLogic } from './useLauncherLogic'
+import { useLauncherLogic } from './index.hooks'
 import { LauncherTitleBar } from './components/LauncherTitleBar'
 import { LauncherRecentFiles } from './components/LauncherRecentFiles'
 import { LauncherCreateModal } from './components/LauncherCreateModal'

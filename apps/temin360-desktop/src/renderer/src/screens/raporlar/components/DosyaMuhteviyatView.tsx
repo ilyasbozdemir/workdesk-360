@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { exportCsv } from '../../../utils/csvExport'
-import type { RaporFilters } from '../raporlar.hooks'
+import type { RaporFilters } from '../index.hooks'
 
 const fmt = (n: number): string =>
   (n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'

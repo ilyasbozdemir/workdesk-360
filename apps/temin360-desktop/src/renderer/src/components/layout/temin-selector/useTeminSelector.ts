@@ -5,7 +5,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useWorkspaceContextStore } from '../../../store/workspaceContextStore'
 import { useTabStore } from '../../../store/tabStore'
 import { useClickOutside } from '../../../hooks/useClickOutside'
-import { useDosyalarHooks } from '../../../screens/dosyalar/dosyalar.hooks'
+import { useDosyalarHooks } from '../../../screens/dosyalar/index.hooks'
 import { isIhaleOrYapim } from './teminSelector.utils'
 import {
   getInitial2886ActiveDosya,

@@ -1,4 +1,4 @@
-import { KurumVerisi } from './kurum.hooks'
+import { KurumVerisi } from './index.hooks'
 
 export interface KurumTabProps {
   data: Partial<KurumVerisi>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { PozItem, usePozlarHooks, PozFiyatGecmisi } from './pozlar.hooks'
+import { PozItem, usePozlarHooks, PozFiyatGecmisi } from './index.hooks'
 import { getDinamikFiyatDonemleri } from '../malzemeler/components/pozKitaplari.data'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { FASIKULLER_MAP, ORNEK_POZ_SABLONLARI } from './yeni.constants'

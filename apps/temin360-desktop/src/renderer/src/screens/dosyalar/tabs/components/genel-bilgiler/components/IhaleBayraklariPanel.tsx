@@ -1,5 +1,5 @@
 import React from 'react'
-import { TeminDosyasi } from '../../../../dosyalar.hooks'
+import { TeminDosyasi } from '../../../../index.hooks'
 
 export interface IhaleBayraklariPanelProps {
   formData: Partial<TeminDosyasi>

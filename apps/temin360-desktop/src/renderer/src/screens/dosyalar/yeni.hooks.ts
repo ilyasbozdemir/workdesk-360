@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { TeminDosyasi, useDosyalarHooks } from './dosyalar.hooks'
+import { TeminDosyasi, useDosyalarHooks } from './index.hooks'
 import { useTabStore } from '../../store/tabStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'

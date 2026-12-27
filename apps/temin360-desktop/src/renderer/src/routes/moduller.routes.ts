@@ -10,7 +10,7 @@ const DevletIhale2886Screen = lazyRoute(() =>
   import("../screens/devlet-ihale-2886/index.screen")
 );
 const HakedisScreen = lazyRoute(() =>
-  import("../screens/hakedis/HakedisScreen")
+  import("../screens/hakedis/index.screen")
 );
 const EbysScreen = lazyRoute(() => import("../screens/ebys/index.screen"));
 const ModulMagazasiScreen = lazyRoute(() =>
@@ -21,6 +21,9 @@ const SurecStudyosuScreen = lazyRoute(() =>
 );
 const TakvimScreen = lazyRoute(() =>
   import("../screens/takvim/index.screen")
+);
+const BildirimlerScreen = lazyRoute(() =>
+  import("../screens/bildirimler/index.screen")
 );
 
 export const modullerRoutes = [
@@ -58,5 +61,10 @@ export const modullerRoutes = [
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.TAKVIM,
     component: TakvimScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: APP_ROUTES.BILDIRIMLER,
+    component: BildirimlerScreen,
   }),
 ] as const;

@@ -4,7 +4,7 @@ import {
   DocumentThemeConfig,
   createDocumentTheme
 } from '@temin360/document-templates'
-import { useAyarlarHooks } from '../../ayarlar.hooks'
+import { useAyarlarHooks } from '../../index.hooks'
 import { DocumentThemeSectionType } from './constants'
 
 export function useDocumentTheme() {

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react'
-import { Sablon } from '../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../sablonlar/index.hooks'
 import {
   usePrintQueueStore,
   CURRENT_APP_VERSION,

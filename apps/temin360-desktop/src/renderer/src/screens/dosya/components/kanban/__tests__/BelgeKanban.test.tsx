@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 import { BelgeKanbanBoard } from '../BelgeKanbanBoard'
 import { BelgeDetayDialog } from '../BelgeDetayDialog'
 import { BelgeKanbanItem } from '../belgeKanbanTypes'
-import { Sablon } from '../../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../../sablonlar/index.hooks'
 
 const mockItemHazirlanacak: BelgeKanbanItem = {
   id: 'sablon_1',

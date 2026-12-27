@@ -81,7 +81,7 @@ export const CalendarSchedulePopover: React.FC = () => {
             ? 'bg-[#eef3ff] text-[#2d62d7] dark:bg-blue-950/50 dark:text-blue-400 font-bold'
             : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-[#f1f4f9] dark:hover:bg-slate-800'
         }`}
-        title="İhale & Süreç Takvimi"
+        title="Doğrudan Temin Takvimi"
       >
         <CalendarDays className="w-3.5 h-3.5" />
         {overdueCount > 0 && (
@@ -103,7 +103,7 @@ export const CalendarSchedulePopover: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <h3 className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
-                  İhale &amp; Termin Takvimi
+                  Doğrudan Temin Takvimi
                 </h3>
                 <span className="text-[10px] font-semibold text-slate-400">
                   {new Date().getFullYear()} Mali Yılı Dönemi

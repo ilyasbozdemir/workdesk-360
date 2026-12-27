@@ -11,7 +11,7 @@ import { CiktiMerkeziHeader, BelgeViewMode } from './components/CiktiMerkeziHead
 import { CiktiToast } from './components/CiktiToast'
 import { BelgeKanbanBoard } from './components/kanban/BelgeKanbanBoard'
 import { useBelgeKanbanData } from './components/kanban/useBelgeKanbanData'
-import { Sablon } from '../sablonlar/sablonlar.hooks'
+import { Sablon } from '../sablonlar/index.hooks'
 
 export function CiktiMerkeziScreen(): React.JSX.Element {
   const {

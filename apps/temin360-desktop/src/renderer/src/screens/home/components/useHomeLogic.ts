@@ -4,8 +4,8 @@ import { useNavigate } from '@tanstack/react-router'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useAnnouncements, useDashboardStats, useSmartAlerts } from '../home.hooks'
-import { useDosyalarHooks } from '../../dosyalar/dosyalar.hooks'
-import { useAyarlarHooks } from '../../ayarlar/ayarlar.hooks'
+import { useDosyalarHooks } from '../../dosyalar/index.hooks'
+import { useAyarlarHooks } from '../../ayarlar/index.hooks'
 import { logActivity } from '../../../utils/logger'
 import {
   getInitial2886Dosyalar,

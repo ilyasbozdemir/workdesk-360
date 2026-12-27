@@ -55,6 +55,7 @@ export const APP_ROUTES = {
   PROFIL: "/profil",
   HAKEDIS: "/hakedis",
   TAKVIM: "/takvim",
+  BILDIRIMLER: "/bildirimler",
   NOTLAR: "/notlar",
   PLAYGROUND: "/playground",
   HESAPLAMA_ARACLARI: "/hesaplama-araclari",

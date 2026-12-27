@@ -4,7 +4,7 @@ import { HIZMET_SINIFLARI, YAPI_SINIFLARI } from '../constants'
 import { getTabLabel } from '@renderer/store/tabStore'
 import { useYeniMalzeme } from '../yeni.hooks'
 import * as router from '@tanstack/react-router'
-import * as malzemelerHooksModule from '../malzemeler.hooks'
+import * as malzemelerHooksModule from '../index.hooks'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
 
 // Mocks
@@ -13,19 +13,19 @@ vi.mock('@tanstack/react-router', () => ({
   useSearch: vi.fn()
 }))
 
-vi.mock('../malzemeler.hooks', () => ({
+vi.mock('../index.hooks', () => ({
   useMalzemelerHooks: vi.fn()
 }))
 
-vi.mock('@renderer/screens/olcubirimleri/olcubirimleri.hooks', () => ({
+vi.mock('@renderer/screens/olcubirimleri/index.hooks', () => ({
   useOlcuBirimleri: vi.fn(() => ({ data: [{ id: 1, ad: 'Adet' }] }))
 }))
 
-vi.mock('@renderer/screens/okaskod/okaskod.hooks', () => ({
+vi.mock('@renderer/screens/okaskod/index.hooks', () => ({
   useOkasKodHooks: vi.fn(() => ({ okasKodList: [], isLoading: false }))
 }))
 
-vi.mock('@renderer/screens/tasinirkod/tasinirkod.hooks', () => ({
+vi.mock('@renderer/screens/tasinirkod/index.hooks', () => ({
   useTasinirKodHooks: vi.fn(() => ({ tasinirKodList: [], isLoading: false }))
 }))
 

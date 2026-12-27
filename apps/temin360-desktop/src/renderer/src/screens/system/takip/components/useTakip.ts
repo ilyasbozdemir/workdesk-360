@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useWorkspaceStore } from "../../../../store/workspaceStore";
 import { useTabStore } from "../../../../store/tabStore";
-import { useDosyalarHooks } from "../../../dosyalar/dosyalar.hooks";
+import { useDosyalarHooks } from "../../../dosyalar/index.hooks";
 import { logActivity } from "../../../../utils/logger";
 import { emitAppEvent, useAppEventListener } from "../../../../utils/appEvents";
 import { formatCurrency } from "@renderer/utils/formatters";

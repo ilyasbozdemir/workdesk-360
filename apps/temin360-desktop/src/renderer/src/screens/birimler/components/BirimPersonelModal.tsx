@@ -4,7 +4,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { cn } from '../../../utils/cn'
-import type { AddPersonelToBirimInput, Birim, BirimPersonelItem } from '../birimler.hooks'
+import type { AddPersonelToBirimInput, Birim, BirimPersonelItem } from '../index.hooks'
 
 interface BirimPersonelModalProps {
   isOpen: boolean

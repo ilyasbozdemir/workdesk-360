@@ -1,6 +1,6 @@
 import React from 'react'
 import { CheckSquare, ChevronDown, ChevronRight, Loader2, Square } from 'lucide-react'
-import { Sablon } from '../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../sablonlar/index.hooks'
 import { CiktiBelgeCard } from './CiktiBelgeCard'
 import { StatusFilterType } from './CiktiStatusFilterTabs'
 import { PrintStatus } from '../../../store/printQueueStore'

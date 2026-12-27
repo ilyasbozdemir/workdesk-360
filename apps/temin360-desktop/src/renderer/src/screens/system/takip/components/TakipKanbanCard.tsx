@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   GripVertical
 } from 'lucide-react'
-import type { TeminDosyasi } from '../../../dosyalar/dosyalar.hooks'
+import type { TeminDosyasi } from '../../../dosyalar/index.hooks'
 import { DosyaHizliIcerikPopover } from '../../../dosyalar/components/DosyaHizliIcerikPopover'
 import { DosyaActionMenu } from '../../../dosyalar/components/DosyaActionMenu'
 import { AktarimDurumBadge } from '../../../dosyalar/components/Badges'

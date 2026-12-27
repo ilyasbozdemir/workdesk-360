@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { SablonListesi } from './components/SablonListesi'
 import { SablonEditor } from './components/SablonEditor'
 import { FormBuilderV2Playground } from './components/FormBuilderV2Playground'
-import { Sablon } from './sablonlar.hooks'
+import { Sablon } from './index.hooks'
 
 export default function SablonlarScreen(): React.JSX.Element {
   const [editingSablon, setEditingSablon] = useState<Sablon | null>(null)

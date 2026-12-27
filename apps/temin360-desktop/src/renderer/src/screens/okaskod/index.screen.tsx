@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { ExcelActions } from '../../components/ui/ExcelActions'
-import { useOkasKodHooks } from './okaskod.hooks'
+import { useOkasKodHooks } from './index.hooks'
 import { cn } from '../../utils/cn'
 
 // OKAS kod yapısı: 8 haneli sayısal

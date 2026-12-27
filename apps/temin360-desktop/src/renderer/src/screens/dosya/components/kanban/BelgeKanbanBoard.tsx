@@ -12,7 +12,7 @@ import {
 import { BelgeKanbanCard } from './BelgeKanbanCard'
 import { BelgeDetayDialog } from './BelgeDetayDialog'
 import { BelgeKanbanItem, BelgeKanbanStatus, BELGE_KANBAN_COLUMNS } from './belgeKanbanTypes'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 
 export interface BelgeKanbanBoardProps {
   columnsData: Record<BelgeKanbanStatus, BelgeKanbanItem[]>

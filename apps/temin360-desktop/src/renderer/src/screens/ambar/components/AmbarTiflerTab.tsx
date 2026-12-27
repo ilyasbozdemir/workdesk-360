@@ -1,7 +1,7 @@
 import React from 'react'
 import { Trash2 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { TifKayit } from '../ambar.hooks'
+import { TifKayit } from '../index.hooks'
 
 interface AmbarTiflerTabProps {
   filteredTifler: TifKayit[]

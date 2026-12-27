@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React from 'react'
 import {
   FileSpreadsheet,
   Plus,
@@ -12,229 +12,51 @@ import {
   FolderOpen
 } from 'lucide-react'
 import { ViewToggle, DataViewMode } from '../../components/ui/ViewToggle'
-import { IhtiyacRaporu, ihtiyacRaporuService } from '../../services/ihtiyacRaporuService'
-import { dbClient } from '../../services/db/dbClient'
 import { IhtiyacRaporuList } from './components/IhtiyacRaporuList'
 import { IhtiyacRaporuEditorView } from './components/IhtiyacRaporuEditorView'
 import { IhtiyacRaporuDetailView } from './components/IhtiyacRaporuDetailView'
 import { DosyaBaglamaModal } from './components/DosyaBaglamaModal'
-import { useTabStore } from '../../store/tabStore'
-import { useWorkspaceStore } from '../../store/workspaceStore'
-
-type ScreenView = 'list' | 'editor' | 'detail'
+import { useIhtiyacRaporlariScreen } from './index.hooks'
+import type { IhtiyacRaporlariBaglantiFilter } from './index.utils'
 
 export default function IhtiyacRaporlariScreen(): React.JSX.Element {
-  const { activeDosyaId } = useWorkspaceStore()
-  const [raporlar, setRaporlar] = useState<IhtiyacRaporu[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [activeTab, setActiveTab] = useState<
-    'all' | 'taslak' | 'onaylandi' | 'dosyaya_aktarildi' | 'iptal'
-  >('all')
-  const [baglantiFilter, setBaglantiFilter] = useState<'all' | 'bagli' | 'bagimsiz'>('all')
-  const [viewMode, setViewMode] = useState<DataViewMode>('list')
-  const [showGuide, setShowGuide] = useState(false)
+  const {
+    activeDosyaId,
+    raporlar,
+    loading,
+    search,
+    setSearch,
+    activeTab,
+    setActiveTab,
+    baglantiFilter,
+    setBaglantiFilter,
+    viewMode,
+    setViewMode,
+    showGuide,
+    setShowGuide,
+    filterDosyaId,
+    setFilterDosyaId,
+    activeDosyaInfo,
+    currentView,
+    setCurrentView,
+    editingId,
+    setEditingId,
+    selectedDetailId,
+    setSelectedDetailId,
+    linkModalOpen,
+    setLinkModalOpen,
+    linkingRapor,
+    stats,
+    loadRaporlar,
+    handleOpenNew,
+    handleEdit,
+    handleSelectDetail,
+    handleDuplicate,
+    handleDelete,
+    handleOpenLinkModal,
+    handleClearFilters
+  } = useIhtiyacRaporlariScreen()
 
-  // Dynamic Dossier Scope State
-  const [filterDosyaId, setFilterDosyaId] = useState<number | null>(null)
-  const [activeDosyaInfo, setActiveDosyaInfo] = useState<{
-    id: number
-    dosya_no: string
-    konu: string
-    tur?: string
-  } | null>(null)
-
-  // Full Screen Navigation State (No modals for create/edit/detail)
-  const [currentView, setCurrentView] = useState<ScreenView>('list')
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [selectedDetailId, setSelectedDetailId] = useState<number | null>(null)
-
-  // Dossier Connection Modal
-  const [linkModalOpen, setLinkModalOpen] = useState(false)
-  const [linkingRapor, setLinkingRapor] = useState<IhtiyacRaporu | null>(null)
-
-  // Fetch active / filtered dossier summary info
-  useEffect(() => {
-    const targetId = filterDosyaId || activeDosyaId
-    if (!targetId) return
-    let isCurrent = true
-    dbClient
-      .queryFirst<{ id: number; dosya_no: string; konu: string; tur: string }>(
-        `SELECT id, COALESCE(temin_no, dosya_no, 'Dosya #' || id) AS dosya_no, konu, tur FROM DATA_TeminDosyasi WHERE id = ?`,
-        [targetId]
-      )
-      .then((res) => {
-        if (isCurrent) setActiveDosyaInfo(res)
-      })
-      .catch(() => {
-        if (isCurrent) setActiveDosyaInfo(null)
-      })
-    return () => {
-      isCurrent = false
-    }
-  }, [filterDosyaId, activeDosyaId])
-
-  // Tab Title synchronization
-  useEffect(() => {
-    const activeTabPath = useTabStore.getState().activeTabPath
-    if (!activeTabPath) return
-
-    if (currentView === 'editor') {
-      const label = editingId ? 'İhtiyaç Raporu Düzenle' : 'Yeni İhtiyaç Raporu'
-      useTabStore.getState().updateTabLabel(activeTabPath, label)
-    } else if (currentView === 'detail') {
-      const rapor = raporlar.find((r) => r.id === selectedDetailId)
-      const label = rapor ? `Rapor: ${rapor.rapor_no}` : 'İhtiyaç Raporu Detayı'
-      useTabStore.getState().updateTabLabel(activeTabPath, label)
-    } else if (filterDosyaId) {
-      useTabStore
-        .getState()
-        .updateTabLabel(activeTabPath, `İhtiyaç Raporları (Dosya #${filterDosyaId})`)
-    } else {
-      useTabStore.getState().updateTabLabel(activeTabPath, 'İhtiyaç Raporları (Havuz)')
-    }
-  }, [currentView, editingId, selectedDetailId, raporlar, filterDosyaId])
-
-  // Deep-linking & external window parameter listener
-  useEffect(() => {
-    const parseUrlParams = (): void => {
-      const hash = window.location.hash || ''
-      const hashIdx = hash.indexOf('?')
-      const hashParams = hashIdx !== -1 ? new URLSearchParams(hash.substring(hashIdx)) : null
-      const searchParams = new URLSearchParams(window.location.search)
-
-      const action = hashParams?.get('action') || searchParams.get('action')
-      const idStr = hashParams?.get('id') || searchParams.get('id')
-      const id = idStr ? parseInt(idStr, 10) : null
-      const dosyaIdParam = hashParams?.get('dosyaId') || searchParams.get('dosyaId')
-
-      if (dosyaIdParam) {
-        setFilterDosyaId(parseInt(dosyaIdParam, 10))
-      }
-
-      if (action === 'yeni') {
-        setCurrentView('editor')
-        setEditingId(null)
-      } else if (action === 'duzenle' && id) {
-        setCurrentView('editor')
-        setEditingId(id)
-      } else if (action === 'detay' && id) {
-        setCurrentView('detail')
-        setSelectedDetailId(id)
-      }
-    }
-
-    parseUrlParams()
-    window.addEventListener('hashchange', parseUrlParams)
-    window.addEventListener('popstate', parseUrlParams)
-    return () => {
-      window.removeEventListener('hashchange', parseUrlParams)
-      window.removeEventListener('popstate', parseUrlParams)
-    }
-  }, [])
-
-  const loadRaporlar = async (): Promise<void> => {
-    try {
-      setLoading(true)
-      const list = await ihtiyacRaporuService.getRaporlar({
-        search,
-        durum: activeTab === 'all' ? undefined : activeTab,
-        baglantiDurumu: baglantiFilter,
-        temin_dosya_id: filterDosyaId != null ? filterDosyaId : undefined
-      })
-      setRaporlar(list)
-    } catch (err) {
-      console.error('İhtiyaç raporları yüklenirken hata:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    let ignore = false
-    ihtiyacRaporuService
-      .getRaporlar({
-        search,
-        durum: activeTab === 'all' ? undefined : activeTab,
-        baglantiDurumu: baglantiFilter,
-        temin_dosya_id: filterDosyaId != null ? filterDosyaId : undefined
-      })
-      .then((list) => {
-        if (!ignore) {
-          setRaporlar(list)
-          setLoading(false)
-        }
-      })
-      .catch((err) => {
-        console.error('İhtiyaç raporları yüklenirken hata:', err)
-        if (!ignore) setLoading(false)
-      })
-    return () => {
-      ignore = true
-    }
-  }, [search, activeTab, baglantiFilter, filterDosyaId])
-
-  // Stats calculation
-  const stats = useMemo(() => {
-    const total = raporlar.length
-    const taslak = raporlar.filter((r) => r.durum === 'taslak').length
-    const onayli = raporlar.filter((r) => r.durum === 'onaylandi').length
-    const bagli = raporlar.filter((r) => r.temin_dosya_id || r.durum === 'dosyaya_aktarildi').length
-    return { total, taslak, onayli, bagli }
-  }, [raporlar])
-
-  // Handlers - directly switch screens
-  const handleOpenNew = (): void => {
-    setEditingId(null)
-    setCurrentView('editor')
-  }
-
-  const handleEdit = (id: number): void => {
-    setEditingId(id)
-    setCurrentView('editor')
-  }
-
-  const handleSelectDetail = (id: number): void => {
-    setSelectedDetailId(id)
-    setCurrentView('detail')
-  }
-
-  const handleDuplicate = async (id: number): Promise<void> => {
-    try {
-      const newId = await ihtiyacRaporuService.duplicateRapor(id)
-      await loadRaporlar()
-      setSelectedDetailId(newId)
-      setCurrentView('detail')
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err)
-      alert('Rapor kopyalanırken hata: ' + message)
-    }
-  }
-
-  const handleDelete = async (id: number, no: string): Promise<void> => {
-    if (!confirm(`"${no}" numaralı ihtiyaç raporunu silmek istediğinize emin misiniz?`)) {
-      return
-    }
-
-    try {
-      await ihtiyacRaporuService.deleteRapor(id)
-      await loadRaporlar()
-      if (selectedDetailId === id) {
-        setSelectedDetailId(null)
-        setCurrentView('list')
-      }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err)
-      alert('Rapor silinirken hata: ' + message)
-    }
-  }
-
-  const handleOpenLinkModal = (rapor: IhtiyacRaporu): void => {
-    setLinkingRapor(rapor)
-    setLinkModalOpen(true)
-  }
-
-  // 1. TAM EKRAN: Rapor Oluşturma veya Düzenleme Ekranı
   if (currentView === 'editor') {
     return (
       <IhtiyacRaporuEditorView
@@ -243,10 +65,10 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
         onBack={() => {
           setCurrentView('list')
           setEditingId(null)
-          loadRaporlar()
+          void loadRaporlar()
         }}
         onSuccess={(savedId) => {
-          loadRaporlar()
+          void loadRaporlar()
           setSelectedDetailId(savedId)
           setCurrentView('detail')
         }}
@@ -254,7 +76,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
     )
   }
 
-  // 2. TAM EKRAN: Rapor Detay & Kalemler Görüntüleme Ekranı
   if (currentView === 'detail' && selectedDetailId) {
     return (
       <>
@@ -263,36 +84,28 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
           onBack={() => {
             setCurrentView('list')
             setSelectedDetailId(null)
-            loadRaporlar()
+            void loadRaporlar()
           }}
           onEdit={(id) => {
             setEditingId(id)
             setCurrentView('editor')
           }}
-          onDuplicate={(id) => {
-            handleDuplicate(id)
-          }}
-          onOpenLinkModal={(rep) => {
-            handleOpenLinkModal(rep)
-          }}
+          onDuplicate={(id) => void handleDuplicate(id)}
+          onOpenLinkModal={handleOpenLinkModal}
         />
 
         <DosyaBaglamaModal
           isOpen={linkModalOpen}
           rapor={linkingRapor}
           onClose={() => setLinkModalOpen(false)}
-          onSuccess={() => {
-            loadRaporlar()
-          }}
+          onSuccess={() => void loadRaporlar()}
         />
       </>
     )
   }
 
-  // 3. TAM EKRAN: İhtiyaç Raporları Liste Ekranı
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-7 animate-in fade-in duration-300">
-      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-slate-800">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
@@ -304,7 +117,7 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
                 İhtiyaç Raporları
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Bağımsız İhtiyaç Tespiti, Lüzum Müzekkeresi & Alım Öncesi Taslak Havuzu
+                Bağımsız İhtiyaç Tespiti, Lüzum Müzekkeresi &amp; Alım Öncesi Taslak Havuzu
               </p>
             </div>
           </div>
@@ -330,7 +143,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
         </div>
       </div>
 
-      {/* Dynamic Active File / Scope Bar */}
       {activeDosyaId || filterDosyaId ? (
         <div className="bg-linear-to-r from-blue-50/70 via-indigo-50/40 to-cyan-50/50 dark:from-blue-950/20 dark:via-slate-900 dark:to-cyan-950/20 border border-blue-200/80 dark:border-blue-900/40 rounded-3xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -357,7 +169,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
             </div>
           </div>
 
-          {/* Dynamic Filter Buttons */}
           <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs self-start md:self-auto">
             <button
               onClick={() => setFilterDosyaId(activeDosyaId || filterDosyaId)}
@@ -403,7 +214,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
         </div>
       )}
 
-      {/* Process Distinction & Guide Banner */}
       {showGuide && (
         <div className="bg-linear-to-br from-slate-50 via-cyan-50/30 to-blue-50/20 dark:from-slate-900 dark:via-slate-850 dark:to-slate-900 text-slate-800 dark:text-white p-6 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm dark:shadow-xl space-y-5 animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="flex items-start justify-between gap-4">
@@ -434,7 +244,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
                 dosya seçmeden hazırlayın.
               </p>
             </div>
-
             <div className="bg-white/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/60 p-4 rounded-2xl space-y-1.5 shadow-xs">
               <span className="text-amber-700 dark:text-amber-400 font-bold block">
                 2. Taslak Olarak Sakla
@@ -444,17 +253,15 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
                 saklayın; sonra tekrar açın.
               </p>
             </div>
-
             <div className="bg-white/90 dark:bg-slate-800/80 border border-slate-700/60 p-4 rounded-2xl space-y-1.5 shadow-xs">
               <span className="text-purple-700 dark:text-purple-400 font-bold block">
-                3. Kopyala & Yeni Rapor
+                3. Kopyala &amp; Yeni Rapor
               </span>
               <p className="text-slate-600 dark:text-slate-300 text-[11.5px] leading-relaxed">
                 Önceki rapordaki kalemleri tek tıkla kopyalayın; yeni bağımsız kimlikle miktarları
                 ve tarihleri güncelleyin.
               </p>
             </div>
-
             <div className="bg-white/90 dark:bg-slate-800/80 border border-slate-700/60 p-4 rounded-2xl space-y-1.5 shadow-xs">
               <span className="text-emerald-700 dark:text-emerald-400 font-bold block">
                 4. Alım Dosyasına Bağla
@@ -476,7 +283,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
         </div>
       )}
 
-      {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -489,7 +295,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
             <FileSpreadsheet size={18} className="text-blue-500 opacity-60" />
           </div>
         </div>
-
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Taslak Olarak Bekleyen
@@ -501,7 +306,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
             <Clock size={18} className="text-amber-500 opacity-60" />
           </div>
         </div>
-
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Onaylanan Raporlar
@@ -513,7 +317,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
             <CheckCircle2 size={18} className="text-emerald-500 opacity-60" />
           </div>
         </div>
-
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             Dosyaya Aktarılanlar
@@ -527,9 +330,7 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        {/* Tab Filters */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0 flex-wrap">
           <button
             onClick={() => setActiveTab('all')}
@@ -541,7 +342,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
           >
             Tümü ({stats.total})
           </button>
-
           <button
             onClick={() => setActiveTab('taslak')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
@@ -552,7 +352,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
           >
             Taslaklar ({stats.taslak})
           </button>
-
           <button
             onClick={() => setActiveTab('onaylandi')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
@@ -563,7 +362,6 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
           >
             Onaylananlar ({stats.onayli})
           </button>
-
           <button
             onClick={() => setActiveTab('dosyaya_aktarildi')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
@@ -577,10 +375,9 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
 
           <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
 
-          {/* Connection Filter */}
           <select
             value={baglantiFilter}
-            onChange={(e) => setBaglantiFilter(e.target.value as 'all' | 'bagli' | 'bagimsiz')}
+            onChange={(e) => setBaglantiFilter(e.target.value as IhtiyacRaporlariBaglantiFilter)}
             className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-hidden"
           >
             <option value="all">Tüm Bağlantı Durumları</option>
@@ -589,9 +386,7 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
           </select>
         </div>
 
-        {/* Right: Search & View Toggle */}
         <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-          {/* Search */}
           <div className="relative flex-1 sm:w-72">
             <Search
               size={14}
@@ -614,38 +409,29 @@ export default function IhtiyacRaporlariScreen(): React.JSX.Element {
             )}
           </div>
 
-          {/* View Toggle */}
-          <ViewToggle viewMode={viewMode} onChange={setViewMode} />
+          <ViewToggle viewMode={viewMode} onChange={(m: DataViewMode) => setViewMode(m)} />
         </div>
       </div>
 
-      {/* Reports List */}
       <IhtiyacRaporuList
         raporlar={raporlar}
         loading={loading}
         viewMode={viewMode}
         hasFilters={Boolean(search.trim() || activeTab !== 'all' || baglantiFilter !== 'all')}
-        onClearFilters={() => {
-          setSearch('')
-          setActiveTab('all')
-          setBaglantiFilter('all')
-        }}
+        onClearFilters={handleClearFilters}
         onSelect={handleSelectDetail}
         onEdit={handleEdit}
-        onDuplicate={handleDuplicate}
-        onDelete={handleDelete}
+        onDuplicate={(id) => void handleDuplicate(id)}
+        onDelete={(id, no) => void handleDelete(id, no)}
         onOpenLinkModal={handleOpenLinkModal}
         onOpenNew={handleOpenNew}
       />
 
-      {/* Link to Dossier Modal (accessible from list) */}
       <DosyaBaglamaModal
         isOpen={linkModalOpen}
         rapor={linkingRapor}
         onClose={() => setLinkModalOpen(false)}
-        onSuccess={() => {
-          loadRaporlar()
-        }}
+        onSuccess={() => void loadRaporlar()}
       />
     </div>
   )

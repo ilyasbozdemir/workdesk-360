@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Building2, X, Save } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
-import { KurumVerisi } from '../../kurum/kurum.hooks'
+import { KurumVerisi } from '../../kurum/index.hooks'
 
 interface KurumProfileModalProps {
   isOpen: boolean

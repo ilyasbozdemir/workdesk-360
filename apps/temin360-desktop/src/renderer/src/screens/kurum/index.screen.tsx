@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { KurumVerisi, useKurumHooks } from './kurum.hooks'
+import { KurumVerisi, useKurumHooks } from './index.hooks'
 import { Button } from '../../components/ui/Button'
 import {
   Building2,

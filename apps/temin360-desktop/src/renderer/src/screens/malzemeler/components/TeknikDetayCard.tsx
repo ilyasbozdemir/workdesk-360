@@ -1,7 +1,7 @@
 import React from 'react'
 import { Database } from 'lucide-react'
-import { BIRIM_KATEGORILERI } from '../../olcubirimleri/olcubirimleri.hooks'
-import type { Kalem } from '../malzemeler.hooks'
+import { BIRIM_KATEGORILERI } from '../../olcubirimleri/index.hooks'
+import type { Kalem } from '../index.hooks'
 
 interface TeknikDetayCardProps {
   formData: Partial<Kalem>

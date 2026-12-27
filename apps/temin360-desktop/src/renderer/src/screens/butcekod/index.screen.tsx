@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { useButceKodHooks, parseButceKod, ButceKod } from './butcekod.hooks'
+import { useButceKodHooks, parseButceKod, ButceKod } from './index.hooks'
 import { copyToClipboard } from '../../utils/copyToClipboard'
 import { ButceKodHeader } from './components/ButceKodHeader'
 import { ButceKodStats } from './components/ButceKodStats'

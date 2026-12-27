@@ -1,6 +1,6 @@
 import React from 'react'
 import { Landmark, Sliders, MapPin, ShieldCheck, Phone, Mail, Copy, Check } from 'lucide-react'
-import { KurumVerisi } from '../../kurum.hooks'
+import { KurumVerisi } from '../../index.hooks'
 
 interface KurumBilgiKartlariGridProps {
   data: Partial<KurumVerisi>

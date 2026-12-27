@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
-import { PozItem, PozFiyatGecmisi } from '../pozlar.hooks'
+import { PozItem, PozFiyatGecmisi } from '../index.hooks'
 import { POZ_KURUMLARI } from '../../malzemeler/components/pozKitaplari.data'
 import { OLCU_BIRIMLERI_LIST, POZ_TIPLERI, YAPI_SINIFLARI_LIST } from '../yeni.constants'
 

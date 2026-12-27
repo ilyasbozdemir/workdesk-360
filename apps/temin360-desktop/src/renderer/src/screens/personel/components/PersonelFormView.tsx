@@ -2,7 +2,7 @@ import React from 'react'
 import { ArrowLeft, Edit, HelpCircle, Plus, Save, Shield, Users, X } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
-import { Personel, PersonelWithRoles, Rol } from '../personel.hooks'
+import { Personel, PersonelWithRoles, Rol } from '../index.hooks'
 
 interface PersonelFormViewProps {
   editingPersonel: Personel | null

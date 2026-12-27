@@ -6,9 +6,9 @@ import {
   useBirimlerHooks,
   useBirimPersonelMutations,
   usePersonelList
-} from './birimler.hooks'
-import { useAyarlarHooks } from '../ayarlar/ayarlar.hooks'
-import { useKurumHooks } from '../kurum/kurum.hooks'
+} from './index.hooks'
+import { useAyarlarHooks } from '../ayarlar/index.hooks'
+import { useKurumHooks } from '../kurum/index.hooks'
 import { Button } from '../../components/ui/Button'
 import { Building2, LayoutGrid, Plus, Sparkles } from 'lucide-react'
 import { DataViewMode, ViewToggle } from '../../components/ui/ViewToggle'

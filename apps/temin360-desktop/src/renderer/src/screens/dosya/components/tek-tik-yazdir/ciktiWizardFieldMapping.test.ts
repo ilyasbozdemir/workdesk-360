@@ -5,7 +5,7 @@ import {
   applyCommonDataToTemplate
 } from './ciktiWizardFieldMapping'
 import { getEvrakWarnings } from './getEvrakWarnings'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 
 describe('ciktiWizardFieldMapping', () => {
   it('şablonlar için kanonik alan eşlemelerini doğru döndürür', () => {

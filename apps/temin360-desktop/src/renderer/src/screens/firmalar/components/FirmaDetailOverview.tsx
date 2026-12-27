@@ -11,7 +11,7 @@ import {
   UserPlus,
   Users
 } from 'lucide-react'
-import type { Firma, FirmaKisi } from '../firmalar.hooks'
+import type { Firma, FirmaKisi } from '../index.hooks'
 import { formatDate } from '../../../utils/formatters'
 import { cn } from '../../../utils/cn'
 import {
@@ -19,7 +19,7 @@ import {
   getFirmaKimlik,
   getImzaSirkuleriDurumu,
   normalizeSqliteTimestamp
-} from '../firmalar.utils'
+} from '../index.utils'
 import { DogrudanTeminMevzuatUyarisi } from '../../../components/mevzuat/DogrudanTeminMevzuatUyarisi'
 
 // ---------------------------------------------------------------------------

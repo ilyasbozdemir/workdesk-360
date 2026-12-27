@@ -4,7 +4,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Button } from '../../../components/ui/Button'
 import { DetsisBadge } from '../../../components/ui/DetsisBadge'
-import { BirimInput } from '../birimler.hooks'
+import { BirimInput } from '../index.hooks'
 
 interface BirimModalProps {
   isOpen: boolean

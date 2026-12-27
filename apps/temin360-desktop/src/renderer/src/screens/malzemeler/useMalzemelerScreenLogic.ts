@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { APP_ROUTES } from '../../constants/routeConstants'
-import { Kalem, countKalemDossierLinks, useMalzemelerHooks } from './malzemeler.hooks'
+import { Kalem, countKalemDossierLinks, useMalzemelerHooks } from './index.hooks'
 import { DataViewMode } from '../../components/ui/ViewToggle'
 
 export function useMalzemelerScreenLogic() {

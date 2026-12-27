@@ -139,7 +139,7 @@ export const HeaderActions = React.memo(function HeaderActions({
           <PrintHubPopover />
         </div>
 
-        {/* 📅 İhale & Süreç Takvimi */}
+        {/* 📅 Doğrudan Temin Takvimi */}
         <div className="hidden sm:flex items-center">
           <CalendarSchedulePopover />
         </div>

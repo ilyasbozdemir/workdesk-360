@@ -12,7 +12,7 @@ import {
   Award,
   FileText
 } from 'lucide-react'
-import { Personel, PersonelUnvanGecmisi, usePersonelUnvanGecmisi } from '../personel.hooks'
+import { Personel, PersonelUnvanGecmisi, usePersonelUnvanGecmisi } from '../index.hooks'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 

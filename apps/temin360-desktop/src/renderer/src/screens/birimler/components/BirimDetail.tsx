@@ -15,7 +15,7 @@ import {
   Mail
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import type { Birim, BirimPersonelItem } from '../birimler.hooks'
+import type { Birim, BirimPersonelItem } from '../index.hooks'
 
 interface BirimDetailProps {
   viewingBirim: Birim

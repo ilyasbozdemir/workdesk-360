@@ -8,7 +8,7 @@ import { useGlobalDocumentPreviewStore } from '../../../store/globalDocumentPrev
 import { exportDogrudanTeminMasterExcel } from '../../../services/excelExportService'
 import { buildBatchZipFileName, buildExportFileName } from '../../../utils/exportFileName'
 import { SABLON_DOSYAADI_KATEGORI } from '../../../constants/sablonKategorileri'
-import { Sablon } from '../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../sablonlar/index.hooks'
 import { useCiktiMerkeziData } from '../CiktiMerkezi.hooks'
 import { StatusFilterType } from '../components/CiktiStatusFilterTabs'
 import { ToastInfo } from '../components/CiktiToast'

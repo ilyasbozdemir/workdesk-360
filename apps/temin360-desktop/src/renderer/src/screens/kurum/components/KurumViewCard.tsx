@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Key } from 'lucide-react'
-import { KurumVerisi } from '../kurum.hooks'
+import { KurumVerisi } from '../index.hooks'
 import { KeyValuePair, KurumMetadataManager } from './KurumMetadataManager'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { copyToClipboard } from '../../../utils/copyToClipboard'

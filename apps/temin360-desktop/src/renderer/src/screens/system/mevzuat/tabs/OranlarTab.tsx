@@ -10,7 +10,7 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import { useAyarlarHooks } from '../../../ayarlar/ayarlar.hooks'
+import { useAyarlarHooks } from '../../../ayarlar/index.hooks'
 import { useSettingsStore } from '../../../../store/settingsStore'
 
 type VergiOrani = {

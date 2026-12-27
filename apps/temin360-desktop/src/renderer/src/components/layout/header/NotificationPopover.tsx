@@ -11,11 +11,21 @@ import {
   CheckCheck,
   FolderOpen,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  CalendarDays,
+  Calendar,
+  Maximize2
 } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
 import { formatDate } from '@renderer/utils/formatters'
 import { useClickOutside } from '@renderer/hooks/useClickOutside'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
+import { APP_ROUTES } from '../../../constants/routeConstants'
+import {
+  fetchCalendarEvents,
+  formatCalendarDate,
+  type CalendarEventItem
+} from '../../../screens/takvim/index.utils'
 
 interface NotificationStatus {
   running: boolean
@@ -46,11 +56,13 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
   const [isOpen, setIsOpen] = useState(false)
   const [notifications, setNotifications] = useState<any[]>([])
   const [tasks, setTasks] = useState<any[]>([])
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>([])
   const [status, setStatus] = useState<NotificationStatus | null>(null)
   const [scanning, setScanning] = useState(false)
-  const [activeTab, setActiveTab] = useState<'notifications' | 'tasks'>('notifications')
+  const [activeTab, setActiveTab] = useState<'notifications' | 'tasks' | 'calendar'>('notifications')
   const [notifFilter, setNotifFilter] = useState<NotifFilter>('all')
   const { setActiveDosyaId } = useWorkspaceStore()
+  const navigate = useNavigate()
   const popoverRef = useRef<HTMLDivElement>(null)
 
   useClickOutside(popoverRef, () => setIsOpen(false), isOpen)
@@ -65,14 +77,22 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
         ? window.api.workflow.getNotifications()
         : Promise.resolve([])
       const statusProm = notifApi?.getStatus ? notifApi.getStatus() : Promise.resolve(null)
+      const calendarProm = fetchCalendarEvents(30).catch(() => ({ events: [] as CalendarEventItem[], error: null }))
 
-      const [notifs, tsks, st] = await Promise.all([notifsProm, tasksProm, statusProm])
+      const [notifs, tsks, st, calRes] = await Promise.all([
+        notifsProm,
+        tasksProm,
+        statusProm,
+        calendarProm
+      ])
       setNotifications(Array.isArray(notifs) ? notifs : [])
       setTasks(Array.isArray(tsks) ? tsks : [])
+      setCalendarEvents(Array.isArray(calRes?.events) ? calRes.events : [])
       if (st) setStatus(st)
     } catch {
       setNotifications([])
       setTasks([])
+      setCalendarEvents([])
     }
   }, [])
 
@@ -104,6 +124,10 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
   const criticalUnreadCount = useMemo(
     () => notifications.filter((n) => !n.readAt && n.type === 'error').length,
     [notifications]
+  )
+  const overdueCalendarCount = useMemo(
+    () => calendarEvents.filter((e) => e.isOverdue).length,
+    [calendarEvents]
   )
   const openTaskCount = tasks.length
   const totalBadge = unreadCount + openTaskCount
@@ -166,6 +190,24 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
     } catch (err) {
       console.warn('[NotificationPopover] click error:', err)
     }
+  }
+
+  const handleCalendarItemClick = (evt: CalendarEventItem) => {
+    if (evt.dosyaId && Number(evt.dosyaId) > 0) {
+      setActiveDosyaId(evt.dosyaId)
+    }
+    setIsOpen(false)
+    void navigate({ to: APP_ROUTES.TAKVIM })
+  }
+
+  const handleOpenCalendar = () => {
+    setIsOpen(false)
+    void navigate({ to: APP_ROUTES.TAKVIM })
+  }
+
+  const handleOpenNotificationsScreen = () => {
+    setIsOpen(false)
+    void navigate({ to: APP_ROUTES.BILDIRIMLER })
   }
 
   const getIcon = (type: string): React.JSX.Element => {
@@ -269,6 +311,14 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
               )}
               <button
                 type="button"
+                onClick={handleOpenNotificationsScreen}
+                className="p-1 rounded-md text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                title="Bildirim Merkezi ekranını aç"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={(): void => setIsOpen(false)}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
                 title="Kapat"
@@ -302,11 +352,11 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
           </div>
 
           {/* Tab Seçici */}
-          <div className="flex border-b border-slate-100 dark:border-slate-800 text-xs bg-slate-50/30 dark:bg-slate-950/20">
+          <div className="flex border-b border-slate-100 dark:border-slate-800 text-[11px] bg-slate-50/30 dark:bg-slate-950/20">
             <button
               type="button"
               onClick={() => setActiveTab('notifications')}
-              className={`flex-1 py-2 font-bold text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 py-2 px-1 font-bold text-center border-b-2 transition-all cursor-pointer truncate ${
                 activeTab === 'notifications'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900'
                   : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -317,13 +367,28 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
             <button
               type="button"
               onClick={() => setActiveTab('tasks')}
-              className={`flex-1 py-2 font-bold text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 py-2 px-1 font-bold text-center border-b-2 transition-all cursor-pointer truncate ${
                 activeTab === 'tasks'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900'
                   : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              Açık Görevler ({tasks.length})
+              Görevler ({tasks.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('calendar')}
+              className={`flex-1 py-2 px-1 font-bold text-center border-b-2 transition-all cursor-pointer truncate inline-flex items-center justify-center gap-1 ${
+                activeTab === 'calendar'
+                  ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+              title="Doğrudan Temin Takvimi"
+            >
+              <span>Takvim ({calendarEvents.length})</span>
+              {overdueCalendarCount > 0 && (
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+              )}
             </button>
           </div>
 
@@ -420,40 +485,126 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
                   )}
                 </div>
               )
-            ) : tasks.length > 0 ? (
-              tasks.map((task, i) => (
-                <div
-                  key={`task-${task.id || i}`}
-                  onClick={() => void handleItemClick(task)}
-                  className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors flex gap-2.5 cursor-pointer"
-                >
-                  <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight mb-0.5">
-                      {task.title}
-                    </p>
-                    {task.description && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
-                        {task.description}
+            ) : activeTab === 'tasks' ? (
+              tasks.length > 0 ? (
+                tasks.map((task, i) => (
+                  <div
+                    key={`task-${task.id || i}`}
+                    onClick={() => void handleItemClick(task)}
+                    className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors flex gap-2.5 cursor-pointer"
+                  >
+                    <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight mb-0.5">
+                        {task.title}
                       </p>
-                    )}
-                    <div className="flex items-center justify-between mt-1 text-[9px] text-slate-400 font-mono">
-                      <span>Rol: {task.requiredRole || 'Tüm'}</span>
-                      {Number(task.dosyaId) > 0 && (
-                        <span className="text-blue-600 dark:text-blue-400">
-                          Dosya #{task.dosyaId}
+                      {task.description && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                          {task.description}
+                        </p>
+                      )}
+                      <div className="flex items-center justify-between mt-1 text-[9px] text-slate-400 font-mono">
+                        <span>Rol: {task.requiredRole || 'Tüm'}</span>
+                        {Number(task.dosyaId) > 0 && (
+                          <span className="text-blue-600 dark:text-blue-400">
+                            Dosya #{task.dosyaId}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="p-8 text-center text-slate-400 text-xs">
+                  Bekleyen açık görev bulunmuyor.
+                </div>
+              )
+            ) : calendarEvents.length > 0 ? (
+              calendarEvents.map((evt) => (
+                <button
+                  key={evt.id}
+                  type="button"
+                  onClick={() => handleCalendarItemClick(evt)}
+                  className={`w-full text-left p-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors flex gap-2.5 cursor-pointer ${
+                    evt.isOverdue ? 'bg-rose-50/30 dark:bg-rose-950/15' : ''
+                  }`}
+                >
+                  <CalendarDays
+                    className={`w-4 h-4 shrink-0 mt-0.5 ${
+                      evt.isOverdue ? 'text-rose-500' : 'text-blue-500'
+                    }`}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
+                        {evt.title}
+                      </p>
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                        <Calendar className="w-2.5 h-2.5 text-blue-500" />
+                        {formatCalendarDate(evt.date)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      <strong className="text-slate-700 dark:text-slate-300">{evt.dosyaNo}</strong>{' '}
+                      • {evt.dosyaKonu}
+                    </p>
+                    <div className="flex items-center justify-between mt-1.5 gap-2">
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase border ${evt.typeColor}`}
+                      >
+                        {evt.typeLabel}
+                      </span>
+                      {evt.isOverdue ? (
+                        <span className="text-[9px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-0.5">
+                          <AlertTriangle className="w-2.5 h-2.5" />
+                          Süresi Geçti
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-mono text-slate-400 flex items-center gap-0.5">
+                          <Clock className="w-2.5 h-2.5" />
+                          {evt.time}
                         </span>
                       )}
                     </div>
                   </div>
-                </div>
+                </button>
               ))
             ) : (
               <div className="p-8 text-center text-slate-400 text-xs">
-                Bekleyen açık görev bulunmuyor.
+                Doğrudan Temin Takvimi&apos;nde kayıtlı etkinlik bulunmuyor.
               </div>
             )}
           </div>
+
+          {activeTab === 'calendar' ? (
+            <div className="px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 text-[11px] shrink-0">
+              <span className="text-slate-600 dark:text-slate-400 font-medium">
+                Geciken: <strong className={overdueCalendarCount > 0 ? 'text-rose-600 dark:text-rose-400' : ''}>{overdueCalendarCount}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={handleOpenCalendar}
+                className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>Doğrudan Temin Takvimi</span>
+              </button>
+            </div>
+          ) : (
+            <div className="px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 text-[11px] shrink-0">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">
+                Geçmiş &amp; kapattıklarım dahil
+              </span>
+              <button
+                type="button"
+                onClick={handleOpenNotificationsScreen}
+                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>Tüm Bildirimler</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

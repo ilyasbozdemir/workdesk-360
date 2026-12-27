@@ -2,7 +2,7 @@ import React from 'react'
 import { Building2, Edit3, Trash2, BadgeCheck } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { getInitials } from '@renderer/utils/formatters'
-import { KurumVerisi } from '../../kurum/kurum.hooks'
+import { KurumVerisi } from '../../kurum/index.hooks'
 
 interface KurumProfilesSectionProps {
   allKurumlar: KurumVerisi[]

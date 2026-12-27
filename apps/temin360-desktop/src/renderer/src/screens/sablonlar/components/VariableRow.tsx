@@ -1,5 +1,5 @@
 import React from 'react'
-import { useDbDictionary, useDbTables, useDbColumns } from '../sablonlar.hooks'
+import { useDbDictionary, useDbTables, useDbColumns } from '../index.hooks'
 import { TableColumnMapping } from '../../../constants/mappings'
 
 interface VariableRowProps {

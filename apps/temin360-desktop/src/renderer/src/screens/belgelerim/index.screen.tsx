@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import {
   Folder,
   FolderPlus,
@@ -8,7 +7,6 @@ import {
   Star,
   Archive,
   Trash2,
-  Tag,
   KeyRound,
   Upload,
   FileText,
@@ -19,247 +17,62 @@ import {
   AlertTriangle,
   X
 } from 'lucide-react'
-import { kutuphaneService, KutuphaneBelge, KutuphaneGrup } from './services/kutuphaneService'
 import { BelgeEditorModal } from './components/BelgeEditorModal'
 import { YerTutucuYonetimiModal } from './components/YerTutucuYonetimiModal'
 import { PaketIceAktarModal } from './components/PaketIceAktarModal'
+import { useBelgelerimScreen } from './index.hooks'
+import { parseBelgeTags } from './index.utils'
 
 export default function BelgelerimScreen(): React.JSX.Element {
-  const [gruplar, setGruplar] = useState<KutuphaneGrup[]>([])
-  const [belgeler, setBelgeler] = useState<KutuphaneBelge[]>([])
-  const [loading, setLoading] = useState(true)
-
-  // Filtreler
-  const [selectedGrupId, setSelectedGrupId] = useState<number | null | 'all' | 'root'>('all')
-  const [activeFilter, setActiveFilter] = useState<'all' | 'favori' | 'arsiv' | 'cop'>('all')
-  const [selectedTag, setSelectedTag] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
-
-  // Modallar
-  const [activeBelgeId, setActiveBelgeId] = useState<number | null>(null)
-  const [isEditorOpen, setIsEditorOpen] = useState(false)
-  const [isPlaceholderModalOpen, setIsPlaceholderModalOpen] = useState(false)
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false)
-
-  // Grup Ekle / Düzenle Prompt
-  const [showGrupModal, setShowGrupModal] = useState(false)
-  const [grupForm, setGrupForm] = useState<{ id?: number; ad: string; renk: string }>({
-    ad: '',
-    renk: 'blue'
-  })
-
-  // Yeni Belge Oluşturma Modal Durumu
-  const [showNewBelgeModal, setShowNewBelgeModal] = useState(false)
-  const [newBelgeAd, setNewBelgeAd] = useState('Yeni Belge')
-  const [newBelgeGrupId, setNewBelgeGrupId] = useState<number | null>(null)
-  const [isSubmittingBelge, setIsSubmittingBelge] = useState(false)
-
-  const loadData = async () => {
-    setLoading(true)
-    try {
-      const gList = await kutuphaneService.listGruplar()
-      setGruplar(gList)
-
-      const filters: any = {}
-      if (activeFilter === 'cop') {
-        filters.cop_kutusu = true
-      } else {
-        if (activeFilter === 'favori') filters.favori_mi = true
-        if (activeFilter === 'arsiv') filters.arsiv_mi = true
-        if (selectedGrupId === 'root') filters.grup_id = null
-        else if (typeof selectedGrupId === 'number') filters.grup_id = selectedGrupId
-      }
-
-      if (searchQuery.trim()) {
-        filters.q = searchQuery.trim()
-      }
-
-      const bList = await kutuphaneService.listBelgeler(filters)
-      setBelgeler(bList)
-    } catch (err) {
-      console.error('Veri yükleme hatası:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    loadData()
-  }, [selectedGrupId, activeFilter, searchQuery])
-
-  // Yeni Belge Oluştur (Modalı Aç)
-  const handleCreateBelge = (): void => {
-    setNewBelgeAd('Yeni Belge')
-    setNewBelgeGrupId(typeof selectedGrupId === 'number' ? selectedGrupId : null)
-    setShowNewBelgeModal(true)
-  }
-
-  // Yeni Belgeyi Kaydet ve Editörü Aç
-  const handleConfirmCreateBelge = async (e?: React.FormEvent): Promise<void> => {
-    if (e) e.preventDefault()
-    if (!newBelgeAd || !newBelgeAd.trim()) return
-
-    try {
-      setIsSubmittingBelge(true)
-      const res = await kutuphaneService.createBelge({
-        ad: newBelgeAd.trim(),
-        grup_id: newBelgeGrupId,
-        icerik_html:
-          '<h1>' + newBelgeAd.trim() + '</h1><p>Belge içeriğini buraya yazabilirsiniz...</p>'
-      })
-      setShowNewBelgeModal(false)
-      await loadData()
-      setActiveBelgeId(res.belgeId)
-      setIsEditorOpen(true)
-    } catch (err: any) {
-      alert('Belge oluşturulamadı: ' + err.message)
-    } finally {
-      setIsSubmittingBelge(false)
-    }
-  }
-
-  // Örnek Belge Ekle (Kullanıcı boş alanda başlamak istediğinde hızlı deneme için)
-  const handleCreateSampleDoc = async () => {
-    try {
-      const sampleHtml = `
-        <h1>Doğrudan Temin Hizmet Sözleşmesi</h1>
-        <p>İşbu sözleşme bir tarafta <span data-ph="idareAdi" data-label="İdare Adı"></span> ile diğer tarafta yüklenici <span data-ph="firmaAdi" data-label="Firma Adı"></span> arasında akdedilmiştir.</p>
-        <p>İşin Konusu: <span data-ph="isKonusu" data-label="İşin Konusu"></span></p>
-        <p>Toplam Tutar: <span data-ph="toplamTutar" data-label="Toplam Tutar (TL)"></span> TL'dir.</p>
-        <div data-cond="kdvDahilMi">
-          <p><strong>Özel Not:</strong> Belirtilen fiyata Katma Değer Vergisi (KDV) dahildir.</p>
-        </div>
-        <p>Tarih: <span data-ph="tarih" data-label="Sözleşme Tarihi"></span></p>
-      `
-      const res = await kutuphaneService.createBelge({
-        ad: 'Örnek Hizmet Sözleşmesi',
-        etiketler: ['örnek', 'sözleşme'],
-        icerik_html: sampleHtml
-      })
-      await loadData()
-      setActiveBelgeId(res.belgeId)
-      setIsEditorOpen(true)
-    } catch (err: any) {
-      alert('Örnek belge oluşturulamadı: ' + err.message)
-    }
-  }
-
-  // Grup Kaydet
-  const handleSaveGrup = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!grupForm.ad.trim()) return
-
-    try {
-      await kutuphaneService.saveGrup(grupForm)
-      setShowGrupModal(false)
-      setGrupForm({ ad: '', renk: 'blue' })
-      loadData()
-    } catch (err: any) {
-      alert('Klasör kaydedilemedi: ' + err.message)
-    }
-  }
-
-  // Grup Sil
-  const handleDeleteGrup = async (id: number) => {
-    if (
-      !confirm(
-        'Bu klasörü silmek istediğinize emin misiniz? (İçindeki belgeler klasörsüz kalacaktır)'
-      )
-    )
-      return
-    try {
-      await kutuphaneService.deleteGrup(id)
-      if (selectedGrupId === id) setSelectedGrupId('all')
-      loadData()
-    } catch (err: any) {
-      alert('Klasör silinemedi: ' + err.message)
-    }
-  }
-
-  // Çöp Kutusu İşlemleri
-  const handleTrashBelge = async (id: number) => {
-    if (!confirm('Belgeyi çöp kutusuna taşımak istiyor musunuz?')) return
-    try {
-      await kutuphaneService.trashBelge(id)
-      loadData()
-    } catch (err: any) {
-      alert('Hata: ' + err.message)
-    }
-  }
-
-  const handleRestoreBelge = async (id: number) => {
-    try {
-      await kutuphaneService.restoreBelge(id)
-      loadData()
-    } catch (err: any) {
-      alert('Geri yüklenemedi: ' + err.message)
-    }
-  }
-
-  const handlePermanentDelete = async (id: number) => {
-    if (!confirm('Bu belge kalıcı olarak silinecek ve geri alınamayacaktır! Onaylıyor musunuz?'))
-      return
-    try {
-      await kutuphaneService.permanentDeleteBelge(id)
-      loadData()
-    } catch (err: any) {
-      alert('Silinemedi: ' + err.message)
-    }
-  }
-
-  const handlePurgeExpired = async () => {
-    if (
-      !confirm(
-        '30 günü doldurmuş tüm çöp kutusu kayıtları kalıcı olarak temizlenecektir. Devam edilsin mi?'
-      )
-    )
-      return
-    try {
-      const count = await kutuphaneService.purgeExpired()
-      alert(`${count} adet süresi dolan belge temizlendi.`)
-      loadData()
-    } catch (err: any) {
-      alert('Temizleme hatası: ' + err.message)
-    }
-  }
-
-  // Favori / Arşiv Toggle
-  const handleToggleFavori = async (b: KutuphaneBelge) => {
-    try {
-      await kutuphaneService.updateMeta({ id: b.id, favori_mi: !b.favori_mi })
-      loadData()
-    } catch (err: any) {
-      alert('Hata: ' + err.message)
-    }
-  }
-
-  const handleToggleArsiv = async (b: KutuphaneBelge) => {
-    try {
-      await kutuphaneService.updateMeta({ id: b.id, arsiv_mi: !b.arsiv_mi })
-      loadData()
-    } catch (err: any) {
-      alert('Hata: ' + err.message)
-    }
-  }
-
-  // Etiket filtresi
-  const filteredBelgeler = selectedTag
-    ? belgeler.filter((b) => {
-        try {
-          const tags: string[] =
-            typeof b.etiketler === 'string' ? JSON.parse(b.etiketler) : b.etiketler
-          return tags.includes(selectedTag)
-        } catch {
-          return false
-        }
-      })
-    : belgeler
+  const {
+    gruplar,
+    filteredBelgeler,
+    availableTags,
+    loading,
+    selectedGrupId,
+    setSelectedGrupId,
+    activeFilter,
+    setActiveFilter,
+    selectedTag,
+    setSelectedTag,
+    searchQuery,
+    setSearchQuery,
+    activeBelgeId,
+    setActiveBelgeId,
+    isEditorOpen,
+    setIsEditorOpen,
+    isPlaceholderModalOpen,
+    setIsPlaceholderModalOpen,
+    isImportModalOpen,
+    setIsImportModalOpen,
+    showGrupModal,
+    setShowGrupModal,
+    grupForm,
+    setGrupForm,
+    showNewBelgeModal,
+    setShowNewBelgeModal,
+    newBelgeAd,
+    setNewBelgeAd,
+    newBelgeGrupId,
+    setNewBelgeGrupId,
+    isSubmittingBelge,
+    loadData,
+    handleCreateBelge,
+    handleConfirmCreateBelge,
+    handleCreateSampleDoc,
+    handleSaveGrup,
+    handleDeleteGrup,
+    handleTrashBelge,
+    handleRestoreBelge,
+    handlePermanentDelete,
+    handlePurgeExpired,
+    handleToggleFavori,
+    handleToggleArsiv
+  } = useBelgelerimScreen()
 
   return (
     <div className="flex h-screen w-full bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans">
-      {/* SOL PANEL: Grup Ağacı & Filtreler */}
       <div className="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col">
-        {/* Başlık */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="p-1.5 bg-emerald-100 dark:bg-emerald-950/60 rounded-lg text-emerald-600 dark:text-emerald-400">
@@ -269,7 +82,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
               <h1 className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">
                 Belgelerim
               </h1>
-              <p className="text-[10px] text-slate-400">Şablon & Belge Alanı</p>
+              <p className="text-[10px] text-slate-400">Şablon &amp; Belge Alanı</p>
             </div>
           </div>
           <button
@@ -284,7 +97,6 @@ export default function BelgelerimScreen(): React.JSX.Element {
           </button>
         </div>
 
-        {/* Görünümler (Tümü, Favoriler, Arşiv, Çöp) */}
         <div className="p-3 border-b border-slate-100 dark:border-slate-800/60 space-y-1">
           <button
             onClick={() => {
@@ -351,7 +163,6 @@ export default function BelgelerimScreen(): React.JSX.Element {
           </button>
         </div>
 
-        {/* Klasörler Ağacı */}
         {activeFilter !== 'cop' && (
           <div className="flex-1 overflow-y-auto p-3 space-y-1 custom-scrollbar">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">
@@ -400,7 +211,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
                   <button
                     onClick={(e) => {
                       e.stopPropagation()
-                      handleDeleteGrup(g.id)
+                      void handleDeleteGrup(g.id)
                     }}
                     className="p-1 hover:text-rose-600"
                   >
@@ -410,7 +221,6 @@ export default function BelgelerimScreen(): React.JSX.Element {
               </div>
             ))}
 
-            {/* Etiketler Filtresi */}
             <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">
                 <span>Etiketler</span>
@@ -424,19 +234,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
                 )}
               </div>
               <div className="flex flex-wrap gap-1 px-2 py-1">
-                {Array.from(
-                  new Set(
-                    belgeler.flatMap((b) => {
-                      try {
-                        return typeof b.etiketler === 'string'
-                          ? JSON.parse(b.etiketler)
-                          : b.etiketler
-                      } catch {
-                        return []
-                      }
-                    })
-                  )
-                ).map((t) => (
+                {availableTags.map((t) => (
                   <button
                     key={t}
                     onClick={() => setSelectedTag(selectedTag === t ? null : t)}
@@ -455,9 +253,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
         )}
       </div>
 
-      {/* ORTA & SAĞ: Belge Listesi & Araç Çubuğu */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Üst Araç Çubuğu */}
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 max-w-md">
             <div className="relative w-full">
@@ -475,7 +271,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
           <div className="flex items-center gap-2">
             {activeFilter === 'cop' ? (
               <button
-                onClick={handlePurgeExpired}
+                onClick={() => void handlePurgeExpired()}
                 className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-600 dark:text-rose-300 rounded-xl text-xs font-semibold border border-rose-200 dark:border-rose-800/60"
               >
                 <AlertTriangle className="w-3.5 h-3.5" /> 30 Günü Dolanları Temizle
@@ -505,7 +301,6 @@ export default function BelgelerimScreen(): React.JSX.Element {
           </div>
         </div>
 
-        {/* Belge Kartları Alanı */}
         <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
           {loading ? (
             <div className="text-center py-20 text-slate-400 text-xs">Belgeler yükleniyor...</div>
@@ -529,7 +324,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
                   Boş Belge Oluştur
                 </button>
                 <button
-                  onClick={handleCreateSampleDoc}
+                  onClick={() => void handleCreateSampleDoc()}
                   className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Örnek Belge Yükle
@@ -539,12 +334,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredBelgeler.map((b) => {
-                let tags: string[] = []
-                try {
-                  tags = typeof b.etiketler === 'string' ? JSON.parse(b.etiketler) : b.etiketler
-                } catch {
-                  tags = []
-                }
+                const tags = parseBelgeTags(b.etiketler)
 
                 return (
                   <div
@@ -569,7 +359,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
                             onClick={(e) => e.stopPropagation()}
                           >
                             <button
-                              onClick={() => handleToggleFavori(b)}
+                              onClick={() => void handleToggleFavori(b)}
                               className={`p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 ${
                                 b.favori_mi ? 'text-amber-500' : 'text-slate-300'
                               }`}
@@ -577,7 +367,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
                               <Star className="w-4 h-4 fill-current" />
                             </button>
                             <button
-                              onClick={() => handleToggleArsiv(b)}
+                              onClick={() => void handleToggleArsiv(b)}
                               className={`p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 ${
                                 b.arsiv_mi ? 'text-blue-500' : 'text-slate-300'
                               }`}
@@ -585,7 +375,7 @@ export default function BelgelerimScreen(): React.JSX.Element {
                               <Archive className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() => handleTrashBelge(b.id)}
+                              onClick={() => void handleTrashBelge(b.id)}
                               className="p-1 rounded text-slate-300 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -598,7 +388,6 @@ export default function BelgelerimScreen(): React.JSX.Element {
                         {b.ad}
                       </h3>
 
-                      {/* Etiketler */}
                       {tags.length > 0 && (
                         <div className="flex flex-wrap gap-1 mb-3">
                           {tags.map((t) => (
@@ -627,13 +416,13 @@ export default function BelgelerimScreen(): React.JSX.Element {
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
-                            onClick={() => handleRestoreBelge(b.id)}
+                            onClick={() => void handleRestoreBelge(b.id)}
                             className="text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                           >
                             Geri Yükle
                           </button>
                           <button
-                            onClick={() => handlePermanentDelete(b.id)}
+                            onClick={() => void handlePermanentDelete(b.id)}
                             className="text-rose-600 dark:text-rose-400 hover:underline font-semibold"
                           >
                             Kalıcı Sil
@@ -653,9 +442,6 @@ export default function BelgelerimScreen(): React.JSX.Element {
         </div>
       </div>
 
-      {/* MODALLAR */}
-
-      {/* Belge Düzenleyici & Form Modalı */}
       {isEditorOpen && activeBelgeId && (
         <BelgeEditorModal
           isOpen={isEditorOpen}
@@ -665,28 +451,25 @@ export default function BelgelerimScreen(): React.JSX.Element {
           }}
           belgeId={activeBelgeId}
           gruplar={gruplar}
-          onSaved={loadData}
+          onSaved={() => void loadData()}
         />
       )}
 
-      {/* Yer Tutucu Yönetimi Modalı */}
       <YerTutucuYonetimiModal
         isOpen={isPlaceholderModalOpen}
         onClose={() => setIsPlaceholderModalOpen(false)}
       />
 
-      {/* JSON Paket İçe Aktarma Modalı */}
       <PaketIceAktarModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
-        onSuccess={loadData}
+        onSuccess={() => void loadData()}
       />
 
-      {/* Yeni Belge Oluşturma Modalı */}
       {showNewBelgeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <form
-            onSubmit={handleConfirmCreateBelge}
+            onSubmit={(e) => void handleConfirmCreateBelge(e)}
             className="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -769,11 +552,10 @@ export default function BelgelerimScreen(): React.JSX.Element {
         </div>
       )}
 
-      {/* Grup Oluştur / Düzenle Modalı */}
       {showGrupModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <form
-            onSubmit={handleSaveGrup}
+            onSubmit={(e) => void handleSaveGrup(e)}
             className="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-xl"
           >
             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-4">

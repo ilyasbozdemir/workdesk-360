@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   Clock
 } from 'lucide-react'
-import { useRaporlarData } from '../raporlar.hooks'
+import { useRaporlarData } from '../index.hooks'
 import { exportCsv } from '../../../utils/csvExport'
 
 const fmt = (n: number) =>

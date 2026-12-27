@@ -9,7 +9,7 @@ import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
 import { LogoUploadCard } from '../../kurum/components/LogolarTab'
-import { FirmaInput } from '../firmalar.hooks'
+import { FirmaInput } from '../index.hooks'
 import { cn } from '../../../utils/cn'
 import { parseCombinedContact } from '../utils/parseCombinedContact'
 

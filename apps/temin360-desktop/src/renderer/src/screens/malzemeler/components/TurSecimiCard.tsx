@@ -1,7 +1,7 @@
 import React from 'react'
 import { Briefcase, Building2, PackageSearch } from 'lucide-react'
 import { cn } from '../../../utils/cn'
-import type { Kalem } from '../malzemeler.hooks'
+import type { Kalem } from '../index.hooks'
 
 interface TurSecimiCardProps {
   formData: Partial<Kalem>

@@ -108,6 +108,35 @@ function isDossierCompleted(row: Record<string, unknown>): boolean {
   )
 }
 
+/**
+ * Eski sistemden aktarılmış veya kilitli (imzalı) dosyalar yeni EKAP / takip
+ * zorunluluk bildirimlerinden muaf tutulur.
+ */
+export function isLegacyExemptDossier(row: Record<string, unknown>): boolean {
+  const source = String(row.kayit_kaynagi ?? '')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+  if (
+    source === 'eski_sistem' ||
+    source === 'eski_aktarim' ||
+    source === 'içe_aktarim' ||
+    source === 'ice_aktarim' ||
+    source.includes('eski')
+  ) {
+    return true
+  }
+  const lockReason = String(row.lock_reason ?? '')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+  if (lockReason.includes('eski')) {
+    return true
+  }
+  if (Number(row.is_locked ?? 0) === 1) {
+    return true
+  }
+  return false
+}
+
 function getDossierLabel(row: Record<string, unknown>): string {
   const no = String(row.temin_no ?? '').trim()
   if (no) return no
@@ -143,6 +172,14 @@ export function collectWorkspaceFindings(
     'dosya_kapali_mi',
     'teslim_tarihi',
     'temin_tarihi',
+    'son_teklif_verme_tarihi',
+    'sozlesme_tarihi',
+    'fatura_tarihi',
+    'ekap_no',
+    'is_ekap_sent',
+    'kayit_kaynagi',
+    'is_locked',
+    'lock_reason',
     'tarih',
     'created_at',
     'updated_at'
@@ -180,10 +217,32 @@ export function collectWorkspaceFindings(
     const subject = String(d.konu ?? '').trim()
     const amount = Number(d.yaklasik_maliyet ?? 0) || 0
     const completed = isDossierCompleted(d)
+    const legacyExempt = isLegacyExemptDossier(d)
     const stage = Number(d.durum_asama_id ?? 0)
+    const ekapNo = String(d.ekap_no ?? '').trim()
+    const isEkapSent = Number(d.is_ekap_sent ?? 0) === 1
+    const hasFaturaDate = Boolean(parseIsoDateOnly(d.fatura_tarihi))
+    const hasTeslimDate = Boolean(parseIsoDateOnly(d.teslim_tarihi))
+
+    // EKAP Bildirim Sorumluluğu (Eski aktarım/kilitli dosyalar muaf; tamamlanan aktif dosyalar dahil)
+    if (
+      !legacyExempt &&
+      dosyaCols.has('is_ekap_sent') &&
+      !isEkapSent &&
+      (completed || stage >= 3 || hasFaturaDate || hasTeslimDate)
+    ) {
+      findings.push({
+        id: `scan:missing_ekap_notification:${dosyaId}`,
+        ruleCode: 'missing_ekap_notification',
+        dosyaId,
+        title: `EKAP Bildirim Sorumluluğu (${label})`,
+        message: `${label} — "${subject || 'İsimsiz Dosya'}" için EKAP sonuç/kayıt bildirimi henüz yapılmadı. Bildirimi tamamlayıp dosya üzerinden işaretleyin.`,
+        type: completed || stage >= 5 ? 'error' : 'warning'
+      })
+    }
 
     // 1. Konu / başlık eksik
-    if (subject.length < 3) {
+    if (!legacyExempt && subject.length < 3) {
       findings.push({
         id: `scan:missing_subject:${dosyaId}`,
         ruleCode: 'missing_subject',
@@ -194,7 +253,19 @@ export function collectWorkspaceFindings(
       })
     }
 
-    if (completed) continue
+    if (completed || legacyExempt) continue
+
+    // 1b. EKAP DTN No Gir & Takip Et
+    if (dosyaCols.has('ekap_no') && !ekapNo) {
+      findings.push({
+        id: `scan:missing_ekap_dtn:${dosyaId}`,
+        ruleCode: 'missing_ekap_dtn',
+        dosyaId,
+        title: `EKAP DTN No Girilmeli (${label})`,
+        message: `${label} — "${subject || 'İsimsiz Dosya'}" için EKAP Doğrudan Temin Numarası (DTN) henüz girilmedi. DTN bilgisini girip süreci takip edin.`,
+        type: stage >= 2 ? 'warning' : 'info'
+      })
+    }
 
     // 2. Yaklaşık maliyet girilmemiş
     if (dosyaCols.has('yaklasik_maliyet') && amount <= 0) {
@@ -282,6 +353,34 @@ export function collectWorkspaceFindings(
             diff === 0
               ? `${label} dosyasının teslim tarihi BUGÜN (${deliveryDate}).`
               : `${label} dosyasının teslim tarihine ${diff} gün kaldı (${deliveryDate}).`,
+          type: 'warning'
+        })
+      }
+    }
+
+    // 6b. Son teklif verme tarihi gecikti veya yaklaşıyor
+    const lastOfferDate = parseIsoDateOnly(d.son_teklif_verme_tarihi)
+    if (lastOfferDate && stage < 2) {
+      const diff = diffDaysFromToday(lastOfferDate, todayOnly)
+      if (diff < 0) {
+        findings.push({
+          id: `scan:overdue_offer:${dosyaId}`,
+          ruleCode: 'overdue_offer',
+          dosyaId,
+          title: `Son Teklif Süresi Geçti (${label})`,
+          message: `${label} dosyasının son teklif verme tarihi (${lastOfferDate}) ${Math.abs(diff)} gün geçmiş durumda!`,
+          type: 'error'
+        })
+      } else if (diff <= upcomingDays) {
+        findings.push({
+          id: `scan:upcoming_offer:${dosyaId}`,
+          ruleCode: 'upcoming_offer',
+          dosyaId,
+          title: `Son Teklif Tarihi Yaklaşıyor (${label})`,
+          message:
+            diff === 0
+              ? `${label} dosyasının son teklif verme tarihi BUGÜN (${lastOfferDate}).`
+              : `${label} dosyasının son teklif verme tarihine ${diff} gün kaldı (${lastOfferDate}).`,
           type: 'warning'
         })
       }

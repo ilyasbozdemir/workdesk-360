@@ -22,7 +22,7 @@ import {
   Trash2
 } from 'lucide-react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { PozFiyatGecmisi, PozItem, usePozlarHooks } from './pozlar.hooks'
+import { PozFiyatGecmisi, PozItem, usePozlarHooks } from './index.hooks'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { Button } from '../../components/ui/Button'
 import { cn } from '../../utils/cn'

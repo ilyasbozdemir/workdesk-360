@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 import { getEvrakWarnings, EvrakWarning } from './getEvrakWarnings'
 import { CheckCircle2, AlertTriangle, Info, ArrowRight, ShieldCheck } from 'lucide-react'
 

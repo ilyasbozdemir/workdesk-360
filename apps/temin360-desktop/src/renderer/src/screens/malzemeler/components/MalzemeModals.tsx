@@ -1,7 +1,7 @@
 import React from 'react'
 import { Search } from 'lucide-react'
 import { PozSecimModal, SelectedPozData } from './PozSecimModal'
-import type { Kalem } from '../malzemeler.hooks'
+import type { Kalem } from '../index.hooks'
 
 interface MalzemeModalsProps {
   formData: Partial<Kalem>

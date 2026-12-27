@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 import { applyCommonDataToTemplate } from './ciktiWizardFieldMapping'
 import { Calendar, User, ShieldAlert, Check, RefreshCw, AlertTriangle, Layers } from 'lucide-react'
 

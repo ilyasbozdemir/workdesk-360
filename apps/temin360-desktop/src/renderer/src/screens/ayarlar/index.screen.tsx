@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useAyarlarHooks } from './ayarlar.hooks'
+import { useAyarlarHooks } from './index.hooks'
 import { menuItems } from './ayarlar.constants'
 import { Button } from '../../components/ui/Button'
 import { useSettingsStore } from '../../store/settingsStore'
