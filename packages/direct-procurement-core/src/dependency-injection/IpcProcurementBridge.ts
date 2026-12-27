@@ -232,6 +232,17 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // Personel ve Unvan Geçmişi Kanalları
+    PERSONEL_LIST: "procurement:personel:list",
+    PERSONEL_LIST_ROLLER: "procurement:personel:list-roller",
+    PERSONEL_LIST_UNVAN_GECMISI: "procurement:personel:list-unvan-gecmisi",
+    PERSONEL_GET_UNVAN_AT_DATE: "procurement:personel:get-unvan-at-date",
+    PERSONEL_ADD: "procurement:personel:add",
+    PERSONEL_UPDATE: "procurement:personel:update",
+    PERSONEL_DELETE: "procurement:personel:delete",
+    PERSONEL_ADD_UNVAN_GECMISI: "procurement:personel:add-unvan-gecmisi",
+    PERSONEL_UPDATE_UNVAN_GECMISI: "procurement:personel:update-unvan-gecmisi",
+    PERSONEL_DELETE_UNVAN_GECMISI: "procurement:personel:delete-unvan-gecmisi",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1193,6 +1204,48 @@ export interface KurulumApplySetupInputDto {
         gorev: string;
         birim: string;
     }>;
+}
+
+export interface PersonelRecordDto {
+    id: number;
+    ad_soyad: string;
+    unvan: string | null;
+    gorev?: string | null;
+    birim: string | null;
+    birim_id?: number | null;
+    sicil_no: string | null;
+    telefon: string | null;
+    eposta: string | null;
+    aktif_mi: number;
+    notlar: string | null;
+    avatar?: string | null;
+}
+
+export interface PersonelWithRolesInputDto extends Partial<PersonelRecordDto> {
+    assignedRoles?: string[];
+}
+
+export interface PersonelRolDto {
+    id: number;
+    rol_adi: string;
+    rol_kodu: string;
+    varsayilan_personel_id: number | null;
+    aciklama: string | null;
+}
+
+export interface PersonelUnvanGecmisiDto {
+    id: number;
+    personel_id: number;
+    unvan: string;
+    gorev: string | null;
+    birim: string | null;
+    baslangic_tarihi: string;
+    bitis_tarihi: string | null;
+    aktif_mi: number;
+    dayanak_belge: string | null;
+    aciklama: string | null;
+    created_at?: string;
+    updated_at?: string;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3506,6 +3559,92 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
+            );
+        },
+        async listPersoneller(): Promise<
+            ProcurementIpcResponse<PersonelRecordDto[]>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PERSONEL_LIST);
+        },
+        async listPersonelRoller(): Promise<
+            ProcurementIpcResponse<PersonelRolDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_LIST_ROLLER,
+            );
+        },
+        async listPersonelUnvanGecmisi(
+            personelId: number,
+        ): Promise<ProcurementIpcResponse<PersonelUnvanGecmisiDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_LIST_UNVAN_GECMISI,
+                { personelId },
+            );
+        },
+        async getPersonelUnvanAtDate(input: {
+            personelId: number;
+            targetDate?: string | null;
+        }): Promise<
+            ProcurementIpcResponse<{
+                unvan: string;
+                gorev: string | null;
+                birim: string | null;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_GET_UNVAN_AT_DATE,
+                input,
+            );
+        },
+        async addPersonel(
+            input: PersonelWithRolesInputDto,
+        ): Promise<ProcurementIpcResponse<{ id: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_ADD,
+                input,
+            );
+        },
+        async updatePersonel(
+            input: PersonelWithRolesInputDto & { id: number },
+        ): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_UPDATE,
+                input,
+            );
+        },
+        async deletePersonel(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_DELETE,
+                { id },
+            );
+        },
+        async addPersonelUnvanGecmisi(
+            input: Omit<
+                PersonelUnvanGecmisiDto,
+                "id" | "created_at" | "updated_at"
+            >,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_ADD_UNVAN_GECMISI,
+                input,
+            );
+        },
+        async updatePersonelUnvanGecmisi(
+            input: Partial<PersonelUnvanGecmisiDto> & { id: number },
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_UPDATE_UNVAN_GECMISI,
+                input,
+            );
+        },
+        async deletePersonelUnvanGecmisi(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PERSONEL_DELETE_UNVAN_GECMISI,
+                { id },
             );
         },
     };
