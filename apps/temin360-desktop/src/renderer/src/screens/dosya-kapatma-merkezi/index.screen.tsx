@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Lock,
   LockOpen,
+  Printer,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -18,16 +19,19 @@ import {
 } from '../../../../shared/monthlyClosingRule'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { usePrintQueueStore } from '../../store/printQueueStore'
 import { formatTRY } from '../../utils/formatters'
 import {
   analyzeClosingDossier,
   type ClosingFilterTab,
-  type DossierClosingItem
+  type DossierClosingItem,
+  type DossierPrintSummary
 } from './index.utils'
 
 export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
   const navigate = useNavigate()
   const { setActiveDosyaId } = useWorkspaceStore()
+  const queueItems = usePrintQueueStore((s) => s.items)
 
   const [items, setItems] = useState<DossierClosingItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -56,8 +60,18 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
       }
       let res = await ipc.invoke(
         'db:query',
-        `SELECT * FROM DATA_TeminDosyasi WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id DESC`
+        `SELECT d.*,
+          (SELECT COUNT(*) FROM DATA_TeminBelgeSnapshot s WHERE s.dosya_id = d.id AND COALESCE(s.is_deleted, 0) = 0) AS ready_count
+         FROM DATA_TeminDosyasi d
+         WHERE COALESCE(d.is_deleted, 0) = 0
+         ORDER BY d.id DESC`
       )
+      if (res && res.success === false) {
+        res = await ipc.invoke(
+          'db:query',
+          `SELECT * FROM DATA_TeminDosyasi WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id DESC`
+        )
+      }
       if (res && res.success === false) {
         res = await ipc.invoke('db:query', `SELECT * FROM DATA_TeminDosyasi ORDER BY id DESC`)
       }
@@ -79,11 +93,39 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     void loadDossiers()
   }, [loadDossiers])
 
+  const printMap = useMemo(() => {
+    const map = new Map<number, DossierPrintSummary>()
+    for (const item of items) {
+      const dQueue = queueItems.filter((q) => q.dosyaId === item.id)
+      const printedDocs = dQueue.filter((q) => q.status === 'printed')
+      const queuedDocs = dQueue.filter((q) => q.status === 'ready_to_print')
+      const lastPrintedAt =
+        printedDocs
+          .map((q) => q.lastPrintedAt)
+          .filter((v): v is string => Boolean(v))
+          .sort()
+          .reverse()[0] ?? null
+      map.set(item.id, {
+        readyCount: item.readyCount,
+        queuedCount: queuedDocs.length,
+        printedCount: printedDocs.length,
+        lastPrintedAt
+      })
+    }
+    return map
+  }, [items, queueItems])
+
   const stats = useMemo(() => {
     const unclosed = items.filter((d) => !d.isClosed && !d.isLocked)
     const prior = unclosed.filter((d) => d.isPriorPeriod)
     const missing = items.filter((d) => !d.isLocked && d.missingItems.length > 0)
     const ekapPending = items.filter((d) => !d.isLegacyExempt && (!d.ekapNo || !d.isEkapSent))
+    const printed = items.filter((d) => (printMap.get(d.id)?.printedCount ?? 0) > 0)
+    const unprinted = items.filter((d) => !d.isLocked && (printMap.get(d.id)?.printedCount ?? 0) === 0)
+    const totalPrintedDocs = Array.from(printMap.values()).reduce(
+      (sum, p) => sum + p.printedCount,
+      0
+    )
     const ready = items.filter((d) => !d.isLocked && d.isReadyToLock)
     const locked = items.filter((d) => d.isLocked || d.isClosed)
     return {
@@ -92,14 +134,19 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
       prior: prior.length,
       missing: missing.length,
       ekapPending: ekapPending.length,
+      printed: printed.length,
+      unprinted: unprinted.length,
+      totalPrintedDocs,
       ready: ready.length,
       locked: locked.length
     }
-  }, [items])
+  }, [items, printMap])
 
   const filteredItems = useMemo(() => {
     const q = searchTerm.trim().toLocaleLowerCase('tr-TR')
     return items.filter((item) => {
+      const pInfo = printMap.get(item.id)
+      const printedCount = pInfo?.printedCount ?? 0
       if (activeTab === 'prior' && (!item.isPriorPeriod || item.isClosed || item.isLocked)) {
         return false
       }
@@ -107,6 +154,12 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
         return false
       }
       if (activeTab === 'ekap' && (item.isLegacyExempt || (item.ekapNo && item.isEkapSent))) {
+        return false
+      }
+      if (activeTab === 'unprinted' && (item.isLocked || printedCount > 0)) {
+        return false
+      }
+      if (activeTab === 'printed' && printedCount === 0) {
         return false
       }
       if (activeTab === 'ready' && !item.isReadyToLock) return false
@@ -119,7 +172,7 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
         item.ekapNo.toLocaleLowerCase('tr-TR').includes(q)
       )
     })
-  }, [items, activeTab, searchTerm])
+  }, [items, printMap, activeTab, searchTerm])
 
   const triggerScan = async () => {
     try {
@@ -135,6 +188,11 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
   const handleOpenDossier = (item: DossierClosingItem) => {
     setActiveDosyaId(item.id)
     void navigate({ to: APP_ROUTES.DOSYA_DETAY })
+  }
+
+  const handleOpenPrintCenter = (item: DossierClosingItem) => {
+    setActiveDosyaId(item.id)
+    void navigate({ to: APP_ROUTES.DENETIM_MASASI })
   }
 
   const handleToggleLock = async (item: DossierClosingItem) => {
@@ -346,7 +404,7 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
       )}
 
       {/* Özet KPI Kartları */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/25 p-3.5">
           <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
             Önceki Dönem Açık
@@ -379,6 +437,21 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
             {stats.ekapPending}
           </div>
         </div>
+        <div className="rounded-2xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/25 p-3.5">
+          <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+            Yazdırılmamış
+          </div>
+          <div className="flex items-baseline gap-1.5 mt-1">
+            <span className="text-2xl font-black text-sky-700 dark:text-sky-300">
+              {stats.unprinted}
+            </span>
+            {stats.totalPrintedDocs > 0 && (
+              <span className="text-[10px] font-semibold text-sky-600/80 dark:text-sky-400/80">
+                ({stats.totalPrintedDocs} belge yazdırıldı)
+              </span>
+            )}
+          </div>
+        </div>
         <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/25 p-3.5">
           <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
             Kilitli / Kapalı
@@ -398,6 +471,8 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
               { id: 'prior', label: `Önceki Dönem (${stats.prior})` },
               { id: 'missing', label: `Eksik Var (${stats.missing})` },
               { id: 'ekap', label: `EKAP Bekleyen (${stats.ekapPending})` },
+              { id: 'unprinted', label: `Yazdırılmamış (${stats.unprinted})` },
+              { id: 'printed', label: `Yazdırılan (${stats.printed})` },
               { id: 'ready', label: `Kilide Hazır (${stats.ready})` },
               { id: 'locked', label: `Kilitli / Kapalı (${stats.locked})` }
             ] as Array<{ id: ClosingFilterTab; label: string }>
@@ -447,6 +522,7 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
                   <th className="py-3 px-3">Tarih</th>
                   <th className="py-3 px-3 text-right">Yaklaşık Maliyet</th>
                   <th className="py-3 px-3">Eksikler / Durum</th>
+                  <th className="py-3 px-3">Belge / Yazdırma</th>
                   <th className="py-3 px-3">EKAP</th>
                   <th className="py-3 px-3 text-right">İşlemler</th>
                 </tr>
@@ -455,6 +531,12 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
                 {filteredItems.map((item) => {
                   const isBusy = busyId === item.id
                   const isSelected = selectedIds.includes(item.id)
+                  const pInfo = printMap.get(item.id) ?? {
+                    readyCount: item.readyCount,
+                    queuedCount: 0,
+                    printedCount: 0,
+                    lastPrintedAt: null
+                  }
                   return (
                     <tr
                       key={item.id}
@@ -520,6 +602,50 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
                             Kilide &amp; EKAP&apos;a Hazır
                           </span>
                         )}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPrintCenter(item)}
+                          className="text-left group cursor-pointer"
+                          title="Yazdırma ve denetim merkezinde aç"
+                        >
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                                pInfo.printedCount > 0
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900/50'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'
+                              }`}
+                            >
+                              <Printer className="w-3 h-3" />
+                              {pInfo.printedCount > 0
+                                ? `${pInfo.printedCount} yazdırıldı`
+                                : 'Yazdırılmadı'}
+                            </span>
+                            {pInfo.readyCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-semibold">
+                                {pInfo.readyCount} hazır
+                              </span>
+                            )}
+                            {pInfo.queuedCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
+                                {pInfo.queuedCount} kuyrukta
+                              </span>
+                            )}
+                          </div>
+                          {pInfo.lastPrintedAt && (
+                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
+                              Son: {new Date(pInfo.lastPrintedAt).toLocaleString('tr-TR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </div>
+                          )}
+                        </button>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         {item.ekapNo && item.isEkapSent ? (

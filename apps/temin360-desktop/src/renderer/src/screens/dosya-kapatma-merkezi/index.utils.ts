@@ -5,8 +5,17 @@ export type ClosingFilterTab =
   | 'prior'
   | 'missing'
   | 'ekap'
+  | 'unprinted'
+  | 'printed'
   | 'ready'
   | 'locked'
+
+export interface DossierPrintSummary {
+  readyCount: number
+  queuedCount: number
+  printedCount: number
+  lastPrintedAt: string | null
+}
 
 export interface DossierClosingItem {
   id: number
@@ -25,6 +34,7 @@ export interface DossierClosingItem {
   missingItems: string[]
   isReadyToLock: boolean
   isEkapReady: boolean
+  readyCount: number
   raw: Record<string, unknown>
 }
 
@@ -119,6 +129,7 @@ export function analyzeClosingDossier(
     missingItems,
     isReadyToLock,
     isEkapReady,
+    readyCount: Number(row.ready_count ?? 0) || 0,
     raw: row
   }
 }
