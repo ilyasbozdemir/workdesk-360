@@ -1,15 +1,17 @@
 import React, { useState } from 'react'
-import { CheckCircle, ExternalLink, FileJson, HelpCircle, LogIn, RefreshCw } from 'lucide-react'
+import { CheckCircle, ExternalLink, FileJson, HelpCircle, Image as ImageIcon, LogIn, RefreshCw } from 'lucide-react'
 import { Button } from '../Button'
 import { Input } from '../Input'
 import { SecretInput } from './SecretInput'
 import type { GoogleDriveState } from './useGoogleDrive'
+import gdriveClientSecretGuide from '../../../assets/gdrive-client-secret-guide.png'
 
 const labelCls = 'text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider'
 
 /** 1. Yöntem: Google Cloud API (Client ID & Secret + Refresh Token) */
 export function ApiAuthPanel({ gd }: { gd: GoogleDriveState }): React.JSX.Element {
   const [showOAuthGuide, setShowOAuthGuide] = useState(false)
+  const [showClientGuide, setShowClientGuide] = useState(false)
   const [showJsonPaste, setShowJsonPaste] = useState(false)
   const [rawJsonInput, setRawJsonInput] = useState('')
   return (
@@ -35,7 +37,20 @@ export function ApiAuthPanel({ gd }: { gd: GoogleDriveState }): React.JSX.Elemen
             </a>
           </p>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowClientGuide((v) => !v)}
+            title="Google Cloud Console'dan Client ID, Client Secret ve client_secret.json nereden alınır?"
+            className={`cursor-pointer text-[11px] font-bold flex items-center gap-1 px-2.5 py-1.5 rounded-lg border shadow-2xs transition-colors ${
+              showClientGuide
+                ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700'
+                : 'text-slate-600 dark:text-slate-300 hover:text-indigo-700 dark:hover:text-indigo-300 bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <ImageIcon size={14} />
+            <span>Nereden Alınır?</span>
+          </button>
           <button
             type="button"
             onClick={() => setShowJsonPaste((v) => !v)}
@@ -56,6 +71,41 @@ export function ApiAuthPanel({ gd }: { gd: GoogleDriveState }): React.JSX.Elemen
           </label>
         </div>
       </div>
+
+      {showClientGuide && (
+        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-indigo-200/80 dark:border-indigo-900/60 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="text-[11px] font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5">
+                <ImageIcon size={13} />
+                <span>Google Cloud Console → Hangi Bilgi Nereye Yazılır?</span>
+              </div>
+              <p className="text-[10px] text-slate-600 dark:text-slate-400 leading-snug">
+                Örnek görseldeki hassas bilgiler gizlenmiştir.{' '}
+                <strong>1</strong> numaralı <strong>Client ID</strong> ve <strong>2</strong>{' '}
+                numaralı <strong>Client Secret</strong> değerlerini aşağıdaki alanlara yazabilir
+                ya da en kolayı <strong>3</strong> numaralı indirme simgesinden aldığınız{' '}
+                <code className="font-mono font-semibold">client_secret.json</code> dosyasını
+                doğrudan yükleyebilirsiniz.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowClientGuide(false)}
+              className="cursor-pointer text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 px-1.5 py-0.5 rounded shrink-0"
+            >
+              Gizle
+            </button>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white">
+            <img
+              src={gdriveClientSecretGuide}
+              alt="Google Cloud Console OAuth 2.0 Client ID, Client Secret ve client_secret.json indirme rehberi"
+              className="w-full h-auto block"
+            />
+          </div>
+        </div>
+      )}
 
       {showJsonPaste && (
         <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-2">

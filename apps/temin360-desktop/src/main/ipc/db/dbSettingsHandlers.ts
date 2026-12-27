@@ -290,6 +290,7 @@ export function registerDbSettingsHandlers(): void {
               secretVal &&
               (key === 'gdriveAccessToken' ||
                 key === 'gdriveRefreshToken' ||
+                key === 'gdriveClientId' ||
                 key === 'gdriveClientSecret')
             ) {
               try {

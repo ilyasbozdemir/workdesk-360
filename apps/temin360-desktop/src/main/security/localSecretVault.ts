@@ -15,6 +15,7 @@ export const VAULT_SECRET_SETTING_KEYS = [
   'smtp_backup_pass',
   'gdriveAccessToken',
   'gdriveRefreshToken',
+  'gdriveClientId',
   'gdriveClientSecret',
   'ai_gemini_api_key',
   'ai_openai_api_key',

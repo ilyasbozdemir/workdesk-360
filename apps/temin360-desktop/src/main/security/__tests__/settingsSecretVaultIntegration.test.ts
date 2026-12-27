@@ -72,6 +72,7 @@ describe('WP-3: LocalSecretVault & SQLite settings Sır İzolasyonu', () => {
       'ai_anthropic_api_key',
       'gdriveAccessToken',
       'gdriveRefreshToken',
+      'gdriveClientId',
       'gdriveClientSecret',
       'sync_server_token',
       'ekapPassword'

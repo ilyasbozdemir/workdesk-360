@@ -122,16 +122,14 @@ export async function performAutoCloudSync(): Promise<void> {
         if (!token) {
           try {
             const refreshVal = getSetting('gdriveRefreshToken')
-            const clientIdRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveClientId'")
-              .get() as { value?: string } | undefined
+            const clientIdVal = getSetting('gdriveClientId')
             const clientSecretVal = getSetting('gdriveClientSecret')
-            if (refreshVal && clientIdRow?.value && clientSecretVal) {
+            if (refreshVal && clientIdVal && clientSecretVal) {
               const res = await fetch('https://oauth2.googleapis.com/token', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: new URLSearchParams({
-                  client_id: clientIdRow.value.trim(),
+                  client_id: clientIdVal.trim(),
                   client_secret: clientSecretVal.trim(),
                   refresh_token: refreshVal.trim(),
                   grant_type: 'refresh_token'
