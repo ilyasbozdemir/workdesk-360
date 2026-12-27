@@ -8,6 +8,7 @@ import {
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { MAL_ALIMI_STEPS } from "../../components/ProcessStepper/steps.config";
 import { fetchCanonicalDossierPricing } from "../../../../services/dossier/dossierPriceSyncService";
+import { getProcurementClient } from "@renderer/services/procurement/procurementClient";
 import { useGlobalDocumentPreviewStore } from "../../../../store/globalDocumentPreviewStore";
 import {
   type AlimTuru,
@@ -151,16 +152,6 @@ function detectLiveAlimTuru(dosya?: Record<string, unknown> | null): AlimTuru {
   return "Mal";
 }
 
-async function invokeDbQuery<T>(sql: string, params: unknown[]): Promise<T[]> {
-  const ipc = window.electron?.ipcRenderer;
-  if (!ipc) return [];
-  const res = (await ipc.invoke("db:query", sql, params)) as {
-    success: boolean;
-    data?: T[];
-  };
-  return res?.success && Array.isArray(res.data) ? res.data : [];
-}
-
 function parseTercihler(raw: unknown): SablonTercihleriParsed | null {
   if (!raw) return null;
   if (typeof raw === "object") return raw as SablonTercihleriParsed;
@@ -235,24 +226,8 @@ function buildLiveSnapshotMap(rows: DbSnapshotRow[]): SnapshotMap {
 export async function loadRealDossierBundle(
   dosyaId: number,
 ): Promise<DosyaBelgeWorkflowBundle> {
-  const [canonical, komisyonRows, snapshotRows] = await Promise.all([
-    fetchCanonicalDossierPricing(dosyaId),
-    invokeDbQuery<DbKomisyonRow>(
-      `SELECT * FROM DATA_TeminKomisyon
-       WHERE temin_dosya_id = ? AND (belgede_goster = 1 OR belgede_goster IS NULL)
-       ORDER BY id ASC`,
-      [dosyaId],
-    ),
-    invokeDbQuery<DbSnapshotRow>(
-      `SELECT s.sablon_kodu, s.updated_at, s.created_at, t.dosya_adi AS sablon_dosya_adi
-       FROM DATA_TeminBelgeSnapshot s
-       LEFT JOIN TANIM_Sablon t ON s.sablon_id = t.id
-       WHERE s.dosya_id = ? AND (s.is_deleted = 0 OR s.is_deleted IS NULL)
-       ORDER BY s.updated_at DESC, s.id DESC`,
-      [dosyaId],
-    ),
-  ]);
-
+  const ipc = window.electron?.ipcRenderer;
+  const canonical = await fetchCanonicalDossierPricing(dosyaId);
   const dosya = canonical.dosya as Record<string, unknown> | undefined;
   let birimAdi: string | null =
     typeof dosya?.birim_adi === "string" && dosya.birim_adi.trim()
@@ -260,12 +235,23 @@ export async function loadRealDossierBundle(
       : null;
 
   const birimId = Number(dosya?.birim_id || 0);
-  if (!birimAdi && birimId > 0) {
-    const birimRows = await invokeDbQuery<{ birim_adi?: string | null }>(
-      "SELECT COALESCE(NULLIF(birim_adi, ''), ad) AS birim_adi FROM TANIM_Birim WHERE id = ? LIMIT 1",
-      [birimId],
-    );
-    birimAdi = birimRows[0]?.birim_adi?.trim() || null;
+  const adapterRes = ipc
+    ? await getProcurementClient().getDosyaBelgeAdapterData(
+        dosyaId,
+        !birimAdi && birimId > 0 ? birimId : null,
+      )
+    : null;
+
+  const komisyonRows =
+    adapterRes?.success && Array.isArray(adapterRes.data?.komisyonRows)
+      ? adapterRes.data.komisyonRows
+      : [];
+  const snapshotRows =
+    adapterRes?.success && Array.isArray(adapterRes.data?.snapshotRows)
+      ? adapterRes.data.snapshotRows
+      : [];
+  if (!birimAdi && adapterRes?.success && adapterRes.data?.birimAdi) {
+    birimAdi = adapterRes.data.birimAdi;
   }
 
   const snaps = buildLiveSnapshotMap(snapshotRows);

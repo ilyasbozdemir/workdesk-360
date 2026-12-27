@@ -1,5 +1,25 @@
 import { AppError, type Result } from "@worksuite-360/core";
 import type { DirectProcurementService } from "./DirectProcurementService";
+import type {
+    AmbarOptionDto,
+    CiktiMerkeziStatusDto,
+    DosyaBelgeAdapterDataDto,
+    DosyaCatalogForSyncDto,
+    DosyaDetailMutationResultDto,
+    DosyaDetailSummaryFieldsDto,
+    DosyaDetailUpdateFieldsInputDto,
+    DosyaGuardFirmDto,
+    DosyaOverviewSummaryDto,
+    DosyaTeklifMektubuDataDto,
+    EvrakAkisiContextDto,
+    EvrakAkisiDossierOptionDto,
+    EvrakAkisiResolvedDossierDto,
+    ExcelExportBundleDto,
+    InsertSignedDocInputDto,
+    MarkDocsSignedBulkInputDto,
+    SyncKalemFromCatalogInputDto,
+    UpsertKanbanBelgeInputDto,
+} from "../application/dto/dosya-detail/DosyaDetailDtos";
 import type { DirectProcurementFacade } from "../application/services/DirectProcurementFacade";
 import type {
     CreateDocumentInstanceParams,
@@ -175,6 +195,87 @@ export const IPC_PROCUREMENT_CHANNELS = {
     CLOSING_SET_LOCK: "procurement:closing:set-lock",
     CLOSING_CLOSE: "procurement:closing:close",
     CLOSING_UPDATE_EKAP: "procurement:closing:update-ekap",
+    // Dosya Detay & Alt Ekranlar (Evrak Akışı, Çıktı Merkezi, Kanban, İmzalı Belgeler) Kanalları
+    DOSYA_DETAIL_GET_SUMMARY_FIELDS: "procurement:dosya:get-summary-fields",
+    DOSYA_DETAIL_UPDATE_FIELDS: "procurement:dosya:update-fields",
+    DOSYA_DETAIL_LIST_GUARD_FIRMS: "procurement:dosya:list-guard-firms",
+    DOSYA_DETAIL_LIST_AMBAR_OPTIONS: "procurement:dosya:list-ambar-options",
+    DOSYA_DETAIL_GET_READY_SNAPSHOT_COUNT:
+        "procurement:dosya:get-ready-snapshot-count",
+    DOSYA_DETAIL_LIST_OVERVIEW_SUMMARIES:
+        "procurement:dosya:list-overview-summaries",
+    DOSYA_DETAIL_LIST_ATTACHMENTS: "procurement:dosya:list-attachments",
+    DOSYA_DETAIL_LIST_SIGNED_DOCS: "procurement:dosya:list-signed-docs",
+    DOSYA_DETAIL_UPDATE_SIGNED_DOC_JSON:
+        "procurement:dosya:update-signed-doc-json",
+    DOSYA_DETAIL_DELETE_SIGNED_DOC: "procurement:dosya:delete-signed-doc",
+    DOSYA_DETAIL_RECORD_CALCULATION_REVISION:
+        "procurement:dosya:record-calculation-revision",
+    DOSYA_DETAIL_GET_BELGE_ADAPTER_DATA:
+        "procurement:dosya:get-belge-adapter-data",
+    DOSYA_DETAIL_GET_TEKLIF_MEKTUBU_DATA:
+        "procurement:dosya:get-teklif-mektubu-data",
+    DOSYA_DETAIL_LIST_CATALOG_FOR_SYNC:
+        "procurement:dosya:list-catalog-for-sync",
+    DOSYA_DETAIL_SYNC_KALEM_FROM_CATALOG:
+        "procurement:dosya:sync-kalem-from-catalog",
+    DOSYA_DETAIL_LIST_EVRAK_AKISI_DOSSIERS:
+        "procurement:dosya:list-evrak-akisi-dossiers",
+    DOSYA_DETAIL_RESOLVE_EVRAK_AKISI_DOSSIER:
+        "procurement:dosya:resolve-evrak-akisi-dossier",
+    DOSYA_DETAIL_GET_EVRAK_AKISI_CONTEXT:
+        "procurement:dosya:get-evrak-akisi-context",
+    DOSYA_DETAIL_INSERT_SIGNED_DOC: "procurement:dosya:insert-signed-doc",
+    DOSYA_DETAIL_GET_CIKTI_MERKEZI_STATUS:
+        "procurement:dosya:get-cikti-merkezi-status",
+    DOSYA_DETAIL_GET_EXCEL_EXPORT_BUNDLE:
+        "procurement:dosya:get-excel-export-bundle",
+    DOSYA_DETAIL_UPSERT_KANBAN_BELGE: "procurement:dosya:upsert-kanban-belge",
+    DOSYA_DETAIL_MARK_DOCS_SIGNED_BULK:
+        "procurement:dosya:mark-docs-signed-bulk",
+    // Wave 3 & 4
+    DOSYA_DETAIL_DELETE_KALEM_WITH_BIDS:
+        "procurement:dosya:delete-kalem-with-bids",
+    DOSYA_DETAIL_INSERT_TEMIN_KALEM: "procurement:dosya:insert-temin-kalem",
+    DOSYA_DETAIL_LIST_LIBRARY_KALEM_KEYS:
+        "procurement:dosya:list-library-kalem-keys",
+    DOSYA_DETAIL_INSERT_LIBRARY_KALEM: "procurement:dosya:insert-library-kalem",
+    DOSYA_DETAIL_LIST_KOMISYON_WITH_SABLONS:
+        "procurement:dosya:list-komisyon-with-sablons",
+    DOSYA_DETAIL_GET_MALZEME_EXCEL_BUNDLE:
+        "procurement:dosya:get-malzeme-excel-bundle",
+    DOSYA_DETAIL_GET_DOSYA_SCREEN_BUNDLE:
+        "procurement:dosya:get-dosya-screen-bundle",
+    DOSYA_DETAIL_GET_DB_TABLE_COUNTS: "procurement:dosya:get-db-table-counts",
+    DOSYA_DETAIL_GET_PIYASA_FIYAT_BUNDLE:
+        "procurement:dosya:get-piyasa-fiyat-bundle",
+    DOSYA_DETAIL_LIST_PIYASA_KOMISYON: "procurement:dosya:list-piyasa-komisyon",
+    DOSYA_DETAIL_UPSERT_PIYASA_DOC: "procurement:dosya:upsert-piyasa-doc",
+    DOSYA_DETAIL_UPDATE_PIYASA_DOC_DATE:
+        "procurement:dosya:update-piyasa-doc-date",
+    DOSYA_DETAIL_DELETE_PIYASA_DOC: "procurement:dosya:delete-piyasa-doc",
+    DOSYA_DETAIL_GET_KOMISYON_ATAMA_BUNDLE:
+        "procurement:dosya:get-komisyon-atama-bundle",
+    DOSYA_DETAIL_LIST_GLOBAL_KOMISYON_MEMBERS:
+        "procurement:dosya:list-global-komisyon-members",
+    DOSYA_DETAIL_UPDATE_PERSONNEL_PREF:
+        "procurement:dosya:update-personnel-pref",
+    DOSYA_DETAIL_RECORD_KOMISYON_HISTORY:
+        "procurement:dosya:record-komisyon-history",
+    DOSYA_DETAIL_SYNC_GLOBAL_KOMISYON:
+        "procurement:dosya:sync-global-komisyon",
+    DOSYA_DETAIL_GET_KOMISYON_COUNT: "procurement:dosya:get-komisyon-count",
+    DOSYA_DETAIL_MARK_KOMISYON_SEEDED: "procurement:dosya:mark-komisyon-seeded",
+    DOSYA_DETAIL_LIST_KOMISYON_RAW: "procurement:dosya:list-komisyon-raw",
+    DOSYA_DETAIL_UPDATE_SABLON_TERCIHLERI:
+        "procurement:dosya:update-sablon-tercihleri",
+    DOSYA_DETAIL_LIST_KABUL_KOMISYON: "procurement:dosya:list-kabul-komisyon",
+    DOSYA_DETAIL_GET_KABUL_DOSYA_SUMMARY:
+        "procurement:dosya:get-kabul-dosya-summary",
+    DOSYA_DETAIL_LIST_FATURA_BELGELERI:
+        "procurement:dosya:list-fatura-belgeleri",
+    DOSYA_DETAIL_INSERT_FATURA_BELGE: "procurement:dosya:insert-fatura-belge",
+    DOSYA_DETAIL_UPDATE_FATURA_BELGE: "procurement:dosya:update-fatura-belge",
     // Mali Yönetim & Fatura / Ödeme Süreçleri Kanalları
     MALI_YONETIM_LOAD_OVERVIEW: "procurement:mali-yonetim:load-overview",
     MALI_YONETIM_LIST_DOSYA_FATURALAR:
@@ -2172,6 +2273,483 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         ): Promise<ProcurementIpcResponse<ClosingMutationResultDto>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.CLOSING_UPDATE_EKAP,
+                input,
+            );
+        },
+        // Dosya Detay & Alt Ekranlar İstemci Metotları
+        async getDosyaSummaryFields(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DosyaDetailSummaryFieldsDto | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_SUMMARY_FIELDS,
+                { dosyaId },
+            );
+        },
+        async updateDosyaFields(
+            input: DosyaDetailUpdateFieldsInputDto,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPDATE_FIELDS,
+                input,
+            );
+        },
+        async listDosyaGuardFirms(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DosyaGuardFirmDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_GUARD_FIRMS,
+                { dosyaId },
+            );
+        },
+        async listAmbarOptions(): Promise<
+            ProcurementIpcResponse<AmbarOptionDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_AMBAR_OPTIONS,
+            );
+        },
+        async getReadySnapshotCount(
+            dosyaId?: number | null,
+        ): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_READY_SNAPSHOT_COUNT,
+                dosyaId !== undefined && dosyaId !== null
+                    ? { dosyaId }
+                    : undefined,
+            );
+        },
+        async listDosyaOverviewSummaries(): Promise<
+            ProcurementIpcResponse<DosyaOverviewSummaryDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_OVERVIEW_SUMMARIES,
+            );
+        },
+        async listDosyaAttachments(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_ATTACHMENTS,
+                { dosyaId },
+            );
+        },
+        async listDosyaSignedDocs(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_SIGNED_DOCS,
+                { dosyaId },
+            );
+        },
+        async updateDosyaSignedDocJson(
+            docId: number,
+            veriJson: string,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPDATE_SIGNED_DOC_JSON,
+                { docId, veriJson },
+            );
+        },
+        async deleteDosyaSignedDoc(
+            docId: number,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_DELETE_SIGNED_DOC,
+                { docId },
+            );
+        },
+        async recordDosyaCalculationRevision(
+            dosyaId: number,
+            baslik: string,
+            snapshotJson: string,
+        ): Promise<ProcurementIpcResponse<{ version: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_RECORD_CALCULATION_REVISION,
+                { dosyaId, baslik, snapshotJson },
+            );
+        },
+        async getDosyaBelgeAdapterData(
+            dosyaId: number,
+            birimId?: number | null,
+        ): Promise<ProcurementIpcResponse<DosyaBelgeAdapterDataDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_BELGE_ADAPTER_DATA,
+                { dosyaId, birimId },
+            );
+        },
+        async getDosyaTeklifMektubuData(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DosyaTeklifMektubuDataDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_TEKLIF_MEKTUBU_DATA,
+                { dosyaId },
+            );
+        },
+        async listCatalogForSync(): Promise<
+            ProcurementIpcResponse<DosyaCatalogForSyncDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_CATALOG_FOR_SYNC,
+            );
+        },
+        async syncKalemFromCatalog(
+            input: SyncKalemFromCatalogInputDto,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_SYNC_KALEM_FROM_CATALOG,
+                input,
+            );
+        },
+        async listEvrakAkisiDossiers(): Promise<
+            ProcurementIpcResponse<EvrakAkisiDossierOptionDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_EVRAK_AKISI_DOSSIERS,
+            );
+        },
+        async resolveEvrakAkisiDossier(
+            dosyaId?: string | number | null,
+        ): Promise<ProcurementIpcResponse<EvrakAkisiResolvedDossierDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_RESOLVE_EVRAK_AKISI_DOSSIER,
+                { dosyaId },
+            );
+        },
+        async getEvrakAkisiContext(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<EvrakAkisiContextDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_EVRAK_AKISI_CONTEXT,
+                { dosyaId },
+            );
+        },
+        async insertSignedDoc(
+            input: InsertSignedDocInputDto,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_INSERT_SIGNED_DOC,
+                input,
+            );
+        },
+        async getCiktiMerkeziStatus(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<CiktiMerkeziStatusDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_CIKTI_MERKEZI_STATUS,
+                { dosyaId },
+            );
+        },
+        async getExcelExportBundle(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<ExcelExportBundleDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_EXCEL_EXPORT_BUNDLE,
+                { dosyaId },
+            );
+        },
+        async upsertKanbanBelge(
+            input: UpsertKanbanBelgeInputDto,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPSERT_KANBAN_BELGE,
+                input,
+            );
+        },
+        async markDocsSignedBulk(
+            input: MarkDocsSignedBulkInputDto,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_MARK_DOCS_SIGNED_BULK,
+                input,
+            );
+        },
+        // Wave 3 & 4 İstemci Metotları
+        async deleteKalemWithBids(
+            kalemId: number,
+            dosyaId?: number | null,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_DELETE_KALEM_WITH_BIDS,
+                { kalemId, dosyaId },
+            );
+        },
+        async insertTeminKalem(input: {
+            dosyaId: number;
+            tasinirKodu?: string | null;
+            okasKodu?: string | null;
+            kalemAdi: string;
+            tipi?: string | null;
+            birim?: string | null;
+            miktar?: number | null;
+            kdvOrani?: number | null;
+            aciklama?: string | null;
+        }): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_INSERT_TEMIN_KALEM,
+                input,
+            );
+        },
+        async listLibraryKalemKeys(): Promise<
+            ProcurementIpcResponse<
+                {
+                    tasinir_kodu: string | null;
+                    okas_kodu: string | null;
+                    kalem_adi: string;
+                }[]
+            >
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_LIBRARY_KALEM_KEYS,
+            );
+        },
+        async insertLibraryKalem(input: {
+            barkodId?: string | null;
+            tasinirKodu?: string | null;
+            okasKodu?: string | null;
+            kalemAdi: string;
+            tipi?: string | null;
+            birim?: string | null;
+            kdvOrani?: number | null;
+        }): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_INSERT_LIBRARY_KALEM,
+                input,
+            );
+        },
+        async listKomisyonWithSablons(): Promise<
+            ProcurementIpcResponse<{
+                komisyonlar: Record<string, unknown>[];
+                sablonlar: Record<string, unknown>[];
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_KOMISYON_WITH_SABLONS,
+            );
+        },
+        async getMalzemeExcelExportBundle(dosyaId: number): Promise<
+            ProcurementIpcResponse<{
+                firmalar: Record<string, unknown>[];
+                teklifler: Record<string, unknown>[];
+                komisyon: Record<string, unknown>[];
+                kurum: Record<string, unknown> | null;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_MALZEME_EXCEL_BUNDLE,
+                { dosyaId },
+            );
+        },
+        async getDosyaScreenBundle(dosyaId: number): Promise<
+            ProcurementIpcResponse<{
+                dosya: Record<string, unknown> | null;
+                birimAdi: string;
+                kalemler: Record<string, unknown>[];
+                firmalar: Record<string, unknown>[];
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_DOSYA_SCREEN_BUNDLE,
+                { dosyaId },
+            );
+        },
+        async getDatabaseTableCounts(): Promise<
+            ProcurementIpcResponse<Record<string, number>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_DB_TABLE_COUNTS,
+            );
+        },
+        async getPiyasaFiyatLoadBundle(dosyaId: number): Promise<
+            ProcurementIpcResponse<{
+                items: Record<string, unknown>[];
+                bids: Record<string, unknown>[];
+                dosya: Record<string, unknown> | null;
+                savedDocuments: Record<string, unknown>[];
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_PIYASA_FIYAT_BUNDLE,
+                { dosyaId },
+            );
+        },
+        async listPiyasaKomisyon(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_PIYASA_KOMISYON,
+                { dosyaId },
+            );
+        },
+        async upsertPiyasaDocument(input: {
+            dosyaId: number;
+            docName: string;
+            docDate?: string | null;
+            veriJson: string;
+        }): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPSERT_PIYASA_DOC,
+                input,
+            );
+        },
+        async updatePiyasaDocumentDate(input: {
+            dosyaId: number;
+            docId: number;
+            newDate?: string | null;
+        }): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPDATE_PIYASA_DOC_DATE,
+                input,
+            );
+        },
+        async deletePiyasaDocument(input: {
+            dosyaId: number;
+            docId: number;
+        }): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_DELETE_PIYASA_DOC,
+                input,
+            );
+        },
+        async getKomisyonAtamaBundle(dosyaId?: number | null): Promise<
+            ProcurementIpcResponse<{
+                kurum: Record<string, unknown> | null;
+                personeller: Record<string, unknown>[];
+                gorevler: string[];
+                dosyaYontem: Record<string, unknown> | null;
+                komisyonRows: Record<string, unknown>[];
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_KOMISYON_ATAMA_BUNDLE,
+                { dosyaId },
+            );
+        },
+        async listGlobalKomisyonMembers(
+            isMaliyet: boolean,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_GLOBAL_KOMISYON_MEMBERS,
+                { isMaliyet },
+            );
+        },
+        async updateDosyaPersonnelPref(input: {
+            dosyaId: number;
+            field: "onay_personel_id" | "sunan_personel_id";
+            personelId: number;
+            sablonTercihleri: string;
+        }): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPDATE_PERSONNEL_PREF,
+                input,
+            );
+        },
+        async recordKomisyonHistory(input: {
+            dosyaId: number;
+            komisyonTuru: string;
+            islemTuru: string;
+            snapshotData: string;
+        }): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_RECORD_KOMISYON_HISTORY,
+                input,
+            );
+        },
+        async syncGlobalKomisyonMembers(input: {
+            isMaliyet: boolean;
+            rows: {
+                personelId: number;
+                gorev: string;
+                asliYedek?: string;
+                imzaTuru?: string;
+                birimId?: number | null;
+                birim?: string | null;
+            }[];
+        }): Promise<ProcurementIpcResponse<{ targetKomId: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_SYNC_GLOBAL_KOMISYON,
+                input,
+            );
+        },
+        async getDosyaKomisyonCount(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_KOMISYON_COUNT,
+                { dosyaId },
+            );
+        },
+        async markKomisyonSeeded(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_MARK_KOMISYON_SEEDED,
+                { dosyaId },
+            );
+        },
+        async listDosyaKomisyonRaw(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_KOMISYON_RAW,
+                { dosyaId },
+            );
+        },
+        async updateSablonTercihleriRaw(
+            dosyaId: number,
+            sablonTercihleri: string,
+        ): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPDATE_SABLON_TERCIHLERI,
+                { dosyaId, sablonTercihleri },
+            );
+        },
+        async listKabulKomisyonMembers(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_KABUL_KOMISYON,
+                { dosyaId },
+            );
+        },
+        async getKabulDosyaSummary(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown> | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_GET_KABUL_DOSYA_SUMMARY,
+                { dosyaId },
+            );
+        },
+        async listFaturaBelgeleri(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_FATURA_BELGELERI,
+                { dosyaId },
+            );
+        },
+        async insertFaturaBelge(input: {
+            dosyaId: number;
+            belgeAdi: string;
+            sablonKodu?: string | null;
+            dosyaYolu: string;
+            belgeTarihi?: string | null;
+            durum?: string | null;
+            veriJson: string;
+            isSigned?: number;
+        }): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_INSERT_FATURA_BELGE,
+                input,
+            );
+        },
+        async updateFaturaBelge(input: {
+            docId: number;
+            veriJson: string;
+            belgeTarihi?: string | null;
+            updateDate?: boolean;
+        }): Promise<ProcurementIpcResponse<DosyaDetailMutationResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPDATE_FATURA_BELGE,
                 input,
             );
         },

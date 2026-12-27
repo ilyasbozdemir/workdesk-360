@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import {
   Mail,
   FileSpreadsheet,
@@ -77,32 +78,12 @@ export function FirmalaraTeklifMektubuModal({
   const loadSavedData = async () => {
     if (!activeDosyaId) return
     try {
-      const [dosyaRes, kalemRes, firmaRes] = await Promise.all([
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
-          [activeDosyaId]
-        ),
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY sira_no ASC, id ASC',
-          [activeDosyaId]
-        ),
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT df.*, f.firma_kodu, f.adres, f.telefon, f.email, f.il, f.ilce
-           FROM DATA_TeminFirma df
-           LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
-           WHERE df.temin_dosya_id = ?
-           ORDER BY df.id ASC`,
-          [activeDosyaId]
-        )
-      ])
+      const res = await getProcurementClient().getDosyaTeklifMektubuData(activeDosyaId)
 
       setSavedData({
-        dosya: dosyaRes.success ? dosyaRes.data?.[0] : null,
-        items: kalemRes.success ? kalemRes.data || [] : [],
-        firms: firmaRes.success ? firmaRes.data || [] : []
+        dosya: res?.success ? res.data?.dosya ?? null : null,
+        items: res?.success ? res.data?.items || [] : [],
+        firms: res?.success ? res.data?.firms || [] : []
       })
     } catch (err) {
       console.error('Kayıtlı veri yükleme hatası:', err)

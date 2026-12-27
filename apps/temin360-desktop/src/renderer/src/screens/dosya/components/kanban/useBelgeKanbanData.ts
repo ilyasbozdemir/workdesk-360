@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { Sablon } from '../../../sablonlar/index.hooks'
 import { BelgeKanbanItem, BelgeKanbanStatus } from './belgeKanbanTypes'
 import { StatusFilterType } from '../CiktiStatusFilterTabs'
@@ -60,27 +61,16 @@ export function useBelgeKanbanData({
     setLoading(true)
     try {
       if (window.electron?.ipcRenderer) {
-        // 1. DATA_TeminBelge
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id, temin_dosya_id, dosya_id, belge_adi, sablon_id, dosya_yolu, is_signed, imzali_dosya_yolu, belge_tarihi, durum, bekleme_nedeni, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id ASC',
-          [activeDosyaId]
-        )
-        if (res?.success && Array.isArray(res.data)) {
-          setDbBelgeler(res.data)
+        const statusRes = await getProcurementClient().getCiktiMerkeziStatus(activeDosyaId)
+        if (statusRes?.success && Array.isArray(statusRes.data?.belgeler)) {
+          setDbBelgeler(statusRes.data.belgeler as unknown as DbBelgeRow[])
         } else {
           setDbBelgeler([])
         }
 
-        // 2. DATA_TeminBelgeSnapshot
-        const snapRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT sablon_kodu, sablon_id, veri_json FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-          [activeDosyaId]
-        )
         const keys = new Set<string>()
-        if (snapRes?.success && Array.isArray(snapRes.data)) {
-          snapRes.data.forEach((row: any) => {
+        if (statusRes?.success && Array.isArray(statusRes.data?.snapshots)) {
+          statusRes.data.snapshots.forEach((row: any) => {
             if (row.veri_json && String(row.veri_json).trim().length > 2) {
               if (row.sablon_kodu) keys.add(normalizeForMatch(row.sablon_kodu))
               if (row.sablon_id) keys.add(String(row.sablon_id))
@@ -332,33 +322,16 @@ export function useBelgeKanbanData({
         }
 
         if (window.electron?.ipcRenderer) {
-          if (item.isProduced && item.dbId) {
-            // Var olan belgeyi güncelle
-            const res = await window.electron.ipcRenderer.invoke(
-              'db:run',
-              'UPDATE DATA_TeminBelge SET durum = ?, bekleme_nedeni = ? WHERE id = ?',
-              [targetStatus, finalBeklemeNedeni, item.dbId]
-            )
-            if (!res?.success) {
-              throw new Error(res?.error || 'Belge durumu güncellenemedi.')
-            }
-          } else {
-            // Şablondan yeni bir DATA_TeminBelge kaydı oluştur
-            const res = await window.electron.ipcRenderer.invoke(
-              'db:run',
-              'INSERT INTO DATA_TeminBelge (temin_dosya_id, dosya_id, belge_adi, sablon_id, durum, bekleme_nedeni, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
-              [
-                activeDosyaId,
-                activeDosyaId,
-                item.belgeAdi,
-                item.sablonId,
-                targetStatus,
-                finalBeklemeNedeni
-              ]
-            )
-            if (!res?.success) {
-              throw new Error(res?.error || 'Yeni belge kaydı oluşturulamadı.')
-            }
+          const res = await getProcurementClient().upsertKanbanBelge({
+            dosyaId: activeDosyaId,
+            dbId: item.isProduced && item.dbId ? item.dbId : null,
+            belgeAdi: item.belgeAdi,
+            sablonId: item.sablonId,
+            durum: targetStatus,
+            beklemeNedeni: finalBeklemeNedeni
+          })
+          if (!res?.success) {
+            throw new Error(res?.error?.message || 'Belge durumu güncellenemedi.')
           }
 
           emitAppEvent('document:status_changed' as any, {
@@ -400,19 +373,15 @@ export function useBelgeKanbanData({
       try {
         if (!activeDosyaId) return
         if (window.electron?.ipcRenderer) {
-          if (item.isProduced && item.dbId) {
-            await window.electron.ipcRenderer.invoke(
-              'db:run',
-              'UPDATE DATA_TeminBelge SET bekleme_nedeni = ? WHERE id = ?',
-              [reason, item.dbId]
-            )
-          } else {
-            await window.electron.ipcRenderer.invoke(
-              'db:run',
-              'INSERT INTO DATA_TeminBelge (temin_dosya_id, dosya_id, belge_adi, sablon_id, durum, bekleme_nedeni, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
-              [activeDosyaId, activeDosyaId, item.belgeAdi, item.sablonId, item.durum, reason]
-            )
-          }
+          await getProcurementClient().upsertKanbanBelge({
+            dosyaId: activeDosyaId,
+            dbId: item.isProduced && item.dbId ? item.dbId : null,
+            belgeAdi: item.belgeAdi,
+            sablonId: item.sablonId,
+            durum: item.durum,
+            beklemeNedeni: reason,
+            onlyReason: Boolean(item.isProduced && item.dbId)
+          })
           await fetchDbBelgeler()
         }
       } catch (err) {

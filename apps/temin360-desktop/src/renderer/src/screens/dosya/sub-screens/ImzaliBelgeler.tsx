@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import React, { useEffect, useState } from 'react'
 import {
   AlertCircle,
@@ -45,11 +46,7 @@ export function ImzaliBelgeler(): React.JSX.Element {
       return
     }
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id, belge_adi, is_signed, imzali_dosya_yolu, belge_tarihi, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC',
-        [activeDosyaId]
-      )
+      const res = await getProcurementClient().listDosyaSignedDocs(activeDosyaId)
       if (res.success && Array.isArray(res.data)) {
         setDocuments(
           res.data.map((d: any) => ({
@@ -87,34 +84,11 @@ export function ImzaliBelgeler(): React.JSX.Element {
 
         if (activeDosyaId) {
           try {
-            // Eğer aktif dosyada kayıtlı belgeler varsa, hepsini imzalandı olarak güncelle
-            const existingRes = await window.electron.ipcRenderer.invoke(
-              'db:query',
-              'SELECT id, belge_adi FROM DATA_TeminBelge WHERE temin_dosya_id = ?',
-              [activeDosyaId]
-            )
-
-            if (existingRes.success && existingRes.data && existingRes.data.length > 0) {
-              await window.electron.ipcRenderer.invoke(
-                'db:run',
-                'UPDATE DATA_TeminBelge SET is_signed = 1, imzali_dosya_yolu = ?, belge_tarihi = ? WHERE temin_dosya_id = ?',
-                [file.name, currentDate, activeDosyaId]
-              )
-            } else {
-              // Eğer henüz DATA_TeminBelge yoksa standart evrakları imzalı olarak oluştur
-              const defaultDocs = [
-                'Onay Belgesi',
-                'Piyasa Fiyat Araştırması Tutanağı',
-                'Yaklaşık Maliyet Hesap Cetveli'
-              ]
-              for (const docName of defaultDocs) {
-                await window.electron.ipcRenderer.invoke(
-                  'db:run',
-                  'INSERT INTO DATA_TeminBelge (temin_dosya_id, belge_adi, is_signed, imzali_dosya_yolu, belge_tarihi) VALUES (?, ?, 1, ?, ?)',
-                  [activeDosyaId, docName, file.name, currentDate]
-                )
-              }
-            }
+            await getProcurementClient().markDocsSignedBulk({
+              dosyaId: activeDosyaId,
+              fileName: file.name,
+              currentDate
+            })
             await fetchDbDocuments()
           } catch (err) {
             console.error('İmzalı belge kaydetme hatası:', err)
@@ -153,11 +127,7 @@ export function ImzaliBelgeler(): React.JSX.Element {
 
     if (activeDosyaId) {
       try {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'DELETE FROM DATA_TeminBelge WHERE id = ?',
-          [id]
-        )
+        await getProcurementClient().deleteDosyaSignedDoc(id)
         await fetchDbDocuments()
       } catch (err) {
         console.error('Belge silinemedi:', err)

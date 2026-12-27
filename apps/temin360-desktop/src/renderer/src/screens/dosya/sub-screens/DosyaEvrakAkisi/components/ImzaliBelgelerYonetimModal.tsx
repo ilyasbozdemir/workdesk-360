@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { getProcurementClient } from "@renderer/services/procurement/procurementClient";
 import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import { createPortal } from "react-dom";
 import {
@@ -66,14 +67,7 @@ export function ImzaliBelgelerYonetimModal({
     if (!activeDosyaId || !window.electron?.ipcRenderer) return;
     try {
       setLoading(true);
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        `SELECT id, dosya_id, temin_dosya_id, belge_adi, is_signed, imzali_dosya_yolu, dosya_yolu, belge_tarihi, veri_json, created_at 
-         FROM DATA_TeminBelge 
-         WHERE (temin_dosya_id = ? OR dosya_id = ?) 
-         ORDER BY id DESC`,
-        [activeDosyaId, activeDosyaId],
-      );
+      const res = await getProcurementClient().listDosyaSignedDocs(activeDosyaId);
 
       if (res?.success && Array.isArray(res.data)) {
         const parsed: DbSignedDocItem[] = res.data.map((d: any) => {
@@ -136,10 +130,9 @@ export function ImzaliBelgelerYonetimModal({
       }
       currentJson.targetTemplateCode = newTargetCode;
 
-      await window.electron.ipcRenderer.invoke(
-        "db:run",
-        `UPDATE DATA_TeminBelge SET veri_json = ? WHERE id = ?`,
-        [JSON.stringify(currentJson), docId],
+      await getProcurementClient().updateDosyaSignedDocJson(
+        docId,
+        JSON.stringify(currentJson),
       );
 
       setDocs((prev) =>
@@ -175,11 +168,7 @@ export function ImzaliBelgelerYonetimModal({
     if (!confirmed) return;
 
     try {
-      await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "DELETE FROM DATA_TeminBelge WHERE id = ?",
-        [docId],
-      );
+      await getProcurementClient().deleteDosyaSignedDoc(docId);
       setDocs((prev) => prev.filter((d) => d.id !== docId));
       setFeedback({
         msg: "İmzalı belge dosyadan kaldırıldı.",

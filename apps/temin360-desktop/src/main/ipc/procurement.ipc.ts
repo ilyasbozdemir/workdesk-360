@@ -37,6 +37,7 @@ import { registerKurumIpc } from './kurum.ipc'
 import { registerButceKodIpc } from './butceKod.ipc'
 import { registerDenetimMasasiIpc } from './denetimMasasi.ipc'
 import { registerDosyaKapatmaIpc } from './dosyaKapatma.ipc'
+import { registerDosyaDetailIpc } from './dosyaDetail.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -730,6 +731,12 @@ export function registerProcurementIpc(options?: {
   )
 
   registerDosyaKapatmaIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerDosyaDetailIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

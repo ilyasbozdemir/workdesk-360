@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { emitAppEvent, onAppEvent } from '@renderer/utils/appEvents'
@@ -135,65 +136,39 @@ export function useKomisyonAtama({
     const loadData = async () => {
       setLoading(true)
       try {
-        // 1. Kurum bilgisi
-        try {
-          const kInfoRes = await (window as any).electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT kurum_adi, makam_adi, kurum_tipi, alt_kurum_tipi FROM TANIM_Kurum LIMIT 1'
-          )
-          if (kInfoRes.success && kInfoRes.data?.[0] && isMounted) {
-            setKurumInfo({
-              kurumAdi: kInfoRes.data[0].kurum_adi,
-              makamAdi: kInfoRes.data[0].makam_adi,
-              kurumTipi: kInfoRes.data[0].kurum_tipi || kInfoRes.data[0].alt_kurum_tipi
-            })
-          }
-        } catch (e) {
-          console.warn('Kurum bilgisi okunamadı:', e)
+        const bundleRes = await getProcurementClient().getKomisyonAtamaBundle(
+          activeDosyaId ?? null
+        )
+        const bundle = bundleRes?.success ? bundleRes.data : null
+        if (bundle?.kurum && isMounted) {
+          setKurumInfo({
+            kurumAdi: bundle.kurum.kurum_adi ? String(bundle.kurum.kurum_adi) : undefined,
+            makamAdi: bundle.kurum.makam_adi ? String(bundle.kurum.makam_adi) : undefined,
+            kurumTipi: (bundle.kurum.kurum_tipi || bundle.kurum.alt_kurum_tipi)
+              ? String(bundle.kurum.kurum_tipi || bundle.kurum.alt_kurum_tipi)
+              : undefined
+          })
         }
 
-        // 2. Personel listesi (Kurum -> Birim -> Personel)
-        const pRes = await (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id, ad_soyad, unvan, birim, birim_id FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY ad_soyad ASC'
-        )
-        const pList: PersonelItem[] = pRes.success && pRes.data ? pRes.data : []
+        const pList: PersonelItem[] = Array.isArray(bundle?.personeller)
+          ? (bundle.personeller as unknown as PersonelItem[])
+          : []
         if (isMounted) setPersoneller(pList)
 
-        // 3. Görev tanımları (TANIM_KomisyonGorevi)
-        try {
-          const gRes = await (window as any).electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT ad FROM TANIM_KomisyonGorevi WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY id ASC'
-          )
-          if (gRes.success && gRes.data && isMounted) {
-            const list = gRes.data.map((item: { ad: string }) => item.ad)
-            setGorevler(list)
-          }
-        } catch (e) {
-          console.warn('Görev tanımları yüklenemedi:', e)
+        if (Array.isArray(bundle?.gorevler) && isMounted) {
+          setGorevler(bundle.gorevler)
         }
 
         // 3. Mevcut DATA_TeminKomisyon kayıtları ve dosya alım yöntemi
         if (activeDosyaId) {
-          try {
-            const dRes = await (window as any).electron.ipcRenderer.invoke(
-              'db:query',
-              'SELECT ihale_sekli, ihale_tipi FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
-              [activeDosyaId]
-            )
-            if (dRes?.success && dRes.data?.[0] && isMounted) {
-              setAlimYontemi(detectAlimYontemi(dRes.data[0]))
-            }
-          } catch (e) {
-            console.warn('Dosya alım yöntemi okunamadı:', e)
+          if (bundle?.dosyaYontem && isMounted) {
+            setAlimYontemi(detectAlimYontemi(bundle.dosyaYontem))
           }
 
-          const kRes = await (window as any).electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT * FROM DATA_TeminKomisyon WHERE temin_dosya_id = ? ORDER BY id ASC',
-            [activeDosyaId]
-          )
+          const kRes = {
+            success: Boolean(bundleRes?.success),
+            data: Array.isArray(bundle?.komisyonRows) ? bundle.komisyonRows : []
+          }
 
           if (kRes.success && kRes.data && kRes.data.length > 0) {
             const allK = kRes.data
@@ -394,29 +369,7 @@ export function useKomisyonAtama({
   const handleSyncFromKomisyonYonetimi = async () => {
     const isMaliyet = activeTab === 'yaklasik_maliyet'
     try {
-      const findRes = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        isMaliyet
-          ? `SELECT id FROM TANIM_Komisyon 
-             WHERE LOWER(TRIM(ad)) LIKE '%yaklaşık%' OR LOWER(TRIM(ad)) LIKE '%fiyat%' OR id = 1
-             ORDER BY CASE WHEN id = 1 THEN 0 ELSE 1 END, id ASC LIMIT 1`
-          : `SELECT id FROM TANIM_Komisyon 
-             WHERE LOWER(TRIM(ad)) LIKE '%muayene%' OR LOWER(TRIM(ad)) LIKE '%kabul%' OR id = 2
-             ORDER BY CASE WHEN id = 2 THEN 0 ELSE 1 END, id ASC LIMIT 1`
-      )
-      const komId =
-        findRes.success && findRes.data?.[0]?.id ? findRes.data[0].id : isMaliyet ? 1 : 2
-
-      const res = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT u.*, p.ad_soyad, p.unvan, g.ad as gorev_adi
-         FROM TANIM_KomisyonUye u
-         JOIN TANIM_Personel p ON u.personel_id = p.id
-         LEFT JOIN TANIM_KomisyonGorevi g ON u.gorev_id = g.id
-         WHERE u.komisyon_id = ?
-         ORDER BY u.id ASC`,
-        [komId]
-      )
+      const res = await getProcurementClient().listGlobalKomisyonMembers(isMaliyet)
 
       if (res.success && res.data && res.data.length > 0) {
         const members = res.data
@@ -561,12 +514,8 @@ export function useKomisyonAtama({
           const isHarcamaRow = row.gorev === 'Harcama Yetkilisi'
           const isGerceklestirmeRow = row.gorev === 'Gerçekleştirme Görevlisi'
           if (isHarcamaRow || isGerceklestirmeRow) {
-            const dosyaRes = await (window as any).electron.ipcRenderer.invoke(
-              'db:query',
-              'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-              [activeDosyaId]
-            )
-            const rawPrefs = dosyaRes?.success && dosyaRes.data?.[0]?.sablon_tercihleri
+            const dosyaRes = await getProcurementClient().getDosyaSummaryFields(activeDosyaId)
+            const rawPrefs = dosyaRes?.success ? dosyaRes.data?.sablon_tercihleri : undefined
             const sourceMeta = parsePersonnelSourceMeta(rawPrefs)
             const targetField = isHarcamaRow ? 'onay_personel_id' : 'sunan_personel_id'
 
@@ -578,11 +527,12 @@ export function useKomisyonAtama({
                   lockedByManual: false
                 }
               })
-              await (window as any).electron.ipcRenderer.invoke(
-                'db:run',
-                `UPDATE DATA_TeminDosyasi SET ${targetField} = ?, sablon_tercihleri = ? WHERE id = ?`,
-                [p.id, nextPrefs, activeDosyaId]
-              )
+              await getProcurementClient().updateDosyaPersonnelPref({
+                dosyaId: activeDosyaId,
+                field: targetField,
+                personelId: p.id,
+                sablonTercihleri: nextPrefs
+              })
             }
           }
         }
@@ -623,88 +573,35 @@ export function useKomisyonAtama({
             }
           })
 
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO DATA_TeminKomisyonHistory (temin_dosya_id, komisyon_turu, islem_turu, snapshot_data) VALUES (?, ?, ?, ?)`,
-          [
-            activeDosyaId,
-            komTitle,
-            `[${fisNo}] Kadro Ataması / Güncelleme`,
-            JSON.stringify(snapshotMembers)
-          ]
-        )
+        await getProcurementClient().recordKomisyonHistory({
+          dosyaId: activeDosyaId,
+          komisyonTuru: komTitle,
+          islemTuru: `[${fisNo}] Kadro Ataması / Güncelleme`,
+          snapshotData: JSON.stringify(snapshotMembers)
+        })
       } catch (histErr) {
         console.warn('DATA_TeminKomisyonHistory kaydedilirken hata:', histErr)
       }
 
       if (syncToGlobalCommission) {
         try {
-          const findRes = await (window as any).electron.ipcRenderer.invoke(
-            'db:query',
-            isMaliyet
-              ? `SELECT id FROM TANIM_Komisyon 
-                 WHERE LOWER(TRIM(ad)) LIKE '%yaklaşık%' OR LOWER(TRIM(ad)) LIKE '%fiyat%' OR id = 1
-                 ORDER BY CASE WHEN id = 1 THEN 0 ELSE 1 END, id ASC LIMIT 1`
-              : `SELECT id FROM TANIM_Komisyon 
-                 WHERE LOWER(TRIM(ad)) LIKE '%muayene%' OR LOWER(TRIM(ad)) LIKE '%kabul%' OR id = 2
-                 ORDER BY CASE WHEN id = 2 THEN 0 ELSE 1 END, id ASC LIMIT 1`
-          )
-          const targetKomId =
-            findRes.success && findRes.data?.[0]?.id ? findRes.data[0].id : isMaliyet ? 1 : 2
-
-          const gorevRes = await (window as any).electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT id, ad FROM TANIM_KomisyonGorevi'
-          )
-          const existingGorevler: { id: number; ad: string }[] =
-            gorevRes.success && gorevRes.data ? gorevRes.data : []
-
-          await (window as any).electron.ipcRenderer.invoke(
-            'db:run',
-            'DELETE FROM TANIM_KomisyonUye WHERE komisyon_id = ?',
-            [targetKomId]
-          )
-
-          for (const row of rows) {
-            if (!row.personelId) continue
-
-            let gorevId = existingGorevler.find(
-              (g) => g.ad.trim().toLowerCase() === row.gorev.trim().toLowerCase()
-            )?.id
-
-            if (!gorevId) {
-              const insertGorevRes = await (window as any).electron.ipcRenderer.invoke(
-                'db:run',
-                'INSERT INTO TANIM_KomisyonGorevi (ad) VALUES (?)',
-                [row.gorev.trim()]
-              )
-              if (insertGorevRes.success && insertGorevRes.lastInsertRowid) {
-                const newGorevId = Number(insertGorevRes.lastInsertRowid)
-                gorevId = newGorevId
-                existingGorevler.push({ id: newGorevId, ad: row.gorev.trim() })
-              }
-            }
-
-            const isAsil =
-              row.asliYedek === 'Yedek' || row.gorev.toLowerCase().includes('yedek') ? 0 : 1
-            const p = personeller.find((item) => item.id === row.personelId)
-
-            if (gorevId) {
-              await (window as any).electron.ipcRenderer.invoke(
-                'db:run',
-                'INSERT INTO TANIM_KomisyonUye (komisyon_id, personel_id, gorev_id, asil_mi, imza_turu, birim_id, birim) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [
-                  targetKomId,
-                  row.personelId,
-                  gorevId,
-                  isAsil,
-                  row.imzaTuru || 'İmza',
-                  p?.birim_id || null,
-                  p?.birim || null
-                ]
-              )
-            }
-          }
+          const syncRes = await getProcurementClient().syncGlobalKomisyonMembers({
+            isMaliyet,
+            rows: rows
+              .filter((row) => row.personelId)
+              .map((row) => {
+                const p = personeller.find((item) => item.id === row.personelId)
+                return {
+                  personelId: row.personelId!,
+                  gorev: row.gorev,
+                  asliYedek: row.asliYedek,
+                  imzaTuru: row.imzaTuru || 'İmza',
+                  birimId: p?.birim_id || null,
+                  birim: p?.birim || null
+                }
+              })
+          })
+          const targetKomId = syncRes.success ? (syncRes.data?.targetKomId ?? (isMaliyet ? 1 : 2)) : (isMaliyet ? 1 : 2)
 
           queryClient.invalidateQueries({ queryKey: ['komisyonlar'] })
           queryClient.invalidateQueries({ queryKey: ['komisyon_detay', targetKomId] })
@@ -722,20 +619,12 @@ export function useKomisyonAtama({
       }
       queryClient.invalidateQueries({ queryKey: ['document_preview'] })
       // Komisyon yaşam döngüsü durumunu güncelle
-      const countRes = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT COUNT(*) as cnt FROM DATA_TeminKomisyon WHERE temin_dosya_id = ?',
-        [activeDosyaId]
-      )
-      const totalRemaining = countRes?.data?.[0]?.cnt || 0
+      const countRes = await getProcurementClient().getDosyaKomisyonCount(activeDosyaId)
+      const totalRemaining = countRes.success ? Number(countRes.data ?? 0) || 0 : 0
       if (totalRemaining === 0) {
         await markDossierAsDeliberatelyCleared(activeDosyaId)
       } else {
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET komisyon_seed_edildi = 1 WHERE id = ?',
-          [activeDosyaId]
-        )
+        await getProcurementClient().markKomisyonSeeded(activeDosyaId)
       }
 
       setSaveSuccess(true)
@@ -897,12 +786,8 @@ export function useKomisyonAtama({
   const handleSeedDefaultCommissions = async () => {
     if (!activeDosyaId) return
     try {
-      const existingRes = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT COUNT(*) as cnt FROM DATA_TeminKomisyon WHERE temin_dosya_id = ?',
-        [activeDosyaId]
-      )
-      const existingCount = existingRes?.data?.[0]?.cnt || 0
+      const existingRes = await getProcurementClient().getDosyaKomisyonCount(activeDosyaId)
+      const existingCount = existingRes.success ? Number(existingRes.data ?? 0) || 0 : 0
 
       let selectedMode: 'missing_only' | 'replace' = 'missing_only'
 
@@ -934,11 +819,7 @@ export function useKomisyonAtama({
             result.seededCount !== undefined && result.seededCount > 0 ? 'success' : 'info'
         })
         // Verileri tekrar yükle
-        const kRes = await (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminKomisyon WHERE temin_dosya_id = ? ORDER BY id ASC',
-          [activeDosyaId]
-        )
+        const kRes = await getProcurementClient().listDosyaKomisyonRaw(activeDosyaId)
         if (kRes.success && Array.isArray(kRes.data)) {
           const allK = kRes.data
           const mList = allK.filter((k: any) => resolveCommissionCategory(k) === 'maliyet')

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import {
   extractMuayeneCommissionSummary,
   resolveProcurementKind
@@ -135,11 +136,11 @@ export function useKabulVeOdemeData() {
     }
 
     try {
-      const fileRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-        [activeDosyaId]
-      )
+      const prefRes = await getProcurementClient().getDosyaSummaryFields(activeDosyaId)
+      const fileRes = {
+        success: prefRes.success,
+        data: prefRes.success && prefRes.data ? [prefRes.data] : []
+      }
       const parsedPrefs = parseSablonTercihleri(fileRes)
       if (!parsedPrefs.ok) {
         console.error('Failed to read sablon_tercihleri:', parsedPrefs.error)
@@ -158,10 +159,9 @@ export function useKabulVeOdemeData() {
         dosyaKdvDahil
       })
 
-      const updateRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-        [JSON.stringify(reconciled.nextPrefs), activeDosyaId]
+      const updateRes = await getProcurementClient().updateSablonTercihleriRaw(
+        activeDosyaId,
+        JSON.stringify(reconciled.nextPrefs)
       )
       if (!updateRes?.success) {
         console.error('Failed to save kabulTutanaklari:', updateRes?.error)
@@ -215,11 +215,11 @@ export function useKabulVeOdemeData() {
     }
 
     try {
-      const fileRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-        [activeDosyaId]
-      )
+      const prefRes = await getProcurementClient().getDosyaSummaryFields(activeDosyaId)
+      const fileRes = {
+        success: prefRes.success,
+        data: prefRes.success && prefRes.data ? [prefRes.data] : []
+      }
       const parsedPrefs = parseSablonTercihleri(fileRes)
       if (!parsedPrefs.ok) {
         console.error('Failed to read sablon_tercihleri:', parsedPrefs.error)
@@ -237,10 +237,9 @@ export function useKabulVeOdemeData() {
         deleteIds: ids
       })
 
-      const updateRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-        [JSON.stringify(reconciled.nextPrefs), activeDosyaId]
+      const updateRes = await getProcurementClient().updateSablonTercihleriRaw(
+        activeDosyaId,
+        JSON.stringify(reconciled.nextPrefs)
       )
       if (!updateRes?.success) {
         console.error('Failed to delete kabulTutanaklari:', updateRes?.error)
@@ -290,11 +289,11 @@ export function useKabulVeOdemeData() {
 
     if (activeDosyaId && window.electron) {
       try {
-        const fileRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-          [activeDosyaId]
-        )
+        const prefRes = await getProcurementClient().getDosyaSummaryFields(activeDosyaId)
+        const fileRes = {
+          success: prefRes.success,
+          data: prefRes.success && prefRes.data ? [prefRes.data] : []
+        }
         let existingObj: any = {}
         if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
           try {
@@ -305,10 +304,9 @@ export function useKabulVeOdemeData() {
           } catch {}
         }
         existingObj.kabulTutanaklari = updated
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-          [JSON.stringify(existingObj), activeDosyaId]
+        await getProcurementClient().updateSablonTercihleriRaw(
+          activeDosyaId,
+          JSON.stringify(existingObj)
         )
       } catch (e) {
         console.error('Failed to toggle approve tutanak:', e)
@@ -334,11 +332,11 @@ export function useKabulVeOdemeData() {
 
     if (activeDosyaId && window.electron) {
       try {
-        const fileRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?',
-          [activeDosyaId]
-        )
+        const prefRes = await getProcurementClient().getDosyaSummaryFields(activeDosyaId)
+        const fileRes = {
+          success: prefRes.success,
+          data: prefRes.success && prefRes.data ? [prefRes.data] : []
+        }
         let existingObj: any = {}
         if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
           try {
@@ -349,10 +347,9 @@ export function useKabulVeOdemeData() {
           } catch {}
         }
         existingObj.kabulTutanaklari = updated
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ? WHERE id = ?',
-          [JSON.stringify(existingObj), activeDosyaId]
+        await getProcurementClient().updateSablonTercihleriRaw(
+          activeDosyaId,
+          JSON.stringify(existingObj)
         )
       } catch (e) {
         console.error('Failed to bulk approve tutanaklar:', e)
@@ -523,43 +520,11 @@ export function useKabulVeOdemeData() {
   const reloadKomisyonUyeleri = async (): Promise<void> => {
     if (!activeDosyaId) return
     try {
-      const allKomRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT tk.id, tk.komisyon_id, tk.personel_id,
-                COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as ad_soyad, 
-                CASE 
-                  WHEN tk.unvan IS NOT NULL 
-                   AND LOWER(TRIM(tk.unvan)) NOT IN (
-                     'komisyon başkanı', 'komisyon baskani', 'başkan', 'baskan', 
-                     'üye', 'uye', 'yedek üye', 'yedek uye', 'komisyon üyesi', 'komisyon uyesi',
-                     'fiyat araştırma görevlisi', 'fiyat arastirma gorevlisi',
-                     'muayene kabul başkanı', 'muayene kabul baskani',
-                     'muayene ve kabul komisyon başkanı', 'muayene ve kabul komisyon baskani',
-                     'muayene komisyon başkanı', 'muayene komisyon baskani',
-                     'asil üye', 'asil uye'
-                   )
-                  THEN tk.unvan
-                  ELSE COALESCE(NULLIF(p.unvan, ''), NULLIF(tk.unvan, ''), '')
-                END as unvan, 
-                tk.gorev, tk.komisyon_turu, tk.belge_kapsami, tk.hedef_belgeler,
-                COALESCE(NULLIF(k.tur, ''), tk.komisyon_turu) as tur,
-                k.ad as komisyon_adi,
-                COALESCE(tk.rol, 'Asil') as asli_yedek 
-         FROM DATA_TeminKomisyon tk
-         LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
-         LEFT JOIN TANIM_Personel p ON (
-           (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
-           OR
-           ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
-         )
-         WHERE tk.temin_dosya_id = ?
-         ORDER BY (CASE WHEN LOWER(COALESCE(tk.gorev, '')) LIKE '%başkan%' OR LOWER(COALESCE(tk.gorev, '')) LIKE '%baskan%' THEN 0 ELSE 1 END) ASC, tk.id ASC`,
-        [activeDosyaId]
-      )
+      const allKomRes = await getProcurementClient().listKabulKomisyonMembers(activeDosyaId)
       if (allKomRes.success && Array.isArray(allKomRes.data)) {
         const muayeneMembers = allKomRes.data.filter(
           (k: any) => resolveCommissionCategory(k) === 'muayene'
-        )
+        ) as unknown as KomisyonUye[]
         setKomisyonUyeleri(muayeneMembers)
         const baskan = muayeneMembers.find(
           (k: any) =>
@@ -585,54 +550,15 @@ export function useKabulVeOdemeData() {
     }
 
     try {
-      const [dosyaRes, komRes, canonical] = await Promise.all([
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT d.firma_id, f.unvan, f.vergi_no,
-                  d.yaklasik_maliyet, d.yaklasik_maliyet_kdv_dahil_mi, d.teslim_tarihi,
-                  d.fiyat_farki_dayanagi, COALESCE(NULLIF(d.tur, ''), 'mal') as alim_turu,
-                  d.dosya_acilis_tarihi, d.temin_tarihi, d.tarih,
-                  d.ihtiyac_yeri, d.sablon_tercihleri
-           FROM DATA_TeminDosyasi d
-           LEFT JOIN TANIM_Firma f ON d.firma_id = f.id
-           WHERE d.id = ?`,
-          [activeDosyaId]
-        ),
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT tk.id, tk.komisyon_id, tk.personel_id,
-                  COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as ad_soyad,
-                  CASE 
-                    WHEN tk.unvan IS NOT NULL 
-                     AND LOWER(TRIM(tk.unvan)) NOT IN (
-                       'komisyon başkanı', 'komisyon baskani', 'başkan', 'baskan', 
-                       'üye', 'uye', 'yedek üye', 'yedek uye', 'komisyon üyesi', 'komisyon uyesi',
-                       'fiyat araştırma görevlisi', 'fiyat arastirma gorevlisi',
-                       'muayene kabul başkanı', 'muayene kabul baskani',
-                       'muayene ve kabul komisyon başkanı', 'muayene ve kabul komisyon baskani',
-                       'muayene komisyon başkanı', 'muayene komisyon baskani',
-                       'asil üye', 'asil uye'
-                     )
-                    THEN tk.unvan
-                    ELSE COALESCE(NULLIF(p.unvan, ''), NULLIF(tk.unvan, ''), '')
-                  END as unvan,
-                  tk.gorev, tk.komisyon_turu, tk.belge_kapsami, tk.hedef_belgeler,
-                  COALESCE(NULLIF(k.tur, ''), tk.komisyon_turu) as tur,
-                  k.ad as komisyon_adi,
-                  COALESCE(tk.rol, 'Asil') as asli_yedek 
-           FROM DATA_TeminKomisyon tk
-           LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
-           LEFT JOIN TANIM_Personel p ON (
-             (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
-             OR
-             ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
-           )
-           WHERE tk.temin_dosya_id = ?
-           ORDER BY (CASE WHEN LOWER(COALESCE(tk.gorev, '')) LIKE '%başkan%' OR LOWER(COALESCE(tk.gorev, '')) LIKE '%baskan%' THEN 0 ELSE 1 END) ASC, tk.id ASC`,
-          [activeDosyaId]
-        ),
+      const [dosyaRawRes, komRes, canonical] = await Promise.all([
+        getProcurementClient().getKabulDosyaSummary(activeDosyaId),
+        getProcurementClient().listKabulKomisyonMembers(activeDosyaId),
         fetchCanonicalDossierPricing(activeDosyaId)
       ])
+      const dosyaRes = {
+        success: dosyaRawRes.success,
+        data: dosyaRawRes.success && dosyaRawRes.data ? [dosyaRawRes.data as Record<string, any>] : []
+      }
 
       if (isMountedRef && !isMountedRef.current) return
 
@@ -729,7 +655,7 @@ export function useKabulVeOdemeData() {
         const komSummary =
           komRes.success && Array.isArray(komRes.data) && komRes.data.length > 0
             ? extractMuayeneCommissionSummary<KomisyonUye>(
-                komRes.data,
+                komRes.data as unknown as readonly KomisyonUye[],
                 (k) => resolveCommissionCategory(k) === 'muayene'
               )
             : { uyeler: [], baskan: '' }

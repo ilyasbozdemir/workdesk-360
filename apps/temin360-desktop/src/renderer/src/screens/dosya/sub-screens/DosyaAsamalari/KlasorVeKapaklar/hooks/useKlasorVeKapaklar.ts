@@ -92,14 +92,7 @@ export function useKlasorVeKapaklar() {
         )
       }
 
-      const attRes = (await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT id, belge_adi, sablon_kodu, dosya_yolu, veri_json, durum, created_at
-         FROM DATA_TeminBelge
-         WHERE temin_dosya_id = ? AND dosya_yolu IS NOT NULL AND dosya_yolu != ''
-         ORDER BY id ASC`,
-        [activeDosyaId]
-      )) as any
+      const attRes = (await getProcurementClient().listDosyaAttachments(activeDosyaId)) as any
       const attachmentRows = Array.isArray(attRes) ? attRes : attRes?.success ? attRes.data || [] : []
 
       setChecklist(buildMergedArchiveChecklist(dto?.archiveChecklist, attachmentRows))

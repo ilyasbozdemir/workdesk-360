@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "../../../../../utils/cn";
 import { usePrintQueueStore } from "../../../../../store/printQueueStore";
+import { getProcurementClient } from "@renderer/services/procurement/procurementClient";
 import type { V2Tab } from "../index.types";
 import { formatDateTR, formatDosyaNoWithYear } from "../index.utils";
 import { DosyaStageStatusSelect } from "./DosyaStageStatusSelect";
@@ -102,13 +103,9 @@ export function V2Header({
 
     const loadLockState = async (): Promise<void> => {
       try {
-        const res = await window.electron?.ipcRenderer.invoke(
-          "db:query",
-          "SELECT is_locked, lock_reason FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1",
-          [dosyaId],
-        );
+        const res = await getProcurementClient().getDosyaSummaryFields(dosyaId);
         if (!mounted) return;
-        const row = res?.success && Array.isArray(res.data) ? res.data[0] : null;
+        const row = res?.success ? res.data : null;
         if (row) {
           setIsLocked(Number(row.is_locked) === 1);
           setLockReason(row.lock_reason ? String(row.lock_reason) : null);
@@ -120,14 +117,9 @@ export function V2Header({
 
     const loadReadyCount = async (): Promise<void> => {
       try {
-        const res = await window.electron?.ipcRenderer.invoke(
-          "db:query",
-          "SELECT COUNT(*) AS cnt FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND COALESCE(is_deleted, 0) = 0",
-          [dosyaId],
-        );
+        const res = await getProcurementClient().getReadySnapshotCount(dosyaId);
         if (!mounted) return;
-        const row = res?.success && Array.isArray(res.data) ? res.data[0] : null;
-        setReadyCount(Number(row?.cnt ?? 0) || 0);
+        setReadyCount(res?.success ? Number(res.data ?? 0) || 0 : 0);
       } catch {
         if (mounted) setReadyCount(0);
       }
@@ -146,11 +138,13 @@ export function V2Header({
     setLockBusy(true);
     try {
       const nextReason = nextLocked ? "Kullanıcı tarafından kilitlendi" : null;
-      const res = await window.electron?.ipcRenderer.invoke(
-        "db:run",
-        "UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ? WHERE id = ?",
-        [nextLocked ? 1 : 0, nextReason, dosyaId],
-      );
+      const res = await getProcurementClient().updateDosyaFields({
+        dosyaId,
+        fields: {
+          is_locked: nextLocked ? 1 : 0,
+          lock_reason: nextReason,
+        },
+      });
       if (res?.success !== false) {
         setIsLocked(nextLocked);
         setLockReason(nextReason);

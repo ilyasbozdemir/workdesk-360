@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   Coins,
@@ -182,15 +183,11 @@ export function ButceVeOdenekCard({
 
     let isMounted = true
 
-    window.electron.ipcRenderer
-      .invoke(
-        'db:query',
-        'SELECT odenek_tertibi, kullanilabilir_odenek, butce_yili, odenek_kalemi, butce_gerekce FROM DATA_TeminDosyasi WHERE id = ?',
-        [activeDosyaId]
-      )
-      .then((res: { success?: boolean; data?: Array<Record<string, string>> }) => {
-        if (isMounted && res?.success && res.data && res.data[0]) {
-          const row = res.data[0]
+    getProcurementClient()
+      .getDosyaSummaryFields(activeDosyaId)
+      .then((res) => {
+        if (isMounted && res?.success && res.data) {
+          const row = res.data as unknown as Record<string, string>
           setFormData({
             odenekTertibi: row.odenek_tertibi || '',
             kullanilabilirOdenek: row.kullanilabilir_odenek || '',
@@ -217,25 +214,17 @@ export function ButceVeOdenekCard({
 
     setSaving(true)
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE DATA_TeminDosyasi 
-         SET odenek_tertibi = ?, 
-             kullanilabilir_odenek = ?, 
-             butce_yili = ?, 
-             odenek_kalemi = ?, 
-             butce_gerekce = ?,
-             updated_at = CURRENT_TIMESTAMP 
-         WHERE id = ?`,
-        [
-          formData.odenekTertibi,
-          formData.kullanilabilirOdenek,
-          formData.butceYili,
-          formData.odenekKalemi,
-          formData.butceGerekce,
-          activeDosyaId
-        ]
-      )
+      await getProcurementClient().updateDosyaFields({
+        dosyaId: activeDosyaId,
+        touchUpdatedAt: true,
+        fields: {
+          odenek_tertibi: formData.odenekTertibi,
+          kullanilabilir_odenek: formData.kullanilabilirOdenek,
+          butce_yili: formData.butceYili,
+          odenek_kalemi: formData.odenekKalemi,
+          butce_gerekce: formData.butceGerekce
+        }
+      })
 
       setSavedSuccess(true)
       setTimeout(() => setSavedSuccess(false), 3000)

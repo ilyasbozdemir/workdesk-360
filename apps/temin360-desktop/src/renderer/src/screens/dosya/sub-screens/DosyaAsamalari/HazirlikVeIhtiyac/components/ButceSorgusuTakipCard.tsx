@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { getProcurementClient } from "@renderer/services/procurement/procurementClient";
 import { useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Clock, Coins, ExternalLink, ReceiptText, Save } from "lucide-react";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
@@ -49,15 +50,11 @@ export function ButceSorgusuTakipCard({
     setLoading(true);
     setSavedAt(null);
 
-    window.electron.ipcRenderer
-      .invoke(
-        "db:query",
-        "SELECT butce_yili, butce_tertibi, kullanilabilir_odenek FROM DATA_TeminDosyasi WHERE id = ?",
-        [activeDosyaId],
-      )
-      .then((res: { success?: boolean; data?: Array<Record<string, unknown>> }) => {
-        if (!active || !res?.success || !res.data?.[0]) return;
-        const row = res.data[0];
+    getProcurementClient()
+      .getDosyaSummaryFields(activeDosyaId)
+      .then((res) => {
+        if (!active || !res?.success || !res.data) return;
+        const row = res.data as unknown as Record<string, unknown>;
         setForm({
           butceYili: row.butce_yili != null && String(row.butce_yili).trim() !== ""
             ? String(row.butce_yili)
@@ -89,21 +86,15 @@ export function ButceSorgusuTakipCard({
     setSaving(true);
     try {
       const yilNum = Number.parseInt(form.butceYili.trim(), 10);
-      await window.electron.ipcRenderer.invoke(
-        "db:run",
-        `UPDATE DATA_TeminDosyasi
-         SET butce_yili = ?,
-             butce_tertibi = ?,
-             kullanilabilir_odenek = ?,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [
-          Number.isFinite(yilNum) ? yilNum : null,
-          form.butceTertibi.trim() || null,
-          form.kullanilabilirOdenek.trim() || null,
-          activeDosyaId,
-        ],
-      );
+      await getProcurementClient().updateDosyaFields({
+        dosyaId: activeDosyaId,
+        touchUpdatedAt: true,
+        fields: {
+          butce_yili: Number.isFinite(yilNum) ? yilNum : null,
+          butce_tertibi: form.butceTertibi.trim() || null,
+          kullanilabilir_odenek: form.kullanilabilirOdenek.trim() || null,
+        },
+      });
       setSavedAt(Date.now());
     } catch (err) {
       console.error("Bütçe bilgileri kaydedilemedi:", err);
