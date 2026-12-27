@@ -1,75 +1,80 @@
-import React, { useState, useMemo } from 'react'
-import { useButceKodHooks, parseButceKod, ButceKod } from './index.hooks'
-import { copyToClipboard } from '../../utils/copyToClipboard'
-import { ButceKodHeader } from './components/ButceKodHeader'
-import { ButceKodStats } from './components/ButceKodStats'
-import { ButceKodTable, TabType } from './components/ButceKodTable'
-import { ButceKodModal } from './components/ButceKodModal'
-import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import React, { useMemo, useState } from "react";
+import { ButceKod, parseButceKod, useButceKodHooks } from "./index.hooks";
+import { copyToClipboard } from "../../utils/copyToClipboard";
+import { ButceKodHeader } from "./components/ButceKodHeader";
+import { ButceKodStats } from "./components/ButceKodStats";
+import { ButceKodTable, TabType } from "./components/ButceKodTable";
+import { ButceKodModal } from "./components/ButceKodModal";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 
 export default function ButceKodScreen(): React.JSX.Element {
-  const { butceKodList, isLoading, addButceKod, updateButceKod, deleteButceKod } =
-    useButceKodHooks()
+  const {
+    butceKodList,
+    isLoading,
+    addButceKod,
+    updateButceKod,
+    deleteButceKod,
+  } = useButceKodHooks();
 
-  const [search, setSearch] = useState('')
-  const [selectedTab, setSelectedTab] = useState<TabType>('all')
+  const [search, setSearch] = useState("");
+  const [selectedTab, setSelectedTab] = useState<TabType>("all");
 
   // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [editingItem, setEditingItem] = useState<ButceKod | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ButceKod | null>(null);
 
   // Form State
-  const [formKod, setFormKod] = useState('')
-  const [formHesapKodu, setFormHesapKodu] = useState('')
-  const [formHesapAdi, setFormHesapAdi] = useState('')
-  const [formButceTuru, setFormButceTuru] = useState('Mal Alımı')
-  const [formAciklama, setFormAciklama] = useState('')
-  const [formAktifMi, setFormAktifMi] = useState(1)
+  const [formKod, setFormKod] = useState("");
+  const [formHesapKodu, setFormHesapKodu] = useState("");
+  const [formHesapAdi, setFormHesapAdi] = useState("");
+  const [formButceTuru, setFormButceTuru] = useState("Mal Alımı");
+  const [formAciklama, setFormAciklama] = useState("");
+  const [formAktifMi, setFormAktifMi] = useState(1);
 
-  const [copiedKod, setCopiedKod] = useState<string | null>(null)
+  const [copiedKod, setCopiedKod] = useState<string | null>(null);
 
   const handleCopy = async (text: string): Promise<void> => {
-    await copyToClipboard(text)
-    setCopiedKod(text)
-    setTimeout(() => setCopiedKod(null), 2000)
-  }
+    await copyToClipboard(text);
+    setCopiedKod(text);
+    setTimeout(() => setCopiedKod(null), 2000);
+  };
 
   // Open Add Modal
   const handleOpenAdd = (): void => {
-    setEditingItem(null)
-    setFormKod('')
-    setFormHesapKodu('')
-    setFormHesapAdi('')
-    setFormButceTuru('Mal Alımı')
-    setFormAciklama('')
-    setFormAktifMi(1)
-    setIsModalOpen(true)
-  }
+    setEditingItem(null);
+    setFormKod("");
+    setFormHesapKodu("");
+    setFormHesapAdi("");
+    setFormButceTuru("Mal Alımı");
+    setFormAciklama("");
+    setFormAktifMi(1);
+    setIsModalOpen(true);
+  };
 
   // Open Edit Modal
   const handleOpenEdit = (item: ButceKod): void => {
-    setEditingItem(item)
-    setFormKod(item.kod)
-    setFormHesapKodu(item.hesap_kodu || item.kod)
-    setFormHesapAdi(item.hesap_adi)
-    setFormButceTuru(item.butce_turu || 'Mal Alımı')
-    setFormAciklama(item.aciklama || '')
-    setFormAktifMi(item.aktif_mi)
-    setIsModalOpen(true)
-  }
+    setEditingItem(item);
+    setFormKod(item.kod);
+    setFormHesapKodu(item.hesap_kodu || item.kod);
+    setFormHesapAdi(item.hesap_adi);
+    setFormButceTuru(item.butce_turu || "Mal Alımı");
+    setFormAciklama(item.aciklama || "");
+    setFormAktifMi(item.aktif_mi);
+    setIsModalOpen(true);
+  };
 
   // Save (Add / Update)
   const handleSave = async (e: React.FormEvent): Promise<void> => {
-    e.preventDefault()
+    e.preventDefault();
     if (!formKod.trim() || !formHesapAdi.trim()) {
       await dialogs.alert({
-        message: 'Lütfen Bütçe Kodu ve Hesap Adı alanlarını doldurunuz.',
-        variant: 'warning'
-      })
-      return
+        message: "Lütfen Bütçe Kodu ve Hesap Adı alanlarını doldurunuz.",
+        variant: "warning",
+      });
+      return;
     }
 
-    const parsed = parseButceKod(formKod)
+    const parsed = parseButceKod(formKod);
 
     try {
       if (editingItem) {
@@ -85,8 +90,8 @@ export default function ButceKodScreen(): React.JSX.Element {
           duzey_1: parsed.duzey_1,
           duzey_2: parsed.duzey_2,
           duzey_3: parsed.duzey_3,
-          duzey_4: parsed.duzey_4
-        })
+          duzey_4: parsed.duzey_4,
+        });
       } else {
         await addButceKod({
           kod: formKod.trim(),
@@ -99,69 +104,84 @@ export default function ButceKodScreen(): React.JSX.Element {
           duzey_1: parsed.duzey_1,
           duzey_2: parsed.duzey_2,
           duzey_3: parsed.duzey_3,
-          duzey_4: parsed.duzey_4
-        })
+          duzey_4: parsed.duzey_4,
+        });
       }
-      setIsModalOpen(false)
+      setIsModalOpen(false);
     } catch (err: unknown) {
       await dialogs.alert({
-        message: 'Kaydetme hatası: ' + (err instanceof Error ? err.message : String(err)),
-        variant: 'danger'
-      })
+        message: "Kaydetme hatası: " +
+          (err instanceof Error ? err.message : String(err)),
+        variant: "danger",
+      });
     }
-  }
+  };
 
   // Delete
   const handleDelete = async (item: ButceKod): Promise<void> => {
     const confirmed = await dialogs.confirm({
-      message: `"${item.kod} - ${item.hesap_adi}" bütçe kodunu silmek istediğinize emin misiniz?`,
-      variant: 'danger'
-    })
+      message:
+        `"${item.kod} - ${item.hesap_adi}" bütçe kodunu silmek istediğinize emin misiniz?`,
+      variant: "danger",
+    });
     if (confirmed) {
       try {
-        await deleteButceKod(item.id)
+        await deleteButceKod(item.id);
       } catch (err: unknown) {
         await dialogs.alert({
-          message: 'Silme hatası: ' + (err instanceof Error ? err.message : String(err)),
-          variant: 'danger'
-        })
+          message: "Silme hatası: " +
+            (err instanceof Error ? err.message : String(err)),
+          variant: "danger",
+        });
       }
     }
-  }
+  };
 
   // Filtering
   const filteredList = useMemo(() => {
     return butceKodList.filter((item) => {
       // Tab filter
-      if (selectedTab === 'level4' && item.duzey !== 4) return false
-      if (selectedTab === 'upper' && item.duzey === 4) return false
-      if (selectedTab === 'mal' && item.butce_turu !== 'Mal Alımı') return false
-      if (selectedTab === 'hizmet' && item.butce_turu !== 'Hizmet Alımı') return false
-      if (selectedTab === 'yapim' && item.butce_turu !== 'Yapım İşi') return false
-      if (selectedTab === 'danismanlik' && item.butce_turu !== 'Danışmanlık') return false
+      if (selectedTab === "level4" && item.duzey !== 4) return false;
+      if (selectedTab === "upper" && item.duzey === 4) return false;
+      if (selectedTab === "mal" && item.butce_turu !== "Mal Alımı") {
+        return false;
+      }
+      if (selectedTab === "hizmet" && item.butce_turu !== "Hizmet Alımı") {
+        return false;
+      }
+      if (selectedTab === "yapim" && item.butce_turu !== "Yapım İşi") {
+        return false;
+      }
+      if (selectedTab === "danismanlik" && item.butce_turu !== "Danışmanlık") {
+        return false;
+      }
 
       // Search filter
-      if (!search.trim()) return true
-      const q = search.toLowerCase()
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
       return (
         item.kod.toLowerCase().includes(q) ||
         item.hesap_adi.toLowerCase().includes(q) ||
         (item.hesap_kodu && item.hesap_kodu.toLowerCase().includes(q)) ||
         (item.aciklama && item.aciklama.toLowerCase().includes(q)) ||
         (item.butce_turu && item.butce_turu.toLowerCase().includes(q))
-      )
-    })
-  }, [butceKodList, selectedTab, search])
+      );
+    });
+  }, [butceKodList, selectedTab, search]);
 
   // Stats
   const stats = useMemo(() => {
-    const total = butceKodList.length
-    const level4Count = butceKodList.filter((k) => k.duzey === 4).length
-    const malCount = butceKodList.filter((k) => k.butce_turu === 'Mal Alımı').length
-    const hizmetCount = butceKodList.filter((k) => k.butce_turu === 'Hizmet Alımı').length
-    const yapimCount = butceKodList.filter((k) => k.butce_turu === 'Yapım İşi').length
-    return { total, level4Count, malCount, hizmetCount, yapimCount }
-  }, [butceKodList])
+    const total = butceKodList.length;
+    const level4Count = butceKodList.filter((k) => k.duzey === 4).length;
+    const malCount = butceKodList.filter((k) =>
+      k.butce_turu === "Mal Alımı"
+    ).length;
+    const hizmetCount =
+      butceKodList.filter((k) => k.butce_turu === "Hizmet Alımı").length;
+    const yapimCount =
+      butceKodList.filter((k) => k.butce_turu === "Yapım İşi").length;
+    return { total, level4Count, malCount, hizmetCount, yapimCount };
+  }, [butceKodList]);
 
   return (
     <div className="p-6 max-w-400 mx-auto space-y-6">
@@ -202,5 +222,5 @@ export default function ButceKodScreen(): React.JSX.Element {
         onSave={handleSave}
       />
     </div>
-  )
+  );
 }
