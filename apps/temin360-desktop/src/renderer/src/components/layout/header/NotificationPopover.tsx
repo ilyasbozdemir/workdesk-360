@@ -45,6 +45,31 @@ function formatShortTime(iso: string | null): string {
   }
 }
 
+interface NotificationStatus {
+  running: boolean
+  scanning: boolean
+  enabled: boolean
+  desktopNotificationsEnabled: boolean
+  intervalMs: number
+  lastScanAt: string | null
+  lastScannedDossiers: number
+  lastFindingCount: number
+  lastNewAlertsCount: number
+  lastError: string | null
+  workspaceOpen: boolean
+}
+
+type NotifFilter = 'all' | 'unread' | 'error' | 'warning'
+
+function formatShortTime(iso: string | null): string {
+  if (!iso) return 'Henüz yok'
+  try {
+    return new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return iso
+  }
+}
+
 export const NotificationPopover = React.memo(function NotificationPopover(): React.JSX.Element {
   const [isOpen, setIsOpen] = useState(false)
   const [notifications, setNotifications] = useState<any[]>([])
