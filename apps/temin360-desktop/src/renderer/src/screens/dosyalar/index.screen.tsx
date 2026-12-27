@@ -72,7 +72,7 @@ export default function DosyalarScreen(): React.ReactNode {
   } = useDosyalarScreenLogic()
 
   return (
-    <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-900 p-4 md:p-6 overflow-hidden gap-4 select-none">
+    <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-900 p-4 md:p-6 overflow-hidden gap-4">
       <DosyalarPageHeader
         viewMode={viewMode}
         setViewMode={setViewMode}

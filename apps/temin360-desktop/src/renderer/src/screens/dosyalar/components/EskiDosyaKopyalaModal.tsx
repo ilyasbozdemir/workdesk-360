@@ -438,7 +438,7 @@ export function EskiDosyaKopyalaModal({
                   {/* Kalemler Checkbox */}
                   <label
                     className={cn(
-                      "flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none",
+                      "flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer",
                       formData.cloneItems
                         ? "border-blue-500/50 bg-blue-50/40 dark:bg-blue-950/20"
                         : "border-slate-200 dark:border-slate-800 opacity-60 hover:opacity-100",
@@ -474,7 +474,7 @@ export function EskiDosyaKopyalaModal({
                   {/* Firmalar Checkbox */}
                   <label
                     className={cn(
-                      "flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none",
+                      "flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer",
                       formData.cloneFirms
                         ? "border-indigo-500/50 bg-indigo-50/40 dark:bg-indigo-950/20"
                         : "border-slate-200 dark:border-slate-800 opacity-60 hover:opacity-100",
@@ -510,7 +510,7 @@ export function EskiDosyaKopyalaModal({
                   {/* Komisyon Üyeleri Checkbox */}
                   <label
                     className={cn(
-                      "flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none",
+                      "flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer",
                       formData.cloneCommissions
                         ? "border-amber-500/50 bg-amber-50/40 dark:bg-amber-950/20"
                         : "border-slate-200 dark:border-slate-800 opacity-60 hover:opacity-100",
