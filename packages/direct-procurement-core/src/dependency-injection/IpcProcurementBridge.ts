@@ -232,6 +232,8 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // Test Ekranları Snapshot Kanalları
+    TEST_EKRANLARI_LIST_SNAPSHOTS: "procurement:test-ekranlari:list-snapshots",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -3506,6 +3508,14 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
+            );
+        },
+        async listTestEkranlariSnapshots(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.TEST_EKRANLARI_LIST_SNAPSHOTS,
+                { dosyaId },
             );
         },
     };

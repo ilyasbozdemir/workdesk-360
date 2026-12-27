@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useWorkspaceStore } from "@renderer/store/workspaceStore";
+import { getProcurementClient } from "@renderer/services/procurement/procurementClient";
 import {
   Calendar,
   ChevronDown,
@@ -66,23 +67,15 @@ export default function TestEkranlariScreen({
         setLoading(true);
         setError(null);
 
-        const res = await window.electron.ipcRenderer.invoke(
-          "db:query",
-          `SELECT *
-           FROM DATA_TeminBelgeSnapshot
-           WHERE dosya_id = ?
-             AND is_deleted = 0
-           ORDER BY updated_at DESC`,
-          [activeDosyaId],
-        );
+        const res = await getProcurementClient().listTestEkranlariSnapshots(activeDosyaId);
 
         if (cancelled) return;
 
         if (res.success && Array.isArray(res.data)) {
-          setBelgeler(res.data);
+          setBelgeler(res.data as BelgeSnapshot[]);
         } else {
           setBelgeler([]);
-          setError(res.error || "Snapshot kayıtları alınamadı.");
+          setError(!res.success ? res.error.message : "Snapshot kayıtları alınamadı.");
         }
       } catch (err: any) {
         if (cancelled) return;
