@@ -44,6 +44,7 @@ const ROUTE_BY_DOSYA_ADI: Record<string, string> = {
   'ihale-onay-belgesi': '/dosya/onay/ihale-onay',
   'idare-onay-belgesi': '/dosya/onay/ihale-onay',
   'butce-sorgusu': '/dosya/onay/butce-sorgu',
+  'odenek-ve-limit-durumu': '/dosya/onay/odenek-limit-durumu',
   'harcama-talimati': '/dosya/harcama/talimat',
   'harcama-pusulasi': '/dosya/harcama/pusula',
   'hakedis-raporu': '/dosya/cikti-merkezi',

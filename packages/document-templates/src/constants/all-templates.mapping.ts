@@ -17,6 +17,7 @@ export const FiyatArastirmasiMapping: ProcessMapping = getTemplateMapping('fiyat
 export const PiyasaFiyatArastirmaTutanagiMapping: ProcessMapping = getTemplateMapping('piyasa-fiyat-arastirma-tutanagi')
 export const TeklifMektubuDagitimCizelgesiMapping: ProcessMapping = getTemplateMapping('teklif-mektubu-dagitim-cizelgesi')
 export const ButceSorgusuMapping: ProcessMapping = getTemplateMapping('butce-sorgusu')
+export const OdenekVeLimitDurumuMapping: ProcessMapping = getTemplateMapping('odenek-ve-limit-durumu')
 export const DogrudanTeminOnayBelgesiMapping: ProcessMapping = getTemplateMapping('dogrudan-temin-onay-belgesi')
 export const DogrudanTeminSonucOnayBelgesiMapping: ProcessMapping = DogrudanTeminOnayBelgesiMapping
 export const DogrudanTeminSozlesmesiMapping: ProcessMapping = getTemplateMapping('dogrudan-temin-sozlesmesi')
@@ -78,6 +79,7 @@ export const ALL_TEMPLATE_MAPPINGS: Record<string, ProcessMapping> = {
   'piyasa-fiyat-arastirma-tutanagi': PiyasaFiyatArastirmaTutanagiMapping,
   'teklif-mektubu-dagitim-cizelgesi': TeklifMektubuDagitimCizelgesiMapping,
   'butce-sorgusu': ButceSorgusuMapping,
+  'odenek-ve-limit-durumu': OdenekVeLimitDurumuMapping,
   'dogrudan-temin-onay-belgesi': DogrudanTeminOnayBelgesiMapping,
   'dogrudan-temin-sozlesmesi': DogrudanTeminSozlesmesiMapping,
   'dogrudan-temin-dosyasi': DogrudanTeminDosyasiMapping,

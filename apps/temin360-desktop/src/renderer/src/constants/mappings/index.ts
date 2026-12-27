@@ -34,6 +34,7 @@ export const screenTemplateMap: Record<string, string> = {
   '/dosya/onay/dt-onay': 'dogrudan-temin-onay-belgesi',
   '/dosya/onay/ihale-onay': 'idare-onay-belgesi',
   '/dosya/onay/butce-sorgu': 'butce-sorgusu',
+  '/dosya/onay/odenek-limit-durumu': 'odenek-ve-limit-durumu',
   '/dosya/harcama/pusula': 'harcama-pusulasi',
 
   // Wizard subscreen fallbacks

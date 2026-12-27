@@ -2,6 +2,7 @@ export const TEMPLATE_ID = {
   IHTIYAC_LISTESI: 'ihtiyac-listesi',
   IHTIYAC_TALEP_FORMU: 'ihtiyac-talep-formu',
   TASINIR_KAYIT_YETKILISI_GORUSU: 'tasinir-kayit-yetkilisi-gorusu',
+  ODENEK_VE_LIMIT_DURUMU: 'odenek-ve-limit-durumu',
   HARCAMA_TALIMATI: 'harcama-talimati',
   ONAY_BELGESI: 'onay-belgesi',
   PIYASA_FIYAT_ARASTIRMASI_ONAY_BELGESI: 'piyasa-fiyat-arastirmasi-onay-belgesi',

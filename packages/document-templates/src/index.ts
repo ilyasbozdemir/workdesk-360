@@ -142,6 +142,9 @@ export * from "./templates/tasinir-kayit-yetkilisi-gorusu/TasinirKayitYetkilisiG
 export * from "./templates/butce-sorgusu/ButceSorgusu.schema";
 export * from "./templates/butce-sorgusu/ButceSorgusu.template";
 
+export * from "./templates/odenek-ve-limit-durumu/OdenekVeLimitDurumu.schema";
+export * from "./templates/odenek-ve-limit-durumu/OdenekVeLimitDurumu.template";
+
 export * from "./templates/teknik-sartname/TeknikSartname.schema";
 export * from "./templates/teknik-sartname/TeknikSartname.template";
 

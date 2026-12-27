@@ -37,6 +37,7 @@ export const V2_TEMPLATES_MAP: Record<string, TemplateComponentType> = {
   DogrudanTeminSozlesmesi: Templates
     .DogrudanTeminSozlesmesi as TemplateComponentType,
   ButceSorgusu: Templates.ButceSorgusu as TemplateComponentType,
+  OdenekVeLimitDurumu: Templates.OdenekVeLimitDurumu as TemplateComponentType,
   SozlesmeyeDavet: Templates.SozlesmeyeDavet as TemplateComponentType,
   MuayeneKabulKomisyonu: Templates
     .MuayeneKabulKomisyonu as TemplateComponentType,

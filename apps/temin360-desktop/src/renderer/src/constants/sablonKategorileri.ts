@@ -49,6 +49,7 @@ export const SABLON_KATEGORILERI: SablonKategori[] = [
     klasorAdi: '3-siparis-ve-sozlesme',
     sablonlar: [
       'butce-sorgusu',
+      'odenek-ve-limit-durumu',
       'dogrudan-temin-sozlesmesi',
       'dogrudan-temin-sozlesmesi-alternatif',
       'dogrudan-temin-sozlesmesi-uzun',

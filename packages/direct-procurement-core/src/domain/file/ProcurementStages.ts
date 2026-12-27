@@ -101,6 +101,7 @@ export const STAGE_DOCUMENT_ITEMS: Record<number, StageDocumentItem[]> = {
     { id: "birim-fiyat-teklif-mektubu", label: "Birim Fiyat Teklif Mektubu" },
     { id: "dagitim-cizelgesi", label: "Dağıtım Çizelgesi" },
     { id: "butce-sorgusu", label: "Bütçe Sorgusu" },
+    { id: "odenek-ve-limit-durumu", label: "Ödenek ve Limit Durumu" },
   ],
 
   // 3. Aşama: Yüklenici & Sipariş İşlemleri
