@@ -101,119 +101,61 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
         const ipc = (window as any)?.electron?.ipcRenderer
         if (!ipc) return
 
-        const [pRes, bRes, kRes] = await Promise.all([
-          ipc.invoke('db:query', 'SELECT * FROM TANIM_Personel WHERE aktif_mi = 1 ORDER BY ad_soyad ASC'),
-          ipc.invoke('db:query', 'SELECT * FROM TANIM_Birim WHERE aktif_mi = 1 ORDER BY birim_adi ASC'),
-          ipc.invoke('db:query', 'SELECT * FROM TANIM_Kurum LIMIT 1')
-        ])
+        const bootRes = await getProcurementClient(ipc).getRotaBootstrapData({
+          dosyaId: activeDosyaId ?? null
+        })
 
-        if (!mounted) return
-        if (pRes?.success && Array.isArray(pRes.data)) {
-          setPersonelListesi(pRes.data)
-        }
-        let loadedBirimler: any[] = []
-        if (bRes?.success && Array.isArray(bRes.data)) {
-          loadedBirimler = [...bRes.data]
-          setBirimListesi(loadedBirimler)
-        }
-        if (kRes?.success && Array.isArray(kRes.data) && kRes.data[0]) {
-          setKurumInfo(kRes.data[0])
+        if (!mounted || !bootRes.success || !bootRes.data) return
+        setPersonelListesi(bootRes.data.personel || [])
+        const loadedBirimler = [...(bootRes.data.birimler || [])]
+        setBirimListesi(loadedBirimler)
+        if (bootRes.data.kurum) {
+          setKurumInfo(bootRes.data.kurum)
         }
 
-        if (activeDosyaId) {
-          const dRes = await ipc.invoke(
-            'db:query',
-            'SELECT * FROM DATA_TeminDosyasi WHERE id = ?',
-            [activeDosyaId]
-          )
-          if (mounted && dRes?.success && dRes.data?.[0]) {
-            const dRow = dRes.data[0]
-            setDosyaInfo(dRow)
+        if (activeDosyaId && bootRes.data.dosya) {
+          const dRow = bootRes.data.dosya
+          setDosyaInfo(dRow)
+          setDosyaKomisyonListesi(bootRes.data.komisyonlar || [])
 
-            // Aktif dosyanın komisyon atamalarını çek (sourceResolvers ile birebir aynı JOIN kuralları)
-            try {
-              const komRes = await ipc.invoke(
-                'db:query',
-                `SELECT tk.*, 
-                        COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as resolved_ad_soyad,
-                        p.unvan as personel_unvan,
-                        COALESCE(NULLIF(tk.birim, ''), NULLIF(p.birim, ''), '') as resolved_birim
-                 FROM DATA_TeminKomisyon tk
-                 LEFT JOIN TANIM_Personel p ON (
-                   (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
-                   OR
-                   ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
-                 )
-                 WHERE tk.temin_dosya_id = ? AND (tk.belgede_goster = 1 OR tk.belgede_goster IS NULL)
-                 ORDER BY tk.id ASC`,
-                [activeDosyaId]
-              )
-              if (mounted && komRes?.success && Array.isArray(komRes.data)) {
-                setDosyaKomisyonListesi(komRes.data)
-              }
-            } catch (komErr) {
-              console.warn('Dosya komisyon üyeleri yüklenemedi:', komErr)
-            }
-
-            // Dosyanın "İhalesi Yapılacak Birim / Müdürlük" alanı TANIM_Birim'de yoksa otomatik ekle ve bağla
-            const rawDosyaBirim = String(
-              dRow.birim || dRow.harcama_birimi || dRow.antet_ek_satir || ''
-            ).trim()
-            if (rawDosyaBirim) {
-              const lowerTarget = rawDosyaBirim.toLocaleLowerCase('tr-TR')
-              const existingBirim = loadedBirimler.find(
-                (b) =>
-                  (dRow.birim_id && Number(b.id) === Number(dRow.birim_id)) ||
-                  String(b.birim_adi || b.ad || '')
-                    .trim()
-                    .toLocaleLowerCase('tr-TR') === lowerTarget
-              )
-              if (!existingBirim) {
-                try {
-                  const upperTitle = rawDosyaBirim.toLocaleUpperCase('tr-TR')
-                  const defaultMakam =
-                    dRow.sunulacak_makam ||
-                    (upperTitle.endsWith('MÜDÜRLÜĞÜ')
-                      ? `${upperTitle}NE`
-                      : upperTitle.endsWith('BAŞKANLIĞI')
-                      ? `${upperTitle}NA`
-                      : `${upperTitle} MAKAMINA`)
-                  const insRes = await ipc.invoke(
-                    'db:run',
-                    `INSERT INTO TANIM_Birim (ad, birim_adi, antet_ek_satir, sunum_makami, ihtiyac_yeri_eki, aktif_mi)
-                     VALUES (?, ?, ?, ?, ?, 1)`,
-                    [
-                      rawDosyaBirim,
-                      rawDosyaBirim,
-                      dRow.antet_ek_satir || rawDosyaBirim,
-                      defaultMakam,
-                      dRow.ihtiyac_yeri || `${rawDosyaBirim} Hizmet Binası`
-                    ]
+          // Dosyanın "İhalesi Yapılacak Birim / Müdürlük" alanı TANIM_Birim'de yoksa otomatik ekle ve bağla
+          const rawDosyaBirim = String(
+            dRow.birim || dRow.harcama_birimi || dRow.antet_ek_satir || ''
+          ).trim()
+          if (rawDosyaBirim) {
+            const lowerTarget = rawDosyaBirim.toLocaleLowerCase('tr-TR')
+            const existingBirim = loadedBirimler.find(
+              (b) =>
+                (dRow.birim_id && Number(b.id) === Number(dRow.birim_id)) ||
+                String(b.birim_adi || b.ad || '')
+                  .trim()
+                  .toLocaleLowerCase('tr-TR') === lowerTarget
+            )
+            if (!existingBirim) {
+              try {
+                const upperTitle = rawDosyaBirim.toLocaleUpperCase('tr-TR')
+                const defaultMakam =
+                  dRow.sunulacak_makam ||
+                  (upperTitle.endsWith('MÜDÜRLÜĞÜ')
+                    ? `${upperTitle}NE`
+                    : upperTitle.endsWith('BAŞKANLIĞI')
+                    ? `${upperTitle}NA`
+                    : `${upperTitle} MAKAMINA`)
+                const linkRes = await getProcurementClient(ipc).autoLinkRotaDosyaBirim({
+                  dosyaId: activeDosyaId,
+                  birimAdi: rawDosyaBirim,
+                  antetEkSatir: dRow.antet_ek_satir || rawDosyaBirim,
+                  sunumMakami: defaultMakam,
+                  ihtiyacYeriEki: dRow.ihtiyac_yeri || `${rawDosyaBirim} Hizmet Binası`
+                })
+                if (mounted && linkRes.success && linkRes.data?.birim) {
+                  const createdBirim = linkRes.data.birim
+                  setBirimListesi((prev) => [...prev, createdBirim])
+                  setDosyaInfo((prev: any) =>
+                    prev ? { ...prev, birim_id: prev.birim_id || createdBirim.id } : prev
                   )
-                  if (insRes?.success && insRes.lastInsertRowid) {
-                    const newBirimId = Number(insRes.lastInsertRowid)
-                    await ipc.invoke(
-                      'db:run',
-                      'UPDATE DATA_TeminDosyasi SET birim_id = ? WHERE id = ? AND (birim_id IS NULL OR birim_id = 0)',
-                      [newBirimId, activeDosyaId]
-                    )
-                    const createdBirim = {
-                      id: newBirimId,
-                      birim_adi: rawDosyaBirim,
-                      antet_ek_satir: dRow.antet_ek_satir || rawDosyaBirim,
-                      sunum_makami: defaultMakam,
-                      ihtiyac_yeri_eki: dRow.ihtiyac_yeri || `${rawDosyaBirim} Hizmet Binası`,
-                      aktif_mi: 1
-                    }
-                    if (mounted) {
-                      setBirimListesi((prev) => [...prev, createdBirim])
-                      setDosyaInfo((prev: any) =>
-                        prev ? { ...prev, birim_id: prev.birim_id || newBirimId } : prev
-                      )
-                    }
-                  }
-                } catch {}
-              }
+                }
+              } catch {}
             }
           }
         }
