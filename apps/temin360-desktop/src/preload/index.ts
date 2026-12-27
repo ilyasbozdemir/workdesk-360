@@ -343,7 +343,19 @@ const allowedChannels = new Set([
   // Şablon Doğrulama Channels
   'sablon-dogrulama:get',
   'sablon-dogrulama:list',
-  'sablon-dogrulama:save'
+  'sablon-dogrulama:save',
+  // Ambar, Stok, Hareket & TİF Channels
+  'ambar:list',
+  'ambar:create',
+  'ambar:update',
+  'ambar:delete',
+  'ambar:stok:list',
+  'ambar:hareket:list',
+  'ambar:hareket:create',
+  'ambar:tif:list',
+  'ambar:tif:create',
+  'ambar:tif:delete',
+  'ambar:tif:update-durum'
 ])
 
 // Native Dialogs synchronous bridge for standard alert() and confirm() APIs
@@ -390,6 +402,7 @@ const allowedListenChannels = new Set([
   'workspace:dirty-changed',
   'workspace:gdrive-status',
   'network:db-pushed',
+  'network:db-pulled',
   'sync:document-updated',
   'notifications:updated'
 ])

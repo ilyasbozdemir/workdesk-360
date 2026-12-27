@@ -20,6 +20,7 @@ import { registerExportIpcHandlers } from '../export/ElectronExportHandlers'
 import { registerFaturaHandlers } from './fatura/faturaHandlers'
 import { registerSearchHandlers } from './search/searchHandlers'
 import { registerSablonDogrulamaHandlers } from './sablonDogrulama/sablonDogrulamaHandlers'
+import { registerAmbarIpcHandlers } from './ambar.ipc'
 import { registerSecurityIpcHandlers } from './security.ipc'
 import { registerTelemetryIpcHandlers, getMainTelemetry } from '../telemetry'
 import { registerNotificationIpcHandlers } from '../notifications/notificationHandlers'
@@ -76,6 +77,7 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('Fatura', () => registerFaturaHandlers(() => workspaceManager.getDb()))
   safeRegister('Search', () => registerSearchHandlers(() => workspaceManager.getDb()))
   safeRegister('SablonDogrulama', () => registerSablonDogrulamaHandlers(() => workspaceManager.getDb()))
+  safeRegister('Ambar', () => registerAmbarIpcHandlers())
   safeRegister('Security', () => registerSecurityIpcHandlers())
   safeRegister('Telemetry', () => registerTelemetryIpcHandlers())
   safeRegister('Notifications', () => registerNotificationIpcHandlers())
