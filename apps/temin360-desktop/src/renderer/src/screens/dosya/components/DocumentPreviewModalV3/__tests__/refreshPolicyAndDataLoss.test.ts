@@ -127,6 +127,70 @@ describe("TEMİN 360 — Belge Veri Kaybı Düzeltme ve Regresyon Testleri", () 
               return { success: true, id: 1, updatedAt: record.updatedAt };
             }
 
+            if (channel === "procurement:ihtiyac-raporu:get") {
+              const id = Number(sqlOrPayload?.id);
+              return { success: true, data: mockRaporTable.get(id) || null };
+            }
+
+            if (channel === "procurement:ihtiyac-raporu:get-kalemler") {
+              const id = Number(sqlOrPayload?.raporId);
+              return { success: true, data: mockRaporKalemTable.get(id) || [] };
+            }
+
+            if (channel === "procurement:ihtiyac-raporu:save-snapshot") {
+              const raporId = Number(sqlOrPayload?.raporId);
+              const templateId = String(sqlOrPayload?.templateId || "");
+              const data = (sqlOrPayload?.data || {}) as Record<string, any>;
+              const existing = mockRaporTable.get(raporId);
+              if (!existing) {
+                return {
+                  success: false,
+                  error: { code: "NOT_FOUND", message: "Rapor bulunamadı" },
+                };
+              }
+              let existingSnapshots: Record<string, any> = {};
+              if (existing.belge_snapshot_json) {
+                try {
+                  existingSnapshots = JSON.parse(existing.belge_snapshot_json);
+                } catch {
+                  existingSnapshots = {};
+                }
+              }
+              existingSnapshots[templateId] = data;
+              const updated = {
+                ...existing,
+                baslik: data.dosyaKonusu ?? existing.baslik,
+                gerekce: data.gerekce ?? existing.gerekce,
+                evrak_sayisi: data.evrakSayisi ?? existing.evrak_sayisi,
+                belge_snapshot_json: JSON.stringify(existingSnapshots),
+              };
+              mockRaporTable.set(raporId, updated);
+              if (Array.isArray(data.ihtiyacKalemleri)) {
+                mockRaporKalemTable.set(
+                  raporId,
+                  data.ihtiyacKalemleri.map((k: any, idx: number) => ({
+                    id: idx + 1,
+                    rapor_id: raporId,
+                    sira_no: k.siraNo ?? idx + 1,
+                    kalem_adi: k.malzemeAdi ?? k.kalem_adi ?? "",
+                    tipi: k.tipi ?? "Mal",
+                    birim: k.birimi ?? k.birim ?? "Adet",
+                    miktar: k.miktar ?? 1,
+                    kdv_orani: k.kdvOrani ?? k.kdv_orani ?? 20,
+                    tahmini_birim_fiyat:
+                      k.tahminiBirimFiyat ?? k.tahmini_birim_fiyat ?? 0,
+                  })),
+                );
+              }
+              return {
+                success: true,
+                data: {
+                  rapor: updated,
+                  linkedDosyaId: updated.temin_dosya_id ?? null,
+                },
+              };
+            }
+
             if (
               channel === "db:query" || channel === "db:queryFirst" ||
               channel === "db:run"
