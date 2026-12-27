@@ -19,6 +19,7 @@ import {
 } from "../../../../shared/monthlyClosingRule";
 import { APP_ROUTES } from "../../constants/routeConstants";
 import { useWorkspaceStore } from "../../store/workspaceStore";
+import { useSettingsStore } from "../../store/settingsStore";
 import { usePrintQueueStore } from "../../store/printQueueStore";
 import { getProcurementClient } from "../../services/procurement/procurementClient";
 import { formatTRY } from "../../utils/formatters";
@@ -50,9 +51,19 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
   const [ekapNoInput, setEkapNoInput] = useState("");
   const [ekapSentInput, setEkapSentInput] = useState(false);
 
+  const monthlyClosingRuleSettings = useSettingsStore(
+    (s) => s.monthlyClosingRuleSettings,
+  );
+
   const closingInfo = useMemo(
-    () => getCurrentMonthlyClosingInfo(new Date()),
-    [],
+    () =>
+      getCurrentMonthlyClosingInfo(new Date(), {
+        deadlineDay: monthlyClosingRuleSettings.deadlineDay,
+        shiftOnHoliday: monthlyClosingRuleSettings.shiftOnHoliday,
+        approachingDays: monthlyClosingRuleSettings.approachingDays,
+        extraHolidays: monthlyClosingRuleSettings.extraHolidays,
+      }),
+    [monthlyClosingRuleSettings],
   );
 
   const getErrorMessage = (err: unknown, fallback: string): string => {
