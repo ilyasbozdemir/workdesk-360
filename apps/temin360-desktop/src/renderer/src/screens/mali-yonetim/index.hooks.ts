@@ -105,7 +105,7 @@ export function useBkmybsMaliYonetim(): UseBkmybsMaliYonetimResult {
 
   const handleTabChange = (tab: BkmybsTabKey) => {
     setActiveTab(tab)
-    const newPath = `/bkmybs-mali-yonetim?tab=${tab}`
+    const newPath = `/mali-yonetim?tab=${tab}`
     addTab(newPath)
     navigate({ to: newPath })
   }

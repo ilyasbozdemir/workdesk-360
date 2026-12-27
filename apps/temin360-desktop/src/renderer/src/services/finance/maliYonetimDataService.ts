@@ -11,8 +11,8 @@ import {
   TkysZimmetKayit,
   EmanetTeminatKayit,
   SozlesmeTaahhutKayit
-} from '../../screens/bkmybs-mali-yonetim/types'
-import { calculateKdvExclusiveInvoiceFinancials } from '../../screens/bkmybs-mali-yonetim/utils/invoiceFinancials'
+} from '../../screens/mali-yonetim/types'
+import { calculateKdvExclusiveInvoiceFinancials } from '../../screens/mali-yonetim/utils/invoiceFinancials'
 import { getProcurementClient } from '../procurement/procurementClient'
 
 function assertValidMoney(amount: number, label: string): Money {

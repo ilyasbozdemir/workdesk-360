@@ -10,7 +10,7 @@ import schemaSnapshot from '../../../../../../../packages/database/schema-snapsh
  * ve kullanılan tablo/kolon adlarının schema-snapshot.json ile %100 uyumlu olduğunu doğrular.
  * 
  * Kapsanan Alanlar:
- * - bkmybs-mali-yonetim
+ * - mali-yonetim
  * - services/finance
  * - screens/dosyalar
  * - screens/dosya
@@ -53,7 +53,7 @@ describe('SQL Schema Audit & Verification Test (Current Schema Invariant)', () =
 
   it('DATA_TeminDosyasi ve bagli tablolarda sema disi kolonlar (dosya_konusu, dosya_no, alim_turu vb.) kullanilamaz', () => {
     const rootsToScan = [
-      path.resolve(__dirname, '../../../../renderer/src/screens/bkmybs-mali-yonetim'),
+      path.resolve(__dirname, '../../../../renderer/src/screens/mali-yonetim'),
       path.resolve(__dirname, '../../../../renderer/src/services/finance'),
       path.resolve(__dirname, '../../../../renderer/src/screens/dosyalar'),
       path.resolve(__dirname, '../../../../renderer/src/screens/dosya'),
@@ -116,7 +116,7 @@ describe('SQL Schema Audit & Verification Test (Current Schema Invariant)', () =
   it('SQL sorgularinda kullanilan temel veritabani tablolari schema-snapshot.json icerisinde mevcut olmalidir', () => {
     const knownTables = Array.from(tablesMap.keys())
     const rootsToScan = [
-      path.resolve(__dirname, '../../../../renderer/src/screens/bkmybs-mali-yonetim'),
+      path.resolve(__dirname, '../../../../renderer/src/screens/mali-yonetim'),
       path.resolve(__dirname, '../../../../renderer/src/services/finance')
     ]
 

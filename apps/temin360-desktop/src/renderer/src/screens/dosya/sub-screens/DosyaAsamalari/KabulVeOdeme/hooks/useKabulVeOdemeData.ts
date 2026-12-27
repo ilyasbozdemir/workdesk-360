@@ -12,7 +12,7 @@ import { formatCurrency, formatDate } from '@renderer/utils/formatters'
 import { resolveCommissionCategory } from '@temin360/document-templates'
 import {
   FaturaKayit
-} from '@renderer/screens/bkmybs-mali-yonetim/components/tabs/DosyalarVeFaturalariTab'
+} from '@renderer/screens/mali-yonetim/components/tabs/DosyalarVeFaturalariTab'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   parseSablonTercihleri,

@@ -13,7 +13,7 @@ import { denetleButceYuzdeOnSiniri } from "../../../utils/ihale/yapimVePersonelU
 import {
   calculateInvoiceFinancials,
   calculateKdvExclusiveInvoiceFinancials,
-} from "../../../screens/bkmybs-mali-yonetim/utils/invoiceFinancials";
+} from "../../../screens/mali-yonetim/utils/invoiceFinancials";
 import { calculateDogrudanTeminInvoiceFinancials } from "../../dossier/dossierPriceSyncService";
 import { syncDossierCommissionSnapshots } from "../../commission/syncCommissionSnapshots";
 

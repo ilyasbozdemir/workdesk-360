@@ -145,7 +145,7 @@ describe('BkmybsMaliYonetimScreen', () => {
     fireEvent.click(dosyalarTabBtn)
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith({ to: '/bkmybs-mali-yonetim?tab=dosyalar' })
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/mali-yonetim?tab=dosyalar' })
     })
     expect(screen.getByTestId('dosyalar-tab')).toBeTruthy()
   })
