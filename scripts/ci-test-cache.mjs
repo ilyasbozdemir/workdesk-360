@@ -48,6 +48,8 @@ function parseArgs(argv) {
     command,
     pkg: '',
     shard: '1/1',
+    kind: 'unit',
+    includeE2e: false,
     force: false,
     githubOutput: false
   }
@@ -61,6 +63,12 @@ function parseArgs(argv) {
       opts.shard = rest[++i]
     } else if (arg.startsWith('--shard=')) {
       opts.shard = arg.slice('--shard='.length)
+    } else if (arg === '--kind' && rest[i + 1]) {
+      opts.kind = rest[++i]
+    } else if (arg.startsWith('--kind=')) {
+      opts.kind = arg.slice('--kind='.length)
+    } else if (arg === '--include-e2e') {
+      opts.includeE2e = true
     } else if (arg === '--force') {
       opts.force = true
     } else if (arg === '--github-output') {
@@ -122,11 +130,12 @@ function collectTransitiveWorkspaceDeps(targetName, workspaces) {
   return Array.from(visited).sort()
 }
 
-function collectFiles(dir, out = []) {
+function collectFiles(dir, out = [], includeE2e = false) {
   if (!existsSync(dir)) return out
   const entries = readdirSync(dir).sort()
   for (const entry of entries) {
-    if (IGNORED_DIRS.has(entry) || IGNORED_FILES.has(entry)) continue
+    if (IGNORED_FILES.has(entry)) continue
+    if (IGNORED_DIRS.has(entry) && !(includeE2e && entry === 'e2e')) continue
     const fullPath = join(dir, entry)
     let st
     try {
@@ -135,7 +144,7 @@ function collectFiles(dir, out = []) {
       continue
     }
     if (st.isDirectory()) {
-      collectFiles(fullPath, out)
+      collectFiles(fullPath, out, includeE2e)
     } else if (st.isFile()) {
       if (entry.endsWith('.log') || entry.endsWith('.tsbuildinfo')) continue
       out.push(fullPath)
@@ -144,15 +153,29 @@ function collectFiles(dir, out = []) {
   return out
 }
 
-function computePackageHash(targetName, shard, workspaces) {
-  const deps = collectTransitiveWorkspaceDeps(targetName, workspaces)
+function computePackageHash(targetName, shard, workspaces, options = {}) {
+  const includeE2e = Boolean(options.includeE2e)
+  const kind = options.kind || 'unit'
+  const targets = targetName
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const depSet = new Set()
+  for (const t of targets) {
+    for (const d of collectTransitiveWorkspaceDeps(t, workspaces)) {
+      depSet.add(d)
+    }
+  }
+  const deps = Array.from(depSet).sort()
   if (deps.length === 0) {
     throw new Error(`Workspace package not found: ${targetName}`)
   }
 
   const hasher = createHash('sha256')
-  hasher.update(`pkg:${targetName}\n`)
+  hasher.update(`kind:${kind}\n`)
+  hasher.update(`pkg:${targets.join(',')}\n`)
   hasher.update(`shard:${shard}\n`)
+  hasher.update(`e2e:${includeE2e ? '1' : '0'}\n`)
   hasher.update(`node:${process.versions.node.split('.')[0]}\n`)
   hasher.update(`platform:${process.platform}\n`)
   hasher.update(`deps:${deps.join(',')}\n`)
@@ -169,7 +192,7 @@ function computePackageHash(targetName, shard, workspaces) {
   let fileCount = 0
   for (const depName of deps) {
     const ws = workspaces.get(depName)
-    const files = collectFiles(ws.dir)
+    const files = collectFiles(ws.dir, [], includeE2e)
     for (const filePath of files) {
       const rel = relative(REPO_ROOT, filePath).replace(/\\/g, '/')
       hasher.update(`FILE:${rel}\n`)
@@ -193,10 +216,12 @@ function writeGithubOutput(outputs) {
   appendFileSync(outputPath, `${lines.join('\n')}\n`, 'utf8')
 }
 
-function getMarkerInfo(pkg, shard, workspaces) {
-  const { hash, deps, fileCount } = computePackageHash(pkg, shard, workspaces)
+function getMarkerInfo(pkg, shard, workspaces, options = {}) {
+  const kind = options.kind || 'unit'
+  const { hash, deps, fileCount } = computePackageHash(pkg, shard, workspaces, options)
   const shortHash = hash.slice(0, 16)
-  const markerName = `${safeId(pkg)}__shard-${safeId(shard)}__${shortHash}.passed`
+  const prefix = kind === 'unit' ? safeId(pkg) : `${safeId(kind)}__${safeId(pkg).slice(0, 48)}`
+  const markerName = `${prefix}__shard-${safeId(shard)}__${shortHash}.passed`
   const markerPath = join(CACHE_DIR, markerName)
   return { hash, shortHash, deps, fileCount, markerName, markerPath }
 }
@@ -219,13 +244,16 @@ function main() {
   const opts = parseArgs(process.argv.slice(2))
   if (!opts.command || !opts.pkg || !['check', 'run', 'record', 'hash'].includes(opts.command)) {
     console.error(
-      'Usage: node scripts/ci-test-cache.mjs <check|run|record|hash> --pkg <name> [--shard <x/y>] [--force] [--github-output]'
+      'Usage: node scripts/ci-test-cache.mjs <check|run|record|hash> --pkg <name> [--shard <x/y>] [--kind <unit|build|e2e>] [--include-e2e] [--force] [--github-output]'
     )
     process.exit(1)
   }
 
   const workspaces = discoverWorkspaces()
-  const info = getMarkerInfo(opts.pkg, opts.shard, workspaces)
+  const info = getMarkerInfo(opts.pkg, opts.shard, workspaces, {
+    kind: opts.kind,
+    includeE2e: opts.includeE2e
+  })
   const hit = !opts.force && existsSync(info.markerPath)
 
   if (opts.command === 'hash') {
