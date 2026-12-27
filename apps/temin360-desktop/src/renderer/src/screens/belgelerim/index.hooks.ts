@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import { dialogs } from '../../components/ui/alertDialogContext'
 import { kutuphaneService, KutuphaneBelge, KutuphaneGrup } from './services/kutuphaneService'
-import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   BelgelerimFilterMode,
   BelgelerimGrupSelection,
@@ -10,7 +9,63 @@ import {
   filterBelgelerByTag
 } from './index.utils'
 
-export function useBelgelerimScreen() {
+export interface GrupFormState {
+  id?: number
+  ad: string
+  renk: string
+}
+
+export interface UseBelgelerimScreenResult {
+  gruplar: KutuphaneGrup[]
+  filteredBelgeler: KutuphaneBelge[]
+  availableTags: string[]
+  loading: boolean
+  selectedGrupId: BelgelerimGrupSelection
+  setSelectedGrupId: React.Dispatch<React.SetStateAction<BelgelerimGrupSelection>>
+  activeFilter: BelgelerimFilterMode
+  setActiveFilter: React.Dispatch<React.SetStateAction<BelgelerimFilterMode>>
+  selectedTag: string | null
+  setSelectedTag: React.Dispatch<React.SetStateAction<string | null>>
+  searchQuery: string
+  setSearchQuery: React.Dispatch<React.SetStateAction<string>>
+  activeBelgeId: number | null
+  setActiveBelgeId: React.Dispatch<React.SetStateAction<number | null>>
+  isEditorOpen: boolean
+  setIsEditorOpen: React.Dispatch<React.SetStateAction<boolean>>
+  isPlaceholderModalOpen: boolean
+  setIsPlaceholderModalOpen: React.Dispatch<React.SetStateAction<boolean>>
+  isImportModalOpen: boolean
+  setIsImportModalOpen: React.Dispatch<React.SetStateAction<boolean>>
+  showGrupModal: boolean
+  setShowGrupModal: React.Dispatch<React.SetStateAction<boolean>>
+  grupForm: GrupFormState
+  setGrupForm: React.Dispatch<React.SetStateAction<GrupFormState>>
+  showNewBelgeModal: boolean
+  setShowNewBelgeModal: React.Dispatch<React.SetStateAction<boolean>>
+  newBelgeAd: string
+  setNewBelgeAd: React.Dispatch<React.SetStateAction<string>>
+  newBelgeGrupId: number | null
+  setNewBelgeGrupId: React.Dispatch<React.SetStateAction<number | null>>
+  isSubmittingBelge: boolean
+  loadData: () => Promise<void>
+  handleCreateBelge: () => void
+  handleConfirmCreateBelge: (e?: React.FormEvent) => Promise<void>
+  handleCreateSampleDoc: () => Promise<void>
+  handleSaveGrup: (e: React.FormEvent) => Promise<void>
+  handleDeleteGrup: (id: number) => Promise<void>
+  handleTrashBelge: (id: number) => Promise<void>
+  handleRestoreBelge: (id: number) => Promise<void>
+  handlePermanentDelete: (id: number) => Promise<void>
+  handlePurgeExpired: () => Promise<void>
+  handleToggleFavori: (b: KutuphaneBelge) => Promise<void>
+  handleToggleArsiv: (b: KutuphaneBelge) => Promise<void>
+}
+
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+export function useBelgelerimScreen(): UseBelgelerimScreenResult {
   const [gruplar, setGruplar] = useState<KutuphaneGrup[]>([])
   const [belgeler, setBelgeler] = useState<KutuphaneBelge[]>([])
   const [loading, setLoading] = useState(true)
@@ -26,7 +81,7 @@ export function useBelgelerimScreen() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
 
   const [showGrupModal, setShowGrupModal] = useState(false)
-  const [grupForm, setGrupForm] = useState<{ id?: number; ad: string; renk: string }>({
+  const [grupForm, setGrupForm] = useState<GrupFormState>({
     ad: '',
     renk: 'blue'
   })
@@ -42,7 +97,7 @@ export function useBelgelerimScreen() {
       const gList = await kutuphaneService.listGruplar()
       setGruplar(gList)
 
-      const filters: any = {}
+      const filters: Record<string, unknown> = {}
       if (activeFilter === 'cop') {
         filters.cop_kutusu = true
       } else {
@@ -92,8 +147,12 @@ export function useBelgelerimScreen() {
         await loadData()
         setActiveBelgeId(res.belgeId)
         setIsEditorOpen(true)
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Belge oluşturulamadı: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Belge oluşturulamadı: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       } finally {
         setIsSubmittingBelge(false)
       }
@@ -111,8 +170,12 @@ export function useBelgelerimScreen() {
       await loadData()
       setActiveBelgeId(res.belgeId)
       setIsEditorOpen(true)
-    } catch (err: any) {
-      await dialogs.alert({ message: 'Örnek belge oluşturulamadı: ' + err.message, variant: 'danger' })
+    } catch (err) {
+      await dialogs.alert({
+        title: 'Hata',
+        message: 'Örnek belge oluşturulamadı: ' + getErrorMessage(err),
+        variant: 'danger'
+      })
     }
   }, [loadData])
 
@@ -126,8 +189,12 @@ export function useBelgelerimScreen() {
         setShowGrupModal(false)
         setGrupForm({ ad: '', renk: 'blue' })
         await loadData()
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Klasör kaydedilemedi: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Klasör kaydedilemedi: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       }
     },
     [grupForm, loadData]
@@ -135,20 +202,25 @@ export function useBelgelerimScreen() {
 
   const handleDeleteGrup = useCallback(
     async (id: number) => {
-      if (
-        !(await dialogs.confirm({
-          message:
-            'Bu klasörü silmek istediğinize emin misiniz? (İçindeki belgeler klasörsüz kalacaktır)',
-          variant: 'danger'
-        }))
-      )
-        return
+      const confirmed = await dialogs.confirm({
+        title: 'Klasörü Sil',
+        message:
+          'Bu klasörü silmek istediğinize emin misiniz? (İçindeki belgeler klasörsüz kalacaktır)',
+        confirmText: 'Sil',
+        cancelText: 'Vazgeç',
+        variant: 'danger'
+      })
+      if (!confirmed) return
       try {
         await kutuphaneService.deleteGrup(id)
         if (selectedGrupId === id) setSelectedGrupId('all')
         await loadData()
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Klasör silinemedi: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Klasör silinemedi: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       }
     },
     [selectedGrupId, loadData]
@@ -156,18 +228,23 @@ export function useBelgelerimScreen() {
 
   const handleTrashBelge = useCallback(
     async (id: number) => {
-      if (
-        !(await dialogs.confirm({
-          message: 'Belgeyi çöp kutusuna taşımak istiyor musunuz?',
-          variant: 'warning'
-        }))
-      )
-        return
+      const confirmed = await dialogs.confirm({
+        title: 'Çöp Kutusuna Taşı',
+        message: 'Belgeyi çöp kutusuna taşımak istiyor musunuz?',
+        confirmText: 'Taşı',
+        cancelText: 'Vazgeç',
+        variant: 'warning'
+      })
+      if (!confirmed) return
       try {
         await kutuphaneService.trashBelge(id)
         await loadData()
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Hata: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       }
     },
     [loadData]
@@ -178,8 +255,12 @@ export function useBelgelerimScreen() {
       try {
         await kutuphaneService.restoreBelge(id)
         await loadData()
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Geri yüklenemedi: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Geri yüklenemedi: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       }
     },
     [loadData]
@@ -187,41 +268,52 @@ export function useBelgelerimScreen() {
 
   const handlePermanentDelete = useCallback(
     async (id: number) => {
-      if (
-        !(await dialogs.confirm({
-          message: 'Bu belge kalıcı olarak silinecek ve geri alınamayacaktır! Onaylıyor musunuz?',
-          variant: 'danger'
-        }))
-      )
-        return
+      const confirmed = await dialogs.confirm({
+        title: 'Kalıcı Olarak Sil',
+        message: 'Bu belge kalıcı olarak silinecek ve geri alınamayacaktır! Onaylıyor musunuz?',
+        confirmText: 'Kalıcı Sil',
+        cancelText: 'Vazgeç',
+        variant: 'danger'
+      })
+      if (!confirmed) return
       try {
         await kutuphaneService.permanentDeleteBelge(id)
         await loadData()
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Silinemedi: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Silinemedi: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       }
     },
     [loadData]
   )
 
   const handlePurgeExpired = useCallback(async () => {
-    if (
-      !(await dialogs.confirm({
-        message:
-          '30 günü doldurmuş tüm çöp kutusu kayıtları kalıcı olarak temizlenecektir. Devam edilsin mi?',
-        variant: 'danger'
-      }))
-    )
-      return
+    const confirmed = await dialogs.confirm({
+      title: 'Süresi Dolanları Temizle',
+      message:
+        '30 günü doldurmuş tüm çöp kutusu kayıtları kalıcı olarak temizlenecektir. Devam edilsin mi?',
+      confirmText: 'Temizle',
+      cancelText: 'Vazgeç',
+      variant: 'danger'
+    })
+    if (!confirmed) return
     try {
       const count = await kutuphaneService.purgeExpired()
       await dialogs.alert({
+        title: 'Temizlendi',
         message: `${count} adet süresi dolan belge temizlendi.`,
         variant: 'success'
       })
       await loadData()
-    } catch (err: any) {
-      await dialogs.alert({ message: 'Temizleme hatası: ' + err.message, variant: 'danger' })
+    } catch (err) {
+      await dialogs.alert({
+        title: 'Hata',
+        message: 'Temizleme hatası: ' + getErrorMessage(err),
+        variant: 'danger'
+      })
     }
   }, [loadData])
 
@@ -230,8 +322,12 @@ export function useBelgelerimScreen() {
       try {
         await kutuphaneService.updateMeta({ id: b.id, favori_mi: !b.favori_mi })
         await loadData()
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Hata: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       }
     },
     [loadData]
@@ -242,8 +338,12 @@ export function useBelgelerimScreen() {
       try {
         await kutuphaneService.updateMeta({ id: b.id, arsiv_mi: !b.arsiv_mi })
         await loadData()
-      } catch (err: any) {
-        await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
+      } catch (err) {
+        await dialogs.alert({
+          title: 'Hata',
+          message: 'Hata: ' + getErrorMessage(err),
+          variant: 'danger'
+        })
       }
     },
     [loadData]
