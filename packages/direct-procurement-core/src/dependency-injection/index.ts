@@ -93,6 +93,7 @@ export {
     type KurulumGenelDurumuDto,
     type KurulumSetupStatusDto,
     type KurulumTakipItemDto,
+    type PfaListItemDto,
     type KurumButceOdenekDto,
     type KurumDto,
     type KurumKodSozluguDto,

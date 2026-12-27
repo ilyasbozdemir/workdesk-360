@@ -232,6 +232,8 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // Piyasa Fiyat Araştırması Kanalları
+    PFA_LIST: "procurement:pfa:list",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1193,6 +1195,21 @@ export interface KurulumApplySetupInputDto {
         gorev: string;
         birim: string;
     }>;
+}
+
+export interface PfaListItemDto {
+    id: number;
+    temin_no: string;
+    konu: string;
+    birim_adi: string;
+    yaklasik_maliyet: number;
+    tur: string;
+    dosya_acilis_tarihi?: string;
+    toplam_teklif_sayisi: number;
+    gecerli_teklif_sayisi: number;
+    en_dusuk_teklif: number | null;
+    kazanan_firma: string | null;
+    kazanan_tutar: number | null;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3507,6 +3524,11 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
             );
+        },
+        async listPfaItems(): Promise<
+            ProcurementIpcResponse<PfaListItemDto[]>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PFA_LIST);
         },
     };
 }
