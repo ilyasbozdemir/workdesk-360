@@ -1,5 +1,8 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   isValidEventEnvelope,
   type EventEnvelope,
@@ -8,6 +11,53 @@ import {
 import { TelemetryStore } from './store.js';
 import { renderDashboardHtml } from './ui.js';
 
+const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_UI_DIST_DIR = path.resolve(__serverDir, '../../observability-dashboard-ui/dist');
+
+const STATIC_MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
+};
+
+function tryServeStaticUi(
+  uiDistDir: string,
+  pathname: string,
+  res: ServerResponse,
+): boolean {
+  if (!existsSync(uiDistDir)) return false;
+
+  const cleanPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const candidate = path.resolve(uiDistDir, cleanPath);
+  if (!candidate.startsWith(uiDistDir + path.sep) && candidate !== uiDistDir) {
+    return false;
+  }
+
+  let filePath = candidate;
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+    // SPA fallback for non-API routes without file extension
+    if (path.extname(cleanPath)) return false;
+    const indexPath = path.join(uiDistDir, 'index.html');
+    if (!existsSync(indexPath)) return false;
+    filePath = indexPath;
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = STATIC_MIME_TYPES[ext] ?? 'application/octet-stream';
+  res.writeHead(200, { 'content-type': contentType });
+  res.end(readFileSync(filePath));
+  return true;
+}
+
 export interface TelemetryServerOptions {
   host?: string;
   port?: number;
@@ -15,6 +65,7 @@ export interface TelemetryServerOptions {
   apiKeys?: readonly string[];
   allowUnauthenticatedLocal?: boolean;
   maxBodyBytes?: number;
+  uiDistDir?: string;
 }
 
 export interface RunningTelemetryServer {
@@ -107,6 +158,8 @@ export async function createTelemetryServer(
   const displayHost = host === '0.0.0.0' ? getLocalLanIp() : host;
   const apiKeyHint = options.apiKeys?.[0] ?? 'dev-local-key';
 
+  const uiDistDir = options.uiDistDir ?? DEFAULT_UI_DIST_DIR;
+
   const server = http.createServer(async (req, res) => {
     try {
       if (req.method === 'OPTIONS') {
@@ -117,17 +170,26 @@ export async function createTelemetryServer(
       const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
       const pathname = url.pathname;
 
-      if (req.method === 'GET' && pathname === '/') {
-        const addr = server.address();
-        const actualPort = typeof addr === 'object' && addr ? addr.port : requestedPort;
-        const html = renderDashboardHtml({
-          hostDisplay: displayHost,
-          port: actualPort,
-          apiKeyHint,
-        });
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        res.end(html);
-        return;
+      if (
+        req.method === 'GET' &&
+        !pathname.startsWith('/api/') &&
+        pathname !== '/health'
+      ) {
+        if (tryServeStaticUi(uiDistDir, pathname, res)) {
+          return;
+        }
+        if (pathname === '/') {
+          const addr = server.address();
+          const actualPort = typeof addr === 'object' && addr ? addr.port : requestedPort;
+          const html = renderDashboardHtml({
+            hostDisplay: displayHost,
+            port: actualPort,
+            apiKeyHint,
+          });
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+          res.end(html);
+          return;
+        }
       }
 
       if (req.method === 'GET' && pathname === '/health') {
