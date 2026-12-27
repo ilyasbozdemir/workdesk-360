@@ -31,6 +31,7 @@ import {
 } from '../services/TeminDocumentPipelineService'
 import { validateIpcSender } from './utils/senderGuard'
 import { registerIhtiyacRaporuIpc } from './ihtiyacRaporu.ipc'
+import { registerBirimlerIpc } from './birimler.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -727,6 +728,12 @@ export function registerProcurementIpc(options?: {
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     getDb: () => (options?.workspace ?? workspaceManager).getDb() as unknown as MainDb,
+    handleSafeMainQuery
+  })
+
+  registerBirimlerIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery
   })
 

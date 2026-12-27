@@ -143,6 +143,16 @@ export const IPC_PROCUREMENT_CHANNELS = {
     IHTIYAC_RAPORU_UNLINK_FROM_DOSYA: "procurement:ihtiyac-raporu:unlink-from-dosya",
     IHTIYAC_RAPORU_DOSYA_OPTIONS: "procurement:ihtiyac-raporu:dosya-options",
     IHTIYAC_RAPORU_LINKED_FOR_DOSYA: "procurement:ihtiyac-raporu:linked-for-dosya",
+    // Birimler & Personel Atama Kanalları
+    BIRIMLER_LIST: "procurement:birimler:list",
+    BIRIMLER_LIST_PERSONEL: "procurement:birimler:list-personel",
+    BIRIMLER_LIST_KURUMSAL_KODLAR: "procurement:birimler:list-kurumsal-kodlar",
+    BIRIMLER_CREATE: "procurement:birimler:create",
+    BIRIMLER_UPDATE: "procurement:birimler:update",
+    BIRIMLER_DELETE: "procurement:birimler:delete",
+    BIRIMLER_ADD_PERSONEL: "procurement:birimler:add-personel",
+    BIRIMLER_ASSIGN_PERSONEL: "procurement:birimler:assign-personel",
+    BIRIMLER_REMOVE_PERSONEL: "procurement:birimler:remove-personel",
     CREATE_FILE: "procurement:files:create",
     UPDATE_FILE: "procurement:files:update",
     DELETE_FILE: "procurement:files:delete",
@@ -225,6 +235,82 @@ export interface PreloadPreviewDocumentInput {
 
 export interface PreloadPreviewDocumentResult {
     resolvedData: Record<string, unknown>;
+}
+
+export interface BirimDto {
+    id: number;
+    birim_adi: string;
+    antet_ek_satir: string;
+    ihtiyac_yeri_eki: string;
+    sunum_makami: string;
+    e_butce: string;
+    say2000i: string;
+    dtvt_kodu?: string;
+    detsis_kodu?: string;
+    muhasebe_kodu?: string;
+    muhasebe_adi?: string;
+    harcama_kodu?: string;
+    harcama_adi?: string;
+    ayrintili_bilgi_personel: string;
+    ilgili_personel_id: number | null;
+    aktif_mi: number;
+    created_at: string;
+    personel_sayisi?: number;
+}
+
+export type BirimInputDto = Omit<
+    BirimDto,
+    "id" | "aktif_mi" | "created_at" | "personel_sayisi"
+>;
+
+export interface BirimUpdateInputDto {
+    id: number;
+    data: Partial<BirimInputDto>;
+}
+
+export interface BirimPersonelDto {
+    id: number;
+    ad_soyad: string;
+    unvan: string | null;
+    gorev: string | null;
+    birim: string | null;
+    birim_id: number | null;
+    sicil_no: string | null;
+    telefon: string | null;
+    eposta: string | null;
+    aktif_mi: number;
+}
+
+export interface KurumsalKodDto {
+    kod: string;
+    aciklama: string;
+}
+
+export interface AddPersonelToBirimDto {
+    birimId: number;
+    birimAdi: string;
+    ad_soyad: string;
+    unvan?: string;
+    gorev?: string;
+    sicil_no?: string;
+    telefon?: string;
+    eposta?: string;
+    setAsIlgiliPersonel?: boolean;
+}
+
+export interface AssignPersonelToBirimDto {
+    personelIds: number[];
+    birimId: number;
+    birimAdi: string;
+}
+
+export interface RemovePersonelFromBirimDto {
+    personelId: number;
+    birimId: number;
+}
+
+export interface BirimMutationResult {
+    id: number;
 }
 
 export type ProcurementIpcChannel =
@@ -1459,6 +1545,73 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.LIST_CALENDAR_DOSSIERS,
                 { limit },
+            );
+        },
+        // Birimler & Personel Atama İstemci Metotları
+        async listBirimler(): Promise<ProcurementIpcResponse<BirimDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.BIRIMLER_LIST);
+        },
+        async listBirimPersoneller(): Promise<
+            ProcurementIpcResponse<BirimPersonelDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_LIST_PERSONEL,
+            );
+        },
+        async listKurumsalKodlar(): Promise<
+            ProcurementIpcResponse<KurumsalKodDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_LIST_KURUMSAL_KODLAR,
+            );
+        },
+        async createBirim(
+            input: BirimInputDto,
+        ): Promise<ProcurementIpcResponse<BirimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_CREATE,
+                input,
+            );
+        },
+        async updateBirim(
+            id: number,
+            data: Partial<BirimInputDto>,
+        ): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_UPDATE,
+                { id, data },
+            );
+        },
+        async deleteBirim(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_DELETE,
+                { id },
+            );
+        },
+        async addPersonelToBirim(
+            input: AddPersonelToBirimDto,
+        ): Promise<ProcurementIpcResponse<BirimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_ADD_PERSONEL,
+                input,
+            );
+        },
+        async assignPersonelToBirim(
+            input: AssignPersonelToBirimDto,
+        ): Promise<ProcurementIpcResponse<{ updatedCount: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_ASSIGN_PERSONEL,
+                input,
+            );
+        },
+        async removePersonelFromBirim(
+            input: RemovePersonelFromBirimDto,
+        ): Promise<ProcurementIpcResponse<{ removed: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_REMOVE_PERSONEL,
+                input,
             );
         },
     };

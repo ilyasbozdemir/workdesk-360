@@ -1,95 +1,84 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import type {
+  AddPersonelToBirimDto,
+  BirimDto,
+  BirimInputDto,
+  BirimMutationResult,
+  BirimPersonelDto,
+  KurumsalKodDto
+} from '@temin360/direct-procurement-core'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 import { emitAppEvent } from '../../utils/appEvents'
 
-export interface Birim {
-  id: number
-  birim_adi: string
-  antet_ek_satir: string
-  ihtiyac_yeri_eki: string
-  sunum_makami: string
-  e_butce: string
-  say2000i: string
-  dtvt_kodu?: string
-  detsis_kodu?: string
-  muhasebe_kodu?: string
-  muhasebe_adi?: string
-  harcama_kodu?: string
-  harcama_adi?: string
-  ayrintili_bilgi_personel: string
-  ilgili_personel_id: number | null
-  aktif_mi: number
-  created_at: string
-  personel_sayisi?: number
-}
+export type Birim = BirimDto
+export type BirimInput = BirimInputDto
+export type BirimPersonelItem = BirimPersonelDto
+export type AddPersonelToBirimInput = AddPersonelToBirimDto
+export type KurumsalKodItem = KurumsalKodDto
 
-export type BirimInput = Omit<Birim, 'id' | 'aktif_mi' | 'created_at' | 'personel_sayisi'>
+const EMPTY_BIRIMLER: Birim[] = []
+const EMPTY_PERSONEL_LIST: BirimPersonelItem[] = []
+const EMPTY_KURUMSAL_KODLAR: KurumsalKodItem[] = []
+
+function unwrapErrorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === 'object' && 'message' in error) {
+    const msg = (error as { message?: unknown }).message
+    if (typeof msg === 'string' && msg.trim()) return msg
+  }
+  if (typeof error === 'string' && error.trim()) return error
+  return fallback
+}
 
 const fetchBirimler = async (): Promise<Birim[]> => {
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    `SELECT b.*,
-      (SELECT COUNT(*) FROM TANIM_Personel p
-       WHERE COALESCE(p.aktif_mi, 1) = 1
-         AND (p.birim_id = b.id OR (p.birim_id IS NULL AND p.birim = b.birim_adi))
-      ) as personel_sayisi
-     FROM TANIM_Birim b
-     ORDER BY birim_adi ASC`
-  )
-  if (!res.success) throw new Error(res.error)
-  return res.data
-}
-
-export interface BirimPersonelItem {
-  id: number
-  ad_soyad: string
-  unvan: string | null
-  gorev: string | null
-  birim: string | null
-  birim_id: number | null
-  sicil_no: string | null
-  telefon: string | null
-  eposta: string | null
-  aktif_mi: number
-}
-
-export interface AddPersonelToBirimInput {
-  birimId: number
-  birimAdi: string
-  ad_soyad: string
-  unvan?: string
-  gorev?: string
-  sicil_no?: string
-  telefon?: string
-  eposta?: string
-  setAsIlgiliPersonel?: boolean
+  const res = await getProcurementClient().listBirimler()
+  if (!res.success) {
+    throw new Error(unwrapErrorMessage(res.error, 'Birimler yüklenemedi.'))
+  }
+  return res.data ?? []
 }
 
 const fetchPersonelList = async (): Promise<BirimPersonelItem[]> => {
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    `SELECT id, ad_soyad, unvan, gorev, birim, birim_id, sicil_no, telefon, eposta, aktif_mi
-     FROM TANIM_Personel
-     WHERE COALESCE(aktif_mi, 1) = 1
-     ORDER BY ad_soyad ASC`
-  )
-  if (!res.success) throw new Error(res.error)
-  return res.data || []
+  const res = await getProcurementClient().listBirimPersoneller()
+  if (!res.success) {
+    throw new Error(unwrapErrorMessage(res.error, 'Personel listesi yüklenemedi.'))
+  }
+  return res.data ?? []
 }
 
-const EMPTY_PERSONEL_LIST: BirimPersonelItem[] = []
+const fetchKurumsalKodlar = async (): Promise<KurumsalKodItem[]> => {
+  const res = await getProcurementClient().listKurumsalKodlar()
+  if (!res.success) {
+    throw new Error(unwrapErrorMessage(res.error, 'Kurumsal kod sözlüğü yüklenemedi.'))
+  }
+  return res.data ?? []
+}
 
-export function usePersonelList() {
-  const { data: personeller = EMPTY_PERSONEL_LIST, isLoading } = useQuery({
+export function usePersonelList(): { personeller: BirimPersonelItem[]; isLoading: boolean } {
+  const { data: personeller = EMPTY_PERSONEL_LIST, isLoading } = useQuery<BirimPersonelItem[]>({
     queryKey: ['personeller_list'],
     queryFn: fetchPersonelList
   })
   return { personeller, isLoading }
 }
 
-export function useBirimPersonelMutations() {
+export interface UseBirimPersonelMutationsResult {
+  addPersonelToBirim: (input: AddPersonelToBirimInput) => Promise<BirimMutationResult>
+  assignPersonelToBirim: (params: {
+    personelIds: number[]
+    birimId: number
+    birimAdi: string
+  }) => Promise<{ updatedCount: number }>
+  removePersonelFromBirim: (params: {
+    personelId: number
+    birimId: number
+  }) => Promise<{ removed: boolean }>
+  isSavingPersonel: boolean
+}
+
+export function useBirimPersonelMutations(): UseBirimPersonelMutationsResult {
   const queryClient = useQueryClient()
 
-  const invalidateAll = () => {
+  const invalidateAll = (): void => {
     queryClient.invalidateQueries({ queryKey: ['birimler'] })
     queryClient.invalidateQueries({ queryKey: ['personel'] })
     queryClient.invalidateQueries({ queryKey: ['personeller'] })
@@ -99,97 +88,57 @@ export function useBirimPersonelMutations() {
     emitAppEvent('settings:changed', { entityType: 'institution' })
   }
 
-  const addPersonelToBirimMutation = useMutation({
-    mutationFn: async (input: AddPersonelToBirimInput) => {
+  const addPersonelToBirimMutation = useMutation<BirimMutationResult, Error, AddPersonelToBirimInput>({
+    mutationFn: async (input: AddPersonelToBirimInput): Promise<BirimMutationResult> => {
       const adSoyad = input.ad_soyad.trim()
       if (!adSoyad) throw new Error('Personel adı soyadı zorunludur.')
 
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `INSERT INTO TANIM_Personel
-          (ad_soyad, unvan, gorev, birim, birim_id, sicil_no, telefon, eposta, aktif_mi)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-        [
-          adSoyad,
-          input.unvan?.trim() || null,
-          input.gorev?.trim() || null,
-          input.birimAdi,
-          input.birimId,
-          input.sicil_no?.trim() || null,
-          input.telefon?.trim() || null,
-          input.eposta?.trim() || null
-        ]
-      )
-      if (!res.success) throw new Error(res.error || 'Personel eklenemedi')
-
-      const newPersonelId = Number(res.lastInsertRowid)
-
-      if (input.unvan?.trim() && newPersonelId > 0) {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO TANIM_PersonelUnvanGecmisi
-            (personel_id, unvan, gorev, birim, baslangic_tarihi, aktif_mi, aciklama)
-           VALUES (?, ?, ?, ?, ?, 1, 'Birim Yönetimi Üzerinden İlk Kayıt')`,
-          [
-            newPersonelId,
-            input.unvan.trim(),
-            input.gorev?.trim() || null,
-            input.birimAdi,
-            new Date().toISOString().split('T')[0]
-          ]
-        )
+      const res = await getProcurementClient().addPersonelToBirim({
+        ...input,
+        ad_soyad: adSoyad
+      })
+      if (!res.success) {
+        throw new Error(unwrapErrorMessage(res.error, 'Personel eklenemedi'))
       }
-
-      if (input.setAsIlgiliPersonel && newPersonelId > 0) {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE TANIM_Birim SET ilgili_personel_id = ?, ayrintili_bilgi_personel = ? WHERE id = ?',
-          [newPersonelId, adSoyad, input.birimId]
-        )
-      }
-
-      return { id: newPersonelId }
+      return res.data
     },
     onSuccess: invalidateAll
   })
 
-  const assignPersonelToBirimMutation = useMutation({
-    mutationFn: async ({
-      personelIds,
-      birimId,
-      birimAdi
-    }: {
-      personelIds: number[]
-      birimId: number
-      birimAdi: string
-    }) => {
-      if (personelIds.length === 0) return
-      const statements = personelIds.map((pid) => ({
-        sql: 'UPDATE TANIM_Personel SET birim_id = ?, birim = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-        params: [birimId, birimAdi, pid]
-      }))
-      const res = await window.electron.ipcRenderer.invoke('db:transaction', statements)
-      if (!res.success) throw new Error(res.error || 'Personel birime bağlanamadı')
-      return res
+  const assignPersonelToBirimMutation = useMutation<
+    { updatedCount: number },
+    Error,
+    { personelIds: number[]; birimId: number; birimAdi: string }
+  >({
+    mutationFn: async ({ personelIds, birimId, birimAdi }): Promise<{ updatedCount: number }> => {
+      if (personelIds.length === 0) return { updatedCount: 0 }
+      const res = await getProcurementClient().assignPersonelToBirim({
+        personelIds,
+        birimId,
+        birimAdi
+      })
+      if (!res.success) {
+        throw new Error(unwrapErrorMessage(res.error, 'Personel birime bağlanamadı'))
+      }
+      return res.data
     },
     onSuccess: invalidateAll
   })
 
-  const removePersonelFromBirimMutation = useMutation({
-    mutationFn: async ({ personelId, birimId }: { personelId: number; birimId: number }) => {
-      const statements = [
-        {
-          sql: 'UPDATE TANIM_Personel SET birim_id = NULL, birim = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          params: [personelId]
-        },
-        {
-          sql: 'UPDATE TANIM_Birim SET ilgili_personel_id = NULL WHERE id = ? AND ilgili_personel_id = ?',
-          params: [birimId, personelId]
-        }
-      ]
-      const res = await window.electron.ipcRenderer.invoke('db:transaction', statements)
-      if (!res.success) throw new Error(res.error || 'Personel birimden çıkarılamadı')
-      return res
+  const removePersonelFromBirimMutation = useMutation<
+    { removed: boolean },
+    Error,
+    { personelId: number; birimId: number }
+  >({
+    mutationFn: async ({ personelId, birimId }): Promise<{ removed: boolean }> => {
+      const res = await getProcurementClient().removePersonelFromBirim({
+        personelId,
+        birimId
+      })
+      if (!res.success) {
+        throw new Error(unwrapErrorMessage(res.error, 'Personel birimden çıkarılamadı'))
+      }
+      return res.data
     },
     onSuccess: invalidateAll
   })
@@ -205,67 +154,37 @@ export function useBirimPersonelMutations() {
   }
 }
 
-const fetchKurumsalKodlar = async (): Promise<{ kod: string; aciklama: string }[]> => {
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    "SELECT kod, aciklama FROM TANIM_KodSozlugu WHERE tur = 'kurumsal' AND aktif_mi = 1 ORDER BY aciklama ASC"
-  )
-  if (!res.success) throw new Error(res.error)
-  return res.data
-}
-
-const EMPTY_KURUMSAL_KODLAR: { kod: string; aciklama: string }[] = []
-
-export function useKurumsalKodlar() {
-  const { data: kurumsalKodlar = EMPTY_KURUMSAL_KODLAR, isLoading } = useQuery({
+export function useKurumsalKodlar(): { kurumsalKodlar: KurumsalKodItem[]; isLoading: boolean } {
+  const { data: kurumsalKodlar = EMPTY_KURUMSAL_KODLAR, isLoading } = useQuery<KurumsalKodItem[]>({
     queryKey: ['kurumsal_kodlar'],
     queryFn: fetchKurumsalKodlar
   })
   return { kurumsalKodlar, isLoading }
 }
 
-const EMPTY_BIRIMLER: Birim[] = []
+export interface UseBirimlerHooksResult {
+  birimler: Birim[]
+  isLoadingBirimler: boolean
+  addBirim: (birim: BirimInput) => Promise<BirimMutationResult>
+  updateBirim: (params: { id: number; data: Partial<BirimInput> }) => Promise<{ updated: boolean }>
+  deleteBirim: (id: number) => Promise<{ deleted: boolean }>
+}
 
-export function useBirimlerHooks() {
+export function useBirimlerHooks(): UseBirimlerHooksResult {
   const queryClient = useQueryClient()
 
-  const { data: birimler = EMPTY_BIRIMLER, isLoading: isLoadingBirimler } = useQuery({
+  const { data: birimler = EMPTY_BIRIMLER, isLoading: isLoadingBirimler } = useQuery<Birim[]>({
     queryKey: ['birimler'],
     queryFn: fetchBirimler
   })
 
-  const addBirimMutation = useMutation({
-    mutationFn: async (birim: BirimInput) => {
-      const nameVal = birim.birim_adi || ''
-      const cols = [
-        'ad',
-        'birim_adi',
-        'antet_ek_satir',
-        'ihtiyac_yeri_eki',
-        'sunum_makami',
-        'e_butce',
-        'say2000i',
-        'dtvt_kodu',
-        'detsis_kodu',
-        'muhasebe_kodu',
-        'muhasebe_adi',
-        'harcama_kodu',
-        'harcama_adi',
-        'ayrintili_bilgi_personel',
-        'ilgili_personel_id'
-      ]
-      const placeholders = cols.map(() => '?').join(', ')
-      const values = cols.map((col) => {
-        if (col === 'ad') return nameVal
-        return (birim as any)[col] ?? null
-      })
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `INSERT INTO TANIM_Birim (${cols.join(', ')}, aktif_mi) VALUES (${placeholders}, 1)`,
-        values
-      )
-      if (!res.success) throw new Error(res.error)
-      return res
+  const addBirimMutation = useMutation<BirimMutationResult, Error, BirimInput>({
+    mutationFn: async (birim: BirimInput): Promise<BirimMutationResult> => {
+      const res = await getProcurementClient().createBirim(birim)
+      if (!res.success) {
+        throw new Error(unwrapErrorMessage(res.error, 'Birim eklenemedi.'))
+      }
+      return res.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['birimler'] })
@@ -273,41 +192,17 @@ export function useBirimlerHooks() {
     }
   })
 
-  const updateBirimMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: Partial<BirimInput> }) => {
-      const updateData = { ...data }
-      let oldBirimAdi: string | null = null
-      if (updateData.birim_adi !== undefined) {
-        ;(updateData as any).ad = updateData.birim_adi
-        const prevRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT birim_adi, ad FROM TANIM_Birim WHERE id = ?',
-          [id]
-        )
-        oldBirimAdi = prevRes?.data?.[0]?.birim_adi || prevRes?.data?.[0]?.ad || null
+  const updateBirimMutation = useMutation<
+    { updated: boolean },
+    Error,
+    { id: number; data: Partial<BirimInput> }
+  >({
+    mutationFn: async ({ id, data }): Promise<{ updated: boolean }> => {
+      const res = await getProcurementClient().updateBirim(id, data)
+      if (!res.success) {
+        throw new Error(unwrapErrorMessage(res.error, 'Birim güncellenemedi.'))
       }
-      const entries = Object.entries(updateData).filter(([, v]) => v !== undefined)
-      if (entries.length === 0) return
-      const setClause = entries.map(([k]) => `${k} = ?`).join(', ')
-      const values = [...entries.map(([, v]) => v), id]
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE TANIM_Birim SET ${setClause} WHERE id = ?`,
-        values
-      )
-      if (!res.success) throw new Error(res.error)
-
-      // Çift yönlü tutarlılık: Birim adı değiştiyse bağlı personellerin birim adını ve birim_id'sini senkronize et
-      if (updateData.birim_adi && updateData.birim_adi !== oldBirimAdi) {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `UPDATE TANIM_Personel
-           SET birim = ?, birim_id = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE birim_id = ? OR (birim_id IS NULL AND birim = ?)`,
-          [updateData.birim_adi, id, id, oldBirimAdi || updateData.birim_adi]
-        )
-      }
-      return res
+      return res.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['birimler'] })
@@ -317,41 +212,13 @@ export function useBirimlerHooks() {
     }
   })
 
-  const deleteBirimMutation = useMutation({
-    mutationFn: async (id: number) => {
-      try {
-        const getRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id, birim_adi, ad FROM TANIM_Birim WHERE id = ?',
-          [id]
-        )
-        if (getRes?.data && getRes.data.length > 0) {
-          const birimRow = getRes.data[0]
-          const birimAdi = birimRow.birim_adi || birimRow.ad
-          // Birime bağlı personellerin birim ve birim_id alanlarını güvenle temizle
-          await window.electron.ipcRenderer.invoke(
-            'db:run',
-            'UPDATE TANIM_Personel SET birim = NULL, birim_id = NULL WHERE birim_id = ? OR birim = ? OR birim = ?',
-            [id, birimAdi || '', birimRow.ad || birimAdi || '']
-          )
-          // Birime bağlı temin dosyalarının birim_id alanını güvenle boşa çıkar
-          await window.electron.ipcRenderer.invoke(
-            'db:run',
-            'UPDATE DATA_TeminDosyasi SET birim_id = NULL WHERE birim_id = ?',
-            [id]
-          )
-        }
-      } catch (cleanupErr) {
-        console.warn('Silme öncesi bağlı kayıtları temizleme uyarısı:', cleanupErr)
+  const deleteBirimMutation = useMutation<{ deleted: boolean }, Error, number>({
+    mutationFn: async (id: number): Promise<{ deleted: boolean }> => {
+      const res = await getProcurementClient().deleteBirim(id)
+      if (!res.success) {
+        throw new Error(unwrapErrorMessage(res.error, 'Birim silinemedi'))
       }
-
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM TANIM_Birim WHERE id = ?',
-        [id]
-      )
-      if (!res.success) throw new Error(res.error || 'Birim silinemedi')
-      return res
+      return res.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['birimler'] })
