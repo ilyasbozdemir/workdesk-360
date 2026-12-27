@@ -17,6 +17,7 @@ import { APP_ROUTES } from '../../../constants/routeConstants'
 import { useTabStore } from '../../../store/tabStore'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { syncAllDossierItemsToLibrary } from '../../../services/dossier/malzemeListesiRepository'
+import { BackgroundTraySettingsCard } from './BackgroundTraySettingsCard'
 
 interface GenelTabProps {
   disableDocumentGuidance: boolean
@@ -251,6 +252,9 @@ export const GenelTab: React.FC<GenelTabProps> = ({
             </div>
           </label>
         </div>
+
+        {/* Arka Plan Takip & Sistem Tepsisi (Tray) Ayarları */}
+        <BackgroundTraySettingsCard />
 
         {/* Sol Hızlı Erişim Menüsü & Kullanıcı Profili Görünürlüğü */}
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">

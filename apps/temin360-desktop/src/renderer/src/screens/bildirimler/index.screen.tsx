@@ -11,8 +11,6 @@ export function BildirimlerScreen(): React.JSX.Element {
     status,
     loading,
     scanning,
-    showSettings,
-    setShowSettings,
     filter,
     setFilter,
     searchQuery,
@@ -28,7 +26,8 @@ export function BildirimlerScreen(): React.JSX.Element {
     handleMarkAllRead,
     handleUpdateConfig,
     openDosya,
-    openTakvim
+    openTakvim,
+    openSettings
   } = useBildirimlerScreen()
 
   return (
@@ -37,8 +36,7 @@ export function BildirimlerScreen(): React.JSX.Element {
         status={status}
         scanning={scanning}
         activeCount={stats.active}
-        showSettings={showSettings}
-        onToggleSettings={() => setShowSettings((prev) => !prev)}
+        onOpenSettings={openSettings}
         onOpenTakvim={openTakvim}
         onScanNow={() => void handleScanNow()}
         onMarkAllRead={() => void handleMarkAllRead()}
@@ -46,9 +44,8 @@ export function BildirimlerScreen(): React.JSX.Element {
 
       <BildirimSettingsBar
         status={status}
-        showSettings={showSettings}
         onUpdateConfig={(partial) => void handleUpdateConfig(partial)}
-        onCloseSettings={() => setShowSettings(false)}
+        onOpenSettings={openSettings}
       />
 
       <BildirimStats

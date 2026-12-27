@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useTabStore } from '../../store/tabStore'
 import { fetchCalendarEvents, type CalendarEventItem } from '../takvim/index.utils'
 import {
   isEkapNotification,
@@ -14,6 +15,7 @@ import {
 export function useBildirimlerScreen() {
   const navigate = useNavigate()
   const { setActiveDosyaId } = useWorkspaceStore()
+  const addTab = useTabStore((s) => s.addTab)
 
   const initial = useMemo(() => parseInitialBildirimParams(), [])
 
@@ -22,7 +24,6 @@ export function useBildirimlerScreen() {
   const [status, setStatus] = useState<NotificationStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [scanning, setScanning] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
   const [filter, setFilter] = useState<BildirimTabFilter>(initial.tab)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(initial.id)
@@ -150,12 +151,15 @@ export function useBildirimlerScreen() {
     void navigate({ to: APP_ROUTES.TAKVIM })
   }
 
+  const openSettings = () => {
+    addTab(APP_ROUTES.AYARLAR)
+    void navigate({ to: APP_ROUTES.AYARLAR as any, search: { tab: 'genel' } as any })
+  }
+
   return {
     status,
     loading,
     scanning,
-    showSettings,
-    setShowSettings,
     filter,
     setFilter,
     searchQuery,
@@ -171,6 +175,7 @@ export function useBildirimlerScreen() {
     handleMarkAllRead,
     handleUpdateConfig,
     openDosya,
-    openTakvim
+    openTakvim,
+    openSettings
   }
 }

@@ -6,8 +6,7 @@ interface BildirimHeaderProps {
   status: NotificationStatus | null
   scanning: boolean
   activeCount: number
-  showSettings: boolean
-  onToggleSettings: () => void
+  onOpenSettings: () => void
   onOpenTakvim: () => void
   onScanNow: () => void
   onMarkAllRead: () => void
@@ -17,8 +16,7 @@ export const BildirimHeader: React.FC<BildirimHeaderProps> = ({
   status,
   scanning,
   activeCount,
-  showSettings,
-  onToggleSettings,
+  onOpenSettings,
   onOpenTakvim,
   onScanNow,
   onMarkAllRead
@@ -46,12 +44,9 @@ export const BildirimHeader: React.FC<BildirimHeaderProps> = ({
     <div className="flex items-center gap-2 flex-wrap">
       <button
         type="button"
-        onClick={onToggleSettings}
-        className={`h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-          showSettings
-            ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300'
-            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-        }`}
+        onClick={onOpenSettings}
+        title="Ayarlar → Genel Ayarlar altında arka plan ve sistem tepsisi tercihlerini yönet"
+        className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
       >
         <SlidersHorizontal className="w-3.5 h-3.5" />
         <span>Arka Plan &amp; Tray</span>
