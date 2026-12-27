@@ -1,4 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import type {
+  ProcurementFileDto,
+  UpdateProcurementFileDto
+} from '@temin360/direct-procurement-core'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 import { emitAppEvent, useAppEventListener } from '../../utils/appEvents'
 import { seedDossierCommission } from '../../services/commission/commissionSeedService'
 
@@ -92,31 +97,169 @@ export interface TeminDosyasi {
   talep_eden_ad?: string | null
 }
 
+const mapCoreStatusToUiStatus = (status: string | undefined): string => {
+  if (!status) return 'taslak'
+  switch (status) {
+    case 'completed':
+      return 'tamamlandi'
+    case 'in_progress':
+      return 'devam_ediyor'
+    case 'cancelled':
+      return 'iptal'
+    case 'draft':
+      return 'taslak'
+    default:
+      return status
+  }
+}
+
+const mapProcurementDtoToTeminDosyasi = (dto: ProcurementFileDto): TeminDosyasi => ({
+  id: dto.id,
+  temin_no: dto.procurementNumber ?? '',
+  dosya_acilis_tarihi: dto.openingDate ?? null,
+  butce_yili: dto.budgetYear ?? null,
+  butce_tipi: dto.budgetType ?? null,
+  konu: dto.subject,
+  isin_aciklamasi: dto.description ?? null,
+  birim_id: dto.unitId ?? null,
+
+  antet_ek_satir: null,
+  sunulacak_makam: null,
+  ihtiyac_yeri: null,
+
+  e_butce: null,
+  fonksiyonel_kod: null,
+  muhasebe_birimi: null,
+  harcama_birimi: null,
+  finansman_kodu: null,
+  ekonomik_kod: dto.economicCode ?? null,
+
+  ihale_tipi: null,
+  tur: dto.procurementType,
+  ihale_sekli: dto.tenderMethod ?? null,
+
+  teklif_sozlesme_turu: dto.contractType ?? null,
+  alt_yuklenici_olacak_mi: 0,
+  kismi_teklif_verilecek_mi: 0,
+  fiyat_farki_dayanagi: null,
+  yatirim_proje_no: null,
+  project_id: dto.projectId ?? null,
+  proje_kodu: dto.projectCode ?? null,
+  proje_adi: dto.projectName ?? null,
+  proje_renk: dto.projectColor ?? null,
+  tags: dto.tags && dto.tags.length > 0 ? JSON.stringify(dto.tags) : null,
+  avans_verilecek_mi: 0,
+  yillara_yaygin: 0,
+  sozlesme_yapilacak_mi: dto.requiresContract ? 1 : 0,
+  isin_aciklama_maddeleri: null,
+
+  yaklasik_maliyet_hesaplamasi: dto.estimatedCostCalculation ?? null,
+  yaklasik_maliyet_kdv_dahil_mi: dto.estimatedCostIncludesVat ? 1 : 0,
+  kdv: dto.vatRate ?? null,
+  hesaplama_esasi: dto.calculationBasis ?? null,
+  komisyon_takdiri: null,
+  tibbi_cihaz_alimi_mi: 0,
+
+  irtibat_yetkilisi_id: null,
+  son_teklif_verme_tarihi: null,
+  teslim_tarihi: dto.deliveryDate ?? null,
+  teslim_gun: dto.deliveryDays ?? null,
+
+  yaklasik_maliyet: dto.estimatedCost ?? 0,
+  butce_kodu: null,
+  temin_tarihi: dto.procurementDate ?? null,
+  firma_id: null,
+  onay_personel_id: null,
+  hazirlayan_personel_id: null,
+  talep_eden_personel_id: null,
+  sunan_personel_id: null,
+  sablon_tercihleri: dto.templatePreferences ? JSON.stringify(dto.templatePreferences) : undefined,
+  durum_asama_id: dto.stageId ?? null,
+  mevzuat_id: null,
+  notlar: null,
+  tekrar_no: dto.repetitionNumber ?? null,
+  status: mapCoreStatusToUiStatus(dto.status),
+  is_deleted: dto.isDeleted ? 1 : 0,
+  ekap_no: dto.ekapNumber ?? null,
+  is_ekap_sent: dto.isEkapSent ? 1 : 0,
+  kayit_kaynagi: dto.source ?? null,
+  kaynak_kayit_id: dto.sourceRecordId ?? null,
+  is_locked: dto.isLocked ? 1 : 0,
+  lock_reason: dto.lockReason ?? null,
+  created_at:
+    dto.createdAt instanceof Date
+      ? dto.createdAt.toISOString()
+      : (dto.createdAt ?? dto.openingDate ?? ''),
+  updated_at:
+    dto.updatedAt instanceof Date
+      ? dto.updatedAt.toISOString()
+      : (dto.updatedAt ?? dto.createdAt?.toString() ?? ''),
+  birim_adi: dto.unitName ?? null,
+  irtibat_ad: dto.contactPersonName ?? null,
+  onaylayan_ad: dto.approvingPersonnelName ?? null,
+  sunan_ad: dto.presentingPersonnelName ?? null,
+  hazirlayan_ad: dto.preparingPersonnelName ?? null,
+  talep_eden_ad: dto.requestingPersonnelName ?? null
+})
+
+/**
+ * Doğrudan temin dosyalarını `@temin360/direct-procurement-core` üzerinden listeler.
+ * Önceki doğrudan SQL (`db:query`) implementasyonu `./index.hooks.old.ts` dosyasında korunmaktadır.
+ */
 const fetchDosyalar = async (): Promise<TeminDosyasi[]> => {
   if (!window.electron) return []
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    `SELECT d.*, b.birim_adi,
-      prj.proje_kodu,
-      COALESCE(prj.proje_adi, d.proje_adi) AS proje_adi,
-      prj.renk AS proje_renk,
-      p_irtibat.ad_soyad AS irtibat_ad,
-      p_onay.ad_soyad AS onaylayan_ad,
-      p_sunan.ad_soyad AS sunan_ad,
-      p_hazir.ad_soyad AS hazirlayan_ad,
-      p_talep.ad_soyad AS talep_eden_ad
-    FROM DATA_TeminDosyasi d 
-    LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-    LEFT JOIN TANIM_Proje prj ON d.project_id = prj.id
-    LEFT JOIN TANIM_Personel p_irtibat ON d.irtibat_yetkilisi_id = p_irtibat.id
-    LEFT JOIN TANIM_Personel p_onay ON d.onay_personel_id = p_onay.id
-    LEFT JOIN TANIM_Personel p_sunan ON d.sunan_personel_id = p_sunan.id
-    LEFT JOIN TANIM_Personel p_hazir ON d.hazirlayan_personel_id = p_hazir.id
-    LEFT JOIN TANIM_Personel p_talep ON d.talep_eden_personel_id = p_talep.id
-    ORDER BY COALESCE(d.dosya_acilis_tarihi, d.created_at) DESC, d.id DESC`
-  )
-  if (!res.success) throw new Error(res.error)
-  return res.data
+  const client = getProcurementClient()
+  const res = await client.listFiles({ includeDeleted: true })
+  if (!res.success) throw new Error(res.error.message)
+  return res.data.map(mapProcurementDtoToTeminDosyasi)
+}
+
+const CORE_SUPPORTED_UPDATE_KEYS = new Set<string>([
+  'id',
+  'status',
+  'yaklasik_maliyet',
+  'kdv',
+  'yaklasik_maliyet_hesaplamasi',
+  'yaklasik_maliyet_kdv_dahil_mi',
+  'is_ekap_sent',
+  'ekap_no'
+])
+
+const mapUiUpdateToCoreDto = (
+  dosya: Partial<TeminDosyasi> & { id: number }
+): UpdateProcurementFileDto => {
+  const dto: UpdateProcurementFileDto = {}
+  if (dosya.status !== undefined) {
+    dto.status =
+      dosya.status === 'tamamlandi'
+        ? 'completed'
+        : dosya.status === 'devam_ediyor'
+          ? 'in_progress'
+          : dosya.status === 'iptal'
+            ? 'cancelled'
+            : dosya.status === 'taslak'
+              ? 'draft'
+              : dosya.status
+  }
+  if (dosya.yaklasik_maliyet !== undefined) {
+    dto.estimatedCost = Number(dosya.yaklasik_maliyet) || 0
+  }
+  if (dosya.kdv !== undefined) {
+    dto.vatRate = dosya.kdv
+  }
+  if (dosya.yaklasik_maliyet_hesaplamasi !== undefined) {
+    dto.estimatedCostCalculation = dosya.yaklasik_maliyet_hesaplamasi
+  }
+  if (dosya.yaklasik_maliyet_kdv_dahil_mi !== undefined) {
+    dto.estimatedCostIncludesVat = Number(dosya.yaklasik_maliyet_kdv_dahil_mi) === 1
+  }
+  if (dosya.is_ekap_sent !== undefined) {
+    dto.isEkapSent = Number(dosya.is_ekap_sent) === 1
+  }
+  if (dosya.ekap_no !== undefined) {
+    dto.ekapNumber = dosya.ekap_no
+  }
+  return dto
 }
 
 export function useDosyalarHooks() {
@@ -268,6 +411,16 @@ export function useDosyalarHooks() {
     mutationFn: async (dosya: Partial<TeminDosyasi> & { id: number }) => {
       if (!window.electron) throw new Error('Bu özellik sadece masaüstü uygulamasında çalışır.')
 
+      const keys = Object.keys(dosya).filter((k) => dosya[k as keyof TeminDosyasi] !== undefined)
+      const canUseCoreUpdate =
+        keys.length > 0 && keys.every((k) => CORE_SUPPORTED_UPDATE_KEYS.has(k))
+
+      if (canUseCoreUpdate) {
+        const res = await getProcurementClient().updateFile(dosya.id, mapUiUpdateToCoreDto(dosya))
+        if (!res.success) throw new Error(res.error.message)
+        return res
+      }
+
       let validColumns: string[] = []
       try {
         const pragmaRes = await window.electron.ipcRenderer.invoke(
@@ -323,12 +476,8 @@ export function useDosyalarHooks() {
   const deleteDosyaMutation = useMutation({
     mutationFn: async (id: number) => {
       if (!window.electron) throw new Error('Bu özellik sadece masaüstü uygulamasında çalışır.')
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-        [id]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().deleteFile(id)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: (_data, id) => {
@@ -340,12 +489,8 @@ export function useDosyalarHooks() {
   const hardDeleteDosyaMutation = useMutation({
     mutationFn: async (id: number) => {
       if (!window.electron) throw new Error('Bu özellik sadece masaüstü uygulamasında çalışır.')
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminDosyasi WHERE id = ?',
-        [id]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().hardDeleteFile(id)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: (_data, id) => {
@@ -358,13 +503,8 @@ export function useDosyalarHooks() {
     mutationFn: async (ids: number[]) => {
       if (!window.electron) throw new Error('Bu özellik sadece masaüstü uygulamasında çalışır.')
       if (ids.length === 0) return { success: true }
-      const placeholders = ids.map(() => '?').join(', ')
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE DATA_TeminDosyasi SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE id IN (${placeholders})`,
-        ids
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().bulkDeleteFiles(ids)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {
@@ -377,13 +517,8 @@ export function useDosyalarHooks() {
     mutationFn: async (ids: number[]) => {
       if (!window.electron) throw new Error('Bu özellik sadece masaüstü uygulamasında çalışır.')
       if (ids.length === 0) return { success: true }
-      const placeholders = ids.map(() => '?').join(', ')
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `DELETE FROM DATA_TeminDosyasi WHERE id IN (${placeholders})`,
-        ids
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().bulkHardDeleteFiles(ids)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {

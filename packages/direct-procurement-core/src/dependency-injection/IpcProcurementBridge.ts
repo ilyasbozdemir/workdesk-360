@@ -123,6 +123,10 @@ export const IPC_PROCUREMENT_CHANNELS = {
     LIST_FILES: "procurement:files:list",
     CREATE_FILE: "procurement:files:create",
     UPDATE_FILE: "procurement:files:update",
+    DELETE_FILE: "procurement:files:delete",
+    HARD_DELETE_FILE: "procurement:files:hard-delete",
+    BULK_DELETE_FILES: "procurement:files:bulk-delete",
+    BULK_HARD_DELETE_FILES: "procurement:files:bulk-hard-delete",
     OPEN_FILE: "procurement:files:open",
     NEXT_FILE_NUMBER: "procurement:files:next-number",
     GET_FILE_COUNTS: "procurement:files:counts",
@@ -488,6 +492,34 @@ export function registerProcurementFacadeIpcHandlers(
         IPC_PROCUREMENT_CHANNELS.UPDATE_FILE,
         (params: { fileId: number; dto: UpdateProcurementFileDto }) =>
             facade.updateFile(params.fileId, params.dto),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DELETE_FILE,
+        (fileId: number) => facade.deleteFile(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.HARD_DELETE_FILE,
+        (fileId: number) => facade.hardDeleteFile(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.BULK_DELETE_FILES,
+        (fileIds: number[]) => facade.bulkDeleteFiles(fileIds),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.BULK_HARD_DELETE_FILES,
+        (fileIds: number[]) => facade.bulkHardDeleteFiles(fileIds),
         options,
     );
 
@@ -942,6 +974,38 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 fileId,
                 dto,
             });
+        },
+        async deleteFile(
+            fileId: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DELETE_FILE,
+                fileId,
+            );
+        },
+        async hardDeleteFile(
+            fileId: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.HARD_DELETE_FILE,
+                fileId,
+            );
+        },
+        async bulkDeleteFiles(
+            fileIds: number[],
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BULK_DELETE_FILES,
+                fileIds,
+            );
+        },
+        async bulkHardDeleteFiles(
+            fileIds: number[],
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BULK_HARD_DELETE_FILES,
+                fileIds,
+            );
         },
         async openFile(
             fileId: number,

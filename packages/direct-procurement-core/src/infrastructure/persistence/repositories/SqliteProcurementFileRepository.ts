@@ -58,6 +58,31 @@ interface RowTeminDosyasi {
     is_locked?: number | null;
     lock_reason?: string | null;
     is_deleted?: number | null;
+    dosya_acilis_tarihi?: string | null;
+    ihale_sekli?: string | null;
+    ekonomik_kod?: string | null;
+    project_id?: number | null;
+    proje_kodu?: string | null;
+    proje_adi?: string | null;
+    proje_renk?: string | null;
+    tags?: string | null;
+    yaklasik_maliyet_hesaplamasi?: string | null;
+    yaklasik_maliyet_kdv_dahil_mi?: number | null;
+    kdv?: string | null;
+    durum_asama_id?: number | null;
+    tekrar_no?: number | null;
+    ekap_no?: string | null;
+    is_ekap_sent?: number | null;
+    kayit_kaynagi?: string | null;
+    kaynak_kayit_id?: string | null;
+    birim_adi?: string | null;
+    irtibat_ad?: string | null;
+    onaylayan_ad?: string | null;
+    sunan_ad?: string | null;
+    hazirlayan_ad?: string | null;
+    talep_eden_ad?: string | null;
+    created_at?: string | null;
+    updated_at?: string | null;
 }
 
 const VALID_STATUSES = new Set<string>(Object.values(ProcurementFileStatus));
@@ -108,22 +133,51 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
         const isClosedByDurum = durumUpper === "KAPANDI" || durumUpper === "ARŞİVLENDİ";
         const isClosed = row.dosya_kapali_mi === 1 || isClosedByDurum;
 
+        let parsedTags: string[] | undefined;
+        if (row.tags) {
+            try {
+                const rawTags = JSON.parse(row.tags);
+                if (Array.isArray(rawTags)) {
+                    parsedTags = rawTags.map((t) => String(t).trim()).filter(Boolean);
+                }
+            } catch {
+                parsedTags = row.tags
+                    .split(",")
+                    .map((t) => t.trim())
+                    .filter(Boolean);
+            }
+        }
+
+        const openingDate = row.dosya_acilis_tarihi ? new Date(row.dosya_acilis_tarihi) : undefined;
+        const safeOpeningDate = openingDate && !Number.isNaN(openingDate.getTime()) ? openingDate : undefined;
+
         return new ProcurementFile({
             id: validId,
             procurementNumber: row.temin_no ?? undefined,
             documentNumber: row.evrak_sayisi ?? undefined,
+            openingDate: safeOpeningDate,
             subject: validSubject,
             description: row.isin_aciklamasi ?? undefined,
             procurementType: (row.tur as ProcurementFileType) || "mal",
+            tenderMethod: row.ihale_sekli ?? undefined,
+            economicCode: row.ekonomik_kod ?? undefined,
             status: mapDbStatusToDomain(row.status ?? (isClosedByDurum ? row.durum : undefined)),
             budgetYear: row.butce_yili ?? new Date().getFullYear(),
             budgetType: (row.butce_tipi as BudgetType) || "Öz Bütçe",
             unitId: row.birim_id ?? undefined,
-            unitName: row.birim ?? row.harcama_birimi ?? undefined,
+            unitName: row.birim_adi ?? row.birim ?? row.harcama_birimi ?? undefined,
+            projectId: row.project_id ?? undefined,
+            projectCode: row.proje_kodu ?? undefined,
+            projectName: row.proje_adi ?? undefined,
+            projectColor: row.proje_renk ?? undefined,
+            tags: parsedTags,
             contractType:
                 ((row.teklif_sozlesme_turu || row.ihale_tipi) as ContractType) ||
                 "Doğrudan Temin",
             estimatedCost: row.yaklasik_maliyet ?? 0,
+            estimatedCostCalculation: row.yaklasik_maliyet_hesaplamasi ?? undefined,
+            estimatedCostIncludesVat: row.yaklasik_maliyet_kdv_dahil_mi === 1,
+            vatRate: row.kdv ?? undefined,
             deliveryDays: row.teslim_gun ?? undefined,
             deliveryDate: row.teslim_tarihi ? new Date(row.teslim_tarihi) : undefined,
             requiresContract: row.sozlesme_yapilacak_mi === 1,
@@ -139,8 +193,22 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
             isClosed,
             templatePreferences: parsedPrefs,
             presentedAuthority: row.sunulacak_makam ?? undefined,
+            stageId: row.durum_asama_id ?? undefined,
+            repetitionNumber: row.tekrar_no ?? undefined,
+            ekapNumber: row.ekap_no ?? undefined,
+            isEkapSent: row.is_ekap_sent === 1,
+            contactPersonName: row.irtibat_ad ?? undefined,
+            approvingPersonnelName: row.onaylayan_ad ?? undefined,
+            presentingPersonnelName: row.sunan_ad ?? undefined,
+            preparingPersonnelName: row.hazirlayan_ad ?? undefined,
+            requestingPersonnelName: row.talep_eden_ad ?? undefined,
+            source: (row.kayit_kaynagi as ProcurementFile["properties"]["source"]) ?? undefined,
+            sourceRecordId: row.kaynak_kayit_id ?? undefined,
             isLocked: row.is_locked === 1,
             lockReason: row.lock_reason ?? undefined,
+            isDeleted: row.is_deleted === 1,
+            createdAt: row.created_at ?? undefined,
+            updatedAt: row.updated_at ?? undefined,
         });
     }
 
@@ -162,23 +230,110 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
                         klasor_checklist, arsiv_lokasyon, klasor_no, raf_no, dosya_kapali_mi,
                         sablon_tercihleri, sunulacak_makam, is_locked, lock_reason, is_deleted`;
 
-    private async hasDurumColumn(): Promise<boolean> {
+    private async getTableColumns(tableName: string): Promise<Set<string>> {
         try {
-            const info = await this.db.query<{ name?: string }>(
-                "PRAGMA table_info(DATA_TeminDosyasi)",
-            );
-            return info.some((col) => col.name === "durum");
+            const info = await this.db.query<{ name?: string }>(`PRAGMA table_info(${tableName})`);
+            return new Set(info.map((col) => col.name).filter((n): n is string => Boolean(n)));
         } catch {
-            return false;
+            return new Set();
         }
     }
 
-    private async getSelectQueryConfig(): Promise<{ columns: string; hasDurum: boolean }> {
-        const hasDurum = await this.hasDurumColumn();
-        const columns = hasDurum
-            ? `${SqliteProcurementFileRepository.SELECT_COLUMNS}, durum`
-            : SqliteProcurementFileRepository.SELECT_COLUMNS;
-        return { columns, hasDurum };
+    private async hasDurumColumn(): Promise<boolean> {
+        const cols = await this.getTableColumns("DATA_TeminDosyasi");
+        return cols.has("durum");
+    }
+
+    private async getSelectQueryConfig(): Promise<{
+        columns: string;
+        hasDurum: boolean;
+        joins: string;
+        orderBy: string;
+    }> {
+        const dosCols = await this.getTableColumns("DATA_TeminDosyasi");
+        const hasDurum = dosCols.has("durum");
+        const optionalCols = [
+            "durum",
+            "dosya_acilis_tarihi",
+            "ihale_sekli",
+            "ekonomik_kod",
+            "project_id",
+            "proje_adi",
+            "tags",
+            "yaklasik_maliyet_hesaplamasi",
+            "yaklasik_maliyet_kdv_dahil_mi",
+            "kdv",
+            "durum_asama_id",
+            "tekrar_no",
+            "ekap_no",
+            "is_ekap_sent",
+            "kayit_kaynagi",
+            "kaynak_kayit_id",
+            "created_at",
+            "updated_at",
+        ].filter((col) => dosCols.has(col));
+
+        const baseSelect = SqliteProcurementFileRepository.SELECT_COLUMNS.split(",")
+            .map((c) => `DATA_TeminDosyasi.${c.trim()}`)
+            .join(", ");
+
+        const selectParts = [baseSelect, ...optionalCols.map((c) => `DATA_TeminDosyasi.${c}`)];
+        const joinParts: string[] = [];
+
+        const birimCols = await this.getTableColumns("TANIM_Birim");
+        if (birimCols.has("id") && birimCols.has("birim_adi") && dosCols.has("birim_id")) {
+            selectParts.push("tb.birim_adi AS birim_adi");
+            joinParts.push("LEFT JOIN TANIM_Birim tb ON DATA_TeminDosyasi.birim_id = tb.id");
+        }
+
+        const projeCols = await this.getTableColumns("TANIM_Proje");
+        if (projeCols.has("id") && dosCols.has("project_id")) {
+            if (projeCols.has("proje_kodu")) selectParts.push("tp.proje_kodu AS proje_kodu");
+            if (projeCols.has("proje_adi")) {
+                selectParts.push(
+                    dosCols.has("proje_adi")
+                        ? "COALESCE(tp.proje_adi, DATA_TeminDosyasi.proje_adi) AS proje_adi"
+                        : "tp.proje_adi AS proje_adi",
+                );
+            }
+            if (projeCols.has("renk")) selectParts.push("tp.renk AS proje_renk");
+            joinParts.push("LEFT JOIN TANIM_Proje tp ON DATA_TeminDosyasi.project_id = tp.id");
+        }
+
+        const personelCols = await this.getTableColumns("TANIM_Personel");
+        if (personelCols.has("id") && personelCols.has("ad_soyad")) {
+            const personelJoins: Array<[string, string, string]> = [
+                ["irtibat_yetkilisi_id", "p_irtibat", "irtibat_ad"],
+                ["onay_personel_id", "p_onay", "onaylayan_ad"],
+                ["sunan_personel_id", "p_sunan", "sunan_ad"],
+                ["hazirlayan_personel_id", "p_hazir", "hazirlayan_ad"],
+                ["talep_eden_personel_id", "p_talep", "talep_eden_ad"],
+            ];
+            for (const [fkCol, alias, outCol] of personelJoins) {
+                if (dosCols.has(fkCol)) {
+                    selectParts.push(`${alias}.ad_soyad AS ${outCol}`);
+                    joinParts.push(
+                        `LEFT JOIN TANIM_Personel ${alias} ON DATA_TeminDosyasi.${fkCol} = ${alias}.id`,
+                    );
+                }
+            }
+        }
+
+        const hasOpening = dosCols.has("dosya_acilis_tarihi");
+        const hasCreated = dosCols.has("created_at");
+        const orderBy =
+            hasOpening && hasCreated
+                ? "COALESCE(DATA_TeminDosyasi.dosya_acilis_tarihi, DATA_TeminDosyasi.created_at) DESC, DATA_TeminDosyasi.id DESC"
+                : hasCreated
+                  ? "DATA_TeminDosyasi.created_at DESC, DATA_TeminDosyasi.id DESC"
+                  : "DATA_TeminDosyasi.id DESC";
+
+        return {
+            columns: selectParts.join(", "),
+            hasDurum,
+            joins: joinParts.join(" "),
+            orderBy,
+        };
     }
 
     async getById(id: number): Promise<Result<ProcurementFile, AppError>> {
@@ -191,11 +346,12 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
             );
         }
         try {
-            const { columns } = await this.getSelectQueryConfig();
+            const { columns, joins } = await this.getSelectQueryConfig();
             const rows = await this.db.query<RowTeminDosyasi>(
                 `SELECT ${columns}
                  FROM DATA_TeminDosyasi
-                 WHERE id = ? AND COALESCE(is_deleted, 0) = 0`,
+                 ${joins}
+                 WHERE DATA_TeminDosyasi.id = ? AND COALESCE(DATA_TeminDosyasi.is_deleted, 0) = 0`,
                 [id],
             );
             if (!rows.length) {
@@ -218,14 +374,8 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
 
     async getAll(): Promise<Result<ProcurementFile[], AppError>> {
         try {
-            const { columns } = await this.getSelectQueryConfig();
-            const rows = await this.db.query<RowTeminDosyasi>(
-                `SELECT ${columns}
-                 FROM DATA_TeminDosyasi
-                 WHERE COALESCE(is_deleted, 0) = 0
-                 ORDER BY id DESC`,
-            );
-            return success(rows.map((r) => this.mapRowToEntity(r)));
+            const files = await this.findAll({ includeDeleted: false });
+            return success(files);
         } catch (error) {
             return failure(
                 error instanceof AppError
@@ -236,6 +386,21 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
                       }),
             );
         }
+    }
+
+    async findAll(options?: { includeDeleted?: boolean }): Promise<ProcurementFile[]> {
+        const { columns, joins, orderBy } = await this.getSelectQueryConfig();
+        const whereClause = options?.includeDeleted
+            ? ""
+            : "WHERE COALESCE(DATA_TeminDosyasi.is_deleted, 0) = 0";
+        const rows = await this.db.query<RowTeminDosyasi>(
+            `SELECT ${columns}
+             FROM DATA_TeminDosyasi
+             ${joins}
+             ${whereClause}
+             ORDER BY ${orderBy}`,
+        );
+        return rows.map((r) => this.mapRowToEntity(r));
     }
 
     async exists(id: number): Promise<Result<boolean, AppError>> {
@@ -327,6 +492,13 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
             appendOptionalColumn("deliveryDate", "teslim_tarihi", (v) =>
                 v instanceof Date ? v.toISOString().split("T")[0] : v,
             );
+            appendOptionalColumn("estimatedCostCalculation", "yaklasik_maliyet_hesaplamasi");
+            appendOptionalColumn("estimatedCostIncludesVat", "yaklasik_maliyet_kdv_dahil_mi", (v) =>
+                v ? 1 : 0,
+            );
+            appendOptionalColumn("vatRate", "kdv");
+            appendOptionalColumn("ekapNumber", "ekap_no");
+            appendOptionalColumn("isEkapSent", "is_ekap_sent", (v) => (v ? 1 : 0));
             appendOptionalColumn("requiresContract", "sozlesme_yapilacak_mi", (v) => (v ? 1 : 0));
             appendOptionalColumn("calculationBasis", "hesaplama_esasi");
             appendOptionalColumn("estimatedCostDate", "maliyet_cetveli_tarihi");
@@ -442,12 +614,71 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
         }
     }
 
+    async hardDelete(id: number): Promise<Result<void, AppError>> {
+        try {
+            await this.runSql(`DELETE FROM DATA_TeminDosyasi WHERE id = ?`, [id]);
+            return success(undefined);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_DELETE_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async bulkDelete(ids: number[]): Promise<Result<void, AppError>> {
+        if (ids.length === 0) return success(undefined);
+        try {
+            const placeholders = ids.map(() => "?").join(", ");
+            await this.runSql(
+                `UPDATE DATA_TeminDosyasi SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE id IN (${placeholders})`,
+                ids,
+            );
+            return success(undefined);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_DELETE_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
+    async bulkHardDelete(ids: number[]): Promise<Result<void, AppError>> {
+        if (ids.length === 0) return success(undefined);
+        try {
+            const placeholders = ids.map(() => "?").join(", ");
+            await this.runSql(
+                `DELETE FROM DATA_TeminDosyasi WHERE id IN (${placeholders})`,
+                ids,
+            );
+            return success(undefined);
+        } catch (error) {
+            return failure(
+                error instanceof AppError
+                    ? error
+                    : new AppError({
+                          code: "DB_DELETE_ERROR",
+                          message: error instanceof Error ? error.message : String(error),
+                      }),
+            );
+        }
+    }
+
     async findByNumber(procurementNumber: string): Promise<ProcurementFile | null> {
-        const { columns } = await this.getSelectQueryConfig();
+        const { columns, joins } = await this.getSelectQueryConfig();
         const rows = await this.db.query<RowTeminDosyasi>(
             `SELECT ${columns}
              FROM DATA_TeminDosyasi
-             WHERE temin_no = ? AND COALESCE(is_deleted, 0) = 0
+             ${joins}
+             WHERE DATA_TeminDosyasi.temin_no = ? AND COALESCE(DATA_TeminDosyasi.is_deleted, 0) = 0
              LIMIT 1`,
             [procurementNumber],
         );
@@ -455,25 +686,29 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
     }
 
     async findByYear(year: number): Promise<ProcurementFile[]> {
-        const { columns } = await this.getSelectQueryConfig();
+        const { columns, joins, orderBy } = await this.getSelectQueryConfig();
         const rows = await this.db.query<RowTeminDosyasi>(
             `SELECT ${columns}
              FROM DATA_TeminDosyasi
-             WHERE butce_yili = ? AND COALESCE(is_deleted, 0) = 0`,
+             ${joins}
+             WHERE DATA_TeminDosyasi.butce_yili = ? AND COALESCE(DATA_TeminDosyasi.is_deleted, 0) = 0
+             ORDER BY ${orderBy}`,
             [year],
         );
         return rows.map((r) => this.mapRowToEntity(r));
     }
 
     async findActiveFiles(): Promise<ProcurementFile[]> {
-        const { columns, hasDurum } = await this.getSelectQueryConfig();
+        const { columns, hasDurum, joins, orderBy } = await this.getSelectQueryConfig();
         const rows = await this.db.query<RowTeminDosyasi>(
             `SELECT ${columns}
              FROM DATA_TeminDosyasi
-             WHERE COALESCE(status, 'draft') NOT IN (?, 'Tamamlandı', 'tamamlandi')
-               AND COALESCE(dosya_kapali_mi, 0) = 0
-               ${hasDurum ? "AND COALESCE(durum, '') NOT IN ('KAPANDI', 'ARŞİVLENDİ')" : ""}
-               AND COALESCE(is_deleted, 0) = 0`,
+             ${joins}
+             WHERE COALESCE(DATA_TeminDosyasi.status, 'draft') NOT IN (?, 'Tamamlandı', 'tamamlandi')
+               AND COALESCE(DATA_TeminDosyasi.dosya_kapali_mi, 0) = 0
+               ${hasDurum ? "AND COALESCE(DATA_TeminDosyasi.durum, '') NOT IN ('KAPANDI', 'ARŞİVLENDİ')" : ""}
+               AND COALESCE(DATA_TeminDosyasi.is_deleted, 0) = 0
+             ORDER BY ${orderBy}`,
             [ProcurementFileStatus.Completed],
         );
         return rows.map((r) => this.mapRowToEntity(r));

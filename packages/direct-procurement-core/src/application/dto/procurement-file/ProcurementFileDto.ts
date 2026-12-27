@@ -31,6 +31,11 @@ export interface UpdateProcurementFileDto {
     unitName?: string;
     budgetCode?: string;
     estimatedCost?: number;
+    estimatedCostCalculation?: string | null;
+    estimatedCostIncludesVat?: boolean;
+    vatRate?: string | null;
+    ekapNumber?: string | null;
+    isEkapSent?: boolean;
     deliveryDays?: number;
     deliveryDate?: string | null;
     requiresContract?: boolean;
@@ -54,6 +59,7 @@ export interface UpdateProcurementFileDto {
 export interface ListProcurementFilesFilter {
     year?: number;
     activeOnly?: boolean;
+    includeDeleted?: boolean;
     procurementNumber?: string;
 }
 
@@ -73,13 +79,21 @@ export interface ProcurementFilePermissionsDto {
 export interface ProcurementFileDto {
     id: number;
     subject: string;
+    description?: string;
     procurementNumber?: string;
     documentNumber?: string;
+    openingDate?: string;
     procurementType: string;
+    tenderMethod?: string;
+    economicCode?: string;
     status: string;
     isLocked: boolean;
     lockReason?: string;
+    isDeleted?: boolean;
     estimatedCost: number;
+    estimatedCostCalculation?: string;
+    estimatedCostIncludesVat?: boolean;
+    vatRate?: string;
     totalAmount?: number;
     budgetYear?: number;
     budgetType?: string;
@@ -98,7 +112,24 @@ export interface ProcurementFileDto {
     archiveShelfNo?: string;
     isClosed?: boolean;
     templatePreferences?: Record<string, unknown>;
+    unitId?: number;
     unitName?: string;
+    projectId?: number;
+    projectCode?: string;
+    projectName?: string;
+    projectColor?: string;
+    tags?: string[];
+    stageId?: number;
+    repetitionNumber?: number;
+    ekapNumber?: string;
+    isEkapSent?: boolean;
+    contactPersonName?: string;
+    approvingPersonnelName?: string;
+    presentingPersonnelName?: string;
+    preparingPersonnelName?: string;
+    requestingPersonnelName?: string;
+    source?: string;
+    sourceRecordId?: string;
     createdAt?: string | Date;
     updatedAt?: string | Date;
     permissions?: ProcurementFilePermissionsDto;

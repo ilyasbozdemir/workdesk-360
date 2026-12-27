@@ -477,6 +477,34 @@ export class DirectProcurementFacade {
         return success(ProcurementFileMapper.toDto(res.data));
     }
 
+    async deleteFile(fileId: number): Promise<Result<void, AppError>> {
+        const res = await this.deps.fileService.deleteFile(fileId);
+        if (!res.success) return failure(res.error);
+        this.deps.documentContextService?.invalidate(fileId);
+        return success(undefined);
+    }
+
+    async hardDeleteFile(fileId: number): Promise<Result<void, AppError>> {
+        const res = await this.deps.fileService.hardDeleteFile(fileId);
+        if (!res.success) return failure(res.error);
+        this.deps.documentContextService?.invalidate(fileId);
+        return success(undefined);
+    }
+
+    async bulkDeleteFiles(fileIds: number[]): Promise<Result<void, AppError>> {
+        const res = await this.deps.fileService.bulkDeleteFiles(fileIds);
+        if (!res.success) return failure(res.error);
+        fileIds.forEach((id) => this.deps.documentContextService?.invalidate(id));
+        return success(undefined);
+    }
+
+    async bulkHardDeleteFiles(fileIds: number[]): Promise<Result<void, AppError>> {
+        const res = await this.deps.fileService.bulkHardDeleteFiles(fileIds);
+        if (!res.success) return failure(res.error);
+        fileIds.forEach((id) => this.deps.documentContextService?.invalidate(id));
+        return success(undefined);
+    }
+
     async openFileById(
         fileId: number,
     ): Promise<Result<{ file: ProcurementFileDto; detail: ProcurementFileDetailView }, AppError>> {

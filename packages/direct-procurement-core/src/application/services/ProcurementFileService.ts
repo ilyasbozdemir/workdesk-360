@@ -91,6 +91,10 @@ export class ProcurementFileService {
                 const active = await this.repo.findActiveFiles();
                 return success(active);
             }
+            if (filter?.includeDeleted && this.repo.findAll) {
+                const all = await this.repo.findAll({ includeDeleted: true });
+                return success(all);
+            }
             return this.repo.getAll();
         } catch (error) {
             return failure(
@@ -190,6 +194,15 @@ export class ProcurementFileService {
                 isLocked: dto.isLocked ?? file.isLocked,
                 lockReason: dto.lockReason !== undefined ? dto.lockReason : file.lockReason,
                 ...(dto.deliveryDate !== undefined ? { deliveryDate: dto.deliveryDate } : {}),
+                ...(dto.estimatedCostCalculation !== undefined
+                    ? { estimatedCostCalculation: dto.estimatedCostCalculation }
+                    : {}),
+                ...(dto.estimatedCostIncludesVat !== undefined
+                    ? { estimatedCostIncludesVat: dto.estimatedCostIncludesVat }
+                    : {}),
+                ...(dto.vatRate !== undefined ? { vatRate: dto.vatRate } : {}),
+                ...(dto.ekapNumber !== undefined ? { ekapNumber: dto.ekapNumber } : {}),
+                ...(dto.isEkapSent !== undefined ? { isEkapSent: dto.isEkapSent } : {}),
                 ...(dto.requiresContract !== undefined ? { requiresContract: dto.requiresContract } : {}),
                 ...(dto.calculationBasis !== undefined ? { calculationBasis: dto.calculationBasis } : {}),
                 ...(dto.estimatedCostDate !== undefined ? { estimatedCostDate: dto.estimatedCostDate } : {}),
@@ -253,5 +266,71 @@ export class ProcurementFileService {
                 }),
             );
         }
+    }
+
+    async deleteFile(id: number): Promise<Result<void, AppError>> {
+        if (!Number.isInteger(id) || id <= 0) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Geçerli bir dosya kimliği (id > 0) gereklidir.",
+                }),
+            );
+        }
+        return this.repo.delete(id);
+    }
+
+    async hardDeleteFile(id: number): Promise<Result<void, AppError>> {
+        if (!Number.isInteger(id) || id <= 0) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Geçerli bir dosya kimliği (id > 0) gereklidir.",
+                }),
+            );
+        }
+        if (!this.repo.hardDelete) {
+            return failure(
+                new AppError({
+                    code: "NOT_SUPPORTED",
+                    message: "Kalıcı silme işlemi bu repository tarafından desteklenmiyor.",
+                }),
+            );
+        }
+        return this.repo.hardDelete(id);
+    }
+
+    async bulkDeleteFiles(ids: number[]): Promise<Result<void, AppError>> {
+        const validIds = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0)));
+        if (validIds.length === 0) return success(undefined);
+        if (this.repo.bulkDelete) {
+            return this.repo.bulkDelete(validIds);
+        }
+        for (const id of validIds) {
+            const res = await this.repo.delete(id);
+            if (!res.success) return res;
+        }
+        return success(undefined);
+    }
+
+    async bulkHardDeleteFiles(ids: number[]): Promise<Result<void, AppError>> {
+        const validIds = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0)));
+        if (validIds.length === 0) return success(undefined);
+        if (this.repo.bulkHardDelete) {
+            return this.repo.bulkHardDelete(validIds);
+        }
+        if (!this.repo.hardDelete) {
+            return failure(
+                new AppError({
+                    code: "NOT_SUPPORTED",
+                    message: "Toplu kalıcı silme işlemi bu repository tarafından desteklenmiyor.",
+                }),
+            );
+        }
+        for (const id of validIds) {
+            const res = await this.repo.hardDelete(id);
+            if (!res.success) return res;
+        }
+        return success(undefined);
     }
 }
