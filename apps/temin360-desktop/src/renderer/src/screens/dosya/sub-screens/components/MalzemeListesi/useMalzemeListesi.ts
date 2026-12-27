@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { emitAppEvent, useAppEventListener } from '../../../../../utils/appEvents'
 import { useSettingsStore } from '../../../../../store/settingsStore'
 import { recalculateDossierTotals } from '../../../../../services/dossier/dossierPriceSyncService'
@@ -295,10 +296,13 @@ export function useMalzemeListesi(
       if (res.success && res.data) {
         setAciklama(res.data)
       } else {
-        alert('AI hatası: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'AI hatası: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('AI Hatası: ' + err.message)
+      await dialogs.alert({ message: 'AI Hatası: ' + err.message, variant: 'danger' })
     } finally {
       setAiLoading(false)
     }
@@ -318,7 +322,10 @@ export function useMalzemeListesi(
   const handleAddItem = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!isValidDosyaId(activeDosyaId)) {
-      alert('Hata: Kalem eklemek için geçerli bir dosya seçilmiş veya kaydedilmiş olmalıdır.')
+      await dialogs.alert({
+        message: 'Hata: Kalem eklemek için geçerli bir dosya seçilmiş veya kaydedilmiş olmalıdır.',
+        variant: 'danger'
+      })
       return
     }
 
@@ -354,16 +361,25 @@ export function useMalzemeListesi(
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        alert('Kalem eklenirken veritabanı hatası oluştu.')
+        await dialogs.alert({
+          message: 'Kalem eklenirken veritabanı hatası oluştu.',
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Kalem eklenirken hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Kalem eklenirken hata: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
   const handleDeleteItem = async (id: number): Promise<void> => {
     if (!isValidDosyaId(activeDosyaId)) {
-      alert('Hata: Kalem silmek için geçerli bir dosya seçilmiş olmalıdır.')
+      await dialogs.alert({
+        message: 'Hata: Kalem silmek için geçerli bir dosya seçilmiş olmalıdır.',
+        variant: 'danger'
+      })
       return
     }
     const targetItem = items.find((it) => it.id === id)
@@ -378,8 +394,13 @@ export function useMalzemeListesi(
     })
 
     if (impact.shouldWarn) {
-      if (!confirm(impact.confirmMessage)) return
-    } else if (!confirm('Bu kalemi silmek istediğinize emin misiniz?')) {
+      if (!(await dialogs.confirm({ message: impact.confirmMessage, variant: 'danger' }))) return
+    } else if (
+      !(await dialogs.confirm({
+        message: 'Bu kalemi silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      }))
+    ) {
       return
     }
 
@@ -393,7 +414,7 @@ export function useMalzemeListesi(
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       }
     } catch (err: any) {
-      alert(err.message)
+      await dialogs.alert({ message: err.message, variant: 'danger' })
     }
   }
 
@@ -408,13 +429,19 @@ export function useMalzemeListesi(
 
   const handleSaveEdit = async (id: number): Promise<void> => {
     if (!isValidDosyaId(activeDosyaId)) {
-      alert('Hata: Kalem düzenlemek için geçerli bir dosya seçilmiş olmalıdır.')
+      await dialogs.alert({
+        message: 'Hata: Kalem düzenlemek için geçerli bir dosya seçilmiş olmalıdır.',
+        variant: 'danger'
+      })
       return
     }
 
     const trimmedName = editKalemAdi.trim()
     if (!trimmedName) {
-      alert('Malzeme / Kalem adı boş bırakılamaz.')
+      await dialogs.alert({
+        message: 'Malzeme / Kalem adı boş bırakılamaz.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -447,7 +474,10 @@ export function useMalzemeListesi(
           }
 
     if (impact.shouldWarn) {
-      const confirmed = confirm(impact.confirmMessage)
+      const confirmed = await dialogs.confirm({
+        message: impact.confirmMessage,
+        variant: 'warning'
+      })
       if (!confirmed) return
     }
 
@@ -467,10 +497,16 @@ export function useMalzemeListesi(
         emitAppEvent('items:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        alert('Kalem kaydedilirken hata: Güncellenecek kayıt bulunamadı.')
+        await dialogs.alert({
+          message: 'Kalem kaydedilirken hata: Güncellenecek kayıt bulunamadı.',
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Kalem kaydedilirken hata: ' + (err?.message || 'Bilinmeyen hata'))
+      await dialogs.alert({
+        message: 'Kalem kaydedilirken hata: ' + (err?.message || 'Bilinmeyen hata'),
+        variant: 'danger'
+      })
     }
   }
 
@@ -516,7 +552,10 @@ export function useMalzemeListesi(
       }
 
       if (!targetLibItem) {
-        alert('Kütüphanede (TANIM_Kalem) bu kaleme karşılık gelen kayıt bulunamadı.')
+        await dialogs.alert({
+          message: 'Kütüphanede (TANIM_Kalem) bu kaleme karşılık gelen kayıt bulunamadı.',
+          variant: 'warning'
+        })
         return false
       }
 
@@ -538,7 +577,7 @@ export function useMalzemeListesi(
           ? `${impact.confirmMessage}`
           : `Bu dosyadaki kalemi kütüphanedeki standart bilgilerle güncellemek istiyor musunuz?`)
 
-      const confirmed = confirm(syncPrompt)
+      const confirmed = await dialogs.confirm({ message: syncPrompt, variant: 'warning' })
       if (!confirmed) return false
 
       await updateDossierItem(activeDosyaId, item.id, {
@@ -556,7 +595,10 @@ export function useMalzemeListesi(
       emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       return true
     } catch (err: any) {
-      alert('Kütüphane senkronizasyon hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Kütüphane senkronizasyon hatası: ' + err.message,
+        variant: 'danger'
+      })
       return false
     }
   }
@@ -598,7 +640,10 @@ export function useMalzemeListesi(
               noticeSummary: ''
             }
 
-      if (impact.shouldWarn && !confirm(impact.confirmMessage)) {
+      if (
+        impact.shouldWarn &&
+        !(await dialogs.confirm({ message: impact.confirmMessage, variant: 'warning' }))
+      ) {
         return false
       }
 
@@ -638,18 +683,27 @@ export function useMalzemeListesi(
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
         return true
       } else {
-        alert('Kaydetme hatası: ' + (res?.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Kaydetme hatası: ' + (res?.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
         return false
       }
     } catch (err: any) {
-      alert('Toplu kaydetme hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Toplu kaydetme hatası: ' + err.message,
+        variant: 'danger'
+      })
       return false
     }
   }
 
   const handleAddSelected = async (): Promise<void> => {
     if (!isValidDosyaId(activeDosyaId)) {
-      alert('Hata: Kalem eklemek için geçerli bir dosya seçilmiş veya kaydedilmiş olmalıdır.')
+      await dialogs.alert({
+        message: 'Hata: Kalem eklemek için geçerli bir dosya seçilmiş veya kaydedilmiş olmalıdır.',
+        variant: 'danger'
+      })
       return
     }
     const ids = Array.from(selectedItemIds)
@@ -681,7 +735,11 @@ export function useMalzemeListesi(
 
       const txRes = await (window as any).electron.ipcRenderer.invoke('db:transaction', queries)
       if (!txRes?.success) {
-        alert('Kalemler eklenirken veritabanı hatası oluştu: ' + (txRes?.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message:
+            'Kalemler eklenirken veritabanı hatası oluştu: ' + (txRes?.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
         return
       }
 
@@ -693,7 +751,7 @@ export function useMalzemeListesi(
       emitAppEvent('items:changed', { dosyaId: activeDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
     } catch (err: any) {
-      alert('Eklenirken hata: ' + err.message)
+      await dialogs.alert({ message: 'Eklenirken hata: ' + err.message, variant: 'danger' })
     }
   }
 
@@ -717,7 +775,10 @@ export function useMalzemeListesi(
     }>
   ): Promise<boolean> => {
     if (!isValidDosyaId(activeDosyaId)) {
-      alert('Hata: Kalem eklemek için geçerli bir dosya seçilmiş veya kaydedilmiş olmalıdır.')
+      await dialogs.alert({
+        message: 'Hata: Kalem eklemek için geçerli bir dosya seçilmiş veya kaydedilmiş olmalıdır.',
+        variant: 'danger'
+      })
       return false
     }
 
@@ -733,7 +794,10 @@ export function useMalzemeListesi(
         autoAddItemsToLibrary
       )
       if (!ok) {
-        alert('Toplu ekleme sırasında veritabanı hatası oluştu.')
+        await dialogs.alert({
+          message: 'Toplu ekleme sırasında veritabanı hatası oluştu.',
+          variant: 'danger'
+        })
         return false
       }
 
@@ -746,7 +810,10 @@ export function useMalzemeListesi(
       return true
     } catch (err: any) {
       console.error('Batch insert error:', err)
-      alert('Toplu ekleme sırasında hata oluştu: ' + err.message)
+      await dialogs.alert({
+        message: 'Toplu ekleme sırasında hata oluştu: ' + err.message,
+        variant: 'danger'
+      })
       return false
     }
   }
@@ -935,7 +1002,10 @@ export function useMalzemeListesi(
       return diffResults
     } catch (err: any) {
       console.error('Katalog diff hatası:', err)
-      alert('Katalog karşılaştırması sırasında hata oluştu: ' + err.message)
+      await dialogs.alert({
+        message: 'Katalog karşılaştırması sırasında hata oluştu: ' + err.message,
+        variant: 'danger'
+      })
       return []
     }
   }
@@ -950,7 +1020,11 @@ export function useMalzemeListesi(
       activeQuoteCount,
       settings: useSettingsStore.getState().itemChangeAlertSettings
     })
-    if (impact.shouldWarn && !confirm(impact.confirmMessage)) return
+    if (
+      impact.shouldWarn &&
+      !(await dialogs.confirm({ message: impact.confirmMessage, variant: 'warning' }))
+    )
+      return
     try {
       for (const diff of selectedDiffs) {
         const yeni = diff.yeniKatalogVerisi
@@ -990,9 +1064,10 @@ export function useMalzemeListesi(
       await loadData()
       emitAppEvent('items:changed', { dosyaId: activeDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
-      alert(
-        `Seçilen ${selectedDiffs.length} adet kalem kütüphanedeki güncel verilerle başarıyla eşitlendi.`
-      )
+      await dialogs.alert({
+        message: `Seçilen ${selectedDiffs.length} adet kalem kütüphanedeki güncel verilerle başarıyla eşitlendi.`,
+        variant: 'success'
+      })
     } catch (err: any) {
       console.error('Katalog güncelleme hatası:', err)
       throw err

@@ -15,6 +15,7 @@ import {
 import { Personel, PersonelUnvanGecmisi, usePersonelUnvanGecmisi } from '../index.hooks'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface Props {
   personel: Personel
@@ -71,7 +72,10 @@ export const PersonelUnvanGecmisiCard: React.FC<Props> = ({ personel, canEdit = 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!formState.unvan.trim() || !formState.baslangic_tarihi) {
-      alert('Lütfen kadro ünvanını ve başlangıç tarihini giriniz.')
+      await dialogs.alert({
+        message: 'Lütfen kadro ünvanını ve başlangıç tarihini giriniz.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -105,17 +109,28 @@ export const PersonelUnvanGecmisiCard: React.FC<Props> = ({ personel, canEdit = 
       setIsModalOpen(false)
     } catch (err) {
       console.error(err)
-      alert('Kayıt sırasında bir hata oluştu.')
+      await dialogs.alert({
+        message: 'Kayıt sırasında bir hata oluştu.',
+        variant: 'danger'
+      })
     }
   }
 
   const handleDelete = async (id: number) => {
-    if (confirm('Bu unvan geçmiş kaydını silmek istediğinize emin misiniz?')) {
+    if (
+      await dialogs.confirm({
+        message: 'Bu unvan geçmiş kaydını silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      })
+    ) {
       try {
         await deleteUnvanGecmisi(id)
       } catch (err) {
         console.error(err)
-        alert('Silme sırasında bir hata oluştu.')
+        await dialogs.alert({
+          message: 'Silme sırasında bir hata oluştu.',
+          variant: 'danger'
+        })
       }
     }
   }

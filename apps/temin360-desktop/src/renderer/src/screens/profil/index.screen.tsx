@@ -9,6 +9,7 @@ import { AdminCredentialsCard } from './components/AdminCredentialsCard'
 import { AuditTrailInfoCard } from './components/AuditTrailInfoCard'
 import { PasswordHistoryCard, PasswordHistoryItem } from './components/PasswordHistoryCard'
 import { RoleSimulatorSection } from './components/RoleSimulatorSection'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export default function ProfilScreen(): React.JSX.Element {
   const { loadSettings: reloadSettingsStore, activeKurumId } = useSettingsStore()
@@ -167,17 +168,28 @@ export default function ProfilScreen(): React.JSX.Element {
       await switchActiveKurum(id)
       showToast(`Aktif kurum profili "${name}" olarak değiştirildi.`, 'success')
     } catch (err: any) {
-      alert(err.message || 'Geçiş yapılamadı.')
+      await dialogs.alert({
+        message: err.message || 'Geçiş yapılamadı.',
+        variant: 'danger'
+      })
     }
   }
 
   const handleDeleteKurum = async (id: number, name: string): Promise<void> => {
-    if (confirm(`"${name}" kurum profilini silmek istediğinize emin misiniz?`)) {
+    if (
+      await dialogs.confirm({
+        message: `"${name}" kurum profilini silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      })
+    ) {
       try {
         await deleteKurumProfile(id)
         showToast(`"${name}" profili silindi.`, 'success')
       } catch (err: any) {
-        alert(err.message || 'Silinemedi.')
+        await dialogs.alert({
+          message: err.message || 'Silinemedi.',
+          variant: 'danger'
+        })
       }
     }
   }

@@ -4,6 +4,7 @@ import { IhtiyacRaporu, ihtiyacRaporuService } from '../../services/ihtiyacRapor
 import { dbClient } from '../../services/db/dbClient'
 import { useTabStore } from '../../store/tabStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   ActiveDosyaInfo,
   IhtiyacRaporlariBaglantiFilter,
@@ -165,7 +166,10 @@ export function useIhtiyacRaporlariScreen() {
         setCurrentView('detail')
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err)
-        alert('Rapor kopyalanırken hata: ' + message)
+        await dialogs.alert({
+          message: 'Rapor kopyalanırken hata: ' + message,
+          variant: 'danger'
+        })
       }
     },
     [loadRaporlar]
@@ -173,7 +177,12 @@ export function useIhtiyacRaporlariScreen() {
 
   const handleDelete = useCallback(
     async (id: number, no: string) => {
-      if (!confirm(`"${no}" numaralı ihtiyaç raporunu silmek istediğinize emin misiniz?`)) {
+      if (
+        !(await dialogs.confirm({
+          message: `"${no}" numaralı ihtiyaç raporunu silmek istediğinize emin misiniz?`,
+          variant: 'danger'
+        }))
+      ) {
         return
       }
       try {
@@ -185,7 +194,10 @@ export function useIhtiyacRaporlariScreen() {
         }
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err)
-        alert('Rapor silinirken hata: ' + message)
+        await dialogs.alert({
+          message: 'Rapor silinirken hata: ' + message,
+          variant: 'danger'
+        })
       }
     },
     [loadRaporlar, selectedDetailId]

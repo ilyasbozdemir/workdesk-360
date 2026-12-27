@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import {
   AlertCircle,
   Building2,
@@ -157,7 +158,10 @@ export function IhtiyacRaporuBaglaModal({
   // Bağlama ve Kalem Aktarma İşlemi
   const handleLinkAndTransfer = async () => {
     if (!selectedRaporId) {
-      alert("Lütfen bağlanacak bir ihtiyaç raporu seçiniz.");
+      await dialogs.alert({
+        message: "Lütfen bağlanacak bir ihtiyaç raporu seçiniz.",
+        variant: "warning",
+      });
       return;
     }
 
@@ -192,7 +196,11 @@ export function IhtiyacRaporuBaglaModal({
         onClose();
       }, 1400);
     } catch (err: any) {
-      alert("İhtiyaç raporu bağlanırken hata oluştu: " + (err.message || err));
+      await dialogs.alert({
+        message:
+          "İhtiyaç raporu bağlanırken hata oluştu: " + (err.message || err),
+        variant: "danger",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -202,9 +210,10 @@ export function IhtiyacRaporuBaglaModal({
   const handleUnlink = async () => {
     if (!linkedRapor) return;
     if (
-      !confirm(
-        `"${linkedRapor.rapor_no}" numaralı ihtiyaç raporunun bu doğrudan temin dosyasıyla olan bağlantısını kaldırmak istediğinize emin misiniz?\n\nNot: Malzeme listesine önceden aktarılmış kalemler silinmez.`,
-      )
+      !(await dialogs.confirm({
+        message: `"${linkedRapor.rapor_no}" numaralı ihtiyaç raporunun bu doğrudan temin dosyasıyla olan bağlantısını kaldırmak istediğinize emin misiniz?\n\nNot: Malzeme listesine önceden aktarılmış kalemler silinmez.`,
+        variant: "danger",
+      }))
     ) {
       return;
     }
@@ -219,7 +228,10 @@ export function IhtiyacRaporuBaglaModal({
       await onSuccess();
       emitAppEvent("dossier:updated", { dosyaId });
     } catch (err: any) {
-      alert("Bağlantı kaldırılırken hata oluştu: " + (err.message || err));
+      await dialogs.alert({
+        message: "Bağlantı kaldırılırken hata oluştu: " + (err.message || err),
+        variant: "danger",
+      });
     } finally {
       setUnlinking(false);
     }

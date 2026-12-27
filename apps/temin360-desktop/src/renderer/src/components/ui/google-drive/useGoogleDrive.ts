@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { MultiDeviceGuidance } from '../../../../../shared/types/devicePresence'
 import type { PendingSoftConflict } from './MultiDeviceAwarenessBanner'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   AuthTab,
   GDriveFile,
@@ -362,9 +363,10 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
   const handleDownloadFile = async (file: GDriveFile, overwriteActive = true): Promise<void> => {
     if (
       overwriteActive &&
-      !window.confirm(
-        `"${file.name}" bulut yedeği doğrudan mevcut aktif çalışma dosyanıza yazılacak ve geri yüklenecektir.\n\n(Güvenlik için mevcut dosyanızın otomatik .bak yedeği alınır).\n\nDevam etmek istiyor musunuz?`
-      )
+      !(await dialogs.confirm({
+        message: `"${file.name}" bulut yedeği doğrudan mevcut aktif çalışma dosyanıza yazılacak ve geri yüklenecektir.\n\n(Güvenlik için mevcut dosyanızın otomatik .bak yedeği alınır).\n\nDevam etmek istiyor musunuz?`,
+        variant: 'warning'
+      }))
     ) {
       return
     }
@@ -398,9 +400,10 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
 
   const handleDeleteFile = async (file: GDriveFile): Promise<void> => {
     if (
-      !window.confirm(
-        `"${file.name}" yedeğini Google Drive'dan kalıcı olarak silmek istediğinize emin misiniz?`
-      )
+      !(await dialogs.confirm({
+        message: `"${file.name}" yedeğini Google Drive'dan kalıcı olarak silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      }))
     ) {
       return
     }
@@ -425,9 +428,11 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
 
   const handleDisconnectDrive = async (): Promise<void> => {
     if (
-      !window.confirm(
-        'Google Drive bağlantısı ve yerel senkronizasyon kayıtları tamamen kaldırılacak.\n\n(Google Drive üzerindeki mevcut dosyalarınız silinmez; sadece bu cihazdaki bağlantı ve uyarılar temizlenir).\n\nDevam etmek istiyor musunuz?'
-      )
+      !(await dialogs.confirm({
+        message:
+          'Google Drive bağlantısı ve yerel senkronizasyon kayıtları tamamen kaldırılacak.\n\n(Google Drive üzerindeki mevcut dosyalarınız silinmez; sadece bu cihazdaki bağlantı ve uyarılar temizlenir).\n\nDevam etmek istiyor musunuz?',
+        variant: 'warning'
+      }))
     ) {
       return
     }

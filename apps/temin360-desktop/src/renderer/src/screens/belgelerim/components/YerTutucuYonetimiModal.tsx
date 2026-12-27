@@ -12,6 +12,7 @@ import {
   CheckCircle2
 } from 'lucide-react'
 import { kutuphaneService, KutuphaneYerTutucuRow } from '../services/kutuphaneService'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface YerTutucuYonetimiModalProps {
   isOpen: boolean
@@ -88,7 +89,7 @@ export function YerTutucuYonetimiModal({
       loadData()
       onRefreshPlaceholders?.()
     } catch (err: any) {
-      alert('Kaydedilemedi: ' + err.message)
+      await dialogs.alert({ message: 'Kaydedilemedi: ' + err.message, variant: 'danger' })
     }
   }
 
@@ -99,16 +100,22 @@ export function YerTutucuYonetimiModal({
         const confirmMsg = `Bu yer tutucu (${item.anahtar}) ${usages.length} belgede kullanılıyor!\n\nKullanan Belgeler:\n${usages
           .map((u) => `• ${u.ad} (v${u.surum_no})`)
           .join('\n')}\n\nYine de silmek istiyor musunuz?`
-        if (!confirm(confirmMsg)) return
+        if (!(await dialogs.confirm({ message: confirmMsg, variant: 'danger' }))) return
       } else {
-        if (!confirm(`"${item.etiket}" yer tutucusunu silmek istediğinize emin misiniz?`)) return
+        if (
+          !(await dialogs.confirm({
+            message: `"${item.etiket}" yer tutucusunu silmek istediğinize emin misiniz?`,
+            variant: 'danger'
+          }))
+        )
+          return
       }
 
       await kutuphaneService.deleteYerTutucu(item.id)
       loadData()
       onRefreshPlaceholders?.()
     } catch (err: any) {
-      alert('Silinemedi: ' + err.message)
+      await dialogs.alert({ message: 'Silinemedi: ' + err.message, variant: 'danger' })
     }
   }
 
@@ -117,7 +124,7 @@ export function YerTutucuYonetimiModal({
       const usages = await kutuphaneService.findYerTutucuUsages(item.anahtar)
       setUsageItem({ anahtar: item.anahtar, usages })
     } catch (err: any) {
-      alert('Kullanım kontrolü hatası: ' + err.message)
+      await dialogs.alert({ message: 'Kullanım kontrolü hatası: ' + err.message, variant: 'danger' })
     }
   }
 
@@ -130,7 +137,7 @@ export function YerTutucuYonetimiModal({
         usages
       })
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
     }
   }
 
@@ -148,14 +155,15 @@ export function YerTutucuYonetimiModal({
         yeniAnahtar: renameItem.newKey.trim(),
         belgeIds: renameItem.usages.map((u) => u.id)
       })
-      alert(
-        `Anahtar başarıyla güncellendi. ${renameItem.usages.length} belge yeni sürüme aktarıldı.`
-      )
+      await dialogs.alert({
+        message: `Anahtar başarıyla güncellendi. ${renameItem.usages.length} belge yeni sürüme aktarıldı.`,
+        variant: 'success'
+      })
       setRenameItem(null)
       loadData()
       onRefreshPlaceholders?.()
     } catch (err: any) {
-      alert('Yeniden adlandırma hatası: ' + err.message)
+      await dialogs.alert({ message: 'Yeniden adlandırma hatası: ' + err.message, variant: 'danger' })
     }
   }
 

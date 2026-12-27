@@ -3,6 +3,7 @@ import { DocumentPreviewModalV3SandboxProps } from "../types";
 import { useDocumentPreviewData } from "./useDocumentPreviewData";
 import { buildSanitizedDebugJson } from "../utils/debugSanitizer";
 import { useSettingsStore } from "../../../../../store/settingsStore";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import {
   getAdjacentStageTemplate,
   getStageById,
@@ -131,11 +132,13 @@ export function useDocumentPreviewModal(props: DocumentPreviewModalV3SandboxProp
     );
   }, [previewData.selectedDocId, stageInfo.id, previewData.templateOptions]);
 
-  const handleClose = useCallback(() => {
+  const handleClose = useCallback(async () => {
     if (previewData.isDirty) {
-      const confirmClose = window.confirm(
-        "Belgede kaydedilmemiş değişiklikler var. Kaydetmeden çıkmak istediğinizden emin misiniz?",
-      );
+      const confirmClose = await dialogs.confirm({
+        message:
+          "Belgede kaydedilmemiş değişiklikler var. Kaydetmeden çıkmak istediğinizden emin misiniz?",
+        variant: "warning",
+      });
       if (!confirmClose) {
         return;
       }

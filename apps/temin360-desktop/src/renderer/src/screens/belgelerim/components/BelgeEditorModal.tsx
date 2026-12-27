@@ -25,6 +25,7 @@ import { SurumGecmisiModal } from './SurumGecmisiModal'
 import { renderBelge } from '../core/renderer'
 import { sanitizeHtml } from '../../../utils/sanitize'
 import { compileToMustache } from '../core/compiler'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface BelgeEditorModalProps {
   isOpen: boolean
@@ -166,11 +167,17 @@ export function BelgeEditorModal({
       setShowRevisionPrompt(false)
       setRevTag('')
       setRevNote('')
-      alert('Belge ve yeni sürüm başarıyla kaydedildi.')
+      await dialogs.alert({
+        message: 'Belge ve yeni sürüm başarıyla kaydedildi.',
+        variant: 'success'
+      })
       loadBelgeData()
       onSaved()
     } catch (err: any) {
-      alert('Kaydedilemedi: ' + err.message)
+      await dialogs.alert({
+        message: 'Kaydedilemedi: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
@@ -232,7 +239,10 @@ export function BelgeEditorModal({
       setPublishedSuccess(true)
       setTimeout(() => setPublishedSuccess(false), 3000)
     } catch (err: any) {
-      alert('Şablonlara yayınlama hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Şablonlara yayınlama hatası: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setPublishing(false)
     }
@@ -254,7 +264,10 @@ export function BelgeEditorModal({
       setBindingSuccess(true)
       setTimeout(() => setBindingSuccess(false), 3000)
     } catch (err: any) {
-      alert('Dosyaya bağlama hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Dosyaya bağlama hatası: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 

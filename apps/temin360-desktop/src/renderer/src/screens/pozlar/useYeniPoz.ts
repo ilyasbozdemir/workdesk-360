@@ -4,6 +4,7 @@ import { PozItem, usePozlarHooks, PozFiyatGecmisi } from './index.hooks'
 import { getDinamikFiyatDonemleri } from '../malzemeler/components/pozKitaplari.data'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { FASIKULLER_MAP, ORNEK_POZ_SABLONLARI } from './yeni.constants'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useYeniPoz() {
   const search: any = useSearch({ strict: false })
@@ -261,7 +262,10 @@ export function useYeniPoz() {
         navigate({ to: APP_ROUTES.POZLAR })
       }, 600)
     } catch (err: any) {
-      alert('Kaydedilirken hata oluştu: ' + (err?.message || 'Bilinmeyen hata'))
+      await dialogs.alert({
+        message: 'Kaydedilirken hata oluştu: ' + (err?.message || 'Bilinmeyen hata'),
+        variant: 'danger'
+      })
     } finally {
       setIsSaving(false)
     }

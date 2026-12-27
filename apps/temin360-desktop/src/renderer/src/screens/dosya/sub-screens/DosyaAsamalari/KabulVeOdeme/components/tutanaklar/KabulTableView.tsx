@@ -1,4 +1,5 @@
 import React from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   Building2,
   Calendar,
@@ -270,8 +271,13 @@ export function KabulTableView({
                       {/* Sil Butonu */}
                       {onDeleteTutanak && (
                         <Button
-                          onClick={() => {
-                            if (window.confirm(`${tut.tutanakNo || 'Bu tutanağı'} silmek istediğinize emin misiniz?`)) {
+                          onClick={async () => {
+                            if (
+                              await dialogs.confirm({
+                                message: `${tut.tutanakNo || 'Bu tutanağı'} silmek istediğinize emin misiniz?`,
+                                variant: 'danger'
+                              })
+                            ) {
                               onDeleteTutanak(tut.id)
                             }
                           }}

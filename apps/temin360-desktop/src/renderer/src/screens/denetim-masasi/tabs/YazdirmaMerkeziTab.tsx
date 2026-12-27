@@ -18,6 +18,7 @@ import {
 } from '../../../services/print/PrinterPreferenceService'
 import type { DocumentPresetV2 } from '../../../services/print/DocumentPackageService'
 import { CURRENT_APP_VERSION, usePrintQueueStore } from '../../../store/printQueueStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface BatchRowItem {
   rowId: string
@@ -247,9 +248,10 @@ export const YazdirmaMerkeziTab: React.FC<YazdirmaMerkeziTabProps> = ({
   }
 
   const handleReprint = async (failedJob: PrintJobRecord) => {
-    const ok = confirm(
-      `"${failedJob.belgeAdi}" yeniden yazdırılacak. Mükerrer çıktı oluşabileceğini onaylıyor musunuz?`
-    )
+    const ok = await dialogs.confirm({
+      message: `"${failedJob.belgeAdi}" yeniden yazdırılacak. Mükerrer çıktı oluşabileceğini onaylıyor musunuz?`,
+      variant: 'warning'
+    })
     if (!ok) return
     const sablon = sablons.find(
       (s) => String(s.dosya_adi || '').replace(/\.html$/, '') === failedJob.templateCode

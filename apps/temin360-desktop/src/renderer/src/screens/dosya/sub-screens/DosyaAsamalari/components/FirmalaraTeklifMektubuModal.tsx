@@ -20,6 +20,7 @@ import { Modal } from '@renderer/components/ui/Modal'
 import { Button } from '@renderer/components/ui/Button'
 import { Badge } from '@renderer/components/ui/Badge'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { cn } from '@renderer/utils/cn'
 
 export interface FirmalaraTeklifMektubuModalProps {
@@ -321,7 +322,10 @@ export function FirmalaraTeklifMektubuModal({
       const html = buildFirmDocumentHtml(firma, docType)
       await window.electron.ipcRenderer.invoke('print-html', html, { silent: false })
     } catch (err: any) {
-      alert('Yazdırma sırasında hata oluştu: ' + (err.message || err))
+      await dialogs.alert({
+        message: 'Yazdırma sırasında hata oluştu: ' + (err.message || err),
+        variant: 'danger'
+      })
     } finally {
       setIsProcessing(false)
       setProcessStatus(null)
@@ -338,7 +342,10 @@ export function FirmalaraTeklifMektubuModal({
       const fileName = `Teklif_Isteme_Mektubu_${cleanUnvan}`
       await window.electron.ipcRenderer.invoke('export-pdf', html, null, fileName)
     } catch (err: any) {
-      alert('PDF üretimi sırasında hata oluştu: ' + (err.message || err))
+      await dialogs.alert({
+        message: 'PDF üretimi sırasında hata oluştu: ' + (err.message || err),
+        variant: 'danger'
+      })
     } finally {
       setIsProcessing(false)
       setProcessStatus(null)
@@ -351,7 +358,7 @@ export function FirmalaraTeklifMektubuModal({
       selectedFirmIds.includes(f.id || f.temin_firma_id)
     )
     if (selectedFirms.length === 0) {
-      alert('Lütfen en az bir firma seçiniz.')
+      await dialogs.alert({ message: 'Lütfen en az bir firma seçiniz.', variant: 'warning' })
       return
     }
 
@@ -366,7 +373,10 @@ export function FirmalaraTeklifMektubuModal({
         await window.electron.ipcRenderer.invoke('print-html', html, { silent: false })
       }
     } catch (err: any) {
-      alert('Toplu yazdırma sırasında hata oluştu: ' + (err.message || err))
+      await dialogs.alert({
+        message: 'Toplu yazdırma sırasında hata oluştu: ' + (err.message || err),
+        variant: 'danger'
+      })
     } finally {
       setIsProcessing(false)
       setProcessStatus(null)
@@ -379,7 +389,7 @@ export function FirmalaraTeklifMektubuModal({
       selectedFirmIds.includes(f.id || f.temin_firma_id)
     )
     if (selectedFirms.length === 0) {
-      alert('Lütfen en az bir firma seçiniz.')
+      await dialogs.alert({ message: 'Lütfen en az bir firma seçiniz.', variant: 'warning' })
       return
     }
 
@@ -429,7 +439,10 @@ export function FirmalaraTeklifMektubuModal({
       const fileName = `Toplu_Teklif_Isteme_Mektuplari_${selectedFirms.length}_Firma`
       await window.electron.ipcRenderer.invoke('export-pdf', finalCombinedHtml, null, fileName)
     } catch (err: any) {
-      alert('Toplu PDF üretimi sırasında hata oluştu: ' + (err.message || err))
+      await dialogs.alert({
+        message: 'Toplu PDF üretimi sırasında hata oluştu: ' + (err.message || err),
+        variant: 'danger'
+      })
     } finally {
       setIsProcessing(false)
       setProcessStatus(null)

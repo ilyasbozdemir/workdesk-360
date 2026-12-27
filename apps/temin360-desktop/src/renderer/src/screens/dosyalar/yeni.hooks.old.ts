@@ -11,6 +11,7 @@ import { AIFilledValues } from '../../components/ui/AIFormFillModal'
 import { logActivity } from '../../utils/logger'
 import { cloneDosyaWithItems, CloneDosyaCustomOptions } from '../../utils/cloneDosya'
 import { APP_ROUTES } from '../../constants/routeConstants'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface UseYeniDosyaScreenReturn {
   navigate: ReturnType<typeof useNavigate>
@@ -376,7 +377,10 @@ export function useYeniDosyaScreen(
           to: `${APP_ROUTES.YENI_DOSYA}?id=${res.newId}` as any
         })
       } else {
-        alert('Kopyalama sırasında hata oluştu: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Kopyalama sırasında hata oluştu: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
       return
     }
@@ -431,9 +435,10 @@ export function useYeniDosyaScreen(
       teslim_tarihi: ''
     }))
     setShowKopyalaModal(false)
-    alert(
-      `"${eskiDosya.konu}" başlıklı dosyadan veriler başarıyla aktarıldı.\nYeni Dosya Numarası: ${nextNo}`
-    )
+    await dialogs.alert({
+      message: `"${eskiDosya.konu}" başlıklı dosyadan veriler başarıyla aktarıldı.\nYeni Dosya Numarası: ${nextNo}`,
+      variant: 'success'
+    })
   }
 
   // Search states for custom select/autocomplete dropdowns
@@ -554,10 +559,16 @@ export function useYeniDosyaScreen(
           isin_aciklamasi: res.data?.trim() || ''
         }))
       } else {
-        alert('Yapay zeka yanıt üretemedi: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Yapay zeka yanıt üretemedi: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Bir hata oluştu: ' + err.message)
+      await dialogs.alert({
+        message: 'Bir hata oluştu: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsDescLoading(false)
     }
@@ -805,9 +816,10 @@ export function useYeniDosyaScreen(
         })
         const nextSuggestedNo = `${targetYear}/${maxSeq + 1}`
 
-        const shouldAssignNext = confirm(
-          `DİKKAT: "${finalTeminNo}" doğrudan temin numarası ${targetYear} yılında zaten başka bir dosya (Dosya #${existingCollision.id}: "${existingCollision.konu}") tarafından kullanılmaktadır.\n\nSıradaki müsait numara olan "${nextSuggestedNo}" atanarak dosyayı kaydetmek istiyor musunuz?`
-        )
+        const shouldAssignNext = await dialogs.confirm({
+          message: `DİKKAT: "${finalTeminNo}" doğrudan temin numarası ${targetYear} yılında zaten başka bir dosya (Dosya #${existingCollision.id}: "${existingCollision.konu}") tarafından kullanılmaktadır.\n\nSıradaki müsait numara olan "${nextSuggestedNo}" atanarak dosyayı kaydetmek istiyor musunuz?`,
+          variant: 'warning'
+        })
 
         if (shouldAssignNext) {
           finalTeminNo = nextSuggestedNo
@@ -859,7 +871,10 @@ export function useYeniDosyaScreen(
           `${payload.konu || 'İsimsiz'} isimli dosya güncellendi.`,
           'info'
         )
-        alert('Doğrudan temin dosyası başarıyla güncellendi.')
+        await dialogs.alert({
+          message: 'Doğrudan temin dosyası başarıyla güncellendi.',
+          variant: 'success'
+        })
       } else {
         const createRes = await addDosya(payload)
         const insertedId =
@@ -878,7 +893,10 @@ export function useYeniDosyaScreen(
           `${payload.konu || 'İsimsiz'} konusuyla yeni bir temin dosyası oluşturuldu.`,
           'success'
         )
-        alert('Yeni doğrudan temin dosyası başarıyla eklendi.')
+        await dialogs.alert({
+          message: 'Yeni doğrudan temin dosyası başarıyla eklendi.',
+          variant: 'success'
+        })
       }
       options?.onSaved?.()
       if (!options?.stayOnSave) {
@@ -886,7 +904,10 @@ export function useYeniDosyaScreen(
       }
     } catch (error) {
       console.error(error)
-      alert('Kaydetme sırasında bir hata oluştu: ' + (error as Error).message)
+      await dialogs.alert({
+        message: 'Kaydetme sırasında bir hata oluştu: ' + (error as Error).message,
+        variant: 'danger'
+      })
     }
   }
 

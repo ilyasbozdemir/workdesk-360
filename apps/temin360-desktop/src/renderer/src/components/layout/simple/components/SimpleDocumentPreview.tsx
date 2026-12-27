@@ -7,6 +7,7 @@ import {
   PrintSettings,
 } from "../../../../components/ui/ExcelStylePrintModal";
 import { formatTRY } from "@renderer/utils/formatters";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 
 export interface SimpleDocumentPreviewProps {
   selectedFile: SimpleFile;
@@ -76,7 +77,10 @@ export const SimpleDocumentPreview: React.FC<SimpleDocumentPreviewProps> = ({
       setPrintModalOpen(false);
     } catch (err: any) {
       console.error("Yazdırma hatası:", err);
-      alert("Yazdırma başarısız: " + (err.message || err));
+      await dialogs.alert({
+        message: "Yazdırma başarısız: " + (err.message || err),
+        variant: "danger",
+      });
     } finally {
       setIsPrinting(false);
     }

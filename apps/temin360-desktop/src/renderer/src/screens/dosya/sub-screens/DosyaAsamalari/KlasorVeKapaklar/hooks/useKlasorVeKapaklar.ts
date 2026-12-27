@@ -16,6 +16,7 @@ import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { useDosyaAsamasiSablons } from '../../useDosyaAsamasiSablons'
 import { KlasorPreviewAttachmentState } from '../components/KlasorPreviewAttachmentModal'
 import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 const INITIAL_PREVIEW_STATE: KlasorPreviewAttachmentState = {
   isOpen: false,
@@ -175,7 +176,10 @@ export function useKlasorVeKapaklar() {
       setTimeout(() => setKonumSaveSuccess(false), 3000)
     } catch (err: any) {
       console.error('[KlasorVeKapaklar] Konum kaydedilemedi:', err)
-      alert(`Konum kaydedilirken hata oluştu: ${err.message || String(err)}`)
+      await dialogs.alert({
+        message: `Konum kaydedilirken hata oluştu: ${err.message || String(err)}`,
+        variant: 'danger'
+      })
     } finally {
       setIsSavingKonum(false)
     }
@@ -195,7 +199,10 @@ export function useKlasorVeKapaklar() {
       setIsDosyaClosed(nextState)
     } catch (err: any) {
       console.error('[KlasorVeKapaklar] Dosya kapanış durumu güncellenemedi:', err)
-      alert(`Dosya durumu güncellenemedi: ${err.message || String(err)}`)
+      await dialogs.alert({
+        message: `Dosya durumu güncellenemedi: ${err.message || String(err)}`,
+        variant: 'danger'
+      })
     }
   }
 
@@ -241,7 +248,10 @@ export function useKlasorVeKapaklar() {
     try {
       await window.electron.ipcRenderer.invoke('workspace:open-file', filePath)
     } catch (err: any) {
-      alert(`Dosya açılamadı: ${err.message || String(err)}`)
+      await dialogs.alert({
+        message: `Dosya açılamadı: ${err.message || String(err)}`,
+        variant: 'danger'
+      })
     }
   }
 

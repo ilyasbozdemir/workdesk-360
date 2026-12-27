@@ -5,6 +5,7 @@ import { ButceKodHeader } from './components/ButceKodHeader'
 import { ButceKodStats } from './components/ButceKodStats'
 import { ButceKodTable, TabType } from './components/ButceKodTable'
 import { ButceKodModal } from './components/ButceKodModal'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export default function ButceKodScreen(): React.JSX.Element {
   const { butceKodList, isLoading, addButceKod, updateButceKod, deleteButceKod } =
@@ -61,7 +62,10 @@ export default function ButceKodScreen(): React.JSX.Element {
   const handleSave = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!formKod.trim() || !formHesapAdi.trim()) {
-      alert('Lütfen Bütçe Kodu ve Hesap Adı alanlarını doldurunuz.')
+      await dialogs.alert({
+        message: 'Lütfen Bütçe Kodu ve Hesap Adı alanlarını doldurunuz.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -100,20 +104,27 @@ export default function ButceKodScreen(): React.JSX.Element {
       }
       setIsModalOpen(false)
     } catch (err: unknown) {
-      alert('Kaydetme hatası: ' + (err instanceof Error ? err.message : String(err)))
+      await dialogs.alert({
+        message: 'Kaydetme hatası: ' + (err instanceof Error ? err.message : String(err)),
+        variant: 'danger'
+      })
     }
   }
 
   // Delete
   const handleDelete = async (item: ButceKod): Promise<void> => {
-    const confirmed = confirm(
-      `"${item.kod} - ${item.hesap_adi}" bütçe kodunu silmek istediğinize emin misiniz?`
-    )
+    const confirmed = await dialogs.confirm({
+      message: `"${item.kod} - ${item.hesap_adi}" bütçe kodunu silmek istediğinize emin misiniz?`,
+      variant: 'danger'
+    })
     if (confirmed) {
       try {
         await deleteButceKod(item.id)
       } catch (err: unknown) {
-        alert('Silme hatası: ' + (err instanceof Error ? err.message : String(err)))
+        await dialogs.alert({
+          message: 'Silme hatası: ' + (err instanceof Error ? err.message : String(err)),
+          variant: 'danger'
+        })
       }
     }
   }

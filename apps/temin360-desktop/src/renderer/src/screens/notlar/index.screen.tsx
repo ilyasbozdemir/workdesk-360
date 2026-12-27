@@ -7,6 +7,7 @@ import { NotlarStatsCards } from "./components/NotlarStatsCards";
 import { NotlarQuickAddBar } from "./components/NotlarQuickAddBar";
 import { NotlarFilterBar } from "./components/NotlarFilterBar";
 import { useNotlarScreenLogic } from "./useNotlarScreenLogic";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 
 export default function NotlarVeGorevlerScreen(): React.JSX.Element {
   const {
@@ -147,11 +148,13 @@ export default function NotlarVeGorevlerScreen(): React.JSX.Element {
                     setEditingItem(item);
                     setIsModalOpen(true);
                   }}
-                  onDelete={(id) => {
+                  onDelete={async (id) => {
                     if (
-                      confirm(
-                        "Bu notu/görevi silmek istediğinize emin misiniz?",
-                      )
+                      await dialogs.confirm({
+                        message:
+                          "Bu notu/görevi silmek istediğinize emin misiniz?",
+                        variant: "danger",
+                      })
                     ) {
                       deleteNot(id);
                     }
@@ -176,11 +179,13 @@ export default function NotlarVeGorevlerScreen(): React.JSX.Element {
                     setEditingItem(item);
                     setIsModalOpen(true);
                   }}
-                  onDelete={(id) => {
+                  onDelete={async (id) => {
                     if (
-                      confirm(
-                        "Bu notu/görevi silmek istediğinize emin misiniz?",
-                      )
+                      await dialogs.confirm({
+                        message:
+                          "Bu notu/görevi silmek istediğinize emin misiniz?",
+                        variant: "danger",
+                      })
                     ) {
                       deleteNot(id);
                     }

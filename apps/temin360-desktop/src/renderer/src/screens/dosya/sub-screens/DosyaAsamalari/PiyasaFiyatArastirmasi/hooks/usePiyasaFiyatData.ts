@@ -1,4 +1,5 @@
 import { type Dispatch, type SetStateAction, useState, useCallback, useEffect, useRef } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { BiddingFirm, PoolFirm, BiddingKalem } from './types'
 import { emitAppEvent, useAppEventListener } from '../../../../../../utils/appEvents'
 import {
@@ -270,14 +271,18 @@ export function usePiyasaFiyatData(
   const handleBulkAddFirms = async (): Promise<void> => {
     const targetDosyaId = activeDosyaId || Number(sessionStorage.getItem('workspace_dosya_id') || 0)
     if (!targetDosyaId || selectedFirmIds.length === 0) {
-      if (!targetDosyaId) alert('Aktif dosya kimliği (ID) bulunamadı.')
+      if (!targetDosyaId)
+        await dialogs.alert({
+          message: 'Aktif dosya kimliği (ID) bulunamadı.',
+          variant: 'warning'
+        })
       return
     }
     try {
       const procurementClient = getProcurementClient()
       const res = await procurementClient.inviteFirms(targetDosyaId, selectedFirmIds)
       if (!res.success) {
-        alert('Hata: ' + res.error.message)
+        await dialogs.alert({ message: 'Hata: ' + res.error.message, variant: 'danger' })
         return
       }
       setSelectedFirmIds([])
@@ -286,7 +291,7 @@ export function usePiyasaFiyatData(
       emitAppEvent('bids:changed', { dosyaId: targetDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: targetDosyaId })
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
     }
   }
 
@@ -299,7 +304,7 @@ export function usePiyasaFiyatData(
   }): Promise<void> => {
     const targetDosyaId = activeDosyaId || Number(sessionStorage.getItem('workspace_dosya_id') || 0)
     if (!firmaData.unvan?.trim()) {
-      alert('Firma unvanı zorunludur.')
+      await dialogs.alert({ message: 'Firma unvanı zorunludur.', variant: 'warning' })
       return
     }
     try {
@@ -309,7 +314,10 @@ export function usePiyasaFiyatData(
         firmaData
       )
       if (!res.success) {
-        alert('Firma eklenirken hata oluştu: ' + res.error.message)
+        await dialogs.alert({
+          message: 'Firma eklenirken hata oluştu: ' + res.error.message,
+          variant: 'danger'
+        })
         return
       }
 
@@ -317,37 +325,44 @@ export function usePiyasaFiyatData(
       emitAppEvent('bids:changed', { dosyaId: targetDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: targetDosyaId })
     } catch (err: any) {
-      alert('Firma eklenirken hata oluştu: ' + (err.message || err))
+      await dialogs.alert({
+        message: 'Firma eklenirken hata oluştu: ' + (err.message || err),
+        variant: 'danger'
+      })
     }
   }
 
   const handleAddSingleFirm = async (poolFirm: PoolFirm): Promise<void> => {
     const targetDosyaId = activeDosyaId || Number(sessionStorage.getItem('workspace_dosya_id') || 0)
     if (!targetDosyaId) {
-      alert('Aktif dosya kimliği (ID) bulunamadı.')
+      await dialogs.alert({
+        message: 'Aktif dosya kimliği (ID) bulunamadı.',
+        variant: 'warning'
+      })
       return
     }
     try {
       const procurementClient = getProcurementClient()
       const res = await procurementClient.inviteFirms(targetDosyaId, [poolFirm.id])
       if (!res.success) {
-        alert('Hata: ' + res.error.message)
+        await dialogs.alert({ message: 'Hata: ' + res.error.message, variant: 'danger' })
         return
       }
       await loadData()
       emitAppEvent('bids:changed', { dosyaId: targetDosyaId })
       emitAppEvent('dossier:updated', { dosyaId: targetDosyaId })
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
     }
   }
 
   const handleRemoveFirm = async (teminFirmaId: number): Promise<void> => {
     if (!activeDosyaId) return
     if (
-      !window.confirm(
-        'Bu firmayı dosyadan ve ilişkili tekliflerden kaldırmak istediğinize emin misiniz?'
-      )
+      !(await dialogs.confirm({
+        message: 'Bu firmayı dosyadan ve ilişkili tekliflerden kaldırmak istediğinize emin misiniz?',
+        variant: 'danger'
+      }))
     ) {
       return
     }
@@ -359,10 +374,10 @@ export function usePiyasaFiyatData(
         emitAppEvent('bids:changed', { dosyaId: activeDosyaId })
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        alert('Hata: ' + res.error.message)
+        await dialogs.alert({ message: 'Hata: ' + res.error.message, variant: 'danger' })
       }
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
     }
   }
 
@@ -427,7 +442,10 @@ export function usePiyasaFiyatData(
           baslik: 'Fiyat kaydedilemedi',
           detay: upsertRes.error || 'Bilinmeyen veritabanı hatası'
         })
-        alert('Fiyat veritabanına kaydedilemedi: ' + (upsertRes.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Fiyat veritabanına kaydedilemedi: ' + (upsertRes.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
         return
       }
 
@@ -457,7 +475,10 @@ export function usePiyasaFiyatData(
         baslik: 'Fiyat kaydedilemedi',
         detay: err?.message || String(err)
       })
-      alert('Fiyat veritabanına kaydedilemedi: ' + (err?.message || String(err)))
+      await dialogs.alert({
+        message: 'Fiyat veritabanına kaydedilemedi: ' + (err?.message || String(err)),
+        variant: 'danger'
+      })
     }
   }
 

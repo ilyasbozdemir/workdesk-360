@@ -6,6 +6,7 @@ import { PozSecimHeader } from './poz-secim/PozSecimHeader'
 import { PozKatalogTab } from './poz-secim/PozKatalogTab'
 import { PozOzelPozTab } from './poz-secim/PozOzelPozTab'
 import { PozSecimFooter } from './poz-secim/PozSecimFooter'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export type SelectedPozData = PozItem
 
@@ -151,11 +152,17 @@ export const PozSecimModal: React.FC<PozSecimModalProps> = ({
 
   const handleApplyOzelPoz = () => {
     if (!ozelPozAdi.trim()) {
-      alert('Lütfen Poz / İmalat Tanımı ve Adını giriniz.')
+      void dialogs.alert({
+        message: 'Lütfen Poz / İmalat Tanımı ve Adını giriniz.',
+        variant: 'warning'
+      })
       return
     }
     if (!ozelPozNo.trim()) {
-      alert('Lütfen Poz Numarasını giriniz.')
+      void dialogs.alert({
+        message: 'Lütfen Poz Numarasını giriniz.',
+        variant: 'warning'
+      })
       return
     }
 

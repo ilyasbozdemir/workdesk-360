@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { BiddingFirm, BiddingKalem } from './types'
 import { formatDateString } from '../../../../CiktiMerkezi.contextBuilder'
 import { paraYaziyaCevir } from '../../../../../../constants/sayiEslesmeleri'
@@ -57,7 +58,10 @@ export function usePiyasaFiyatDocuments(
     const total = getEstimatedCostTotal()
 
     if (targetMode !== 'save_only' && total === 0) {
-      alert('Yaklaşık maliyet ₺0.00 olamaz. Lütfen önce teklif fiyatları girin.')
+      await dialogs.alert({
+        message: 'Yaklaşık maliyet ₺0.00 olamaz. Lütfen önce teklif fiyatları girin.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -344,11 +348,12 @@ export function usePiyasaFiyatDocuments(
         )
       }
 
-      alert(
-        `${docName} başarıyla üretildi ve güncellendi: ₺ ${total.toLocaleString('tr-TR', {
+      await dialogs.alert({
+        message: `${docName} başarıyla üretildi ve güncellendi: ₺ ${total.toLocaleString('tr-TR', {
           minimumFractionDigits: 2
-        })}`
-      )
+        })}`,
+        variant: 'success'
+      })
 
       const resBelgelerNew = await window.electron.ipcRenderer.invoke(
         'db:query',
@@ -365,7 +370,10 @@ export function usePiyasaFiyatDocuments(
 
       setIsFormOpen(false)
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : String(err))
+      await dialogs.alert({
+        message: err instanceof Error ? err.message : String(err),
+        variant: 'danger'
+      })
     }
   }
 
@@ -440,7 +448,12 @@ export function usePiyasaFiyatDocuments(
   }
 
   const handleDeleteDocument = async (docId: number): Promise<void> => {
-    if (!window.confirm('Bu belgeyi silmek istediğinize emin misiniz?')) {
+    if (
+      !(await dialogs.confirm({
+        message: 'Bu belgeyi silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      }))
+    ) {
       return
     }
     try {
@@ -459,10 +472,13 @@ export function usePiyasaFiyatDocuments(
           setSavedDocuments(resBelgelerNew.data)
         }
       } else {
-        alert('Belge silinirken hata oluştu: ' + res.error)
+        await dialogs.alert({
+          message: 'Belge silinirken hata oluştu: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
     }
   }
 

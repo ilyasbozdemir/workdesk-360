@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import { createPortal } from "react-dom";
 import {
   Calendar,
@@ -167,9 +168,10 @@ export function ImzaliBelgelerYonetimModal({
   // İmzalı belge kaydını sil
   const handleDeleteDoc = async (docId: number, title: string) => {
     if (!window.electron?.ipcRenderer) return;
-    const confirmed = window.confirm(
-      `"${title}" imzalı belge kaydını dosyadan silmek istediğinize emin misiniz?`,
-    );
+    const confirmed = await dialogs.confirm({
+      message: `"${title}" imzalı belge kaydını dosyadan silmek istediğinize emin misiniz?`,
+      variant: "danger",
+    });
     if (!confirmed) return;
 
     try {

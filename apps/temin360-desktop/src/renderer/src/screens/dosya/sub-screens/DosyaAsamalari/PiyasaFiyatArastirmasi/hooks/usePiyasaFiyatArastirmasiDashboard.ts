@@ -9,6 +9,7 @@ import { BelgeItem } from '../../components/BelgeListesi'
 import { formatDateString } from '../../../../CiktiMerkezi.contextBuilder'
 import { useGlobalDocumentPreviewStore } from '../../../../../../store/globalDocumentPreviewStore'
 import { useWorkspaceStore } from '../../../../../../store/workspaceStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { PiyasaFiyatArastirmasiDashboardProps } from '../components/types'
 
 export interface UsePiyasaFiyatArastirmasiDashboardReturn {
@@ -206,7 +207,10 @@ export function usePiyasaFiyatArastirmasiDashboard(
       }
       handleOpenPreviewForSablon(targetSablon, targetSablon.ad, snapshotCtx)
     } else {
-      alert('Bu belge için uygun şablon bulunamadı.')
+      void dialogs.alert({
+        message: 'Bu belge için uygun şablon bulunamadı.',
+        variant: 'warning'
+      })
     }
   }
 

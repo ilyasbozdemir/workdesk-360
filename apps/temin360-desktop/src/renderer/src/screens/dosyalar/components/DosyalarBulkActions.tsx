@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface DosyalarBulkActionsProps {
   selectedDosyaIds: number[]
@@ -37,9 +38,10 @@ export function DosyalarBulkActions({
 
             if (hasDeletedFiles) {
               if (
-                confirm(
-                  `Seçili dosyalar arasında zaten "İptal Edilmiş" dosyalar var. Bu dosyaları KALICI OLARAK SİLMEK istediğinize emin misiniz?\n\n(Aktif dosyalar normal şekilde iptal edilecektir.)`
-                )
+                await dialogs.confirm({
+                  message: `Seçili dosyalar arasında zaten "İptal Edilmiş" dosyalar var. Bu dosyaları KALICI OLARAK SİLMEK istediğinize emin misiniz?\n\n(Aktif dosyalar normal şekilde iptal edilecektir.)`,
+                  variant: 'danger'
+                })
               ) {
                 if (handleBulkHardDelete && handleBulkDelete) {
                   const hardDeleteIds = selectedDosyaIds.filter(
@@ -57,9 +59,10 @@ export function DosyalarBulkActions({
               }
             } else {
               if (
-                confirm(
-                  `${selectedDosyaIds.length} dosyayı silmek/arşivlemek istediğinize emin misiniz?`
-                )
+                await dialogs.confirm({
+                  message: `${selectedDosyaIds.length} dosyayı silmek/arşivlemek istediğinize emin misiniz?`,
+                  variant: 'danger'
+                })
               ) {
                 if (handleBulkDelete) {
                   await handleBulkDelete(selectedDosyaIds)

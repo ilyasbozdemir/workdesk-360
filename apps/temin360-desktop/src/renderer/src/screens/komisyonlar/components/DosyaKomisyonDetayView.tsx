@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { ArrowLeft, CheckCircle2, Clock, History, RefreshCw, RotateCcw, Users, Zap } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { restoreCommissionFromHistoryFis } from '../../../services/commission/commissionSeedService'
@@ -111,10 +112,16 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
         if (onRefreshList) onRefreshList()
         setTimeout(() => setFisFeedback(null), 5000)
       } else {
-        alert('Fiş geri yükleme hatası: ' + (res.error || 'İşlem başarısız oldu'))
+        await dialogs.alert({
+          message: 'Fiş geri yükleme hatası: ' + (res.error || 'İşlem başarısız oldu'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Fiş geri yükleme hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Fiş geri yükleme hatası: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsRestoringFis(false)
     }

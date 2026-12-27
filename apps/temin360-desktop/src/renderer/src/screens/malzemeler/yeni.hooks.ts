@@ -10,6 +10,7 @@ import { SelectedPozData } from './components/PozSecimModal'
 import { HizliKalemRow } from '../dosya/sub-screens/components/MalzemeListesi/HizliTopluKalemGrid'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { useTabStore } from '../../store/tabStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useYeniMalzeme() {
   const search: any = useSearch({ strict: false })
@@ -175,7 +176,10 @@ export function useYeniMalzeme() {
 
   const handleAiOkasSuggest = async () => {
     if (!formData.kalem_adi) {
-      alert('Lütfen önce Mal/Hizmet/Yapım Adı alanını doldurunuz.')
+      await dialogs.alert({
+        message: 'Lütfen önce Mal/Hizmet/Yapım Adı alanını doldurunuz.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -189,15 +193,27 @@ export function useYeniMalzeme() {
         const codeMatch = text.match(/^([\d.]+)/)
         if (codeMatch && codeMatch[1]) {
           setFormData((prev) => ({ ...prev, okas_kodu: codeMatch[1] }))
-          alert(`Yapay Zeka Önerisi:\n\n${text}`)
+          await dialogs.alert({
+            message: `Yapay Zeka Önerisi:\n\n${text}`,
+            variant: 'info'
+          })
         } else {
-          alert(`Yapay Zeka Önerisi:\n\n${text}\n\nLütfen listeden doğrulayarak seçin.`)
+          await dialogs.alert({
+            message: `Yapay Zeka Önerisi:\n\n${text}\n\nLütfen listeden doğrulayarak seçin.`,
+            variant: 'info'
+          })
         }
       } else {
-        alert('AI Hatası: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'AI Hatası: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('AI İsteği sırasında hata oluştu: ' + err.message)
+      await dialogs.alert({
+        message: 'AI İsteği sırasında hata oluştu: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsAiGeneratingOkas(false)
     }
@@ -208,7 +224,10 @@ export function useYeniMalzeme() {
     if (!file) return
 
     if (file.size > 5 * 1024 * 1024) {
-      alert('Görsel boyutu en fazla 5 MB olmalıdır.')
+      void dialogs.alert({
+        message: 'Görsel boyutu en fazla 5 MB olmalıdır.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -223,7 +242,10 @@ export function useYeniMalzeme() {
   const handleApplyImageUrl = () => {
     const url = customImageUrl.trim()
     if (!url) {
-      alert('Lütfen geçerli bir görsel URL adresi giriniz.')
+      void dialogs.alert({
+        message: 'Lütfen geçerli bir görsel URL adresi giriniz.',
+        variant: 'warning'
+      })
       return
     }
     setFormData((prev) => ({ ...prev, gorsel_url: url }))
@@ -235,7 +257,10 @@ export function useYeniMalzeme() {
     const file = e.dataTransfer.files?.[0]
     if (file && file.type.startsWith('image/')) {
       if (file.size > 5 * 1024 * 1024) {
-        alert('Görsel boyutu en fazla 5 MB olmalıdır.')
+        void dialogs.alert({
+          message: 'Görsel boyutu en fazla 5 MB olmalıdır.',
+          variant: 'warning'
+        })
         return
       }
       const reader = new FileReader()
@@ -249,18 +274,27 @@ export function useYeniMalzeme() {
 
   const handleSave = async (stayOpen: boolean = false) => {
     if (!formData.kalem_adi || !formData.barkod_id) {
-      alert('Lütfen zorunlu alanları (Adı, Kodu/Barkodu) doldurunuz.')
+      await dialogs.alert({
+        message: 'Lütfen zorunlu alanları (Adı, Kodu/Barkodu) doldurunuz.',
+        variant: 'warning'
+      })
       return
     }
 
     const nameCheck = await validateLibraryKalemName(formData.kalem_adi, editId || 0)
     if (!nameCheck.valid) {
-      alert(nameCheck.error)
+      await dialogs.alert({
+        message: nameCheck.error,
+        variant: 'warning'
+      })
       return
     }
 
     if (barkodError) {
-      alert('Barkod hatasını düzeltmeden kaydedemezsiniz: ' + barkodError)
+      await dialogs.alert({
+        message: 'Barkod hatasını düzeltmeden kaydedemezsiniz: ' + barkodError,
+        variant: 'warning'
+      })
       return
     }
 
@@ -273,9 +307,11 @@ export function useYeniMalzeme() {
       )
       if (checkRes.success && checkRes.data && checkRes.data.length > 0) {
         setBarkodError('Bu Barkod / ID sistemde zaten kayıtlı!')
-        alert(
-          'Bu Barkod / ID sistemde zaten kayıtlı! Lütfen farklı bir barkod giriniz veya yeni üretiniz.'
-        )
+        await dialogs.alert({
+          message:
+            'Bu Barkod / ID sistemde zaten kayıtlı! Lütfen farklı bir barkod giriniz veya yeni üretiniz.',
+          variant: 'warning'
+        })
         return
       }
     } catch (err: unknown) {
@@ -328,7 +364,10 @@ export function useYeniMalzeme() {
         navigate({ to: APP_ROUTES.MALZEMELER })
       }
     } catch (err: any) {
-      alert('Kaydedilirken hata oluştu: ' + err.message)
+      await dialogs.alert({
+        message: 'Kaydedilirken hata oluştu: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsSaving(false)
     }
@@ -379,7 +418,10 @@ export function useYeniMalzeme() {
       }, 1000)
       return true
     } catch (err: any) {
-      alert('Toplu kayıt sırasında hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Toplu kayıt sırasında hata: ' + err.message,
+        variant: 'danger'
+      })
       return false
     } finally {
       setIsSaving(false)

@@ -1,4 +1,5 @@
 import React from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { AIFormFillModal } from '../../../../components/ui/AIFormFillModal'
 import { AITextGeneratorModal } from '../../../../components/ui/AITextGeneratorModal'
 import { EskiDosyaKopyalaModal } from '../EskiDosyaKopyalaModal'
@@ -107,9 +108,10 @@ Yanıtını SADECE JSON formatında ver.`}
         }}
         onApply={(data) => {
           console.log('AI Kalem Verisi:', data)
-          alert(
-            `Yapay Zeka şu kalemi buldu:\n\nAdı: ${data.kalemAdi}\nOKAS Kodu: ${data.okasKodu}\nMiktar: ${data.miktari} ${data.birimi}\n\nNot: Kalem listesi altyapısı tamamlandığında bu kalem otomatik olarak listeye eklenecektir.`
-          )
+          void dialogs.alert({
+            message: `Yapay Zeka şu kalemi buldu:\n\nAdı: ${data.kalemAdi}\nOKAS Kodu: ${data.okasKodu}\nMiktar: ${data.miktari} ${data.birimi}\n\nNot: Kalem listesi altyapısı tamamlandığında bu kalem otomatik olarak listeye eklenecektir.`,
+            variant: 'info'
+          })
         }}
       />
 

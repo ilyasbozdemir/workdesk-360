@@ -13,6 +13,7 @@ import {
   getDefaultDates
 } from './hizliDosyaEkle.types'
 import { readFromClipboard } from '../../../../utils/copyToClipboard'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useHizliDosyaEkle() {
   const queryClient = useQueryClient()
@@ -56,11 +57,12 @@ export function useHizliDosyaEkle() {
 
     if (isPersisted) {
       if (
-        !confirm(
-          `"${
+        !(await dialogs.confirm({
+          message: `"${
             row.dosya_adi || 'Dosya'
-          }" kaydını veritabanından tamamen silmek istediğinize emin misiniz?`
-        )
+          }" kaydını veritabanından tamamen silmek istediğinize emin misiniz?`,
+          variant: 'danger'
+        }))
       ) {
         return
       }
@@ -74,20 +76,28 @@ export function useHizliDosyaEkle() {
         if (res.success) {
           queryClient.invalidateQueries({ queryKey: ['dosyalar'] })
         } else {
-          alert('Silme işlemi başarısız oldu: ' + res.error)
+          await dialogs.alert({
+            message: 'Silme işlemi başarısız oldu: ' + res.error,
+            variant: 'danger'
+          })
           return
         }
       } catch (err: unknown) {
-        alert('Hata: ' + (err instanceof Error ? err.message : String(err)))
+        await dialogs.alert({
+          message: 'Hata: ' + (err instanceof Error ? err.message : String(err)),
+          variant: 'danger'
+        })
         return
       } finally {
         setIsSaving(false)
       }
     } else if (hasData) {
       if (
-        !confirm(
-          'Satırdaki doldurulmuş verileri iptal edip satırı silmek istediğinize emin misiniz?'
-        )
+        !(await dialogs.confirm({
+          message:
+            'Satırdaki doldurulmuş verileri iptal edip satırı silmek istediğinize emin misiniz?',
+          variant: 'warning'
+        }))
       ) {
         return
       }
@@ -140,10 +150,16 @@ export function useHizliDosyaEkle() {
         setSelectedKeys(new Set())
         setResult(null)
       } else {
-        alert('Kayıtlar yüklenemedi: ' + res.error)
+        await dialogs.alert({
+          message: 'Kayıtlar yüklenemedi: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: unknown) {
-      alert('Hata: ' + (err instanceof Error ? err.message : String(err)))
+      await dialogs.alert({
+        message: 'Hata: ' + (err instanceof Error ? err.message : String(err)),
+        variant: 'danger'
+      })
     } finally {
       setIsLoading(false)
     }
@@ -162,7 +178,10 @@ export function useHizliDosyaEkle() {
     const toUpdate = toProcess.filter((r) => r.id !== null)
 
     if (toProcess.length === 0) {
-      alert('Değiştirilmiş veya doldurulmuş satır yok.')
+      await dialogs.alert({
+        message: 'Değiştirilmiş veya doldurulmuş satır yok.',
+        variant: 'info'
+      })
       return
     }
 
@@ -265,7 +284,10 @@ export function useHizliDosyaEkle() {
     try {
       const text = await readFromClipboard()
       if (!text || !text.trim()) {
-        alert('Panoda yapıştırılacak metin veya tablo bulunamadı.')
+        await dialogs.alert({
+          message: 'Panoda yapıştırılacak metin veya tablo bulunamadı.',
+          variant: 'warning'
+        })
         return
       }
       const rawLines = text
@@ -349,7 +371,10 @@ export function useHizliDosyaEkle() {
     } catch (err: unknown) {
       console.error('Pano okuma hatası:', err)
       const msg = err instanceof Error ? err.message : String(err)
-      alert(`Pano okuma başarısız: ${msg}`)
+      await dialogs.alert({
+        message: `Pano okuma başarısız: ${msg}`,
+        variant: 'danger'
+      })
     }
   }
 
@@ -380,7 +405,11 @@ export function useHizliDosyaEkle() {
 
     if (idsToDelete.length === 0) {
       if (
-        !confirm('Seçilen kaydedilmemiş satırları listeden kaldırmak istediğinize emin misiniz?')
+        !(await dialogs.confirm({
+          message:
+            'Seçilen kaydedilmemiş satırları listeden kaldırmak istediğinize emin misiniz?',
+          variant: 'warning'
+        }))
       ) {
         return
       }
@@ -390,9 +419,10 @@ export function useHizliDosyaEkle() {
     }
 
     if (
-      !confirm(
-        `Seçilen ${idsToDelete.length} dosyayı veritabanından tamamen silmek istediğinize emin misiniz?`
-      )
+      !(await dialogs.confirm({
+        message: `Seçilen ${idsToDelete.length} dosyayı veritabanından tamamen silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      }))
     ) {
       return
     }
@@ -425,9 +455,15 @@ export function useHizliDosyaEkle() {
     setSelectedKeys(new Set())
 
     if (errors.length > 0) {
-      alert('Bazı dosyalar silinirken hata oluştu:\n' + errors.join('\n'))
+      await dialogs.alert({
+        message: 'Bazı dosyalar silinirken hata oluştu:\n' + errors.join('\n'),
+        variant: 'danger'
+      })
     } else {
-      alert(`${deletedCount} dosya başarıyla silindi.`)
+      await dialogs.alert({
+        message: `${deletedCount} dosya başarıyla silindi.`,
+        variant: 'success'
+      })
     }
   }
 

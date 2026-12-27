@@ -7,6 +7,7 @@ import { getIhaleMenus } from './headerNavIhale'
 import { getSistemTanimlariMenu } from './headerNavSistemTanimlari'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 import { IS_DT_EDITION } from '../../../../../shared/edition'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface HeaderNavigationOptions {
   navigate: NavigateFn
@@ -61,12 +62,16 @@ export function getHeaderMenus(opts: HeaderNavigationOptions): HeaderMenu[] {
             try {
               const res = await window.electron?.ipcRenderer.invoke('workspace:save-as')
               if (res?.success && res.newFilePath) {
-                alert(
-                  `Çalışma dosyanız yeni konuma (.temin) başarıyla kaydedildi:\n\n${res.newFilePath}`
-                )
+                await dialogs.alert({
+                  message: `Çalışma dosyanız yeni konuma (.temin) başarıyla kaydedildi:\n\n${res.newFilePath}`,
+                  variant: 'success'
+                })
                 window.location.reload()
               } else if (res?.error && res.error !== 'İşlem iptal edildi.') {
-                alert(`Farklı kaydetme başarısız!\nHata: ${res.error}`)
+                await dialogs.alert({
+                  message: `Farklı kaydetme başarısız!\nHata: ${res.error}`,
+                  variant: 'danger'
+                })
               }
             } catch (e) {
               console.error(e)
@@ -87,7 +92,11 @@ export function getHeaderMenus(opts: HeaderNavigationOptions): HeaderMenu[] {
                 const filePath = res.filePath as string
                 const ext = (filePath.split('.').pop() || '').toLowerCase()
                 if (ext !== 'temin') {
-                  alert('Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.')
+                  await dialogs.alert({
+                    message:
+                      'Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.',
+                    variant: 'warning'
+                  })
                 } else {
                   let result = await useWorkspaceStore.getState().openWorkspace(filePath, false)
                   if (result.requiresMigration) {
@@ -96,7 +105,10 @@ export function getHeaderMenus(opts: HeaderNavigationOptions): HeaderMenu[] {
                   if (result.success) {
                     window.location.reload()
                   } else {
-                    alert(`Çalışma dosyası açılamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`)
+                    await dialogs.alert({
+                      message: `Çalışma dosyası açılamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`,
+                      variant: 'danger'
+                    })
                   }
                 }
               }

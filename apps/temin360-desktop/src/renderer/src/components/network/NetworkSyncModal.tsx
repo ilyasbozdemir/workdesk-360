@@ -10,6 +10,7 @@ import {
   Server
 } from 'lucide-react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface NetworkSyncModalProps {
   onClose: () => void
@@ -85,8 +86,15 @@ export function NetworkSyncModal({ onClose }: NetworkSyncModalProps): React.JSX.
 
     const onPushed = () => {
       // Local DB was overwritten by another peer!
-      alert('UYARI: Ağdaki başka bir cihaz tarafından dosyanız güncellendi. Sayfa yenilenecek.')
-      window.location.reload()
+      void dialogs
+        .alert({
+          message:
+            'UYARI: Ağdaki başka bir cihaz tarafından dosyanız güncellendi. Sayfa yenilenecek.',
+          variant: 'warning'
+        })
+        .finally(() => {
+          window.location.reload()
+        })
     }
 
     window.electron?.ipcRenderer?.on('network:db-pulled', onPulled)
@@ -100,9 +108,11 @@ export function NetworkSyncModal({ onClose }: NetworkSyncModalProps): React.JSX.
 
   const handleUndo = async () => {
     if (
-      !confirm(
-        'DİKKAT: En son senkronizasyon öncesindeki veritabanı yedeğiniz (.syncbak) geri yüklenecektir. Bu işlem mevcut verilerinizi ezecektir. Devam etmek istiyor musunuz?'
-      )
+      !(await dialogs.confirm({
+        message:
+          'DİKKAT: En son senkronizasyon öncesindeki veritabanı yedeğiniz (.syncbak) geri yüklenecektir. Bu işlem mevcut verilerinizi ezecektir. Devam etmek istiyor musunuz?',
+        variant: 'danger'
+      }))
     )
       return
 
@@ -164,9 +174,11 @@ export function NetworkSyncModal({ onClose }: NetworkSyncModalProps): React.JSX.
 
   const handlePull = async () => {
     if (
-      !confirm(
-        'DİKKAT: Karşı taraftan dosya çekmek (Pull), sizin mevcut verilerinizi tamamen EZECEKTİR! Devam etmek istediğinize emin misiniz?'
-      )
+      !(await dialogs.confirm({
+        message:
+          'DİKKAT: Karşı taraftan dosya çekmek (Pull), sizin mevcut verilerinizi tamamen EZECEKTİR! Devam etmek istediğinize emin misiniz?',
+        variant: 'danger'
+      }))
     )
       return
 
@@ -190,9 +202,11 @@ export function NetworkSyncModal({ onClose }: NetworkSyncModalProps): React.JSX.
 
   const handlePush = async () => {
     if (
-      !confirm(
-        'DİKKAT: Dosyanızı karşı tarafa göndermek (Push), karşı tarafın mevcut verilerini tamamen EZECEKTİR! Devam etmek istediğinize emin misiniz?'
-      )
+      !(await dialogs.confirm({
+        message:
+          'DİKKAT: Dosyanızı karşı tarafa göndermek (Push), karşı tarafın mevcut verilerini tamamen EZECEKTİR! Devam etmek istediğinize emin misiniz?',
+        variant: 'danger'
+      }))
     )
       return
 
