@@ -164,6 +164,12 @@ export const IPC_PROCUREMENT_CHANNELS = {
     BUTCEKOD_CREATE: "procurement:butcekod:create",
     BUTCEKOD_UPDATE: "procurement:butcekod:update",
     BUTCEKOD_DELETE: "procurement:butcekod:delete",
+    // Denetim Masası Kanalları
+    DENETIM_MASASI_LOAD_OVERVIEW: "procurement:denetim-masasi:load-overview",
+    DENETIM_MASASI_LOAD_DOSYA_DETAIL:
+        "procurement:denetim-masasi:load-dosya-detail",
+    DENETIM_MASASI_TOGGLE_DOSYA_COMPLETED:
+        "procurement:denetim-masasi:toggle-dosya-completed",
     // Mali Yönetim & Fatura / Ödeme Süreçleri Kanalları
     MALI_YONETIM_LOAD_OVERVIEW: "procurement:mali-yonetim:load-overview",
     MALI_YONETIM_LIST_DOSYA_FATURALAR:
@@ -389,6 +395,101 @@ export interface ButceKodUpdateInputDto extends ButceKodInputDto {
 
 export interface ButceKodMutationResult {
     id: number;
+}
+
+export interface DenetimMasasiDossierStatsDto {
+    total: number;
+    completed: number;
+}
+
+export interface DenetimMasasiDossierRowDto {
+    id: number;
+    temin_no?: string | number | null;
+    konu?: string | null;
+    tur?: string | null;
+    durum_asama_id?: number | null;
+    status?: string | null;
+    updated_at?: string | null;
+    ready_count: number;
+}
+
+export interface DenetimMasasiRecurringBidderRowDto {
+    firma_id: number | null;
+    unvan: string;
+    vergi_no: string;
+    dosya_sayisi: number;
+    teklif_sayisi: number;
+    kazanma_sayisi: number;
+    yasaklilik_eksik_sayisi: number;
+    toplam_kazanilan_tutar: number;
+}
+
+export interface DenetimMasasiTypeBreakdownRowDto {
+    tur: string;
+    dosya_sayisi: number;
+    toplam_tutar: number;
+}
+
+export interface DenetimMasasiLowCompetitionRowDto {
+    id: number;
+    temin_no?: string | number | null;
+    konu?: string | null;
+    status?: string | null;
+    durum_asama_id?: number | null;
+    istekli_sayisi: number;
+    teklif_veren_sayisi: number;
+}
+
+export interface DenetimMasasiOverviewDto {
+    dossierStats: DenetimMasasiDossierStatsDto;
+    allDossiers: DenetimMasasiDossierRowDto[];
+    recurringBidders: DenetimMasasiRecurringBidderRowDto[];
+    typeBreakdown: DenetimMasasiTypeBreakdownRowDto[];
+    lowCompetitionDossiers: DenetimMasasiLowCompetitionRowDto[];
+}
+
+export interface DenetimMasasiSnapshotRowDto {
+    id: number;
+    sablon_kodu?: string | null;
+    updated_at?: string | null;
+}
+
+export interface DenetimMasasiAttachmentRowDto {
+    id: number;
+    dosya_adi?: string | null;
+    dosya_yolu?: string | null;
+    sablon_id?: number | string | null;
+    created_at?: string | null;
+}
+
+export interface DenetimMasasiInvitedFirmRowDto {
+    id: number;
+    firma_id?: number | null;
+    unvan?: string | null;
+    teklif_durumu?: string | null;
+    teklif_toplami_kurus?: number | null;
+    ilgili_kisi?: string | null;
+    email?: string | null;
+    vergi_no?: string | null;
+}
+
+export interface DenetimMasasiDosyaDetailDto {
+    activeDosya: Record<string, unknown> | null;
+    snapshots: DenetimMasasiSnapshotRowDto[];
+    attachments: DenetimMasasiAttachmentRowDto[];
+    invitedFirms: DenetimMasasiInvitedFirmRowDto[];
+}
+
+export interface DenetimMasasiToggleCompletedInputDto {
+    dosyaId: number;
+    isDone: boolean;
+}
+
+export interface DenetimMasasiToggleCompletedResultDto {
+    dosyaId: number;
+    durum_asama_id: 4 | 5;
+    status: "devam_ediyor" | "tamamlandi";
+    updated_at: string;
 }
 
 export interface MaliYonetimOverviewDosyaRow {
@@ -1945,6 +2046,32 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.BUTCEKOD_DELETE,
                 { id },
+            );
+        },
+        // Denetim Masası İstemci Metotları
+        async loadDenetimMasasiOverview(): Promise<
+            ProcurementIpcResponse<DenetimMasasiOverviewDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DENETIM_MASASI_LOAD_OVERVIEW,
+            );
+        },
+        async loadDenetimMasasiDosyaDetail(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DenetimMasasiDosyaDetailDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DENETIM_MASASI_LOAD_DOSYA_DETAIL,
+                { dosyaId },
+            );
+        },
+        async toggleDenetimMasasiDosyaCompleted(
+            input: DenetimMasasiToggleCompletedInputDto,
+        ): Promise<
+            ProcurementIpcResponse<DenetimMasasiToggleCompletedResultDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DENETIM_MASASI_TOGGLE_DOSYA_COMPLETED,
+                input,
             );
         },
     };

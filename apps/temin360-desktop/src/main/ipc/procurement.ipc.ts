@@ -35,6 +35,7 @@ import { registerBirimlerIpc } from './birimler.ipc'
 import { registerMaliYonetimIpc } from './maliYonetim.ipc'
 import { registerKurumIpc } from './kurum.ipc'
 import { registerButceKodIpc } from './butceKod.ipc'
+import { registerDenetimMasasiIpc } from './denetimMasasi.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -796,6 +797,12 @@ export function registerProcurementIpc(options?: {
   })
 
   registerButceKodIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerDenetimMasasiIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

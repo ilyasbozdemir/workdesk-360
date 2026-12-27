@@ -20,6 +20,7 @@ import {
   distributionService
 } from '../../services/print/DistributionService'
 import { usePrintQueueStore } from '../../store/printQueueStore'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 import type { DenetimRaporData } from './components/DenetimRaporOzetSection'
 import {
   DenetimTabId,
@@ -86,195 +87,70 @@ export function useDenetimMasasiScreen() {
     if (!ipc) return
 
     try {
-      const [countsRes, allDossiersRes, biddersRes, typeRes, competitionRes] = await Promise.all([
-        ipc.invoke(
-          'db:query',
-          `SELECT
-             COUNT(*) as total,
-             SUM(CASE WHEN durum_asama_id = 5 OR status = 'tamamlandi' THEN 1 ELSE 0 END) as completed
-           FROM DATA_TeminDosyasi WHERE (is_deleted = 0 OR is_deleted IS NULL)`
-        ),
-        ipc.invoke(
-          'db:query',
-          `SELECT
-             d.id,
-             d.temin_no,
-             d.konu,
-             d.tur,
-             d.durum_asama_id,
-             d.status,
-             d.updated_at,
-             COUNT(s.id) AS ready_count
-           FROM DATA_TeminDosyasi d
-           LEFT JOIN DATA_TeminBelgeSnapshot s
-             ON s.dosya_id = d.id AND (s.is_deleted = 0 OR s.is_deleted IS NULL)
-           WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-           GROUP BY d.id
-           ORDER BY d.updated_at DESC, d.id DESC`
-        ),
-        ipc
-          .invoke(
-            'db:query',
-            `SELECT
-               tf.firma_id,
-               COALESCE(NULLIF(MAX(f.unvan), ''), NULLIF(MAX(tf.unvan), ''), 'İsimsiz Firma') AS unvan,
-               COALESCE(NULLIF(MAX(f.vergi_no), ''), '') AS vergi_no,
-               COUNT(DISTINCT tf.temin_dosya_id) AS dosya_sayisi,
-               SUM(CASE WHEN tf.teklif_durumu IN ('Teklif Verdi', 'Kazandı', 'Elendi') THEN 1 ELSE 0 END) AS teklif_sayisi,
-               SUM(CASE WHEN tf.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END) AS kazanma_sayisi,
-               SUM(CASE WHEN COALESCE(tf.yasaklilik_durumu, 'Sorgulanmadı') = 'Sorgulanmadı' THEN 1 ELSE 0 END) AS yasaklilik_eksik_sayisi,
-               ROUND(SUM(CASE WHEN tf.teklif_durumu = 'Kazandı' THEN COALESCE(tf.teklif_toplami_kurus, 0) ELSE 0 END) / 100.0, 2) AS toplam_kazanilan_tutar
-             FROM DATA_TeminFirma tf
-             INNER JOIN DATA_TeminDosyasi d
-               ON d.id = tf.temin_dosya_id AND (d.is_deleted = 0 OR d.is_deleted IS NULL)
-             LEFT JOIN TANIM_Firma f ON tf.firma_id = f.id
-             WHERE COALESCE(tf.aktif_mi, 1) = 1 AND (tf.is_deleted = 0 OR tf.is_deleted IS NULL)
-             GROUP BY COALESCE(tf.firma_id, LOWER(TRIM(tf.unvan)))
-             ORDER BY dosya_sayisi DESC, kazanma_sayisi DESC, toplam_kazanilan_tutar DESC`
-          )
-          .catch(() => ({ success: false, data: [] })),
-        ipc
-          .invoke(
-            'db:query',
-            `SELECT
-               COALESCE(NULLIF(LOWER(TRIM(d.tur)), ''), 'mal') AS tur,
-               COUNT(DISTINCT d.id) AS dosya_sayisi,
-               ROUND(SUM(COALESCE(w.kazanan_kurus, 0)) / 100.0, 2) AS toplam_tutar
-             FROM DATA_TeminDosyasi d
-             LEFT JOIN (
-               SELECT temin_dosya_id, SUM(COALESCE(teklif_toplami_kurus, 0)) AS kazanan_kurus
-               FROM DATA_TeminFirma
-               WHERE teklif_durumu = 'Kazandı' AND COALESCE(aktif_mi, 1) = 1
-                 AND (is_deleted = 0 OR is_deleted IS NULL)
-               GROUP BY temin_dosya_id
-             ) w ON w.temin_dosya_id = d.id
-             WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-             GROUP BY COALESCE(NULLIF(LOWER(TRIM(d.tur)), ''), 'mal')
-             ORDER BY dosya_sayisi DESC`
-          )
-          .catch(() => ({ success: false, data: [] })),
-        ipc
-          .invoke(
-            'db:query',
-            `SELECT
-               d.id,
-               d.temin_no,
-               d.konu,
-               d.status,
-               d.durum_asama_id,
-               COUNT(DISTINCT tf.id) AS istekli_sayisi,
-               SUM(CASE WHEN tf.teklif_durumu IN ('Teklif Verdi', 'Kazandı', 'Elendi') THEN 1 ELSE 0 END) AS teklif_veren_sayisi
-             FROM DATA_TeminDosyasi d
-             LEFT JOIN DATA_TeminFirma tf
-               ON tf.temin_dosya_id = d.id
-               AND COALESCE(tf.aktif_mi, 1) = 1
-               AND (tf.is_deleted = 0 OR tf.is_deleted IS NULL)
-             WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-             GROUP BY d.id
-             HAVING istekli_sayisi < 3
-             ORDER BY istekli_sayisi ASC, d.updated_at DESC`
-          )
-          .catch(() => ({ success: false, data: [] }))
-      ])
+      const client = getProcurementClient()
+      const overviewRes = await client.loadDenetimMasasiOverview()
 
-      const total = Number(countsRes?.data?.[0]?.total || 0)
-      const completed = Number(countsRes?.data?.[0]?.completed || 0)
-      setDossierStats({
-        activeDossiersCount: total,
-        pendingDossiersCount: Math.max(0, total - completed),
-        completedDossiersCount: completed
-      })
+      if (overviewRes?.success && overviewRes.data) {
+        const {
+          dossierStats: rawStats,
+          allDossiers: loadedDossiers,
+          recurringBidders,
+          typeBreakdown,
+          lowCompetitionDossiers
+        } = overviewRes.data
 
-      const loadedDossiers =
-        allDossiersRes?.success && Array.isArray(allDossiersRes.data) ? allDossiersRes.data : []
-      setAllDossiers(loadedDossiers)
+        const total = Number(rawStats?.total || 0)
+        const completed = Number(rawStats?.completed || 0)
+        setDossierStats({
+          activeDossiersCount: total,
+          pendingDossiersCount: Math.max(0, total - completed),
+          completedDossiersCount: completed
+        })
 
-      const recurringBidders =
-        biddersRes?.success && Array.isArray(biddersRes.data)
-          ? biddersRes.data.map((r: any) => ({
-              firma_id: r.firma_id ?? null,
-              unvan: String(r.unvan || 'İsimsiz Firma'),
-              vergi_no: String(r.vergi_no || ''),
-              dosya_sayisi: Number(r.dosya_sayisi || 0),
-              teklif_sayisi: Number(r.teklif_sayisi || 0),
-              kazanma_sayisi: Number(r.kazanma_sayisi || 0),
-              yasaklilik_eksik_sayisi: Number(r.yasaklilik_eksik_sayisi || 0),
-              toplam_kazanilan_tutar: Number(r.toplam_kazanilan_tutar || 0)
-            }))
+        const safeDossiers = Array.isArray(loadedDossiers) ? loadedDossiers : []
+        const safeBidders = Array.isArray(recurringBidders) ? recurringBidders : []
+        const safeTypes = Array.isArray(typeBreakdown) ? typeBreakdown : []
+        const safeCompetition = Array.isArray(lowCompetitionDossiers)
+          ? lowCompetitionDossiers
           : []
-      const typeBreakdown =
-        typeRes?.success && Array.isArray(typeRes.data)
-          ? typeRes.data.map((r: any) => ({
-              tur: String(r.tur || 'mal'),
-              dosya_sayisi: Number(r.dosya_sayisi || 0),
-              toplam_tutar: Number(r.toplam_tutar || 0)
-            }))
-          : []
-      const lowCompetitionDossiers =
-        competitionRes?.success && Array.isArray(competitionRes.data)
-          ? competitionRes.data.map((r: any) => ({
-              id: Number(r.id),
-              temin_no: r.temin_no,
-              konu: r.konu,
-              status: r.status,
-              durum_asama_id: r.durum_asama_id,
-              istekli_sayisi: Number(r.istekli_sayisi || 0),
-              teklif_veren_sayisi: Number(r.teklif_veren_sayisi || 0)
-            }))
-          : []
-      const totalMissingYasaklilikCount = recurringBidders.reduce(
-        (sum, b) => sum + b.yasaklilik_eksik_sayisi,
-        0
-      )
-      const totalZeroSnapshotDossiers = loadedDossiers.filter(
-        (d: any) => Number(d.ready_count || 0) === 0
-      ).length
-      setAuditReport({
-        recurringBidders,
-        typeBreakdown,
-        lowCompetitionDossiers,
-        totalMissingYasaklilikCount,
-        totalZeroSnapshotDossiers
-      })
+
+        setAllDossiers(safeDossiers)
+
+        const totalMissingYasaklilikCount = safeBidders.reduce(
+          (sum, b) => sum + Number(b.yasaklilik_eksik_sayisi || 0),
+          0
+        )
+        const totalZeroSnapshotDossiers = safeDossiers.filter(
+          (d) => Number(d.ready_count || 0) === 0
+        ).length
+        setAuditReport({
+          recurringBidders: safeBidders,
+          typeBreakdown: safeTypes,
+          lowCompetitionDossiers: safeCompetition,
+          totalMissingYasaklilikCount,
+          totalZeroSnapshotDossiers
+        })
+      }
 
       if (activeDosyaId) {
-        const [dRes, snapRes, fatRes, attRes, firmRes] = await Promise.all([
-          ipc.invoke('db:query', 'SELECT * FROM DATA_TeminDosyasi WHERE id = ?', [activeDosyaId]),
-          ipc.invoke(
-            'db:query',
-            'SELECT id, sablon_kodu, updated_at FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-            [activeDosyaId]
-          ),
-          ipc.invoke('fatura:list', { temin_dosya_id: activeDosyaId }),
-          ipc.invoke(
-            'db:query',
-            'SELECT id, belge_adi AS dosya_adi, dosya_yolu, sablon_id, created_at FROM DATA_TeminBelge WHERE temin_dosya_id = ? ORDER BY id DESC',
-            [activeDosyaId]
-          ),
-          ipc.invoke(
-            'db:query',
-            `SELECT tf.id, tf.firma_id, tf.unvan, tf.teklif_durumu, tf.teklif_toplami_kurus,
-                    COALESCE(NULLIF(tf.ilgili_kisi, ''), NULLIF(f.ilgili_adi, ''), NULLIF(f.imza_yetkilisi, ''), '') AS ilgili_kisi,
-                    COALESCE(NULLIF(tf.email, ''), f.email, '') AS email,
-                    COALESCE(f.vergi_no, '') AS vergi_no
-             FROM DATA_TeminFirma tf
-             LEFT JOIN TANIM_Firma f ON tf.firma_id = f.id
-             WHERE tf.temin_dosya_id = ?`,
-            [activeDosyaId]
-          )
+        const [detailRes, fatRes] = await Promise.all([
+          client.loadDenetimMasasiDosyaDetail(activeDosyaId),
+          ipc.invoke('fatura:list', { temin_dosya_id: activeDosyaId })
         ])
-        setActiveDosya(dRes?.data?.[0] || null)
-        setSnapshots(snapRes?.success && Array.isArray(snapRes.data) ? snapRes.data : [])
+        const detail = detailRes?.success ? detailRes.data : null
+        const invited = Array.isArray(detail?.invitedFirms) ? detail.invitedFirms : []
+        setActiveDosya(detail?.activeDosya ?? null)
+        setSnapshots(Array.isArray(detail?.snapshots) ? detail.snapshots : [])
         setFaturalar(fatRes?.success && Array.isArray(fatRes.data) ? fatRes.data : [])
         console.info('[DenetimMasasi] fatura:list yüklendi', {
           activeDosyaId,
           success: fatRes?.success,
           count: Array.isArray(fatRes?.data) ? fatRes.data.length : -1,
           error: fatRes?.error,
-          invitedFirmsCount: Array.isArray(firmRes?.data) ? firmRes.data.length : -1
+          invitedFirmsCount: invited.length
         })
-        setAttachments(attRes?.success && Array.isArray(attRes.data) ? attRes.data : [])
-        setInvitedFirms(firmRes?.success && Array.isArray(firmRes.data) ? firmRes.data : [])
+        setAttachments(Array.isArray(detail?.attachments) ? detail.attachments : [])
+        setInvitedFirms(invited)
       } else {
         setActiveDosya(null)
         setSnapshots([])
@@ -334,19 +210,10 @@ export function useDenetimMasasiScreen() {
       if (!ipc || !dosya?.id) return
       const stage = Number(dosya.durum_asama_id || 1)
       const isDone = stage >= 5 || dosya.status === 'tamamlandi'
-      if (isDone) {
-        await ipc.invoke(
-          'db:run',
-          "UPDATE DATA_TeminDosyasi SET durum_asama_id = 4, status = 'devam_ediyor', updated_at = ? WHERE id = ?",
-          [new Date().toISOString(), dosya.id]
-        )
-      } else {
-        await ipc.invoke(
-          'db:run',
-          "UPDATE DATA_TeminDosyasi SET durum_asama_id = 5, status = 'tamamlandi', updated_at = ? WHERE id = ?",
-          [new Date().toISOString(), dosya.id]
-        )
-      }
+      await getProcurementClient().toggleDenetimMasasiDosyaCompleted({
+        dosyaId: Number(dosya.id),
+        isDone
+      })
       await loadData()
     },
     [loadData]
