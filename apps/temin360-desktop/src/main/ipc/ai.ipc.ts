@@ -7,7 +7,7 @@ export function registerAiIpcHandlers(): void {
     validateIpcSender(event, 'ai:generate')
     try {
       const result = await generateContent(options)
-      return { success: true, text: result }
+      return result
     } catch (error: any) {
       console.error('AI Generate Error:', error)
       return { success: false, error: error.message }

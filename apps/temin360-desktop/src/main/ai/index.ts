@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { workspaceManager } from '../database/workspace'
 import { getSetting } from '../utils/settingsHelper'
 import { assertReadOnlyQuery, validateSqlQuery } from '../ipc/utils/sqlGuard'
+import { redactSensitiveText } from '../security/logRedaction'
 
 const AI_FORBIDDEN_TABLES_RE =
   /\b(settings|sys_audit_logs|sys_session_context|WORKFLOW_NotificationOutbox)\b/i
@@ -37,10 +38,23 @@ const AI_REDACTED_FIELD_NAMES = new Set([
   'belge_snapshot_json',
   'snapshot_data',
   'old_values',
-  'new_values'
+  'new_values',
+  'ad_soyad',
+  'yetkili_adi',
+  'yetkili_ad_soyad',
+  'personel_adi',
+  'firma_adi',
+  'tedarikci_adi',
+  'kurum_adi',
+  'unvan',
+  'firma_unvani',
+  'imza_ad_soyad',
+  'vergi_dairesi',
+  'mersis_no',
+  'ticaret_sicil_no'
 ])
 
-function redactRowsForExternalAi(rows: unknown[]): Record<string, unknown>[] {
+export function redactRowsForExternalAi(rows: unknown[]): Record<string, unknown>[] {
   return rows.map((row) => {
     if (!row || typeof row !== 'object') return {}
     const safeRow: Record<string, unknown> = {}
@@ -49,6 +63,8 @@ function redactRowsForExternalAi(rows: unknown[]): Record<string, unknown>[] {
         safeRow[k] = v ? '[GİZLİ VERİ MASKELENDİ]' : null
       } else if (typeof v === 'string' && v.startsWith('enc:v1:')) {
         safeRow[k] = '[ŞİFRELİ VERİ MASKELENDİ]'
+      } else if (typeof v === 'string') {
+        safeRow[k] = redactSensitiveText(v)
       } else {
         safeRow[k] = v
       }

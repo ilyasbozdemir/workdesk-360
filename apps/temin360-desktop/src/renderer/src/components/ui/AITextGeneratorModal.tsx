@@ -201,7 +201,9 @@ export function AITextGeneratorModal({
         );
         setResult(offlineDraft);
         setError(
-          "API bağlantısı kurulamadı. Çevrimdışı mevzuat motoru ile standart uzman rehber metni hazırlandı.",
+          res.error
+            ? `${res.error} (Çevrimdışı mevzuat motoru ile standart uzman rehber metni hazırlandı.)`
+            : "API bağlantısı kurulamadı. Çevrimdışı mevzuat motoru ile standart uzman rehber metni hazırlandı.",
         );
       }
     } catch {
