@@ -42,10 +42,6 @@ const KlasorVeKapaklar = lazyRoute(
   () => import("../screens/dosya/SubScreens.screen"),
   "KlasorVeKapaklar",
 );
-const YaklasikMaliyetCetveli = lazyRoute(
-  () => import("../screens/dosya/SubScreens.screen"),
-  "YaklasikMaliyetCetveli",
-);
 const FaturaVeIrsaliye = lazyRoute(
   () => import("../screens/dosya/SubScreens.screen"),
   "FaturaVeIrsaliye",
@@ -112,11 +108,6 @@ export const dosyaSubScreenRoutes = [
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.KLASOR_VE_KAPAKLAR,
     component: KlasorVeKapaklar,
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: APP_ROUTES.YAKLASIK_MALIYET,
-    component: YaklasikMaliyetCetveli,
   }),
   createRoute({
     getParentRoute: () => rootRoute,

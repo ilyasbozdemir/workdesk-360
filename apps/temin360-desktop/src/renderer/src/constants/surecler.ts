@@ -3,7 +3,6 @@ import {
   FileText,
   FileCheck,
   Users,
-  Compass,
   CreditCard,
   Printer,
   FolderTree
@@ -32,7 +31,6 @@ export const subPagesMapping: ProcessStage[] = [
     icon: PackageSearch,
     stage: 2
   },
-  { name: 'Yaklaşık Maliyet', path: APP_ROUTES.YAKLASIK_MALIYET, icon: Compass, stage: 2 },
   {
     name: STEP_LABELS.STEP_3,
     path: APP_ROUTES.SIPARIS_VE_SOZLESME,

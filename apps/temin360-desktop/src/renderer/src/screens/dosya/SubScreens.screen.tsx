@@ -5,7 +5,6 @@ export * from "./sub-screens/DosyaAsamalari/PiyasaFiyatArastirmasi";
 export * from "./sub-screens/DosyaAsamalari/SiparisVeSozlesme";
 export * from "./sub-screens/DosyaAsamalari/KabulVeOdeme";
 export * from "./sub-screens/DosyaAsamalari/KlasorVeKapaklar";
-export * from "./sub-screens/YaklasikMaliyetCetveli";
 export * from "./sub-screens/FaturaVeIrsaliye";
 export * from "./sub-screens/ImzaliBelgeler";
 export * from "./sub-screens/DosyaEvrakAkisi";

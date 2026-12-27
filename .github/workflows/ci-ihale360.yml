@@ -30,6 +30,18 @@ jobs:
         with:
           node-version: 22
 
+      - name: Restore SHA Test Status Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-test-cache
+          key: ci-test-status-${{ runner.os }}-ihale360-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ci-test-status-${{ runner.os }}-ihale360-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Check SHA Cache for ihale360-desktop
+        id: cache_check
+        run: node scripts/ci-test-cache.mjs check --pkg "ihale360-desktop" --shard "1/1" --github-output
+
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -51,7 +63,15 @@ jobs:
           pnpm --filter ihale360-desktop typecheck:web
 
       - name: Run İhale 360 Tests
-        run: pnpm --filter ihale360-desktop test
+        if: steps.cache_check.outputs.hit != 'true'
+        run: node scripts/ci-test-cache.mjs run --pkg "ihale360-desktop" --shard "1/1"
+
+      - name: Save SHA Test Status Cache
+        if: success() && steps.cache_check.outputs.hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-test-cache
+          key: ci-test-status-${{ runner.os }}-ihale360-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
       - name: Build İhale 360
         run: pnpm --filter ihale360-desktop build

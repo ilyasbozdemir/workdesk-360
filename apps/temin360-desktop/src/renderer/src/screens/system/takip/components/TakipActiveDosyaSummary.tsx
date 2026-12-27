@@ -11,7 +11,6 @@ import { IcsExportModal } from "@renderer/components/ui/IcsExportModal";
 import {
   BookOpen,
   Building2,
-  Calculator,
   Calendar,
   CheckSquare,
   ChevronRight,
@@ -500,24 +499,6 @@ export function TakipActiveDosyaSummary({
                 </p>
               </div>
               <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-500 dark:text-slate-600" />
-            </Link>
-
-            <Link
-              to="/dosya/firmalar-maliyet/yaklasik"
-              className="group flex min-w-0 items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-3 transition-colors duration-200 hover:border-indigo-300 hover:bg-indigo-50/60 dark:border-slate-700/70 dark:bg-slate-900/40 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/20"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 transition-colors group-hover:bg-indigo-100 dark:bg-indigo-950/40 dark:group-hover:bg-indigo-900/40">
-                <Calculator className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                  Yaklaşık Maliyet Cetveli
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  Yaklaşık maliyet hesaplama ve inceleme
-                </p>
-              </div>
-              <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-indigo-500 dark:text-slate-600" />
             </Link>
 
             <Link

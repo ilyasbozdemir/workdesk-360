@@ -1,134 +1,139 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from "vitest";
-import { createRequire } from "node:module";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import Database from "better-sqlite3";
+import { initializeDatabase } from "../../../../../database/src/index";
 import type { Result, SqlExecutor, SqlStatement } from "@worksuite-360/core";
-import { SqliteDocumentInstanceRepository } from "../../../infrastructure/persistence/repositories/SqliteDocumentInstanceRepository";
-import { DocumentInstanceService } from "../DocumentInstanceService";
+import {
+  createDirectProcurementContainer,
+  TOKENS,
+  type DirectProcurementFacade,
+  type DocumentInstanceService,
+  type IProcurementFileRepository,
+} from "../../..";
 
-const { DatabaseSync } = createRequire(import.meta.url)(
-  "node:sqlite",
-) as typeof import("node:sqlite");
-type DatabaseSync = InstanceType<typeof DatabaseSync>;
-
-const SCHEMA = `
-  CREATE TABLE DATA_TeminDosyasi (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sunulacak_makam TEXT,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE DATA_TeminBelgeSnapshot (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    document_id TEXT NOT NULL UNIQUE,
-    dosya_id INTEGER NOT NULL,
-    sablon_id INTEGER,
-    sablon_kodu TEXT NOT NULL,
-    scope_type TEXT NOT NULL DEFAULT 'general',
-    scope_id TEXT,
-    scope_key TEXT NOT NULL DEFAULT 'default',
-    title TEXT,
-    sablon_versiyon INTEGER NOT NULL DEFAULT 1,
-    version INTEGER NOT NULL DEFAULT 1,
-    is_locked INTEGER NOT NULL DEFAULT 0,
-    veri_json TEXT NOT NULL,
-    icerik_ozeti TEXT,
-    is_active INTEGER NOT NULL DEFAULT 1,
-    is_deleted INTEGER NOT NULL DEFAULT 0,
-    created_by INTEGER DEFAULT NULL,
-    updated_by INTEGER DEFAULT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE UNIQUE INDEX UX_TeminBelgeSnapshot_Scope
-    ON DATA_TeminBelgeSnapshot (dosya_id, sablon_kodu, scope_key)
-    WHERE COALESCE(is_deleted, 0) = 0;
-
-  CREATE TABLE DATA_TeminBelgeRevizyon (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    document_id TEXT NOT NULL,
-    dosya_id INTEGER NOT NULL,
-    sablon_kodu TEXT NOT NULL,
-    version INTEGER NOT NULL,
-    change_reason TEXT NOT NULL,
-    veri_json TEXT NOT NULL,
-    created_by INTEGER DEFAULT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-`;
-
-function createNodeSqliteExecutor(db: DatabaseSync): SqlExecutor {
+function createExecutor(db: Database.Database): SqlExecutor {
   return {
     async query<T>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
-      return db.prepare(sql).all(...(params as any[])) as T[];
+      return db.prepare(sql).all(...(params as unknown[])) as T[];
+    },
+    async execute(
+      sql: string,
+      params: readonly unknown[] = [],
+    ): Promise<{ changes?: number }> {
+      const info = db.prepare(sql).run(...(params as unknown[]));
+      return { changes: Number(info.changes ?? 0) };
     },
     async transaction(statements: readonly SqlStatement[]): Promise<void> {
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        for (const s of statements) {
-          db.prepare(s.sql).run(...((s.params || []) as any[]));
+      const tx = db.transaction((stmts: readonly SqlStatement[]) => {
+        for (const s of stmts) {
+          db.prepare(s.sql).run(...((s.params || []) as unknown[]));
         }
-        db.exec("COMMIT");
-      } catch (err) {
-        try {
-          db.exec("ROLLBACK");
-        } catch {}
-        throw err;
-      }
+      });
+      tx(statements);
     },
   };
 }
 
 function unwrap<T>(res: Result<T, any>): T {
   if (!res.success) {
-    throw new Error(`Beklenmeyen hata sonucu: ${res.error?.code || ""} ${res.error?.message || ""}`);
+    throw new Error(
+      `Beklenmeyen hata sonucu: ${res.error?.code || ""} ${
+        res.error?.message || ""
+      }`,
+    );
   }
   return res.data;
 }
 
 describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", () => {
-  let db: DatabaseSync;
+  let db: Database.Database;
+  let facade: DirectProcurementFacade;
   let service: DocumentInstanceService;
+  let fileRepo: IProcurementFileRepository;
+  let dosyaId: number;
 
-  beforeEach(() => {
-    db = new DatabaseSync(":memory:");
-    db.exec(SCHEMA);
-    db.prepare(
-      "INSERT INTO DATA_TeminDosyasi (id, sunulacak_makam) VALUES (101, 'İHALE YETKİLİSİ MAKAMINA')",
-    ).run();
-    const repo = new SqliteDocumentInstanceRepository(createNodeSqliteExecutor(db));
-    service = new DocumentInstanceService(repo);
+  beforeEach(async () => {
+    db = new Database(":memory:");
+    initializeDatabase(
+      db as unknown as Parameters<typeof initializeDatabase>[0],
+      "temin360",
+    );
+    const container = createDirectProcurementContainer(createExecutor(db), {
+      getWorkspaceIdentity: () => "ws#doc-instance-test",
+    });
+    facade = container.resolve<DirectProcurementFacade>(
+      TOKENS.DirectProcurementFacade,
+    );
+    service = container.resolve<DocumentInstanceService>(
+      TOKENS.DocumentInstanceService,
+    );
+    fileRepo = container.resolve<IProcurementFileRepository>(
+      TOKENS.ProcurementFileRepository,
+    );
+
+    const createdFile = unwrap(
+      await facade.createFile({
+        subject: "Belge İzolasyon Test Dosyası",
+        procurementType: "mal",
+        procurementNumber: "2026/101",
+        budgetYear: 2026,
+      }),
+    );
+    dosyaId = createdFile.id;
+    unwrap(
+      await facade.updateFile(dosyaId, {
+        presentedAuthority: "İHALE YETKİLİSİ MAKAMINA",
+      }),
+    );
+  });
+
+  afterEach(() => {
+    db.close();
   });
 
   it("Kriter 1 & 3: Aynı dosyada genel, Firma A ve Firma B belgeleri bağımsız documentId ve JSON kayıtlarına sahiptir; birindeki değişiklik diğerini etkilemez", async () => {
     const generalDoc = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "arastirma-mektubu",
         scope: { scopeType: "general" },
-        initialData: { konulacakNot: "Genel belge notu", konu: "Genel Araştırma" },
+        initialData: {
+          konulacakNot: "Genel belge notu",
+          konu: "Genel Araştırma",
+        },
       }),
     );
 
     const firmADoc = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "arastirma-mektubu",
         scope: { scopeType: "firm", scopeId: 11 },
-        initialData: { firmaId: 11, firmaUnvani: "Alfa Ltd.", sayinIlgili: "Sayın Alfa Ltd. Yetkilisi," },
+        initialData: {
+          firmaId: 11,
+          firmaUnvani: "Alfa Ltd.",
+          sayinIlgili: "Sayın Alfa Ltd. Yetkilisi,",
+        },
       }),
     );
 
     const firmBDoc = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "arastirma-mektubu",
         scope: { scopeType: "firm", scopeId: 22 },
-        initialData: { firmaId: 22, firmaUnvani: "Beta A.Ş.", sayinIlgili: "Sayın Beta A.Ş. Yetkilisi," },
+        initialData: {
+          firmaId: 22,
+          firmaUnvani: "Beta A.Ş.",
+          sayinIlgili: "Sayın Beta A.Ş. Yetkilisi,",
+        },
       }),
     );
 
-    expect(new Set([generalDoc.documentId, firmADoc.documentId, firmBDoc.documentId]).size).toBe(3);
+    expect(
+      new Set([generalDoc.documentId, firmADoc.documentId, firmBDoc.documentId])
+        .size,
+    ).toBe(3);
 
     // Firma A belgesinde değişiklik + sunulacakMakamAdi alanı olsa bile dosyanın sunulacak_makam sütununu ve diğer belgeleri ezmemeli
     const updatedFirmA = unwrap(
@@ -146,23 +151,25 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
 
     expect(updatedFirmA.version).toBe(firmADoc.version + 1);
 
-    const reloadedGeneral = unwrap(await service.getDocument({ documentId: generalDoc.documentId }));
-    const reloadedFirmB = unwrap(await service.getDocument({ documentId: firmBDoc.documentId }));
-    const dossierRow = db
-      .prepare("SELECT sunulacak_makam FROM DATA_TeminDosyasi WHERE id = 101")
-      .get() as { sunulacak_makam: string };
+    const reloadedGeneral = unwrap(
+      await service.getDocument({ documentId: generalDoc.documentId }),
+    );
+    const reloadedFirmB = unwrap(
+      await service.getDocument({ documentId: firmBDoc.documentId }),
+    );
+    const dossier = await fileRepo.findByNumber("2026/101");
 
     expect(reloadedGeneral?.data.firmaUnvani).toBeUndefined();
     expect(reloadedGeneral?.data.konulacakNot).toBe("Genel belge notu");
     expect(reloadedFirmB?.data.firmaUnvani).toBe("Beta A.Ş.");
     expect(reloadedFirmB?.data.ilgi).toBeUndefined();
-    expect(dossierRow.sunulacak_makam).toBe("İHALE YETKİLİSİ MAKAMINA");
+    expect(dossier?.presentedAuthority).toBe("İHALE YETKİLİSİ MAKAMINA");
   });
 
   it("Kriter 2: Aynı firma ve şablondan iki bağımsız belge kopyası (allowDuplicateCopy) oluşturulabilir ve birbirinden izoledir", async () => {
     const first = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "birim-fiyat-teklif-mektubu",
         scope: { scopeType: "firm", scopeId: 11 },
         initialData: { firmaId: 11, aciklama: "1. Tur Teklif" },
@@ -171,7 +178,7 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
 
     const copy1 = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "birim-fiyat-teklif-mektubu",
         scope: { scopeType: "firm", scopeId: 11 },
         allowDuplicateCopy: true,
@@ -192,12 +199,18 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
       }),
     );
 
-    const origAfter = unwrap(await service.getDocument({ documentId: first.documentId }));
-    const copyAfter = unwrap(await service.getDocument({ documentId: copy1.documentId }));
+    const origAfter = unwrap(
+      await service.getDocument({ documentId: first.documentId }),
+    );
+    const copyAfter = unwrap(
+      await service.getDocument({ documentId: copy1.documentId }),
+    );
     expect(origAfter?.data.aciklama).toBe("1. Tur Teklif");
     expect(copyAfter?.data.aciklama).toBe("Yalnızca kopya güncellendi");
 
-    const listAll = unwrap(await service.listDocuments({ dosyaId: 101, includeCopies: true }));
+    const listAll = unwrap(
+      await service.listDocuments({ dosyaId, includeCopies: true }),
+    );
     expect(listAll.map((d) => d.documentId)).toEqual(
       expect.arrayContaining([first.documentId, copy1.documentId]),
     );
@@ -206,7 +219,7 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
   it("Kriter 8: Eski expectedVersion ile kayıt DOCUMENT_VERSION_CONFLICT döner ve last-write-wins yapmaz", async () => {
     const created = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "ihtiyac-listesi",
         initialData: { konu: "İlk Başlık", notlar: "İlk Not" },
       }),
@@ -234,7 +247,9 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
       expect(conflictRes.error.code).toBe("DOCUMENT_VERSION_CONFLICT");
     }
 
-    const current = unwrap(await service.getDocument({ documentId: created.documentId }));
+    const current = unwrap(
+      await service.getDocument({ documentId: created.documentId }),
+    );
     expect(current?.version).toBe(2);
     expect(current?.data.notlar).toBe("Güncel Ekran-1 Verisi");
   });
@@ -242,9 +257,12 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
   it("Kriter 9: Kilitli belge hiçbir yazma yolundan (update, patch, save, reset, delete, commission sync) değiştirilemez ve PRE_UNLOCK revizyonu saklanır", async () => {
     const created = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "dogrudan-temin-onay-belgesi",
-        initialData: { harcamaYetkilisiAdi: "Ahmet Yılmaz", teklifTutari: "50.000 TL" },
+        initialData: {
+          harcamaYetkilisiAdi: "Ahmet Yılmaz",
+          teklifTutari: "50.000 TL",
+        },
       }),
     );
 
@@ -277,10 +295,14 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
     });
     expect(saveRes.success).toBe(false);
 
-    const resetRes = await service.resetDocument({ documentId: locked.documentId });
+    const resetRes = await service.resetDocument({
+      documentId: locked.documentId,
+    });
     expect(resetRes.success).toBe(false);
 
-    const delRes = await service.deleteDocument({ documentId: locked.documentId });
+    const delRes = await service.deleteDocument({
+      documentId: locked.documentId,
+    });
     expect(delRes.success).toBe(false);
 
     const unlocked = unwrap(
@@ -301,10 +323,13 @@ describe("DocumentInstanceService — Merkezi Belge Yönetimi ve İzolasyon", ()
   it("AUTOSAVE DATA_TeminBelgeRevizyon tablosunu şişirmez; anlamlı işlemlerde revizyon oluşturur ve kalıcı alanları kaybetmez", async () => {
     const created = unwrap(
       await service.createDocument({
-        dosyaId: 101,
+        dosyaId,
         templateKey: "arastirma-mektubu",
         initialData: {
-          routeOverrides: [{ slotId: "komisyon", members: [{ adSoyad: "Ali" }] }],
+          routeOverrides: [{
+            slotId: "komisyon",
+            members: [{ adSoyad: "Ali" }],
+          }],
           tableFontSize: 11,
           firstPageLimit: 18,
           olurYazisi: false,

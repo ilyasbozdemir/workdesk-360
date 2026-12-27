@@ -937,7 +937,8 @@ export class DtmWorkspace {
   public createWorkspace(
     filePath: string,
     institutionName: string,
-    adminUsername?: string
+    adminUsername?: string,
+    options?: { seedTasinirKodlari?: boolean }
   ): WorkspaceMeta {
     const ext = path.extname(filePath).toLowerCase().replace(/^\./, '')
     if (!ext || !allExtensions.includes(ext)) {
@@ -985,28 +986,30 @@ export class DtmWorkspace {
         }
       }
 
-      try {
-        const insertStmt = this.db.prepare(`
-          INSERT OR IGNORE INTO TANIM_TasinirKod (tam_kod, hesap_kodu, duzey_1, duzey_2, duzey_3, duzey_4, duzey_5, aciklama)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        const seedTx = this.db.transaction((rows: any[]) => {
-          for (const row of rows) {
-            insertStmt.run(
-              row.tam_kod,
-              row.hesap_kodu,
-              row.duzey_1,
-              row.duzey_2,
-              row.duzey_3,
-              row.duzey_4,
-              row.duzey_5,
-              row.aciklama
-            )
-          }
-        })
-        seedTx(tasinirKodlariSeed)
-      } catch {
-        /* ignore seed error */
+      if (options?.seedTasinirKodlari === true) {
+        try {
+          const insertStmt = this.db.prepare(`
+            INSERT OR IGNORE INTO TANIM_TasinirKod (tam_kod, hesap_kodu, duzey_1, duzey_2, duzey_3, duzey_4, duzey_5, aciklama)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `)
+          const seedTx = this.db.transaction((rows: any[]) => {
+            for (const row of rows) {
+              insertStmt.run(
+                row.tam_kod,
+                row.hesap_kodu,
+                row.duzey_1,
+                row.duzey_2,
+                row.duzey_3,
+                row.duzey_4,
+                row.duzey_5,
+                row.aciklama
+              )
+            }
+          })
+          seedTx(tasinirKodlariSeed)
+        } catch {
+          /* ignore seed error */
+        }
       }
 
       const meta: WorkspaceMeta = {
