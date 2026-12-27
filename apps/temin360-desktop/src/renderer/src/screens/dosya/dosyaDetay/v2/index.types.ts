@@ -59,7 +59,6 @@ export interface DosyaDetayV2Props {
 
 export type V2Tab =
   | "ozet"
-  | "surec"
   | "malzeme"
   | "piyasa"
   | "komisyon"
