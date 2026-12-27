@@ -153,6 +153,17 @@ export const IPC_PROCUREMENT_CHANNELS = {
     BIRIMLER_ADD_PERSONEL: "procurement:birimler:add-personel",
     BIRIMLER_ASSIGN_PERSONEL: "procurement:birimler:assign-personel",
     BIRIMLER_REMOVE_PERSONEL: "procurement:birimler:remove-personel",
+    // Mali Yönetim & Fatura / Ödeme Süreçleri Kanalları
+    MALI_YONETIM_LOAD_OVERVIEW: "procurement:mali-yonetim:load-overview",
+    MALI_YONETIM_LIST_DOSYA_FATURALAR:
+        "procurement:mali-yonetim:list-dosya-faturalar",
+    MALI_YONETIM_SAVE_FATURA: "procurement:mali-yonetim:save-fatura",
+    MALI_YONETIM_TOGGLE_FATURA_DURUM:
+        "procurement:mali-yonetim:toggle-fatura-durum",
+    MALI_YONETIM_DELETE_FATURA: "procurement:mali-yonetim:delete-fatura",
+    MALI_YONETIM_TOGGLE_SOZLESME: "procurement:mali-yonetim:toggle-sozlesme",
+    MALI_YONETIM_TOGGLE_DOSYA_LOCK:
+        "procurement:mali-yonetim:toggle-dosya-lock",
     CREATE_FILE: "procurement:files:create",
     UPDATE_FILE: "procurement:files:update",
     DELETE_FILE: "procurement:files:delete",
@@ -311,6 +322,141 @@ export interface RemovePersonelFromBirimDto {
 
 export interface BirimMutationResult {
     id: number;
+}
+
+export interface MaliYonetimOverviewDosyaRow {
+    id: number;
+    temin_no: string;
+    konu: string;
+    yaklasik_maliyet: number;
+    net_odenen: number;
+    odenek_kalemi: string;
+    kurumsal_kod: string;
+    fonksiyonel_kod: string;
+    finansman_kodu: string;
+    birim: string;
+    status: string;
+    durum_asama_id: number;
+    sozlesme_yapilacak_mi: number;
+    tur: string;
+    butce_yili: number;
+    tarih: string;
+    temin_usulu?: string | null;
+    kesinti_karar_pulu?: number | null;
+}
+
+export interface MaliYonetimSnapshotRow {
+    dosya_id: number;
+    sablon_kodu: string | null;
+    veri_json: string | null;
+}
+
+export interface MaliYonetimButceOdenekRow {
+    id: number;
+    birim_adi?: string | null;
+    kurumsal_kod?: string | null;
+    butce_kodu?: string | null;
+    butce_kalemi?: string | null;
+    butce_turu?: string | null;
+    butce_yili?: number | null;
+    yillik_odenek: number;
+    aciklama?: string | null;
+}
+
+export interface MaliYonetimKazananFirmaRow {
+    dosya_id: number;
+    unvan: string | null;
+    vergi_no: string | null;
+}
+
+export interface MaliYonetimOverviewBundleDto {
+    dosyalar: MaliYonetimOverviewDosyaRow[];
+    snapshots: MaliYonetimSnapshotRow[];
+    tanimOdenekler: MaliYonetimButceOdenekRow[];
+    kazananFirmalar: MaliYonetimKazananFirmaRow[];
+}
+
+export interface MaliYonetimDosyaFaturaRow {
+    id: number;
+    temin_no?: string | null;
+    konu?: string | null;
+    tur?: string | null;
+    yaklasik_maliyet?: number | null;
+    net_odenen?: number | null;
+    kdv?: number | null;
+    kesinti_damga?: number | null;
+    kesinti_karar_pulu?: number | null;
+    kesinti_kdv_tevkifat?: number | null;
+    sozlesme_yapilacak_mi: number;
+    kayit_kaynagi?: string | null;
+    kaynak_kayit_id?: number | null;
+    is_locked?: number | null;
+    lock_reason?: string | null;
+    butce_kodu?: string | null;
+    ekonomik_kod?: string | null;
+    harcama_birimi?: string | null;
+    durum_asama_id?: number | null;
+    status?: string | null;
+    created_at?: string | null;
+    temin_tarihi?: string | null;
+    dosya_acilis_tarihi?: string | null;
+    sablon_tercihleri?: string | null;
+    tanim_unvan?: string | null;
+    tanim_vkn?: string | null;
+    tanim_iban?: string | null;
+    dosya_firma_unvan?: string | null;
+    dosya_firma_vkn?: string | null;
+    kazanan_teklif_toplami?: number | null;
+    en_dusuk_firma_unvan?: string | null;
+    en_dusuk_firma_vkn?: string | null;
+    en_dusuk_teklif_toplami?: number | null;
+    birim_adi?: string | null;
+}
+
+export interface MaliYonetimDosyaFaturaBundleDto {
+    dosyalar: MaliYonetimDosyaFaturaRow[];
+    snapshots: MaliYonetimSnapshotRow[];
+}
+
+export interface MaliYonetimFaturaSaveInputDto {
+    dosyaId: number;
+    invoice: Record<string, unknown>;
+    prevInvoice?: Record<string, unknown> | null;
+}
+
+export interface MaliYonetimFaturaSaveResultDto {
+    saved: boolean;
+    duplicateError?: string;
+}
+
+export interface MaliYonetimFaturaDurumInputDto {
+    dosyaId: number;
+    faturaId?: string;
+    faturaNo: string;
+    yeniDurum: "odendi" | "beklemede";
+    fallbackFatura?: Record<string, unknown>;
+}
+
+export interface MaliYonetimFaturaDeleteInputDto {
+    dosyaId: number;
+    faturaId?: string;
+    faturaNo: string;
+}
+
+export interface MaliYonetimSozlesmeToggleInputDto {
+    dosyaId: number;
+    sozlesmeYapilacakMi: boolean;
+}
+
+export interface MaliYonetimDosyaLockToggleInputDto {
+    dosyaId: number;
+    unlock: boolean;
+    lockedByRole?: string;
+    faturalar?: Record<string, unknown>[];
+}
+
+export interface MaliYonetimMutationResult {
+    updated: boolean;
 }
 
 export type ProcurementIpcChannel =
@@ -1611,6 +1757,62 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         ): Promise<ProcurementIpcResponse<{ removed: boolean }>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.BIRIMLER_REMOVE_PERSONEL,
+                input,
+            );
+        },
+        // Mali Yönetim & Fatura / Ödeme Süreçleri İstemci Metotları
+        async loadMaliYonetimOverview(): Promise<
+            ProcurementIpcResponse<MaliYonetimOverviewBundleDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_LOAD_OVERVIEW,
+            );
+        },
+        async listMaliYonetimDosyaFaturalar(
+            limit?: number,
+        ): Promise<ProcurementIpcResponse<MaliYonetimDosyaFaturaBundleDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_LIST_DOSYA_FATURALAR,
+                { limit },
+            );
+        },
+        async saveMaliYonetimFatura(
+            input: MaliYonetimFaturaSaveInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimFaturaSaveResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_SAVE_FATURA,
+                input,
+            );
+        },
+        async toggleMaliYonetimFaturaDurum(
+            input: MaliYonetimFaturaDurumInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_TOGGLE_FATURA_DURUM,
+                input,
+            );
+        },
+        async deleteMaliYonetimFatura(
+            input: MaliYonetimFaturaDeleteInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_DELETE_FATURA,
+                input,
+            );
+        },
+        async toggleMaliYonetimSozlesme(
+            input: MaliYonetimSozlesmeToggleInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_TOGGLE_SOZLESME,
+                input,
+            );
+        },
+        async toggleMaliYonetimDosyaLock(
+            input: MaliYonetimDosyaLockToggleInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_TOGGLE_DOSYA_LOCK,
                 input,
             );
         },

@@ -12,7 +12,7 @@ import {
   FileCheck
 } from 'lucide-react'
 import { formatCurrency } from '@renderer/utils/formatters'
-import { INITIAL_EMANET_LISTESI } from '@renderer/screens/bkmybs-mali-yonetim/bkmybsMockData'
+import { INITIAL_EMANET_LISTESI } from '@renderer/screens/bkmybs-mali-yonetim/maliYonetimMockData'
 import { EmanetTeminatKayit } from '@renderer/screens/bkmybs-mali-yonetim/types'
 
 export const GuaranteesEscrowPage: React.FC = () => {

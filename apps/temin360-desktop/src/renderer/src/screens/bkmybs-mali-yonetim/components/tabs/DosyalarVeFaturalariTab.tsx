@@ -43,15 +43,12 @@ import { useWorkspaceStore } from "@renderer/store/workspaceStore";
 import { useWorkspaceContextStore } from "@renderer/store/workspaceContextStore";
 import { useTabStore } from "@renderer/store/tabStore";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
-import {
-  parseSablonTercihleri,
-  reconcileSaveInvoiceFromMali,
-} from "@renderer/screens/dosya/sub-screens/DosyaAsamalari/KabulVeOdeme/hooks/tutanakInvoiceSync";
 import { useNavigate } from "@tanstack/react-router";
 import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import { cn } from "@renderer/utils/cn";
 import { calculateInvoiceFinancials } from "../../utils/invoiceFinancials";
 import { FaturaNoBuilder } from "@renderer/components/fatura/FaturaNoBuilder";
+import { getProcurementClient } from "@renderer/services/procurement/procurementClient";
 
 // ─── Tipler ────────────────────────────────────────────────────────────────
 
@@ -191,64 +188,13 @@ async function loadDosyalarVeFaturalar(): Promise<DosyaOzet[]> {
   if (typeof window === "undefined" || !window.electron?.ipcRenderer) return [];
 
   try {
-    // 1. DATA_TeminDosyasi sorgusu (ŞEMA İLE %100 UYUMLU KOLONLAR)
-    const dosyaRes = await window.electron.ipcRenderer.invoke(
-      "db:query",
-      `SELECT
-         d.id,
-         d.temin_no,
-         d.konu,
-         d.tur,
-         d.yaklasik_maliyet,
-         d.net_odenen,
-         d.kdv,
-         d.kesinti_damga,
-         d.kesinti_karar_pulu,
-         d.kesinti_kdv_tevkifat,
-         COALESCE(d.sozlesme_yapilacak_mi, 0) AS sozlesme_yapilacak_mi,
-         d.kayit_kaynagi,
-         d.kaynak_kayit_id,
-         d.is_locked,
-         d.lock_reason,
-         d.butce_kodu,
-         d.ekonomik_kod,
-         d.harcama_birimi,
-         d.durum_asama_id,
-         d.status,
-         d.created_at,
-         d.temin_tarihi,
-         d.dosya_acilis_tarihi,
-         d.sablon_tercihleri,
-         f.unvan   AS tanim_unvan,
-         f.vergi_no AS tanim_vkn,
-         COALESCE(
-           (SELECT bh.iban FROM TANIM_FirmaBankaHesabi bh WHERE bh.firma_id = f.id AND bh.varsayilan_mi = 1 AND bh.aktif_mi = 1 LIMIT 1),
-           f.iban,
-           f.hesap_no
-         ) AS tanim_iban,
-         tf.unvan  AS dosya_firma_unvan,
-         tf_f.vergi_no AS dosya_firma_vkn,
-         CASE WHEN tf.teklif_toplami_kurus IS NOT NULL THEN ROUND(tf.teklif_toplami_kurus / 100.0, 2) ELSE NULL END AS kazanan_teklif_toplami,
-         (SELECT tf2.unvan FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1) AS en_dusuk_firma_unvan,
-         (SELECT f3.vergi_no FROM DATA_TeminFirma tf2 LEFT JOIN TANIM_Firma f3 ON f3.id = tf2.firma_id WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0 ORDER BY tf2.teklif_toplami_kurus ASC, tf2.id ASC LIMIT 1) AS en_dusuk_firma_vkn,
-         (SELECT ROUND(MIN(tf2.teklif_toplami_kurus) / 100.0, 2) FROM DATA_TeminFirma tf2 WHERE tf2.temin_dosya_id = d.id AND COALESCE(tf2.teklif_toplami_kurus, 0) > 0) AS en_dusuk_teklif_toplami,
-         b.ad      AS birim_adi
-       FROM DATA_TeminDosyasi d
-       LEFT JOIN TANIM_Firma f ON d.firma_id = f.id
-       LEFT JOIN DATA_TeminFirma tf ON tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' AND COALESCE(tf.aktif_mi, 1) = 1
-       LEFT JOIN TANIM_Firma tf_f ON tf_f.id = tf.firma_id
-       LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-       WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-       ORDER BY d.id DESC
-       LIMIT 300`,
-    );
-
-    const rawRows = dosyaRes?.success
-      ? dosyaRes.data
-      : Array.isArray(dosyaRes)
-      ? dosyaRes
+    // 1. Dosya ve fatura özet paketini Main IPC üzerinden tek seferde çek
+    const bundleRes = await getProcurementClient().listMaliYonetimDosyaFaturalar(300);
+    if (!bundleRes?.success) return [];
+    const rawRows = Array.isArray(bundleRes.data?.dosyalar)
+      ? bundleRes.data.dosyalar
       : [];
-    if (!Array.isArray(rawRows) || rawRows.length === 0) return [];
+    if (rawRows.length === 0) return [];
 
     // JOIN'lerden kaynaklanan d.id mükerrerliğini (örn. DATA_TeminFirma çift eşleşmesi) re'sen önle
     const seenDosyaIds = new Set<number>();
@@ -259,32 +205,17 @@ async function loadDosyalarVeFaturalar(): Promise<DosyaOzet[]> {
       return true;
     });
 
-    // 2. DATA_TeminBelgeSnapshot tablosundan kabul & fatura şablonlarını re'sen oku
+    // 2. Snapshot verilerini dosya ID bazında grupla
     const snapshotsByDosya = new Map<number, any[]>();
-    try {
-      const snapRes = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        `SELECT dosya_id, sablon_kodu, veri_json 
-         FROM DATA_TeminBelgeSnapshot 
-         WHERE (is_deleted = 0 OR is_deleted IS NULL) 
-           AND (
-             sablon_kodu LIKE '%kabul%' OR 
-             sablon_kodu LIKE '%fatura%' OR 
-             sablon_kodu LIKE '%hakedis%' OR 
-             sablon_kodu LIKE '%odeme%'
-           )`,
-      );
-      if (snapRes?.success && Array.isArray(snapRes.data)) {
-        for (const row of snapRes.data) {
-          const dId = Number(row.dosya_id);
-          if (!dId) continue;
-          const list = snapshotsByDosya.get(dId) || [];
-          list.push(row);
-          snapshotsByDosya.set(dId, list);
-        }
-      }
-    } catch (e) {
-      console.warn("[DosyalarVeFaturalariTab] Snapshot verileri okunamadı:", e);
+    const rawSnapshots = Array.isArray(bundleRes.data?.snapshots)
+      ? bundleRes.data.snapshots
+      : [];
+    for (const row of rawSnapshots) {
+      const dId = Number(row.dosya_id);
+      if (!dId) continue;
+      const list = snapshotsByDosya.get(dId) || [];
+      list.push(row);
+      snapshotsByDosya.set(dId, list);
     }
 
     return uniqueRows.map((d: any) => {
@@ -793,25 +724,6 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
 
     try {
       setIsSaving(true);
-      const fileRes = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?",
-        [seciliDosya.id],
-      );
-
-      const parsed = parseSablonTercihleri(fileRes);
-      if (!parsed.ok) {
-        await dialogs.alert({
-          title: "Veri Okuma Hatası",
-          message:
-            "Dosya tercihleri güvenli şekilde okunamadığı için kayıt durduruldu: " +
-            parsed.error,
-          variant: "danger",
-        });
-        setIsSaving(false);
-        return;
-      }
-
       const kdvVal = Number.isFinite(Number(formKdvOrani))
         ? Number(formKdvOrani)
         : 20;
@@ -855,36 +767,28 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
         pdfAdi: formPdfAdi.trim() || undefined,
       };
 
-      const reconciled = reconcileSaveInvoiceFromMali({
-        existingPrefs: parsed.data,
-        invoice: updatedInvoice,
-        prevInvoice: duzenlenenFatura,
+      const saveRes = await getProcurementClient().saveMaliYonetimFatura({
+        dosyaId: seciliDosya.id,
+        invoice: updatedInvoice as unknown as Record<string, unknown>,
+        prevInvoice: (duzenlenenFatura as unknown as Record<string, unknown>) || null,
       });
 
-      if (!reconciled.ok) {
+      if (!saveRes?.success) {
         await dialogs.alert({
-          title: "Mükerrer Fatura",
-          message: reconciled.error,
-          variant: "warning",
+          title: "Kayıt Hatası",
+          message: "Fatura kaydedilirken veritabanı hatası oluştu: " +
+            (saveRes?.error?.message || "Bilinmeyen hata"),
+          variant: "danger",
         });
         setIsSaving(false);
         return;
       }
 
-      const prefs = reconciled.nextPrefs;
-
-      const updateRes = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ?, updated_at = datetime('now') WHERE id = ?",
-        [JSON.stringify(prefs), seciliDosya.id],
-      );
-
-      if (!updateRes?.success) {
+      if (saveRes.data && !saveRes.data.saved) {
         await dialogs.alert({
-          title: "Kayıt Hatası",
-          message: "Fatura kaydedilirken veritabanı hatası oluştu: " +
-            (updateRes?.error || "Bilinmeyen hata"),
-          variant: "danger",
+          title: "Mükerrer Fatura",
+          message: saveRes.data.duplicateError || "Bu fatura numarası zaten kayıtlı.",
+          variant: "warning",
         });
         setIsSaving(false);
         return;
@@ -917,17 +821,16 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
     const yeniDurum = !dosya.sozlesmeYapilacakMi;
 
     try {
-      const updateRes = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        'UPDATE DATA_TeminDosyasi SET sozlesme_yapilacak_mi = ?, updated_at = datetime("now") WHERE id = ?',
-        [yeniDurum ? 1 : 0, dosya.id],
-      );
+      const updateRes = await getProcurementClient().toggleMaliYonetimSozlesme({
+        dosyaId: dosya.id,
+        sozlesmeYapilacakMi: yeniDurum,
+      });
 
       if (!updateRes?.success) {
         await dialogs.alert({
           title: "Hata",
           message: "Sözleşme durumu güncellenirken hata oluştu: " +
-            (updateRes?.error || "Bilinmeyen hata"),
+            (updateRes?.error?.message || "Bilinmeyen hata"),
           variant: "danger",
         });
         return;
@@ -952,49 +855,19 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
     const yeniDurum = fatura.durum === "odendi" ? "beklemede" : "odendi";
 
     try {
-      const fileRes = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?",
-        [dosya.id],
-      );
-
-      let prefs: any = {};
-      if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
-        try {
-          prefs = typeof fileRes.data[0].sablon_tercihleri === "string"
-            ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
-            : fileRes.data[0].sablon_tercihleri || {};
-        } catch {
-          prefs = {};
-        }
-      }
-
-      const existingInvoices: FaturaKayit[] = Array.isArray(prefs.faturalar)
-        ? [...prefs.faturalar]
-        : [];
-
-      const idx = existingInvoices.findIndex((item) =>
-        item.id === fatura.id || item.faturaNo === fatura.faturaNo
-      );
-      if (idx !== -1) {
-        existingInvoices[idx].durum = yeniDurum;
-      } else {
-        existingInvoices.push({ ...fatura, durum: yeniDurum });
-      }
-
-      prefs.faturalar = existingInvoices;
-
-      const updateRes = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ?, updated_at = datetime('now') WHERE id = ?",
-        [JSON.stringify(prefs), dosya.id],
-      );
+      const updateRes = await getProcurementClient().toggleMaliYonetimFaturaDurum({
+        dosyaId: dosya.id,
+        faturaId: String(fatura.id),
+        faturaNo: fatura.faturaNo,
+        yeniDurum,
+        fallbackFatura: fatura as unknown as Record<string, unknown>,
+      });
 
       if (!updateRes?.success) {
         await dialogs.alert({
           title: "Hata",
           message: "Fatura durumu güncellenirken hata oluştu: " +
-            (updateRes?.error || "Bilinmeyen hata"),
+            (updateRes?.error?.message || "Bilinmeyen hata"),
           variant: "danger",
         });
         return;
@@ -1030,69 +903,17 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
     if (!window.electron?.ipcRenderer) return;
 
     try {
-      const fileRes = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?",
-        [dosya.id],
-      );
-
-      let prefs: any = {};
-      if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
-        try {
-          prefs = typeof fileRes.data[0].sablon_tercihleri === "string"
-            ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
-            : fileRes.data[0].sablon_tercihleri || {};
-        } catch {
-          prefs = {};
-        }
-      }
-
-      const delNorm = (fatura.faturaNo || "").trim().toLowerCase();
-
-      if (Array.isArray(prefs.faturalar)) {
-        prefs.faturalar = prefs.faturalar.filter((item: any) => {
-          const itemNo = String(item.faturaNo || item.fatura_no || "").trim()
-            .toLowerCase();
-          return item.id !== fatura.id && (!delNorm || itemNo !== delNorm);
-        });
-      }
-      if (delNorm && Array.isArray(prefs.kabulTutanaklari)) {
-        prefs.kabulTutanaklari = prefs.kabulTutanaklari.filter(
-          (t: any) =>
-            !t.faturaNo || t.faturaNo.trim().toLowerCase() !== delNorm,
-        );
-      }
-      if (
-        delNorm &&
-        typeof prefs.faturaNo === "string" &&
-        prefs.faturaNo.trim().toLowerCase() === delNorm
-      ) {
-        delete prefs.faturaNo;
-        delete prefs.faturaTarihi;
-      }
-      if (delNorm) {
-        const silinen = new Set<string>(
-          (Array.isArray(prefs.silinenFaturaNolari)
-            ? prefs.silinenFaturaNolari
-            : [])
-            .map((x: any) => String(x || "").trim().toLowerCase())
-            .filter(Boolean),
-        );
-        silinen.add(delNorm);
-        prefs.silinenFaturaNolari = Array.from(silinen);
-      }
-
-      const updateRes = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ?, updated_at = datetime('now') WHERE id = ?",
-        [JSON.stringify(prefs), dosya.id],
-      );
+      const updateRes = await getProcurementClient().deleteMaliYonetimFatura({
+        dosyaId: dosya.id,
+        faturaId: String(fatura.id),
+        faturaNo: fatura.faturaNo,
+      });
 
       if (!updateRes?.success) {
         await dialogs.alert({
           title: "Hata",
           message: "Fatura silinirken hata oluştu: " +
-            (updateRes?.error || "Bilinmeyen hata"),
+            (updateRes?.error?.message || "Bilinmeyen hata"),
           variant: "danger",
         });
         return;
@@ -1135,64 +956,18 @@ export const DosyalarVeFaturalariTab: React.FC<DosyalarVeFaturalariTabProps> = (
     if (!ok) return;
 
     try {
-      const fileRes = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ?",
-        [dosya.id],
-      );
-
-      let prefs: any = {};
-      if (fileRes.success && fileRes.data?.[0]?.sablon_tercihleri) {
-        try {
-          prefs = typeof fileRes.data[0].sablon_tercihleri === "string"
-            ? JSON.parse(fileRes.data[0].sablon_tercihleri) || {}
-            : fileRes.data[0].sablon_tercihleri || {};
-        } catch {
-          prefs = {};
-        }
-      }
-
-      if (!isCurrentlyLocked) {
-        const toplamBrut = dosya.faturalar.reduce(
-          (sum, f) => sum + (Number(f.firmaTutar) || 0),
-          0,
-        );
-        const toplamNet = dosya.faturalar.reduce(
-          (sum, f) => sum + (Number(f.netOdenecek ?? f.firmaTutar) || 0),
-          0,
-        );
-        prefs.faturaKilitSnapshot = {
-          lockedAt: new Date().toISOString(),
-          lockedByRole: _activeRole,
-          faturaSayisi: dosya.faturalar.length,
-          toplamBrut,
-          toplamNet,
-          faturalar: dosya.faturalar,
-        };
-      }
-
-      const lockReason = isCurrentlyLocked
-        ? null
-        : `Mali Hizmetler Snapshot Kilidi (${
-          new Date().toLocaleDateString("tr-TR")
-        })`;
-
-      const updateRes = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, sablon_tercihleri = ?, updated_at = datetime('now') WHERE id = ?",
-        [
-          isCurrentlyLocked ? 0 : 1,
-          lockReason,
-          JSON.stringify(prefs),
-          dosya.id,
-        ],
-      );
+      const updateRes = await getProcurementClient().toggleMaliYonetimDosyaLock({
+        dosyaId: dosya.id,
+        unlock: isCurrentlyLocked,
+        lockedByRole: _activeRole,
+        faturalar: dosya.faturalar as unknown as Record<string, unknown>[],
+      });
 
       if (!updateRes?.success) {
         await dialogs.alert({
           title: "Hata",
           message: "Dosya kilit durumu güncellenemedi: " +
-            (updateRes?.error || "Bilinmeyen hata"),
+            (updateRes?.error?.message || "Bilinmeyen hata"),
           variant: "danger",
         });
         return;

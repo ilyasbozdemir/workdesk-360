@@ -13,6 +13,7 @@ import {
   SozlesmeTaahhutKayit
 } from '../../screens/bkmybs-mali-yonetim/types'
 import { calculateKdvExclusiveInvoiceFinancials } from '../../screens/bkmybs-mali-yonetim/utils/invoiceFinancials'
+import { getProcurementClient } from '../procurement/procurementClient'
 
 function assertValidMoney(amount: number, label: string): Money {
   if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
@@ -121,100 +122,51 @@ export async function loadRealBkmybsData(): Promise<RealMaliDataset | null> {
   }
 
   try {
-    // 1. Gerçek Doğrudan Temin Dosyalarını Çek (Tablodaki geçerli sütunlar)
-    const dosyaQuery = `
-      SELECT 
-        d.id,
-        COALESCE(NULLIF(TRIM(d.temin_no), ''), 'DT-' || d.id) as temin_no,
-        COALESCE(NULLIF(TRIM(d.konu), ''), NULLIF(TRIM(d.isin_aciklamasi), ''), 'Doğrudan Temin Dosyası') as konu,
-        COALESCE(d.yaklasik_maliyet, 0) as yaklasik_maliyet,
-        COALESCE(d.net_odenen, 0) as net_odenen,
-        COALESCE(NULLIF(TRIM(d.butce_kodu), ''), NULLIF(TRIM(d.ekonomik_kod), ''), '') as odenek_kalemi,
-        '46.06.01.05' as kurumsal_kod,
-        COALESCE(NULLIF(TRIM(d.fonksiyonel_kod), ''), '01.3.1.00') as fonksiyonel_kod,
-        COALESCE(NULLIF(TRIM(d.finansman_kodu), ''), '5') as finansman_kodu,
-        COALESCE(NULLIF(TRIM(d.birim), ''), NULLIF(TRIM(d.harcama_birimi), ''), 'Destek Hizmetleri') as birim,
-        COALESCE(d.status, 'taslak') as status,
-        COALESCE(d.durum_asama_id, 1) as durum_asama_id,
-        COALESCE(d.sozlesme_yapilacak_mi, 0) as sozlesme_yapilacak_mi,
-        COALESCE(d.tur, 'mal') as tur,
-        COALESCE(d.butce_yili, 2026) as butce_yili,
-        COALESCE(d.temin_tarihi, d.dosya_acilis_tarihi, date('now')) as tarih
-      FROM DATA_TeminDosyasi d
-      WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-      ORDER BY d.id DESC
-    `
-    const dosyaRes = await window.electron.ipcRenderer.invoke('db:query', dosyaQuery)
-    const dosyalar: any[] = dosyaRes?.success && Array.isArray(dosyaRes.data) ? dosyaRes.data : []
+    // 1. Mali Yönetim ana veri paketini Main IPC üzerinden tek seferde çek
+    const overviewRes = await getProcurementClient().loadMaliYonetimOverview()
+    if (!overviewRes?.success || !overviewRes.data) {
+      return null
+    }
+    const dosyalar: any[] = Array.isArray(overviewRes.data.dosyalar) ? overviewRes.data.dosyalar : []
 
-    // 1.1 Belge Snapshot'larını Çek (Yaklaşık Maliyet Cetveli veya Onay Belgesi var mı?)
+    // 1.1 Belge Snapshot'larını işle (Yaklaşık Maliyet Cetveli veya Onay Belgesi var mı?)
     const snapshotsByDosya = new Map<number, { hasOnay: boolean; hasYm: boolean; snapshotYm: number }>()
-    try {
-      const snapRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT dosya_id, sablon_kodu, veri_json FROM DATA_TeminBelgeSnapshot WHERE (is_deleted = 0 OR is_deleted IS NULL)`
-      )
-      if (snapRes?.success && Array.isArray(snapRes.data)) {
-        for (const row of snapRes.data) {
-          const dId = Number(row.dosya_id)
-          if (!dId) continue
-          const current = snapshotsByDosya.get(dId) || { hasOnay: false, hasYm: false, snapshotYm: 0 }
-          const sKod = String(row.sablon_kodu || '').toLowerCase()
-          if (sKod.includes('onay') || sKod.includes('olur')) current.hasOnay = true
-          if (sKod.includes('yaklasik') || sKod.includes('maliyet') || sKod.includes('piyasa')) current.hasYm = true
+    const rawSnapshots = Array.isArray(overviewRes.data.snapshots) ? overviewRes.data.snapshots : []
+    for (const row of rawSnapshots) {
+      const dId = Number(row.dosya_id)
+      if (!dId) continue
+      const current = snapshotsByDosya.get(dId) || { hasOnay: false, hasYm: false, snapshotYm: 0 }
+      const sKod = String(row.sablon_kodu || '').toLowerCase()
+      if (sKod.includes('onay') || sKod.includes('olur')) current.hasOnay = true
+      if (sKod.includes('yaklasik') || sKod.includes('maliyet') || sKod.includes('piyasa')) current.hasYm = true
 
-          if (row.veri_json && current.snapshotYm === 0) {
-            try {
-              const parsed = JSON.parse(row.veri_json)
-              const cost = Number(
-                parsed.toplamYaklasikMaliyet ||
-                  parsed.yaklasikMaliyet ||
-                  parsed.toplam_bedel ||
-                  parsed.toplamBedel ||
-                  0
-              )
-              if (cost > 0) current.snapshotYm = cost
-            } catch {
-              // ignore parse errors
-            }
-          }
-          snapshotsByDosya.set(dId, current)
+      if (row.veri_json && current.snapshotYm === 0) {
+        try {
+          const parsed = JSON.parse(row.veri_json)
+          const cost = Number(
+            parsed.toplamYaklasikMaliyet ||
+              parsed.yaklasikMaliyet ||
+              parsed.toplam_bedel ||
+              parsed.toplamBedel ||
+              0
+          )
+          if (cost > 0) current.snapshotYm = cost
+        } catch {
+          // ignore parse errors
         }
       }
-    } catch (e) {
-      console.warn('[loadRealBkmybsData] Snapshot verileri okunamadı:', e)
+      snapshotsByDosya.set(dId, current)
     }
 
-    // 2. Tanımlı Bütçe Ödeneklerini Çek
-    const odenekQuery = `
-      SELECT 
-        id,
-        birim_adi,
-        kurumsal_kod,
-        butce_kodu,
-        butce_kalemi,
-        butce_turu,
-        butce_yili,
-        COALESCE(yillik_odenek, 0) as yillik_odenek,
-        aciklama
-      FROM TANIM_ButceOdenek
-      ORDER BY butce_kodu ASC
-    `
-    const odenekRes = await window.electron.ipcRenderer.invoke('db:query', odenekQuery)
-    const tanimOdenekler: any[] = odenekRes?.success && Array.isArray(odenekRes.data) ? odenekRes.data : []
+    // 2. Tanımlı Bütçe Ödenekleri
+    const tanimOdenekler: any[] = Array.isArray(overviewRes.data.tanimOdenekler)
+      ? overviewRes.data.tanimOdenekler
+      : []
 
-    // 3. Kazanan Firmaları Çek
-    const firmaQuery = `
-      SELECT 
-        tf.temin_dosya_id as dosya_id,
-        tf.unvan,
-        f.vergi_no
-      FROM DATA_TeminFirma tf
-      LEFT JOIN TANIM_Firma f ON f.id = tf.firma_id
-      WHERE tf.teklif_durumu = 'Kazandı' AND COALESCE(tf.aktif_mi, 1) = 1
-    `
-    const firmaRes = await window.electron.ipcRenderer.invoke('db:query', firmaQuery)
-    const kazananFirmalar: any[] = firmaRes?.success && Array.isArray(firmaRes.data) ? firmaRes.data : []
+    // 3. Kazanan Firmalar
+    const kazananFirmalar: any[] = Array.isArray(overviewRes.data.kazananFirmalar)
+      ? overviewRes.data.kazananFirmalar
+      : []
     const firmaMap = new Map<number, { unvan: string; vergiNo: string }>()
     kazananFirmalar.forEach((f) => {
       if (f.dosya_id) {
