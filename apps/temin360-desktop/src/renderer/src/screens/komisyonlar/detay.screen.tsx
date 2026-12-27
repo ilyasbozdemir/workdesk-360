@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { PersonelAtaModal } from './components/PersonelAtaModal'
 import { useTabStore } from '../../store/tabStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface KomisyonUyeInfo {
   role_id: number
@@ -62,10 +63,16 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
         })
         // Eklenen mesajı verilebilir veya sessizce eklenebilir, hızlı olması için sessiz ekliyoruz
       } else {
-        alert('Kontenjan eklenirken hata oluştu: ' + res.error)
+        await dialogs.alert({
+          message: 'Kontenjan eklenirken hata oluştu: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: unknown) {
-      alert('Hata: ' + (err instanceof Error ? err.message : String(err)))
+      await dialogs.alert({
+        message: 'Hata: ' + (err instanceof Error ? err.message : String(err)),
+        variant: 'danger'
+      })
     } finally {
       setIsSavingUye(false)
     }
@@ -288,7 +295,12 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                       </div>
                       <button
                         onClick={async () => {
-                          if (confirm('Bu kontenjanı tamamen silmek istediğinize emin misiniz?')) {
+                          if (
+                            await dialogs.confirm({
+                              message: 'Bu kontenjanı tamamen silmek istediğinize emin misiniz?',
+                              variant: 'danger'
+                            })
+                          ) {
                             const res = await window.electron.ipcRenderer.invoke(
                               'db:run',
                               'DELETE FROM TANIM_KomisyonUye WHERE id = ?',
@@ -349,7 +361,10 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                             className="flex-1 text-xs py-2 h-auto rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 bg-white dark:bg-slate-900"
                             onClick={async () => {
                               if (
-                                confirm('Personeli bu görevden almak istediğinize emin misiniz?')
+                                await dialogs.confirm({
+                                  message: 'Personeli bu görevden almak istediğinize emin misiniz?',
+                                  variant: 'warning'
+                                })
                               ) {
                                 const res = await window.electron.ipcRenderer.invoke(
                                   'db:run',
@@ -451,9 +466,11 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                                   className="text-[10px] px-2 py-1.5 h-auto rounded-lg text-rose-600 border-rose-200 bg-white dark:bg-slate-900 hover:bg-rose-50"
                                   onClick={async () => {
                                     if (
-                                      confirm(
-                                        'Personeli bu görevden almak istediğinize emin misiniz?'
-                                      )
+                                      await dialogs.confirm({
+                                        message:
+                                          'Personeli bu görevden almak istediğinize emin misiniz?',
+                                        variant: 'warning'
+                                      })
                                     ) {
                                       const res = await window.electron.ipcRenderer.invoke(
                                         'db:run',
@@ -475,7 +492,11 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                             <button
                               onClick={async () => {
                                 if (
-                                  confirm('Bu kontenjanı tamamen silmek istediğinize emin misiniz?')
+                                  await dialogs.confirm({
+                                    message:
+                                      'Bu kontenjanı tamamen silmek istediğinize emin misiniz?',
+                                    variant: 'danger'
+                                  })
                                 ) {
                                   const res = await window.electron.ipcRenderer.invoke(
                                     'db:run',

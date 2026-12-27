@@ -1,6 +1,18 @@
+import React from "react";
 import { createRootRoute } from "@tanstack/react-router";
-import { screenwrapper } from "../components/layout/screenwrapper";
+
+const ScreenWrapper = React.lazy(() =>
+  import("../components/layout/screenwrapper").then((m) => ({
+    default: m.screenwrapper as React.ComponentType,
+  }))
+);
 
 export const rootRoute = createRootRoute({
-  component: screenwrapper,
+  component: function RootRouteComponent(): React.JSX.Element {
+    return React.createElement(
+      React.Suspense,
+      { fallback: null },
+      React.createElement(ScreenWrapper)
+    );
+  },
 });

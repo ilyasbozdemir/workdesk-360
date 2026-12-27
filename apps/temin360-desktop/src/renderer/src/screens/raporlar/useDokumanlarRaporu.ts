@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { RaporFilters } from './raporlar.hooks'
+import { RaporFilters } from './index.hooks'
 
 export interface RaporDokumanItem {
   id: number

@@ -22,10 +22,11 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { ExcelActions } from '../../components/ui/ExcelActions'
 import { YiUfePriceBadge } from '../../components/ui/YiUfePriceBadge'
-import { PozItem, usePozlarHooks } from './pozlar.hooks'
+import { PozItem, usePozlarHooks } from './index.hooks'
 import { POZ_KURUMLARI } from '../malzemeler/components/pozKitaplari.data'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { cn } from '../../utils/cn'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export default function PozlarScreen() {
   const navigate = useNavigate()
@@ -79,11 +80,19 @@ export default function PozlarScreen() {
   }, [pozList])
 
   const handleDelete = async (id: number, pozNo: string) => {
-    if (confirm(`"${pozNo}" numaralı pozu silmek istediğinize emin misiniz?`)) {
+    if (
+      await dialogs.confirm({
+        message: `"${pozNo}" numaralı pozu silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      })
+    ) {
       try {
         await deletePoz(id)
       } catch (err: any) {
-        alert('Silinirken hata oluştu: ' + err.message)
+        await dialogs.alert({
+          message: 'Silinirken hata oluştu: ' + err.message,
+          variant: 'danger'
+        })
       }
     }
   }

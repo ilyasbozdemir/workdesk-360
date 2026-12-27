@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import type { HizliKalemRow, HizliTopluKalemGridProps } from '../types'
 import { PRESET_PACKAGES, PresetPackage } from './presetPackages.data'
 import { isUnitOnlyKalemName } from '@renderer/screens/malzemeler/kalemNameValidation'
@@ -154,8 +155,13 @@ export function useHizliTopluKalem({
   }
 
   // Clear all
-  const handleClearAll = () => {
-    if (confirm('Tablodaki tüm satırları temizlemek istediğinize emin misiniz?')) {
+  const handleClearAll = async () => {
+    if (
+      await dialogs.confirm({
+        message: 'Tablodaki tüm satırları temizlemek istediğinize emin misiniz?',
+        variant: 'danger'
+      })
+    ) {
       setRows([
         {
           id: 'row-1',
@@ -218,7 +224,10 @@ export function useHizliTopluKalem({
     try {
       const text = await navigator.clipboard.readText()
       if (!text || !text.trim()) {
-        alert('Panoda kopyalanmış herhangi bir metin veya Excel verisi bulunamadı.')
+        await dialogs.alert({
+          message: 'Panoda kopyalanmış herhangi bir metin veya Excel verisi bulunamadı.',
+          variant: 'warning'
+        })
         return
       }
 
@@ -344,7 +353,10 @@ export function useHizliTopluKalem({
       setRows([...nonEmptyExisting, ...parsedRows])
       showToast(`✅ Excel / Panodan ${parsedRows.length} satır aktarıldı!`)
     } catch (err: any) {
-      alert('Panodan okuma başarısız oldu: ' + err.message)
+      await dialogs.alert({
+        message: 'Panodan okuma başarısız oldu: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
@@ -472,7 +484,10 @@ export function useHizliTopluKalem({
     const item = rows[rowIdx]
     const query = item?.kalem_adi?.trim() || activeDosya?.konu
     if (!query) {
-      alert('Lütfen önce kalem adını girin.')
+      await dialogs.alert({
+        message: 'Lütfen önce kalem adını girin.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -499,12 +514,18 @@ export function useHizliTopluKalem({
 
   const handleSave = async () => {
     if (validRowCount === 0) {
-      alert('Lütfen en az bir adet geçerli kalem adı giriniz.')
+      await dialogs.alert({
+        message: 'Lütfen en az bir adet geçerli kalem adı giriniz.',
+        variant: 'warning'
+      })
       return
     }
     const unitOnlyRow = validRows.find((r) => isUnitOnlyKalemName(r.kalem_adi))
     if (unitOnlyRow) {
-      alert(`"${unitOnlyRow.kalem_adi.trim()}" bir ölçü birimidir; kalem adı olarak eklenemez.`)
+      await dialogs.alert({
+        message: `"${unitOnlyRow.kalem_adi.trim()}" bir ölçü birimidir; kalem adı olarak eklenemez.`,
+        variant: 'warning'
+      })
       return
     }
 

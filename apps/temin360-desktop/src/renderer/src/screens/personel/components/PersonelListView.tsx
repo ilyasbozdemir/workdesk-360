@@ -7,7 +7,7 @@ import { ExcelActions } from '../../../components/ui/ExcelActions'
 import { ExportPreviewModal } from '../../../components/ui/ExportPreviewModal'
 import { exportService } from '../../../services/export/exportPlatform'
 import { personelOdsMapper, personelVCardMapper } from '../../../services/export/mappers/TeminExportMappers'
-import { Personel, Rol } from '../personel.hooks'
+import { Personel, Rol } from '../index.hooks'
 
 interface PersonelListViewProps {
   personelList: Personel[]

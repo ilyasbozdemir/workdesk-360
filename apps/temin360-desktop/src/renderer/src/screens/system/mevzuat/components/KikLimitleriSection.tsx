@@ -4,6 +4,7 @@ import { LimitDonemKaydi, useKikLimitDonemleri } from '../kik-limitleri.hooks'
 import { donemTarihAraligiUret } from '../../../../constants/madde-22d-donemler'
 import { useSettingsStore } from '../../../../store/settingsStore'
 import { formatTRY as formatCurrency } from '@renderer/utils/formatters'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function KikLimitleriSection(): React.JSX.Element {
   const { donemler, isLoading, addMutation, yaklasanDonemUyarisiGosterilsinMi } =
@@ -66,17 +67,19 @@ export function KikLimitleriSection(): React.JSX.Element {
       const isUpdate = donemler.some((d) => d.donem_kodu === newDonemKodu)
       if (isUpdate) {
         if (
-          !confirm(
-            `UYARI: "${newDonemKodu}" dönemi zaten kayıtlı. Bu dönemi güncellerseniz, bu döneme ait mevcut doğrudan temin hesaplamaları (henüz tamamlanmamış dosyalar için) etkilenebilir.\n\nYine de değerlerin doğruluğunu onaylayıp GÜNCELLEMEK istiyor musunuz?`
-          )
+          !(await dialogs.confirm({
+            message: `UYARI: "${newDonemKodu}" dönemi zaten kayıtlı. Bu dönemi güncellerseniz, bu döneme ait mevcut doğrudan temin hesaplamaları (henüz tamamlanmamış dosyalar için) etkilenebilir.\n\nYine de değerlerin doğruluğunu onaylayıp GÜNCELLEMEK istiyor musunuz?`,
+            variant: 'warning'
+          }))
         ) {
           return
         }
       } else {
         if (
-          !confirm(
-            `"${newDonemKodu}" dönemini sisteme ekliyorsunuz.\n\nDeğerlerin doğruluğunu onaylıyor musunuz?`
-          )
+          !(await dialogs.confirm({
+            message: `"${newDonemKodu}" dönemini sisteme ekliyorsunuz.\n\nDeğerlerin doğruluğunu onaylıyor musunuz?`,
+            variant: 'default'
+          }))
         ) {
           return
         }

@@ -1,4 +1,6 @@
-export type CalendarEventType = 'dogrudan_temin' | 'ihale' | 'sozlesme' | 'hakedis'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
+
+export type CalendarEventType = 'dogrudan_temin' | 'ekap' | 'sozlesme' | 'hakedis'
 export type CalendarViewMode = 'month' | 'list'
 export type CalendarFilterMode = 'all' | 'overdue' | CalendarEventType
 
@@ -36,11 +38,11 @@ export const CALENDAR_EVENT_META: Record<
     dotClass: 'bg-blue-500',
     chipActiveClass: 'bg-blue-600 text-white border-blue-600'
   },
-  ihale: {
-    label: 'Açık İhale',
-    badgeClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    dotClass: 'bg-purple-500',
-    chipActiveClass: 'bg-purple-600 text-white border-purple-600'
+  ekap: {
+    label: 'EKAP / DTN',
+    badgeClass: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
+    dotClass: 'bg-indigo-500',
+    chipActiveClass: 'bg-indigo-600 text-white border-indigo-600'
   },
   sozlesme: {
     label: 'Sözleşme',
@@ -126,50 +128,48 @@ export function normalizeDateOnly(value: unknown): string | null {
   return null
 }
 
-function detectEventType(row: Record<string, unknown>): CalendarEventType {
-  const ihaleSekli = String(row.ihale_sekli ?? row.ihale_usulu ?? '').toLocaleLowerCase('tr-TR')
-  if (ihaleSekli.includes('ihale') || ihaleSekli.includes('açık') || ihaleSekli.includes('acik')) {
-    return 'ihale'
+function isLegacyExemptRow(r: Record<string, unknown>): boolean {
+  const source = String(r.kayit_kaynagi ?? '')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+  if (
+    source === 'eski_sistem' ||
+    source === 'eski_aktarim' ||
+    source === 'içe_aktarim' ||
+    source === 'ice_aktarim' ||
+    source.includes('eski')
+  ) {
+    return true
   }
-  return 'dogrudan_temin'
+  const lockReason = String(r.lock_reason ?? '')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+  if (lockReason.includes('eski')) {
+    return true
+  }
+  return Number(r.is_locked ?? 0) === 1
 }
 
 /**
  * Veritabanındaki tüm gerçek DATA_TeminDosyasi kayıtlarını (geçmiş dahil) okur.
- * `db:query` IPC kanalı `{ success, data }` döndürür. ASLA mock/örnek veri üretmez.
+ * Main süreci üzerinden `@temin360/direct-procurement-core` IPC istemcisiyle
+ * `procurement:calendar:list-dossiers` kanalını çağırır. ASLA mock/örnek veri üretmez.
  */
 export async function fetchCalendarEvents(limit = 500): Promise<{
   events: CalendarEventItem[]
   error: string | null
 }> {
   const todayStr = getTodayIsoDate()
-  const ipc = window.electron?.ipcRenderer
-  if (!ipc?.invoke) {
+  if (typeof window === 'undefined' || !window.electron?.ipcRenderer) {
     return { events: [], error: null }
   }
 
   try {
-    let res = await ipc.invoke(
-      'db:query',
-      `SELECT * FROM DATA_TeminDosyasi WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id DESC LIMIT ?`,
-      [limit]
-    )
-    if (res && typeof res === 'object' && !Array.isArray(res) && res.success === false) {
-      res = await ipc.invoke(
-        'db:query',
-        `SELECT * FROM DATA_TeminDosyasi ORDER BY id DESC LIMIT ?`,
-        [limit]
-      )
+    const res = await getProcurementClient().listCalendarDossiers(limit)
+    if (!res.success) {
+      return { events: [], error: String(res.error?.message || 'Sorgu hatası') }
     }
-
-    let rows: Array<Record<string, unknown>> = []
-    if (Array.isArray(res)) {
-      rows = res as Array<Record<string, unknown>>
-    } else if (res && typeof res === 'object' && res.success && Array.isArray(res.data)) {
-      rows = res.data as Array<Record<string, unknown>>
-    } else if (res && typeof res === 'object' && res.success === false) {
-      return { events: [], error: String(res.error || 'Sorgu hatası') }
-    }
+    const rows = Array.isArray(res.data) ? res.data : []
 
     const generated: CalendarEventItem[] = []
     const addedKeys = new Set<string>()
@@ -197,8 +197,11 @@ export async function fetchCalendarEvents(limit = 500): Promise<{
         status === 'completed' ||
         status === 'iptal' ||
         stage >= 5
+      const isLegacy = isLegacyExemptRow(r)
+      const ekapNo = String(r.ekap_no ?? '').trim()
+      const isEkapSent = Number(r.is_ekap_sent ?? 0) === 1
 
-      const mainType = detectEventType(r)
+      const mainType: CalendarEventType = 'dogrudan_temin'
 
       const onayDate = normalizeDateOnly(r.onay_tarihi)
       const talepDate = normalizeDateOnly(r.talep_tarihi)
@@ -234,7 +237,7 @@ export async function fetchCalendarEvents(limit = 500): Promise<{
           typeLabel: CALENDAR_EVENT_META[mainType].label,
           typeColor: CALENDAR_EVENT_META[mainType].badgeClass,
           dotColor: CALENDAR_EVENT_META[mainType].dotClass,
-          isOverdue: !isDone && primaryDate < todayStr && stage < 2 && Boolean(teminDate),
+          isOverdue: !isLegacy && !isDone && primaryDate < todayStr && stage < 2 && Boolean(teminDate),
           isPast: primaryDate < todayStr
         })
       }
@@ -253,7 +256,7 @@ export async function fetchCalendarEvents(limit = 500): Promise<{
           typeLabel: CALENDAR_EVENT_META[mainType].label,
           typeColor: CALENDAR_EVENT_META[mainType].badgeClass,
           dotColor: CALENDAR_EVENT_META[mainType].dotClass,
-          isOverdue: !isDone && sonTeklifDate < todayStr && stage < 2,
+          isOverdue: !isLegacy && !isDone && sonTeklifDate < todayStr && stage < 2,
           isPast: sonTeklifDate < todayStr
         })
       }
@@ -291,7 +294,7 @@ export async function fetchCalendarEvents(limit = 500): Promise<{
           typeLabel: CALENDAR_EVENT_META.sozlesme.label,
           typeColor: CALENDAR_EVENT_META.sozlesme.badgeClass,
           dotColor: CALENDAR_EVENT_META.sozlesme.dotClass,
-          isOverdue: !isDone && sozlesmeDate < todayStr && stage < 3,
+          isOverdue: !isLegacy && !isDone && sozlesmeDate < todayStr && stage < 3,
           isPast: sozlesmeDate < todayStr
         })
       }
@@ -310,7 +313,7 @@ export async function fetchCalendarEvents(limit = 500): Promise<{
           typeLabel: CALENDAR_EVENT_META.sozlesme.label,
           typeColor: CALENDAR_EVENT_META.sozlesme.badgeClass,
           dotColor: CALENDAR_EVENT_META.sozlesme.dotClass,
-          isOverdue: !isDone && teslimDate < todayStr && stage < 4,
+          isOverdue: !isLegacy && !isDone && teslimDate < todayStr && stage < 4,
           isPast: teslimDate < todayStr
         })
       }
@@ -329,9 +332,50 @@ export async function fetchCalendarEvents(limit = 500): Promise<{
           typeLabel: CALENDAR_EVENT_META.hakedis.label,
           typeColor: CALENDAR_EVENT_META.hakedis.badgeClass,
           dotColor: CALENDAR_EVENT_META.hakedis.dotClass,
-          isOverdue: !isDone && faturaDate < todayStr && stage < 5,
+          isOverdue: !isLegacy && !isDone && faturaDate < todayStr && stage < 5,
           isPast: faturaDate < todayStr
         })
+      }
+
+      // EKAP / DTN Takip & Bildirim Sorumluluğu (Eski aktarım/kilitli dosyalar muaf)
+      if (!isLegacy) {
+        if (!isDone && !ekapNo) {
+          const dtnDate = primaryDate ?? todayStr
+          pushEvent({
+            id: `evt-ekap-dtn-${dosyaId}`,
+            dosyaId,
+            title: 'EKAP DTN No Gir & Takip Et',
+            dosyaNo: dNo,
+            dosyaKonu: dKonu,
+            date: dtnDate,
+            time: '10:00',
+            type: 'ekap',
+            typeLabel: CALENDAR_EVENT_META.ekap.label,
+            typeColor: CALENDAR_EVENT_META.ekap.badgeClass,
+            dotColor: CALENDAR_EVENT_META.ekap.dotClass,
+            isOverdue: stage >= 2 && dtnDate <= todayStr,
+            isPast: dtnDate < todayStr
+          })
+        }
+
+        if (!isEkapSent && (isDone || stage >= 3 || Boolean(faturaDate) || Boolean(teslimDate))) {
+          const notifyDate = faturaDate ?? teslimDate ?? sozlesmeDate ?? todayStr
+          pushEvent({
+            id: `evt-ekap-bildirim-${dosyaId}`,
+            dosyaId,
+            title: "EKAP'a Bildirim Sorumluluğu",
+            dosyaNo: dNo,
+            dosyaKonu: dKonu,
+            date: notifyDate,
+            time: '16:00',
+            type: 'ekap',
+            typeLabel: CALENDAR_EVENT_META.ekap.label,
+            typeColor: CALENDAR_EVENT_META.ekap.badgeClass,
+            dotColor: CALENDAR_EVENT_META.ekap.dotClass,
+            isOverdue: isDone || stage >= 4 || notifyDate < todayStr,
+            isPast: notifyDate < todayStr
+          })
+        }
       }
     }
 
@@ -361,12 +405,12 @@ export function formatCalendarDate(dateStr: string, withWeekday = false): string
 
 export function downloadICalFile(
   events: CalendarEventItem[],
-  filePrefix = 'ihale-termin-takvimi'
+  filePrefix = 'dogrudan-temin-takvimi'
 ): void {
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Temin 360//Kamu Ihale ve Surec Takvimi//TR',
+    'PRODID:-//Temin 360//Dogrudan Temin Takvimi//TR',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH'
   ]

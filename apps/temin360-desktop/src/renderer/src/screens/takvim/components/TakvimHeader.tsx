@@ -25,7 +25,7 @@ export const TakvimHeader: React.FC<TakvimHeaderProps> = ({
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white truncate">
-            İhale &amp; Termin Takvimi
+            Doğrudan Temin Takvimi
           </h1>
           <span
             className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${
@@ -38,7 +38,7 @@ export const TakvimHeader: React.FC<TakvimHeaderProps> = ({
           </span>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Doğrudan temin, açık ihale, sözleşme ve hakediş terminlerini tek ekranda takip edin
+          Doğrudan temin, EKAP/DTN bildirimi, sözleşme ve fatura/hakediş tarihlerini tek ekranda takip edin
         </p>
       </div>
     </div>

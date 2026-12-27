@@ -211,8 +211,8 @@ export function AnalyticsPanel(
           }
         >
           <div className="mb-5 flex flex-wrap items-center gap-5">
-            <div className="relative size-32 shrink-0">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="relative size-32 shrink-0 min-w-0">
+              <ResponsiveContainer width="100%" height={128} minWidth={0} initialDimension={{ width: 128, height: 128 }}>
                 <PieChart>
                   <Pie
                     data={pieData.length > 0
@@ -287,8 +287,8 @@ export function AnalyticsPanel(
               <div className="text-xs font-semibold text-slate-900 dark:text-white">
                 Aşama Bazlı İlerleme
               </div>
-              <div className="h-44 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-44 w-full min-w-0">
+                <ResponsiveContainer width="100%" height={176} minWidth={0} initialDimension={{ width: 400, height: 176 }}>
                   <BarChart
                     data={stageStats}
                     layout="vertical"
@@ -417,8 +417,8 @@ export function AnalyticsPanel(
             {firms.length > 0
               ? (
                 <div className="space-y-3">
-                  <div className="h-56 w-full rounded-xl border border-slate-100 bg-slate-50/40 p-2 dark:border-slate-800 dark:bg-slate-900/30">
-                    <ResponsiveContainer width="100%" height="100%">
+                  <div className="h-56 w-full min-w-0 rounded-xl border border-slate-100 bg-slate-50/40 p-2 dark:border-slate-800 dark:bg-slate-900/30">
+                    <ResponsiveContainer width="100%" height={208} minWidth={0} initialDimension={{ width: 500, height: 208 }}>
                       <BarChart
                         data={firmChartData}
                         layout="vertical"

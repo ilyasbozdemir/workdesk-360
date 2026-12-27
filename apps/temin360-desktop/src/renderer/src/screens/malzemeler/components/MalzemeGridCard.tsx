@@ -2,7 +2,7 @@ import React from 'react'
 import { Edit2, Trash2, Building2, Briefcase, Package, FolderOpen, Lock } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
-import { Kalem } from '../malzemeler.hooks'
+import { Kalem } from '../index.hooks'
 import { MalzemeDosyalariPopover } from './MalzemeDosyalariPopover'
 
 interface MalzemeGridCardProps {

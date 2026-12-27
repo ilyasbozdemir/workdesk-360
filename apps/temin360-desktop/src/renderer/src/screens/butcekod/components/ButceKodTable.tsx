@@ -1,7 +1,7 @@
 import React from 'react'
 import { Search, AlertCircle, Copy, Check, Edit2, Trash2 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
-import { ButceKod } from '../butcekod.hooks'
+import { ButceKod } from '../index.hooks'
 import { ButceDuzeyRozeti, ButceTuruRozeti } from './ButceKodBadges'
 
 export type TabType = 'all' | 'level4' | 'upper' | 'mal' | 'hizmet' | 'yapim' | 'danismanlik'

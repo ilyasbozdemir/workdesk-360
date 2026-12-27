@@ -11,11 +11,14 @@ import {
   CheckCheck,
   FolderOpen,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  Maximize2
 } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
 import { formatDate } from '@renderer/utils/formatters'
 import { useClickOutside } from '@renderer/hooks/useClickOutside'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
+import { APP_ROUTES } from '../../../constants/routeConstants'
 
 interface NotificationStatus {
   running: boolean
@@ -51,6 +54,7 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
   const [activeTab, setActiveTab] = useState<'notifications' | 'tasks'>('notifications')
   const [notifFilter, setNotifFilter] = useState<NotifFilter>('all')
   const { setActiveDosyaId } = useWorkspaceStore()
+  const navigate = useNavigate()
   const popoverRef = useRef<HTMLDivElement>(null)
 
   useClickOutside(popoverRef, () => setIsOpen(false), isOpen)
@@ -66,7 +70,11 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
         : Promise.resolve([])
       const statusProm = notifApi?.getStatus ? notifApi.getStatus() : Promise.resolve(null)
 
-      const [notifs, tsks, st] = await Promise.all([notifsProm, tasksProm, statusProm])
+      const [notifs, tsks, st] = await Promise.all([
+        notifsProm,
+        tasksProm,
+        statusProm
+      ])
       setNotifications(Array.isArray(notifs) ? notifs : [])
       setTasks(Array.isArray(tsks) ? tsks : [])
       if (st) setStatus(st)
@@ -163,9 +171,18 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
         await loadData()
       }
       setIsOpen(false)
+      void navigate({
+        to: APP_ROUTES.BILDIRIMLER,
+        search: item?.id ? { id: String(item.id) } : undefined
+      })
     } catch (err) {
       console.warn('[NotificationPopover] click error:', err)
     }
+  }
+
+  const handleOpenNotificationsScreen = () => {
+    setIsOpen(false)
+    void navigate({ to: APP_ROUTES.BILDIRIMLER })
   }
 
   const getIcon = (type: string): React.JSX.Element => {
@@ -269,6 +286,14 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
               )}
               <button
                 type="button"
+                onClick={handleOpenNotificationsScreen}
+                className="p-1 rounded-md text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                title="Bildirim Merkezi ekranını aç"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={(): void => setIsOpen(false)}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
                 title="Kapat"
@@ -302,11 +327,11 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
           </div>
 
           {/* Tab Seçici */}
-          <div className="flex border-b border-slate-100 dark:border-slate-800 text-xs bg-slate-50/30 dark:bg-slate-950/20">
+          <div className="flex border-b border-slate-100 dark:border-slate-800 text-[11px] bg-slate-50/30 dark:bg-slate-950/20">
             <button
               type="button"
               onClick={() => setActiveTab('notifications')}
-              className={`flex-1 py-2 font-bold text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 py-2 px-1 font-bold text-center border-b-2 transition-all cursor-pointer truncate ${
                 activeTab === 'notifications'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900'
                   : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -317,13 +342,13 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
             <button
               type="button"
               onClick={() => setActiveTab('tasks')}
-              className={`flex-1 py-2 font-bold text-center border-b-2 transition-all cursor-pointer ${
+              className={`flex-1 py-2 px-1 font-bold text-center border-b-2 transition-all cursor-pointer truncate ${
                 activeTab === 'tasks'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900'
                   : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              Açık Görevler ({tasks.length})
+              Görevler ({tasks.length})
             </button>
           </div>
 
@@ -420,39 +445,55 @@ export const NotificationPopover = React.memo(function NotificationPopover(): Re
                   )}
                 </div>
               )
-            ) : tasks.length > 0 ? (
-              tasks.map((task, i) => (
-                <div
-                  key={`task-${task.id || i}`}
-                  onClick={() => void handleItemClick(task)}
-                  className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors flex gap-2.5 cursor-pointer"
-                >
-                  <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight mb-0.5">
-                      {task.title}
-                    </p>
-                    {task.description && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
-                        {task.description}
+            ) : (
+              tasks.length > 0 ? (
+                tasks.map((task, i) => (
+                  <div
+                    key={`task-${task.id || i}`}
+                    onClick={() => void handleItemClick(task)}
+                    className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors flex gap-2.5 cursor-pointer"
+                  >
+                    <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight mb-0.5">
+                        {task.title}
                       </p>
-                    )}
-                    <div className="flex items-center justify-between mt-1 text-[9px] text-slate-400 font-mono">
-                      <span>Rol: {task.requiredRole || 'Tüm'}</span>
-                      {Number(task.dosyaId) > 0 && (
-                        <span className="text-blue-600 dark:text-blue-400">
-                          Dosya #{task.dosyaId}
-                        </span>
+                      {task.description && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                          {task.description}
+                        </p>
                       )}
+                      <div className="flex items-center justify-between mt-1 text-[9px] text-slate-400 font-mono">
+                        <span>Rol: {task.requiredRole || 'Tüm'}</span>
+                        {Number(task.dosyaId) > 0 && (
+                          <span className="text-blue-600 dark:text-blue-400">
+                            Dosya #{task.dosyaId}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
+                ))
+              ) : (
+                <div className="p-8 text-center text-slate-400 text-xs">
+                  Bekleyen açık görev bulunmuyor.
                 </div>
-              ))
-            ) : (
-              <div className="p-8 text-center text-slate-400 text-xs">
-                Bekleyen açık görev bulunmuyor.
-              </div>
+              )
             )}
+          </div>
+
+          <div className="px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 text-[11px] shrink-0">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">
+              Geçmiş &amp; kapattıklarım dahil
+            </span>
+            <button
+              type="button"
+              onClick={handleOpenNotificationsScreen}
+              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3" />
+              <span>Tüm Bildirimler</span>
+            </button>
           </div>
         </div>
       )}

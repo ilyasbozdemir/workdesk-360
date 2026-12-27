@@ -121,8 +121,72 @@ export const IPC_PROCUREMENT_CHANNELS = {
     SYNC_DOSSIER_ITEMS_TO_LIBRARY: "procurement:items:sync-library",
     // Kanonik Dosya CRUD & Merkezi DocumentContext / Preview / PDF Kanalları (P2.2-C)
     LIST_FILES: "procurement:files:list",
+    GET_BUDGET_CEILING_SUMMARY: "procurement:budget-ceiling:summary",
+    LIST_CALENDAR_DOSSIERS: "procurement:calendar:list-dossiers",
+    GET_PREVIEW_DOSYA_LISTS: "procurement:preview:dosya-lists",
+    GET_PREVIEW_REFERENCE_LISTS: "procurement:preview:reference-lists",
+    GET_PREVIEW_KURUM_INFO: "procurement:preview:kurum-info",
+    PRELOAD_PREVIEW_DOCUMENT: "procurement:preview:preload-document",
+    SYNC_PREVIEW_DOSSIER_HEADER: "procurement:preview:sync-dossier-header",
+    // İhtiyaç Raporu (Lüzum Müzekkeresi) Kanalları
+    IHTIYAC_RAPORU_LIST: "procurement:ihtiyac-raporu:list",
+    IHTIYAC_RAPORU_GET: "procurement:ihtiyac-raporu:get",
+    IHTIYAC_RAPORU_GET_KALEMLER: "procurement:ihtiyac-raporu:get-kalemler",
+    IHTIYAC_RAPORU_NEXT_NO: "procurement:ihtiyac-raporu:next-no",
+    IHTIYAC_RAPORU_CREATE: "procurement:ihtiyac-raporu:create",
+    IHTIYAC_RAPORU_UPDATE: "procurement:ihtiyac-raporu:update",
+    IHTIYAC_RAPORU_SAVE_KALEMLER: "procurement:ihtiyac-raporu:save-kalemler",
+    IHTIYAC_RAPORU_DELETE: "procurement:ihtiyac-raporu:delete",
+    IHTIYAC_RAPORU_DUPLICATE: "procurement:ihtiyac-raporu:duplicate",
+    IHTIYAC_RAPORU_SAVE_SNAPSHOT: "procurement:ihtiyac-raporu:save-snapshot",
+    IHTIYAC_RAPORU_LINK_TO_DOSYA: "procurement:ihtiyac-raporu:link-to-dosya",
+    IHTIYAC_RAPORU_UNLINK_FROM_DOSYA: "procurement:ihtiyac-raporu:unlink-from-dosya",
+    IHTIYAC_RAPORU_DOSYA_OPTIONS: "procurement:ihtiyac-raporu:dosya-options",
+    IHTIYAC_RAPORU_LINKED_FOR_DOSYA: "procurement:ihtiyac-raporu:linked-for-dosya",
+    // Birimler & Personel Atama Kanalları
+    BIRIMLER_LIST: "procurement:birimler:list",
+    BIRIMLER_LIST_PERSONEL: "procurement:birimler:list-personel",
+    BIRIMLER_LIST_KURUMSAL_KODLAR: "procurement:birimler:list-kurumsal-kodlar",
+    BIRIMLER_CREATE: "procurement:birimler:create",
+    BIRIMLER_UPDATE: "procurement:birimler:update",
+    BIRIMLER_DELETE: "procurement:birimler:delete",
+    BIRIMLER_ADD_PERSONEL: "procurement:birimler:add-personel",
+    BIRIMLER_ASSIGN_PERSONEL: "procurement:birimler:assign-personel",
+    BIRIMLER_REMOVE_PERSONEL: "procurement:birimler:remove-personel",
+    // Kurum Ayarları & Profil Kanalları
+    KURUM_GET: "procurement:kurum:get",
+    KURUM_LIST: "procurement:kurum:list",
+    KURUM_SAVE: "procurement:kurum:save",
+    KURUM_CREATE: "procurement:kurum:create",
+    KURUM_DELETE: "procurement:kurum:delete",
+    // Bütçe Kodları Tanım Kanalları
+    BUTCEKOD_LIST: "procurement:butcekod:list",
+    BUTCEKOD_CREATE: "procurement:butcekod:create",
+    BUTCEKOD_UPDATE: "procurement:butcekod:update",
+    BUTCEKOD_DELETE: "procurement:butcekod:delete",
+    // Denetim Masası Kanalları
+    DENETIM_MASASI_LOAD_OVERVIEW: "procurement:denetim-masasi:load-overview",
+    DENETIM_MASASI_LOAD_DOSYA_DETAIL:
+        "procurement:denetim-masasi:load-dosya-detail",
+    DENETIM_MASASI_TOGGLE_DOSYA_COMPLETED:
+        "procurement:denetim-masasi:toggle-dosya-completed",
+    // Mali Yönetim & Fatura / Ödeme Süreçleri Kanalları
+    MALI_YONETIM_LOAD_OVERVIEW: "procurement:mali-yonetim:load-overview",
+    MALI_YONETIM_LIST_DOSYA_FATURALAR:
+        "procurement:mali-yonetim:list-dosya-faturalar",
+    MALI_YONETIM_SAVE_FATURA: "procurement:mali-yonetim:save-fatura",
+    MALI_YONETIM_TOGGLE_FATURA_DURUM:
+        "procurement:mali-yonetim:toggle-fatura-durum",
+    MALI_YONETIM_DELETE_FATURA: "procurement:mali-yonetim:delete-fatura",
+    MALI_YONETIM_TOGGLE_SOZLESME: "procurement:mali-yonetim:toggle-sozlesme",
+    MALI_YONETIM_TOGGLE_DOSYA_LOCK:
+        "procurement:mali-yonetim:toggle-dosya-lock",
     CREATE_FILE: "procurement:files:create",
     UPDATE_FILE: "procurement:files:update",
+    DELETE_FILE: "procurement:files:delete",
+    HARD_DELETE_FILE: "procurement:files:hard-delete",
+    BULK_DELETE_FILES: "procurement:files:bulk-delete",
+    BULK_HARD_DELETE_FILES: "procurement:files:bulk-hard-delete",
     OPEN_FILE: "procurement:files:open",
     NEXT_FILE_NUMBER: "procurement:files:next-number",
     GET_FILE_COUNTS: "procurement:files:counts",
@@ -146,6 +210,422 @@ export const IPC_PROCUREMENT_CHANNELS = {
     DOC_INSTANCE_UNLOCK: "procurement:doc-instance:unlock",
     DOC_INSTANCE_REVISIONS: "procurement:doc-instance:revisions",
 } as const;
+
+export interface BudgetCeilingFileSummaryItem {
+    id: number;
+    dosya_no?: string | null;
+    ad?: string | null;
+    tur?: string | null;
+    tarih?: string | null;
+    kullanilabilir_odenek?: string | null;
+    toplam_tutar: number;
+}
+
+export interface PreviewReferenceListsResult {
+    personel: Record<string, unknown>[];
+    birim: Record<string, unknown>[];
+}
+
+export interface PreviewDosyaListsResult extends PreviewReferenceListsResult {
+    firma: Record<string, unknown>[];
+    komisyon: Record<string, unknown>[];
+}
+
+export interface SyncPreviewDossierHeaderInput {
+    dosyaId: number;
+    sunulacakMakam?: string | null;
+    evrakSayisi?: string | null;
+    teminNo?: string | null;
+}
+
+export interface SyncPreviewDossierHeaderResult {
+    updated: boolean;
+    changes: number;
+}
+
+export interface PreviewKurumInfoRow {
+    kurum_adi?: string | null;
+    kurum_anteti?: string | null;
+    makam_adi?: string | null;
+    sunulacak_makam_secimi?: "kurum" | "makam" | null;
+    sunulacak_kurum_adi?: string | null;
+    makam_adi_custom?: string | null;
+    harcama_birim_adi?: string | null;
+    il?: string | null;
+    ilce?: string | null;
+}
+
+export interface PreloadPreviewDocumentInput {
+    dosyaId: number;
+    templateId: string;
+    scopeKey?: string;
+}
+
+export interface PreloadPreviewDocumentResult {
+    resolvedData: Record<string, unknown>;
+}
+
+export interface BirimDto {
+    id: number;
+    birim_adi: string;
+    antet_ek_satir: string;
+    ihtiyac_yeri_eki: string;
+    sunum_makami: string;
+    e_butce: string;
+    say2000i: string;
+    dtvt_kodu?: string;
+    detsis_kodu?: string;
+    muhasebe_kodu?: string;
+    muhasebe_adi?: string;
+    harcama_kodu?: string;
+    harcama_adi?: string;
+    ayrintili_bilgi_personel: string;
+    ilgili_personel_id: number | null;
+    aktif_mi: number;
+    created_at: string;
+    personel_sayisi?: number;
+}
+
+export type BirimInputDto = Omit<
+    BirimDto,
+    "id" | "aktif_mi" | "created_at" | "personel_sayisi"
+>;
+
+export interface BirimUpdateInputDto {
+    id: number;
+    data: Partial<BirimInputDto>;
+}
+
+export interface BirimPersonelDto {
+    id: number;
+    ad_soyad: string;
+    unvan: string | null;
+    gorev: string | null;
+    birim: string | null;
+    birim_id: number | null;
+    sicil_no: string | null;
+    telefon: string | null;
+    eposta: string | null;
+    aktif_mi: number;
+}
+
+export interface KurumsalKodDto {
+    kod: string;
+    aciklama: string;
+}
+
+export interface AddPersonelToBirimDto {
+    birimId: number;
+    birimAdi: string;
+    ad_soyad: string;
+    unvan?: string;
+    gorev?: string;
+    sicil_no?: string;
+    telefon?: string;
+    eposta?: string;
+    setAsIlgiliPersonel?: boolean;
+}
+
+export interface AssignPersonelToBirimDto {
+    personelIds: number[];
+    birimId: number;
+    birimAdi: string;
+}
+
+export interface RemovePersonelFromBirimDto {
+    personelId: number;
+    birimId: number;
+}
+
+export interface BirimMutationResult {
+    id: number;
+}
+
+export interface KurumDto extends Record<string, unknown> {
+    id: number;
+    kurum_adi?: string | null;
+    detsis_kodu?: string | null;
+    is_active?: number | null;
+    is_deleted?: number | null;
+}
+
+export interface KurumSaveInputDto {
+    id: number;
+    data: Record<string, unknown>;
+}
+
+export interface KurumMutationResult {
+    id: number;
+}
+
+export interface ButceKodDto {
+    id: number;
+    kod: string;
+    duzey_1: string | null;
+    duzey_2: string | null;
+    duzey_3: string | null;
+    duzey_4: string | null;
+    duzey: number;
+    hesap_kodu: string | null;
+    hesap_adi: string;
+    butce_turu: string | null;
+    aciklama: string | null;
+    aktif_mi: number;
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface ButceKodInputDto {
+    kod: string;
+    duzey_1?: string | null;
+    duzey_2?: string | null;
+    duzey_3?: string | null;
+    duzey_4?: string | null;
+    duzey?: number;
+    hesap_kodu?: string | null;
+    hesap_adi: string;
+    butce_turu?: string | null;
+    aciklama?: string | null;
+    aktif_mi?: number;
+}
+
+export interface ButceKodUpdateInputDto extends ButceKodInputDto {
+    id: number;
+}
+
+export interface ButceKodMutationResult {
+    id: number;
+}
+
+export interface DenetimMasasiDossierStatsDto {
+    total: number;
+    completed: number;
+}
+
+export interface DenetimMasasiDossierRowDto {
+    id: number;
+    temin_no?: string | number | null;
+    konu?: string | null;
+    tur?: string | null;
+    durum_asama_id?: number | null;
+    status?: string | null;
+    updated_at?: string | null;
+    ready_count: number;
+}
+
+export interface DenetimMasasiRecurringBidderRowDto {
+    firma_id: number | null;
+    unvan: string;
+    vergi_no: string;
+    dosya_sayisi: number;
+    teklif_sayisi: number;
+    kazanma_sayisi: number;
+    yasaklilik_eksik_sayisi: number;
+    toplam_kazanilan_tutar: number;
+}
+
+export interface DenetimMasasiTypeBreakdownRowDto {
+    tur: string;
+    dosya_sayisi: number;
+    toplam_tutar: number;
+}
+
+export interface DenetimMasasiLowCompetitionRowDto {
+    id: number;
+    temin_no?: string | number | null;
+    konu?: string | null;
+    status?: string | null;
+    durum_asama_id?: number | null;
+    istekli_sayisi: number;
+    teklif_veren_sayisi: number;
+}
+
+export interface DenetimMasasiOverviewDto {
+    dossierStats: DenetimMasasiDossierStatsDto;
+    allDossiers: DenetimMasasiDossierRowDto[];
+    recurringBidders: DenetimMasasiRecurringBidderRowDto[];
+    typeBreakdown: DenetimMasasiTypeBreakdownRowDto[];
+    lowCompetitionDossiers: DenetimMasasiLowCompetitionRowDto[];
+}
+
+export interface DenetimMasasiSnapshotRowDto {
+    id: number;
+    sablon_kodu?: string | null;
+    updated_at?: string | null;
+}
+
+export interface DenetimMasasiAttachmentRowDto {
+    id: number;
+    dosya_adi?: string | null;
+    dosya_yolu?: string | null;
+    sablon_id?: number | string | null;
+    created_at?: string | null;
+}
+
+export interface DenetimMasasiInvitedFirmRowDto {
+    id: number;
+    firma_id?: number | null;
+    unvan?: string | null;
+    teklif_durumu?: string | null;
+    teklif_toplami_kurus?: number | null;
+    ilgili_kisi?: string | null;
+    email?: string | null;
+    vergi_no?: string | null;
+}
+
+export interface DenetimMasasiDosyaDetailDto {
+    activeDosya: Record<string, unknown> | null;
+    snapshots: DenetimMasasiSnapshotRowDto[];
+    attachments: DenetimMasasiAttachmentRowDto[];
+    invitedFirms: DenetimMasasiInvitedFirmRowDto[];
+}
+
+export interface DenetimMasasiToggleCompletedInputDto {
+    dosyaId: number;
+    isDone: boolean;
+}
+
+export interface DenetimMasasiToggleCompletedResultDto {
+    dosyaId: number;
+    durum_asama_id: 4 | 5;
+    status: "devam_ediyor" | "tamamlandi";
+    updated_at: string;
+}
+
+export interface MaliYonetimOverviewDosyaRow {
+    id: number;
+    temin_no: string;
+    konu: string;
+    yaklasik_maliyet: number;
+    net_odenen: number;
+    odenek_kalemi: string;
+    kurumsal_kod: string;
+    fonksiyonel_kod: string;
+    finansman_kodu: string;
+    birim: string;
+    status: string;
+    durum_asama_id: number;
+    sozlesme_yapilacak_mi: number;
+    tur: string;
+    butce_yili: number;
+    tarih: string;
+    temin_usulu?: string | null;
+    kesinti_karar_pulu?: number | null;
+}
+
+export interface MaliYonetimSnapshotRow {
+    dosya_id: number;
+    sablon_kodu: string | null;
+    veri_json: string | null;
+}
+
+export interface MaliYonetimButceOdenekRow {
+    id: number;
+    birim_adi?: string | null;
+    kurumsal_kod?: string | null;
+    butce_kodu?: string | null;
+    butce_kalemi?: string | null;
+    butce_turu?: string | null;
+    butce_yili?: number | null;
+    yillik_odenek: number;
+    aciklama?: string | null;
+}
+
+export interface MaliYonetimKazananFirmaRow {
+    dosya_id: number;
+    unvan: string | null;
+    vergi_no: string | null;
+}
+
+export interface MaliYonetimOverviewBundleDto {
+    dosyalar: MaliYonetimOverviewDosyaRow[];
+    snapshots: MaliYonetimSnapshotRow[];
+    tanimOdenekler: MaliYonetimButceOdenekRow[];
+    kazananFirmalar: MaliYonetimKazananFirmaRow[];
+}
+
+export interface MaliYonetimDosyaFaturaRow {
+    id: number;
+    temin_no?: string | null;
+    konu?: string | null;
+    tur?: string | null;
+    yaklasik_maliyet?: number | null;
+    net_odenen?: number | null;
+    kdv?: number | null;
+    kesinti_damga?: number | null;
+    kesinti_karar_pulu?: number | null;
+    kesinti_kdv_tevkifat?: number | null;
+    sozlesme_yapilacak_mi: number;
+    kayit_kaynagi?: string | null;
+    kaynak_kayit_id?: number | null;
+    is_locked?: number | null;
+    lock_reason?: string | null;
+    butce_kodu?: string | null;
+    ekonomik_kod?: string | null;
+    harcama_birimi?: string | null;
+    durum_asama_id?: number | null;
+    status?: string | null;
+    created_at?: string | null;
+    temin_tarihi?: string | null;
+    dosya_acilis_tarihi?: string | null;
+    sablon_tercihleri?: string | null;
+    tanim_unvan?: string | null;
+    tanim_vkn?: string | null;
+    tanim_iban?: string | null;
+    dosya_firma_unvan?: string | null;
+    dosya_firma_vkn?: string | null;
+    kazanan_teklif_toplami?: number | null;
+    en_dusuk_firma_unvan?: string | null;
+    en_dusuk_firma_vkn?: string | null;
+    en_dusuk_teklif_toplami?: number | null;
+    birim_adi?: string | null;
+}
+
+export interface MaliYonetimDosyaFaturaBundleDto {
+    dosyalar: MaliYonetimDosyaFaturaRow[];
+    snapshots: MaliYonetimSnapshotRow[];
+}
+
+export interface MaliYonetimFaturaSaveInputDto {
+    dosyaId: number;
+    invoice: Record<string, unknown>;
+    prevInvoice?: Record<string, unknown> | null;
+}
+
+export interface MaliYonetimFaturaSaveResultDto {
+    saved: boolean;
+    duplicateError?: string;
+}
+
+export interface MaliYonetimFaturaDurumInputDto {
+    dosyaId: number;
+    faturaId?: string;
+    faturaNo: string;
+    yeniDurum: "odendi" | "beklemede";
+    fallbackFatura?: Record<string, unknown>;
+}
+
+export interface MaliYonetimFaturaDeleteInputDto {
+    dosyaId: number;
+    faturaId?: string;
+    faturaNo: string;
+}
+
+export interface MaliYonetimSozlesmeToggleInputDto {
+    dosyaId: number;
+    sozlesmeYapilacakMi: boolean;
+}
+
+export interface MaliYonetimDosyaLockToggleInputDto {
+    dosyaId: number;
+    unlock: boolean;
+    lockedByRole?: string;
+    faturalar?: Record<string, unknown>[];
+}
+
+export interface MaliYonetimMutationResult {
+    updated: boolean;
+}
 
 export type ProcurementIpcChannel =
     (typeof IPC_PROCUREMENT_CHANNELS)[keyof typeof IPC_PROCUREMENT_CHANNELS];
@@ -488,6 +968,34 @@ export function registerProcurementFacadeIpcHandlers(
         IPC_PROCUREMENT_CHANNELS.UPDATE_FILE,
         (params: { fileId: number; dto: UpdateProcurementFileDto }) =>
             facade.updateFile(params.fileId, params.dto),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.DELETE_FILE,
+        (fileId: number) => facade.deleteFile(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.HARD_DELETE_FILE,
+        (fileId: number) => facade.hardDeleteFile(fileId),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.BULK_DELETE_FILES,
+        (fileIds: number[]) => facade.bulkDeleteFiles(fileIds),
+        options,
+    );
+
+    registerSafeHandler(
+        ipcMain,
+        IPC_PROCUREMENT_CHANNELS.BULK_HARD_DELETE_FILES,
+        (fileIds: number[]) => facade.bulkHardDeleteFiles(fileIds),
         options,
     );
 
@@ -943,6 +1451,38 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 dto,
             });
         },
+        async deleteFile(
+            fileId: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DELETE_FILE,
+                fileId,
+            );
+        },
+        async hardDeleteFile(
+            fileId: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.HARD_DELETE_FILE,
+                fileId,
+            );
+        },
+        async bulkDeleteFiles(
+            fileIds: number[],
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BULK_DELETE_FILES,
+                fileIds,
+            );
+        },
+        async bulkHardDeleteFiles(
+            fileIds: number[],
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BULK_HARD_DELETE_FILES,
+                fileIds,
+            );
+        },
         async openFile(
             fileId: number,
         ): Promise<
@@ -1135,6 +1675,403 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_REVISIONS,
                 documentId,
+            );
+        },
+        async getBudgetCeilingSummary(): Promise<
+            ProcurementIpcResponse<BudgetCeilingFileSummaryItem[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_BUDGET_CEILING_SUMMARY,
+            );
+        },
+        async getPreviewDosyaLists(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<PreviewDosyaListsResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_DOSYA_LISTS,
+                { dosyaId },
+            );
+        },
+        async getPreviewReferenceLists(): Promise<
+            ProcurementIpcResponse<PreviewReferenceListsResult>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_REFERENCE_LISTS,
+            );
+        },
+        async syncPreviewDossierHeader(
+            params: SyncPreviewDossierHeaderInput,
+        ): Promise<ProcurementIpcResponse<SyncPreviewDossierHeaderResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYNC_PREVIEW_DOSSIER_HEADER,
+                params,
+            );
+        },
+        async getPreviewKurumInfo(): Promise<
+            ProcurementIpcResponse<PreviewKurumInfoRow | null>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_KURUM_INFO,
+            );
+        },
+        async preloadPreviewDocument(
+            params: PreloadPreviewDocumentInput,
+        ): Promise<ProcurementIpcResponse<PreloadPreviewDocumentResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PRELOAD_PREVIEW_DOCUMENT,
+                params,
+            );
+        },
+        async listIhtiyacRaporlari(
+            filters?: Record<string, unknown>,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LIST,
+                filters,
+            );
+        },
+        async getIhtiyacRaporuById(
+            id: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown> | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_GET,
+                { id },
+            );
+        },
+        async getIhtiyacRaporuKalemleri(
+            raporId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_GET_KALEMLER,
+                { raporId },
+            );
+        },
+        async getNextIhtiyacRaporuNo(
+            year?: number,
+        ): Promise<ProcurementIpcResponse<string>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_NEXT_NO,
+                { year },
+            );
+        },
+        async createIhtiyacRaporu(params: {
+            rapor: Record<string, unknown>;
+            kalemler?: Record<string, unknown>[];
+        }): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_CREATE,
+                params,
+            );
+        },
+        async updateIhtiyacRaporu(params: {
+            id: number;
+            rapor: Record<string, unknown>;
+            kalemler?: Record<string, unknown>[];
+        }): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_UPDATE,
+                params,
+            );
+        },
+        async saveIhtiyacRaporuKalemler(params: {
+            raporId: number;
+            kalemler: Record<string, unknown>[];
+        }): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_SAVE_KALEMLER,
+                params,
+            );
+        },
+        async deleteIhtiyacRaporu(
+            id: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DELETE,
+                { id },
+            );
+        },
+        async duplicateIhtiyacRaporu(
+            id: number,
+        ): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DUPLICATE,
+                { id },
+            );
+        },
+        async saveIhtiyacRaporuSnapshot(params: {
+            raporId: number;
+            templateId: string;
+            data: Record<string, unknown>;
+        }): Promise<
+            ProcurementIpcResponse<{
+                rapor: Record<string, unknown>;
+                linkedDosyaId: number | null;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_SAVE_SNAPSHOT,
+                params,
+            );
+        },
+        async linkIhtiyacRaporuToDosya(params: {
+            raporId: number;
+            dosyaId: number;
+            options?: Record<string, unknown>;
+        }): Promise<
+            ProcurementIpcResponse<{
+                success: boolean;
+                transferredCount: number;
+                skippedCount: number;
+                totalRaporKalemCount: number;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINK_TO_DOSYA,
+                params,
+            );
+        },
+        async unlinkIhtiyacRaporuFromDosya(
+            raporId: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_UNLINK_FROM_DOSYA,
+                { raporId },
+            );
+        },
+        async getIhtiyacRaporuDosyaOptions(): Promise<
+            ProcurementIpcResponse<Record<string, unknown>[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DOSYA_OPTIONS,
+            );
+        },
+        async getLinkedIhtiyacRaporuForDosya(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown> | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINKED_FOR_DOSYA,
+                { dosyaId },
+            );
+        },
+        async listCalendarDossiers(
+            limit = 500,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.LIST_CALENDAR_DOSSIERS,
+                { limit },
+            );
+        },
+        // Birimler & Personel Atama İstemci Metotları
+        async listBirimler(): Promise<ProcurementIpcResponse<BirimDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.BIRIMLER_LIST);
+        },
+        async listBirimPersoneller(): Promise<
+            ProcurementIpcResponse<BirimPersonelDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_LIST_PERSONEL,
+            );
+        },
+        async listKurumsalKodlar(): Promise<
+            ProcurementIpcResponse<KurumsalKodDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_LIST_KURUMSAL_KODLAR,
+            );
+        },
+        async createBirim(
+            input: BirimInputDto,
+        ): Promise<ProcurementIpcResponse<BirimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_CREATE,
+                input,
+            );
+        },
+        async updateBirim(
+            id: number,
+            data: Partial<BirimInputDto>,
+        ): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_UPDATE,
+                { id, data },
+            );
+        },
+        async deleteBirim(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_DELETE,
+                { id },
+            );
+        },
+        async addPersonelToBirim(
+            input: AddPersonelToBirimDto,
+        ): Promise<ProcurementIpcResponse<BirimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_ADD_PERSONEL,
+                input,
+            );
+        },
+        async assignPersonelToBirim(
+            input: AssignPersonelToBirimDto,
+        ): Promise<ProcurementIpcResponse<{ updatedCount: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_ASSIGN_PERSONEL,
+                input,
+            );
+        },
+        async removePersonelFromBirim(
+            input: RemovePersonelFromBirimDto,
+        ): Promise<ProcurementIpcResponse<{ removed: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIMLER_REMOVE_PERSONEL,
+                input,
+            );
+        },
+        // Mali Yönetim & Fatura / Ödeme Süreçleri İstemci Metotları
+        async loadMaliYonetimOverview(): Promise<
+            ProcurementIpcResponse<MaliYonetimOverviewBundleDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_LOAD_OVERVIEW,
+            );
+        },
+        async listMaliYonetimDosyaFaturalar(
+            limit?: number,
+        ): Promise<ProcurementIpcResponse<MaliYonetimDosyaFaturaBundleDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_LIST_DOSYA_FATURALAR,
+                { limit },
+            );
+        },
+        async saveMaliYonetimFatura(
+            input: MaliYonetimFaturaSaveInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimFaturaSaveResultDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_SAVE_FATURA,
+                input,
+            );
+        },
+        async toggleMaliYonetimFaturaDurum(
+            input: MaliYonetimFaturaDurumInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_TOGGLE_FATURA_DURUM,
+                input,
+            );
+        },
+        async deleteMaliYonetimFatura(
+            input: MaliYonetimFaturaDeleteInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_DELETE_FATURA,
+                input,
+            );
+        },
+        async toggleMaliYonetimSozlesme(
+            input: MaliYonetimSozlesmeToggleInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_TOGGLE_SOZLESME,
+                input,
+            );
+        },
+        async toggleMaliYonetimDosyaLock(
+            input: MaliYonetimDosyaLockToggleInputDto,
+        ): Promise<ProcurementIpcResponse<MaliYonetimMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_TOGGLE_DOSYA_LOCK,
+                input,
+            );
+        },
+        // Kurum Ayarları & Profil İstemci Metotları
+        async getKurum(
+            id?: number,
+        ): Promise<ProcurementIpcResponse<KurumDto | null>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_GET, {
+                id,
+            });
+        },
+        async listKurumlar(): Promise<ProcurementIpcResponse<KurumDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_LIST);
+        },
+        async saveKurum(
+            id: number,
+            data: Record<string, unknown>,
+        ): Promise<ProcurementIpcResponse<KurumMutationResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_SAVE, {
+                id,
+                data,
+            } satisfies KurumSaveInputDto);
+        },
+        async createKurum(
+            data?: Record<string, unknown>,
+        ): Promise<ProcurementIpcResponse<KurumMutationResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_CREATE, {
+                data,
+            });
+        },
+        async deleteKurum(
+            id: number,
+            activeKurumId?: number,
+        ): Promise<ProcurementIpcResponse<KurumMutationResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_DELETE, {
+                id,
+                activeKurumId,
+            });
+        },
+        // Bütçe Kodları İstemci Metotları
+        async listButceKodlar(): Promise<ProcurementIpcResponse<ButceKodDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.BUTCEKOD_LIST);
+        },
+        async createButceKod(
+            input: ButceKodInputDto,
+        ): Promise<ProcurementIpcResponse<ButceKodMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BUTCEKOD_CREATE,
+                input,
+            );
+        },
+        async updateButceKod(
+            input: ButceKodUpdateInputDto,
+        ): Promise<ProcurementIpcResponse<ButceKodMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BUTCEKOD_UPDATE,
+                input,
+            );
+        },
+        async deleteButceKod(
+            id: number,
+        ): Promise<ProcurementIpcResponse<ButceKodMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BUTCEKOD_DELETE,
+                { id },
+            );
+        },
+        // Denetim Masası İstemci Metotları
+        async loadDenetimMasasiOverview(): Promise<
+            ProcurementIpcResponse<DenetimMasasiOverviewDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DENETIM_MASASI_LOAD_OVERVIEW,
+            );
+        },
+        async loadDenetimMasasiDosyaDetail(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<DenetimMasasiDosyaDetailDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DENETIM_MASASI_LOAD_DOSYA_DETAIL,
+                { dosyaId },
+            );
+        },
+        async toggleDenetimMasasiDosyaCompleted(
+            input: DenetimMasasiToggleCompletedInputDto,
+        ): Promise<
+            ProcurementIpcResponse<DenetimMasasiToggleCompletedResultDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.DENETIM_MASASI_TOGGLE_DOSYA_COMPLETED,
+                input,
             );
         },
     };

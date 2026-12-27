@@ -7,7 +7,9 @@ import {
   SqliteDatabaseLike
 } from '../../../../main/ipc/db/dbTransaction'
 import { ihtiyacRaporuService } from '../ihtiyacRaporuService'
-import { dbClient } from '../db/dbClient'
+import { registerIhtiyacRaporuIpc } from '../../../../main/ipc/ihtiyacRaporu.ipc'
+import type { MainDb, MainSqlExecutor } from '../../../../main/infrastructure/MainSqlExecutor'
+import type { IpcMainLike } from '@temin360/direct-procurement-core'
 
 /**
  * Gerçek SQLite Veritabanı ile Transaction Rollback & Atomiklik Doğrulama Testi
@@ -407,80 +409,119 @@ describe('Gerçek SQLite Motoru: İhtiyaç Raporu Transaction & Rollback Güvenc
   })
 
   it('8. END-TO-END SERVİS ENTEGRASYONU VE FİZİKSEL ROLLBACK: ihtiyacRaporuService.linkToDosya(), üretim transaction motoru üzerinden SQLite üzerinde atomik çalışmalı ve kalem ekleme hatasında rapor güncellemesini de geri almalıdır', async () => {
-    // dbClient köprüsünü doğrudan fiziksel SQLite veritabanımıza bağla
-    vi.spyOn(dbClient, 'query').mockImplementation(async (sql: string, params: any[] = []) => {
-      const stmt = db.prepare(sql)
-      return stmt.all(...params) as any
-    })
-
-    vi.spyOn(dbClient, 'queryFirst').mockImplementation(async (sql: string, params: any[] = []) => {
-      const stmt = db.prepare(sql)
-      const rows = stmt.all(...params) as any[]
-      return rows.length > 0 ? rows[0] : null
-    })
-
-    vi.spyOn(dbClient, 'run').mockImplementation(async (sql: string, params: any[] = []) => {
-      const stmt = db.prepare(sql)
-      const info = stmt.run(...params)
-      return {
-        success: true,
-        lastInsertRowid: info.lastInsertRowid,
-        changes: Number(info.changes || 0)
+    const handlers = new Map<string, (event: unknown, ...args: any[]) => unknown>()
+    const ipc: IpcMainLike = {
+      handle(channel, handler) {
+        handlers.set(channel, handler)
+      },
+      removeHandler(channel) {
+        handlers.delete(channel)
       }
-    })
+    }
 
-    vi.spyOn(dbClient, 'transaction').mockImplementation(
-      async (statements: { sql: string; params?: unknown[] }[]) => {
+    const sqlExecutor: MainSqlExecutor = {
+      async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+        return db.prepare(sql).all(...(params as any[])) as T[]
+      },
+      async queryFirst<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T | null> {
+        const rows = db.prepare(sql).all(...(params as any[])) as T[]
+        return rows.length > 0 ? rows[0] : null
+      },
+      async run(sql: string, params: unknown[] = []) {
+        const info = db.prepare(sql).run(...(params as any[]))
+        return {
+          changes: Number(info.changes || 0),
+          lastInsertRowid: info.lastInsertRowid
+        }
+      },
+      async transaction(statements: { sql: string; params?: unknown[] }[]) {
         const res = await handleDbTransaction(db, statements as any, { validateSql: true })
         if (!res.success) {
           throw new Error(res.error || 'Transaction failed')
         }
         return {
-          success: true,
-          lastInsertRowid: res.lastInsertRowid,
-          changes: Number(res.changes || 0)
+          changes: Number(res.changes || 0),
+          lastInsertRowid: res.lastInsertRowid
         }
       }
-    )
+    } as unknown as MainSqlExecutor
 
-    // Senaryo A: Başarılı aktarım (Rapor 1 -> Dosya 10)
-    const successResult = await ihtiyacRaporuService.linkToDosya(1, 10, {
-      copyItemsToDosya: true,
-      transferMode: 'append_if_missing'
+    registerIhtiyacRaporuIpc({
+      targetIpc: ipc,
+      sqlExecutor,
+      getDb: () => db as unknown as MainDb,
+      handleSafeMainQuery: async (_event, _channel, fn) => {
+        try {
+          const data = await fn()
+          return { success: true, data }
+        } catch (err: any) {
+          return {
+            success: false,
+            error: { code: 'IPC_ERROR', message: err?.message || String(err) }
+          }
+        }
+      }
     })
-    expect(successResult.success).toBe(true)
-    expect(successResult.transferredCount).toBe(1)
 
-    const linkedRapor = db
-      .prepare('SELECT durum, temin_dosya_id FROM DATA_IhtiyacRaporu WHERE id = 1')
-      .get() as {
-      durum: string
-      temin_dosya_id: number
+    const prevWindow = (globalThis as any).window
+    ;(globalThis as any).window = {
+      electron: {
+        ipcRenderer: {
+          invoke: async (channel: string, ...args: any[]) => {
+            const handler = handlers.get(channel)
+            if (!handler) throw new Error(`No IPC handler for ${channel}`)
+            return await handler({ sender: {} }, ...args)
+          }
+        }
+      }
     }
-    expect(linkedRapor.durum).toBe('dosyaya_aktarildi')
-    expect(linkedRapor.temin_dosya_id).toBe(10)
 
-    // Senaryo B: FİZİKSEL ROLLBACK KANITI (Rapor 2 -> Dosya 10)
-    // Rapor 2'nin kalemi 'HATALI_KALEM_ROLLBACK_TESTI' adını taşır.
-    // linkToDosya() önce Rapor 2 durumunu 'dosyaya_aktarildi' yapar, ardından kalemi eklemeye çalışır.
-    // SQLite trigger'ı kalem eklemede RAISE(ABORT) fırlatarak fiziksel transaction hatası üretir.
-    await expect(
-      ihtiyacRaporuService.linkToDosya(2, 10, {
+    try {
+      // Senaryo A: Başarılı aktarım (Rapor 1 -> Dosya 10)
+      const successResult = await ihtiyacRaporuService.linkToDosya(1, 10, {
         copyItemsToDosya: true,
-        transferMode: 'append_all'
+        transferMode: 'append_if_missing'
       })
-    ).rejects.toThrow(/Simüle edilen SQLite kalem aktarım hatası/)
+      expect(successResult.success).toBe(true)
+      expect(successResult.transferredCount).toBe(1)
 
-    // Fiziksel SQLite Doğrulaması:
-    // Kalem ekleme başarısız olduğu için, İLK ADIMDA yapılan 'UPDATE DATA_IhtiyacRaporu' işlemi de SQLite tarafından ROLLBACK yapılmış olmalıdır!
-    const rolledBackRapor = db
-      .prepare('SELECT durum, temin_dosya_id FROM DATA_IhtiyacRaporu WHERE id = 2')
-      .get() as {
-      durum: string
-      temin_dosya_id: number | null
+      const linkedRapor = db
+        .prepare('SELECT durum, temin_dosya_id FROM DATA_IhtiyacRaporu WHERE id = 1')
+        .get() as {
+        durum: string
+        temin_dosya_id: number
+      }
+      expect(linkedRapor.durum).toBe('dosyaya_aktarildi')
+      expect(linkedRapor.temin_dosya_id).toBe(10)
+
+      // Senaryo B: FİZİKSEL ROLLBACK KANITI (Rapor 2 -> Dosya 10)
+      // Rapor 2'nin kalemi 'HATALI_KALEM_ROLLBACK_TESTI' adını taşır.
+      // linkToDosya() önce Rapor 2 durumunu 'dosyaya_aktarildi' yapar, ardından kalemi eklemeye çalışır.
+      // SQLite trigger'ı kalem eklemede RAISE(ABORT) fırlatarak fiziksel transaction hatası üretir.
+      await expect(
+        ihtiyacRaporuService.linkToDosya(2, 10, {
+          copyItemsToDosya: true,
+          transferMode: 'append_all'
+        })
+      ).rejects.toThrow(/Simüle edilen SQLite kalem aktarım hatası/)
+
+      // Fiziksel SQLite Doğrulaması:
+      // Kalem ekleme başarısız olduğu için, İLK ADIMDA yapılan 'UPDATE DATA_IhtiyacRaporu' işlemi de SQLite tarafından ROLLBACK yapılmış olmalıdır!
+      const rolledBackRapor = db
+        .prepare('SELECT durum, temin_dosya_id FROM DATA_IhtiyacRaporu WHERE id = 2')
+        .get() as {
+        durum: string
+        temin_dosya_id: number | null
+      }
+      expect(rolledBackRapor.durum).toBe('taslak') // Asla 'dosyaya_aktarildi' olarak kalmamış!
+      expect(rolledBackRapor.temin_dosya_id).toBeNull() // Dosya bağlantısı atanmamış!
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as any).window
+      } else {
+        ;(globalThis as any).window = prevWindow
+      }
     }
-    expect(rolledBackRapor.durum).toBe('taslak') // Asla 'dosyaya_aktarildi' olarak kalmamış!
-    expect(rolledBackRapor.temin_dosya_id).toBeNull() // Dosya bağlantısı atanmamış!
   })
 
   it('9. NODE.JS TEST ORTAMI DOĞRULAMASI: node:sqlite DatabaseSync desteği için Node.js sürümünün >= 22.5.0 olduğunu fiziki olarak doğrular', () => {

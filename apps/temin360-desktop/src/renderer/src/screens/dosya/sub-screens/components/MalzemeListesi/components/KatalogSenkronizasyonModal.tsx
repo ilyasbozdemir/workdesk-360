@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Modal } from '@renderer/components/ui/Modal'
 import { Button } from '@renderer/components/ui/Button'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface KalemDiffField {
   fieldName: string
@@ -82,7 +83,10 @@ export function KatalogSenkronizasyonModal({
   const handleApply = async (): Promise<void> => {
     const selected = changedItems.filter((d) => !deselectedIds.has(d.teminKalemId))
     if (selected.length === 0) {
-      alert('Lütfen güncellenecek en az bir kalem seçin.')
+      await dialogs.alert({
+        message: 'Lütfen güncellenecek en az bir kalem seçin.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -91,7 +95,10 @@ export function KatalogSenkronizasyonModal({
       await onApplyUpdates(selected)
       onClose()
     } catch (err: any) {
-      alert('Güncelleme sırasında hata oluştu: ' + (err?.message || err))
+      await dialogs.alert({
+        message: 'Güncelleme sırasında hata oluştu: ' + (err?.message || err),
+        variant: 'danger'
+      })
     } finally {
       setIsApplying(false)
     }

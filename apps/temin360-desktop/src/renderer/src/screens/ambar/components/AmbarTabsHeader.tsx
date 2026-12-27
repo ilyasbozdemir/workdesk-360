@@ -2,7 +2,7 @@ import React from 'react'
 import { Archive, Boxes, Layers, FileText, Search } from 'lucide-react'
 import { Input } from '../../../components/ui/Input'
 import { DataViewMode, ViewToggle } from '../../../components/ui/ViewToggle'
-import { Ambar } from '../ambar.hooks'
+import { Ambar } from '../index.hooks'
 
 export type AmbarTabType = 'ambarlar' | 'stoklar' | 'hareketler' | 'tifler'
 

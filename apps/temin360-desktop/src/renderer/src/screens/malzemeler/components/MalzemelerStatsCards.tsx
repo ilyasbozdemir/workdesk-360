@@ -1,7 +1,7 @@
 import React from 'react'
 import { FileText, HardHat, Tag } from 'lucide-react'
 import { cn } from '../../../utils/cn'
-import { Kalem } from '../malzemeler.hooks'
+import { Kalem } from '../index.hooks'
 
 interface MalzemelerStatsCardsProps {
   kalemList: Kalem[]

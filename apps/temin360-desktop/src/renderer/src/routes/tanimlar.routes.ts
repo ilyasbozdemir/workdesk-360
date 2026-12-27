@@ -41,7 +41,7 @@ const ButceKodScreen = lazyRoute(() =>
   import("../screens/butcekod/index.screen")
 );
 const BkmybsMaliYonetimScreen = lazyRoute(() =>
-  import("../screens/bkmybs-mali-yonetim/index.screen")
+  import("../screens/mali-yonetim/index.screen")
 );
 const PozlarScreen = lazyRoute(() => import("../screens/pozlar/index.screen"));
 const YeniPozScreen = lazyRoute(() => import("../screens/pozlar/yeni.screen"));

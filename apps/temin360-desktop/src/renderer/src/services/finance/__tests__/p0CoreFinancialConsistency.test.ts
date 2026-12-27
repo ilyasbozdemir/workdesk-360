@@ -8,12 +8,12 @@ import {
   calculateKikKotaFromData,
   getCurrentKikMd22dLimit,
   loadRealBkmybsData,
-} from "../bkmybsDataService";
+} from "../maliYonetimDataService";
 import { denetleButceYuzdeOnSiniri } from "../../../utils/ihale/yapimVePersonelUtils";
 import {
   calculateInvoiceFinancials,
   calculateKdvExclusiveInvoiceFinancials,
-} from "../../../screens/bkmybs-mali-yonetim/utils/invoiceFinancials";
+} from "../../../screens/mali-yonetim/utils/invoiceFinancials";
 import { calculateDogrudanTeminInvoiceFinancials } from "../../dossier/dossierPriceSyncService";
 import { syncDossierCommissionSnapshots } from "../../commission/syncCommissionSnapshots";
 
@@ -222,26 +222,31 @@ describe("P0 Core Finansal Tutarlılık ve Snapshot Kilit Koruması", () => {
     (globalThis as any).window = (globalThis as any).window || {};
     (globalThis as any).window.electron = {
       ipcRenderer: {
-        invoke: vi.fn(async (_channel: string, sql: string) => {
-          if (sql.includes("FROM DATA_TeminDosyasi")) {
+        invoke: vi.fn(async (channel: string) => {
+          if (channel === "procurement:mali-yonetim:load-overview") {
             return {
               success: true,
-              data: [
-                {
-                  id: 1,
-                  temin_no: "2026/1",
-                  konu: "Test Mal Alımı",
-                  yaklasik_maliyet: 120000,
-                  net_odenen: 0,
-                  odenek_kalemi: "03.2.1.01",
-                  birim: "Destek Hizmetleri",
-                  status: "devam_ediyor",
-                  durum_asama_id: 2,
-                  tur: "mal",
-                  butce_yili: 2026,
-                  tarih: "2026-04-01",
-                },
-              ],
+              data: {
+                dosyalar: [
+                  {
+                    id: 1,
+                    temin_no: "2026/1",
+                    konu: "Test Mal Alımı",
+                    yaklasik_maliyet: 120000,
+                    net_odenen: 0,
+                    odenek_kalemi: "03.2.1.01",
+                    birim: "Destek Hizmetleri",
+                    status: "devam_ediyor",
+                    durum_asama_id: 2,
+                    tur: "mal",
+                    butce_yili: 2026,
+                    tarih: "2026-04-01",
+                  },
+                ],
+                snapshots: [],
+                tanimOdenekler: [],
+                kazananFirmalar: [],
+              },
             };
           }
           return { success: true, data: [] };

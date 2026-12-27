@@ -1,9 +1,10 @@
 import React from 'react'
 import { CheckSquare, ChevronDown, ChevronRight, Loader2, Square } from 'lucide-react'
-import { Sablon } from '../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../sablonlar/index.hooks'
 import { CiktiBelgeCard } from './CiktiBelgeCard'
 import { StatusFilterType } from './CiktiStatusFilterTabs'
 import { PrintStatus } from '../../../store/printQueueStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface CiktiBelgeListProps {
   loading: boolean
@@ -153,11 +154,12 @@ export function CiktiBelgeList({
                       isStarred={isStarred}
                       onToggleSelect={toggleSelect}
                       onToggleStar={toggleStarDocument}
-                      onUnlock={(dKey, dName) => {
+                      onUnlock={async (dKey, dName) => {
                         if (
-                          confirm(
-                            `"${dName}" belgesinin yazdırma kilidini açmak ve yeniden düzenlemeye izin vermek istiyor musunuz?`
-                          )
+                          await dialogs.confirm({
+                            message: `"${dName}" belgesinin yazdırma kilidini açmak ve yeniden düzenlemeye izin vermek istiyor musunuz?`,
+                            variant: 'warning'
+                          })
                         ) {
                           if (activeDosyaId) {
                             unlockDocument(activeDosyaId, dKey)

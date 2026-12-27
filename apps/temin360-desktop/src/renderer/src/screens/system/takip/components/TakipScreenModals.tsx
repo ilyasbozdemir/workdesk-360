@@ -3,7 +3,7 @@ import React from "react";
 import { AITextGeneratorModal } from "../../../../components/ui/AITextGeneratorModal";
 import { EkapIknModal } from "../../../dosyalar/components/EkapIknModal";
 import { MaliyetAyarlariPopover } from "../../../dosyalar/components/MaliyetAyarlariPopover";
-import type { TeminDosyasi } from "../../../dosyalar/dosyalar.hooks";
+import type { TeminDosyasi } from "../../../dosyalar/index.hooks";
 import { TakipDosyaDetayDialog } from "./TakipDosyaDetayDialog";
 
 interface TakipScreenModalsProps {

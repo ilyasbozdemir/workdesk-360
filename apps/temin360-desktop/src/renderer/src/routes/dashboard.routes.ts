@@ -4,32 +4,35 @@ import { lazyRoute } from "../utils/lazyRoute";
 import { rootRoute } from "./rootRoute";
 
 const HomeScreen = lazyRoute(() =>
-  import("../screens/home/home.screen")
+  import("../screens/home/index.screen")
 );
 const HarcamaMerkeziScreen = lazyRoute(() =>
-  import("../screens/harcama-merkezi/HarcamaMerkeziScreen")
+  import("../screens/harcama-merkezi/index.screen")
 );
 const PiyasaFiyatArastirmasiScreen = lazyRoute(() =>
-  import("../screens/piyasa-fiyat-arastirmasi/PiyasaFiyatArastirmasiScreen")
+  import("../screens/piyasa-fiyat-arastirmasi/index.screen")
 );
 const TakipScreen = lazyRoute(
   () => import("../screens/dosyalar/index.screen"),
 );
 const DenetimMasasiScreen = lazyRoute(() =>
-  import("../screens/denetim-masasi/DenetimMasasi.screen")
+  import("../screens/denetim-masasi/index.screen")
+);
+const DosyaKapatmaMerkeziScreen = lazyRoute(() =>
+  import("../screens/dosya-kapatma-merkezi/index.screen")
 );
 const CiktiMerkeziScreen = lazyRoute(
   () => import("../screens/dosya/CiktiMerkezi.screen"),
   "CiktiMerkeziScreen",
 );
 const HesaplamaAraclariScreen = lazyRoute(() =>
-  import("../screens/araclar/HesaplamaAraclariScreen")
+  import("../screens/araclar/index.screen")
 );
 const RaporlarScreen = lazyRoute(() =>
   import("../screens/raporlar/index.screen")
 );
 const IhtiyacRaporlariScreen = lazyRoute(() =>
-  import("../screens/ihtiyac-raporlari/IhtiyacRaporlariScreen")
+  import("../screens/ihtiyac-raporlari/index.screen")
 );
 
 export const dashboardRoutes = [
@@ -57,6 +60,11 @@ export const dashboardRoutes = [
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.DENETIM_MASASI,
     component: DenetimMasasiScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: APP_ROUTES.DOSYA_KAPATMA_MERKEZI,
+    component: DosyaKapatmaMerkeziScreen,
   }),
   createRoute({
     getParentRoute: () => rootRoute,

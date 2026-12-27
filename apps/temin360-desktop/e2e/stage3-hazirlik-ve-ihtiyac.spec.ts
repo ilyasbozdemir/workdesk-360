@@ -281,6 +281,12 @@ test.describe('Aşama 3: İhtiyaç ve Kalem İşlemleri (Gerçek UI ve Kalıcıl
 
     await deleteButtons.last().click()
 
+    // In-app AlertDialog onay butonuna tıkla (native window.confirm yerine dialogs.confirm)
+    const confirmBtn = page.getByRole('button', { name: /Evet, Onayla|Tamam/i }).first()
+    if (await confirmBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await confirmBtn.click()
+    }
+
     // Kalem 2'nin arayüzden kaybolduğunu doğrula
     await expect(page.locator(`text=${kalem2Adi}`)).not.toBeVisible({ timeout: 10000 })
 

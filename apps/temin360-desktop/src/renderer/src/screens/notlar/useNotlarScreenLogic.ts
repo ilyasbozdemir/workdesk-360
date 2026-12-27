@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { useLocation } from '@tanstack/react-router'
-import { useNotlarHooks } from './notlar.hooks'
+import { useNotlarHooks } from './index.hooks'
 import { NotVeGorev, NotOncelik, NotTip } from './types'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Archive, Boxes, TrendingUp, ShieldCheck, FileText } from 'lucide-react'
-import { Ambar, AmbarStok, AmbarHareket, TifKayit } from '../ambar.hooks'
+import { Ambar, AmbarStok, AmbarHareket, TifKayit } from '../index.hooks'
 import type { AmbarTabType } from './AmbarTabsHeader'
 
 interface AmbarMetricsProps {

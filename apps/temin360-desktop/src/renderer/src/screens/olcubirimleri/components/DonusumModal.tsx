@@ -1,6 +1,6 @@
 import React from 'react'
 import { ArrowRightLeft } from 'lucide-react'
-import { OlcuBirimi, BirimDonusum } from '../olcubirimleri.hooks'
+import { OlcuBirimi, BirimDonusum } from '../index.hooks'
 import { BirimSelect } from './BirimSelect'
 
 interface DonusumModalProps {

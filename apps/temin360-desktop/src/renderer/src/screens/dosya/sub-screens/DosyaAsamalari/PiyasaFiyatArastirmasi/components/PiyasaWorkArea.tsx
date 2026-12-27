@@ -119,8 +119,16 @@ export function PiyasaWorkArea({
       iconTone: 'text-emerald-600 dark:text-emerald-400'
     },
     {
+      key: 'odenek-ve-limit-durumu',
+      title: '3. Ödenek ve Limit Durumu',
+      subtitle: '22/d parasal limit ve yıllık %10 özeti (OLUR)',
+      icon: Calculator,
+      tone: 'bg-sky-50/70 hover:bg-sky-100/80 border-sky-200/80 text-sky-900 dark:bg-sky-950/30 dark:hover:bg-sky-900/40 dark:border-sky-800/60 dark:text-sky-200',
+      iconTone: 'text-sky-600 dark:text-sky-400'
+    },
+    {
       key: 'dogrudan-temin-onay-belgesi',
-      title: '3. Doğrudan Temin Onay Belgesi',
+      title: '4. Doğrudan Temin Onay Belgesi',
       subtitle: 'Fiyat araştırmasından önce düzenlenir',
       icon: FileCheck2,
       tone: 'bg-amber-50/70 hover:bg-amber-100/80 border-amber-200/80 text-amber-900 dark:bg-amber-950/30 dark:hover:bg-amber-900/40 dark:border-amber-800/60 dark:text-amber-200',
@@ -128,7 +136,7 @@ export function PiyasaWorkArea({
     },
     {
       key: 'piyasa-fiyat-arastirma-gorevlendirmesi',
-      title: '4. Piyasa Araştırma Görevlendirmesi',
+      title: '5. Piyasa Araştırma Görevlendirmesi',
       subtitle: 'Onay sonrası komisyon görev yazısı',
       icon: Users,
       tone: 'bg-indigo-50/70 hover:bg-indigo-100/80 border-indigo-200/80 text-indigo-800 dark:bg-indigo-950/30 dark:hover:bg-indigo-900/40 dark:border-indigo-800/60 dark:text-indigo-200',
@@ -136,7 +144,7 @@ export function PiyasaWorkArea({
     },
     {
       key: 'arastirma-mektubu',
-      title: '5. Yaklaşık Maliyet Araştırma Mektubu',
+      title: '6. Yaklaşık Maliyet Araştırma Mektubu',
       subtitle: 'Yaklaşık maliyet için piyasa araştırma yazısı',
       icon: Mail,
       tone: 'bg-sky-50/70 hover:bg-sky-100/80 border-sky-200/80 text-sky-800 dark:bg-sky-950/30 dark:hover:bg-sky-900/40 dark:border-sky-800/60 dark:text-sky-200',
@@ -144,7 +152,7 @@ export function PiyasaWorkArea({
     },
     {
       key: 'birim-fiyat-teklif-cetveli',
-      title: '6. Birim Fiyat Teklif Cetveli',
+      title: '7. Birim Fiyat Teklif Cetveli',
       subtitle: 'Birim fiyat teklif cetveli çıktısı',
       icon: FileText,
       tone: 'bg-cyan-50/70 hover:bg-cyan-100/80 border-cyan-200/80 text-cyan-800 dark:bg-cyan-950/30 dark:hover:bg-cyan-900/40 dark:border-cyan-800/60 dark:text-cyan-200',
@@ -152,7 +160,7 @@ export function PiyasaWorkArea({
     },
     {
       key: 'firmalar-teklif-cetveli',
-      title: '7. Firmalar Teklif Cetveli',
+      title: '8. Firmalar Teklif Cetveli',
       subtitle: 'Karşılaştırmalı firma teklifleri',
       icon: TableProperties,
       tone: 'bg-blue-50/70 hover:bg-blue-100/80 border-blue-200/80 text-blue-800 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 dark:border-blue-800/60 dark:text-blue-200',
@@ -160,7 +168,7 @@ export function PiyasaWorkArea({
     },
     {
       key: 'son-alim-fiyat-cetveli',
-      title: '8. Son Alım Fiyat Cetveli',
+      title: '9. Son Alım Fiyat Cetveli',
       subtitle: 'Önceki alım kıyas cetveli',
       icon: FileSpreadsheet,
       tone: 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-200',

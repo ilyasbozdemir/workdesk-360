@@ -1,22 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   Compass,
   Eye,
-  EyeOff,
   FileText,
   FolderOpen,
   GitFork,
   Globe,
-  PanelLeftClose,
-  PanelLeftOpen,
   RotateCcw,
   Save,
   Search,
   Sparkles,
   Users,
+  X,
   ZoomIn,
   ZoomOut
 } from 'lucide-react'
@@ -67,7 +66,8 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(GLOBAL_ROTA_KEY)
   const [selectedStageId, setSelectedStageId] = useState<number | 'all'>('all')
   const [templateSearch, setTemplateSearch] = useState<string>('')
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false)
+  const [isTemplateMenuOpen, setIsTemplateMenuOpen] = useState<boolean>(false)
+  const templateMenuRef = useRef<HTMLDivElement | null>(null)
   const [personelListesi, setPersonelListesi] = useState<any[]>([])
   const [birimListesi, setBirimListesi] = useState<any[]>([])
   const [kurumInfo, setKurumInfo] = useState<any>(null)
@@ -79,8 +79,8 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
   )
   const [toastMsg, setToastMsg] = useState<string | null>(null)
 
-  // Canlı A4 Belge Önizleme Durumları
-  const [showPreview, setShowPreview] = useState<boolean>(true)
+  // Aktif sağ panel sekmesi (Rota Ayarları vs Canlı A4 Önizleme)
+  const [activePanelTab, setActivePanelTab] = useState<'rota' | 'preview'>('rota')
   const [previewScale, setPreviewScale] = useState<number>(0.45)
   const [samplePreviewTemplateKey, setSamplePreviewTemplateKey] = useState<string>(
     'piyasa-fiyat-arastirma-gorevlendirmesi'
@@ -238,6 +238,30 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
       window.removeEventListener('commissions:changed', refreshCommissions)
     }
   }, [])
+
+  // Şablon seçim açılır menüsü dışına tıklandığında veya Escape basıldığında kapat
+  useEffect(() => {
+    if (!isTemplateMenuOpen) return
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        templateMenuRef.current &&
+        !templateMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsTemplateMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsTemplateMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isTemplateMenuOpen])
 
   const activeDefinition = useMemo(
     () => getTemplateRouteDefinition(selectedTemplateId),
@@ -744,23 +768,8 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
           </div>
         </div>
 
-        {/* Eylem Çubuğu: Önizleme Toggle + Kapsam Seçimi */}
+        {/* Eylem Çubuğu: Kapsam Seçimi */}
         <div className="flex items-center gap-2.5 shrink-0">
-          {/* Canlı Önizleme Aç/Kapat Butonu */}
-          <button
-            type="button"
-            onClick={() => setShowPreview(!showPreview)}
-            className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              showPreview
-                ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 shadow-xs ring-1 ring-blue-500/20'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-            title={showPreview ? 'Canlı A4 Önizleme Panelini Gizle' : 'Canlı A4 Önizleme Panelini Aç'}
-          >
-            {showPreview ? <Eye className="w-3.5 h-3.5 text-blue-600" /> : <EyeOff className="w-3.5 h-3.5" />}
-            <span>{showPreview ? 'Canlı Önizleme Açık' : 'Önizlemeyi Göster'}</span>
-          </button>
-
           {/* Kapsam Seçimi: Genel Kurum vs Aktif Dosya */}
           <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <button
@@ -801,220 +810,230 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
         </div>
       )}
 
-      {/* Ana İçerik: Sol Şablon Listesi + Orta Dinamik Slot Yapılandırma + Sağ Canlı A4 Önizleme */}
-      <div className="flex-1 min-h-0 flex gap-4 p-4 lg:p-5 overflow-hidden">
-        {/* SOL PANEL: Şablon Seçici (Daraltılabilir / Expandable) */}
-        {isSidebarCollapsed ? (
-          <div className="w-12 shrink-0 flex flex-col items-center py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs gap-3">
-            <button
-              type="button"
-              onClick={() => setIsSidebarCollapsed(false)}
-              title="Şablon Listesini Aç (Genişlet)"
-              className="p-2 rounded-xl text-slate-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/50 transition-colors cursor-pointer"
-            >
-              <PanelLeftOpen className="w-5 h-5" />
-            </button>
-            <div className="w-6 h-px bg-slate-200 dark:bg-slate-800" />
-            <div
-              className="text-[10px] font-bold text-slate-400 [writing-mode:vertical-lr] rotate-180 tracking-wider uppercase select-none"
-            >
-              Şablon Listesi ({TEMPLATE_OPTIONS.length})
-            </div>
-          </div>
-        ) : (
-          <div className="w-64 lg:w-72 xl:w-80 shrink-0 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-            {/* Header: Başlık ve Daraltma Butonu */}
-            <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between gap-2 shrink-0">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                Belge Şablonları ({TEMPLATE_OPTIONS.length})
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsSidebarCollapsed(true)}
-                title="Şablon Listesini Gizle (Alanı Genişlet)"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <PanelLeftClose className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Genel Varsayılan Kartı */}
-            <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 shrink-0">
-              <button
-                type="button"
-                onClick={() => setSelectedTemplateId(GLOBAL_ROTA_KEY)}
-                className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
-                  selectedTemplateId === GLOBAL_ROTA_KEY
-                    ? 'bg-purple-50/90 dark:bg-purple-950/60 border-purple-300 dark:border-purple-700 text-purple-950 dark:text-purple-100 shadow-xs'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-300'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0">
-                    <Sparkles className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold truncate">
-                      🌐 Genel Varsayılan Rota
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                      Tüm belgelerin ortak slot atamaları
-                    </div>
-                  </div>
-                </div>
-                {selectedTemplateId === GLOBAL_ROTA_KEY && (
-                  <Check className="w-4 h-4 text-purple-600 shrink-0" />
-                )}
-              </button>
-            </div>
-
-            {/* Arama ve Aşama Filtreleri */}
-            <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 shrink-0 space-y-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  value={templateSearch}
-                  onChange={(e) => setTemplateSearch(e.target.value)}
-                  placeholder="Şablon ara..."
-                  className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-purple-500 transition-colors"
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-1">
+      {/* Ana İçerik: Tam Genişlik Sekmeli Çalışma Alanı (Aramalı Şablon Seçici + Rota Ayarları / Canlı A4 Önizleme) */}
+      <div className="flex-1 min-h-0 flex flex-col p-4 lg:p-5 overflow-hidden">
+        {/* ANA PANEL: Sekmeli Slot Düzenleyici & Canlı A4 Önizleme */}
+        <div className="flex-1 min-w-0 flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+          {/* Üst Başlık, Aramalı Şablon Seçici ve Kaydet Aksiyonları */}
+          <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-950/40 shrink-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1 max-w-2xl">
+              {/* Aramalı Belge Şablonu Seçici (Combobox) */}
+              <div className="relative flex-1 min-w-[260px]" ref={templateMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setSelectedStageId('all')}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
-                    selectedStageId === 'all'
-                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  role="combobox"
+                  aria-expanded={isTemplateMenuOpen}
+                  aria-haspopup="listbox"
+                  aria-label="Belge şablonu seç"
+                  onClick={() => setIsTemplateMenuOpen((prev) => !prev)}
+                  className={`w-full px-3 py-2 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer shadow-2xs ${
+                    isTemplateMenuOpen
+                      ? 'bg-white dark:bg-slate-900 border-purple-500 ring-2 ring-purple-500/20'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-purple-300 dark:hover:border-purple-700'
                   }`}
                 >
-                  Tümü ({TEMPLATE_OPTIONS.length})
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                        selectedTemplateId === GLOBAL_ROTA_KEY
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400'
+                      }`}
+                    >
+                      {selectedTemplateId === GLOBAL_ROTA_KEY ? (
+                        <Sparkles className="w-4 h-4" />
+                      ) : (
+                        <FileText className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                          {selectedTemplateId === GLOBAL_ROTA_KEY
+                            ? 'Genel Slot Şeması'
+                            : `Şablon Slot Şeması (${activeDefinition.slots.length} Slot)`}
+                        </span>
+                        <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                          &bull; <Users className="w-3 h-3" /> {mergedPersonel.length} Personel
+                        </span>
+                      </div>
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                        {activeTemplateTitle}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="hidden sm:inline-flex text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                      {TEMPLATE_OPTIONS.length} Şablon
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform duration-150 ${
+                        isTemplateMenuOpen ? 'rotate-180 text-purple-600' : ''
+                      }`}
+                    />
+                  </div>
                 </button>
-                {DOCUMENT_STAGES.map((stg) => (
-                  <button
-                    key={stg.id}
-                    type="button"
-                    onClick={() => setSelectedStageId(stg.id)}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
-                      selectedStageId === stg.id
-                        ? `${stg.badgeBg} ${stg.badgeText} ring-1 ring-blue-500/30`
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {stg.shortName}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            {/* Şablon Listesi */}
-            <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar min-h-0">
-              {filteredTemplates.map((tpl) => {
-                const isSelected = tpl.id === selectedTemplateId
-                const directConf = getDirectRotaConfig(tpl.id, effectiveDosyaId)
-                const tplDef = getTemplateRouteDefinition(tpl.id)
-                const hasListSlot = tplDef.slots.some((s) => s.kind === 'person-list')
+                {isTemplateMenuOpen && (
+                  <div className="absolute left-0 right-0 mt-2 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[420px]">
+                    {/* Arama ve Aşama Filtreleri */}
+                    <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 shrink-0 space-y-2">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={templateSearch}
+                          onChange={(e) => setTemplateSearch(e.target.value)}
+                          placeholder="Şablon ara..."
+                          className="w-full pl-8 pr-8 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-purple-500 transition-colors"
+                        />
+                        {templateSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setTemplateSearch('')}
+                            title="Aramayı temizle"
+                            className="absolute right-2 top-1.5 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
 
-                return (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => setSelectedTemplateId(tpl.id)}
-                    className={`w-full p-2 rounded-xl border text-left transition-all flex items-center justify-between gap-1.5 cursor-pointer ${
-                      isSelected
-                        ? 'bg-blue-50/90 dark:bg-blue-950/60 border-blue-300 dark:border-blue-800 text-blue-950 dark:text-blue-100 shadow-2xs'
-                        : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <FileText
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          isSelected ? 'text-blue-600' : 'text-slate-400'
-                        }`}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">{tpl.title}</div>
-                        <div className="text-[9.5px] text-slate-400 truncate">
-                          {tpl.categoryLabel} &bull; {tplDef.slots.length} Slot
-                          {hasListSlot ? ' (Komisyon)' : ''}
-                        </div>
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStageId('all')}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
+                            selectedStageId === 'all'
+                              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          Tümü ({TEMPLATE_OPTIONS.length})
+                        </button>
+                        {DOCUMENT_STAGES.map((stg) => (
+                          <button
+                            key={stg.id}
+                            type="button"
+                            onClick={() => setSelectedStageId(stg.id)}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
+                              selectedStageId === stg.id
+                                ? `${stg.badgeBg} ${stg.badgeText} ring-1 ring-blue-500/30`
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            {stg.shortName}
+                          </button>
+                        ))}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      {directConf ? (
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300">
-                          Özel
-                        </span>
+                    {/* Liste */}
+                    <div
+                      role="listbox"
+                      className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar min-h-0"
+                    >
+                      {/* Genel Varsayılan Rota */}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selectedTemplateId === GLOBAL_ROTA_KEY}
+                        onClick={() => {
+                          setSelectedTemplateId(GLOBAL_ROTA_KEY)
+                          setIsTemplateMenuOpen(false)
+                        }}
+                        className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
+                          selectedTemplateId === GLOBAL_ROTA_KEY
+                            ? 'bg-purple-50/90 dark:bg-purple-950/60 border-purple-300 dark:border-purple-700 text-purple-950 dark:text-purple-100 shadow-xs'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-6 h-6 rounded-md bg-purple-600 text-white flex items-center justify-center shrink-0">
+                            <Sparkles className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold truncate">
+                              🌐 Genel Varsayılan Rota
+                            </div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              Tüm belgelerin ortak slot atamaları
+                            </div>
+                          </div>
+                        </div>
+                        {selectedTemplateId === GLOBAL_ROTA_KEY && (
+                          <Check className="w-4 h-4 text-purple-600 shrink-0" />
+                        )}
+                      </button>
+
+                      <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
+
+                      {filteredTemplates.length === 0 ? (
+                        <div className="py-6 text-center text-xs text-slate-400">
+                          Aramayla eşleşen şablon bulunamadı.
+                        </div>
                       ) : (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400">
-                          Genel
-                        </span>
+                        filteredTemplates.map((tpl) => {
+                          const isSelected = tpl.id === selectedTemplateId
+                          const directConf = getDirectRotaConfig(tpl.id, effectiveDosyaId)
+                          const tplDef = getTemplateRouteDefinition(tpl.id)
+                          const hasListSlot = tplDef.slots.some((s) => s.kind === 'person-list')
+
+                          return (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setSelectedTemplateId(tpl.id)
+                                setIsTemplateMenuOpen(false)
+                              }}
+                              className={`w-full p-2 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                isSelected
+                                  ? 'bg-blue-50/90 dark:bg-blue-950/60 border-blue-300 dark:border-blue-800 text-blue-950 dark:text-blue-100 shadow-2xs'
+                                  : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <FileText
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    isSelected ? 'text-blue-600' : 'text-slate-400'
+                                  }`}
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold truncate">{tpl.title}</div>
+                                  <div className="text-[10px] text-slate-400 truncate">
+                                    {tpl.categoryLabel} &bull; {tplDef.slots.length} Slot
+                                    {hasListSlot ? ' (Komisyon)' : ''}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {directConf ? (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300">
+                                    Özel
+                                  </span>
+                                ) : (
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400">
+                                    Genel
+                                  </span>
+                                )}
+                                {isSelected && (
+                                  <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                )}
+                              </div>
+                            </button>
+                          )
+                        })
                       )}
                     </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* ORTA PANEL: Seçili Şablon İçin Dinamik Slot & Görevli Düzenleyici */}
-        <div
-          className={`${
-            showPreview ? 'w-[420px] lg:w-[460px] xl:w-[490px] shrink-0' : 'flex-1 min-w-0'
-          } flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs transition-all`}
-        >
-          {/* Sol Panel Daraltıldığında Üstte Görünen Hızlı Seçim Barı */}
-          {isSidebarCollapsed && (
-            <div className="px-3 py-2 border-b border-purple-100 dark:border-purple-900/40 bg-purple-50/50 dark:bg-purple-950/30 flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsSidebarCollapsed(false)}
-                title="Şablon listesini aç (Genişlet)"
-                className="p-1.5 rounded-lg text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 cursor-pointer transition-colors"
-              >
-                <PanelLeftOpen className="w-4 h-4" />
-              </button>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                Şablon Seçimi:
-              </span>
-              <select
-                value={selectedTemplateId}
-                onChange={(e) => setSelectedTemplateId(e.target.value)}
-                className="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-purple-500 cursor-pointer"
-              >
-                <option value={GLOBAL_ROTA_KEY}>🌐 Genel Varsayılan Rota (Tüm Belgeler)</option>
-                <optgroup label="Tüm Belge Şablonları">
-                  {TEMPLATE_OPTIONS.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </div>
-          )}
-
-          {/* Üst Başlık ve Kaydet Aksiyonları */}
-          <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/50 dark:bg-slate-950/40 shrink-0">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                  {selectedTemplateId === GLOBAL_ROTA_KEY
-                    ? 'Genel Slot Şeması'
-                    : `Şablon Slot Şeması (${activeDefinition.slots.length} Slot)`}
-                </span>
-                <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                  &bull; <Users className="w-3 h-3" /> {mergedPersonel.length} Personel
-                </span>
+                  </div>
+                )}
               </div>
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                {activeTemplateTitle}
-              </h2>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -1047,40 +1066,67 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
             </div>
           </div>
 
-          {/* Gövde: DocumentPreviewRotaSection */}
-          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar min-h-0">
-            <DocumentPreviewRotaSection
-              formData={formData}
-              setFormData={setFormData}
-              personelListesi={mergedPersonel}
-              birimListesi={birimListesi}
-              supportsOlur={true}
-              templateId={selectedTemplateId}
-              dosyaId={effectiveDosyaId}
-            />
+          {/* Sekme Çubuğu: Rota & Görevli Ayarları / Canlı Belge Önizlemesi */}
+          <div
+            role="tablist"
+            aria-label="Rota paneli sekmeleri"
+            className="px-3.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-1 shrink-0"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activePanelTab === 'rota'}
+              onClick={() => setActivePanelTab('rota')}
+              className={`px-3.5 py-2.5 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer ${
+                activePanelTab === 'rota'
+                  ? 'border-purple-600 text-purple-700 dark:text-purple-300 bg-purple-50/40 dark:bg-purple-950/20'
+                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+              }`}
+            >
+              <GitFork className="w-3.5 h-3.5" />
+              <span>Rota &amp; Görevli Ayarları</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activePanelTab === 'preview'}
+              onClick={() => setActivePanelTab('preview')}
+              className={`px-3.5 py-2.5 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer ${
+                activePanelTab === 'preview'
+                  ? 'border-blue-600 text-blue-700 dark:text-blue-300 bg-blue-50/40 dark:bg-blue-950/20'
+                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Canlı Belge Önizlemesi</span>
+            </button>
           </div>
-        </div>
 
-        {/* SAĞ PANEL: Canlı Belge Önizlemesi (A4 Tuvali) */}
-        {showPreview && (
-          <div className="flex-1 min-w-[360px] flex flex-col min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs animate-in fade-in duration-200">
-            {/* Önizleme Araç Çubuğu */}
-            <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-6 h-6 rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                  <Eye className="w-3.5 h-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">
-                    Canlı Belge Önizlemesi
-                  </span>
+          {/* Sekme İçeriği */}
+          {activePanelTab === 'rota' ? (
+            <div className="flex-1 overflow-y-auto p-4 custom-scrollbar min-h-0">
+              <DocumentPreviewRotaSection
+                formData={formData}
+                setFormData={setFormData}
+                personelListesi={mergedPersonel}
+                birimListesi={birimListesi}
+                supportsOlur={true}
+                templateId={selectedTemplateId}
+                dosyaId={effectiveDosyaId}
+              />
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 flex flex-col animate-in fade-in duration-150">
+              {/* Önizleme Araç Çubuğu */}
+              <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
                   {selectedTemplateId === GLOBAL_ROTA_KEY ? (
-                    <div className="flex items-center gap-1 text-[10px] text-purple-600 dark:text-purple-400 font-semibold truncate">
+                    <div className="flex items-center gap-1.5 text-[11px] text-purple-600 dark:text-purple-400 font-semibold truncate">
                       <span>Örnek Şablon:</span>
                       <select
                         value={samplePreviewTemplateKey}
                         onChange={(e) => setSamplePreviewTemplateKey(e.target.value)}
-                        className="bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 rounded px-1.5 py-0.5 text-[10px] font-bold text-purple-800 dark:text-purple-200 cursor-pointer max-w-[200px] truncate"
+                        className="bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 rounded-md px-2 py-1 text-[11px] font-bold text-purple-800 dark:text-purple-200 cursor-pointer max-w-[260px] truncate"
                       >
                         {TEMPLATE_OPTIONS.map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1090,92 +1136,84 @@ export default function RotaYonetimiScreen(): React.JSX.Element {
                       </select>
                     </div>
                   ) : (
-                    <span className="text-[10px] text-slate-400 block truncate">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
                       {activeTemplateTitle}
                     </span>
                   )}
                 </div>
-              </div>
 
-              {/* Zoom & Kontroller */}
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setPreviewScale((prev) => Math.max(0.25, parseFloat((prev - 0.05).toFixed(2))))}
-                  className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded text-slate-500 cursor-pointer"
-                  title="Küçült"
-                >
-                  <ZoomOut className="w-3.5 h-3.5" />
-                </button>
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200/80 dark:border-slate-700">
-                  {[0.35, 0.45, 0.55].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setPreviewScale(s)}
-                      className={`px-1.5 py-0.5 text-[9.5px] font-bold rounded cursor-pointer transition-all ${
-                        Math.abs(previewScale - s) < 0.01
-                          ? 'bg-blue-600 text-white shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-                      }`}
-                    >
-                      %{Math.round(s * 100)}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPreviewScale((prev) => Math.min(1.0, parseFloat((prev + 0.05).toFixed(2))))}
-                  className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded text-slate-500 cursor-pointer"
-                  title="Büyüt"
-                >
-                  <ZoomIn className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPreview(false)}
-                  className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer ml-1"
-                  title="Önizlemeyi Gizle"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            {/* A4 Kağıt Çizim Alanı */}
-            <div className="flex-1 bg-slate-100/90 dark:bg-slate-950 flex justify-center overflow-auto p-4 custom-scrollbar min-h-0 min-w-0 relative [background-image:radial-gradient(#cbd5e1_1px,transparent_1px)] dark:[background-image:radial-gradient(#1e293b_1.5px,transparent_1.5px)] [background-size:24px_24px]">
-              {isLoadingPreview ? (
-                <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
-                  <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                  <span className="text-xs font-semibold">Belge şablonu hazırlanıyor...</span>
-                </div>
-              ) : (
-                <TemplateErrorBoundary>
-                  <div className="origin-top transition-transform duration-150">
-                    <DocumentRenderer
-                      templateKey={effectivePreviewTemplateKey}
-                      data={previewMergedData}
-                      orientation="portrait"
-                      chrome="paper"
-                      scale={previewScale}
-                      isEditing={false}
-                    />
+                {/* Zoom Kontrolleri */}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewScale((prev) => Math.max(0.25, parseFloat((prev - 0.05).toFixed(2))))}
+                    className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded text-slate-500 cursor-pointer"
+                    title="Küçült"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200/80 dark:border-slate-700">
+                    {[0.35, 0.45, 0.55].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setPreviewScale(s)}
+                        className={`px-1.5 py-0.5 text-[9.5px] font-bold rounded cursor-pointer transition-all ${
+                          Math.abs(previewScale - s) < 0.01
+                            ? 'bg-blue-600 text-white shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        %{Math.round(s * 100)}
+                      </button>
+                    ))}
                   </div>
-                </TemplateErrorBoundary>
-              )}
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewScale((prev) => Math.min(1.0, parseFloat((prev + 0.05).toFixed(2))))}
+                    className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded text-slate-500 cursor-pointer"
+                    title="Büyüt"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
 
-            {/* Alt Bilgilendirme Çubuğu */}
-            <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-400 shrink-0">
-              <span className="truncate">
-                💡 Rota panelindeki yetkili ve komisyon seçimleri anında A4 sayfasına yansıtılır.
-              </span>
-              <span className="font-mono text-[9px] text-slate-400/80 shrink-0 ml-2">
-                Ölçek: %{Math.round(previewScale * 100)}
-              </span>
+              {/* A4 Kağıt Çizim Alanı */}
+              <div className="flex-1 bg-slate-100/90 dark:bg-slate-950 flex justify-center overflow-auto p-4 custom-scrollbar min-h-0 min-w-0 relative [background-image:radial-gradient(#cbd5e1_1px,transparent_1px)] dark:[background-image:radial-gradient(#1e293b_1.5px,transparent_1.5px)] [background-size:24px_24px]">
+                {isLoadingPreview ? (
+                  <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
+                    <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs font-semibold">Belge şablonu hazırlanıyor...</span>
+                  </div>
+                ) : (
+                  <TemplateErrorBoundary>
+                    <div className="origin-top transition-transform duration-150">
+                      <DocumentRenderer
+                        templateKey={effectivePreviewTemplateKey}
+                        data={previewMergedData}
+                        orientation="portrait"
+                        chrome="paper"
+                        scale={previewScale}
+                        isEditing={false}
+                      />
+                    </div>
+                  </TemplateErrorBoundary>
+                )}
+              </div>
+
+              {/* Alt Bilgilendirme Çubuğu */}
+              <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-400 shrink-0">
+                <span className="truncate">
+                  💡 Rota panelindeki yetkili ve komisyon seçimleri anında A4 sayfasına yansıtılır.
+                </span>
+                <span className="font-mono text-[9px] text-slate-400/80 shrink-0 ml-2">
+                  Ölçek: %{Math.round(previewScale * 100)}
+                </span>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   )

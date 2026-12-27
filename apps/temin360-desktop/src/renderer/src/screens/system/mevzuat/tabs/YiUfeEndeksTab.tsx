@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, RefreshCw, Info } from 'lucide-react'
 import { AY_ISIMLERI, YearEndeksGroup, yiUfeService } from '../../../../services/yiUfeService'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
-import { useDosyalarHooks } from '../../../dosyalar/dosyalar.hooks'
+import { useDosyalarHooks } from '../../../dosyalar/index.hooks'
 import { YiUfeHeroCard } from './components/yi-ufe/YiUfeHeroCard'
 import { YiUfeSimulatorCard } from './components/yi-ufe/YiUfeSimulatorCard'
 import { YiUfeMatrixTable } from './components/yi-ufe/YiUfeMatrixTable'
 import { YiUfeAddEditModal } from './components/yi-ufe/YiUfeAddEditModal'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function YiUfeEndeksTab(): React.JSX.Element {
   const [dataVersion, setDataVersion] = useState(0)
@@ -173,7 +174,10 @@ export function YiUfeEndeksTab(): React.JSX.Element {
     e.preventDefault()
     const num = parseFloat(modalEndeks.replace(/\./g, '').replace(/,/g, '.'))
     if (isNaN(num) || num <= 0) {
-      alert('Lütfen geçerli bir endeks değeri giriniz.')
+      await dialogs.alert({
+        message: 'Lütfen geçerli bir endeks değeri giriniz.',
+        variant: 'warning'
+      })
       return
     }
 

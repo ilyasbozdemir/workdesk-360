@@ -14,7 +14,12 @@ import {
 import { applyPassword } from './dbAuthHandlers'
 import { isSmtpRequiredForPassword, SMTP_REQUIRED_SETTING_KEY } from './passwordPolicy'
 import { verifyPassword } from './authCrypto'
-import { isVaultSecretKey, localSecretVault } from '../../security/localSecretVault'
+import {
+  isVaultSecretKey,
+  localSecretVault,
+  VAULT_SECRET_SETTING_KEYS
+} from '../../security/localSecretVault'
+import { gdriveSyncStore } from '../../database/gdriveSyncDb'
 import { validateIpcSender } from '../utils/senderGuard'
 
 // Kimlik bilgisi anahtarları genel ayar IPC'si üzerinden okunamaz/yazılamaz.
@@ -83,6 +88,16 @@ export function registerDbSettingsHandlers(): void {
             r.key === 'themeLightVars' ||
             r.key === 'themeDarkVars'
           settingsObj[r.key] = isJsonSetting ? rawVal : sanitizeSettingValue(rawVal)
+        }
+      }
+
+      // LocalSecretVault içinde OS korumalı saklanan entegrasyon sırlarını (Google Drive OAuth,
+      // SMTP parolası, AI API anahtarları vb.) bellek içinde ayar yanıtına geri birleştir.
+      // Bu anahtarlar SQLite settings tablosuna YAZILMAZ; yalnızca çalışma zamanı yanıtında döner.
+      for (const secretKey of VAULT_SECRET_SETTING_KEYS) {
+        const secretVal = localSecretVault.getSecret(secretKey)
+        if (secretVal !== null && secretVal !== '') {
+          settingsObj[secretKey] = secretVal
         }
       }
 
@@ -269,7 +284,21 @@ export function registerDbSettingsHandlers(): void {
         for (const [key, value] of Object.entries(settings)) {
           if (PROTECTED_KEY_RE.test(key)) continue
           if (isVaultSecretKey(key)) {
-            localSecretVault.setSecret(key, String(value ?? ''))
+            const secretVal = String(value ?? '').trim()
+            localSecretVault.setSecret(key, secretVal)
+            if (
+              secretVal &&
+              (key === 'gdriveAccessToken' ||
+                key === 'gdriveRefreshToken' ||
+                key === 'gdriveClientId' ||
+                key === 'gdriveClientSecret')
+            ) {
+              try {
+                gdriveSyncStore.deleteConfig('disconnected_at')
+              } catch {
+                // ignore sync store error
+              }
+            }
             deleteStmt.run(key)
             continue
           }

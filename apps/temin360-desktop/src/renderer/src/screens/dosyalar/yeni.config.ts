@@ -1,5 +1,5 @@
 import { AIFormContext } from '../../components/ui/AIFormFillModal'
-import { TeminDosyasi } from './dosyalar.hooks'
+import { TeminDosyasi } from './index.hooks'
 import { DBBirim, DBPersonel, DBRol } from './types'
 
 export interface ResolvedDefaultPersonnelWithSources {

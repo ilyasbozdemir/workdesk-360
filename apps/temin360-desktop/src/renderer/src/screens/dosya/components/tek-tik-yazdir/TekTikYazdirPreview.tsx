@@ -1,6 +1,6 @@
 import React from 'react'
 import { FileText, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Printer } from 'lucide-react'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 
 interface TekTikYazdirPreviewProps {
   currentPreviewSablon: Sablon | null

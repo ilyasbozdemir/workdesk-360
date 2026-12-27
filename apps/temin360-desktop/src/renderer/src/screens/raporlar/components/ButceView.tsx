@@ -1,6 +1,6 @@
 import React from 'react'
 import { Wallet, ShieldAlert, CheckCircle2, Percent, TrendingUp } from 'lucide-react'
-import { useRaporlarData } from '../raporlar.hooks'
+import { useRaporlarData } from '../index.hooks'
 import { denetleButceYuzdeOnSiniri } from '../../../utils/ihale'
 import { formatTL } from '@renderer/utils/formatters'
 

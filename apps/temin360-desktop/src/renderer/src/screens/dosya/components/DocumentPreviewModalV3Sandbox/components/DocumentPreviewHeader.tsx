@@ -29,6 +29,7 @@ import type { DocumentEditorConflictState } from "../../../../../store/globalDoc
 import { usePrintQueueStore } from "../../../../../store/printQueueStore";
 import { useWorkspaceStore } from "../../../../../store/workspaceStore";
 import { ExcelStylePrintModal, PrintSettings } from "../../../../../components/ui/ExcelStylePrintModal";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 
 interface DocumentPreviewHeaderProps {
   onClose: () => void;
@@ -140,7 +141,10 @@ export function DocumentPreviewHeader({
 
   const handleToggleQueue = (): void => {
     if (!targetDosyaId || !docKey) {
-      alert("Belge kuyruğa eklenemedi: Dosya veya şablon tanımlanamadı.");
+      void dialogs.alert({
+        message: "Belge kuyruğa eklenemedi: Dosya veya şablon tanımlanamadı.",
+        variant: "warning",
+      });
       return;
     }
     toggleReadyToPrint(targetDosyaId, docKey, documentTitle || docKey, {

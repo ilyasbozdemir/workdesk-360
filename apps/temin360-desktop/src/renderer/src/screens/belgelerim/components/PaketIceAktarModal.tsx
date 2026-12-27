@@ -2,6 +2,7 @@
 import React, { useState } from 'react'
 import { X, Upload, CheckCircle2, AlertCircle, FileJson } from 'lucide-react'
 import { kutuphaneService, BelgePaketi } from '../services/kutuphaneService'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface PaketIceAktarModalProps {
   isOpen: boolean
@@ -98,11 +99,17 @@ export function PaketIceAktarModal({
         }
       }
 
-      alert('Belge paketi başarıyla içe aktarıldı.')
+      await dialogs.alert({
+        message: 'Belge paketi başarıyla içe aktarıldı.',
+        variant: 'success'
+      })
       onSuccess()
       onClose()
     } catch (err: any) {
-      alert('İçe aktarma başarısız: ' + err.message)
+      await dialogs.alert({
+        message: 'İçe aktarma başarısız: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 

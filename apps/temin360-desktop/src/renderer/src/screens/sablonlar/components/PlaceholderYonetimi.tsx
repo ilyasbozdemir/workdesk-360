@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { ChevronDown, Key } from 'lucide-react'
 import { cn } from '../../../utils/cn'
-import { useSablonlar } from '../sablonlar.hooks'
+import { useSablonlar } from '../index.hooks'
 import { subPagesMapping } from '../../../constants/surecler'
 import { defaultTemplatesByPath } from './defaultTemplates'
 import { InlineSablonBaglayici } from './InlineSablonBaglayici'

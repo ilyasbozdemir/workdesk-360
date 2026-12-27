@@ -31,6 +31,13 @@ export const CANONICAL_TEMPLATE_ALIASES: Record<string, string> = {
   'odenek-uygunluk': 'butce-sorgusu',
   'butce-onay': 'butce-sorgusu',
 
+  // Ödenek ve Limit Durumu (Bütçe Sorgusu sonrası Harcama Yetkilisi özeti)
+  'odenek-ve-limit-durumu': 'odenek-ve-limit-durumu',
+  'odenek-limit-durumu': 'odenek-ve-limit-durumu',
+  'odenekvelimitdurumu': 'odenek-ve-limit-durumu',
+  'yuzde10-takip': 'odenek-ve-limit-durumu',
+  'limit-durumu': 'odenek-ve-limit-durumu',
+
   // Sonuç Onay Belgeleri -> Doğrudan Temin Onay Belgesi'ne yönlendirilir
   '3-siparis-ve-sozlesme-dogrudan-temin-onay-belgesi': 'dogrudan-temin-onay-belgesi',
   '3-siparis-ve-sozlesme-dogrudan-temin-sonuc-onay-belgesi': 'dogrudan-temin-onay-belgesi',

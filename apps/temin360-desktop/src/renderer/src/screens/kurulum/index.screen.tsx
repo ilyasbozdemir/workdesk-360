@@ -18,6 +18,7 @@ import { PersonelAdimi } from './components/PersonelAdimi'
 import { RotaAdimi } from './components/RotaAdimi'
 import { OzetAdimi } from './components/OzetAdimi'
 import { useSettingsStore } from '../../store/settingsStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useTabStore } from '../../store/tabStore'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import type { RouteAssignee } from '@temin360/direct-procurement-core/contracts'
@@ -243,7 +244,10 @@ export default function KurulumSihirbaziScreen(): React.JSX.Element {
       }, 1500)
     } catch (err: any) {
       console.error('[Kurulum Hatası]:', err)
-      alert(`Kurulum kaydedilirken bir hata oluştu: ${err?.message || err}`)
+      await dialogs.alert({
+        message: `Kurulum kaydedilirken bir hata oluştu: ${err?.message || err}`,
+        variant: 'danger'
+      })
     } finally {
       setIsSaving(false)
     }

@@ -58,7 +58,7 @@ export const CostDistributionSection: React.FC<CostDistributionSectionProps> = (
         <div className="md:col-span-5 h-52 min-w-0 min-h-[208px] relative">
           {pieData.length > 0 ? (
             <>
-              <ResponsiveContainer width="100%" height={208} minWidth={0}>
+              <ResponsiveContainer width="100%" height={208} minWidth={0} initialDimension={{ width: 280, height: 208 }}>
                 <RechartsPieChart>
                   <Pie
                     data={pieData}

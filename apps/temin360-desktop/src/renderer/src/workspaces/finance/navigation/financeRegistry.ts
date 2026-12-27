@@ -22,11 +22,11 @@ import { MifDraftsPage } from '../modules/accounting/pages/MifDraftsPage'
 import { OebDraftsPage } from '../modules/accounting/pages/OebDraftsPage'
 import { GuaranteesEscrowPage } from '../modules/accounting/pages/GuaranteesEscrowPage'
 import { AccountingRecordsPage } from '../modules/accounting/pages/AccountingRecordsPage'
-import HakedisScreen from '@renderer/screens/hakedis/HakedisScreen'
+import HakedisScreen from '@renderer/screens/hakedis/index.screen'
 import ButceKodScreen from '@renderer/screens/butcekod/index.screen'
 import { MevzuatScreen } from '@renderer/screens/system/MevzuatScreen'
-import BkmybsMaliYonetimScreen from '@renderer/screens/bkmybs-mali-yonetim/index.screen'
-import { DosyalarVeFaturalariTab } from '@renderer/screens/bkmybs-mali-yonetim/components/tabs/DosyalarVeFaturalariTab'
+import BkmybsMaliYonetimScreen from '@renderer/screens/mali-yonetim/index.screen'
+import { DosyalarVeFaturalariTab } from '@renderer/screens/mali-yonetim/components/tabs/DosyalarVeFaturalariTab'
 
 const DosyalarVeFaturalariWrapper: React.FC = () => {
   return React.createElement(DosyalarVeFaturalariTab, { activeRole: 'mali_hizmetler' })

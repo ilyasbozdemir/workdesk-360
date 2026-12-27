@@ -4,6 +4,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copyToClipboard } from '../../../utils/copyToClipboard'
 import { formatMoney } from '@renderer/utils/formatters'
 import { STEP_LABELS } from '@renderer/constants/stepLabels'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface TableStat {
   tableName: string
@@ -255,7 +256,10 @@ export function useDosyaScreenData() {
     try {
       await window.electron.ipcRenderer.invoke('updater:quit-and-install')
     } catch (err: any) {
-      alert('Güncelleme yüklenirken hata oluştu: ' + err.message)
+      await dialogs.alert({
+        message: 'Güncelleme yüklenirken hata oluştu: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 

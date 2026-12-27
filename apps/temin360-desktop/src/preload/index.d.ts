@@ -94,6 +94,21 @@ declare global {
         markNotificationRead: (id: string) => Promise<void>
         markAllNotificationsRead: () => Promise<void>
       }
+      notifications?: {
+        getStatus: () => Promise<any>
+        scanNow: () => Promise<any>
+        updateConfig: (partial: {
+          enabled?: boolean
+          desktopNotificationsEnabled?: boolean
+          launchAtLogin?: boolean
+          startHidden?: boolean
+          minimizeToTray?: boolean
+          notificationConsentAsked?: boolean
+          intervalMs?: number
+          staleDaysThreshold?: number
+          upcomingDaysThreshold?: number
+        }) => Promise<any>
+      }
       telemetry?: {
         trackEvent: (payload: {
           event: string

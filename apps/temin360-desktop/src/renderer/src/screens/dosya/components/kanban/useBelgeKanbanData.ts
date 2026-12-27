@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 import { BelgeKanbanItem, BelgeKanbanStatus } from './belgeKanbanTypes'
 import { StatusFilterType } from '../CiktiStatusFilterTabs'
 import { normalizeForMatch } from '@renderer/utils/formatters'

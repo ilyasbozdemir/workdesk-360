@@ -108,7 +108,9 @@ export interface ProcurementFileProps {
 
     investmentProjectNumber?: string;
     projectId?: number;
+    projectCode?: string;
     projectName?: string;
+    projectColor?: string;
 
     tags?: string[];
     hasAdvancePayment?: boolean;
@@ -145,6 +147,11 @@ export interface ProcurementFileProps {
     preparingPersonnelId?: number;
     requestingPersonnelId?: number;
     presentingPersonnelId?: number;
+    contactPersonName?: string;
+    approvingPersonnelName?: string;
+    presentingPersonnelName?: string;
+    preparingPersonnelName?: string;
+    requestingPersonnelName?: string;
 
     stageId?: number;
     legislationId?: number;

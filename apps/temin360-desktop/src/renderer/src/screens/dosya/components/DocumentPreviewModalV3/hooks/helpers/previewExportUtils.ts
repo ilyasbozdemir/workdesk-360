@@ -23,6 +23,7 @@ import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { buildExportFileName } from '../../../../../../utils/exportFileName'
 import { formatDateString } from '../../../../contextBuilder/dateHelpers'
 import { Personel } from '../../types'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface BuildProjectedDocumentDataParams {
   templateKey: TemplateKey | string
@@ -414,8 +415,11 @@ export async function saveDocumentToDb({
   // Dosya genelinde sunulacak makamı ve evrak sayısını yalnızca genel (firma dışı) belge güncellemelerinde senkronize et.
   const isSnapshotLocked = formData.snapshot?.locked === true || Boolean(savedRecord?.isLocked)
   if (activeDosyaId && scopeType === 'general' && !isSnapshotLocked && window.electron?.ipcRenderer) {
-    const dossierSets: string[] = []
-    const dossierParams: unknown[] = []
+    const headerPatch: {
+      sunulacakMakam?: string
+      evrakSayisi?: string
+      teminNo?: string
+    } = {}
 
     if (explicitMakam && String(explicitMakam).trim().length > 0) {
       const trimmedMakam = String(explicitMakam).trim()
@@ -423,8 +427,7 @@ export async function saveDocumentToDb({
         ? String(currentDosyaRecord.sunulacak_makam ?? '').trim()
         : null
       if (!currentDosyaRecord || existingMakam !== trimmedMakam) {
-        dossierSets.push('sunulacak_makam = ?')
-        dossierParams.push(trimmedMakam)
+        headerPatch.sunulacakMakam = trimmedMakam
       }
     }
 
@@ -456,31 +459,25 @@ export async function saveDocumentToDb({
         ? String(currentDosyaRecord.temin_no ?? '').trim()
         : null
       if (!currentDosyaRecord || existingEvrak !== explicitEvrakSayisi) {
-        dossierSets.push('evrak_sayisi = ?')
-        dossierParams.push(explicitEvrakSayisi)
+        headerPatch.evrakSayisi = explicitEvrakSayisi
       }
       if (nextTeminNo && (!currentDosyaRecord || existingTeminNo !== nextTeminNo)) {
-        dossierSets.push('temin_no = ?')
-        dossierParams.push(nextTeminNo)
+        headerPatch.teminNo = nextTeminNo
       }
     }
 
-    if (dossierSets.length > 0) {
-      dossierSets.push('updated_at = CURRENT_TIMESTAMP')
-      dossierParams.push(activeDosyaId)
+    if (Object.keys(headerPatch).length > 0) {
       try {
-        const txRes = await window.electron.ipcRenderer.invoke('db:transaction', [
-          {
-            sql: `UPDATE DATA_TeminDosyasi SET ${dossierSets.join(', ')} WHERE id = ?`,
-            params: dossierParams
-          }
-        ])
-        if (txRes && txRes.success === false) {
+        const syncRes = await getProcurementClient().syncPreviewDossierHeader({
+          dosyaId: activeDosyaId,
+          ...headerPatch
+        })
+        if (syncRes && syncRes.success === false) {
           console.warn(
             '[saveDocumentToDb] Dosya üst verisi (sunulacak_makam/evrak_sayisi) güncellenemedi:',
-            txRes.error || 'Bilinmeyen yazma hatası'
+            syncRes.error?.message || 'Bilinmeyen yazma hatası'
           )
-        } else if (txRes?.changes === undefined || Number(txRes.changes) > 0) {
+        } else if (syncRes?.data?.updated) {
           InstitutionalHeaderProvider.clearCache(activeDosyaId)
           emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
         }
@@ -524,7 +521,7 @@ export async function exportDocumentPdf({
       defaultFilename
     })
     if (res && res.success) {
-      alert('PDF başarıyla kaydedildi.')
+      await dialogs.alert({ message: 'PDF başarıyla kaydedildi.', variant: 'success' })
       return
     }
   } catch {
@@ -562,7 +559,7 @@ export async function exportDocumentDocx({
     defaultFilename
   })
   if (res && res.success) {
-    alert('Word (DOCX) belgesi başarıyla kaydedildi.')
+    await dialogs.alert({ message: 'Word (DOCX) belgesi başarıyla kaydedildi.', variant: 'success' })
   }
 }
 

@@ -1,6 +1,6 @@
 import React from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { useProjelerScreen } from './useProjelerScreen'
+import { useProjelerScreen } from './index.hooks'
 import { ProjeHeaderAndKPIs } from './components/ProjeHeaderAndKPIs'
 import { ProjeCardGrid } from './components/ProjeCardGrid'
 import { ProjeDetailModal } from './components/ProjeDetailModal'

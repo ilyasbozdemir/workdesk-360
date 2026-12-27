@@ -8,7 +8,7 @@ import {
   normalizeKanbanStageId,
   persistDossierKanbanStage
 } from './kanbanStages'
-import type { TeminDosyasi } from '../../../dosyalar/dosyalar.hooks'
+import type { TeminDosyasi } from '../../../dosyalar/index.hooks'
 
 export interface TakipKanbanBoardProps {
   dosyalar: TeminDosyasi[]

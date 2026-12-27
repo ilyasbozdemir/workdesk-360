@@ -13,7 +13,7 @@ import {
   BookOpen
 } from 'lucide-react'
 import { formatCurrency } from '@renderer/utils/formatters'
-import { loadRealBkmybsData } from '@renderer/services/finance/bkmybsDataService'
+import { loadRealBkmybsData } from '@renderer/services/finance/maliYonetimDataService'
 
 export interface RealTertipItem {
   id: string | number

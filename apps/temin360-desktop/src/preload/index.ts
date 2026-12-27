@@ -296,12 +296,75 @@ const allowedChannels = new Set([
   'procurement:items:duplicate',
   'procurement:items:sync-library',
   'procurement:files:list',
+  'procurement:budget-ceiling:summary',
+  'procurement:calendar:list-dossiers',
+  'procurement:closing:set-lock',
+  'procurement:closing:close',
+  'procurement:closing:update-ekap',
+  'procurement:preview:dosya-lists',
+  'procurement:preview:reference-lists',
+  'procurement:preview:kurum-info',
+  'procurement:preview:preload-document',
+  'procurement:preview:sync-dossier-header',
+  'procurement:ihtiyac-raporu:list',
+  'procurement:ihtiyac-raporu:get',
+  'procurement:ihtiyac-raporu:get-kalemler',
+  'procurement:ihtiyac-raporu:next-no',
+  'procurement:ihtiyac-raporu:create',
+  'procurement:ihtiyac-raporu:update',
+  'procurement:ihtiyac-raporu:save-kalemler',
+  'procurement:ihtiyac-raporu:delete',
+  'procurement:ihtiyac-raporu:duplicate',
+  'procurement:ihtiyac-raporu:save-snapshot',
+  'procurement:ihtiyac-raporu:link-to-dosya',
+  'procurement:ihtiyac-raporu:unlink-from-dosya',
+  'procurement:ihtiyac-raporu:dosya-options',
+  'procurement:ihtiyac-raporu:linked-for-dosya',
+  'procurement:birimler:list',
+  'procurement:birimler:list-personel',
+  'procurement:birimler:list-kurumsal-kodlar',
+  'procurement:birimler:create',
+  'procurement:birimler:update',
+  'procurement:birimler:delete',
+  'procurement:birimler:add-personel',
+  'procurement:birimler:assign-personel',
+  'procurement:birimler:remove-personel',
+  'procurement:mali-yonetim:load-overview',
+  'procurement:mali-yonetim:list-dosya-faturalar',
+  'procurement:mali-yonetim:save-fatura',
+  'procurement:mali-yonetim:toggle-fatura-durum',
+  'procurement:mali-yonetim:delete-fatura',
+  'procurement:mali-yonetim:toggle-sozlesme',
+  'procurement:mali-yonetim:toggle-dosya-lock',
+  'procurement:kurum:get',
+  'procurement:kurum:list',
+  'procurement:kurum:save',
+  'procurement:kurum:create',
+  'procurement:kurum:delete',
+  'procurement:butcekod:list',
+  'procurement:butcekod:create',
+  'procurement:butcekod:update',
+  'procurement:butcekod:delete',
+  'procurement:denetim-masasi:load-overview',
+  'procurement:denetim-masasi:load-dosya-detail',
+  'procurement:denetim-masasi:toggle-dosya-completed',
   'procurement:files:create',
   'procurement:files:update',
+  'procurement:files:delete',
+  'procurement:files:hard-delete',
+  'procurement:files:bulk-delete',
+  'procurement:files:bulk-hard-delete',
   'procurement:files:open',
   'procurement:files:next-number',
   'procurement:files:counts',
   'procurement:files:clone',
+  'procurement:reference:wizard-bundle',
+  'procurement:reference:library-summary',
+  'procurement:reference:quick-create-unit',
+  'procurement:reference:mali-analiz-meta',
+  'procurement:reference:update-kurum-muhasebe',
+  'procurement:dosyalar:get-raw-by-id',
+  'procurement:dosyalar:inspector-meta',
   'procurement:documents:get-context',
   'procurement:documents:list-templates',
   'procurement:documents:preview',
@@ -343,7 +406,19 @@ const allowedChannels = new Set([
   // Şablon Doğrulama Channels
   'sablon-dogrulama:get',
   'sablon-dogrulama:list',
-  'sablon-dogrulama:save'
+  'sablon-dogrulama:save',
+  // Ambar, Stok, Hareket & TİF Channels
+  'ambar:list',
+  'ambar:create',
+  'ambar:update',
+  'ambar:delete',
+  'ambar:stok:list',
+  'ambar:hareket:list',
+  'ambar:hareket:create',
+  'ambar:tif:list',
+  'ambar:tif:create',
+  'ambar:tif:delete',
+  'ambar:tif:update-durum'
 ])
 
 // Native Dialogs synchronous bridge for standard alert() and confirm() APIs
@@ -390,6 +465,7 @@ const allowedListenChannels = new Set([
   'workspace:dirty-changed',
   'workspace:gdrive-status',
   'network:db-pushed',
+  'network:db-pulled',
   'sync:document-updated',
   'notifications:updated'
 ])
@@ -520,6 +596,10 @@ const api = {
     updateConfig: (partial: {
       enabled?: boolean
       desktopNotificationsEnabled?: boolean
+      launchAtLogin?: boolean
+      startHidden?: boolean
+      minimizeToTray?: boolean
+      notificationConsentAsked?: boolean
       intervalMs?: number
       staleDaysThreshold?: number
       upcomingDaysThreshold?: number

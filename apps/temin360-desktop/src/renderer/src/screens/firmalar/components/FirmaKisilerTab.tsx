@@ -21,7 +21,7 @@ import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
 import { dialogs } from '../../../components/ui/alertDialogContext'
-import { useFirmaKisileriHooks } from '../firmalar.hooks'
+import { useFirmaKisileriHooks } from '../index.hooks'
 import { cn } from '../../../utils/cn'
 
 interface Props {

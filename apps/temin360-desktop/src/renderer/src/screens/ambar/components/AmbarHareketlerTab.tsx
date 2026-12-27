@@ -1,6 +1,6 @@
 import React from 'react'
 import { ArrowDownLeft, ArrowUpRight, ShieldCheck, RotateCcw, AlertTriangle } from 'lucide-react'
-import { AmbarHareket } from '../ambar.hooks'
+import { AmbarHareket } from '../index.hooks'
 
 interface AmbarHareketlerTabProps {
   filteredHareketler: AmbarHareket[]

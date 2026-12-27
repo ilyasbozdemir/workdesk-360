@@ -4,6 +4,7 @@ import { X, GitCommit, RotateCcw, SplitSquareVertical, Clock } from 'lucide-reac
 import { KutuphaneBelgeSurum, kutuphaneService } from '../services/kutuphaneService'
 import { computeTextDiff, DiffChunk } from '../utils/simpleDiff'
 import { sanitizeHtml } from '../../../utils/sanitize'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface SurumGecmisiModalProps {
   isOpen: boolean
@@ -40,9 +41,10 @@ export function SurumGecmisiModal({
 
   const handleRestore = async (surum: KutuphaneBelgeSurum) => {
     if (
-      !confirm(
-        `"${surum.etiket}" sürümünü yeni bir sürüm olarak geri yüklemek istediğinize emin misiniz?`
-      )
+      !(await dialogs.confirm({
+        message: `"${surum.etiket}" sürümünü yeni bir sürüm olarak geri yüklemek istediğinize emin misiniz?`,
+        variant: 'warning'
+      }))
     )
       return
 
@@ -54,11 +56,11 @@ export function SurumGecmisiModal({
         icerik_html: surum.icerik_html,
         kosullar_json: surum.kosullar_json
       })
-      alert('Sürüm başarıyla geri yüklendi.')
+      await dialogs.alert({ message: 'Sürüm başarıyla geri yüklendi.', variant: 'success' })
       onRestore()
       onClose()
     } catch (err: any) {
-      alert('Geri yüklenemedi: ' + err.message)
+      await dialogs.alert({ message: 'Geri yüklenemedi: ' + err.message, variant: 'danger' })
     }
   }
 

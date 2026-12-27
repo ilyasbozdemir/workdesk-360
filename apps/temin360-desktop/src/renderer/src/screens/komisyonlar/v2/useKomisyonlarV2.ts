@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { resolveCommissionCategory } from '@temin360/document-templates'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   copyCommissionBetweenDossiers,
   applyInstitutionalTemplateToDossier,
@@ -283,10 +284,16 @@ export function useKomisyonlarV2() {
         queryClient.invalidateQueries({ queryKey: ['takip_komisyonlar'] })
         refetchDosyaList()
       } else {
-        alert('Kurumsal şablon aktarılırken hata: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Kurumsal şablon aktarılırken hata: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Aktarım hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Aktarım hatası: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
@@ -372,10 +379,16 @@ export function useKomisyonlarV2() {
         refetchGlobalHistory()
         setTimeout(() => setBulkFeedback(null), 5000)
       } else {
-        alert('Hata: ' + (res.error || 'Toplu aktarım başarısız oldu'))
+        await dialogs.alert({
+          message: 'Hata: ' + (res.error || 'Toplu aktarım başarısız oldu'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Toplu aktarım hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Toplu aktarım hatası: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsBulkApplying(false)
     }
@@ -402,10 +415,16 @@ export function useKomisyonlarV2() {
         refetchGlobalHistory()
         setTimeout(() => setBulkFeedback(null), 5000)
       } else {
-        alert('Fiş geri yükleme hatası: ' + (res.error || 'İşlem başarısız oldu'))
+        await dialogs.alert({
+          message: 'Fiş geri yükleme hatası: ' + (res.error || 'İşlem başarısız oldu'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Fiş geri yükleme hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Fiş geri yükleme hatası: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsBulkApplying(false)
     }

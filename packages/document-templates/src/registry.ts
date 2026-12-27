@@ -40,6 +40,7 @@ import { PiyasaFiyatArastirmaTutanagi } from "./templates/piyasa-fiyat-arastirma
 import { KabulEdilenTeklif } from "./templates/kabul-edilen-teklif";
 import { DogrudanTeminOnayBelgesi } from "./templates/dogrudan-temin-onay-belgesi";
 import { ButceSorgusu } from "./templates/butce-sorgusu";
+import { OdenekVeLimitDurumu } from "./templates/odenek-ve-limit-durumu";
 import { DogrudanTeminSozlesmesi } from "./templates/dogrudan-temin-sozlesmesi";
 import { SozlesmeyeDavet } from "./templates/sozlesmeye-davet";
 import { MuayeneKabulKomisyonu } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi";
@@ -84,6 +85,7 @@ import { dataMapping as piyasaFiyatArastirmaTutanagiMapping } from "./templates/
 import { dataMapping as kabulEdilenTeklifMapping } from "./templates/kabul-edilen-teklif/data.mapping";
 import { dataMapping as dogrudanTeminOnayBelgesiMapping } from "./templates/dogrudan-temin-onay-belgesi/data.mapping";
 import { dataMapping as butceSorgusuMapping } from "./templates/butce-sorgusu/data.mapping";
+import { dataMapping as odenekVeLimitDurumuMapping } from "./templates/odenek-ve-limit-durumu/data.mapping";
 import { dataMapping as dogrudanTeminSozlesmesiMapping } from "./templates/dogrudan-temin-sozlesmesi/data.mapping";
 import { dataMapping as sozlesmeyeDavetMapping } from "./templates/sozlesmeye-davet/data.mapping";
 import { dataMapping as muayeneKabulKomisyonuMapping } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/data.mapping";
@@ -693,6 +695,24 @@ export const templateRegistry = {
     capabilities: { ...DEFAULT_CAPS, supportsOlur: false, supportsLogos: true },
     standartFormAdi: "Bütçe Sorgusu",
   },
+  odenek_ve_limit_durumu: {
+    id: "odenek-ve-limit-durumu",
+    name: "OdenekVeLimitDurumu",
+    title: "Ödenek ve Limit Durumu",
+    category: "3-siparis-ve-sozlesme",
+    categoryLabel: "Sipariş & Sözleşme",
+    description:
+      "Bütçe sorgusu sonrası kullanılabilir ödenek, 22/d parasal limit ve yıllık %10 sınır durumunu Harcama Yetkilisine sunan özet onay belgesi",
+    component: OdenekVeLimitDurumu,
+    orientation: "portrait",
+    group: "olur_onay",
+    workflowProfile: "olur_onay",
+    dataMapping: odenekVeLimitDurumuMapping,
+    mapping: odenekVeLimitDurumuMapping,
+    version: 1,
+    capabilities: { ...DEFAULT_CAPS, supportsOlur: true, supportsLogos: true },
+    standartFormAdi: "Ödenek ve Limit Durumu",
+  },
   dogrudan_temin_sozlesmesi: {
     id: "dogrudan-temin-sozlesmesi",
     name: "DogrudanTeminSozlesmesi",
@@ -1070,6 +1090,8 @@ const REGISTRY_LOOKUP: Record<string, TemplateKey> = {
   "dogrudan-temin-onay-belgesi": "dogrudan_temin_onay_belgesi",
   "dogrudan-temin-sonuc-onay-belgesi": "dogrudan_temin_onay_belgesi",
   "butce-sorgusu": "butce_sorgusu",
+  "odenek-ve-limit-durumu": "odenek_ve_limit_durumu",
+  odenek_ve_limit_durumu: "odenek_ve_limit_durumu",
   "dogrudan-temin-sozlesmesi": "dogrudan_temin_sozlesmesi",
   "sozlesmeye-davet": "sozlesmeye_davet",
   "muayene-kabul-tutanagi": "muayene_kabul_tutanagi",

@@ -54,16 +54,26 @@ interface ModuleStoreState {
 
 const DEFAULT_RETENTION_DAYS = 30
 
+/** Ücretsiz sürümde her zaman aktif olan çekirdek modül ID'leri */
+const CORE_INCLUDED_MODULE_IDS = new Set([
+  'kik-dogrudan-temin-22d',
+  'piyasa-fiyat-istekli-havuzu',
+  'muayene-kabul-tasinir-tif',
+  'harcama-kik-limit-takibi'
+])
+
 export const useModuleStore = create<ModuleStoreState>()(
   persist(
     (set, get) => ({
       installedIds: IS_DT_EDITION
-        ? ['kik-dogrudan-temin-22d']
-        : ['kik-dogrudan-temin-22d', 'modul-personel-izin'],
+        ? Array.from(CORE_INCLUDED_MODULE_IDS)
+        : [...Array.from(CORE_INCLUDED_MODULE_IDS), 'modul-personel-izin'],
       trashedModules: {},
       defaultRetentionDays: DEFAULT_RETENTION_DAYS,
 
-      isInstalled: (id: string) => isModuleAllowedInEdition(id) && get().installedIds.includes(id),
+      isInstalled: (id: string) =>
+        isModuleAllowedInEdition(id) &&
+        (CORE_INCLUDED_MODULE_IDS.has(id) || get().installedIds.includes(id)),
 
       isTrashed: (id: string) => {
         const item = get().trashedModules[id]
@@ -99,6 +109,7 @@ export const useModuleStore = create<ModuleStoreState>()(
       },
 
       trashModule: (id: string, customRetentionDays?: number) => {
+        if (CORE_INCLUDED_MODULE_IDS.has(id)) return
         const days = customRetentionDays || get().defaultRetentionDays || DEFAULT_RETENTION_DAYS
         set((state) => {
           const trashedAtDate = new Date()
@@ -137,6 +148,7 @@ export const useModuleStore = create<ModuleStoreState>()(
       },
 
       permanentlyDeleteModule: (id: string) => {
+        if (CORE_INCLUDED_MODULE_IDS.has(id)) return
         set((state) => {
           const nextTrashed = { ...state.trashedModules }
           delete nextTrashed[id]

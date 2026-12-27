@@ -13,6 +13,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/Popover'
 import { useNavigate } from '@tanstack/react-router'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from '../../../utils/cn'
 import { APP_ROUTES } from '../../../constants/routeConstants'
@@ -82,61 +83,43 @@ export function DosyaHizliIcerikPopover({
   const { setActiveDosyaId } = useWorkspaceStore()
   const navigate = useNavigate()
 
-  // 1. Fetch Items for this dossier
+  // 1. Fetch Items for this dossier via @temin360/direct-procurement-core
   const { data: kalemler = [], isLoading: isLoadingKalemler } = useQuery<KalemItem[]>({
     queryKey: ['popover_kalemler', dosya?.id],
     queryFn: async () => {
       if (!dosya?.id || !window.electron) return []
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT tk.*
-         FROM DATA_TeminKalem tk 
-         WHERE (tk.temin_dosya_id = ? OR tk.dosya_id = ?) 
-         ORDER BY COALESCE(tk.sira_no, tk.id) ASC`,
-        [dosya.id, dosya.id]
-      )
-      return res?.success && Array.isArray(res.data) ? res.data : []
+      const res = await getProcurementClient().fetchDossierItemBundle(Number(dosya.id))
+      return res.success && Array.isArray(res.data?.items)
+        ? (res.data.items as unknown as KalemItem[])
+        : []
     },
     enabled: !!dosya?.id
   })
 
-  // 2. Fetch Firms and calculate proposal totals for this dossier
+  // 2. Fetch Firms and calculate proposal totals for this dossier via @temin360/direct-procurement-core
   const { data: firmalar = [], isLoading: isLoadingFirmalar } = useQuery<FirmaItem[]>({
     queryKey: ['popover_firmalar', dosya?.id],
     queryFn: async () => {
       if (!dosya?.id || !window.electron) return []
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-           df.id as temin_firma_id,
-           df.id,
-           df.firma_id,
-           df.teklif_durumu,
-           CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazanan_mi,
-           df.yasaklilik_durumu,
-           COALESCE(NULLIF(df.unvan, ''), NULLIF(f.unvan, ''), 'İstekli Firma') as unvan,
-           f.vergi_no,
-           f.telefon,
-           f.email,
-           f.il,
-           (
-             SELECT SUM(COALESCE(tkt.birim_fiyat, 0) * COALESCE(tk.miktar, 1))
-             FROM DATA_TeminKalemTeklif tkt
-             LEFT JOIN DATA_TeminKalem tk ON tkt.temin_kalem_id = tk.id
-             WHERE tkt.temin_firma_id = df.id
-           ) as toplam_teklif
-         FROM DATA_TeminFirma df 
-         LEFT JOIN TANIM_Firma f ON df.firma_id = f.id 
-         WHERE df.temin_dosya_id = ? AND (df.aktif_mi IS NULL OR df.aktif_mi = 1)
-         ORDER BY df.id ASC`,
-        [dosya.id]
-      )
-      return res?.success && Array.isArray(res.data) ? res.data : []
+      const res = await getProcurementClient().listDossierFirms(Number(dosya.id))
+      if (!res.success || !Array.isArray(res.data)) return []
+      return res.data.map((df: any) => ({
+        ...df,
+        temin_firma_id: df.id,
+        kazanan_mi: df.teklif_durumu === 'Kazandı' ? 1 : 0,
+        unvan: df.unvan || 'İstekli Firma',
+        toplam_teklif:
+          df.teklif_toplami_try_kurus != null
+            ? Number(df.teklif_toplami_try_kurus) / 100
+            : df.teklif_toplami_kurus != null
+              ? Number(df.teklif_toplami_kurus) / 100
+              : 0
+      })) as FirmaItem[]
     },
     enabled: !!dosya?.id
   })
 
-  // 3. Fetch System Pool Summary (Registered general materials & firms)
+  // 3. Fetch System Pool Summary via Main Composition Root IPC
   const { data: poolData } = useQuery<PoolSummary>({
     queryKey: ['popover_system_pool'],
     queryFn: async () => {
@@ -149,29 +132,15 @@ export function DosyaHizliIcerikPopover({
         }
       }
       try {
-        const [kRes, fRes, kSample, fSample] = await Promise.all([
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT COUNT(*) as count FROM TANIM_Kalem WHERE aktif_mi = 1'
-          ),
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT COUNT(*) as count FROM TANIM_Firma WHERE aktif_mi = 1'
-          ),
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT id, kalem_adi, birim, tasinir_kodu FROM TANIM_Kalem WHERE aktif_mi = 1 ORDER BY id DESC LIMIT 3'
-          ),
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT id, unvan, il, vergi_no FROM TANIM_Firma WHERE aktif_mi = 1 ORDER BY id DESC LIMIT 3'
-          )
-        ])
+        const res = await window.electron.ipcRenderer.invoke('procurement:reference:library-summary')
+        if (!res?.success || !res.data) {
+          return { kalemCount: 0, firmaCount: 0, sampleKalemler: [], sampleFirmalar: [] }
+        }
         return {
-          kalemCount: kRes?.success && kRes.data?.[0]?.count ? Number(kRes.data[0].count) : 0,
-          firmaCount: fRes?.success && fRes.data?.[0]?.count ? Number(fRes.data[0].count) : 0,
-          sampleKalemler: kSample?.success && Array.isArray(kSample.data) ? kSample.data : [],
-          sampleFirmalar: fSample?.success && Array.isArray(fSample.data) ? fSample.data : []
+          kalemCount: Number(res.data.totalKalem || 0),
+          firmaCount: Number(res.data.totalFirma || 0),
+          sampleKalemler: Array.isArray(res.data.sampleKalemler) ? res.data.sampleKalemler : [],
+          sampleFirmalar: Array.isArray(res.data.sampleFirmalar) ? res.data.sampleFirmalar : []
         }
       } catch {
         return {

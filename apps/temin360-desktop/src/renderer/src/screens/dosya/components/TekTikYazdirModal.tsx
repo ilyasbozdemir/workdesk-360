@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react'
-import { Sablon } from '../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../sablonlar/index.hooks'
 import {
   usePrintQueueStore,
   CURRENT_APP_VERSION,
@@ -19,6 +19,7 @@ import {
 import { CiktiWizardVisibilityStep } from './tek-tik-yazdir/CiktiWizardVisibilityStep'
 import { CiktiWizardReviewStep } from './tek-tik-yazdir/CiktiWizardReviewStep'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface TekTikYazdirModalProps {
   isOpen: boolean
@@ -192,13 +193,14 @@ export function TekTikYazdirModal({
     setSelectedIds(new Set(readyIds))
   }
 
-  const handleUnlock = (sablon: Sablon, e: React.MouseEvent): void => {
+  const handleUnlock = async (sablon: Sablon, e: React.MouseEvent): Promise<void> => {
     e.stopPropagation()
     if (!activeDosyaId) return
     const docKey = (sablon.dosya_adi || '').replace(/\.html$/, '')
-    const confirmUnlock = window.confirm(
-      `"${sablon.ad}" belgesinin yazdırma kilidini açmak ve yeniden düzenlemeye izin vermek istiyor musunuz?`
-    )
+    const confirmUnlock = await dialogs.confirm({
+      message: `"${sablon.ad}" belgesinin yazdırma kilidini açmak ve yeniden düzenlemeye izin vermek istiyor musunuz?`,
+      variant: 'warning'
+    })
     if (confirmUnlock) {
       unlockDocument(activeDosyaId, docKey)
     }

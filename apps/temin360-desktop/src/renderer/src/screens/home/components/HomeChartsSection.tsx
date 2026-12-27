@@ -58,7 +58,7 @@ export const HomeChartsSection: React.FC<HomeChartsSectionProps> = ({
 
       <div className="w-full h-64 min-w-0 min-h-[256px]">
         {hasAylikData ? (
-          <ResponsiveContainer width="100%" height={256} minWidth={0}>
+          <ResponsiveContainer width="100%" height={256} minWidth={0} initialDimension={{ width: 600, height: 256 }}>
             <AreaChart data={aylikData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="homeSpendingGradient" x1="0" y1="0" x2="0" y2="1">

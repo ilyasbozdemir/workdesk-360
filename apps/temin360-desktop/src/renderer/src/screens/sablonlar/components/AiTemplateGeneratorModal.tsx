@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Sparkles, Loader2 } from 'lucide-react'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface AiTemplateGeneratorModalProps {
   isOpen: boolean
@@ -34,7 +35,10 @@ Mevcut Şablon HTML Kodu:
 ${currentHtml || 'Henüz boş.'}
 `
       if (!window.electron) {
-        alert('Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.')
+        await dialogs.alert({
+          message: 'Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.',
+          variant: 'warning'
+        })
         setIsGenerating(false)
         return
       }
@@ -50,10 +54,16 @@ ${currentHtml || 'Henüz boş.'}
         onClose()
         setPrompt('')
       } else {
-        alert('Hata: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Hata: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } catch (e: any) {
-      alert('Hata: ' + e.message)
+      await dialogs.alert({
+        message: 'Hata: ' + e.message,
+        variant: 'danger'
+      })
     } finally {
       setIsGenerating(false)
     }

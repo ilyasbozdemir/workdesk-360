@@ -7,7 +7,7 @@ import {
 } from '@temin360/direct-procurement-core'
 import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
 import { recordDiagnosticEvent } from './dossierDiagnosticsService'
-import { calculateInvoiceFinancials } from '../../screens/bkmybs-mali-yonetim/utils/invoiceFinancials'
+import { calculateInvoiceFinancials } from '../../screens/mali-yonetim/utils/invoiceFinancials'
 
 export const HESAPLAMA_ESASI_ORTALAMA = PRICING_BASIS_ORTALAMA
 export const HESAPLAMA_ESASI_EN_DUSUK = PRICING_BASIS_EN_DUSUK

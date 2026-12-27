@@ -7,7 +7,7 @@ import {
   PRICE_DIFF_CONFIG
 } from '../../../../utils/hesaplamalar'
 import { formatTutar } from '@renderer/utils/formatters'
-import { useAyarlarHooks } from '../../../ayarlar/ayarlar.hooks'
+import { useAyarlarHooks } from '../../../ayarlar/index.hooks'
 
 export function FiyatFarkiTab(): React.JSX.Element {
   const { settings } = useAyarlarHooks()

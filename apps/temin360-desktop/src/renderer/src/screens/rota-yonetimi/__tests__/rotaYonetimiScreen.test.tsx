@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import RotaYonetimiScreen from '../index.screen'
 
 // Mock Workspace Store
@@ -65,51 +65,58 @@ describe('RotaYonetimiScreen — Şablon Rota & Canlı Önizleme Testleri', () =
     }
   })
 
-  it('1. RotaYonetimiScreen başlığı ve canlı önizleme panelini varsayılan olarak açık render eder', async () => {
+  it('1. RotaYonetimiScreen başlığı ve Rota Ayarları sekmesini varsayılan olarak render eder', async () => {
     render(<RotaYonetimiScreen />)
 
     expect(screen.getByText('Şablon Bazlı Belge Rota & Görevli Yönetimi')).toBeTruthy()
     expect(screen.getByText('SLOT ROTA SİSTEMİ')).toBeTruthy()
-    expect(screen.getByText('Canlı Belge Önizlemesi')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Rota & Görevli Ayarları' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Canlı Belge Önizlemesi' })).toBeTruthy()
 
+    // Varsayılan sekme Rota & Görevli Ayarları
+    expect(screen.getByTestId('mock-rota-section')).toBeTruthy()
+    expect(screen.queryByTestId('mock-document-renderer')).toBeNull()
+  })
+
+  it('2. Rota Ayarları ve Canlı Belge Önizlemesi sekmeleri arasında geçiş çalışır', async () => {
+    render(<RotaYonetimiScreen />)
+
+    const previewTab = screen.getByRole('tab', { name: 'Canlı Belge Önizlemesi' })
+    const rotaTab = screen.getByRole('tab', { name: 'Rota & Görevli Ayarları' })
+
+    // Önizleme sekmesine geç
+    fireEvent.click(previewTab)
     const renderer = await screen.findByTestId('mock-document-renderer')
     expect(renderer).toBeTruthy()
-  })
+    expect(screen.queryByTestId('mock-rota-section')).toBeNull()
 
-  it('2. Önizleme panelini açıp kapatma (toggle) butonu çalışır', async () => {
-    render(<RotaYonetimiScreen />)
-
-    await screen.findByTestId('mock-document-renderer')
-
-    const toggleBtn = screen.getByTitle('Canlı A4 Önizleme Panelini Gizle')
-    expect(toggleBtn).toBeTruthy()
-
-    // Kapat
-    fireEvent.click(toggleBtn)
+    // Tekrar Rota sekmesine dön
+    fireEvent.click(rotaTab)
+    expect(screen.getByTestId('mock-rota-section')).toBeTruthy()
     expect(screen.queryByTestId('mock-document-renderer')).toBeNull()
-
-    // Tekrar Aç
-    const openBtn = screen.getByTitle('Canlı A4 Önizleme Panelini Aç')
-    fireEvent.click(openBtn)
-
-    const reopened = await screen.findByTestId('mock-document-renderer')
-    expect(reopened).toBeTruthy()
   })
 
-  it('3. Şablon arama kutusu şablon listesini filtreler', async () => {
+  it('3. Aramalı şablon select kutusu şablon listesini filtreler ve seçim yapar', async () => {
     render(<RotaYonetimiScreen />)
+
+    const combobox = screen.getByRole('combobox', { name: 'Belge şablonu seç' })
+    fireEvent.click(combobox)
 
     const searchInput = screen.getByPlaceholderText('Şablon ara...')
     expect(searchInput).toBeTruthy()
 
     fireEvent.change(searchInput, { target: { value: 'Muayene' } })
-    const matches = screen.getAllByText(/Muayene/i)
+    const matches = screen.getAllByRole('option', { name: /Muayene/i })
     expect(matches.length).toBeGreaterThan(0)
+
+    fireEvent.click(matches[0])
+    expect(screen.queryByPlaceholderText('Şablon ara...')).toBeNull()
   })
 
   it('4. Önizleme ölçek butonları DocumentRenderer ölçeğini günceller', async () => {
     render(<RotaYonetimiScreen />)
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Canlı Belge Önizlemesi' }))
     await screen.findByTestId('mock-document-renderer')
 
     const scaleBtn = screen.getByText('%55')
@@ -121,12 +128,23 @@ describe('RotaYonetimiScreen — Şablon Rota & Canlı Önizleme Testleri', () =
   })
 
   it('5. Rota editöründe yapılan değişiklikler DocumentRenderer önizleme verisine canlı aktarılır', async () => {
+    const { DocumentEngine } = await import('@worksuite-360/document-engine')
     render(<RotaYonetimiScreen />)
 
-    await screen.findByTestId('mock-document-renderer')
+    // Wait for initial async IPC and DocumentEngine loading effects to settle before editing form state
+    await waitFor(() => {
+      expect(window.electron.ipcRenderer.invoke).toHaveBeenCalled()
+      expect(DocumentEngine.loadOrCreateDocument).toHaveBeenCalled()
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    })
 
     const changeBtn = screen.getByText('Onaylayan Değiştir')
     fireEvent.click(changeBtn)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Canlı Belge Önizlemesi' }))
+    await screen.findByTestId('mock-document-renderer')
 
     await waitFor(() => {
       expect(screen.getByText('Onaylayan: Yeni Onaylayan')).toBeTruthy()

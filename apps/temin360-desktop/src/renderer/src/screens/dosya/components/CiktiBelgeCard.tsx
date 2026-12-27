@@ -10,7 +10,7 @@ import {
   Star,
   Unlock
 } from 'lucide-react'
-import { Sablon } from '../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../sablonlar/index.hooks'
 import { BelgeAksiyonlari } from '../../../components/ui/BelgeAksiyonlari'
 import { CURRENT_APP_VERSION } from '../../../store/printQueueStore'
 

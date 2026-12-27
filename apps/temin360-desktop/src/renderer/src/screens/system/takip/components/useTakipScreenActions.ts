@@ -1,8 +1,8 @@
 /* eslint-disable */
 import React, { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { TeminDosyasi } from "../../../dosyalar/dosyalar.hooks";
-import { useDosyalarHooks } from "../../../dosyalar/dosyalar.hooks";
+import type { TeminDosyasi } from "../../../dosyalar/index.hooks";
+import { useDosyalarHooks } from "../../../dosyalar/index.hooks";
 import { dialogs } from "../../../../components/ui/alertDialogContext";
 import { logActivity } from "../../../../utils/logger";
 import { useWorkspaceStore } from "../../../../store/workspaceStore";

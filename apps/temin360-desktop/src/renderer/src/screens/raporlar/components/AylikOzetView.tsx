@@ -1,6 +1,6 @@
 import React from 'react'
 import { Download, TrendingUp, BarChart2 } from 'lucide-react'
-import { useRaporlarData } from '../raporlar.hooks'
+import { useRaporlarData } from '../index.hooks'
 
 const AYLAR = [
   'Ocak',

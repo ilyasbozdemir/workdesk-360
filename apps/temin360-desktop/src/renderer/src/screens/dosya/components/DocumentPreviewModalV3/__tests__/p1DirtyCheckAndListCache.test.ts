@@ -89,21 +89,18 @@ describe('P1 Performans: Base64 Logo Dirty Check ve Dosya İçi Liste Önbelleğ
     it('aynı dosyada eşzamanlı ve tekrarlanan çağrılar tek IPC turunda çözülür; farklı dosyalar izole kalır; event sonrası temizlenir', async () => {
       let queryCount = 0
       let commissionVersion = 1
-      const invoke = vi.fn(async (_channel: string, sql: string, params: any[]) => {
+      const invoke = vi.fn(async (channel: string, payload?: { dosyaId?: number }) => {
         queryCount += 1
-        if (sql.includes('FROM TANIM_Personel')) {
-          return { success: true, data: [{ id: 1, ad_soyad: 'Ali Veli', unvan: 'Mühendis' }] }
-        }
-        if (sql.includes('FROM TANIM_Birim')) {
-          return { success: true, data: [{ id: 1, birim_adi: 'Fen İşleri' }] }
-        }
-        if (sql.includes('FROM DATA_TeminFirma')) {
-          return { success: true, data: [{ id: params[0] * 10, unvan: `Firma-${params[0]}` }] }
-        }
-        if (sql.includes('FROM DATA_TeminKomisyon')) {
+        const dosyaId = Number(payload?.dosyaId ?? 0)
+        if (channel === 'procurement:preview:dosya-lists') {
           return {
             success: true,
-            data: [{ id: 1, ad_soyad: `Üye-D${params[0]}-V${commissionVersion}` }]
+            data: {
+              personel: [{ id: 1, ad_soyad: 'Ali Veli', unvan: 'Mühendis' }],
+              birim: [{ id: 1, birim_adi: 'Fen İşleri' }],
+              firma: [{ id: dosyaId * 10, unvan: `Firma-${dosyaId}` }],
+              komisyon: [{ id: 1, ad_soyad: `Üye-D${dosyaId}-V${commissionVersion}` }]
+            }
           }
         }
         return { success: true, data: [] }
@@ -111,14 +108,14 @@ describe('P1 Performans: Base64 Logo Dirty Check ve Dosya İçi Liste Önbelleğ
 
       ;(globalThis as any).window.electron = { ipcRenderer: { invoke } }
 
-      // 1. Aynı dosya (101) için 3 eşzamanlı + 1 ardışık çağrı -> yalnızca 1 kez DB'ye (4 sorgu) gitmeli
+      // 1. Aynı dosya (101) için 3 eşzamanlı + 1 ardışık çağrı -> yalnızca 1 kez IPC turuna gitmeli
       const [a, b, c] = await Promise.all([
         loadDosyaLists(101),
         loadDosyaLists(101),
         loadDosyaLists(101)
       ])
       const d = await loadDosyaLists(101)
-      expect(queryCount).toBe(4)
+      expect(queryCount).toBe(1)
       expect(a.firma[0].unvan).toBe('Firma-101')
       expect(b).toBe(a)
       expect(c).toBe(a)
@@ -126,7 +123,7 @@ describe('P1 Performans: Base64 Logo Dirty Check ve Dosya İçi Liste Önbelleğ
 
       // 2. Farklı dosya (202) kendi verisini çeker, 101 ile karışmaz
       const d202 = await loadDosyaLists(202)
-      expect(queryCount).toBe(8)
+      expect(queryCount).toBe(2)
       expect(d202.firma[0].unvan).toBe('Firma-202')
       expect(d202.komisyon[0].ad_soyad).toBe('Üye-D202-V1')
 
@@ -135,28 +132,28 @@ describe('P1 Performans: Base64 Logo Dirty Check ve Dosya İçi Liste Önbelleğ
       emitAppEvent('commissions:changed', { dosyaId: 101 })
 
       const d202Again = await loadDosyaLists(202)
-      expect(queryCount).toBe(8) // 202 hâlâ cache'ten döndü!
+      expect(queryCount).toBe(2) // 202 hâlâ cache'ten döndü!
       expect(d202Again.komisyon[0].ad_soyad).toBe('Üye-D202-V1')
 
       const d101Fresh = await loadDosyaLists(101)
-      expect(queryCount).toBe(12) // 101 taze çekildi!
+      expect(queryCount).toBe(3) // 101 taze çekildi!
       expect(d101Fresh.komisyon[0].ad_soyad).toBe('Üye-D101-V2')
 
       // 4. Master data (settings:changed) olayı -> tüm dosyaların önbelleği temizlenir
       commissionVersion = 3
       emitAppEvent('settings:changed', {})
       const d202AfterMaster = await loadDosyaLists(202)
-      expect(queryCount).toBe(16)
+      expect(queryCount).toBe(4)
       expect(d202AfterMaster.komisyon[0].ad_soyad).toBe('Üye-D202-V3')
 
       // 5. Dosya kapat/aç (invalidateDosyaListsCache) ve forceRefresh her zaman güncel veriyi çeker
       invalidateDosyaListsCache(101)
       const d101Reopened = await loadDosyaLists(101)
-      expect(queryCount).toBe(20)
+      expect(queryCount).toBe(5)
       expect(d101Reopened.komisyon[0].ad_soyad).toBe('Üye-D101-V3')
 
       const d101Forced = await loadDosyaLists(101, { forceRefresh: true })
-      expect(queryCount).toBe(24)
+      expect(queryCount).toBe(6)
       expect(d101Forced.komisyon[0].ad_soyad).toBe('Üye-D101-V3')
 
       // 6. payload.dosyaId eksik veya farklı tipte (string) gelen dosya-kapsamlı event -> fail-safe tüm cache temizlenir
@@ -164,14 +161,14 @@ describe('P1 Performans: Base64 Logo Dirty Check ve Dosya İçi Liste Önbelleğ
       emitAppEvent('commissions:changed', {})
       const d101AfterMissingId = await loadDosyaLists(101)
       const d202AfterMissingId = await loadDosyaLists(202)
-      expect(queryCount).toBe(32)
+      expect(queryCount).toBe(8)
       expect(d101AfterMissingId.komisyon[0].ad_soyad).toBe('Üye-D101-V4')
       expect(d202AfterMissingId.komisyon[0].ad_soyad).toBe('Üye-D202-V4')
 
       commissionVersion = 5
       emitAppEvent('bids:changed', { dosyaId: '101' as any })
       const d101AfterStringId = await loadDosyaLists(101)
-      expect(queryCount).toBe(36)
+      expect(queryCount).toBe(9)
       expect(d101AfterStringId.komisyon[0].ad_soyad).toBe('Üye-D101-V5')
     })
   })

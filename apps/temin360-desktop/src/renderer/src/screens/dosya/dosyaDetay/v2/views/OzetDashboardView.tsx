@@ -265,11 +265,17 @@ export function OzetDashboardView({
     onSelectTab,
   ]);
 
+  const scrollToSurecAnaliz = (): void => {
+    document
+      .getElementById("dosya-surec-analiz")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const quickActions = [
     {
       title: "Süreç & Grafikler",
       desc: "Zaman çizelgesi, belgeler ve kazanım analizi",
-      onClick: () => onSelectTab("surec"),
+      onClick: scrollToSurecAnaliz,
       icon: FolderOpen,
       accent: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/15",
     },
@@ -412,7 +418,7 @@ export function OzetDashboardView({
           </p>
           <button
             type="button"
-            onClick={() => onSelectTab("surec")}
+            onClick={scrollToSurecAnaliz}
             className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 cursor-pointer"
           >
             Süreç grafiğini aç <ArrowRight className="h-3 w-3" />
@@ -557,14 +563,6 @@ export function OzetDashboardView({
                 );
               })}
             </div>
-
-            <DosyaProgressChecklistCard
-              dosyaId={dosyaId}
-              teminNo={activeDosya?.temin_no}
-              rawSablonTercihleri={activeDosya?.sablon_tercihleri}
-              evaluationInput={progressEvaluationInput}
-              disabled={Number(activeDosya?.is_locked) === 1}
-            />
           </div>
 
           {/* Denetim Masası Özeti & Yazdırma Durumu */}

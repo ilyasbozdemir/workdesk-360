@@ -1,6 +1,6 @@
 import React from 'react'
 import { Edit2, Trash2 } from 'lucide-react'
-import { BirimDonusum } from '../olcubirimleri.hooks'
+import { BirimDonusum } from '../index.hooks'
 import { cn } from '../../../utils/cn'
 
 interface DonusumlerTableProps {

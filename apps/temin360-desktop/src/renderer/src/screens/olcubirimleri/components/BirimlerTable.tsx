@@ -1,6 +1,6 @@
 import React from 'react'
 import { Star, Edit2, Trash2 } from 'lucide-react'
-import { OlcuBirimi, BIRIM_KATEGORILERI } from '../olcubirimleri.hooks'
+import { OlcuBirimi, BIRIM_KATEGORILERI } from '../index.hooks'
 import { getUnitIcon } from './BirimSelect'
 import { cn } from '../../../utils/cn'
 

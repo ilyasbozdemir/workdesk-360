@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useAyarlarHooks } from './ayarlar.hooks'
+import { useAyarlarHooks } from './index.hooks'
 import { menuItems } from './ayarlar.constants'
 import { Button } from '../../components/ui/Button'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -17,6 +17,7 @@ import { SyncTab } from './components/SyncTab'
 import { GenelTab } from './components/GenelTab'
 import { DocumentThemeTab } from './components/DocumentThemeTab'
 import { NewFeaturesTab } from './components/NewFeaturesTab'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 type TabType =
   | 'genel'
@@ -243,11 +244,17 @@ export default function AyarlarScreen(): React.ReactNode {
     try {
       await importSmtp()
       await reloadSettingsStore()
-      alert('SMTP Ayarları başarıyla içe aktarıldı.')
+      await dialogs.alert({
+        message: 'SMTP Ayarları başarıyla içe aktarıldı.',
+        variant: 'success'
+      })
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err)
       if (errorMsg !== 'İptal edildi') {
-        alert('İçe aktarma hatası: ' + errorMsg)
+        await dialogs.alert({
+          message: 'İçe aktarma hatası: ' + errorMsg,
+          variant: 'danger'
+        })
       }
     }
   }
@@ -255,11 +262,17 @@ export default function AyarlarScreen(): React.ReactNode {
   const handleExportSmtp = async (): Promise<void> => {
     try {
       await exportSmtp()
-      alert('SMTP Ayarları başarıyla dışa aktarıldı.')
+      await dialogs.alert({
+        message: 'SMTP Ayarları başarıyla dışa aktarıldı.',
+        variant: 'success'
+      })
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err)
       if (errorMsg !== 'İptal edildi') {
-        alert('Dışa aktarma hatası: ' + errorMsg)
+        await dialogs.alert({
+          message: 'Dışa aktarma hatası: ' + errorMsg,
+          variant: 'danger'
+        })
       }
     }
   }
@@ -332,9 +345,15 @@ export default function AyarlarScreen(): React.ReactNode {
 
       await saveSettings(dataToSave)
       await reloadSettingsStore()
-      alert('Ayarlar başarıyla kaydedildi.')
+      await dialogs.alert({
+        message: 'Ayarlar başarıyla kaydedildi.',
+        variant: 'success'
+      })
     } catch {
-      alert('Kaydetme hatası!')
+      await dialogs.alert({
+        message: 'Kaydetme hatası!',
+        variant: 'danger'
+      })
     } finally {
       setSaving(false)
     }

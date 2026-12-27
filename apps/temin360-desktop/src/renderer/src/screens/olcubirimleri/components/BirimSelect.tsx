@@ -15,7 +15,7 @@ import {
   Hash,
   Tag
 } from 'lucide-react'
-import { OlcuBirimi, BIRIM_KATEGORILERI } from '../olcubirimleri.hooks'
+import { OlcuBirimi, BIRIM_KATEGORILERI } from '../index.hooks'
 import { cn } from '../../../utils/cn'
 import { useClickOutside } from '../../../hooks/useClickOutside'
 

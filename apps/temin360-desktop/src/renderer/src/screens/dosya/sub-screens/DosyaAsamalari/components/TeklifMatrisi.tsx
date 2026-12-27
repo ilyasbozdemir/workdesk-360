@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { Link } from '@tanstack/react-router'
 import { AlertCircle, CheckCircle2, Coins, Eraser, TrendingUp } from 'lucide-react'
 import { TeklifMatrisiProps, FirmBasedEntryView, TableView } from './TeklifMatrisi/index'
@@ -45,7 +46,10 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
     if (!activeDosyaId) return
     const total = getEstimatedCostTotal()
     if (total <= 0) {
-      alert('Yaklaşık maliyet ₺0,00 olamaz. Lütfen önce geçerli teklif fiyatları girin.')
+      await dialogs.alert({
+        message: 'Yaklaşık maliyet ₺0,00 olamaz. Lütfen önce geçerli teklif fiyatları girin.',
+        variant: 'warning'
+      })
       return
     }
     setIsSaving(true)
@@ -64,10 +68,10 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
         setTimeout(() => setSaveSuccessMsg(null), 3500)
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        alert(res.error)
+        await dialogs.alert({ message: res.error, variant: 'danger' })
       }
     } catch (err: any) {
-      alert(err.message)
+      await dialogs.alert({ message: err.message, variant: 'danger' })
     } finally {
       setIsSaving(false)
     }
@@ -115,18 +119,20 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
     if (!onClearBids) return
     if (activeView === 'firm' && selectedFirmId !== null && selectedFirm) {
       if (
-        !confirm(
-          `"${selectedFirm.unvan}" firmasına ait tüm girilmiş birim fiyatları temizlemek istiyor musunuz?`
-        )
+        !(await dialogs.confirm({
+          message: `"${selectedFirm.unvan}" firmasına ait tüm girilmiş birim fiyatları temizlemek istiyor musunuz?`,
+          variant: 'warning'
+        }))
       ) {
         return
       }
       await onClearBids(selectedFirmId)
     } else {
       if (
-        !confirm(
-          'Tablodaki tüm firmalara ait girilmiş birim fiyatları temizlemek istiyor musunuz?'
-        )
+        !(await dialogs.confirm({
+          message: 'Tablodaki tüm firmalara ait girilmiş birim fiyatları temizlemek istiyor musunuz?',
+          variant: 'warning'
+        }))
       ) {
         return
       }

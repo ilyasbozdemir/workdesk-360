@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem
 } from './DropdownMenu'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface ExcelActionsProps {
   tableName: string
@@ -39,12 +40,21 @@ export function ExcelActions({
         customFileName
       )
       if (res.success) {
-        alert(`✅ ${entityTitle} listesi (${res.count} kayıt) başarıyla Excel dosyasına aktarıldı.`)
+        await dialogs.alert({
+          message: `✅ ${entityTitle} listesi (${res.count} kayıt) başarıyla Excel dosyasına aktarıldı.`,
+          variant: 'success'
+        })
       } else if (res.error && res.error !== 'İptal edildi') {
-        alert('Dışa aktarma hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'Dışa aktarma hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Dışa aktarılırken hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Dışa aktarılırken hata: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setLoading(false)
     }
@@ -59,12 +69,21 @@ export function ExcelActions({
         customFileName ? `${customFileName}_Sablon.xlsx` : undefined
       )
       if (res.success) {
-        alert(`✅ ${entityTitle} Excel veri giriş şablonu başarıyla indirildi.`)
+        await dialogs.alert({
+          message: `✅ ${entityTitle} Excel veri giriş şablonu başarıyla indirildi.`,
+          variant: 'success'
+        })
       } else if (res.error && res.error !== 'İptal edildi') {
-        alert('Şablon indirme hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'Şablon indirme hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Şablon indirilirken hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Şablon indirilirken hata: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setLoading(false)
     }
@@ -77,20 +96,28 @@ export function ExcelActions({
         uniqueCol
       })
       if (res.success) {
-        alert(
-          `✅ Excel İçe Aktarımı Tamamlandı!\n\n` +
+        await dialogs.alert({
+          message:
+            `✅ Excel İçe Aktarımı Tamamlandı!\n\n` +
             `• Toplam İşlenen: ${res.count} kayıt\n` +
             `• Yeni Eklenen: ${res.inserted || 0}\n` +
-            `• Güncellenen (Override): ${res.updated || 0}`
-        )
+            `• Güncellenen (Override): ${res.updated || 0}`,
+          variant: 'success'
+        })
         if (onImportSuccess) {
           onImportSuccess(res)
         }
       } else if (res.error && res.error !== 'İptal edildi') {
-        alert('İçe aktarma hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'İçe aktarma hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('İçe aktarılırken hata: ' + err.message)
+      await dialogs.alert({
+        message: 'İçe aktarılırken hata: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setLoading(false)
     }

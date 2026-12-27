@@ -10,6 +10,7 @@ import { ihtiyacListesiRoute } from "./templates/ihtiyac-listesi/route.definitio
 import { piyasaFiyatRoute } from "./templates/piyasa-fiyat-arastirma-tutanagi/route.definition";
 import { yaklasikMaliyetRoute } from "./templates/yaklasik-maliyet-cetveli/route.definition";
 import { onayBelgesiRoute } from "./templates/dogrudan-temin-onay-belgesi/route.definition";
+import { odenekVeLimitDurumuRoute } from "./templates/odenek-ve-limit-durumu/route.definition";
 import { komisyonGorevlendirmeRoute } from "./templates/komisyon-gorevlendirme-onayi/route.definition";
 import { muayeneKabulRoute } from "./templates/muayene-kabul-komisyonu-gorevlendirmesi/route.definition";
 import { luzumMuzekkeresiRoute } from "./templates/luzum-muzekkeresi/route.definition";
@@ -32,6 +33,7 @@ export {
   piyasaFiyatGorevlendirmeRoute,
   yaklasikMaliyetRoute,
   onayBelgesiRoute,
+  odenekVeLimitDurumuRoute,
   harcamaTalimatiRoute,
   harcamaPusulasiRoute,
   komisyonGorevlendirmeRoute,
@@ -123,6 +125,8 @@ const BASE_ROUTE_DEFINITIONS: ReadonlyArray<TemplateRouteDefinition> = [
   { ...birimFiyatCetveliRoute, templateId: "birim_fiyat_teklif_cetveli" },
   onayBelgesiRoute,
   { ...onayBelgesiRoute, templateId: "onay_belgesi" },
+  odenekVeLimitDurumuRoute,
+  { ...odenekVeLimitDurumuRoute, templateId: "odenek_ve_limit_durumu" },
   harcamaTalimatiRoute,
   { ...harcamaTalimatiRoute, templateId: "harcama_talimati" },
   harcamaPusulasiRoute,

@@ -137,7 +137,7 @@ export function TagBadge({
     <span
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-all select-none',
+        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-all',
         colorCls,
         onClick ? 'cursor-pointer hover:opacity-80 active:scale-95' : '',
         active ? 'ring-2 ring-offset-1 ring-blue-500 font-bold shadow-sm' : ''
@@ -177,7 +177,7 @@ export function ProjectBadge({
     <span
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all select-none bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700',
+        'inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700',
         onClick ? 'cursor-pointer hover:border-blue-400 hover:text-blue-600' : ''
       )}
     >
@@ -222,7 +222,7 @@ export function AktarimDurumBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800/80 shadow-2xs select-none',
+        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800/80 shadow-2xs',
         className
       )}
       title="Bu dosya önceki sistemden/arşivden olduğu gibi aktarılmıştır."

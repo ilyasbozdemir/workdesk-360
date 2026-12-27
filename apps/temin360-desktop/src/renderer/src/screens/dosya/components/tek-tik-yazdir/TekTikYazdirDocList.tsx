@@ -1,6 +1,6 @@
 import React from 'react'
 import { CheckSquare, Square, Lock, Unlock, CheckCircle2, AlertCircle } from 'lucide-react'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 import { usePrintQueueStore, CURRENT_APP_VERSION } from '../../../../store/printQueueStore'
 
 interface TekTikYazdirDocListProps {

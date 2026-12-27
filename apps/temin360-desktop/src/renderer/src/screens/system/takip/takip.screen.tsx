@@ -3,7 +3,7 @@ import React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { APP_ROUTES } from "../../../constants/routeConstants";
 import { useTabStore } from "../../../store/tabStore";
-import type { TeminDosyasi } from "../../dosyalar/dosyalar.hooks";
+import type { TeminDosyasi } from "../../dosyalar/index.hooks";
 
 import { useTakip } from "./components/useTakip";
 import { useTakipScreenActions } from "./components/useTakipScreenActions";

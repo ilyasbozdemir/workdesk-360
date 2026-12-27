@@ -4,7 +4,8 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { ExcelActions } from '../../components/ui/ExcelActions'
-import { useOkasKodHooks } from './okaskod.hooks'
+import { useOkasKodHooks } from './index.hooks'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { cn } from '../../utils/cn'
 
 // OKAS kod yapısı: 8 haneli sayısal
@@ -109,11 +110,17 @@ export default function OkasKodScreen(): React.JSX.Element {
   const handleKaydet = async (): Promise<void> => {
     const cleanKod = kod.replace(/\D/g, '').slice(0, 8)
     if (!cleanKod || cleanKod.length < 2) {
-      alert('Geçerli bir OKAS kodu girin (en az 2 hane).')
+      await dialogs.alert({
+        message: 'Geçerli bir OKAS kodu girin (en az 2 hane).',
+        variant: 'warning'
+      })
       return
     }
     if (!aciklama.trim()) {
-      alert('Açıklama alanı zorunludur.')
+      await dialogs.alert({
+        message: 'Açıklama alanı zorunludur.',
+        variant: 'warning'
+      })
       return
     }
     const parsed = parseOkasKod(cleanKod)

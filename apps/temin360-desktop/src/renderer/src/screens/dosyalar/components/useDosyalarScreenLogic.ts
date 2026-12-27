@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { matchesTurkishSearch } from '../../../../../shared/utils/turkishSearch'
-import { TeminDosyasi, useDosyalarHooks } from '../dosyalar.hooks'
+import { TeminDosyasi, useDosyalarHooks } from '../index.hooks'
 import { useProjeHooks } from '../../../hooks/useProjeHooks'
 import { useTabStore } from '../../../store/tabStore'
 import { useRouterState } from '@tanstack/react-router'

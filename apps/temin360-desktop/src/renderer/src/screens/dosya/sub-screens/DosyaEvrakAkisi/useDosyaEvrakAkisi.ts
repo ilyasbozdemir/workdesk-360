@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { useSettingsStore } from '@renderer/store/settingsStore'
 import { EvrakItem, DosyaSummaryInfo } from './types'
@@ -1015,7 +1016,10 @@ export function useDosyaEvrakAkisi() {
   // 6. İmzalı Belgeyi Sil
   const handleDeleteSignedDoc = useCallback(async (docId: number) => {
     if (!window.electron?.ipcRenderer) return
-    const confirmed = window.confirm('Bu imzalı belge kaydını dosyadan silmek istediğinize emin misiniz?')
+    const confirmed = await dialogs.confirm({
+      message: 'Bu imzalı belge kaydını dosyadan silmek istediğinize emin misiniz?',
+      variant: 'danger'
+    })
     if (!confirmed) return
 
     try {

@@ -14,6 +14,13 @@ function createTestDb(): Database.Database {
       yaklasik_maliyet REAL DEFAULT 0,
       firma_id INTEGER,
       teslim_tarihi TEXT,
+      son_teklif_verme_tarihi TEXT,
+      fatura_tarihi TEXT,
+      ekap_no TEXT,
+      is_ekap_sent INTEGER DEFAULT 0,
+      kayit_kaynagi TEXT DEFAULT 'yeni',
+      is_locked INTEGER DEFAULT 0,
+      lock_reason TEXT,
       is_deleted INTEGER DEFAULT 0,
       updated_at TEXT
     );
@@ -77,8 +84,8 @@ describe('NotificationManager', () => {
 
   it('tamamlanmış veya silinmiş dosyaları uyarmaz', () => {
     db.prepare(
-      `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, is_deleted)
-       VALUES ('2026/DT-DONE', 'Tamamlanan Dosya', 'tamamlandi', 5, 0, 0)`
+      `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, is_ekap_sent, is_deleted)
+       VALUES ('2026/DT-DONE', 'Tamamlanan Dosya', 'tamamlandi', 5, 0, 1, 0)`
     ).run()
     db.prepare(
       `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, is_deleted)
@@ -96,8 +103,8 @@ describe('NotificationManager', () => {
   it('duplicate bildirim üretmez ve çözülen uyarıyı otomatik okundu yapar', () => {
     const info = db
       .prepare(
-        `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, firma_id, updated_at)
-         VALUES ('2026/DT-2', 'Temizlik Hizmeti', 'aktif', 2, 0, 10, '2026-12-27')`
+        `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, firma_id, ekap_no, updated_at)
+         VALUES ('2026/DT-2', 'Temizlik Hizmeti', 'aktif', 2, 0, 10, '2026/99999', '2026-12-27')`
       )
       .run()
     const dosyaId = Number(info.lastInsertRowid)
@@ -128,5 +135,61 @@ describe('NotificationManager', () => {
       .prepare(`SELECT read_at FROM WORKFLOW_Notification WHERE id = ?`)
       .get(`scan:missing_amount:${dosyaId}`) as { read_at: string | null }
     expect(row.read_at).not.toBeNull()
+  })
+
+  it('EKAP DTN ve bildirim sorumluluğunu tespit eder, eski aktarım/kilitli dosyaları muaf tutar', () => {
+    // 1. Yeni aktif dosya — DTN yok
+    const info1 = db
+      .prepare(
+        `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, firma_id, ekap_no, is_ekap_sent, kayit_kaynagi, is_locked, updated_at)
+         VALUES ('2026/DT-NEW', 'Yeni Alım', 'aktif', 2, 15000, 1, '', 0, 'yeni', 0, '2026-12-27')`
+      )
+      .run()
+    const newId = Number(info1.lastInsertRowid)
+    db.prepare(`INSERT INTO DATA_TeminKalem (temin_dosya_id) VALUES (?)`).run(newId)
+    db.prepare(`INSERT INTO DATA_TeminFirma (temin_dosya_id) VALUES (?)`).run(newId)
+
+    // 2. Tamamlanmış yeni dosya — EKAP bildirimi yapılmamış
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, firma_id, ekap_no, is_ekap_sent, kayit_kaynagi, is_locked, updated_at)
+       VALUES ('2026/DT-DONE-EKAP', 'Biten Alım', 'tamamlandi', 5, 25000, 1, '2026/12345', 0, 'yeni', 0, '2026-12-27')`
+    ).run()
+
+    // 3. Eski sistemden aktarılmış dosya — MUAF
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, firma_id, ekap_no, is_ekap_sent, kayit_kaynagi, is_locked, lock_reason, updated_at)
+       VALUES ('2024/DT-OLD', 'Eski Dosya', 'aktif', 3, 0, NULL, '', 0, 'eski_sistem', 1, 'eski_aktarim_imzali', '2024-05-01')`
+    ).run()
+
+    const { findings } = collectWorkspaceFindings(db, { todayIso: '2026-12-27T10:00:00Z' })
+
+    const newRules = findings.filter((f) => f.dosyaId === newId).map((f) => f.ruleCode)
+    expect(newRules).toContain('missing_ekap_dtn')
+
+    const doneNotify = findings.filter((f) => f.title.includes('2026/DT-DONE-EKAP'))
+    expect(doneNotify).toHaveLength(1)
+    expect(doneNotify[0].ruleCode).toBe('missing_ekap_notification')
+    expect(doneNotify[0].type).toBe('error')
+
+    const oldFindings = findings.filter((f) => f.title.includes('2024/DT-OLD'))
+    expect(oldFindings).toHaveLength(0)
+  })
+
+  it('önceki dönemden kapatılmayan dosyalar için her ayın 10\'u (hafta sonu kaydırmalı) uyarısı üretir', () => {
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, firma_id, ekap_no, is_ekap_sent, kayit_kaynagi, is_locked, updated_at)
+       VALUES ('2026/DT-PRIOR', 'Önceki Ay Açık Dosya', 'aktif', 2, 12000, 1, '2026/55555', 0, 'yeni', 0, '2026-09-25')`
+    ).run()
+
+    // 2026-10-10 Cumartesi -> takip eden ilk resmi iş günü 2026-10-12 Pazartesi
+    const { findings } = collectWorkspaceFindings(db, {
+      todayIso: '2026-10-13T09:00:00Z'
+    })
+
+    const monthly = findings.filter((f) => f.ruleCode === 'unclosed_monthly_deadline')
+    expect(monthly).toHaveLength(1)
+    expect(monthly[0].type).toBe('error')
+    expect(monthly[0].message).toContain('12.10.2026')
+    expect(monthly[0].message).toContain('Cumartesi')
   })
 })

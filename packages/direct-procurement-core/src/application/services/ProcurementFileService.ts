@@ -13,6 +13,76 @@ import type {
     UpdateProcurementFileDto,
 } from "../dto/procurement-file/ProcurementFileDto";
 
+const EXTRA_WRITE_FIELD_KEYS = [
+    "description",
+    "openingDate",
+    "workDefinition",
+    "additionalHeaderLine",
+    "placeOfNeed",
+    "eBudget",
+    "functionalCode",
+    "accountingUnit",
+    "spendingUnit",
+    "financingCode",
+    "economicCode",
+    "tenderType",
+    "tenderMethod",
+    "hasSubcontractor",
+    "allowsPartialOffers",
+    "investmentProjectNumber",
+    "projectId",
+    "projectName",
+    "tags",
+    "hasAdvancePayment",
+    "isMultiYear",
+    "requiresContract",
+    "commissionSeedStatus",
+    "workDescriptionItems",
+    "estimatedCostCalculation",
+    "estimatedCostIncludesVat",
+    "vatRate",
+    "calculationBasis",
+    "commissionOpinion",
+    "isMedicalDeviceProcurement",
+    "contactPersonId",
+    "offerDeadline",
+    "deliveryDate",
+    "deliveryDays",
+    "budgetCode",
+    "procurementDate",
+    "winningCompanyId",
+    "approvingPersonnelId",
+    "preparingPersonnelId",
+    "requestingPersonnelId",
+    "presentingPersonnelId",
+    "stageId",
+    "legislationId",
+    "processTemplateId",
+    "notes",
+    "repetitionNumber",
+    "ekapNumber",
+    "isEkapSent",
+    "orderedDocuments",
+    "starredDocuments",
+    "skippedDocuments",
+    "source",
+    "transferGroupId",
+    "sourceRecordId",
+    "isLocked",
+    "lockReason",
+    "presentedAuthority",
+] as const;
+
+function pickDefinedExtraFields(dto: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const key of EXTRA_WRITE_FIELD_KEYS) {
+        if (key in dto && dto[key] !== undefined) {
+            out[key] = dto[key];
+        }
+    }
+    return out;
+}
+
 export class ProcurementFileService {
     constructor(private readonly repo: IProcurementFileRepository) {}
 
@@ -51,7 +121,31 @@ export class ProcurementFileService {
                 estimatedCost: dto.estimatedCost ?? 0,
             });
 
-            const saved = await this.repo.create(file);
+            const extraFields = pickDefinedExtraFields(dto as unknown as Record<string, unknown>);
+            if (extraFields.commissionSeedStatus === undefined) {
+                extraFields.commissionSeedStatus = 0;
+            }
+            const createPayload: Record<string, unknown> = {
+                ...file,
+                id: file.id,
+                subject: file.subject,
+                procurementType: file.procurementType,
+                procurementNumber: file.procurementNumber,
+                documentNumber: file.documentNumber,
+                budgetYear: file.budgetYear,
+                budgetType: file.budgetType,
+                unitId: file.unitId,
+                unitName: file.unitName,
+                contractType: file.contractType,
+                estimatedCost: file.estimatedCost,
+                status: dto.status ?? file.status,
+                deliveryDays: dto.deliveryDays !== undefined ? dto.deliveryDays : file.deliveryDays,
+                templatePreferences: dto.templatePreferences,
+                resolveNumberCollision: dto.resolveNumberCollision,
+                ...extraFields,
+            };
+
+            const saved = await this.repo.create(createPayload as any);
             return saved;
         } catch (error) {
             return failure(
@@ -90,6 +184,10 @@ export class ProcurementFileService {
             if (filter?.activeOnly) {
                 const active = await this.repo.findActiveFiles();
                 return success(active);
+            }
+            if (filter?.includeDeleted && this.repo.findAll) {
+                const all = await this.repo.findAll({ includeDeleted: true });
+                return success(all);
             }
             return this.repo.getAll();
         } catch (error) {
@@ -172,28 +270,34 @@ export class ProcurementFileService {
                       }
                     : dto.templatePreferences;
 
+            const extraFields = pickDefinedExtraFields(dto as unknown as Record<string, unknown>);
+
             const patchPayload: Record<string, unknown> = {
                 subject: file.subject,
-                description: dto.description !== undefined ? dto.description : file.description,
+                description:
+                    dto.description === null
+                        ? null
+                        : dto.description !== undefined
+                          ? dto.description
+                          : file.description,
                 procurementNumber: dto.procurementNumber ?? file.procurementNumber,
                 documentNumber: dto.documentNumber ?? file.documentNumber,
                 procurementType: dto.procurementType ?? file.procurementType,
                 budgetYear: dto.budgetYear ?? file.budgetYear,
                 budgetType: dto.budgetType ?? file.budgetType,
                 contractType: dto.contractType ?? file.contractType,
-                unitId: file.unitId,
-                unitName: file.unitName,
+                unitId: dto.unitId !== undefined ? dto.unitId : file.unitId,
+                unitName: dto.unitName !== undefined ? dto.unitName : file.unitName,
                 estimatedCost: file.estimatedCost,
-                deliveryDays: file.deliveryDays,
-                presentedAuthority: dto.presentedAuthority ?? file.presentedAuthority,
+                deliveryDays: dto.deliveryDays !== undefined ? dto.deliveryDays : file.deliveryDays,
+                presentedAuthority:
+                    dto.presentedAuthority !== undefined
+                        ? dto.presentedAuthority
+                        : file.presentedAuthority,
                 status: dto.status ?? file.status,
                 isLocked: dto.isLocked ?? file.isLocked,
                 lockReason: dto.lockReason !== undefined ? dto.lockReason : file.lockReason,
-                ...(dto.deliveryDate !== undefined ? { deliveryDate: dto.deliveryDate } : {}),
-                ...(dto.requiresContract !== undefined ? { requiresContract: dto.requiresContract } : {}),
-                ...(dto.calculationBasis !== undefined ? { calculationBasis: dto.calculationBasis } : {}),
                 ...(dto.estimatedCostDate !== undefined ? { estimatedCostDate: dto.estimatedCostDate } : {}),
-                ...(dto.procurementDate !== undefined ? { procurementDate: dto.procurementDate } : {}),
                 ...(dto.priceResearchApprovalStatus !== undefined
                     ? { priceResearchApprovalStatus: dto.priceResearchApprovalStatus }
                     : {}),
@@ -206,6 +310,7 @@ export class ProcurementFileService {
                 ...(dto.archiveShelfNo !== undefined ? { archiveShelfNo: dto.archiveShelfNo } : {}),
                 ...(dto.isClosed !== undefined ? { isClosed: dto.isClosed } : {}),
                 ...(mergedTemplatePrefs !== undefined ? { templatePreferences: mergedTemplatePrefs } : {}),
+                ...extraFields,
             };
 
             return this.repo.update(id, patchPayload as any);
@@ -253,5 +358,71 @@ export class ProcurementFileService {
                 }),
             );
         }
+    }
+
+    async deleteFile(id: number): Promise<Result<void, AppError>> {
+        if (!Number.isInteger(id) || id <= 0) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Geçerli bir dosya kimliği (id > 0) gereklidir.",
+                }),
+            );
+        }
+        return this.repo.delete(id);
+    }
+
+    async hardDeleteFile(id: number): Promise<Result<void, AppError>> {
+        if (!Number.isInteger(id) || id <= 0) {
+            return failure(
+                new AppError({
+                    code: "VALIDATION_ERROR",
+                    message: "Geçerli bir dosya kimliği (id > 0) gereklidir.",
+                }),
+            );
+        }
+        if (!this.repo.hardDelete) {
+            return failure(
+                new AppError({
+                    code: "NOT_SUPPORTED",
+                    message: "Kalıcı silme işlemi bu repository tarafından desteklenmiyor.",
+                }),
+            );
+        }
+        return this.repo.hardDelete(id);
+    }
+
+    async bulkDeleteFiles(ids: number[]): Promise<Result<void, AppError>> {
+        const validIds = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0)));
+        if (validIds.length === 0) return success(undefined);
+        if (this.repo.bulkDelete) {
+            return this.repo.bulkDelete(validIds);
+        }
+        for (const id of validIds) {
+            const res = await this.repo.delete(id);
+            if (!res.success) return res;
+        }
+        return success(undefined);
+    }
+
+    async bulkHardDeleteFiles(ids: number[]): Promise<Result<void, AppError>> {
+        const validIds = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0)));
+        if (validIds.length === 0) return success(undefined);
+        if (this.repo.bulkHardDelete) {
+            return this.repo.bulkHardDelete(validIds);
+        }
+        if (!this.repo.hardDelete) {
+            return failure(
+                new AppError({
+                    code: "NOT_SUPPORTED",
+                    message: "Toplu kalıcı silme işlemi bu repository tarafından desteklenmiyor.",
+                }),
+            );
+        }
+        for (const id of validIds) {
+            const res = await this.repo.hardDelete(id);
+            if (!res.success) return res;
+        }
+        return success(undefined);
     }
 }

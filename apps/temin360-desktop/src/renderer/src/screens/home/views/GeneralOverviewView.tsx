@@ -4,6 +4,7 @@ import { HomeKpiCards } from "../components/HomeKpiCards";
 import { HomeChartsSection } from "../components/HomeChartsSection";
 import { CostDistributionSection } from "../components/CostDistributionSection";
 import { HomeDenetimAnalizSection } from "../components/HomeDenetimAnalizSection";
+import { HomeUnclosedFilesBanner } from "../components/HomeUnclosedFilesBanner";
 import { InstitutionCardV2 } from "../components/InstitutionCardV2";
 import { AnnouncementsCardV2 } from "../components/AnnouncementsCardV2";
 import { KikLimitVeBirimAnalizSection } from "../components/KikLimitVeBirimAnalizSection";
@@ -132,6 +133,14 @@ export const GeneralOverviewView: React.FC<GeneralOverviewViewProps> = ({
         isLoading={isLoading}
         kikLimit={kikLimit}
         formatCurrency={formatCurrency}
+      />
+
+      {/* KAPATILMAYAN DOSYALAR & HER AYIN 10'U UYARI ŞERİDİ */}
+      <HomeUnclosedFilesBanner
+        dosyalar={filteredDosyalar}
+        onOpenClosingCenter={() => {
+          navigate({ to: APP_ROUTES.DOSYA_KAPATMA_MERKEZI });
+        }}
       />
 
       {/* İKİ SÜTUNLU OPERASYON PANELİ (Öncelikli: Aktif Dosyalar & Kurum Özeti) */}

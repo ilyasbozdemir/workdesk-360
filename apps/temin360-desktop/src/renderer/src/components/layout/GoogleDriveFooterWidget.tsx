@@ -21,6 +21,7 @@ import {
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function GoogleDriveFooterWidget(): React.JSX.Element | null {
   const { fileName, activeMeta } = useWorkspaceStore()
@@ -60,7 +61,11 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       const gdriveState = await window.electron.ipcRenderer
         .invoke('workspace:get-gdrive-state')
         .catch(() => null)
-      if (gdriveState?.disconnectedAt) {
+      const hasDrive =
+        !!settings?.gdriveAccessToken ||
+        !!settings?.gdriveRefreshToken ||
+        (!!settings?.gdriveClientId && !!settings?.gdriveClientSecret)
+      if (gdriveState?.disconnectedAt && !hasDrive) {
         setIsConfigured(false)
         setHasNewerVersion(false)
         setNewerFile(null)
@@ -69,10 +74,6 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
         setIsChecking(false)
         return
       }
-      const hasDrive =
-        !!settings?.gdriveAccessToken ||
-        !!settings?.gdriveRefreshToken ||
-        (!!settings?.gdriveClientId && !!settings?.gdriveClientSecret)
       setIsConfigured(hasDrive)
 
       if (!hasDrive) {
@@ -242,8 +243,15 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       setSyncActivity({ status: 'idle' })
     }
 
+    const handleConnected = (): void => {
+      if (!active) return
+      setAuthError(false)
+      void checkGoogleDriveUpdates(false)
+    }
+
     window.addEventListener('workspace-saved', handleSaved)
     window.addEventListener('gdrive-disconnected', handleDisconnected)
+    window.addEventListener('gdrive-connected', handleConnected)
 
     return () => {
       active = false
@@ -251,6 +259,7 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       clearInterval(interval)
       window.removeEventListener('workspace-saved', handleSaved)
       window.removeEventListener('gdrive-disconnected', handleDisconnected)
+      window.removeEventListener('gdrive-connected', handleConnected)
       if (typeof removeStatusListener === 'function') {
         removeStatusListener()
       }
@@ -271,15 +280,22 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
 
       if (res?.success) {
         setShowUpdateModal(false)
-        alert(
-          `🎉 Google Drive'dan başarıyla güncellendi!\n\n"${newerFile.name}" sürümü aktif edildi. Güvenlik için eski dosyanız (.bak) olarak korundu.`
-        )
+        await dialogs.alert({
+          message: `🎉 Google Drive'dan başarıyla güncellendi!\n\n"${newerFile.name}" sürümü aktif edildi. Güvenlik için eski dosyanız (.bak) olarak korundu.`,
+          variant: 'success'
+        })
         window.location.reload()
       } else {
-        alert(`Güncelleme yapılamadı:\n${res?.error || 'Bilinmeyen hata'}`)
+        await dialogs.alert({
+          message: `Güncelleme yapılamadı:\n${res?.error || 'Bilinmeyen hata'}`,
+          variant: 'danger'
+        })
       }
     } catch (err: unknown) {
-      alert(`İndirme hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`)
+      await dialogs.alert({
+        message: `İndirme hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`,
+        variant: 'danger'
+      })
     } finally {
       setIsUpdating(false)
     }

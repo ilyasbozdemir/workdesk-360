@@ -1,7 +1,7 @@
 import React from 'react'
 import { Sparkles } from 'lucide-react'
 import { cn } from '../../../utils/cn'
-import { parseButceKod } from '../butcekod.hooks'
+import { parseButceKod } from '../index.hooks'
 
 // Düzey Rozetleri & Renkleri
 export function ButceDuzeyRozeti({ duzey }: { duzey: number }): React.JSX.Element {

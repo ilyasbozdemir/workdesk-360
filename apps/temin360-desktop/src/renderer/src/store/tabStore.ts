@@ -57,6 +57,7 @@ export function getTabLabel(fullPath: string): string {
     return 'Kayıtlı Firmalar'
   }
   if (path.startsWith(APP_ROUTES.DENETIM_MASASI)) return 'Denetim Masası'
+  if (path.startsWith(APP_ROUTES.DOSYA_KAPATMA_MERKEZI)) return 'Dosya Kapatma & EKAP'
   if (path.startsWith(APP_ROUTES.PERSONEL)) return 'Personel Yönetimi'
   if (path.startsWith(APP_ROUTES.MEVZUAT)) {
     const query = fullPath.split('?')[1] || ''
@@ -124,7 +125,15 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.FATURA_VE_IRSALIYE)) return 'Fatura & İrsaliye'
   if (path.startsWith(APP_ROUTES.IMZALI_BELGELER)) return 'İmzalı Belgeler'
   if (path.startsWith(APP_ROUTES.HAKEDIS)) return 'Hakediş & Süreç Yönetimi'
-  if (path.startsWith(APP_ROUTES.TAKVIM)) return 'İhale & Termin Takvimi'
+  if (path.startsWith(APP_ROUTES.TAKVIM)) return 'Doğrudan Temin Takvimi'
+  if (path.startsWith(APP_ROUTES.BILDIRIMLER)) {
+    const query = fullPath.split('?')[1] || ''
+    const tab = new URLSearchParams(query).get('tab')
+    if (tab === 'closed') return 'Bildirimler — Kapattıklarım'
+    if (tab === 'ekap') return 'Bildirimler — EKAP / DTN'
+    if (tab === 'calendar') return 'Bildirimler — Takvim'
+    return 'Bildirim Merkezi'
+  }
   if (path.startsWith(APP_ROUTES.NOTLAR)) return 'Notlar & Yapılacaklar (To-Do)'
   if (path.startsWith(APP_ROUTES.HARCAMA_MERKEZI)) return 'Harcama Merkezi & İhale'
   if (path.startsWith(APP_ROUTES.DOSYA_KUNYE)) return 'Dosya Detayı'
@@ -232,6 +241,14 @@ export const useTabStore = create<TabState>((set, get) => ({
 
     // Check if the new path belongs to the Kurum family
     const cleanPath = path.split('?')[0]
+    // Hesaplama Araçları / Araçlar rotaları üst sekme çubuğuna eklenmez
+    if (
+      cleanPath.startsWith(APP_ROUTES.HESAPLAMA_ARACLARI) ||
+      cleanPath === '/araclar' ||
+      cleanPath.startsWith('/araclar/')
+    ) {
+      return
+    }
     const isKurumFamily = [
       APP_ROUTES.BIRIMLER,
       APP_ROUTES.PERSONEL,

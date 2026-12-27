@@ -1,4 +1,4 @@
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 import { getTemplateFieldMapping } from './ciktiWizardFieldMapping'
 import { TEMPLATE_REGISTRY } from '@temin360/document-templates'
 

@@ -10,7 +10,7 @@ import {
   getFirmaKimlik,
   getImzaSirkuleriDurumu,
   normalizeSqliteTimestamp
-} from '../firmalar.utils'
+} from '../index.utils'
 
 describe('firmalar.utils', () => {
   it('getImzaSirkuleriDurumu: geçerli, yaklaşan, süresi dolmuş ve boş tarihleri doğru sınıflandırır', () => {

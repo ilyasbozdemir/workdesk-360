@@ -22,10 +22,11 @@ import {
   Trash2
 } from 'lucide-react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { PozFiyatGecmisi, PozItem, usePozlarHooks } from './pozlar.hooks'
+import { PozFiyatGecmisi, PozItem, usePozlarHooks } from './index.hooks'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { Button } from '../../components/ui/Button'
 import { cn } from '../../utils/cn'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export default function PozDetayScreen(): React.JSX.Element {
   const search: any = useSearch({ strict: false })
@@ -82,12 +83,20 @@ export default function PozDetayScreen(): React.JSX.Element {
 
   const handleDelete = async () => {
     if (!poz || !poz.id) return
-    if (confirm(`"${poz.poz_no}" numaralı pozu silmek istediğinize emin misiniz?`)) {
+    if (
+      await dialogs.confirm({
+        message: `"${poz.poz_no}" numaralı pozu silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      })
+    ) {
       try {
         await deletePoz(poz.id)
         navigate({ to: APP_ROUTES.POZLAR })
       } catch (err: any) {
-        alert('Silinirken hata oluştu: ' + (err?.message || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Silinirken hata oluştu: ' + (err?.message || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     }
   }

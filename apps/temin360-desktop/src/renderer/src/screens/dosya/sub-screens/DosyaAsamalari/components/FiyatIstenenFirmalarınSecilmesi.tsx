@@ -10,7 +10,7 @@ import {
   MAX_FIRMS
 } from './FiyatIstenenFirmalari'
 import { FirmaFormScreen } from '../../../../firmalar/components/FirmaFormScreen'
-import type { FirmaInput } from '../../../../firmalar/firmalar.hooks'
+import type { FirmaInput } from '../../../../firmalar/index.hooks'
 
 const EMPTY_FIRMA_FORM: FirmaInput = {
   firma_kodu: '',

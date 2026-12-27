@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { emitAppEvent, onAppEvent } from '@renderer/utils/appEvents'
 import { documentPreloadService } from '@renderer/services/documentPreloadService'
@@ -451,12 +452,17 @@ export function useKomisyonAtama({
         setSaveSuccess(true)
         setTimeout(() => setSaveSuccess(false), 2000)
       } else {
-        alert(
-          'Komisyon Yönetiminde bu komisyon için atanmış personel bulunamadı. Lütfen Komisyon Yönetimi ekranından üyeleri atayınız.'
-        )
+        await dialogs.alert({
+          message:
+            'Komisyon Yönetiminde bu komisyon için atanmış personel bulunamadı. Lütfen Komisyon Yönetimi ekranından üyeleri atayınız.',
+          variant: 'warning'
+        })
       }
     } catch (err: any) {
-      alert('Komisyon Yönetiminden aktarım yapılırken hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Komisyon Yönetiminden aktarım yapılırken hata: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
@@ -736,7 +742,10 @@ export function useKomisyonAtama({
       setTimeout(() => setSaveSuccess(false), 2500)
       return true
     } catch (err: any) {
-      alert('Komisyon üyeleri kaydedilirken hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Komisyon üyeleri kaydedilirken hata: ' + err.message,
+        variant: 'danger'
+      })
       return false
     } finally {
       setSaving(false)
@@ -898,11 +907,13 @@ export function useKomisyonAtama({
       let selectedMode: 'missing_only' | 'replace' = 'missing_only'
 
       if (existingCount > 0) {
-        const ok = confirm(
-          `Bu dosyada halihazırda ${existingCount} adet komisyon kaydı bulunmaktadır.\n\n` +
+        const ok = await dialogs.confirm({
+          message:
+            `Bu dosyada halihazırda ${existingCount} adet komisyon kaydı bulunmaktadır.\n\n` +
             `• TAMAM: Mevcut atamaları korur, sadece eksik olan kurumsal varsayılan üyeleri ekler (Önerilen).\n` +
-            `• İPTAL: İşlemi iptal eder.`
-        )
+            `• İPTAL: İşlemi iptal eder.`,
+          variant: 'warning'
+        })
         if (!ok) return
         selectedMode = 'missing_only'
       }
@@ -914,11 +925,14 @@ export function useKomisyonAtama({
       })
 
       if (result.success) {
-        alert(
-          result.seededCount !== undefined && result.seededCount > 0
-            ? `Kurumsal varsayılan komisyonlardan ${result.seededCount} üye başarıyla aktarıldı.`
-            : 'Tüm kurumsal varsayılan üyeler zaten dosyada mevcut veya eklenecek yeni üye bulunamadı.'
-        )
+        await dialogs.alert({
+          message:
+            result.seededCount !== undefined && result.seededCount > 0
+              ? `Kurumsal varsayılan komisyonlardan ${result.seededCount} üye başarıyla aktarıldı.`
+              : 'Tüm kurumsal varsayılan üyeler zaten dosyada mevcut veya eklenecek yeni üye bulunamadı.',
+          variant:
+            result.seededCount !== undefined && result.seededCount > 0 ? 'success' : 'info'
+        })
         // Verileri tekrar yükle
         const kRes = await (window as any).electron.ipcRenderer.invoke(
           'db:query',
@@ -974,10 +988,17 @@ export function useKomisyonAtama({
         queryClient.invalidateQueries({ queryKey: ['komisyonlar'] })
         queryClient.invalidateQueries({ queryKey: ['komisyon_detay'] })
       } else {
-        alert('Varsayılan komisyon aktarımı başarısız oldu: ' + (result.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message:
+            'Varsayılan komisyon aktarımı başarısız oldu: ' + (result.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Varsayılan aktarımı hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Varsayılan aktarımı hatası: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setLoading(false)
     }
@@ -988,7 +1009,10 @@ export function useKomisyonAtama({
       setLoading(true)
       const prevData = await getLastDossierCommissions(activeDosyaId)
       if (!prevData || prevData.members.length === 0) {
-        alert('Daha önce komisyon atanmış bir dosya bulunamadı.')
+        await dialogs.alert({
+          message: 'Daha önce komisyon atanmış bir dosya bulunamadı.',
+          variant: 'warning'
+        })
         return
       }
 
@@ -1058,7 +1082,10 @@ export function useKomisyonAtama({
         )
       }
     } catch (err: any) {
-      alert('Önceki dosyadan aktarma hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Önceki dosyadan aktarma hatası: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setLoading(false)
     }
@@ -1069,11 +1096,13 @@ export function useKomisyonAtama({
       maliyetRows.filter((r) => Boolean(r.personelId)).length +
       muayeneRows.filter((r) => Boolean(r.personelId)).length
 
-    const confirmed = window.confirm(
-      selectedCount > 0
-        ? `Bu dosyadaki seçili komisyon kadrosu (${selectedCount} görevli kaydı):\n\n• Komisyonu BOŞ olan dosyalara doğrudan uygulanır.\n• Komisyonu zaten DOLU olan dosyalarda mevcut personel korunur; dosya açılışında onay bekleyen öneri olarak gösterilir.\n\nDevam etmek istiyor musunuz?`
-        : 'Sistemdeki aktif dosyalara varsayılan komisyon kadrosu öneri olarak gönderilecek (boş dosyalara doğrudan uygulanır).\n\nDevam etmek istiyor musunuz?'
-    )
+    const confirmed = await dialogs.confirm({
+      message:
+        selectedCount > 0
+          ? `Bu dosyadaki seçili komisyon kadrosu (${selectedCount} görevli kaydı):\n\n• Komisyonu BOŞ olan dosyalara doğrudan uygulanır.\n• Komisyonu zaten DOLU olan dosyalarda mevcut personel korunur; dosya açılışında onay bekleyen öneri olarak gösterilir.\n\nDevam etmek istiyor musunuz?`
+          : 'Sistemdeki aktif dosyalara varsayılan komisyon kadrosu öneri olarak gönderilecek (boş dosyalara doğrudan uygulanır).\n\nDevam etmek istiyor musunuz?',
+      variant: 'warning'
+    })
     if (!confirmed) return
 
     try {
@@ -1146,16 +1175,24 @@ export function useKomisyonAtama({
         queryClient.invalidateQueries({ queryKey: ['dosya-komisyon-history'] })
         setSaveSuccess(true)
         setTimeout(() => setSaveSuccess(false), 2500)
-        alert(
-          `✅ [${res.fisNo}] ${res.memberCount} görevli kadrosu işlendi:\n` +
+        await dialogs.alert({
+          message:
+            `✅ [${res.fisNo}] ${res.memberCount} görevli kadrosu işlendi:\n` +
             `• ${res.appliedEmptyCount || 0} boş dosyaya doğrudan uygulandı.\n` +
-            `• ${res.proposedExistingCount || 0} dolu dosyaya onay bekleyen öneri gönderildi (mevcut kadrolar korundu).`
-        )
+            `• ${res.proposedExistingCount || 0} dolu dosyaya onay bekleyen öneri gönderildi (mevcut kadrolar korundu).`,
+          variant: 'success'
+        })
       } else {
-        alert('Hata: ' + (res.error || 'Toplu aktarım başarısız oldu'))
+        await dialogs.alert({
+          message: 'Hata: ' + (res.error || 'Toplu aktarım başarısız oldu'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Tüm dosyalara uygulama hatası: ' + err.message)
+      await dialogs.alert({
+        message: 'Tüm dosyalara uygulama hatası: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setSaving(false)
     }

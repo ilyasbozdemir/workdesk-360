@@ -1,6 +1,6 @@
 {
   "name": "temin360-desktop",
-  "version": "1.0.0-rc.123",
+  "version": "1.0.0-rc.124",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -64,6 +64,7 @@
     "@tanstack/react-table": "^8.21.3",
     "@temin360/direct-procurement-core": "workspace:*",
     "@temin360/document-templates": "workspace:*",
+    "@temin360/inventory-core": "workspace:*",
     "@tiptap/extension-table": "^3.26.0",
     "@tiptap/extension-table-cell": "^3.26.0",
     "@tiptap/extension-table-header": "^3.26.0",

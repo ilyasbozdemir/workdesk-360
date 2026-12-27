@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import { Building2, Save, CheckCircle2 } from 'lucide-react'
 import { CodeListEditor, CodeItem } from './components/CodeListEditor'
-import { useAyarlarHooks } from '../../../ayarlar/ayarlar.hooks'
+import { useAyarlarHooks } from '../../../ayarlar/index.hooks'
 import { useSettingsStore } from '../../../../store/settingsStore'
-import { useBirimlerHooks } from '../../../birimler/birimler.hooks'
+import { useBirimlerHooks } from '../../../birimler/index.hooks'
 import { Button } from '../../../../components/ui/Button'
 import { Input } from '../../../../components/ui/Input'
 import { EKONOMIK_KODLAR, FONKSIYONEL_KODLAR } from '../../../../constants/butce-kodlari'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function MaliTab(): React.JSX.Element {
   const { settings, isLoadingSettings, saveSettings } = useAyarlarHooks()
@@ -200,9 +201,15 @@ export function MaliTab(): React.JSX.Element {
 
       await saveSettings(dataToSave)
       await reloadSettingsStore()
-      alert('Mali ve kurumsal kodlar başarıyla kaydedildi.')
+      await dialogs.alert({
+        message: 'Mali ve kurumsal kodlar başarıyla kaydedildi.',
+        variant: 'success'
+      })
     } catch {
-      alert('Kaydetme hatası!')
+      await dialogs.alert({
+        message: 'Kaydetme hatası!',
+        variant: 'danger'
+      })
     } finally {
       setSavingMali(false)
     }

@@ -4,8 +4,9 @@ import { HIZMET_SINIFLARI, YAPI_SINIFLARI } from '../constants'
 import { getTabLabel } from '@renderer/store/tabStore'
 import { useYeniMalzeme } from '../yeni.hooks'
 import * as router from '@tanstack/react-router'
-import * as malzemelerHooksModule from '../malzemeler.hooks'
+import * as malzemelerHooksModule from '../index.hooks'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 // Mocks
 vi.mock('@tanstack/react-router', () => ({
@@ -13,19 +14,19 @@ vi.mock('@tanstack/react-router', () => ({
   useSearch: vi.fn()
 }))
 
-vi.mock('../malzemeler.hooks', () => ({
+vi.mock('../index.hooks', () => ({
   useMalzemelerHooks: vi.fn()
 }))
 
-vi.mock('@renderer/screens/olcubirimleri/olcubirimleri.hooks', () => ({
+vi.mock('@renderer/screens/olcubirimleri/index.hooks', () => ({
   useOlcuBirimleri: vi.fn(() => ({ data: [{ id: 1, ad: 'Adet' }] }))
 }))
 
-vi.mock('@renderer/screens/okaskod/okaskod.hooks', () => ({
+vi.mock('@renderer/screens/okaskod/index.hooks', () => ({
   useOkasKodHooks: vi.fn(() => ({ okasKodList: [], isLoading: false }))
 }))
 
-vi.mock('@renderer/screens/tasinirkod/tasinirkod.hooks', () => ({
+vi.mock('@renderer/screens/tasinirkod/index.hooks', () => ({
   useTasinirKodHooks: vi.fn(() => ({ tasinirKodList: [], isLoading: false }))
 }))
 
@@ -112,7 +113,7 @@ describe('Issue #18 Düzeltmeleri ve Doğrulama Testleri', () => {
       }
     }
 
-    alertMock = vi.fn()
+    alertMock = vi.spyOn(dialogs, 'alert').mockResolvedValue(undefined)
     ;(globalThis as any).alert = alertMock
   })
 
@@ -392,7 +393,9 @@ describe('Issue #18 Düzeltmeleri ve Doğrulama Testleri', () => {
       // Barkod hatası nedeniyle kayıt çağrılmamalı
       expect(mockAddKalem).not.toHaveBeenCalled()
       expect(alertMock).toHaveBeenCalledWith(
-        expect.stringContaining('Barkod hatasını düzeltmeden kaydedemezsiniz')
+        expect.objectContaining({
+          message: expect.stringContaining('Barkod hatasını düzeltmeden kaydedemezsiniz')
+        })
       )
     })
 
@@ -471,7 +474,9 @@ describe('Issue #18 Düzeltmeleri ve Doğrulama Testleri', () => {
       // Düzenleme modunda bile mükerrer barkod bypass EDİLEMEZ
       expect(mockUpdateKalem).not.toHaveBeenCalled()
       expect(alertMock).toHaveBeenCalledWith(
-        expect.stringContaining('Barkod hatasını düzeltmeden kaydedemezsiniz')
+        expect.objectContaining({
+          message: expect.stringContaining('Barkod hatasını düzeltmeden kaydedemezsiniz')
+        })
       )
     })
 
@@ -499,7 +504,9 @@ describe('Issue #18 Düzeltmeleri ve Doğrulama Testleri', () => {
       )
       expect(mockAddKalem).not.toHaveBeenCalled()
       expect(alertMock).toHaveBeenCalledWith(
-        expect.stringContaining('Bu Barkod / ID sistemde zaten kayıtlı!')
+        expect.objectContaining({
+          message: expect.stringContaining('Bu Barkod / ID sistemde zaten kayıtlı!')
+        })
       )
     })
   })

@@ -11,7 +11,7 @@ import { TakipGridView } from '../components/TakipGridView'
 import { TakipListView } from '../components/TakipListView'
 import { TakipDosyaDetayDialog } from '../components/TakipDosyaDetayDialog'
 import { TakipFilterToolbar } from '../components/TakipFilterToolbar'
-import type { TeminDosyasi } from '../../../dosyalar/dosyalar.hooks'
+import type { TeminDosyasi } from '../../../dosyalar/index.hooks'
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn()

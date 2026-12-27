@@ -6,6 +6,7 @@ import {
   themeVariablesMeta,
   ThemeConfig
 } from './themeVariables'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useTemaScreen() {
   const { themeLightVars, themeDarkVars, setThemeLightVars, setThemeDarkVars, loadSettings } =
@@ -218,10 +219,16 @@ Not: --sidebar-active-bg için rgba(r, g, b, opaklık) formatında (örn: rgba(0
         setImportJsonText('')
         showStatus('Tema başarıyla içe aktarıldı. Uygulamak için kaydet butonuna basın.')
       } else {
-        alert('Geçersiz tema JSON formatı. "light" ve "dark" alanları string olmalıdır.')
+        void dialogs.alert({
+          message: 'Geçersiz tema JSON formatı. "light" ve "dark" alanları string olmalıdır.',
+          variant: 'warning'
+        })
       }
     } catch {
-      alert('Geçersiz JSON formatı. Lütfen kopyaladığınız içeriği kontrol edin.')
+      void dialogs.alert({
+        message: 'Geçersiz JSON formatı. Lütfen kopyaladığınız içeriği kontrol edin.',
+        variant: 'danger'
+      })
     }
   }
 

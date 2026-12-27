@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { APP_ROUTES } from '../../constants/routeConstants'
-import { Kalem, countKalemDossierLinks, useMalzemelerHooks } from './malzemeler.hooks'
+import { Kalem, countKalemDossierLinks, useMalzemelerHooks } from './index.hooks'
 import { DataViewMode } from '../../components/ui/ViewToggle'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useMalzemelerScreenLogic() {
   const navigate = useNavigate()
@@ -49,23 +50,36 @@ export function useMalzemelerScreenLogic() {
     try {
       const kullanimSayisi = await countKalemDossierLinks(item)
       if (kullanimSayisi > 0) {
-        alert(
-          `"${item.kalem_adi}" kalemi silinemez!\n\n` +
+        await dialogs.alert({
+          message:
+            `"${item.kalem_adi}" kalemi silinemez!\n\n` +
             `Bu malzeme/hizmet, ${kullanimSayisi} doğrudan temin dosyasında kullanılmaktadır.\n\n` +
-            `Dosyalarla ilişkili kayıtların silinmesine izin verilmez.`
-        )
+            `Dosyalarla ilişkili kayıtların silinmesine izin verilmez.`,
+          variant: 'warning'
+        })
         return
       }
     } catch {
-      alert('Kullanım kontrolü yapılamadı. Lütfen tekrar deneyin.')
+      await dialogs.alert({
+        message: 'Kullanım kontrolü yapılamadı. Lütfen tekrar deneyin.',
+        variant: 'danger'
+      })
       return
     }
 
-    if (confirm(`"${item.kalem_adi}" kaydını silmek istediğinize emin misiniz?`)) {
+    if (
+      await dialogs.confirm({
+        message: `"${item.kalem_adi}" kaydını silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      })
+    ) {
       try {
         await deleteKalem(item.id)
       } catch (error: any) {
-        alert('Silinirken hata oluştu: ' + error.message)
+        await dialogs.alert({
+          message: 'Silinirken hata oluştu: ' + error.message,
+          variant: 'danger'
+        })
       }
     }
   }
@@ -101,11 +115,19 @@ export function useMalzemelerScreenLogic() {
 
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) {
-      alert('Lütfen silinecek kalemleri seçin.')
+      await dialogs.alert({
+        message: 'Lütfen silinecek kalemleri seçin.',
+        variant: 'warning'
+      })
       return
     }
 
-    if (!confirm(`Seçilen ${selectedIds.length} kalemi silmek istediğinize emin misiniz?`)) {
+    if (
+      !(await dialogs.confirm({
+        message: `Seçilen ${selectedIds.length} kalemi silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      }))
+    ) {
       return
     }
 
@@ -144,7 +166,10 @@ export function useMalzemelerScreenLogic() {
       msg += failedNames.map((n) => `- ${n}`).join('\n') + '\n'
     }
 
-    alert(msg)
+    await dialogs.alert({
+      message: msg,
+      variant: failedNames.length > 0 ? 'danger' : inUseNames.length > 0 ? 'warning' : 'success'
+    })
     setSelectedIds([])
   }
 

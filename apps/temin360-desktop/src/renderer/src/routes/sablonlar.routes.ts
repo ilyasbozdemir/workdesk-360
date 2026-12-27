@@ -16,10 +16,10 @@ const TaslakYoneticisi = lazyRoute(() =>
   import("../screens/system/TaslakYoneticisi")
 );
 const BelgelerimScreen = lazyRoute(() =>
-  import("../screens/belgelerim/BelgelerimScreen")
+  import("../screens/belgelerim/index.screen")
 );
 const IslakImzaScreen = lazyRoute(() =>
-  import("../screens/islak-imza/islak-imzali-belge.screen")
+  import("../screens/islak-imza/index.screen")
 );
 
 export const sablonlarRoutes = [

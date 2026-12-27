@@ -55,7 +55,6 @@ import { useInactiveTabCleaner } from "./hooks/useInactiveTabCleaner";
 import { useWorkspaceCloseHandler } from "./hooks/useWorkspaceCloseHandler";
 import { useWorkspaceLifecycle } from "./hooks/useWorkspaceLifecycle";
 import { DetachedWindowLayout } from "./components/DetachedWindowLayout";
-import { SimpleLayout } from "./simple/SimpleLayout";
 import { TamperAlertBanner } from "../audit/TamperAlertBanner";
 import { GlobalSearchPalette } from "./GlobalSearchPalette";
 import { trackScreenView } from "../../services/telemetry";
@@ -97,7 +96,6 @@ export function screenwrapper(): React.ReactNode {
   const fileName = useWorkspaceStore((s) => s.fileName);
 
   const loadSettings = useSettingsStore((s) => s.loadSettings);
-  const layoutMode = useSettingsStore((s) => s.layoutMode);
   const activeWorkspace = useWorkspaceContextStore((s) => s.activeWorkspace);
 
   const tabs = useTabStore((s) => s.tabs);
@@ -224,48 +222,6 @@ export function screenwrapper(): React.ReactNode {
 
   if (!isAuthenticated) {
     return <LockScreen />;
-  }
-
-  // --- Simple layout modu ---
-  if (layoutMode === "simple") {
-    return (
-      <div className="flex h-screen bg-[var(--theme-bg-100)] overflow-hidden font-sans text-[var(--theme-text-100)] transition-colors duration-300">
-        <GlobalSearchPalette />
-        <SayiyiYaziyaCevirModal
-          isOpen={isSayiModalOpen}
-          onClose={() => setIsSayiModalOpen(false)}
-          initialValue={sayiInitialVal}
-        />
-        <HesapAraclariModal
-          isOpen={isHesapModalOpen}
-          onClose={() => setIsHesapModalOpen(false)}
-          onOpenSayiYaziModal={() => setIsSayiModalOpen(true)}
-        />
-        <FindInPage />
-        {!isBelgeOnizlemeRoute && <GlobalDocumentPreviewHost />}
-        <GlobalModalHost />
-        <div className="flex flex-col flex-1 min-w-0 min-h-0 h-full overflow-hidden">
-          <SimpleLayout />
-        </div>
-
-        <WorkspaceCloseModal
-          isOpen={isCloseModalOpen}
-          onClose={() => setIsCloseModalOpen(false)}
-          fileName={fileName}
-          onConfirm={handleConfirmClose}
-        />
-        <GoogleDriveModal
-          isOpen={isGDriveModalOpen}
-          onClose={() => setIsGDriveModalOpen(false)}
-        />
-        <ShutdownOverlay
-          isOpen={isShuttingDown}
-          fileName={fileName}
-          statusText={shutdownStatusText}
-          steps={shutdownSteps}
-        />
-      </div>
-    );
   }
 
   // --- Varsayılan layout (Header + TabsBar + Workspace + Footer) ---

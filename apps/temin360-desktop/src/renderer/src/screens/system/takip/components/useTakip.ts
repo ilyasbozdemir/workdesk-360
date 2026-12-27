@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useWorkspaceStore } from "../../../../store/workspaceStore";
 import { useTabStore } from "../../../../store/tabStore";
-import { useDosyalarHooks } from "../../../dosyalar/dosyalar.hooks";
+import { useDosyalarHooks } from "../../../dosyalar/index.hooks";
 import { logActivity } from "../../../../utils/logger";
 import { emitAppEvent, useAppEventListener } from "../../../../utils/appEvents";
 import { formatCurrency } from "@renderer/utils/formatters";
@@ -20,6 +20,7 @@ import {
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { fetchCanonicalDossierPricing } from "../../../../services/dossier/dossierPriceSyncService";
 import { STEP_LABELS } from "../../../../constants/stepLabels";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 
 export const STAGE_ROUTES: Record<number, string> = {
   1: "/dosya/hazirlik-ve-ihtiyac",
@@ -105,9 +106,11 @@ export function useTakip(): UseTakipReturn {
   const handleDelete = async () => {
     if (!activeDosyaId || !activeDosya) return;
     if (
-      confirm(
-        'Bu dosyayı iptal etmek istediğinize emin misiniz? Dosya listelerde "İptal Edildi" olarak işaretlenecektir.',
-      )
+      await dialogs.confirm({
+        message:
+          'Bu dosyayı iptal etmek istediğinize emin misiniz? Dosya listelerde "İptal Edildi" olarak işaretlenecektir.',
+        variant: "danger",
+      })
     ) {
       await deleteDosya(activeDosyaId);
       await logActivity(

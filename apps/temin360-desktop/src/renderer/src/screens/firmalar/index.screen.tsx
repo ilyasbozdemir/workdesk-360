@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { matchesTurkishSearch } from "../../../../shared/utils/turkishSearch";
 import { useTabStore } from "../../store/tabStore";
-import { FirmaInput, useFirmalarHooks } from "./firmalar.hooks";
+import { FirmaInput, useFirmalarHooks } from "./index.hooks";
 import { useFirmaAksiyonlari } from "./useFirmaAksiyonlari";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";

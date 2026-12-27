@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Loader2, Sparkles, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { onAppEvent } from '@renderer/utils/appEvents'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   acceptPendingCommissionProposal,
   getPendingCommissionProposal,
@@ -171,7 +172,10 @@ export const DossierPendingCommissionProposalHost: React.FC<{ dosyaId?: number |
         queryClient.invalidateQueries({ queryKey: ['document_preview'] })
         queryClient.invalidateQueries({ queryKey: ['temin_dosyalari'] })
       } else {
-        alert('Öneri uygulanamadı: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Öneri uygulanamadı: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } finally {
       setBusy(false)
@@ -185,7 +189,10 @@ export const DossierPendingCommissionProposalHost: React.FC<{ dosyaId?: number |
       if (res.success) {
         setProposal(null)
       } else {
-        alert('Öneri reddedilemedi: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Öneri reddedilemedi: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } finally {
       setBusy(false)

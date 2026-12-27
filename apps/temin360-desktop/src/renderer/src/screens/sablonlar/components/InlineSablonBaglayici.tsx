@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { ArrowLeft, LayoutTemplate, RefreshCw, Save } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
-import { Sablon } from '../sablonlar.hooks'
+import { Sablon } from '../index.hooks'
 import {
   getDefaultMappingForProcess,
   ProcessMapping,
@@ -10,6 +10,7 @@ import {
 } from '../../../constants/mappings'
 import { VariableRow } from './VariableRow'
 import { defaultTemplatesByPath } from './defaultTemplates'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface InlineSablonBaglayiciProps {
   processPath: string
@@ -96,13 +97,22 @@ export function InlineSablonBaglayici({
 
       const res = await (window as any).electron.ipcRenderer.invoke('db:save-settings', newSettings)
       if (res.success) {
-        alert('Şablon bağlaması başarıyla kaydedildi!')
+        await dialogs.alert({
+          message: 'Şablon bağlaması başarıyla kaydedildi!',
+          variant: 'success'
+        })
         loadSettings()
       } else {
-        alert('Kaydetme hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'Kaydetme hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (e: any) {
-      alert('İşlem hatası: ' + e.message)
+      await dialogs.alert({
+        message: 'İşlem hatası: ' + e.message,
+        variant: 'danger'
+      })
     } finally {
       setSaving(false)
     }
@@ -123,12 +133,21 @@ export function InlineSablonBaglayici({
       }
       const res = await (window as any).electron.ipcRenderer.invoke('db:save-settings', newSettings)
       if (res.success) {
-        alert('Değişken eşleşmeleri kaydedildi!')
+        await dialogs.alert({
+          message: 'Değişken eşleşmeleri kaydedildi!',
+          variant: 'success'
+        })
       } else {
-        alert('Kaydetme hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'Kaydetme hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (e: any) {
-      alert('İşlem hatası: ' + e.message)
+      await dialogs.alert({
+        message: 'İşlem hatası: ' + e.message,
+        variant: 'danger'
+      })
     } finally {
       setSavingMapping(false)
     }
@@ -136,7 +155,11 @@ export function InlineSablonBaglayici({
 
   const handleResetMappings = async () => {
     if (
-      !confirm('Tüm özelleştirmeler silinip varsayılan eşleşmelere dönülecek. Onaylıyor musunuz?')
+      !(await dialogs.confirm({
+        message:
+          'Tüm özelleştirmeler silinip varsayılan eşleşmelere dönülecek. Onaylıyor musunuz?',
+        variant: 'warning'
+      }))
     ) {
       return
     }
@@ -148,10 +171,16 @@ export function InlineSablonBaglayici({
       const res = await (window as any).electron.ipcRenderer.invoke('db:save-settings', newSettings)
       if (res.success) {
         setLocalOverrides({})
-        alert('Varsayılan eşleşmelere dönüldü!')
+        await dialogs.alert({
+          message: 'Varsayılan eşleşmelere dönüldü!',
+          variant: 'success'
+        })
       }
     } catch (e: any) {
-      alert('İşlem hatası: ' + e.message)
+      await dialogs.alert({
+        message: 'İşlem hatası: ' + e.message,
+        variant: 'danger'
+      })
     } finally {
       setSavingMapping(false)
     }

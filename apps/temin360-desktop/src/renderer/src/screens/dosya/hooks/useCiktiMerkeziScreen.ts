@@ -8,10 +8,11 @@ import { useGlobalDocumentPreviewStore } from '../../../store/globalDocumentPrev
 import { exportDogrudanTeminMasterExcel } from '../../../services/excelExportService'
 import { buildBatchZipFileName, buildExportFileName } from '../../../utils/exportFileName'
 import { SABLON_DOSYAADI_KATEGORI } from '../../../constants/sablonKategorileri'
-import { Sablon } from '../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../sablonlar/index.hooks'
 import { useCiktiMerkeziData } from '../CiktiMerkezi.hooks'
 import { StatusFilterType } from '../components/CiktiStatusFilterTabs'
 import { ToastInfo } from '../components/CiktiToast'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 import { normalizeForMatch } from '@renderer/utils/formatters'
 export { normalizeForMatch }
@@ -135,11 +136,16 @@ export function useCiktiMerkeziScreen() {
     showToast(`'${newPreset.name}' paketi kaydedildi.`, 'success')
   }
 
-  const handleDeletePreset = (presetId: string, e: React.MouseEvent): void => {
+  const handleDeletePreset = async (presetId: string, e: React.MouseEvent): Promise<void> => {
     e.stopPropagation()
     const preset = presets.find((p) => p.id === presetId)
     if (!preset) return
-    if (!confirm(`'${preset.name}' paketini silmek istediğinize emin misiniz?`)) {
+    if (
+      !(await dialogs.confirm({
+        message: `'${preset.name}' paketini silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      }))
+    ) {
       return
     }
 
@@ -690,9 +696,10 @@ export function useCiktiMerkeziScreen() {
         eksikAlanlar.length > maxGoster
           ? `\n  ... ve ${eksikAlanlar.length - maxGoster} alan daha`
           : ''
-      const devam = confirm(
-        `⚠️ ${eksikAlanlar.length} alan eksik / belirtilmemiş:\n\n${eksikListesi}${fazla}\n\n✅ ${doluAlanlar.length} alan dolu.\n\nYine de PDF olarak açmak istiyor musunuz?`
-      )
+      const devam = await dialogs.confirm({
+        message: `⚠️ ${eksikAlanlar.length} alan eksik / belirtilmemiş:\n\n${eksikListesi}${fazla}\n\n✅ ${doluAlanlar.length} alan dolu.\n\nYine de PDF olarak açmak istiyor musunuz?`,
+        variant: 'warning'
+      })
       if (!devam) return
     }
     const html = renderHtml(sablon)

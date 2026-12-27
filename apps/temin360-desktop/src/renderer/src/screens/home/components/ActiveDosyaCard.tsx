@@ -4,7 +4,7 @@ import { ArrowRight, Building2, Calendar, FolderOpen, Landmark, Sparkles, X } fr
 import { formatDosyaNo } from "../../../utils/formatDosyaNo";
 import { cn } from "../../../utils/cn";
 import { APP_ROUTES } from "../../../constants/routeConstants";
-import { useBirimlerHooks } from "../../birimler/birimler.hooks";
+import { useBirimlerHooks } from "../../birimler/index.hooks";
 import { DossierHeroCard } from "../../../components/dossier/DossierHeroCard";
 
 function formatTurkishDisplayDate(raw?: string | null): string {

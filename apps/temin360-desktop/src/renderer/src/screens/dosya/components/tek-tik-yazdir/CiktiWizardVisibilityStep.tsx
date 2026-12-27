@@ -1,5 +1,5 @@
 import React from 'react'
-import { Sablon } from '../../../sablonlar/sablonlar.hooks'
+import { Sablon } from '../../../sablonlar/index.hooks'
 import { getTemplateSupportedFlags } from './ciktiWizardFieldMapping'
 import { Eye, Lock, CheckCircle2, Sliders } from 'lucide-react'
 

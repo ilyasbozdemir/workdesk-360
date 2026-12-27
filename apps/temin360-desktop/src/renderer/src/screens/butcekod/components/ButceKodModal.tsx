@@ -2,7 +2,7 @@ import React from 'react'
 import { Hash } from 'lucide-react'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
-import { ButceKod } from '../butcekod.hooks'
+import { ButceKod } from '../index.hooks'
 import { ButceDuzeyOnizleme } from './ButceKodBadges'
 
 interface ButceKodModalProps {

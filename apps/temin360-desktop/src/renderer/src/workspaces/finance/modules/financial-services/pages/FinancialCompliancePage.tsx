@@ -11,9 +11,9 @@ import {
   Layers
 } from 'lucide-react'
 import { formatCurrency } from '@renderer/utils/formatters'
-import { INITIAL_KIK_KOTA } from '@renderer/screens/bkmybs-mali-yonetim/bkmybsMockData'
-import { KikKotaModel } from '@renderer/screens/bkmybs-mali-yonetim/types'
-import { loadRealBkmybsData, getCurrentKikMd22dLimit } from '@renderer/services/finance/bkmybsDataService'
+import { INITIAL_KIK_KOTA } from '@renderer/screens/mali-yonetim/maliYonetimMockData'
+import { KikKotaModel } from '@renderer/screens/mali-yonetim/types'
+import { loadRealBkmybsData, getCurrentKikMd22dLimit } from '@renderer/services/finance/maliYonetimDataService'
 
 export const FinancialCompliancePage: React.FC = () => {
   const [idareTipi, setIdareTipi] = useState<'buyuksehir' | 'diger'>('buyuksehir')

@@ -15,7 +15,7 @@ import {
   useBirimDonusumleri,
   convertUnits,
   BIRIM_KATEGORILERI
-} from '../../olcubirimleri/olcubirimleri.hooks'
+} from '../../olcubirimleri/index.hooks'
 
 export function BirimDonusumTab(): React.JSX.Element {
   const { data: birimler = [] } = useOlcuBirimleri()

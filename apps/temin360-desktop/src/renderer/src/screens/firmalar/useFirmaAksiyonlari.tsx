@@ -4,7 +4,7 @@ import {
   describeFirmaEngelleyiciIliskiler,
   getFirmaIliskiOzeti
 } from '../../services/firma/firmaService'
-import { useFirmalarHooks } from './firmalar.hooks'
+import { useFirmalarHooks } from './index.hooks'
 
 export type FirmaSilmeSonucu = 'deleted' | 'deactivated' | 'cancelled'
 

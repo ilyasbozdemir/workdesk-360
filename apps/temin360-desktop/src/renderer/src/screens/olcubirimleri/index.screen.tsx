@@ -9,7 +9,7 @@ import {
   useDeleteBirimDonusum,
   OlcuBirimi,
   BirimDonusum
-} from './olcubirimleri.hooks'
+} from './index.hooks'
 import { cn } from '../../utils/cn'
 import { ExcelActions } from '../../components/ui/ExcelActions'
 import { BirimlerTable } from './components/BirimlerTable'
@@ -17,6 +17,7 @@ import { DonusumlerTable } from './components/DonusumlerTable'
 import { BirimCevirici } from './components/BirimCevirici'
 import { BirimModal } from './components/BirimModal'
 import { DonusumModal } from './components/DonusumModal'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export default function OlcuBirimleriScreen(): React.JSX.Element {
   const { data: birimler = [], isLoading: isBirimLoading } = useOlcuBirimleri()
@@ -109,8 +110,13 @@ export default function OlcuBirimleriScreen(): React.JSX.Element {
     setIsBirimModalOpen(true)
   }
 
-  const handleDeleteBirim = (id: number) => {
-    if (confirm('Bu ölçü birimini silmek istediğinize emin misiniz?')) {
+  const handleDeleteBirim = async (id: number) => {
+    if (
+      await dialogs.confirm({
+        message: 'Bu ölçü birimini silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      })
+    ) {
       deleteBirimMutation.mutate(id)
     }
   }
@@ -118,7 +124,10 @@ export default function OlcuBirimleriScreen(): React.JSX.Element {
   const handleSaveBirim = (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingBirim?.ad?.trim()) {
-      alert('Lütfen birim adı giriniz.')
+      void dialogs.alert({
+        message: 'Lütfen birim adı giriniz.',
+        variant: 'warning'
+      })
       return
     }
     saveBirimMutation.mutate(editingBirim, {
@@ -150,8 +159,13 @@ export default function OlcuBirimleriScreen(): React.JSX.Element {
     setIsDonusumModalOpen(true)
   }
 
-  const handleDeleteDonusum = (id: number) => {
-    if (confirm('Bu dönüşüm kuralını silmek istediğinize emin misiniz?')) {
+  const handleDeleteDonusum = async (id: number) => {
+    if (
+      await dialogs.confirm({
+        message: 'Bu dönüşüm kuralını silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      })
+    ) {
       deleteDonusumMutation.mutate(id)
     }
   }
@@ -210,11 +224,17 @@ export default function OlcuBirimleriScreen(): React.JSX.Element {
   const handleSaveDonusum = (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingDonusum?.kaynak_birim_id || !editingDonusum?.hedef_birim_id) {
-      alert('Lütfen kaynak ve hedef birimleri seçiniz.')
+      void dialogs.alert({
+        message: 'Lütfen kaynak ve hedef birimleri seçiniz.',
+        variant: 'warning'
+      })
       return
     }
     if (editingDonusum.kaynak_birim_id === editingDonusum.hedef_birim_id) {
-      alert('Kaynak ve hedef birim aynı olamaz.')
+      void dialogs.alert({
+        message: 'Kaynak ve hedef birim aynı olamaz.',
+        variant: 'warning'
+      })
       return
     }
     saveDonusumMutation.mutate(editingDonusum, {

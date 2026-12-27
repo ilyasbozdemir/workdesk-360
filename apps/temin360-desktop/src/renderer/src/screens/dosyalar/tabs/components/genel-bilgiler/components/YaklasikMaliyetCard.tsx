@@ -1,6 +1,6 @@
 import React from 'react'
 import { Calculator } from 'lucide-react'
-import { TeminDosyasi } from '../../../../dosyalar.hooks'
+import { TeminDosyasi } from '../../../../index.hooks'
 
 export interface YaklasikMaliyetCardProps {
   formData: Partial<TeminDosyasi>

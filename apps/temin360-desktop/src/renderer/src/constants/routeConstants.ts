@@ -14,6 +14,7 @@ export const APP_ROUTES = {
   DOSYA_DETAY_KLASIK: "/takip",
   CIKTI_MERKEZI_DASHBOARD: "/cikti-merkezi",
   DENETIM_MASASI: "/denetim-masasi",
+  DOSYA_KAPATMA_MERKEZI: "/dosya-kapatma-merkezi",
 
   // Modüller
   PROJELER: "/projeler",
@@ -31,7 +32,7 @@ export const APP_ROUTES = {
   RAPORLAR: "/raporlar",
   OKAS_KOD: "/okaskod",
   BUTCE_KOD: "/butcekod",
-  BKMYBS_MALI_YONETIM: "/bkmybs-mali-yonetim",
+  BKMYBS_MALI_YONETIM: "/mali-yonetim",
   MEVZUAT: "/mevzuat",
   CHANGELOG: "/changelog",
   YARDIM: "/yardim",
@@ -55,6 +56,7 @@ export const APP_ROUTES = {
   PROFIL: "/profil",
   HAKEDIS: "/hakedis",
   TAKVIM: "/takvim",
+  BILDIRIMLER: "/bildirimler",
   NOTLAR: "/notlar",
   PLAYGROUND: "/playground",
   HESAPLAMA_ARACLARI: "/hesaplama-araclari",

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { TeklifMatrisi } from '../TeklifMatrisi'
 import type { BiddingFirm, BiddingKalem } from '../TeklifMatrisi/types'
 
@@ -114,9 +115,9 @@ describe('TeklifMatrisi — Sıra Senkronizasyonu, Yön Tuşları ve Tablo Temiz
     expect(document.activeElement).toBe(inputs[0])
   })
 
-  it('3. Fiyatları Temizle ve Tabloyu Temizle butonları onay sonrası onClearBids çağırır', () => {
+  it('3. Fiyatları Temizle ve Tabloyu Temizle butonları onay sonrası onClearBids çağırır', async () => {
     const onClearBids = vi.fn().mockResolvedValue(undefined)
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirmSpy = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true)
 
     render(
       <TeklifMatrisi
@@ -135,14 +136,18 @@ describe('TeklifMatrisi — Sıra Senkronizasyonu, Yön Tuşları ve Tablo Temiz
     // Firma Bazlı görünümde seçili firma (id: 10) için temizle
     const clearFirmBtn = screen.getByRole('button', { name: /Fiyatları Temizle/i })
     fireEvent.click(clearFirmBtn)
-    expect(confirmSpy).toHaveBeenCalled()
-    expect(onClearBids).toHaveBeenCalledWith(10)
+    await waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalled()
+      expect(onClearBids).toHaveBeenCalledWith(10)
+    })
 
     // Tüm Teklifler (Tablo) görünümünde tüm tabloyu temizle
     fireEvent.click(screen.getByRole('button', { name: /Tüm Teklifler/i }))
     const clearTableBtn = screen.getByRole('button', { name: /Tabloyu Temizle/i })
     fireEvent.click(clearTableBtn)
-    expect(onClearBids).toHaveBeenCalledWith()
+    await waitFor(() => {
+      expect(onClearBids).toHaveBeenCalledWith()
+    })
 
     confirmSpy.mockRestore()
   })

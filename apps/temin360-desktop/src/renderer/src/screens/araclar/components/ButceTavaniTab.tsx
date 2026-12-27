@@ -1,97 +1,33 @@
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import {
   Percent,
   ShieldAlert,
-  Database,
   Sparkles,
   FolderOpen,
   RefreshCw,
   CheckCircle2
 } from 'lucide-react'
-import { denetleButceYuzdeOnSiniri } from '../../../utils/ihale'
 import { formatTL } from '@renderer/utils/formatters'
-import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { useButceTavani } from '../hooks/useButceTavani'
 
 export function ButceTavaniTab(): React.JSX.Element {
-  const { activeDosyaId } = useWorkspaceStore()
-
-  const [mode, setMode] = useState<'auto' | 'manual'>('auto')
-  const [butceYillik, setButceYillik] = useState<number>(50000000)
-  const [butceOncekiHarcama, setButceOncekiHarcama] = useState<number>(4200000)
-  const [butceBuAlim, setButceBuAlim] = useState<number>(650000)
-  const [dosyaSayisi, setDosyaSayisi] = useState<number>(0)
-  const [seciliDosyaAdi, setSeciliDosyaAdi] = useState<string>('')
-  const [isLoading, setIsLoading] = useState<boolean>(false)
-
-  const loadFromWorkspaceDb = async (): Promise<void> => {
-    if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return
-    setIsLoading(true)
-    try {
-      // 1. Tüm Doğrudan Temin Dosyalarını Çek
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT d.id, d.dosya_no, COALESCE(d.is_adi, d.dosya_adi, d.konu) as ad, d.tur, d.tarih,
-                d.kullanilabilir_odenek,
-                COALESCE((SELECT SUM(miktar * birim_fiyat) FROM DATA_TeminKalem WHERE temin_dosya_id = d.id), 0) as toplam_tutar
-         FROM DATA_TeminDosyasi d
-         ORDER BY d.id DESC`
-      )
-
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const files: Array<{
-          id: number
-          dosya_no?: string
-          ad?: string
-          tur?: string
-          kullanilabilir_odenek?: string
-          toplam_tutar: number
-        }> = res.data
-
-        setDosyaSayisi(files.length)
-
-        // Aktif dosya veya en son dosya
-        const currentFile = files.find((f) => f.id === activeDosyaId) || files[0]
-        if (currentFile) {
-          setSeciliDosyaAdi(currentFile.ad || currentFile.dosya_no || `Dosya #${currentFile.id}`)
-          if (currentFile.toplam_tutar > 0) {
-            setButceBuAlim(currentFile.toplam_tutar)
-          }
-          if (currentFile.kullanilabilir_odenek) {
-            const odenekNum = parseFloat(
-              currentFile.kullanilabilir_odenek.replace(/[^0-9.-]+/g, '')
-            )
-            if (odenekNum > 0) setButceYillik(odenekNum)
-          }
-        }
-
-        // Önceki 22/d harcamaları (aktif dosya dışındakiler)
-        const otherFilesTotal = files
-          .filter((f) => (currentFile ? f.id !== currentFile.id : true))
-          .reduce((sum, f) => sum + (f.toplam_tutar || 0), 0)
-
-        if (otherFilesTotal > 0) {
-          setButceOncekiHarcama(otherFilesTotal)
-        }
-      }
-    } catch (e) {
-      console.warn('[ButceTavaniTab] Error loading workspace data:', e)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    loadFromWorkspaceDb()
-  }, [activeDosyaId])
-
-  const butceSonuc = denetleButceYuzdeOnSiniri({
-    yillikToplamOdenek: butceYillik,
-    oncekiHarcananToplam22d: butceOncekiHarcama,
-    buAlimTutari: butceBuAlim
-  })
-
-  const kullanilanYuzde = butceYillik > 0 ? (butceSonuc.yeniToplamHarcama / butceYillik) * 100 : 0
-  const tavanYuzde = 10 // KİK Md. 62/ı %10 Sınırı
+  const {
+    mode,
+    setMode,
+    butceYillik,
+    setButceYillik,
+    butceOncekiHarcama,
+    setButceOncekiHarcama,
+    butceBuAlim,
+    setButceBuAlim,
+    dosyaSayisi,
+    seciliDosyaAdi,
+    isLoading,
+    loadFromWorkspaceDb,
+    butceSonuc,
+    kullanilanYuzde,
+    tavanYuzde
+  } = useButceTavani()
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in fade-in duration-200">
@@ -143,7 +79,7 @@ export function ButceTavaniTab(): React.JSX.Element {
             </div>
             <button
               type="button"
-              onClick={loadFromWorkspaceDb}
+              onClick={() => void loadFromWorkspaceDb()}
               disabled={isLoading}
               className="p-1 text-purple-700 hover:text-purple-900 hover:bg-purple-100 dark:hover:bg-purple-900/50 rounded-lg transition-colors cursor-pointer"
               title="Yenile"

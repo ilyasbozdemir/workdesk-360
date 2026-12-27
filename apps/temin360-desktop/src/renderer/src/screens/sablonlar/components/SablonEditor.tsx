@@ -4,7 +4,7 @@ import Mustache from 'mustache'
 import { SAYI_YAZI_MAP, sayiyiYaziyaCevir } from '../../../constants/sayiEslesmeleri'
 import { ArrowLeft, Download, Eye, FileText, LayoutTemplate, Save, Sparkles } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { Sablon, useSaveSablon } from '../sablonlar.hooks'
+import { Sablon, useSaveSablon } from '../index.hooks'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { getInstitutionSuffixes } from '../../../utils/kurumHelper'
 import { logActivity } from '../../../utils/logger'
@@ -13,6 +13,7 @@ import { AiTemplateGeneratorModal } from './AiTemplateGeneratorModal'
 import { A4Editor } from '../../../components/editor/A4Editor'
 import { PreviewTab } from './tabs/PreviewTab'
 import { PdfTab } from './tabs/PdfTab'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function SablonEditor({
   sablon,
@@ -150,7 +151,10 @@ export function SablonEditor({
   const handleExportHtml = async () => {
     try {
       if (!window.electron) {
-        alert('Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.')
+        await dialogs.alert({
+          message: 'Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.',
+          variant: 'warning'
+        })
         return
       }
       const rawHtml = Mustache.render(htmlCode, parsedData)
@@ -161,19 +165,31 @@ export function SablonEditor({
         ad || dosyaAdi
       )
       if (res.success) {
-        alert('Şablon başarıyla HTML olarak dışa aktarıldı.')
+        await dialogs.alert({
+          message: 'Şablon başarıyla HTML olarak dışa aktarıldı.',
+          variant: 'success'
+        })
       } else if (res.error !== 'İptal edildi') {
-        alert('Dışa aktarma hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'Dışa aktarma hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Hata: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
   const handleExportPdf = async () => {
     try {
       if (!window.electron) {
-        alert('Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.')
+        await dialogs.alert({
+          message: 'Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.',
+          variant: 'warning'
+        })
         return
       }
       const rawHtml = Mustache.render(htmlCode, parsedData)
@@ -184,38 +200,61 @@ export function SablonEditor({
         ad || dosyaAdi
       )
       if (res.success) {
-        alert('Şablon başarıyla PDF olarak dışa aktarıldı.')
+        await dialogs.alert({
+          message: 'Şablon başarıyla PDF olarak dışa aktarıldı.',
+          variant: 'success'
+        })
       } else if (res.error !== 'İptal edildi') {
-        alert('Dışa aktarma hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'Dışa aktarma hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Hata: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
   const handleExportDocx = async () => {
     try {
       if (!window.electron) {
-        alert('Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.')
+        await dialogs.alert({
+          message: 'Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.',
+          variant: 'warning'
+        })
         return
       }
       const rawHtml = Mustache.render(htmlCode, parsedData)
       const res = await window.electron.ipcRenderer.invoke('export-docx', rawHtml, ad || dosyaAdi)
       if (res.success) {
-        alert('Şablon başarıyla Word (DOCX) olarak dışa aktarıldı.')
+        await dialogs.alert({
+          message: 'Şablon başarıyla Word (DOCX) olarak dışa aktarıldı.',
+          variant: 'success'
+        })
       } else if (res.error !== 'İptal edildi') {
-        alert('Dışa aktarma hatası: ' + res.error)
+        await dialogs.alert({
+          message: 'Dışa aktarma hatası: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Hata: ' + err.message,
+        variant: 'danger'
+      })
     }
   }
 
   const handleUpdatePdfPreview = async () => {
     if (!window.electron) {
-      alert(
-        'PDF önizleme özelliği yalnızca masaüstü uygulamasında (Electron) çalışır. Tarayıcıda desteklenmemektedir.'
-      )
+      await dialogs.alert({
+        message:
+          'PDF önizleme özelliği yalnızca masaüstü uygulamasında (Electron) çalışır. Tarayıcıda desteklenmemektedir.',
+        variant: 'warning'
+      })
       return
     }
     setIsPdfLoading(true)
@@ -225,10 +264,16 @@ export function SablonEditor({
       if (res.success && res.data) {
         setPdfBase64(res.data)
       } else {
-        alert('PDF oluşturulamadı: ' + res.error)
+        await dialogs.alert({
+          message: 'PDF oluşturulamadı: ' + res.error,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Hata: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsPdfLoading(false)
     }
@@ -242,21 +287,26 @@ export function SablonEditor({
 
   const handleSave = async () => {
     if (!ad || !dosyaAdi) {
-      alert('Lütfen şablon adı ve dosya adını girin.')
+      await dialogs.alert({
+        message: 'Lütfen şablon adı ve dosya adını girin.',
+        variant: 'warning'
+      })
       return
     }
 
     if (isSystemTemplate && dosyaAdi === originalDosyaAdi && !sablon) {
-      alert(
-        "Bu bir sistem şablonudur, değişikliklerinizi kaydetmek için lütfen dosya adını değiştirerek 'Farklı Kaydet' yapın (Örn: " +
+      await dialogs.alert({
+        message:
+          "Bu bir sistem şablonudur, değişikliklerinizi kaydetmek için lütfen dosya adını değiştirerek 'Farklı Kaydet' yapın (Örn: " +
           dosyaAdi +
-          '_ozel).'
-      )
+          '_ozel).',
+        variant: 'warning'
+      })
       return
     }
 
     const message = 'Onaylıyor musunuz?'
-    const isConfirmed = window.confirm(message)
+    const isConfirmed = await dialogs.confirm({ message, variant: 'default' })
     if (!isConfirmed) return
 
     saveSablon.mutate(
@@ -296,11 +346,17 @@ export function SablonEditor({
             `"${ad}" isimli şablon başarıyla güncellendi.`,
             'success'
           )
-          alert('Şablon başarıyla kaydedildi!')
+          await dialogs.alert({
+            message: 'Şablon başarıyla kaydedildi!',
+            variant: 'success'
+          })
           onBack()
         },
         onError: (err: any) => {
-          alert('Kaydetme hatası: ' + err.message)
+          void dialogs.alert({
+            message: 'Kaydetme hatası: ' + err.message,
+            variant: 'danger'
+          })
         }
       }
     )
@@ -375,13 +431,18 @@ export function SablonEditor({
             variant="outline"
             onClick={async () => {
               if (
-                confirm(
-                  'Varsayılan şablona dönmek istediğinize emin misiniz? Yapılan tüm özelleştirmeler silinecektir.'
-                )
+                await dialogs.confirm({
+                  message:
+                    'Varsayılan şablona dönmek istediğinize emin misiniz? Yapılan tüm özelleştirmeler silinecektir.',
+                  variant: 'warning'
+                })
               ) {
                 try {
                   if (!window.electron) {
-                    alert('Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.')
+                    await dialogs.alert({
+          message: 'Bu özellik yalnızca masaüstü uygulamasında (Electron) çalışır.',
+          variant: 'warning'
+        })
                     return
                   }
                   const content = await window.electron.ipcRenderer.invoke(
@@ -400,12 +461,21 @@ export function SablonEditor({
                     }
                     setIsSystemTemplate(true)
                     setOriginalDosyaAdi(dosyaAdi)
-                    alert('Varsayılan şablon ve test verisi yüklendi.')
+                    await dialogs.alert({
+                      message: 'Varsayılan şablon ve test verisi yüklendi.',
+                      variant: 'success'
+                    })
                   } else {
-                    alert('Varsayılan şablon dosyası bulunamadı.')
+                    await dialogs.alert({
+                      message: 'Varsayılan şablon dosyası bulunamadı.',
+                      variant: 'warning'
+                    })
                   }
                 } catch (e: any) {
-                  alert('Hata: ' + e.message)
+                  await dialogs.alert({
+                    message: 'Hata: ' + e.message,
+                    variant: 'danger'
+                  })
                 }
               }
             }}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   defaultFormatCurrency,
   defaultFormatDate,
@@ -81,12 +82,13 @@ export function KabulTutanaklariListCard({
     })
   }
 
-  const handleBulkDelete = (): void => {
+  const handleBulkDelete = async (): Promise<void> => {
     if (selectedIds.size === 0) return
     if (
-      window.confirm(
-        `Seçilen ${selectedIds.size} adet tutanağı silmek istediğinizden emin misiniz?`
-      )
+      await dialogs.confirm({
+        message: `Seçilen ${selectedIds.size} adet tutanağı silmek istediğinizden emin misiniz?`,
+        variant: 'danger'
+      })
     ) {
       if (onBulkDeleteTutanaklar) {
         onBulkDeleteTutanaklar(Array.from(selectedIds))

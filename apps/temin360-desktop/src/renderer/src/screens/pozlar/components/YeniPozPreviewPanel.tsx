@@ -1,7 +1,7 @@
 import React from 'react'
 import { Save, Sparkles } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { PozItem, PozFiyatGecmisi } from '../pozlar.hooks'
+import { PozItem, PozFiyatGecmisi } from '../index.hooks'
 import { ORNEK_POZ_SABLONLARI } from '../yeni.constants'
 
 interface YeniPozPreviewPanelProps {

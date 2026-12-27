@@ -4,8 +4,9 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { ExcelActions } from '../../components/ui/ExcelActions'
-import { useTasinirKodHooks } from './tasinirkod.hooks'
+import { useTasinirKodHooks } from './index.hooks'
 import { cn } from '../../utils/cn'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export default function TasinirKodScreen(): React.JSX.Element {
   const { tasinirKodList, isLoading, addTasinirKod, deleteTasinirKod } = useTasinirKodHooks()
@@ -34,7 +35,10 @@ export default function TasinirKodScreen(): React.JSX.Element {
     const d5 = parts[5] || ''
 
     if (hesapKodu !== '150' && hesapKodu !== '253' && hesapKodu !== '255') {
-      alert('Ana hesap kodu 150, 253 veya 255 olmalıdır.')
+      await dialogs.alert({
+        message: 'Ana hesap kodu 150, 253 veya 255 olmalıdır.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -51,16 +55,27 @@ export default function TasinirKodScreen(): React.JSX.Element {
       })
       setIsModalOpen(false)
     } catch (error: any) {
-      alert('Kayıt eklenirken hata oluştu: ' + error.message)
+      await dialogs.alert({
+        message: 'Kayıt eklenirken hata oluştu: ' + error.message,
+        variant: 'danger'
+      })
     }
   }
 
   const handleDelete = async (id: number) => {
-    if (confirm('Bu taşınır kodunu silmek istediğinize emin misiniz?')) {
+    if (
+      await dialogs.confirm({
+        message: 'Bu taşınır kodunu silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      })
+    ) {
       try {
         await deleteTasinirKod(id)
       } catch (error: any) {
-        alert('Silinirken hata oluştu: ' + error.message)
+        await dialogs.alert({
+          message: 'Silinirken hata oluştu: ' + error.message,
+          variant: 'danger'
+        })
       }
     }
   }

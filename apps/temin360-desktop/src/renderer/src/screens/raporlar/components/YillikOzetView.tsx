@@ -1,6 +1,6 @@
 import React from 'react'
 import { TrendingUp, Building2, Layers, Award } from 'lucide-react'
-import { useRaporlarData } from '../raporlar.hooks'
+import { useRaporlarData } from '../index.hooks'
 
 const fmt = (n: number) =>
   n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'

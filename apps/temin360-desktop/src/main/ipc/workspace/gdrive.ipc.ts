@@ -194,28 +194,81 @@ async function cleanupOrphanManifestBestEffort(
 
 let inflightRefreshPromise: Promise<string | null> | null = null
 
-// Shared Google Drive Token Refresh Helper (DB'den dinamik okunur, asla hardcoded değil)
+function readGdriveSecret(
+  db: any,
+  key: 'gdriveAccessToken' | 'gdriveRefreshToken' | 'gdriveClientId' | 'gdriveClientSecret'
+): string {
+  const vaultVal = localSecretVault.getSecret(key)
+  if (vaultVal && vaultVal.trim()) return vaultVal.trim()
+
+  // Eski SQLite settings kaydı varsa otomatik olarak LocalSecretVault'a taşı ve SQLite'tan sil
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
+      | { value?: string }
+      | undefined
+    const legacyVal = row?.value?.trim()
+    if (legacyVal) {
+      localSecretVault.setSecret(key, legacyVal)
+      try {
+        db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+      } catch {
+        // read-only db fallback
+      }
+      return legacyVal
+    }
+  } catch {
+    // ignore
+  }
+  return ''
+}
+
+function saveGdriveSecret(
+  db: any,
+  key: 'gdriveAccessToken' | 'gdriveRefreshToken' | 'gdriveClientId' | 'gdriveClientSecret',
+  value: string
+): void {
+  const clean = String(value ?? '').trim()
+  localSecretVault.setSecret(key, clean)
+  if (clean) {
+    try {
+      gdriveSyncStore.deleteConfig('disconnected_at')
+    } catch {
+      // ignore sync store error
+    }
+  }
+  try {
+    db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+  } catch {
+    // read-only db fallback
+  }
+}
+
+function maskGdriveValue(val?: string | null): string {
+  const v = String(val ?? '').trim()
+  if (!v) return '(yok)'
+  if (v.length <= 10) return `*** (len=${v.length})`
+  return `${v.slice(0, 6)}...${v.slice(-4)} (len=${v.length})`
+}
+
+// Shared Google Drive Token Refresh Helper (LocalSecretVault + settings'ten dinamik okunur)
 async function tryRefreshToken(db: any): Promise<string | null> {
   if (!isNetworkOnline()) return null
   if (inflightRefreshPromise) return inflightRefreshPromise
 
   inflightRefreshPromise = (async () => {
     try {
-      const refreshRow = db
-        .prepare("SELECT value FROM settings WHERE key = 'gdriveRefreshToken'")
-        .get() as { value?: string }
-      const refreshToken = refreshRow?.value
+      const refreshToken = readGdriveSecret(db, 'gdriveRefreshToken')
+      const clientId = readGdriveSecret(db, 'gdriveClientId')
+      const clientSecret = readGdriveSecret(db, 'gdriveClientSecret')
+
+      console.log('[Google Drive] Token yenileme kontrolü:', {
+        source: 'localSecretVault',
+        clientId: maskGdriveValue(clientId),
+        clientSecret: maskGdriveValue(clientSecret),
+        refreshToken: maskGdriveValue(refreshToken)
+      })
+
       if (!refreshToken) return null
-
-      const clientIdRow = db
-        .prepare("SELECT value FROM settings WHERE key = 'gdriveClientId'")
-        .get() as { value?: string }
-      const clientSecretRow = db
-        .prepare("SELECT value FROM settings WHERE key = 'gdriveClientSecret'")
-        .get() as { value?: string }
-
-      const clientId = clientIdRow?.value?.trim()
-      const clientSecret = clientSecretRow?.value?.trim()
 
       if (!clientId || !clientSecret) {
         console.warn(
@@ -243,10 +296,11 @@ async function tryRefreshToken(db: any): Promise<string | null> {
       if (res.ok) {
         const data = (await res.json()) as { access_token?: string }
         if (data.access_token) {
-          db.prepare(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveAccessToken', ?)"
-          ).run(data.access_token)
-          console.log('[Google Drive] Access token otomatik yenilendi.')
+          saveGdriveSecret(db, 'gdriveAccessToken', data.access_token)
+          console.log(
+            '[Google Drive] Access token otomatik yenilendi ve kasaya kaydedildi:',
+            maskGdriveValue(data.access_token)
+          )
           return data.access_token
         }
       } else {
@@ -701,16 +755,10 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         let clientSecret = args?.clientSecret?.trim()
 
         if (!clientId) {
-          const clientIdRow = db
-            .prepare("SELECT value FROM settings WHERE key = 'gdriveClientId'")
-            .get() as { value?: string }
-          clientId = clientIdRow?.value?.trim()
+          clientId = readGdriveSecret(db, 'gdriveClientId') || undefined
         }
         if (!clientSecret) {
-          const clientSecretRow = db
-            .prepare("SELECT value FROM settings WHERE key = 'gdriveClientSecret'")
-            .get() as { value?: string }
-          clientSecret = clientSecretRow?.value?.trim()
+          clientSecret = readGdriveSecret(db, 'gdriveClientSecret') || undefined
         }
 
         if (!clientId || !clientSecret) {
@@ -721,14 +769,10 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           }
         }
 
-        // Güncel değerleri veritabanına kaydet
+        // Güncel değerleri LocalSecretVault'a kaydet (tüm workspace'lerde korunur, .temin içine sızmaz)
         try {
-          db.prepare(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveClientId', ?)"
-          ).run(clientId)
-          db.prepare(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveClientSecret', ?)"
-          ).run(clientSecret)
+          saveGdriveSecret(db, 'gdriveClientId', clientId)
+          saveGdriveSecret(db, 'gdriveClientSecret', clientSecret)
         } catch (dbSaveErr) {
           console.warn('Could not save client id/secret before oauth:', dbSaveErr)
         }
@@ -736,22 +780,320 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         const http = await import('http')
         const { shell } = await import('electron')
 
+        const escapeHtml = (value: string): string =>
+          value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+
+        const focusTeminWindow = (): boolean => {
+          const windows = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed())
+          const target = windows[0]
+          if (!target) return false
+          try {
+            if (target.isMinimized()) target.restore()
+            target.show()
+            target.setAlwaysOnTop(true)
+            target.focus()
+            target.setAlwaysOnTop(false)
+            return true
+          } catch {
+            return false
+          }
+        }
+
+        const renderOAuthPage = (opts: {
+          status: 'success' | 'error'
+          title: string
+          heading: string
+          message: string
+          detail?: string
+          openAppHref: string
+        }): string => {
+          const isSuccess = opts.status === 'success'
+          const accent = isSuccess ? '#38bdf8' : '#f87171'
+          const accentSoft = isSuccess ? 'rgba(56, 189, 248, 0.14)' : 'rgba(248, 113, 113, 0.14)'
+          const accentBorder = isSuccess
+            ? 'rgba(56, 189, 248, 0.35)'
+            : 'rgba(248, 113, 113, 0.35)'
+          const glow = isSuccess ? 'rgba(14, 165, 233, 0.22)' : 'rgba(239, 68, 68, 0.18)'
+          const badgeText = isSuccess ? 'Google Drive Bağlandı' : 'Yetkilendirme İptal Edildi'
+          const btnText = isSuccess ? 'Temin 360 Uygulamasını Aç' : 'Temin 360 Uygulamasına Dön'
+          const iconSvg = isSuccess
+            ? `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`
+            : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>`
+          const detailBlock = opts.detail
+            ? `<div class="detail">${escapeHtml(opts.detail)}</div>`
+            : ''
+
+          return `<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(opts.title)}</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(640px circle at 50% 25%, ${glow}, transparent 65%),
+        linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
+      color: #f8fafc;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(30, 41, 59, 0.86);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 24px;
+      padding: 36px 32px 30px;
+      text-align: center;
+      box-shadow: 0 28px 60px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      animation: pop 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes pop {
+      from { opacity: 0; transform: translateY(14px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      margin-bottom: 22px;
+    }
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #38bdf8;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+    }
+    .icon-wrap {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: ${accentSoft};
+      border: 1px solid ${accentBorder};
+      box-shadow: 0 0 0 8px rgba(15, 23, 42, 0.25);
+    }
+    .pill {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: ${accent};
+      background: ${accentSoft};
+      border: 1px solid ${accentBorder};
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+    }
+    p {
+      margin: 0 auto;
+      max-width: 360px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #94a3b8;
+    }
+    .detail {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 12px;
+      color: #cbd5e1;
+      word-break: break-word;
+    }
+    .actions {
+      margin-top: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 14px;
+      border: none;
+      background: ${isSuccess ? 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)' : 'linear-gradient(135deg, #475569 0%, #334155 100%)'};
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: ${isSuccess ? '0 10px 24px rgba(14, 165, 233, 0.28)' : '0 8px 18px rgba(15, 23, 42, 0.35)'};
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-secondary {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-secondary:hover { background: rgba(148, 163, 184, 0.1); color: #f8fafc; }
+    .hint {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #64748b;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><span class="brand-dot"></span>TEMİN 360</div>
+    <div class="icon-wrap">${iconSvg}</div>
+    <div class="pill">${badgeText}</div>
+    <h1>${escapeHtml(opts.heading)}</h1>
+    <p>${escapeHtml(opts.message)}</p>
+    ${detailBlock}
+    <div class="actions">
+      <a id="open-app-link" class="btn-primary" href="${escapeHtml(opts.openAppHref)}">
+        <span>${btnText}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+      </a>
+      <button id="close-tab-btn" type="button" class="btn-secondary">Bu Sekmeyi Kapat</button>
+    </div>
+    <div id="status-hint" class="hint"></div>
+  </main>
+  <script>
+    (function () {
+      var openLink = document.getElementById('open-app-link');
+      var closeBtn = document.getElementById('close-tab-btn');
+      var hint = document.getElementById('status-hint');
+
+      if (openLink) {
+        openLink.addEventListener('click', function (e) {
+          e.preventDefault();
+          hint.textContent = 'Temin 360 uygulaması öne getiriliyor...';
+          fetch(openLink.getAttribute('href'), { method: 'POST' })
+            .then(function (r) {
+              if (!r.ok) throw new Error('status');
+              hint.textContent = 'Temin 360 açıldı. Bu sekmeyi güvenle kapatabilirsiniz.';
+              setTimeout(function () { window.close(); }, 350);
+            })
+            .catch(function () {
+              hint.textContent = 'Bağlantı süresi dolduysa uygulamaya görev çubuğundan dönebilirsiniz.';
+            });
+        });
+      }
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          window.close();
+          hint.textContent = 'Tarayıcı sekmeyi otomatik kapatamadıysa Ctrl+W ile kapatabilirsiniz.';
+        });
+      }
+    })();
+  </script>
+</body>
+</html>`
+        }
+
         return new Promise((resolve) => {
           let isResolved = false
           let port = 0
+          let closeTimer: ReturnType<typeof setTimeout> | null = null
+          let authTimeoutTimer: ReturnType<typeof setTimeout> | null = null
+
+          const scheduleServerClose = (delayMs: number): void => {
+            if (closeTimer) clearTimeout(closeTimer)
+            closeTimer = setTimeout(() => {
+              try {
+                server.close()
+              } catch {}
+            }, delayMs)
+          }
 
           const server = http.createServer(async (req, res) => {
             try {
               const reqUrl = new URL(req.url || '', `http://127.0.0.1:${port}`)
+
+              if (reqUrl.pathname === '/favicon.ico') {
+                res.writeHead(204)
+                res.end()
+                return
+              }
+
+              if (reqUrl.pathname === '/open-app') {
+                const focused = focusTeminWindow()
+                if (req.method === 'POST') {
+                  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+                  res.end(JSON.stringify({ ok: focused }))
+                } else {
+                  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                  res.end(
+                    renderOAuthPage({
+                      status: 'success',
+                      title: 'Temin 360 - Uygulama Açıldı',
+                      heading: 'Temin 360 Öne Getirildi',
+                      message:
+                        'Uygulama penceresine geçebilirsiniz. Bu sekmeyi artık kapatmanız yeterli.',
+                      openAppHref: `http://127.0.0.1:${port}/open-app`
+                    })
+                  )
+                }
+                return
+              }
+
               const code = reqUrl.searchParams.get('code')
               const error = reqUrl.searchParams.get('error')
 
               if (error) {
+                if (authTimeoutTimer) clearTimeout(authTimeoutTimer)
                 res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
                 res.end(
-                  '<h2>❌ Giriş İptal Edildi.</h2><p>Bu sekmeyi kapatıp uygulamaya dönebilirsiniz.</p>'
+                  renderOAuthPage({
+                    status: 'error',
+                    title: 'Temin 360 - Giriş İptal Edildi',
+                    heading: 'Giriş İptal Edildi',
+                    message:
+                      'Google Drive yetkilendirmesi tamamlanmadı. Temin 360 uygulamasına dönüp tekrar deneyebilirsiniz.',
+                    detail: `Hata kodu: ${error}`,
+                    openAppHref: `http://127.0.0.1:${port}/open-app`
+                  })
                 )
-                server.close()
+                scheduleServerClose(120000)
                 if (!isResolved) {
                   isResolved = true
                   resolve({ success: false, error: `Google Yetkilendirme Hatası: ${error}` })
@@ -760,21 +1102,20 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
               }
 
               if (code) {
+                if (authTimeoutTimer) clearTimeout(authTimeoutTimer)
                 res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-                res.end(`
-                <!DOCTYPE html>
-                <html>
-                <head><meta charset="utf-8"><title>Temin 360 - Bağlantı Başarılı</title></head>
-                <body style="font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #0f172a; color: #f8fafc; text-align: center;">
-                  <div style="background: #1e293b; padding: 40px 60px; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); border: 1px solid #334155;">
-                    <div style="font-size: 50px; margin-bottom: 10px;">🎉</div>
-                    <h2 style="color: #38bdf8; margin: 0 0 10px 0;">Google Drive Bağlantısı Başarılı!</h2>
-                    <p style="color: #94a3b8; font-size: 14px; margin: 0 0 20px 0;">Yetkilendirme tamamlandı. Bu sekmeyi kapatıp Temin 360 uygulamasına dönebilirsiniz.</p>
-                  </div>
-                </body>
-                </html>
-              `)
-                server.close()
+                res.end(
+                  renderOAuthPage({
+                    status: 'success',
+                    title: 'Temin 360 - Bağlantı Başarılı',
+                    heading: 'Google Drive Bağlantısı Başarılı!',
+                    message:
+                      'Yetkilendirme tamamlandı. Aşağıdaki bağlantıya tıklayarak doğrudan Temin 360 uygulamasına dönebilirsiniz.',
+                    openAppHref: `http://127.0.0.1:${port}/open-app`
+                  })
+                )
+                // Kullanıcının "Uygulamayı Aç" butonuna tıklayabilmesi için kısa süre açık tut
+                scheduleServerClose(120000)
 
                 // Exchange authorization code for tokens
                 const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -806,15 +1147,15 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
                   refresh_token?: string
                 }
                 if (tokenData.access_token) {
-                  db.prepare(
-                    "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveAccessToken', ?)"
-                  ).run(tokenData.access_token)
+                  saveGdriveSecret(db, 'gdriveAccessToken', tokenData.access_token)
                 }
                 if (tokenData.refresh_token) {
-                  db.prepare(
-                    "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveRefreshToken', ?)"
-                  ).run(tokenData.refresh_token)
+                  saveGdriveSecret(db, 'gdriveRefreshToken', tokenData.refresh_token)
                 }
+                console.log('[Google Drive] OAuth tokenlari LocalSecretVault kasasına kaydedildi:', {
+                  accessToken: maskGdriveValue(tokenData.access_token),
+                  refreshToken: maskGdriveValue(tokenData.refresh_token)
+                })
 
                 if (!isResolved) {
                   isResolved = true
@@ -826,7 +1167,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
                 }
               }
             } catch (e: any) {
-              server.close()
+              scheduleServerClose(5000)
               if (!isResolved) {
                 isResolved = true
                 resolve({ success: false, error: e.message })
@@ -849,7 +1190,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           })
 
           // Timeout after 3 minutes if user didn't finish
-          setTimeout(() => {
+          authTimeoutTimer = setTimeout(() => {
             if (!isResolved) {
               isResolved = true
               try {
@@ -1066,14 +1407,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
             const adoptDb = workspaceManager.getDb()
             let adoptToken = args?.token
             if (!adoptToken) {
-              try {
-                const row = adoptDb
-                  .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-                  .get() as { value?: string }
-                adoptToken = row?.value
-              } catch {
-                // Ayar tablosu yoksa fallback refresh denenir
-              }
+              adoptToken = readGdriveSecret(adoptDb, 'gdriveAccessToken') || undefined
             }
             if (!adoptToken) {
               adoptToken = (await tryRefreshToken(adoptDb)) || undefined
@@ -1209,14 +1543,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         const db = workspaceManager.getDb()
         let token = args?.token
         if (!token) {
-          try {
-            const row = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-              .get() as { value?: string }
-            token = row?.value
-          } catch {
-            // Table/setting check fallback
-          }
+          token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
           if (!token) {
             token = (await tryRefreshToken(db)) || undefined
           }
@@ -1783,13 +2110,9 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
       const db = workspaceManager.getDb()
       let token = args?.token
       if (!token) {
-        try {
-          const row = db
-            .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-            .get() as { value?: string }
-          token = row?.value
-        } catch {
-          // Fallback
+        token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
+        if (!token) {
+          token = (await tryRefreshToken(db)) || undefined
         }
       }
 
@@ -2000,14 +2323,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         let token = args.token
         const db = workspaceManager.getDb()
         if (!token) {
-          try {
-            const row = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-              .get() as { value?: string }
-            token = row?.value
-          } catch {
-            // Fallback
-          }
+          token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
           if (!token) {
             token = (await tryRefreshToken(db)) || undefined
           }
@@ -2276,14 +2592,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         let token = args.token
         const db = workspaceManager.getDb()
         if (!token) {
-          try {
-            const row = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-              .get() as { value?: string }
-            token = row?.value
-          } catch {
-            // Fallback
-          }
+          token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
           if (!token) {
             token = (await tryRefreshToken(db)) || undefined
           }
@@ -2489,7 +2798,12 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         'lastBackupId'
       ]
 
-      for (const key of ['gdriveAccessToken', 'gdriveRefreshToken', 'gdriveClientSecret']) {
+      for (const key of [
+        'gdriveAccessToken',
+        'gdriveRefreshToken',
+        'gdriveClientId',
+        'gdriveClientSecret'
+      ]) {
         try {
           localSecretVault.deleteSecret(key)
         } catch {

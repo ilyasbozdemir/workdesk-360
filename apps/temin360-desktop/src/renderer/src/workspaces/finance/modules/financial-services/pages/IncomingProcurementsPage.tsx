@@ -26,6 +26,7 @@ import { CurrencyInput } from '@renderer/components/ui/CurrencyInput'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { useGlobalDocumentPreviewStore } from '@renderer/store/globalDocumentPreviewStore'
 import { useWorkspaceContextStore } from '@renderer/store/workspaceContextStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface RealProcurementItem {
   id: number
@@ -213,7 +214,11 @@ export const IncomingProcurementsPage: React.FC = () => {
       await loadProcurements()
     } catch (err) {
       console.error('Ödeme işlemi kaydedilirken hata:', err)
-      alert('Ödeme kaydedilirken bir hata meydana geldi: ' + ((err as any)?.message || String(err)))
+      await dialogs.alert({
+        message:
+          'Ödeme kaydedilirken bir hata meydana geldi: ' + ((err as any)?.message || String(err)),
+        variant: 'danger'
+      })
     } finally {
       setIsSubmitting(false)
       setTimeout(() => setSuccessToast(null), 6000)
@@ -224,7 +229,10 @@ export const IncomingProcurementsPage: React.FC = () => {
   const handleReturnFile = async () => {
     if (!selectedItem) return
     if (!maliYorum.trim()) {
-      alert('Lütfen satın alma birimine iletilecek iade / eksiklik gerekçesini yazınız.')
+      await dialogs.alert({
+        message: 'Lütfen satın alma birimine iletilecek iade / eksiklik gerekçesini yazınız.',
+        variant: 'warning'
+      })
       return
     }
     setIsSubmitting(true)
@@ -242,7 +250,10 @@ export const IncomingProcurementsPage: React.FC = () => {
       setSelectedItem(null)
       await loadProcurements()
     } catch (err: any) {
-      alert('İade işlemi sırasında hata: ' + (err?.message || err))
+      await dialogs.alert({
+        message: 'İade işlemi sırasında hata: ' + (err?.message || err),
+        variant: 'danger'
+      })
     } finally {
       setIsSubmitting(false)
       setTimeout(() => setSuccessToast(null), 6000)

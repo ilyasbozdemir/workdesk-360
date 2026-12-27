@@ -14,7 +14,11 @@ export function ManualTokenPanel({ gd }: { gd: GoogleDriveState }): React.JSX.El
             Geçici Erişim Jetonu (Access Token)
           </span>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">
-            OAuth Playground üzerinden doğrudan üretilen ~1 saat geçerli test token&apos;ı:
+            Yalnızca hızlı test içindir: Client ID/Secret gerekmez,{' '}
+            <code className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+              ya29....
+            </code>{' '}
+            token&apos;ı ~1 saat geçerlidir ve otomatik yenilenmez.
           </p>
         </div>
         <Button

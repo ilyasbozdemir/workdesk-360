@@ -1,7 +1,7 @@
 import React from 'react'
 import { ShieldCheck, ArrowUpRight } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { AmbarStok } from '../ambar.hooks'
+import { AmbarStok } from '../index.hooks'
 
 interface AmbarStoklarTabProps {
   filteredStoklar: AmbarStok[]

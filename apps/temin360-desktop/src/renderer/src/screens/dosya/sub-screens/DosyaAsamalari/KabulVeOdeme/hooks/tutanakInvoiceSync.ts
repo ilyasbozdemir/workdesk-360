@@ -1,5 +1,5 @@
-import type { FaturaKayit } from '@renderer/screens/bkmybs-mali-yonetim/components/tabs/DosyalarVeFaturalariTab'
-import { calculateInvoiceFinancials } from '@renderer/screens/bkmybs-mali-yonetim/utils/invoiceFinancials'
+import type { FaturaKayit } from '@renderer/screens/mali-yonetim/components/tabs/DosyalarVeFaturalariTab'
+import { calculateInvoiceFinancials } from '@renderer/screens/mali-yonetim/utils/invoiceFinancials'
 import type { KabulTutanakItem } from '../components/types'
 import { computeKabulTutanakOzet } from '../components/tutanaklar/kabulTutanakHesaplama'
 

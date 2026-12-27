@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { KurumVerisi, useKurumHooks } from './kurum.hooks'
+import { KurumVerisi, useKurumHooks } from './index.hooks'
 import { Button } from '../../components/ui/Button'
 import {
   Building2,
@@ -24,6 +24,7 @@ import { LogolarTab } from './components/LogolarTab'
 import { KurumViewCard } from './components/KurumViewCard'
 import { KeyValuePair, KurumMetadataManager } from './components/KurumMetadataManager'
 import { useSettingsStore } from '../../store/settingsStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useTabStore } from '../../store/tabStore'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 
@@ -203,9 +204,15 @@ export default function KurumScreen(): React.JSX.Element {
       })
 
       await reloadSettingsStore()
-      alert('Kurum bilgileri ve parametreler başarıyla güncellendi.')
+      await dialogs.alert({
+        message: 'Kurum bilgileri ve parametreler başarıyla güncellendi.',
+        variant: 'success'
+      })
     } catch (err) {
-      alert('Kaydetme hatası: ' + err)
+      await dialogs.alert({
+        message: 'Kaydetme hatası: ' + err,
+        variant: 'danger'
+      })
     } finally {
       setSaving(false)
     }

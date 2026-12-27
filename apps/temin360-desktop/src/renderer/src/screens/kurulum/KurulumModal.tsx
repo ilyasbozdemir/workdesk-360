@@ -19,6 +19,7 @@ import { PersonelAdimi } from './components/PersonelAdimi'
 import { RotaAdimi } from './components/RotaAdimi'
 import { OzetAdimi } from './components/OzetAdimi'
 import { useSettingsStore } from '../../store/settingsStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useModalOverlay } from '../../services/overlay/useModalOverlay'
 import type { RouteAssignee } from '@temin360/direct-procurement-core/contracts'
 import {
@@ -262,7 +263,10 @@ export function KurulumModal({ isOpen, onClose, onSuccess }: KurulumModalProps):
       }, 1200)
     } catch (err: any) {
       console.error('[Kurulum Hatası]:', err)
-      alert(`Kurulum kaydedilirken bir hata oluştu: ${err?.message || err}`)
+      await dialogs.alert({
+        message: `Kurulum kaydedilirken bir hata oluştu: ${err?.message || err}`,
+        variant: 'danger'
+      })
     } finally {
       setIsSaving(false)
     }

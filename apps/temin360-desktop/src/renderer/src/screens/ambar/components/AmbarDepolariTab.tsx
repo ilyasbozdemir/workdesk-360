@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { DataViewMode } from '../../../components/ui/ViewToggle'
-import { Ambar, AmbarHareket, AmbarStok, TifKayit } from '../ambar.hooks'
+import { Ambar, AmbarHareket, AmbarStok, TifKayit } from '../index.hooks'
 
 interface AmbarStats {
   stokCesidi: number

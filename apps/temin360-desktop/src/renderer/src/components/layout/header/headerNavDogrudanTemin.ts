@@ -23,6 +23,11 @@ export function getDogrudanTeminMenus(
           onClick: (): Promise<void> => navigate({ to: APP_ROUTES.DOSYALAR })
         },
         {
+          label: '🔒 Dosya Kapatma & EKAP Hazırlık Merkezi',
+          route: APP_ROUTES.DOSYA_KAPATMA_MERKEZI,
+          onClick: (): Promise<void> => navigate({ to: APP_ROUTES.DOSYA_KAPATMA_MERKEZI })
+        },
+        {
           label: '⚖️ Piyasa Fiyat Araştırmaları Masası',
           route: APP_ROUTES.PIYASA_FIYAT_ARASTIRMALARI_MASASI,
           onClick: (): Promise<void> => navigate({ to: APP_ROUTES.PIYASA_FIYAT_ARASTIRMALARI_MASASI })
@@ -97,10 +102,6 @@ export function getDogrudanTeminMenus(
               {
                 label: '📑 Şablon & Taslak Yöneticisi',
                 onClick: (): Promise<void> => navigate({ to: APP_ROUTES.TASLAK_YONETIM })
-              },
-              {
-                label: '📝 Dosya Notları & Yapılacaklar (To-Do)',
-                onClick: (): Promise<void> => navigate({ to: APP_ROUTES.NOTLAR })
               }
             ]
           },

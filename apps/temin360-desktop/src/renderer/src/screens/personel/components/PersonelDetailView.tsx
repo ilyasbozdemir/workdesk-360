@@ -17,7 +17,7 @@ import { Button } from '../../../components/ui/Button'
 import { ExportPreviewModal } from '../../../components/ui/ExportPreviewModal'
 import { exportService } from '../../../services/export/exportPlatform'
 import { personelOdsMapper, personelVCardMapper } from '../../../services/export/mappers/TeminExportMappers'
-import { Personel, Rol } from '../personel.hooks'
+import { Personel, Rol } from '../index.hooks'
 import { PersonelUnvanGecmisiCard } from './PersonelUnvanGecmisiCard'
 
 interface PersonelDetailViewProps {

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
-import { Ambar, AmbarHareket, AmbarStok, TifKayit } from '../ambar.hooks'
+import { Ambar, AmbarHareket, AmbarStok, TifKayit } from '../index.hooks'
 import { AmbarStoklarTab } from './AmbarStoklarTab'
 import { AmbarHareketlerTab } from './AmbarHareketlerTab'
 import { AmbarTiflerTab } from './AmbarTiflerTab'

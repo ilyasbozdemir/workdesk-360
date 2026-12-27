@@ -2,7 +2,7 @@ import React from 'react'
 import { Barcode, Calendar, Edit2 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { generateBarcode } from '../../../utils/barcodeUtils'
-import type { Kalem } from '../malzemeler.hooks'
+import type { Kalem } from '../index.hooks'
 
 interface KimlikCardProps {
   formData: Partial<Kalem>

@@ -26,7 +26,7 @@ import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { emitAppEvent } from "../../../../utils/appEvents";
 import { logActivity } from "../../../../utils/logger";
 import { formatDate } from "../../../../utils/formatters";
-import type { TeminDosyasi } from "../../../dosyalar/dosyalar.hooks";
+import type { TeminDosyasi } from "../../../dosyalar/index.hooks";
 import { STEP_LABELS } from "../../../../constants/stepLabels";
 
 export interface TakipDosyaDetayDialogProps {

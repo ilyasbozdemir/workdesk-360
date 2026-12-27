@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { formatTRY } from "@renderer/utils/formatters";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import {
   Check,
   ChevronDown,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { YeniDosyaTabProps } from "../types";
 import { useMalzemeListesi } from "../../dosya/sub-screens/components/MalzemeListesi/useMalzemeListesi";
+import { getProcurementClient } from "../../../services/procurement/procurementClient";
 import { MalzemeEkleModal } from "../../dosya/sub-screens/components/MalzemeListesi/MalzemeEkleModal";
 import { MalzemeDosyalariPopover } from "../../malzemeler/components/MalzemeDosyalariPopover";
 import { cn } from "../../../utils/cn";
@@ -77,9 +79,10 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
       return targetDosyaId;
     }
 
-    alert(
-      "Önce dosyanın genel bilgilerini kaydediniz. Ardından ihtiyaç kalemlerini ekleyebilirsiniz.",
-    );
+    await dialogs.alert({
+      message: "Önce dosyanın genel bilgilerini kaydediniz. Ardından ihtiyaç kalemlerini ekleyebilirsiniz.",
+      variant: "warning",
+    });
     return null;
   };
 
@@ -144,7 +147,10 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
       }
     } catch (err: any) {
       console.error("İhtiyaç Raporu oluşturma hatası:", err);
-      alert("İhtiyaç Raporu oluşturulurken hata oluştu: " + err.message);
+      await dialogs.alert({
+        message: "İhtiyaç Raporu oluşturulurken hata oluştu: " + err.message,
+        variant: "danger",
+      });
     } finally {
       setIsCreatingRapor(false);
     }
@@ -185,25 +191,35 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
   const handleDeleteSelected = async () => {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) {
-      alert("Lütfen silinecek ihtiyaç kalemlerini seçin.");
+      await dialogs.alert({
+        message: "Lütfen silinecek ihtiyaç kalemlerini seçin.",
+        variant: "warning",
+      });
       return;
     }
     if (
-      !confirm(`Seçilen ${ids.length} kalemi silmek istediğinize emin misiniz?`)
+      !(await dialogs.confirm({
+        message: `Seçilen ${ids.length} kalemi silmek istediğinize emin misiniz?`,
+        variant: "danger",
+      }))
     ) return;
 
     try {
+      const client = getProcurementClient();
+      const dId = Number(targetDosyaId || 0);
       for (const id of ids) {
-        await (window as any).electron.ipcRenderer.invoke(
-          "db:run",
-          "DELETE FROM DATA_TeminKalem WHERE id = ?",
-          [id],
-        );
+        const res = await client.deleteDossierItem(dId, Number(id));
+        if (!res.success) {
+          throw new Error(res.error.message);
+        }
       }
       setSelectedIds(new Set());
       if (state.loadData) state.loadData();
     } catch (err: any) {
-      alert("Silme işleminde hata oluştu: " + err.message);
+      await dialogs.alert({
+        message: "Silme işleminde hata oluştu: " + err.message,
+        variant: "danger",
+      });
     }
   };
 
@@ -730,11 +746,12 @@ export function IhtiyacListesiTab(props: YeniDosyaTabProps): React.JSX.Element {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => {
+                                    onClick={async () => {
                                       if (
-                                        confirm(
-                                          `"${item.kalem_adi}" kalemini silmek istiyor musunuz?`,
-                                        )
+                                        await dialogs.confirm({
+                                          message: `"${item.kalem_adi}" kalemini silmek istiyor musunuz?`,
+                                          variant: "danger",
+                                        })
                                       ) {
                                         state.handleDeleteItem(item.id);
                                       }

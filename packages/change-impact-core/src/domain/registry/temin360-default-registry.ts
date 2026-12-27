@@ -542,6 +542,9 @@ const RAW_TEMIN360_DEFAULT_TEMPLATES: readonly TemplateRegistration[] = [
     ["butce-sorgusu", "Bütçe Ödenek Kontrol ve Bloke Belgesi", [
       "butce_sorgusu",
     ]],
+    ["odenek-ve-limit-durumu", "Ödenek ve Limit Durumu", [
+      "odenek_ve_limit_durumu",
+    ]],
     [
       "komisyon-gorevlendirme-onayi",
       "Komisyon Görevlendirme Onayı",

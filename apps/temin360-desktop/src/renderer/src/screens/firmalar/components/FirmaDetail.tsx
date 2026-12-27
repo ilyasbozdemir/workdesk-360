@@ -44,13 +44,13 @@ import {
   useFirmaKisileriHooks,
   type Firma,
   type FirmaIliskiOzeti
-} from '../firmalar.hooks'
+} from '../index.hooks'
 import {
   formatFirmaKonum,
   getFirmaKimlik,
   getImzaSirkuleriDurumu,
   normalizeSqliteTimestamp
-} from '../firmalar.utils'
+} from '../index.utils'
 import { formatDate } from '../../../utils/formatters'
 import { cn } from '../../../utils/cn'
 

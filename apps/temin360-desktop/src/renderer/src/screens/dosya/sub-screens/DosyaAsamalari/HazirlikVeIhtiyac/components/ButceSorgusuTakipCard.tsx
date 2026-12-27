@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Clock, Coins, ExternalLink, ReceiptText, Save } from "lucide-react";
 import { APP_ROUTES } from "@renderer/constants/routeConstants";
-import { useButceKodHooks } from "@renderer/screens/butcekod/butcekod.hooks";
+import { useButceKodHooks } from "@renderer/screens/butcekod/index.hooks";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 
 interface ButceSorgusuTakipCardProps {
   activeDosyaId?: number | null;
@@ -106,7 +107,10 @@ export function ButceSorgusuTakipCard({
       setSavedAt(Date.now());
     } catch (err) {
       console.error("Bütçe bilgileri kaydedilemedi:", err);
-      alert("Bütçe bilgileri kaydedilirken bir hata oluştu.");
+      await dialogs.alert({
+        message: "Bütçe bilgileri kaydedilirken bir hata oluştu.",
+        variant: "danger",
+      });
     } finally {
       setSaving(false);
     }

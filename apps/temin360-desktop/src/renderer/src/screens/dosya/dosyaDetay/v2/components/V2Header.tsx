@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   ChevronRight,
@@ -11,6 +11,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { cn } from "../../../../../utils/cn";
+import { usePrintQueueStore } from "../../../../../store/printQueueStore";
 import type { V2Tab } from "../index.types";
 import { formatDateTR, formatDosyaNoWithYear } from "../index.utils";
 import { DosyaStageStatusSelect } from "./DosyaStageStatusSelect";
@@ -57,12 +58,45 @@ export function V2Header({
   const [isLocked, setIsLocked] = useState(false);
   const [lockReason, setLockReason] = useState<string | null>(null);
   const [lockBusy, setLockBusy] = useState(false);
+  const [readyCount, setReadyCount] = useState(0);
+  const queueItems = usePrintQueueStore((s) => s.items);
+
+  const printSummary = useMemo(() => {
+    if (!dosyaId) {
+      return { printedCount: 0, queuedCount: 0, lastPrintedAt: null as string | null };
+    }
+    const dQueue = queueItems.filter((q) => q.dosyaId === dosyaId);
+    const printedDocs = dQueue.filter((q) => q.status === "printed");
+    const queuedDocs = dQueue.filter((q) => q.status === "ready_to_print");
+    const lastPrintedAt =
+      printedDocs
+        .map((q) => q.lastPrintedAt)
+        .filter((v): v is string => Boolean(v))
+        .sort()
+        .reverse()[0] ?? null;
+    return {
+      printedCount: printedDocs.length,
+      queuedCount: queuedDocs.length,
+      lastPrintedAt,
+    };
+  }, [dosyaId, queueItems]);
+
+  const lastPrintedLabel = printSummary.lastPrintedAt
+    ? new Date(printSummary.lastPrintedAt).toLocaleString("tr-TR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
 
   useEffect(() => {
     let mounted = true;
     if (!dosyaId) {
       setIsLocked(false);
       setLockReason(null);
+      setReadyCount(0);
       return;
     }
 
@@ -84,7 +118,23 @@ export function V2Header({
       }
     };
 
+    const loadReadyCount = async (): Promise<void> => {
+      try {
+        const res = await window.electron?.ipcRenderer.invoke(
+          "db:query",
+          "SELECT COUNT(*) AS cnt FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND COALESCE(is_deleted, 0) = 0",
+          [dosyaId],
+        );
+        if (!mounted) return;
+        const row = res?.success && Array.isArray(res.data) ? res.data[0] : null;
+        setReadyCount(Number(row?.cnt ?? 0) || 0);
+      } catch {
+        if (mounted) setReadyCount(0);
+      }
+    };
+
     void loadLockState();
+    void loadReadyCount();
     return () => {
       mounted = false;
     };
@@ -175,6 +225,42 @@ export function V2Header({
                     Dosya Kilitli
                   </span>
                 )}
+                {dosyaId && (
+                  <button
+                    type="button"
+                    onClick={onOpenDenetim}
+                    title={
+                      lastPrintedLabel
+                        ? `Son yazdırma: ${lastPrintedLabel} — Yazdırma ve denetim merkezinde aç`
+                        : "Yazdırma ve denetim merkezinde aç"
+                    }
+                    className="inline-flex items-center gap-1 flex-wrap cursor-pointer group"
+                  >
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border transition-colors",
+                        printSummary.printedCount > 0
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 group-hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60"
+                          : "bg-slate-100 text-slate-500 border-slate-200 group-hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
+                      )}
+                    >
+                      <Printer className="h-3 w-3" />
+                      {printSummary.printedCount > 0
+                        ? `${printSummary.printedCount} yazdırıldı`
+                        : "Yazdırılmadı"}
+                    </span>
+                    {readyCount > 0 && (
+                      <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 border border-blue-200/70 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60">
+                        {readyCount} hazır
+                      </span>
+                    )}
+                    {printSummary.queuedCount > 0 && (
+                      <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200/70 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
+                        {printSummary.queuedCount} kuyrukta
+                      </span>
+                    )}
+                  </button>
+                )}
               </div>
               <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {baslik}
@@ -187,6 +273,14 @@ export function V2Header({
                 <span>{idareAdi || birimAdi}</span>
                 <span>•</span>
                 <span>{formatDateTR(acilisTarihi)}</span>
+                {lastPrintedLabel && (
+                  <>
+                    <span>•</span>
+                    <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                      Son yazdırma: {lastPrintedLabel}
+                    </span>
+                  </>
+                )}
               </p>
             </div>
           </div>

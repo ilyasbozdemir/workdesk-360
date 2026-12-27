@@ -153,7 +153,7 @@ export const IdariBilgilerTab: React.FC<KurumTabProps> = ({
               Kurum Adı
             </label>
             <DetsisBadge
-              detsisNo={data.detsis_kodu}
+              detsisNo={data.detsis_kodu ?? undefined}
               showSearchButton={true}
               searchTitle="DETSİS'te Resmi Kurum Ara"
               onApplyData={handleApplyDetsisData}

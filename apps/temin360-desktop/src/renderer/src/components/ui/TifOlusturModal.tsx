@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Modal } from './Modal'
 import { Button } from './Button'
 import { Input } from './Input'
-import { useAmbarHooks } from '../../screens/ambar/ambar.hooks'
+import { useAmbarHooks } from '../../screens/ambar/index.hooks'
 import {
   PackageCheck,
   Archive,
