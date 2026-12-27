@@ -701,6 +701,28 @@ export function registerProcurementIpc(options?: {
       })
   )
 
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.LIST_CALENDAR_DOSSIERS,
+    (event, payload?: { limit?: number }) =>
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.LIST_CALENDAR_DOSSIERS, async () => {
+        const rawLimit = Number(payload?.limit ?? 500)
+        const safeLimit = Number.isFinite(rawLimit)
+          ? Math.max(1, Math.min(2000, Math.floor(rawLimit)))
+          : 500
+        try {
+          return await runtime.sqlExecutor.query<Record<string, unknown>>(
+            `SELECT * FROM DATA_TeminDosyasi WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id DESC LIMIT ?`,
+            [safeLimit]
+          )
+        } catch {
+          return await runtime.sqlExecutor.query<Record<string, unknown>>(
+            `SELECT * FROM DATA_TeminDosyasi ORDER BY id DESC LIMIT ?`,
+            [safeLimit]
+          )
+        }
+      })
+  )
+
   registerIhtiyacRaporuIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,

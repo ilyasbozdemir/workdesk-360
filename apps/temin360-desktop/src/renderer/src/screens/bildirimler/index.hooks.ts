@@ -31,7 +31,7 @@ export function useBildirimlerScreen() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const notifApi = (window.api as any)?.notifications
+      const notifApi = window.api?.notifications
       const [notifs, calRes, st] = await Promise.all([
         window.api?.workflow ? window.api.workflow.getNotifications() : Promise.resolve([]),
         fetchCalendarEvents(500).catch(() => ({ events: [] as CalendarEventItem[], error: null })),
@@ -111,7 +111,7 @@ export function useBildirimlerScreen() {
   )
 
   const handleScanNow = async () => {
-    const notifApi = (window.api as any)?.notifications
+    const notifApi = window.api?.notifications
     if (!notifApi?.scanNow || scanning) return
     setScanning(true)
     try {
@@ -135,7 +135,7 @@ export function useBildirimlerScreen() {
   }
 
   const handleUpdateConfig = async (partial: Record<string, boolean>) => {
-    const notifApi = (window.api as any)?.notifications
+    const notifApi = window.api?.notifications
     if (!notifApi?.updateConfig) return
     const next = await notifApi.updateConfig(partial)
     if (next) setStatus(next)

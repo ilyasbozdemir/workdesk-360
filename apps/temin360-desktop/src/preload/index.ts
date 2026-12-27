@@ -297,6 +297,7 @@ const allowedChannels = new Set([
   'procurement:items:sync-library',
   'procurement:files:list',
   'procurement:budget-ceiling:summary',
+  'procurement:calendar:list-dossiers',
   'procurement:preview:dosya-lists',
   'procurement:preview:reference-lists',
   'procurement:preview:kurum-info',

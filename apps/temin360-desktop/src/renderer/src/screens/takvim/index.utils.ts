@@ -1,3 +1,5 @@
+import { getProcurementClient } from '../../services/procurement/procurementClient'
+
 export type CalendarEventType = 'dogrudan_temin' | 'ekap' | 'sozlesme' | 'hakedis'
 export type CalendarViewMode = 'month' | 'list'
 export type CalendarFilterMode = 'all' | 'overdue' | CalendarEventType
@@ -150,40 +152,24 @@ function isLegacyExemptRow(r: Record<string, unknown>): boolean {
 
 /**
  * Veritabanındaki tüm gerçek DATA_TeminDosyasi kayıtlarını (geçmiş dahil) okur.
- * `db:query` IPC kanalı `{ success, data }` döndürür. ASLA mock/örnek veri üretmez.
+ * Main süreci üzerinden `@temin360/direct-procurement-core` IPC istemcisiyle
+ * `procurement:calendar:list-dossiers` kanalını çağırır. ASLA mock/örnek veri üretmez.
  */
 export async function fetchCalendarEvents(limit = 500): Promise<{
   events: CalendarEventItem[]
   error: string | null
 }> {
   const todayStr = getTodayIsoDate()
-  const ipc = window.electron?.ipcRenderer
-  if (!ipc?.invoke) {
+  if (typeof window === 'undefined' || !window.electron?.ipcRenderer) {
     return { events: [], error: null }
   }
 
   try {
-    let res = await ipc.invoke(
-      'db:query',
-      `SELECT * FROM DATA_TeminDosyasi WHERE COALESCE(is_deleted, 0) = 0 ORDER BY id DESC LIMIT ?`,
-      [limit]
-    )
-    if (res && typeof res === 'object' && !Array.isArray(res) && res.success === false) {
-      res = await ipc.invoke(
-        'db:query',
-        `SELECT * FROM DATA_TeminDosyasi ORDER BY id DESC LIMIT ?`,
-        [limit]
-      )
+    const res = await getProcurementClient().listCalendarDossiers(limit)
+    if (!res.success) {
+      return { events: [], error: String(res.error?.message || 'Sorgu hatası') }
     }
-
-    let rows: Array<Record<string, unknown>> = []
-    if (Array.isArray(res)) {
-      rows = res as Array<Record<string, unknown>>
-    } else if (res && typeof res === 'object' && res.success && Array.isArray(res.data)) {
-      rows = res.data as Array<Record<string, unknown>>
-    } else if (res && typeof res === 'object' && res.success === false) {
-      return { events: [], error: String(res.error || 'Sorgu hatası') }
-    }
+    const rows = Array.isArray(res.data) ? res.data : []
 
     const generated: CalendarEventItem[] = []
     const addedKeys = new Set<string>()

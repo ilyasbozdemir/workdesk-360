@@ -122,6 +122,7 @@ export const IPC_PROCUREMENT_CHANNELS = {
     // Kanonik Dosya CRUD & Merkezi DocumentContext / Preview / PDF Kanalları (P2.2-C)
     LIST_FILES: "procurement:files:list",
     GET_BUDGET_CEILING_SUMMARY: "procurement:budget-ceiling:summary",
+    LIST_CALENDAR_DOSSIERS: "procurement:calendar:list-dossiers",
     GET_PREVIEW_DOSYA_LISTS: "procurement:preview:dosya-lists",
     GET_PREVIEW_REFERENCE_LISTS: "procurement:preview:reference-lists",
     GET_PREVIEW_KURUM_INFO: "procurement:preview:kurum-info",
@@ -1450,6 +1451,14 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINKED_FOR_DOSYA,
                 { dosyaId },
+            );
+        },
+        async listCalendarDossiers(
+            limit = 500,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.LIST_CALENDAR_DOSSIERS,
+                { limit },
             );
         },
     };
