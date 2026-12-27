@@ -608,7 +608,7 @@ export function TakipGenelMetrikView({
               </div>
 
               <div className="h-72 w-full min-w-0">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
+                <ResponsiveContainer width="100%" height={288} minWidth={0}>
                   <BarChart data={stageChartData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                     <XAxis
@@ -656,7 +656,7 @@ export function TakipGenelMetrikView({
 
               <div className="h-56 w-full min-w-0 flex items-center justify-center">
                 {turChartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={180}>
+                  <ResponsiveContainer width="100%" height={224} minWidth={0}>
                     <PieChart>
                       <Pie
                         data={turChartData}

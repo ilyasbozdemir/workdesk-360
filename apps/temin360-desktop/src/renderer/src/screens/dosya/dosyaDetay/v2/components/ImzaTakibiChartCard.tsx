@@ -52,8 +52,8 @@ export function ImzaTakibiChartCard({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-center">
         <div className="flex flex-wrap items-center gap-4 lg:col-span-5">
-          <div className="relative h-32 w-32 shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="relative h-32 w-32 shrink-0 min-w-0">
+            <ResponsiveContainer width="100%" height={128} minWidth={0}>
               <PieChart>
                 <Pie
                   data={docStats.pieData}
@@ -124,8 +124,8 @@ export function ImzaTakibiChartCard({
         </div>
 
         <div className="lg:col-span-7">
-          <div className="h-44 w-full rounded-xl border border-slate-100 bg-slate-50/40 p-2 dark:border-slate-800 dark:bg-slate-800/20">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-44 w-full min-w-0 rounded-xl border border-slate-100 bg-slate-50/40 p-2 dark:border-slate-800 dark:bg-slate-800/20">
+            <ResponsiveContainer width="100%" height={160} minWidth={0}>
               <BarChart
                 data={docStats.barData}
                 layout="vertical"
