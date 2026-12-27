@@ -2,6 +2,7 @@ import { BrowserWindow, Notification } from 'electron'
 import type Database from 'better-sqlite3'
 import { workspaceManager } from '../database/workspace'
 import { ensureSchemaIntegrity } from '../database/workspace/schemaIntegrity'
+import { appPreferencesStore, applyLoginItemSettings } from '../store/appPreferences'
 import { FaturaRepository } from '../ipc/fatura/FaturaRepository'
 
 export type ScanSeverity = 'error' | 'warning' | 'info'
@@ -21,6 +22,10 @@ export interface NotificationManagerConfig {
   intervalMs: number
   staleDaysThreshold: number
   upcomingDaysThreshold: number
+  launchAtLogin: boolean
+  startHidden: boolean
+  minimizeToTray: boolean
+  notificationConsentAsked: boolean
 }
 
 export interface NotificationManagerStatus {
@@ -28,6 +33,11 @@ export interface NotificationManagerStatus {
   scanning: boolean
   enabled: boolean
   desktopNotificationsEnabled: boolean
+  launchAtLogin: boolean
+  startHidden: boolean
+  minimizeToTray: boolean
+  notificationConsentAsked: boolean
+  desktopSupported: boolean
   intervalMs: number
   lastScanAt: string | null
   lastScannedDossiers: number
@@ -56,7 +66,11 @@ const DEFAULT_CONFIG: NotificationManagerConfig = {
   desktopNotificationsEnabled: true,
   intervalMs: 60_000, // 1 dakikada bir arka plan taraması
   staleDaysThreshold: 7,
-  upcomingDaysThreshold: 3
+  upcomingDaysThreshold: 3,
+  launchAtLogin: false,
+  startHidden: true,
+  minimizeToTray: false,
+  notificationConsentAsked: false
 }
 
 function getTableColumns(db: Database.Database, tableName: string): Set<string> {
@@ -507,8 +521,26 @@ class BackgroundNotificationManager {
   private lastFindingCount = 0
   private lastNewAlertsCount = 0
   private lastError: string | null = null
+  private prefsLoaded = false
+
+  private ensurePrefsLoaded(): void {
+    if (this.prefsLoaded) return
+    try {
+      const prefs = appPreferencesStore.get()
+      this.config.enabled = prefs.backgroundMonitoringEnabled
+      this.config.desktopNotificationsEnabled = prefs.desktopNotificationsEnabled
+      this.config.launchAtLogin = prefs.launchAtLogin
+      this.config.startHidden = prefs.startHidden
+      this.config.minimizeToTray = prefs.minimizeToTray
+      this.config.notificationConsentAsked = prefs.notificationConsentAsked
+      this.prefsLoaded = true
+    } catch {
+      // Test ortamı / app hazır değil
+    }
+  }
 
   public start(triggerImmediate = true): void {
+    this.ensurePrefsLoaded()
     this.stop()
     if (!this.config.enabled) return
 
@@ -543,11 +575,23 @@ class BackgroundNotificationManager {
   }
 
   public getStatus(): NotificationManagerStatus {
+    this.ensurePrefsLoaded()
+    let desktopSupported = false
+    try {
+      desktopSupported = Boolean(Notification && Notification.isSupported())
+    } catch {
+      desktopSupported = false
+    }
     return {
       running: Boolean(this.timer),
       scanning: this.scanning,
       enabled: this.config.enabled,
       desktopNotificationsEnabled: this.config.desktopNotificationsEnabled,
+      launchAtLogin: this.config.launchAtLogin,
+      startHidden: this.config.startHidden,
+      minimizeToTray: this.config.minimizeToTray,
+      notificationConsentAsked: this.config.notificationConsentAsked,
+      desktopSupported,
       intervalMs: this.config.intervalMs,
       lastScanAt: this.lastScanAt,
       lastScannedDossiers: this.lastScannedDossiers,
@@ -559,9 +603,22 @@ class BackgroundNotificationManager {
   }
 
   public updateConfig(partial: Partial<NotificationManagerConfig>): NotificationManagerStatus {
+    this.ensurePrefsLoaded()
     if (typeof partial.enabled === 'boolean') this.config.enabled = partial.enabled
     if (typeof partial.desktopNotificationsEnabled === 'boolean') {
       this.config.desktopNotificationsEnabled = partial.desktopNotificationsEnabled
+    }
+    if (typeof partial.launchAtLogin === 'boolean') {
+      this.config.launchAtLogin = partial.launchAtLogin
+    }
+    if (typeof partial.startHidden === 'boolean') {
+      this.config.startHidden = partial.startHidden
+    }
+    if (typeof partial.minimizeToTray === 'boolean') {
+      this.config.minimizeToTray = partial.minimizeToTray
+    }
+    if (typeof partial.notificationConsentAsked === 'boolean') {
+      this.config.notificationConsentAsked = partial.notificationConsentAsked
     }
     if (typeof partial.intervalMs === 'number' && Number.isFinite(partial.intervalMs)) {
       this.config.intervalMs = Math.max(15_000, Math.min(partial.intervalMs, 3_600_000))
@@ -571,6 +628,25 @@ class BackgroundNotificationManager {
     }
     if (typeof partial.upcomingDaysThreshold === 'number' && partial.upcomingDaysThreshold >= 0) {
       this.config.upcomingDaysThreshold = Math.floor(partial.upcomingDaysThreshold)
+    }
+
+    try {
+      const saved = appPreferencesStore.update({
+        backgroundMonitoringEnabled: this.config.enabled,
+        desktopNotificationsEnabled: this.config.desktopNotificationsEnabled,
+        launchAtLogin: this.config.launchAtLogin,
+        startHidden: this.config.startHidden,
+        minimizeToTray: this.config.minimizeToTray,
+        notificationConsentAsked: this.config.notificationConsentAsked
+      })
+      if (
+        typeof partial.launchAtLogin === 'boolean' ||
+        typeof partial.startHidden === 'boolean'
+      ) {
+        applyLoginItemSettings(saved)
+      }
+    } catch {
+      // Test ortamı / app hazır değil
     }
 
     if (this.config.enabled && workspaceManager.isOpen()) {
@@ -717,6 +793,11 @@ class BackgroundNotificationManager {
           if (win.isMinimized()) win.restore()
           win.show()
           win.focus()
+          const targetRoute =
+            actionable.length === 1
+              ? `/bildirimler?id=${encodeURIComponent(actionable[0].id)}`
+              : '/bildirimler?tab=active'
+          win.webContents.send('app:navigate', targetRoute)
         }
       })
       note.show()

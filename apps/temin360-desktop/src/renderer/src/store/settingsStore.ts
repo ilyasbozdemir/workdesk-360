@@ -202,18 +202,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       console.error("Failed to save autoAddItemsToLibrary setting:", e);
     }
   },
-  layoutMode: (typeof window !== "undefined" &&
-    (localStorage.getItem("temin_layout_mode") as "advanced" | "simple")) ||
-    "advanced",
-  setLayoutMode: (mode: "advanced" | "simple") => {
+  layoutMode: "advanced",
+  setLayoutMode: () => {
     if (typeof window !== "undefined") {
-      localStorage.setItem("temin_layout_mode", mode);
+      localStorage.setItem("temin_layout_mode", "advanced");
     }
-    set({ layoutMode: mode });
+    set({ layoutMode: "advanced" });
     if (typeof window !== "undefined" && window.electron?.ipcRenderer) {
       window.electron.ipcRenderer
         .invoke("db:save-settings", {
-          layoutMode: mode,
+          layoutMode: "advanced",
         })
         .catch(() => {});
     }
@@ -419,12 +417,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           : typeof window !== "undefined"
           ? localStorage.getItem("temin_auto_add_items_to_library") !== "false"
           : true,
-        layoutMode: (settings.layoutMode as "advanced" | "simple") ||
-          (typeof window !== "undefined" &&
-            (localStorage.getItem("temin_layout_mode") as
-              | "advanced"
-              | "simple")) ||
-          "advanced",
+        layoutMode: "advanced",
         itemChangeAlertSettings: parseItemChangeAlertSettings(
           settings.itemChangeAlertSettings ||
             (typeof window !== "undefined"

@@ -1,5 +1,11 @@
 import { useState, useMemo, useCallback } from 'react'
-import { type ModulPaketi, type ModulKategoriFiltresi } from '../modulMagazasi.types'
+import {
+  getModulTier,
+  isModulCekirdek,
+  isModulPlus,
+  type ModulPaketi,
+  type ModulKategoriFiltresi
+} from '../modulMagazasi.types'
 import { RESMI_MODUL_PAKETLERI } from '../data/moduller.data'
 import { useModuleStore } from '@renderer/store/moduleStore'
 
@@ -29,6 +35,8 @@ export function useModulMagazasiLogic() {
 
   const handleStartInstall = useCallback(
     (id: string) => {
+      const target = RESMI_MODUL_PAKETLERI.find((m) => m.id === id)
+      if (!target || isModulPlus(target) || isModulCekirdek(target)) return
       setInstallingId(id)
       setTimeout(() => {
         installModule(id)
@@ -72,11 +80,20 @@ export function useModulMagazasiLogic() {
 
   const filteredModuller = useMemo(() => {
     return RESMI_MODUL_PAKETLERI.filter((modul) => {
-      // Çöp kutusu veya Kurulu filtresi
+      const tier = getModulTier(modul)
+      // Katman, çöp kutusu veya kurulu filtresi
       if (activeKategori === 'cop_kutusu') {
         if (!isTrashed(modul.id)) return false
+      } else if (activeKategori === 'tier_free_eklenti') {
+        if (tier !== 'free_eklenti') return false
+      } else if (activeKategori === 'tier_plus') {
+        if (tier !== 'plus') return false
+      } else if (activeKategori === 'tier_cekirdek') {
+        if (tier !== 'cekirdek') return false
       } else if (activeKategori === 'kurulu') {
-        if (!installedIds.includes(modul.id)) return false
+        if (tier === 'plus' || (!isModulCekirdek(modul) && !installedIds.includes(modul.id))) {
+          return false
+        }
       } else if (activeKategori === 'tip_modul') {
         if (modul.paketTipi !== 'modul') return false
       } else if (activeKategori === 'tip_extension') {
@@ -101,14 +118,31 @@ export function useModulMagazasiLogic() {
     })
   }, [activeKategori, searchQuery, installedIds, isTrashed])
 
+  const groupedModuller = useMemo(() => {
+    return {
+      freeEklentiler: filteredModuller.filter((m) => getModulTier(m) === 'free_eklenti'),
+      plusModuller: filteredModuller.filter((m) => getModulTier(m) === 'plus'),
+      cekirdekModuller: filteredModuller.filter((m) => getModulTier(m) === 'cekirdek')
+    }
+  }, [filteredModuller])
+
   const stats = useMemo(() => {
-    const installedCount = RESMI_MODUL_PAKETLERI.filter((m) => installedIds.includes(m.id)).length
+    const coreCount = RESMI_MODUL_PAKETLERI.filter((m) => getModulTier(m) === 'cekirdek').length
+    const freeExtensionList = RESMI_MODUL_PAKETLERI.filter(
+      (m) => getModulTier(m) === 'free_eklenti'
+    )
+    const installedExtensions = freeExtensionList.filter((m) => installedIds.includes(m.id)).length
+    const plusCount = RESMI_MODUL_PAKETLERI.filter((m) => getModulTier(m) === 'plus').length
     const trashedCount = RESMI_MODUL_PAKETLERI.filter((m) => isTrashed(m.id)).length
     return {
       total: RESMI_MODUL_PAKETLERI.length,
-      installed: installedCount,
+      installed: coreCount + installedExtensions,
+      installedExtensions,
+      freeExtensions: freeExtensionList.length,
+      core: coreCount,
+      plus: plusCount,
       trashed: trashedCount,
-      available: RESMI_MODUL_PAKETLERI.length - installedCount - trashedCount,
+      available: freeExtensionList.length - installedExtensions,
       totalTemplates: RESMI_MODUL_PAKETLERI.reduce((sum, m) => sum + m.belgeler.length, 0)
     }
   }, [installedIds, isTrashed])
@@ -133,6 +167,7 @@ export function useModulMagazasiLogic() {
     handleConfirmPermanent,
     handleCloseUninstallModal,
     filteredModuller,
+    groupedModuller,
     stats,
     trashedModules
   }

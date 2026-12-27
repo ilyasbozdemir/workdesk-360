@@ -14,7 +14,11 @@ import {
 import { applyPassword } from './dbAuthHandlers'
 import { isSmtpRequiredForPassword, SMTP_REQUIRED_SETTING_KEY } from './passwordPolicy'
 import { verifyPassword } from './authCrypto'
-import { isVaultSecretKey, localSecretVault } from '../../security/localSecretVault'
+import {
+  isVaultSecretKey,
+  localSecretVault,
+  VAULT_SECRET_SETTING_KEYS
+} from '../../security/localSecretVault'
 import { validateIpcSender } from '../utils/senderGuard'
 
 // Kimlik bilgisi anahtarları genel ayar IPC'si üzerinden okunamaz/yazılamaz.
@@ -83,6 +87,16 @@ export function registerDbSettingsHandlers(): void {
             r.key === 'themeLightVars' ||
             r.key === 'themeDarkVars'
           settingsObj[r.key] = isJsonSetting ? rawVal : sanitizeSettingValue(rawVal)
+        }
+      }
+
+      // LocalSecretVault içinde OS korumalı saklanan entegrasyon sırlarını (Google Drive OAuth,
+      // SMTP parolası, AI API anahtarları vb.) bellek içinde ayar yanıtına geri birleştir.
+      // Bu anahtarlar SQLite settings tablosuna YAZILMAZ; yalnızca çalışma zamanı yanıtında döner.
+      for (const secretKey of VAULT_SECRET_SETTING_KEYS) {
+        const secretVal = localSecretVault.getSecret(secretKey)
+        if (secretVal !== null && secretVal !== '') {
+          settingsObj[secretKey] = secretVal
         }
       }
 

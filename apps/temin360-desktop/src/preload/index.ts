@@ -520,6 +520,10 @@ const api = {
     updateConfig: (partial: {
       enabled?: boolean
       desktopNotificationsEnabled?: boolean
+      launchAtLogin?: boolean
+      startHidden?: boolean
+      minimizeToTray?: boolean
+      notificationConsentAsked?: boolean
       intervalMs?: number
       staleDaysThreshold?: number
       upcomingDaysThreshold?: number

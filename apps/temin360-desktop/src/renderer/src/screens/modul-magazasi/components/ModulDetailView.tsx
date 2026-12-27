@@ -12,6 +12,7 @@ import {
   Trash2,
   Wrench,
   Lock,
+  Crown,
   Sparkles,
   ArrowRight,
   FolderOpen,
@@ -24,7 +25,13 @@ import {
 } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { cn } from '../../../utils/cn'
-import { isModulRemovable, type ModulPaketi, type HazirMetinKalibi } from '../modulMagazasi.types'
+import {
+  isModulCekirdek,
+  isModulPlus,
+  isModulRemovable,
+  type ModulPaketi,
+  type HazirMetinKalibi
+} from '../modulMagazasi.types'
 import { getSurumAsamasiMeta } from '../modulDurum'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 import { HAZIR_METINLER_DATA } from '../constants/hazirMetinler.constants'
@@ -122,6 +129,8 @@ export const ModulDetailView: React.FC<ModulDetailViewProps> = ({
   }
 
   const surum = getSurumAsamasiMeta(modul.surumAsamasi)
+  const isCore = isModulCekirdek(modul)
+  const isPlus = isModulPlus(modul)
 
   const filteredHazirMetinler = hazirMetinler.filter((item) => {
     const matchesType = selectedFormType === 'all' ? true : item.formTipi === selectedFormType
@@ -197,9 +206,21 @@ export const ModulDetailView: React.FC<ModulDetailViewProps> = ({
               {modul.kod}
             </span>
 
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border tracking-wider uppercase bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
-              🏛️ MODÜL
-            </span>
+            {isPlus ? (
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border tracking-wider uppercase bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-500/80 flex items-center gap-1">
+                <Crown className="w-2.5 h-2.5" />
+                {modul.plusNotu || 'PLUS'}
+              </span>
+            ) : isCore ? (
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border tracking-wider uppercase bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40 flex items-center gap-1">
+                <CheckCircle2 className="w-2.5 h-2.5" />
+                ÜCRETSİZ DAHİL
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border tracking-wider uppercase bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30">
+                🔌 İSTEĞE BAĞLI EKLENTİ
+              </span>
+            )}
 
             {modul.surumAsamasi && (
               <span
@@ -210,16 +231,6 @@ export const ModulDetailView: React.FC<ModulDetailViewProps> = ({
                 )}
               >
                 {surum.etiket}
-              </span>
-            )}
-
-            {!isModulRemovable(modul) && (
-              <span
-                title="Bu paket Temin 360 çekirdek sistem bileşenidir ve kaldırılamaz."
-                className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border tracking-wider uppercase bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-help"
-              >
-                <Lock className="w-2.5 h-2.5" />
-                ÇEKİRDEK
               </span>
             )}
 
@@ -252,8 +263,19 @@ export const ModulDetailView: React.FC<ModulDetailViewProps> = ({
         </div>
 
         {/* Sağ Taraf: Aksiyon Butonları */}
-        <div className="shrink-0 flex flex-col gap-2.5 self-start md:self-auto min-w-[200px]">
-          {isInstalled ? (
+        <div className="shrink-0 flex flex-col gap-2.5 self-start md:self-auto min-w-[210px]">
+          {isPlus ? (
+            <>
+              <div className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/20 select-none">
+                <Crown className="w-4 h-4" />
+                <span>{modul.plusNotu || 'Temin 360 Plus'}</span>
+              </div>
+              <div className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 select-none">
+                <Lock className="w-3.5 h-3.5" />
+                <span>Ücretsiz sürümde vitrin görünümü</span>
+              </div>
+            </>
+          ) : isInstalled ? (
             <>
               {modul.routePath ? (
                 <button
@@ -275,12 +297,12 @@ export const ModulDetailView: React.FC<ModulDetailViewProps> = ({
                   className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 dark:bg-red-500/10 dark:hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/30 transition-all cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Modülü Kaldır</span>
+                  <span>Eklentiyi Kaldır</span>
                 </button>
               ) : (
-                <div className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 select-none">
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Korumalı Çekirdek</span>
+                <div className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 select-none">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Free Sürümde Dahil</span>
                 </div>
               )}
             </>
@@ -298,12 +320,14 @@ export const ModulDetailView: React.FC<ModulDetailViewProps> = ({
               className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition-all cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              <span>Modülü Hemen Kur</span>
+              <span>Eklentiyi Hemen Kur</span>
             </button>
           )}
 
           <div className="text-[11px] text-center text-slate-400">
-            {isInstalled ? (
+            {isPlus ? (
+              'Plus lisanslama akışı yakında eklenecektir.'
+            ) : isInstalled ? (
               <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center justify-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Çalışma alanınızda aktif
               </span>
@@ -313,6 +337,29 @@ export const ModulDetailView: React.FC<ModulDetailViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Plus Vitrini Öne Çıkan Özellikler Paneli */}
+      {isPlus && modul.plusOzellikler && modul.plusOzellikler.length > 0 && (
+        <div className="p-6 rounded-2xl bg-gradient-to-br from-amber-50 via-white to-orange-50/60 dark:from-amber-950/30 dark:via-slate-900 dark:to-orange-950/20 border border-amber-200 dark:border-amber-800/60 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-black text-amber-800 dark:text-amber-300">
+            <Crown className="w-4 h-4" />
+            <span>Bu Plus Paketinde Neler Var?</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {modul.plusOzellikler.map((ozellik, idx) => (
+              <div
+                key={idx}
+                className="flex items-start gap-2.5 p-3 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/70 dark:border-amber-800/40 text-xs text-slate-700 dark:text-slate-200"
+              >
+                <div className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <Check className="w-3 h-3 stroke-[2.5]" />
+                </div>
+                <span>{ozellik}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Sekmeler */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-t-2xl px-6 pt-4 flex-wrap">

@@ -125,7 +125,14 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.IMZALI_BELGELER)) return 'İmzalı Belgeler'
   if (path.startsWith(APP_ROUTES.HAKEDIS)) return 'Hakediş & Süreç Yönetimi'
   if (path.startsWith(APP_ROUTES.TAKVIM)) return 'Doğrudan Temin Takvimi'
-  if (path.startsWith(APP_ROUTES.BILDIRIMLER)) return 'Bildirim Merkezi'
+  if (path.startsWith(APP_ROUTES.BILDIRIMLER)) {
+    const query = fullPath.split('?')[1] || ''
+    const tab = new URLSearchParams(query).get('tab')
+    if (tab === 'closed') return 'Bildirimler — Kapattıklarım'
+    if (tab === 'ekap') return 'Bildirimler — EKAP / DTN'
+    if (tab === 'calendar') return 'Bildirimler — Takvim'
+    return 'Bildirim Merkezi'
+  }
   if (path.startsWith(APP_ROUTES.NOTLAR)) return 'Notlar & Yapılacaklar (To-Do)'
   if (path.startsWith(APP_ROUTES.HARCAMA_MERKEZI)) return 'Harcama Merkezi & İhale'
   if (path.startsWith(APP_ROUTES.DOSYA_KUNYE)) return 'Dosya Detayı'

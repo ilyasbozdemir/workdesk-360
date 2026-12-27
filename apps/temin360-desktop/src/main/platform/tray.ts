@@ -1,6 +1,9 @@
 import { app, BrowserWindow, Menu, Tray, nativeImage } from 'electron'
 
-export function createSystemTray(trayImg: Electron.NativeImage | undefined): Tray | null {
+export function createSystemTray(
+  trayImg: Electron.NativeImage | undefined,
+  options?: { onQuit?: () => void }
+): Tray | null {
   try {
     let finalImg = trayImg
     if (!finalImg || finalImg.isEmpty()) {
@@ -72,6 +75,10 @@ export function createSystemTray(trayImg: Electron.NativeImage | undefined): Tra
         label: '📑 Dosya Evrak Akışı & Belgeler',
         click: () => navigateTo('/dosya/evrak-akisi')
       },
+      {
+        label: '🔔 Bildirim Merkezi',
+        click: () => navigateTo('/bildirimler')
+      },
       { type: 'separator' },
       {
         label: '🖥️ Uygulamayı Göster / Öne Getir',
@@ -81,7 +88,11 @@ export function createSystemTray(trayImg: Electron.NativeImage | undefined): Tra
       {
         label: 'Çıkış',
         click: () => {
-          app.quit()
+          if (options?.onQuit) {
+            options.onQuit()
+          } else {
+            app.quit()
+          }
         }
       }
     ])

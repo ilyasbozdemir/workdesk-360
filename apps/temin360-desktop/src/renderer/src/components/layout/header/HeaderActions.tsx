@@ -1,16 +1,13 @@
 import React from 'react'
 import {
   Calculator,
-  CheckSquare,
   ChevronDown,
   DownloadCloud,
-  LayoutGrid,
   Moon,
   Store,
   Sun,
   User
 } from 'lucide-react'
-import { SyncPopover } from './SyncPopover'
 import { NotificationPopover } from './NotificationPopover'
 import { PrintHubPopover } from './PrintHubPopover'
 import { CalendarSchedulePopover } from './CalendarSchedulePopover'
@@ -34,27 +31,15 @@ export const HeaderActions = React.memo(function HeaderActions({
   updateStatus,
   setShowUpdateModal
 }: HeaderActionsProps): React.JSX.Element {
-  const { adminName, adminUsername, setLayoutMode } = useSettingsStore()
+  const { adminName, adminUsername } = useSettingsStore()
   const initials = getInitials(adminName || adminUsername || 'SY')
   return (
     <div
       className="flex items-center gap-1 sm:gap-1.5 shrink-0"
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >
-      {/* 🛠️ Birleşik Hızlı Araçlar & Modüller Kapsülü (Basit Ekran + Mağaza + Hesaplayıcı) */}
+      {/* 🛠️ Birleşik Hızlı Araçlar & Modüller Kapsülü (Mağaza + Hesaplayıcı) */}
       <div className="hidden md:flex items-center bg-slate-100/90 dark:bg-slate-800/80 p-0.5 rounded-lg border border-slate-200/80 dark:border-slate-700/60 shadow-2xs shrink-0">
-        <button
-          onClick={(): void => setLayoutMode('simple')}
-          aria-label="Basit Ekran"
-          className="h-6 px-2 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-slate-700/90 rounded-md transition-all cursor-pointer"
-          title="Basit / Sade Yönetim Ekranına Geç (Klasik Görünüm)"
-        >
-          <LayoutGrid className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span className="hidden 2xl:inline">Basit Ekran</span>
-        </button>
-
-        <div className="w-px h-3 bg-slate-200/90 dark:bg-slate-700 shrink-0 mx-0.5" />
-
         <button
           onClick={(): void => navigate({ to: APP_ROUTES.MODUL_MAGAZASI })}
           aria-label="Modül Mağazası"
@@ -83,16 +68,6 @@ export const HeaderActions = React.memo(function HeaderActions({
 
       {/* Hızlı Araçlar & Göstergeler */}
       <div className="flex items-center gap-1">
-        {/* Notlar & Yapılacaklar (To-Do) */}
-        <button
-          onClick={(): void => navigate({ to: APP_ROUTES.NOTLAR })}
-          aria-label="Notlar ve Yapılacaklar"
-          className="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-slate-200/50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-          title="Notlar & Yapılacaklar Listesi (To-Do)"
-        >
-          <CheckSquare className="w-3.5 h-3.5" />
-        </button>
-
         {/* Tema Değiştir */}
         <button
           onClick={(): void => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -143,9 +118,6 @@ export const HeaderActions = React.memo(function HeaderActions({
         <div className="hidden sm:flex items-center">
           <CalendarSchedulePopover />
         </div>
-
-        {/* Senkronizasyon & Bulut Popover */}
-        <SyncPopover />
 
         {/* Bildirim Popover */}
         <NotificationPopover />

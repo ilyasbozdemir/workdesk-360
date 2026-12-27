@@ -16,6 +16,7 @@ import mime from 'mime-types'
 import fs from 'fs'
 import { registerWindowsFileAssociations } from './platform/fileAssociations'
 import { createSystemTray } from './platform/tray'
+import { appPreferencesStore, applyLoginItemSettings } from './store/appPreferences'
 import { registerWindowIpcHandlers } from './ipc/window.ipc'
 
 console.info(
@@ -377,6 +378,9 @@ function createWindow(): void {
     }
   })
 
+  const startHidden =
+    process.argv.includes('--hidden') && appPreferencesStore.get().startHidden
+
   let isShown = false
   const showWindow = (): void => {
     if (isShown || mainWindow.isDestroyed()) return
@@ -386,8 +390,13 @@ function createWindow(): void {
         mainWindow.setIcon(winIcon)
       } catch {}
     }
-    mainWindow.show()
+    if (!startHidden) {
+      mainWindow.show()
+    } else {
+      writeLog('INFO', 'Started hidden in system tray (--hidden)')
+    }
     if (process.argv.includes('--new-dosya')) {
+      mainWindow.show()
       mainWindow.webContents.send('app:navigate', '/dosyalar/yeni')
     }
   }
@@ -409,6 +418,11 @@ function createWindow(): void {
 
   mainWindow.on('close', (event) => {
     if (isForceQuitting) return
+    if (appPreferencesStore.get().minimizeToTray) {
+      event.preventDefault()
+      mainWindow.hide()
+      return
+    }
     const currentFile = workspaceManager.getCurrentFilePath()
     if (
       currentFile &&
@@ -666,7 +680,15 @@ if (!gotTheLock && !isMultiInstance) {
       registerWindowsFileAssociations()
     }
 
-    tray = createSystemTray(getAppIcon())
+    tray = createSystemTray(getAppIcon(), {
+      onQuit: () => {
+        isForceQuitting = true
+        safeExitApp()
+      }
+    })
+
+    // Windows başlangıç ayarını kayıtlı tercih ile senkronize et
+    applyLoginItemSettings(appPreferencesStore.get())
 
     // Set app user model id for windows
     electronApp.setAppUserModelId('dev.ilyasbozdemir.temin360')

@@ -175,10 +175,6 @@ function getYonetimVeYardimMenu(
         label: '🧮 İhale & Maliye Hesaplama Araçları',
         onClick: (): Promise<void> => navigate({ to: APP_ROUTES.HESAPLAMA_ARACLARI })
       },
-      {
-        label: '📋 Notlar & Yapılacaklar Listesi (To-Do)',
-        onClick: (): Promise<void> => navigate({ to: APP_ROUTES.NOTLAR })
-      },
       { divider: true },
       { label: 'Arayüzü Yenile (Ctrl+R)', onClick: (): void => window.location.reload() },
       {

@@ -97,10 +97,6 @@ export function getDogrudanTeminMenus(
               {
                 label: '📑 Şablon & Taslak Yöneticisi',
                 onClick: (): Promise<void> => navigate({ to: APP_ROUTES.TASLAK_YONETIM })
-              },
-              {
-                label: '📝 Dosya Notları & Yapılacaklar (To-Do)',
-                onClick: (): Promise<void> => navigate({ to: APP_ROUTES.NOTLAR })
               }
             ]
           },

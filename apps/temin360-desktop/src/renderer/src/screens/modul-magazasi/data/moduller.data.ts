@@ -12,6 +12,7 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
     id: "kik-dogrudan-temin-22d",
     kod: "KİK-22-D",
     paketTipi: "modul",
+    tier: "cekirdek",
     baslik: "4734 Doğrudan Temin Süreç & Standart Formlar",
     kisaAciklama:
       "4734 Sayılı Kanun Madde 22/d uyarınca parasal limitler dahilinde mal, hizmet ve yapım alımları uçtan uca dosya ve resmi evrak yönetimi.",
@@ -177,6 +178,7 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
     id: "piyasa-fiyat-istekli-havuzu",
     kod: "DT-PİYASA",
     paketTipi: "modul",
+    tier: "cekirdek",
     baslik: "Piyasa Fiyat Araştırması & İstekli Havuzu",
     kisaAciklama:
       "Doğrudan temin piyasa fiyat araştırmalarında istekli firma havuzu yönetimi, otomatik teklif isteme mektupları ve karşılaştırma cetvelleri.",
@@ -196,8 +198,8 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
       "Fiyat Karşılaştırma",
     ],
     routePath: "/firmalar",
-    removable: true,
-    silinebilir: true,
+    removable: false,
+    silinebilir: false,
     araclar: [
       "Otomatik Teklif Karşılaştırma Matrisi",
       "EKAP Yasaklılık Teyit Bağlantısı",
@@ -268,7 +270,8 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
   {
     id: "modul-personel-izin",
     kod: "DT-HEYET",
-    paketTipi: "modul",
+    paketTipi: "extension",
+    tier: "free_eklenti",
     baslik: "Satın Alma Görevlileri, Komisyon & Heyet Masası",
     kisaAciklama:
       "Doğrudan temin piyasa araştırma görevlileri, muayene kabul komisyon üyeleri ve imza yetkililerinin görev ve vekalet yönetimi.",
@@ -356,7 +359,8 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
   {
     id: "dinamik-form-builder-studyosu",
     kod: "FORM-BLD",
-    paketTipi: "modul",
+    paketTipi: "extension",
+    tier: "free_eklenti",
     baslik: "Dinamik Form Üretici & Belge Şablon Stüdyosu",
     kisaAciklama:
       "Doğrudan temin onay belgeleri, piyasa araştırma mektupları ve özel tutanaklar için sürükle-bırak dinamik form ve şablon üretici.",
@@ -439,6 +443,7 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
     id: "muayene-kabul-tasinir-tif",
     kod: "DT-KABUL-TİF",
     paketTipi: "modul",
+    tier: "cekirdek",
     baslik: "Muayene Kabul, Taşınır (TİF) & Hakediş Masası",
     kisaAciklama:
       "Teslim alınan mal, hizmet veya yapım işlerinin şartnameye uygunluk kontrolü, kabul tutanakları ve Taşınır İşlem Fişi (TİF) entegrasyonu.",
@@ -459,8 +464,8 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
       "Fatura Tahakkuk",
     ],
     routePath: "/dosyalar",
-    removable: true,
-    silinebilir: true,
+    removable: false,
+    silinebilir: false,
     araclar: [
       "Muayene Kabul Komisyon Tutanak Sihirbazı",
       "Taşınır Kod (TİF) Eşleştirici",
@@ -530,7 +535,8 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
   {
     id: "ebys-resmi-yazisma-studyosu",
     kod: "EBYS-STD",
-    paketTipi: "modul",
+    paketTipi: "extension",
+    tier: "free_eklenti",
     baslik: "EBYS Resmî Yazışma Şablonları & Editörü",
     kisaAciklama:
       "Resmî Yazışmalarda Uygulanacak Usul ve Esaslar Yönetmeliği ve EYP 2.0 uyumlu hazır doğrudan temin resmi yazı şablonları ve A4 editörü.",
@@ -623,6 +629,7 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
     id: "harcama-kik-limit-takibi",
     kod: "HARC-LMT",
     paketTipi: "modul",
+    tier: "cekirdek",
     baslik: "Harcama Merkezi & KİK Parasal Limit Takibi",
     kisaAciklama:
       "4734 Sayılı Kanun Madde 22/d yıllık parasal harcama tavanı ve birim bazlı doğrudan temin bütçe tüketim kontrol paneli.",
@@ -643,8 +650,8 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
       "Limit Uyarısı",
     ],
     routePath: "/harcama-merkezi",
-    removable: true,
-    silinebilir: true,
+    removable: false,
+    silinebilir: false,
     araclar: [
       "KİK Parasal Limit Denetleyicisi",
       "Birim Bütçe Kümülatif Analizi",
@@ -712,7 +719,8 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
   {
     id: "mali-analiz-hakedis-fiyat-farki",
     kod: "DT-MALİ",
-    paketTipi: "modul",
+    paketTipi: "utils",
+    tier: "free_eklenti",
     baslik: "Mali Hesaplar, Fiyat Farkı & Tevkifat Masası",
     kisaAciklama:
       "Doğrudan temin alımlarında KDV tevkifatı, damga vergisi, gecikme cezası ve TÜİK fiyat farkı hassas hesaplama motoru.",
@@ -791,8 +799,295 @@ const TUM_MODUL_PAKETLERI: ModulPaketi[] = [
       },
     ],
   },
+  // =========================================================================
+  // 9. PLUS VİTRİNİ — 2886 DEVLET İHALE (SATIŞ & KİRALAMA)
+  // =========================================================================
+  {
+    id: "devlet-ihale-2886-satis-kiralama",
+    kod: "2886-GELİR",
+    paketTipi: "modul",
+    tier: "plus",
+    plusNotu: "Temin 360 Plus",
+    plusOzellikler: [
+      "Taşınmaz satış, kiralama ve ecrimisil dosya yönetimi",
+      "Muhammen bedel, geçici/kesin teminat ve artırma tutanakları",
+      "İhale ilanı, komisyon kararı ve sözleşme şablon paketi",
+      "2886 sayılı Kanun uyumlu hazır evrak zinciri"
+    ],
+    baslik: "2886 Devlet İhale (Satış, Kiralama & Gelir)",
+    kisaAciklama:
+      "Belediye ve kamu idarelerinin taşınmaz satış, kiralama, trampa ve gelir ihale süreçlerini tek merkezden yönetin.",
+    detayliAciklama:
+      "2886 sayılı Devlet İhale Kanunu kapsamındaki açık/kapalı teklif usulü satış, kiralama ve irtifak hakkı ihalelerini muhammen bedel tespitinden sözleşme imzasına kadar uçtan uca yöneten Plus modülüdür.",
+    mevzuat: "2886 Sayılı Devlet İhale Kanunu",
+    kategori: "satis_kiralama",
+    ikon: "Landmark",
+    renk: "amber",
+    versiyon: "v2.4.0",
+    surumAsamasi: "Beta",
+    etiketler: ["2886", "Satış", "Kiralama", "Gelir İhalesi", "Plus"],
+    removable: false,
+    silinebilir: false,
+    araclar: [
+      "Muhammen Bedel & Teminat Hesaplayıcı",
+      "Artırma & İhale Komisyon Karar Üreticisi",
+      "2886 İlan Süre Takipçisi"
+    ],
+    asamalar: [
+      {
+        sira: 1,
+        baslik: "Kıymet Takdiri & Muhammen Bedel",
+        aciklama: "Komisyon raporuyla tahmin edilen bedel ve geçici teminatın belirlenmesi."
+      },
+      {
+        sira: 2,
+        baslik: "Encümen / Yetkili Makam Onayı & İlan",
+        aciklama: "Şartname onayı ve 2886 sürelere uygun ilan metninin hazırlanması."
+      },
+      {
+        sira: 3,
+        baslik: "İhale Oturumu & Karar",
+        aciklama: "Teklif/artırma tutanağı ve en yüksek teklifin tescili."
+      },
+      {
+        sira: 4,
+        baslik: "Sözleşme & Yer Teslimi",
+        aciklama: "Kesin teminat, noter/idare sözleşmesi ve tahsilat takibi."
+      }
+    ],
+    belgeler: [
+      {
+        ad: "2886 Kıymet Takdir ve Muhammen Bedel Tutanağı",
+        kod: "2886-01",
+        aciklama: "Taşınmaz veya mal için muhammen bedel tespit belgesi.",
+        zorunluMu: true
+      },
+      {
+        ad: "2886 İhale İlan Metni ve Şartname Taslağı",
+        kod: "2886-02",
+        aciklama: "Resmî gazete ve yerel ilan standart metni.",
+        zorunluMu: true
+      },
+      {
+        ad: "2886 İhale Komisyon Kararı ve Artırma Tutanağı",
+        kod: "2886-03",
+        aciklama: "İhale sonucu ve yüklenici bilgilerinin yer aldığı karar tutanağı.",
+        zorunluMu: true
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 10. PLUS VİTRİNİ — 4734 İHALE SÜREÇLERİ
+  // =========================================================================
+  {
+    id: "kik-4734-ihale-surecleri",
+    kod: "4734-İHALE",
+    paketTipi: "modul",
+    tier: "plus",
+    plusNotu: "Temin 360 Plus",
+    plusOzellikler: [
+      "Açık ihale, belli istekliler ve pazarlık usulü (21/b, 21/f) dosya akışı",
+      "Yaklaşık maliyet, idari şartname ve zeyilname yönetimi",
+      "İhale komisyonu değerlendirme ve aşırı düşük teklif şablonları",
+      "Hakediş, iş artışı ve kesin hesap takip araçları"
+    ],
+    baslik: "4734 İhale Süreçleri & Hakediş Paketi",
+    kisaAciklama:
+      "Doğrudan temin limitini aşan alımlar için açık ihale, pazarlık usulü (m.21) ve sözleşme/hakediş yönetimi.",
+    detayliAciklama:
+      "4734 sayılı Kamu İhale Kanunu kapsamındaki açık ihale ve pazarlık usulü süreçlerini yaklaşım maliyet hesabından kesin kabule kadar tek çatı altında yöneten Plus modülüdür.",
+    mevzuat: "4734 Sayılı KİK & 4735 Sayılı KİSK",
+    kategori: "yapim_hakedis",
+    ikon: "ShieldCheck",
+    renk: "purple",
+    versiyon: "v2.4.0",
+    surumAsamasi: "Beta",
+    etiketler: ["4734", "Açık İhale", "Pazarlık", "Hakediş", "Plus"],
+    removable: false,
+    silinebilir: false,
+    araclar: [
+      "Yaklaşık Maliyet Karşılaştırma Matrisi",
+      "Sınır Değer & Aşırı Düşük Hesaplayıcı",
+      "Hakediş & Fiyat Farkı İcmali"
+    ],
+    asamalar: [
+      {
+        sira: 1,
+        baslik: "Yaklaşık Maliyet & İhale Onayı",
+        aciklama: "Piyasa/poz araştırması ile yaklaşık maliyet ve ihale onay belgesi."
+      },
+      {
+        sira: 2,
+        baslik: "İdari Şartname & İlan",
+        aciklama: "Usule uygun ilan süresi ve ihale dokümanının oluşturulması."
+      },
+      {
+        sira: 3,
+        baslik: "Komisyon Değerlendirme & Karar",
+        aciklama: "Belgeler, yeterlik ve ekonomik açıdan en avantajlı teklif kararı."
+      },
+      {
+        sira: 4,
+        baslik: "Sözleşme & Hakediş Yönetimi",
+        aciklama: "4735 sayılı Kanun uyumlu sözleşme ve periyodik hakedişler."
+      }
+    ],
+    belgeler: [
+      {
+        ad: "4734 İhale Onay Belgesi ve Yaklaşık Maliyet Cetveli",
+        kod: "IH-01",
+        aciklama: "İhale öncesi yetkili makam onay belgesi.",
+        zorunluMu: true
+      },
+      {
+        ad: "İhale Komisyon Değerlendirme ve Kesinleşen Karar Tutanağı",
+        kod: "IH-02",
+        aciklama: "Tekliflerin değerlendirilmesi ve ihale karar belgesi.",
+        zorunluMu: true
+      },
+      {
+        ad: "Yapım / Hizmet İşleri Hakediş Raporu ve İcmali",
+        kod: "IH-03",
+        aciklama: "Dönemsel ödeme ve kesinti icmal raporu.",
+        zorunluMu: false
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 11. PLUS VİTRİNİ — AI BELGE & MEVZUAT ASİSTANI
+  // =========================================================================
+  {
+    id: "ai-belge-mevzuat-asistani",
+    kod: "AI-PLUS",
+    paketTipi: "extension",
+    tier: "plus",
+    plusNotu: "Temin 360 Plus",
+    plusOzellikler: [
+      "Dosya verilerinden otomatik teknik şartname ve gerekçe taslağı",
+      "Sayıştay risk kontrolü ve eksik evrak uyarısı",
+      "PDF/Word teklif mektuplarından otomatik kalem ve fiyat çıkarma",
+      "4734 & Tebliğ 40666 mevzuat soru-cevap asistanı"
+    ],
+    baslik: "AI Belge, Şartname & Mevzuat Asistanı",
+    kisaAciklama:
+      "Teklif PDF'lerinden otomatik fiyat okuma, teknik şartname taslağı üretimi ve dosya bazlı mevzuat risk denetimi.",
+    detayliAciklama:
+      "Doğrudan temin ve ihale dosyalarındaki metin, teklif mektubu ve faturaları yapay zeka ile analiz ederek manuel veri girişini azaltan ve mevzuat uyum risklerini önceden işaretleyen Plus eklentisidir.",
+    mevzuat: "4734 KİK, Tebliğ 40666 & Sayıştay Rehberi",
+    kategori: "form_belge",
+    ikon: "Cpu",
+    renk: "rose",
+    versiyon: "v1.0.0",
+    surumAsamasi: "Beta",
+    etiketler: ["Yapay Zeka", "OCR", "Şartname", "Risk Kontrol", "Plus"],
+    removable: false,
+    silinebilir: false,
+    araclar: [
+      "Teklif PDF/Görsel Fiyat Ayrıştırıcı",
+      "Teknik Şartname Taslak Üreticisi",
+      "Otomatik Eksik Evrak & Uyum Denetçisi"
+    ],
+    asamalar: [
+      {
+        sira: 1,
+        baslik: "Belge / Dosya Yükleme",
+        aciklama: "PDF teklif mektubu veya ihtiyaç listesinin seçilmesi."
+      },
+      {
+        sira: 2,
+        baslik: "Otomatik Analiz & Özet",
+        aciklama: "Kalem, miktar, birim fiyat ve şartname maddelerinin çıkarılması."
+      },
+      {
+        sira: 3,
+        baslik: "Kullanıcı Onayı & Dosyaya Aktarım",
+        aciklama: "Kontrol edilen verilerin tek tıkla ilgili dosyaya işlenmesi."
+      }
+    ],
+    belgeler: [
+      {
+        ad: "AI Destekli Teknik Şartname Taslağı",
+        kod: "AI-01",
+        aciklama: "Mal/hizmet tanımından üretilen düzenlenebilir şartname metni.",
+        zorunluMu: false
+      },
+      {
+        ad: "Ön Denetim & Eksik Belge Risk Raporu",
+        kod: "AI-02",
+        aciklama: "Dosyadaki tarih, imza ve mevzuat tutarsızlıklarını listeleyen özet.",
+        zorunluMu: false
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 12. PLUS VİTRİNİ — ÇOKLU BİRİM & AĞ SENKRONİZASYON
+  // =========================================================================
+  {
+    id: "coklu-birim-ag-senkronizasyon",
+    kod: "KURUM-SYNC",
+    paketTipi: "extension",
+    tier: "plus",
+    plusNotu: "Plus & Kurumsal",
+    plusOzellikler: [
+      "Birden fazla bilgisayar ve harcama birimi arasında ortak veri akışı",
+      "Rol bazlı yetkilendirme (Talep, Satın Alma, Harcama Yetkilisi)",
+      "Otomatik yedekleme ve merkezi arşiv kopyalama",
+      "İşlem geçmişi ve denetim izi (audit log) raporları"
+    ],
+    baslik: "Çoklu Birim, Yetki & Ağ Senkronizasyon",
+    kisaAciklama:
+      "Satın alma, muhasebe ve harcama birimlerinin aynı dosya üzerinde rol bazlı ve güvenli şekilde ortak çalışması.",
+    detayliAciklama:
+      "Tek bilgisayarda çalışan ücretsiz sürümden farklı olarak, birden fazla masaüstü istemcinin yerel ağ veya güvenli sunucu üzerinden eşzamanlı çalışmasını sağlayan kurumsal Plus eklentisidir.",
+    mevzuat: "Kurumsal Bilgi Güvenliği & İç Kontrol Standartları",
+    kategori: "entegrasyon",
+    ikon: "Users",
+    renk: "cyan",
+    versiyon: "v1.0.0",
+    surumAsamasi: "Beta",
+    etiketler: ["Çoklu Kullanıcı", "Senkronizasyon", "Yetki", "Yedekleme", "Plus"],
+    removable: false,
+    silinebilir: false,
+    araclar: [
+      "Yerel Ağ Veri Eşitleyici",
+      "Rol & Birim Yetki Matrisi",
+      "Otomatik Zamanlanmış Arşiv Yedekleme"
+    ],
+    asamalar: [
+      {
+        sira: 1,
+        baslik: "Merkezi Sunucu / Paylaşım Ayarı",
+        aciklama: "Kurum içi güvenli ağ veya yedekleme hedefinin tanımlanması."
+      },
+      {
+        sira: 2,
+        baslik: "Kullanıcı & Rol Ataması",
+        aciklama: "Birim sorumluları ve onay yetkililerinin yetkilendirilmesi."
+      },
+      {
+        sira: 3,
+        baslik: "Eşzamanlı Takip & Denetim İzi",
+        aciklama: "Dosya değişikliklerinin kim, ne zaman yaptı bilgisiyle kaydı."
+      }
+    ],
+    belgeler: [
+      {
+        ad: "Kullanıcı İşlem ve Denetim İzi Raporu",
+        kod: "SYNC-01",
+        aciklama: "Dosya üzerindeki onay ve düzenleme hareketlerinin dökümü.",
+        zorunluMu: false
+      }
+    ]
+  }
 ];
 
+// Doğrudan Temin sürümünde tüm paketler listelenir:
+// - cekirdek: Free'de dahil
+// - free_eklenti: İsteğe bağlı kurulur/kaldırılır
+// - plus: Kilitli vitrin kartı olarak pazarlama & keşif amaçlı görünür
 export const RESMI_MODUL_PAKETLERI: ModulPaketi[] = IS_DT_EDITION
-  ? TUM_MODUL_PAKETLERI.filter((m) => isModuleAllowedInEdition(m.id))
+  ? TUM_MODUL_PAKETLERI.filter((m) => m.tier === "plus" || isModuleAllowedInEdition(m.id))
   : TUM_MODUL_PAKETLERI;
