@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -433,19 +434,26 @@ export function IhtiyacRaporuEditorView({
     e.preventDefault();
 
     if (!baslik.trim()) {
-      alert("Lütfen ihtiyaç konusunu / başlığını giriniz.");
+      await dialogs.alert({
+        message: "Lütfen ihtiyaç konusunu / başlığını giriniz.",
+        variant: "warning",
+      });
       return;
     }
 
     if (!raporNo.trim()) {
-      alert("Lütfen geçerli bir rapor numarası giriniz.");
+      await dialogs.alert({
+        message: "Lütfen geçerli bir rapor numarası giriniz.",
+        variant: "warning",
+      });
       return;
     }
 
     if (duplicateRapor) {
-      alert(
-        `"${raporNo}" numaralı rapor numarası zaten "${duplicateRapor.baslik}" raporunda kullanımda! Lütfen sıradaki veya benzersiz bir numara belirleyiniz.`,
-      );
+      await dialogs.alert({
+        message: `"${raporNo}" numaralı rapor numarası zaten "${duplicateRapor.baslik}" raporunda kullanımda! Lütfen sıradaki veya benzersiz bir numara belirleyiniz.`,
+        variant: "warning",
+      });
       return;
     }
 
@@ -482,7 +490,10 @@ export function IhtiyacRaporuEditorView({
     } catch (err: unknown) {
       console.error("İhtiyaç raporu kaydedilemedi:", err);
       const message = err instanceof Error ? err.message : String(err);
-      alert("Hata: " + message);
+      await dialogs.alert({
+        message: "Hata: " + message,
+        variant: "danger",
+      });
     } finally {
       setSaving(false);
     }

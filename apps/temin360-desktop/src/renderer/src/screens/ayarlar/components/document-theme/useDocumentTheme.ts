@@ -6,6 +6,7 @@ import {
 } from '@temin360/document-templates'
 import { useAyarlarHooks } from '../../index.hooks'
 import { DocumentThemeSectionType } from './constants'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useDocumentTheme() {
   const { settings, isLoadingSettings, updateSetting } = useAyarlarHooks()
@@ -61,11 +62,13 @@ export function useDocumentTheme() {
     }
   }
 
-  const handleResetToDefault = (): void => {
+  const handleResetToDefault = async (): Promise<void> => {
     if (
-      window.confirm(
-        'Şablon temasını sistem varsayılan ayarlarına sıfırlamak istediğinize emin misiniz?'
-      )
+      await dialogs.confirm({
+        message:
+          'Şablon temasını sistem varsayılan ayarlarına sıfırlamak istediğinize emin misiniz?',
+        variant: 'warning'
+      })
     ) {
       setTheme({ ...DEFAULT_DOCUMENT_THEME })
       showNotification(

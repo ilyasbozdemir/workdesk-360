@@ -21,6 +21,7 @@ import {
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function GoogleDriveFooterWidget(): React.JSX.Element | null {
   const { fileName, activeMeta } = useWorkspaceStore()
@@ -279,15 +280,22 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
 
       if (res?.success) {
         setShowUpdateModal(false)
-        alert(
-          `🎉 Google Drive'dan başarıyla güncellendi!\n\n"${newerFile.name}" sürümü aktif edildi. Güvenlik için eski dosyanız (.bak) olarak korundu.`
-        )
+        await dialogs.alert({
+          message: `🎉 Google Drive'dan başarıyla güncellendi!\n\n"${newerFile.name}" sürümü aktif edildi. Güvenlik için eski dosyanız (.bak) olarak korundu.`,
+          variant: 'success'
+        })
         window.location.reload()
       } else {
-        alert(`Güncelleme yapılamadı:\n${res?.error || 'Bilinmeyen hata'}`)
+        await dialogs.alert({
+          message: `Güncelleme yapılamadı:\n${res?.error || 'Bilinmeyen hata'}`,
+          variant: 'danger'
+        })
       }
     } catch (err: unknown) {
-      alert(`İndirme hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`)
+      await dialogs.alert({
+        message: `İndirme hatası: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`,
+        variant: 'danger'
+      })
     } finally {
       setIsUpdating(false)
     }

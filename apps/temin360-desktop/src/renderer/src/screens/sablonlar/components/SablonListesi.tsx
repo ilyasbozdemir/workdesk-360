@@ -12,6 +12,7 @@ import {
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import { useSablonlar, Sablon, useSablonHistory, useDeleteSablon } from '../index.hooks'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 function SablonHistoryModal({
   sablon,
@@ -64,10 +65,13 @@ function SablonHistoryModal({
                   </span>
                   {s.aktif_mi === 0 && (
                     <button
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.stopPropagation()
                         if (
-                          confirm(`v${s.versiyon} versiyonunu silmek istediğinize emin misiniz?`)
+                          await dialogs.confirm({
+                            message: `v${s.versiyon} versiyonunu silmek istediğinize emin misiniz?`,
+                            variant: 'danger'
+                          })
                         ) {
                           deleteSablon.mutate(s.id)
                         }
@@ -297,12 +301,13 @@ export function SablonListesi({
                             <History className="w-3.5 h-3.5 mr-2" /> Versiyon Geçmişi
                           </Button>
                           <button
-                            onClick={(e) => {
+                            onClick={async (e) => {
                               e.stopPropagation()
                               if (
-                                confirm(
-                                  `'${sablon.ad}' şablonunu silmek istediğinize emin misiniz?`
-                                )
+                                await dialogs.confirm({
+                                  message: `'${sablon.ad}' şablonunu silmek istediğinize emin misiniz?`,
+                                  variant: 'danger'
+                                })
                               ) {
                                 deleteSablon.mutate(sablon.id)
                               }

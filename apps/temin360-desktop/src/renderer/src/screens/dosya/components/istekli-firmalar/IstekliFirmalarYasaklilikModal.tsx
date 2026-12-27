@@ -4,6 +4,7 @@ import { YASAKLILIK_DURUMLARI } from '@temin360/direct-procurement-core'
 import { cn } from '../../../../utils/cn'
 import { copyToClipboard } from '../../../../utils/copyToClipboard'
 import { TeminFirmaItem } from './useIstekliFirmalarLogic'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface IstekliFirmalarYasaklilikModalProps {
   activeFirma: TeminFirmaItem
@@ -66,7 +67,7 @@ export function IstekliFirmalarYasaklilikModal({
                 <button
                   onClick={async () => {
                     await copyToClipboard(activeFirma.unvan)
-                    alert('Ünvan kopyalandı.')
+                    await dialogs.alert({ message: 'Ünvan kopyalandı.', variant: 'success' })
                   }}
                   className="px-2 py-1 text-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-400 rounded-lg font-bold flex items-center gap-1 shrink-0 cursor-pointer"
                 >
@@ -88,7 +89,7 @@ export function IstekliFirmalarYasaklilikModal({
                     <button
                       onClick={async () => {
                         await copyToClipboard(activeFirma.vergi_no!)
-                        alert('Vergi numarası kopyalandı.')
+                        await dialogs.alert({ message: 'Vergi numarası kopyalandı.', variant: 'success' })
                       }}
                       className="px-2 py-1 text-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-400 rounded-lg font-bold flex items-center gap-1 shrink-0 cursor-pointer"
                     >
@@ -205,9 +206,9 @@ export function IstekliFirmalarYasaklilikModal({
                           'workspace:open-file',
                           activeFirma.yasaklilik_belgesi
                         )
-                        if (!res.success) alert('Dosya açılamadı.')
+                        if (!res.success) await dialogs.alert({ message: 'Dosya açılamadı.', variant: 'danger' })
                       } catch (err: any) {
-                        alert('Hata: ' + err.message)
+                        await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
                       }
                     }}
                     className="p-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors cursor-pointer"

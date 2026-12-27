@@ -4,6 +4,7 @@ import { cn } from '../../utils/cn'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useQueryClient } from '@tanstack/react-query'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function FileSelector(): React.JSX.Element {
   const [isOpen, setIsOpen] = useState(false)
@@ -51,7 +52,10 @@ export function FileSelector(): React.JSX.Element {
         if (result.success) {
           queryClient.clear()
         } else {
-          alert(`Çalışma dosyası oluşturulamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`)
+          await dialogs.alert({
+            message: `Çalışma dosyası oluşturulamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`,
+            variant: 'danger'
+          })
         }
       }
     } catch (e) {
@@ -65,7 +69,10 @@ export function FileSelector(): React.JSX.Element {
       const res = await window.electron?.ipcRenderer.invoke('dialog:showOpenDialog')
       if (!res.canceled && res.filePath) {
         if (!res.filePath.toLowerCase().endsWith('.temin')) {
-          alert('Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.')
+          await dialogs.alert({
+            message: 'Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.',
+            variant: 'warning'
+          })
           return
         }
 
@@ -76,7 +83,10 @@ export function FileSelector(): React.JSX.Element {
         if (result.success) {
           queryClient.clear()
         } else {
-          alert(`Çalışma dosyası açılamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`)
+          await dialogs.alert({
+            message: `Çalışma dosyası açılamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`,
+            variant: 'danger'
+          })
         }
       }
     } catch (e) {
@@ -138,7 +148,11 @@ export function FileSelector(): React.JSX.Element {
                     setIsOpen(false)
                     setSearchQuery('')
                     if (!file.path.toLowerCase().endsWith('.temin')) {
-                      alert('Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.')
+                      await dialogs.alert({
+                        message:
+                          'Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.',
+                        variant: 'warning'
+                      })
                       return
                     }
                     let r = await openWorkspace(file.path, false)

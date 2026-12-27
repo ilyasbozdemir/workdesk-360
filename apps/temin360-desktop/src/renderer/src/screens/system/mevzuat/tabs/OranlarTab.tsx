@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useAyarlarHooks } from '../../../ayarlar/index.hooks'
 import { useSettingsStore } from '../../../../store/settingsStore'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 type VergiOrani = {
   id: string
@@ -166,7 +167,10 @@ export function OranlarTab(): React.JSX.Element {
       setTimeout(() => setSaveMsg(null), 3000)
     } catch (error) {
       console.error('Error saving mevzuat settings:', error)
-      alert('Kaydetme hatası!')
+      await dialogs.alert({
+        message: 'Kaydetme hatası!',
+        variant: 'danger'
+      })
     } finally {
       setIsSaving(false)
       setIsConfirmed(false)
@@ -382,13 +386,14 @@ export function OranlarTab(): React.JSX.Element {
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                window.confirm(
-                                  `'${
+                                await dialogs.confirm({
+                                  message: `'${
                                     rate.ad || 'Bu kesinti'
-                                  }' adlı öğeyi silmek istediğinize emin misiniz?`
-                                )
+                                  }' adlı öğeyi silmek istediğinize emin misiniz?`,
+                                  variant: 'danger'
+                                })
                               ) {
                                 setRates(rates.filter((r) => r.id !== rate.id))
                               }
@@ -565,11 +570,12 @@ export function OranlarTab(): React.JSX.Element {
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                window.confirm(
-                                  `'${rate.ad}' adlı tevkifat oranını silmek istediğinize emin misiniz?`
-                                )
+                                await dialogs.confirm({
+                                  message: `'${rate.ad}' adlı tevkifat oranını silmek istediğinize emin misiniz?`,
+                                  variant: 'danger'
+                                })
                               ) {
                                 setTevkifatRates(tevkifatRates.filter((r) => r.id !== rate.id))
                               }

@@ -15,6 +15,7 @@ import { RaporFilters } from '../index.hooks'
 import { useDokumanlarRaporu, RaporDokumanItem } from '../useDokumanlarRaporu'
 import { DokumanEkleModal } from './DokumanEkleModal'
 import { exportCsv } from '../../../utils/csvExport'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface DokumanlarViewProps {
   filters: RaporFilters
@@ -55,14 +56,23 @@ export function DokumanlarView({ filters }: DokumanlarViewProps): React.JSX.Elem
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bu doküman kaydını silmek istediğinize emin misiniz?')) return
+    if (
+      !(await dialogs.confirm({
+        message: 'Bu doküman kaydını silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      }))
+    )
+      return
     const delRes = await window.electron?.ipcRenderer?.invoke(
       'db:run',
       'DELETE FROM DATA_TeminBelge WHERE id = ?',
       [id]
     )
     if (delRes && delRes.success === false) {
-      alert(delRes.error || 'Doküman kaydı silinemedi.')
+      await dialogs.alert({
+        message: delRes.error || 'Doküman kaydı silinemedi.',
+        variant: 'danger'
+      })
       return
     }
     refetch()

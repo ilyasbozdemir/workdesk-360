@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Modal } from './Modal'
 import { Sparkles, Download, CheckCircle2, RotateCw, AlertTriangle } from 'lucide-react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface UpdateModalProps {
   isOpen: boolean
@@ -27,7 +28,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       }
     } catch (err) {
       console.error('Update install error:', err)
-      alert('Güncelleme yüklenirken hata oluştu. Lütfen uygulamayı manuel kapatıp açınız.')
+      await dialogs.alert({
+        message: 'Güncelleme yüklenirken hata oluştu. Lütfen uygulamayı manuel kapatıp açınız.',
+        variant: 'danger'
+      })
       setIsInstalling(false)
     }
   }

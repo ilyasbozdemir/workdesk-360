@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { ExcelActions } from '../../components/ui/ExcelActions'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export default function KomisyonGorevleriScreen({
   isSubComponent = false
@@ -227,14 +228,20 @@ export default function KomisyonGorevleriScreen({
                           <Button
                             variant="outline"
                             className="text-xs py-1.5 h-auto rounded-lg text-red-500 hover:text-red-600 hover:bg-red-50"
-                            onClick={() => {
+                            onClick={async () => {
                               if (gorev.kullanim_sayisi > 0) {
-                                alert(
-                                  `Bu görev aktif olarak ${gorev.kullanim_sayisi} komisyon üyesine atanmış durumda. Silmek için önce o komisyonlardan bu görevi kaldırmalısınız.`
-                                )
+                                await dialogs.alert({
+                                  message: `Bu görev aktif olarak ${gorev.kullanim_sayisi} komisyon üyesine atanmış durumda. Silmek için önce o komisyonlardan bu görevi kaldırmalısınız.`,
+                                  variant: 'warning'
+                                })
                                 return
                               }
-                              if (confirm('Bu görevi silmek istediğinize emin misiniz?')) {
+                              if (
+                                await dialogs.confirm({
+                                  message: 'Bu görevi silmek istediğinize emin misiniz?',
+                                  variant: 'danger'
+                                })
+                              ) {
                                 deleteMutation.mutate(gorev.id)
                               }
                             }}

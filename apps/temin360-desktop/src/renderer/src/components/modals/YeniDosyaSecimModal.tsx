@@ -9,6 +9,7 @@ import { cloneDosyaWithItems } from '../../utils/cloneDosya'
 import { TEMIN_TURLERI, teminMeta, type TeminTuruId } from '../../constants/teminTurleri'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { IS_DT_EDITION } from '../../../../shared/edition'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface YeniDosyaSecimModalProps {
   isOpen: boolean
@@ -57,10 +58,16 @@ export function YeniDosyaSecimModal({
           to: `${APP_ROUTES.YENI_DOSYA}?id=${res.newId}` as any
         })
       } else {
-        alert('Kopyalama sırasında hata oluştu: ' + (res.error || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Kopyalama sırasında hata oluştu: ' + (res.error || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Kopyalama sırasında hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Kopyalama sırasında hata: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsCloning(false)
     }

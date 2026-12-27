@@ -23,6 +23,7 @@ import { emitAppEvent } from '../../../../../../utils/appEvents'
 import { buildExportFileName } from '../../../../../../utils/exportFileName'
 import { formatDateString } from '../../../../contextBuilder/dateHelpers'
 import { Personel } from '../../types'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export interface BuildProjectedDocumentDataParams {
   templateKey: TemplateKey | string
@@ -524,7 +525,7 @@ export async function exportDocumentPdf({
       defaultFilename
     })
     if (res && res.success) {
-      alert('PDF başarıyla kaydedildi.')
+      await dialogs.alert({ message: 'PDF başarıyla kaydedildi.', variant: 'success' })
       return
     }
   } catch {
@@ -562,7 +563,7 @@ export async function exportDocumentDocx({
     defaultFilename
   })
   if (res && res.success) {
-    alert('Word (DOCX) belgesi başarıyla kaydedildi.')
+    await dialogs.alert({ message: 'Word (DOCX) belgesi başarıyla kaydedildi.', variant: 'success' })
   }
 }
 

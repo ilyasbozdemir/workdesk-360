@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { createPortal } from 'react-dom'
 import {
   CheckCircle2,
@@ -303,12 +304,13 @@ export function TutanakRowActionsMenu({
             {onDeleteTutanak && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setOpen(false)
                   if (
-                    window.confirm(
-                      `"${tut.tutanakNo}" numaralı tutanağı silmek istediğinizden emin misiniz?`
-                    )
+                    await dialogs.confirm({
+                      message: `"${tut.tutanakNo}" numaralı tutanağı silmek istediğinizden emin misiniz?`,
+                      variant: 'danger'
+                    })
                   ) {
                     onDeleteTutanak(tut.id)
                   }

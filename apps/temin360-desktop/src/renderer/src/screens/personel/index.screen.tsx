@@ -11,6 +11,7 @@ import { PersonelIzinMerkeziView } from './components/PersonelIzinMerkeziView'
 import { Users, CalendarDays } from 'lucide-react'
 import { VCardSerializer } from '@worksuite-360/export'
 import { personelVCardMapper } from '../../services/export/mappers/TeminExportMappers'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 type ScreenState = 'list' | 'view' | 'form'
 
@@ -159,18 +160,29 @@ export default function PersonelScreen({
       closeForm()
     } catch (err) {
       console.error(err)
-      alert('Kayıt sırasında bir hata oluştu!')
+      await dialogs.alert({
+        message: 'Kayıt sırasında bir hata oluştu!',
+        variant: 'danger'
+      })
     }
   }
 
   const handleDelete = async (e: React.MouseEvent, id: number): Promise<void> => {
     e.stopPropagation()
-    if (confirm('Bu personeli silmek istediğinize emin misiniz?')) {
+    if (
+      await dialogs.confirm({
+        message: 'Bu personeli silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      })
+    ) {
       try {
         await deletePersonel(id)
       } catch (err) {
         console.error(err)
-        alert('Silme sırasında bir hata oluştu!')
+        await dialogs.alert({
+          message: 'Silme sırasında bir hata oluştu!',
+          variant: 'danger'
+        })
       }
     }
   }

@@ -11,6 +11,7 @@ import { Dosya2886Item } from './DosyaYonetimi2886Tab'
 import { A4Editor } from '../../../components/editor/A4Editor'
 import { sayiyiYaziyaCevir } from '../../../constants/sayiEslesmeleri'
 import { sanitizeHtml } from '../../../utils/sanitize'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface SurecEvraklariTabProps {
   selectedDosya?: Dosya2886Item | null
@@ -143,7 +144,10 @@ export function SurecEvraklariTab({ selectedDosya }: SurecEvraklariTabProps): Re
     if (window.electron?.ipcRenderer) {
       try {
         await window.electron.ipcRenderer.invoke('export-docx', compiledHtml, filename)
-        alert('Word (DOCX) belgesi başarıyla dışa aktarıldı!')
+        await dialogs.alert({
+          message: 'Word (DOCX) belgesi başarıyla dışa aktarıldı!',
+          variant: 'success'
+        })
       } catch (err) {
         console.error('DOCX dışa aktarma hatası:', err)
       }
@@ -341,9 +345,10 @@ export function SurecEvraklariTab({ selectedDosya }: SurecEvraklariTabProps): Re
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(tag)
-                    alert(
-                      `"${tag}" panoya kopyalandı! Editörde dilediğiniz yere yapıştırabilirsiniz.`
-                    )
+                    void dialogs.alert({
+                      message: `"${tag}" panoya kopyalandı! Editörde dilediğiniz yere yapıştırabilirsiniz.`,
+                      variant: 'success'
+                    })
                   }}
                   className="inline-block font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded text-[10px] text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 mr-1.5 mb-1 cursor-pointer"
                   title="Kopyalamak için tıkla"

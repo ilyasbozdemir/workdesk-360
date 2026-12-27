@@ -45,6 +45,7 @@ import {
   useDocumentPreviewScale,
 } from "./helpers";
 import { invalidateDosyaListsCache, loadDosyaLists } from "./helpers/sourceResolvers";
+import { dialogs } from "@renderer/components/ui/alertDialogContext";
 
 const LARGE_MEDIA_FINGERPRINT_KEYS = new Set(["solLogo", "sagLogo", "ortaLogo"]);
 const MEDIA_FINGERPRINT_CACHE = new Map<string, string>();
@@ -685,15 +686,17 @@ export function useDocumentPreviewData({
   );
 
   const handleSelectDocId = useCallback(
-    (nextValue: React.SetStateAction<string>) => {
+    async (nextValue: React.SetStateAction<string>) => {
       const nextDocId = typeof nextValue === "function"
         ? nextValue(selectedDocId)
         : nextValue;
       if (nextDocId === selectedDocId) return;
       if (isDirty) {
-        const confirmed = window.confirm(
-          "Belgede kaydedilmemiş değişiklikler var. Kaydetmeden başka belgeye geçmek istediğinize emin misiniz?",
-        );
+        const confirmed = await dialogs.confirm({
+          message:
+            "Belgede kaydedilmemiş değişiklikler var. Kaydetmeden başka belgeye geçmek istediğinize emin misiniz?",
+          variant: "warning",
+        });
         if (!confirmed) return;
       }
       // Şablon değiştiğinde önceki şablonun belge kimliği (persistentDocumentId) ve sürümü yeni şablona sızmamalı

@@ -3,6 +3,7 @@ import { Building2, X, Save } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { KurumVerisi } from '../../kurum/index.hooks'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface KurumProfileModalProps {
   isOpen: boolean
@@ -59,7 +60,10 @@ export const KurumProfileModal: React.FC<KurumProfileModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!modalFormData.kurum_adi?.trim()) {
-      alert('Lütfen Kurum Adı alanını doldurun.')
+      await dialogs.alert({
+        message: 'Lütfen Kurum Adı alanını doldurun.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -68,7 +72,10 @@ export const KurumProfileModal: React.FC<KurumProfileModalProps> = ({
       await onSave(modalFormData, modalSwitchImmediately)
       onClose()
     } catch (err: any) {
-      alert(err.message || 'Profil işlemi sırasında bir hata oluştu.')
+      await dialogs.alert({
+        message: err.message || 'Profil işlemi sırasında bir hata oluştu.',
+        variant: 'danger'
+      })
     } finally {
       setModalSaving(false)
     }

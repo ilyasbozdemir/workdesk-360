@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useSearch } from '@tanstack/react-router'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { useCiktiMerkeziData } from '../../CiktiMerkezi.hooks'
@@ -292,17 +293,26 @@ export function useDosyaAsamasiSablons() {
           typeof resetRes.error === 'string'
             ? resetRes.error
             : resetRes.error?.message
-        alert(errMsg || 'Belge kilitli olduğu için yenilenemedi.')
+        await dialogs.alert({
+          message: errMsg || 'Belge kilitli olduğu için yenilenemedi.',
+          variant: 'warning'
+        })
         return
       }
       setPreviewData({
         ...previewData,
         snapshotContext: (resetRes.data?.data as any) || currentCtx
       })
-      alert('Şablon başarıyla güncel dosya verileriyle eşitlendi!')
+      await dialogs.alert({
+        message: 'Şablon başarıyla güncel dosya verileriyle eşitlendi!',
+        variant: 'success'
+      })
     } catch (e) {
       console.error('Refresh snapshot error:', e)
-      alert('Veriler yenilenirken hata oluştu.')
+      await dialogs.alert({
+        message: 'Veriler yenilenirken hata oluştu.',
+        variant: 'danger'
+      })
     }
   }
 
@@ -367,10 +377,16 @@ export function useDosyaAsamasiSablons() {
         ...previewData,
         snapshotContext: mergedCtx
       })
-      alert('Değişiklikler başarıyla kaydedildi!')
+      await dialogs.alert({
+        message: 'Değişiklikler başarıyla kaydedildi!',
+        variant: 'success'
+      })
     } catch (e) {
       console.error('Save snapshot error:', e)
-      alert('Kaydedilirken hata oluştu.')
+      await dialogs.alert({
+        message: 'Kaydedilirken hata oluştu.',
+        variant: 'danger'
+      })
     }
   }
 
@@ -537,9 +553,10 @@ export function useDosyaAsamasiSablons() {
         eksikAlanlar.length > maxGoster
           ? `\n  ... ve ${eksikAlanlar.length - maxGoster} alan daha`
           : ''
-      const devam = confirm(
-        `⚠️ ${eksikAlanlar.length} alan eksik / belirtilmemiş:\n\n${eksikListesi}${fazla}\n\n✅ ${doluAlanlar.length} alan dolu.\n\nYine de PDF olarak açmak istiyor musunuz?`
-      )
+      const devam = await dialogs.confirm({
+        message: `⚠️ ${eksikAlanlar.length} alan eksik / belirtilmemiş:\n\n${eksikListesi}${fazla}\n\n✅ ${doluAlanlar.length} alan dolu.\n\nYine de PDF olarak açmak istiyor musunuz?`,
+        variant: 'warning'
+      })
       if (!devam) return
     }
 

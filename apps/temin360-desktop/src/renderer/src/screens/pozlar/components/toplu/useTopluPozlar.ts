@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useNavigate } from '@tanstack/react-router'
 import { PozItem, usePozlarHooks } from '../../index.hooks'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
@@ -61,8 +62,13 @@ export function useTopluPozlar() {
     setRows((prev) => prev.filter((r) => r.id !== id))
   }
 
-  const handleClearAll = () => {
-    if (confirm('Tablodaki tüm satırları temizlemek istediğinize emin misiniz?')) {
+  const handleClearAll = async () => {
+    if (
+      await dialogs.confirm({
+        message: 'Tablodaki tüm satırları temizlemek istediğinize emin misiniz?',
+        variant: 'warning'
+      })
+    ) {
       setRows([createEmptyRow(), createEmptyRow(), createEmptyRow()])
     }
   }
@@ -127,7 +133,10 @@ export function useTopluPozlar() {
         const data: any[] = XLSX.utils.sheet_to_json(ws)
 
         if (data.length === 0) {
-          alert('Excel dosyasında veri bulunamadı.')
+          await dialogs.alert({
+            message: 'Excel dosyasında veri bulunamadı.',
+            variant: 'warning'
+          })
           return
         }
 
@@ -183,7 +192,10 @@ export function useTopluPozlar() {
         setRows(parsedRows)
         showToast(`Excel dosyasından ${parsedRows.length} adet poz aktarıldı!`)
       } catch (err: any) {
-        alert('Excel dosyası okunurken hata oluştu: ' + err.message)
+        await dialogs.alert({
+          message: 'Excel dosyası okunurken hata oluştu: ' + err.message,
+          variant: 'danger'
+        })
       }
     }
     reader.readAsBinaryString(file)
@@ -316,7 +328,10 @@ export function useTopluPozlar() {
     const validRows = rows.filter((r) => r.poz_no.trim() || r.kalem_adi.trim())
 
     if (validRows.length === 0) {
-      alert('Kaydedilecek geçerli bir poz satırı bulunamadı.')
+      await dialogs.alert({
+        message: 'Kaydedilecek geçerli bir poz satırı bulunamadı.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -356,7 +371,10 @@ export function useTopluPozlar() {
         navigate({ to: APP_ROUTES.POZLAR })
       }, 700)
     } catch (err: any) {
-      alert('Toplu kaydetme sırasında hata: ' + (err?.message || 'Bilinmeyen hata'))
+      await dialogs.alert({
+        message: 'Toplu kaydetme sırasında hata: ' + (err?.message || 'Bilinmeyen hata'),
+        variant: 'danger'
+      })
     } finally {
       setIsSaving(false)
     }

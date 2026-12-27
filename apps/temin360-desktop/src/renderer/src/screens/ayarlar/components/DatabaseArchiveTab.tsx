@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 interface DatabaseArchiveTabProps {
   archiveYear: number
@@ -68,9 +69,10 @@ export const DatabaseArchiveTab: React.FC<DatabaseArchiveTabProps> = ({
 
   const handleCloseYear = async (): Promise<void> => {
     if (
-      !window.confirm(
-        `${archiveYear} bütçe yılına ait tüm dosyaların durumu 'KAPANDI' olarak işaretlenecek ve arşivleme aşamasına kilitlenecektir. Onaylıyor musunuz?`
-      )
+      !(await dialogs.confirm({
+        message: `${archiveYear} bütçe yılına ait tüm dosyaların durumu 'KAPANDI' olarak işaretlenecek ve arşivleme aşamasına kilitlenecektir. Onaylıyor musunuz?`,
+        variant: 'warning'
+      }))
     ) {
       return
     }
@@ -79,13 +81,22 @@ export const DatabaseArchiveTab: React.FC<DatabaseArchiveTabProps> = ({
     try {
       const res = await window.electron.ipcRenderer.invoke('db:close-year-records', archiveYear)
       if (res.success) {
-        alert(`Başarılı! ${res.count} adet dosya başarıyla kapatıldı ve arşivlendi.`)
+        await dialogs.alert({
+          message: `Başarılı! ${res.count} adet dosya başarıyla kapatıldı ve arşivlendi.`,
+          variant: 'success'
+        })
         await loadYearSummary(archiveYear)
       } else {
-        alert('Hata: ' + res.message)
+        await dialogs.alert({
+          message: 'Hata: ' + res.message,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert('Hata: ' + err.message)
+      await dialogs.alert({
+        message: 'Hata: ' + err.message,
+        variant: 'danger'
+      })
     } finally {
       setIsClosingYear(false)
     }
@@ -96,7 +107,13 @@ export const DatabaseArchiveTab: React.FC<DatabaseArchiveTabProps> = ({
       ? `DİKKAT: ${archiveYear} yılına ait dosyalar arşiv (.tmn360) dosyasına aktarılacak ve ANA ÇALIŞMA ALANINDAN KALDIRILACAKTIR.\n\nİşlemi başlatmak istiyor musunuz?`
       : `${archiveYear} yılına ait dosyalar güvenli arşiv (.tmn360) dosyası olarak dışa aktarılacaktır (Mevcut dosyalarınız korunacaktır).\n\nİşlemi başlatmak istiyor musunuz?`
 
-    if (!window.confirm(confirmMsg)) return
+    if (
+      !(await dialogs.confirm({
+        message: confirmMsg,
+        variant: deleteFromMain ? 'danger' : 'warning'
+      }))
+    )
+      return
 
     setIsArchiving(true)
     try {
@@ -106,21 +123,28 @@ export const DatabaseArchiveTab: React.FC<DatabaseArchiveTabProps> = ({
         onlyCompleted
       })
       if (res.success) {
-        alert(
-          `✅ Arşivleme Tamamlandı!\n\n• Arşivlenen Dosya Sayısı: ${res.count}\n• Dosya Konumu: ${res.filePath}\n• Ana Veritabanından Temizlendi mi: ${
+        await dialogs.alert({
+          message: `✅ Arşivleme Tamamlandı!\n\n• Arşivlenen Dosya Sayısı: ${res.count}\n• Dosya Konumu: ${res.filePath}\n• Ana Veritabanından Temizlendi mi: ${
             res.purged ? 'Evet' : 'Hayır (Yedek alındı)'
-          }`
-        )
+          }`,
+          variant: 'success'
+        })
         if (res.purged) {
           window.location.reload()
         } else {
           await loadYearSummary(archiveYear)
         }
       } else {
-        alert('Arşivleme Hatası: ' + res.message)
+        await dialogs.alert({
+          message: 'Arşivleme Hatası: ' + res.message,
+          variant: 'danger'
+        })
       }
     } catch (e: any) {
-      alert('Beklenmeyen hata: ' + e.message)
+      await dialogs.alert({
+        message: 'Beklenmeyen hata: ' + e.message,
+        variant: 'danger'
+      })
     } finally {
       setIsArchiving(false)
     }
@@ -368,12 +392,21 @@ export const DatabaseArchiveTab: React.FC<DatabaseArchiveTabProps> = ({
                 try {
                   const res = await window.electron.ipcRenderer.invoke('db:export-sqlite')
                   if (res.success) {
-                    alert('Veritabanı başarıyla dışa aktarıldı.')
+                    await dialogs.alert({
+                      message: 'Veritabanı başarıyla dışa aktarıldı.',
+                      variant: 'success'
+                    })
                   } else if (res.error && res.error !== 'İptal edildi') {
-                    alert('Dışa aktarma hatası: ' + res.error)
+                    await dialogs.alert({
+                      message: 'Dışa aktarma hatası: ' + res.error,
+                      variant: 'danger'
+                    })
                   }
                 } catch (e: any) {
-                  alert('Hata: ' + e.message)
+                  await dialogs.alert({
+                    message: 'Hata: ' + e.message,
+                    variant: 'danger'
+                  })
                 }
               }}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs"
@@ -398,24 +431,34 @@ export const DatabaseArchiveTab: React.FC<DatabaseArchiveTabProps> = ({
             <Button
               onClick={async () => {
                 if (
-                  !window.confirm(
-                    'DİKKAT: Bu işlem mevcut veritabanınızın üzerine yazacaktır. Devam etmek istiyor musunuz?'
-                  )
+                  !(await dialogs.confirm({
+                    message:
+                      'DİKKAT: Bu işlem mevcut veritabanınızın üzerine yazacaktır. Devam etmek istiyor musunuz?',
+                    variant: 'danger'
+                  }))
                 ) {
                   return
                 }
                 try {
                   const res = await window.electron.ipcRenderer.invoke('db:import-sqlite')
                   if (res.success) {
-                    alert(
-                      'Veritabanı başarıyla içe aktarıldı. Değişikliklerin etkili olması için sayfa yenilenecektir.'
-                    )
+                    await dialogs.alert({
+                      message:
+                        'Veritabanı başarıyla içe aktarıldı. Değişikliklerin etkili olması için sayfa yenilenecektir.',
+                      variant: 'success'
+                    })
                     window.location.reload()
                   } else if (res.error && res.error !== 'İptal edildi') {
-                    alert('İçe aktarma hatası: ' + res.error)
+                    await dialogs.alert({
+                      message: 'İçe aktarma hatası: ' + res.error,
+                      variant: 'danger'
+                    })
                   }
                 } catch (e: any) {
-                  alert('Hata: ' + e.message)
+                  await dialogs.alert({
+                    message: 'Hata: ' + e.message,
+                    variant: 'danger'
+                  })
                 }
               }}
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs"

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { kutuphaneService, KutuphaneBelge, KutuphaneGrup } from './services/kutuphaneService'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   BelgelerimFilterMode,
   BelgelerimGrupSelection,
@@ -92,7 +93,7 @@ export function useBelgelerimScreen() {
         setActiveBelgeId(res.belgeId)
         setIsEditorOpen(true)
       } catch (err: any) {
-        alert('Belge oluşturulamadı: ' + err.message)
+        await dialogs.alert({ message: 'Belge oluşturulamadı: ' + err.message, variant: 'danger' })
       } finally {
         setIsSubmittingBelge(false)
       }
@@ -111,7 +112,7 @@ export function useBelgelerimScreen() {
       setActiveBelgeId(res.belgeId)
       setIsEditorOpen(true)
     } catch (err: any) {
-      alert('Örnek belge oluşturulamadı: ' + err.message)
+      await dialogs.alert({ message: 'Örnek belge oluşturulamadı: ' + err.message, variant: 'danger' })
     }
   }, [loadData])
 
@@ -126,7 +127,7 @@ export function useBelgelerimScreen() {
         setGrupForm({ ad: '', renk: 'blue' })
         await loadData()
       } catch (err: any) {
-        alert('Klasör kaydedilemedi: ' + err.message)
+        await dialogs.alert({ message: 'Klasör kaydedilemedi: ' + err.message, variant: 'danger' })
       }
     },
     [grupForm, loadData]
@@ -135,9 +136,11 @@ export function useBelgelerimScreen() {
   const handleDeleteGrup = useCallback(
     async (id: number) => {
       if (
-        !confirm(
-          'Bu klasörü silmek istediğinize emin misiniz? (İçindeki belgeler klasörsüz kalacaktır)'
-        )
+        !(await dialogs.confirm({
+          message:
+            'Bu klasörü silmek istediğinize emin misiniz? (İçindeki belgeler klasörsüz kalacaktır)',
+          variant: 'danger'
+        }))
       )
         return
       try {
@@ -145,7 +148,7 @@ export function useBelgelerimScreen() {
         if (selectedGrupId === id) setSelectedGrupId('all')
         await loadData()
       } catch (err: any) {
-        alert('Klasör silinemedi: ' + err.message)
+        await dialogs.alert({ message: 'Klasör silinemedi: ' + err.message, variant: 'danger' })
       }
     },
     [selectedGrupId, loadData]
@@ -153,12 +156,18 @@ export function useBelgelerimScreen() {
 
   const handleTrashBelge = useCallback(
     async (id: number) => {
-      if (!confirm('Belgeyi çöp kutusuna taşımak istiyor musunuz?')) return
+      if (
+        !(await dialogs.confirm({
+          message: 'Belgeyi çöp kutusuna taşımak istiyor musunuz?',
+          variant: 'warning'
+        }))
+      )
+        return
       try {
         await kutuphaneService.trashBelge(id)
         await loadData()
       } catch (err: any) {
-        alert('Hata: ' + err.message)
+        await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
       }
     },
     [loadData]
@@ -170,7 +179,7 @@ export function useBelgelerimScreen() {
         await kutuphaneService.restoreBelge(id)
         await loadData()
       } catch (err: any) {
-        alert('Geri yüklenemedi: ' + err.message)
+        await dialogs.alert({ message: 'Geri yüklenemedi: ' + err.message, variant: 'danger' })
       }
     },
     [loadData]
@@ -178,13 +187,18 @@ export function useBelgelerimScreen() {
 
   const handlePermanentDelete = useCallback(
     async (id: number) => {
-      if (!confirm('Bu belge kalıcı olarak silinecek ve geri alınamayacaktır! Onaylıyor musunuz?'))
+      if (
+        !(await dialogs.confirm({
+          message: 'Bu belge kalıcı olarak silinecek ve geri alınamayacaktır! Onaylıyor musunuz?',
+          variant: 'danger'
+        }))
+      )
         return
       try {
         await kutuphaneService.permanentDeleteBelge(id)
         await loadData()
       } catch (err: any) {
-        alert('Silinemedi: ' + err.message)
+        await dialogs.alert({ message: 'Silinemedi: ' + err.message, variant: 'danger' })
       }
     },
     [loadData]
@@ -192,17 +206,22 @@ export function useBelgelerimScreen() {
 
   const handlePurgeExpired = useCallback(async () => {
     if (
-      !confirm(
-        '30 günü doldurmuş tüm çöp kutusu kayıtları kalıcı olarak temizlenecektir. Devam edilsin mi?'
-      )
+      !(await dialogs.confirm({
+        message:
+          '30 günü doldurmuş tüm çöp kutusu kayıtları kalıcı olarak temizlenecektir. Devam edilsin mi?',
+        variant: 'danger'
+      }))
     )
       return
     try {
       const count = await kutuphaneService.purgeExpired()
-      alert(`${count} adet süresi dolan belge temizlendi.`)
+      await dialogs.alert({
+        message: `${count} adet süresi dolan belge temizlendi.`,
+        variant: 'success'
+      })
       await loadData()
     } catch (err: any) {
-      alert('Temizleme hatası: ' + err.message)
+      await dialogs.alert({ message: 'Temizleme hatası: ' + err.message, variant: 'danger' })
     }
   }, [loadData])
 
@@ -212,7 +231,7 @@ export function useBelgelerimScreen() {
         await kutuphaneService.updateMeta({ id: b.id, favori_mi: !b.favori_mi })
         await loadData()
       } catch (err: any) {
-        alert('Hata: ' + err.message)
+        await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
       }
     },
     [loadData]
@@ -224,7 +243,7 @@ export function useBelgelerimScreen() {
         await kutuphaneService.updateMeta({ id: b.id, arsiv_mi: !b.arsiv_mi })
         await loadData()
       } catch (err: any) {
-        alert('Hata: ' + err.message)
+        await dialogs.alert({ message: 'Hata: ' + err.message, variant: 'danger' })
       }
     },
     [loadData]

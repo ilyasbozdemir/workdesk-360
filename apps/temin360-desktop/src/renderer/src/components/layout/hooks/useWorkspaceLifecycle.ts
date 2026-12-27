@@ -4,6 +4,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { useTabStore } from '../../../store/tabStore'
 import { APP_ROUTES } from '../../../constants/routeConstants'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useWorkspaceLifecycle(
   isAnyWindowMode: boolean,
@@ -87,16 +88,18 @@ export function useWorkspaceLifecycle(
     const handleDteFileOpen = async (filePath: string) => {
       const currentActivePath = useWorkspaceStore.getState().activeFilePath
       if (!currentActivePath) {
-        alert(
-          `Dışarıdan veri aktarım dosyası (.dte) algılandı, ancak aktif bir kurum dosyası açık değil.\nLütfen önce bir çalışma dosyası (.temin) açın veya oluşturun.`
-        )
+        await dialogs.alert({
+          message: `Dışarıdan veri aktarım dosyası (.dte) algılandı, ancak aktif bir kurum dosyası açık değil.\nLütfen önce bir çalışma dosyası (.temin) açın veya oluşturun.`,
+          variant: 'warning'
+        })
         return
       }
 
       const fileBaseName = filePath.split('\\').pop()?.split('/').pop() || 'veri'
-      const confirmImport = confirm(
-        `"${fileBaseName}" veri dosyasındaki kayıtları aktif kurumunuza aktarmak istiyor musunuz?`
-      )
+      const confirmImport = await dialogs.confirm({
+        message: `"${fileBaseName}" veri dosyasındaki kayıtları aktif kurumunuza aktarmak istiyor musunuz?`,
+        variant: 'warning'
+      })
 
       if (!confirmImport) return
 
@@ -121,13 +124,22 @@ export function useWorkspaceLifecycle(
             msg += `\n(Uyarılar: ${res.warnings.join(', ')})`
           }
 
-          alert(msg)
+          await dialogs.alert({
+            message: msg,
+            variant: res.importedFirmsCount > 0 || res.importedItemsCount > 0 ? 'success' : 'info'
+          })
           queryClient.clear()
         } else {
-          alert(`İçe aktarma başarısız oldu!\nHata: ${res.error || 'Bilinmeyen hata'}`)
+          await dialogs.alert({
+            message: `İçe aktarma başarısız oldu!\nHata: ${res.error || 'Bilinmeyen hata'}`,
+            variant: 'danger'
+          })
         }
       } catch (err: any) {
-        alert(`İçe aktarma sırasında hata oluştu!\nHata: ${err.message}`)
+        await dialogs.alert({
+          message: `İçe aktarma sırasında hata oluştu!\nHata: ${err.message}`,
+          variant: 'danger'
+        })
       }
     }
 
@@ -140,7 +152,10 @@ export function useWorkspaceLifecycle(
         }
 
         if (!filePath.toLowerCase().endsWith('.temin')) {
-          alert('Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.')
+          await dialogs.alert({
+            message: 'Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.',
+            variant: 'warning'
+          })
           return
         }
 
@@ -154,11 +169,17 @@ export function useWorkspaceLifecycle(
           clearTabs()
           navigate({ to: APP_ROUTES.DASHBOARD })
         } else if (result.error) {
-          alert(`Çalışma dosyası açılamadı!\n\nDosya: ${filePath}\nHata: ${result.error}`)
+          await dialogs.alert({
+            message: `Çalışma dosyası açılamadı!\n\nDosya: ${filePath}\nHata: ${result.error}`,
+            variant: 'danger'
+          })
         }
       } catch (err: any) {
         console.error('External file open error:', err)
-        alert(`Çalışma dosyası açılırken hata oluştu!\n\nHata: ${err.message}`)
+        await dialogs.alert({
+          message: `Çalışma dosyası açılırken hata oluştu!\n\nHata: ${err.message}`,
+          variant: 'danger'
+        })
       }
     }
 

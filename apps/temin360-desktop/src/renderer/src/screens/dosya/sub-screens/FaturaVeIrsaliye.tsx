@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   CreditCard,
   Upload,
@@ -138,7 +139,10 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
   // Dosya Yükleme (ZIP içine paketleme ve DB kaydı)
   const handleUploadFile = async (fileObj: File): Promise<void> => {
     if (!activeDosyaId) {
-      alert('Lütfen önce bir doğrudan temin dosyası seçiniz.')
+      await dialogs.alert({
+        message: 'Lütfen önce bir doğrudan temin dosyası seçiniz.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -215,7 +219,10 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
       await loadFiles()
     } catch (err: any) {
       console.error('[FaturaVeIrsaliye] Dosya yükleme hatası:', err)
-      alert(`Dosya yüklenirken hata oluştu: ${err.message || String(err)}`)
+      await dialogs.alert({
+        message: `Dosya yüklenirken hata oluştu: ${err.message || String(err)}`,
+        variant: 'danger'
+      })
     } finally {
       setIsUploading(false)
     }
@@ -243,7 +250,10 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
   // Belge Önizleme (ZIP paketinden çözerek Base64 Data URL ile açma)
   const handleOpenPreview = async (file: InvoiceFile): Promise<void> => {
     if (!file.filePath) {
-      alert('Bu belgeye ait fiziksel dosya yolu bulunamadı.')
+      await dialogs.alert({
+        message: 'Bu belgeye ait fiziksel dosya yolu bulunamadı.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -288,13 +298,22 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
     try {
       await window.electron.ipcRenderer.invoke('workspace:open-file', filePath)
     } catch (err: any) {
-      alert(`Dosya açılamadı: ${err.message || String(err)}`)
+      await dialogs.alert({
+        message: `Dosya açılamadı: ${err.message || String(err)}`,
+        variant: 'danger'
+      })
     }
   }
 
   // Belge Silme
   const handleDelete = async (file: InvoiceFile): Promise<void> => {
-    if (!confirm(`"${file.fileName}" belgesini silmek istediğinize emin misiniz?`)) return
+    if (
+      !(await dialogs.confirm({
+        message: `"${file.fileName}" belgesini silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      }))
+    )
+      return
 
     try {
       const delRes = await window.electron.ipcRenderer.invoke(
@@ -313,7 +332,10 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
       await loadFiles()
     } catch (err: any) {
       console.error('[FaturaVeIrsaliye] Silme hatası:', err)
-      alert(`Belge silinemedi: ${err.message || String(err)}`)
+      await dialogs.alert({
+        message: `Belge silinemedi: ${err.message || String(err)}`,
+        variant: 'danger'
+      })
     }
   }
 
@@ -377,7 +399,10 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
       setEditingFile(null)
     } catch (err: any) {
       console.error('[FaturaVeIrsaliye] Güncelleme hatası:', err)
-      alert(`Değişiklikler kaydedilemedi: ${err.message || String(err)}`)
+      await dialogs.alert({
+        message: `Değişiklikler kaydedilemedi: ${err.message || String(err)}`,
+        variant: 'danger'
+      })
     }
   }
 

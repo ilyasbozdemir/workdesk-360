@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   Calculator,
   Check,
@@ -215,7 +216,10 @@ export function YiUfeFiyatGuncellemeModal({
       }, 900)
     } catch (err: unknown) {
       console.error('TÜİK güncelleme hatası:', err)
-      alert('Fiyatlar güncellenirken bir hata oluştu: ' + (err instanceof Error ? err.message : ''))
+      await dialogs.alert({
+        message: 'Fiyatlar güncellenirken bir hata oluştu: ' + (err instanceof Error ? err.message : ''),
+        variant: 'danger'
+      })
     } finally {
       setSaving(false)
     }

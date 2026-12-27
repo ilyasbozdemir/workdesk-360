@@ -23,6 +23,7 @@ import { ExcelActions } from '../../components/ui/ExcelActions'
 import { DetsisSubUnitItem, DetsisSubUnitsModal } from '../../components/ui/DetsisSubUnitsModal'
 import { DetsisSearchModal } from '../../components/ui/DetsisSearchModal'
 import { DetsisVerificationState } from '../../components/ui/DetsisBadge'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 const emptyBirim: BirimInput = {
   birim_adi: '',
@@ -153,11 +154,13 @@ export default function BirimlerScreen({
         }
       }
     }
-    alert(
-      addedCount > 0 || updatedCount > 0
-        ? `${addedCount} yeni birim eklendi, ${updatedCount} mevcut birim DETSİS bilgileriyle senkronize edildi!`
-        : 'Herhangi bir birim aktarılmadı.'
-    )
+    await dialogs.alert({
+      message:
+        addedCount > 0 || updatedCount > 0
+          ? `${addedCount} yeni birim eklendi, ${updatedCount} mevcut birim DETSİS bilgileriyle senkronize edildi!`
+          : 'Herhangi bir birim aktarılmadı.',
+      variant: addedCount > 0 || updatedCount > 0 ? 'success' : 'info'
+    })
   }
 
   const isMuhasebe =
@@ -186,10 +189,10 @@ export default function BirimlerScreen({
       closeModal()
     } catch (err: any) {
       if (err.message?.includes('UNIQUE')) {
-        alert('Bu birim zaten ekli!')
+        await dialogs.alert({ message: 'Bu birim zaten ekli!', variant: 'warning' })
       } else {
         console.error(err)
-        alert('Birim kaydedilirken hata oluştu!')
+        await dialogs.alert({ message: 'Birim kaydedilirken hata oluştu!', variant: 'danger' })
       }
     }
   }
@@ -268,16 +271,20 @@ export default function BirimlerScreen({
     birim: Birim
   ): Promise<void> => {
     if (
-      !confirm(
-        `"${personel.ad_soyad}" personelini "${birim.birim_adi}" biriminden çıkarmak istiyor musunuz?\n(Personel kaydı silinmez, yalnızca birim bağlantısı kaldırılır.)`
-      )
+      !(await dialogs.confirm({
+        message: `"${personel.ad_soyad}" personelini "${birim.birim_adi}" biriminden çıkarmak istiyor musunuz?\n(Personel kaydı silinmez, yalnızca birim bağlantısı kaldırılır.)`,
+        variant: 'warning'
+      }))
     ) {
       return
     }
     try {
       await removePersonelFromBirim({ personelId: personel.id, birimId: birim.id })
     } catch (err: any) {
-      alert(err?.message || 'Personel birimden çıkarılamadı.')
+      await dialogs.alert({
+        message: err?.message || 'Personel birimden çıkarılamadı.',
+        variant: 'danger'
+      })
     }
   }
 
@@ -286,12 +293,20 @@ export default function BirimlerScreen({
     const targetBirim = birimler.find((b) => b.id === id)
     const birimAdi = targetBirim?.birim_adi || (targetBirim as any)?.ad || 'Bu birimi'
 
-    if (confirm(`"${birimAdi}" birimini silmek istediğinize emin misiniz?`)) {
+    if (
+      await dialogs.confirm({
+        message: `"${birimAdi}" birimini silmek istediğinize emin misiniz?`,
+        variant: 'danger'
+      })
+    ) {
       try {
         await deleteBirim(id)
       } catch (err: any) {
         console.error('Birim silme hatası:', err)
-        alert('Birim silinemedi: ' + (err?.message || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Birim silinemedi: ' + (err?.message || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
       }
     }
   }

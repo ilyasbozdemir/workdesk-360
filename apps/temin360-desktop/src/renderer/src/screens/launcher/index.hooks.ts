@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTheme } from '../../components/providers/ThemeProvider'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export function useLauncherLogic() {
   const { openWorkspace, createWorkspace } = useWorkspaceStore()
@@ -72,7 +73,10 @@ export function useLauncherLogic() {
   const handleModalSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!institutionName.trim()) {
-      alert('Lütfen geçerli bir kurum adı girin.')
+      await dialogs.alert({
+        message: 'Lütfen geçerli bir kurum adı girin.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -90,7 +94,10 @@ export function useLauncherLogic() {
         setPendingFilePath(savePath)
       } catch (err: any) {
         console.error(err)
-        alert('Dosya konumu seçilemedi: ' + (err.message || 'Bilinmeyen hata'))
+        await dialogs.alert({
+          message: 'Dosya konumu seçilemedi: ' + (err.message || 'Bilinmeyen hata'),
+          variant: 'danger'
+        })
         return
       }
     }
@@ -111,11 +118,17 @@ export function useLauncherLogic() {
         setShowCreateModal(false)
         setPendingFilePath(null)
       } else {
-        alert(`Kurum dosyası oluşturulamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`)
+        await dialogs.alert({
+          message: `Kurum dosyası oluşturulamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
       console.error(err)
-      alert(`Hata oluştu!\nHata: ${err.message || 'Bilinmeyen hata'}`)
+      await dialogs.alert({
+        message: `Hata oluştu!\nHata: ${err.message || 'Bilinmeyen hata'}`,
+        variant: 'danger'
+      })
     } finally {
       setCreating(false)
     }
@@ -126,7 +139,10 @@ export function useLauncherLogic() {
       const res = await window.electron?.ipcRenderer.invoke('dialog:showOpenDialog')
       if (!res.canceled && res.filePath) {
         if (!res.filePath.toLowerCase().endsWith('.temin')) {
-          alert('Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.')
+          await dialogs.alert({
+            message: 'Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.',
+            variant: 'warning'
+          })
           return
         }
 
@@ -148,7 +164,10 @@ export function useLauncherLogic() {
         if (result.success) {
           queryClient.clear()
         } else {
-          alert(`Kurum dosyası açılamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`)
+          await dialogs.alert({
+            message: `Kurum dosyası açılamadı!\nHata: ${result.error || 'Bilinmeyen hata'}`,
+            variant: 'danger'
+          })
         }
       }
     } catch (e) {
@@ -159,7 +178,10 @@ export function useLauncherLogic() {
   const handleOpenRecent = async (filePath: string): Promise<void> => {
     try {
       if (!filePath.toLowerCase().endsWith('.temin')) {
-        alert('Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.')
+        await dialogs.alert({
+          message: 'Yalnızca .temin uzantılı Temin 360 proje dosyaları desteklenmektedir.',
+          variant: 'warning'
+        })
         return
       }
 
@@ -184,9 +206,10 @@ export function useLauncherLogic() {
           errorMsg.includes('bulunamadı') ||
           errorMsg.includes('no such file')
         ) {
-          const remove = window.confirm(
-            `Dosya bulunamadı veya taşınmış:\n${filePath}\n\nBu dosyayı son açılanlar listesinden kaldırmak ister misiniz?`
-          )
+          const remove = await dialogs.confirm({
+            message: `Dosya bulunamadı veya taşınmış:\n${filePath}\n\nBu dosyayı son açılanlar listesinden kaldırmak ister misiniz?`,
+            variant: 'warning'
+          })
           if (remove) {
             const updated = await window.electron?.ipcRenderer.invoke(
               'app:remove-recent-file',
@@ -199,20 +222,27 @@ export function useLauncherLogic() {
             }
           }
         } else {
-          alert(`Kurum dosyası açılamadı!\nHata: ${errorMsg}`)
+          await dialogs.alert({
+            message: `Kurum dosyası açılamadı!\nHata: ${errorMsg}`,
+            variant: 'danger'
+          })
         }
       }
     } catch (e: any) {
       console.error(e)
-      alert(`Hata oluştu!\nHata: ${e?.message || 'Bilinmeyen hata'}`)
+      await dialogs.alert({
+        message: `Hata oluştu!\nHata: ${e?.message || 'Bilinmeyen hata'}`,
+        variant: 'danger'
+      })
     }
   }
 
   const handleRemoveRecent = async (filePath: string, e: React.MouseEvent): Promise<void> => {
     e.stopPropagation()
-    const confirmDelete = window.confirm(
-      'Bu dosyayı son açılanlar listesinden kaldırmak istediğinize emin misiniz?'
-    )
+    const confirmDelete = await dialogs.confirm({
+      message: 'Bu dosyayı son açılanlar listesinden kaldırmak istediğinize emin misiniz?',
+      variant: 'warning'
+    })
     if (!confirmDelete) return
 
     try {
@@ -238,10 +268,16 @@ export function useLauncherLogic() {
         setShowMigrationModal(false)
         setMigrationData(null)
       } else {
-        alert(`Veritabanı güncellenemedi veya dosya açılamadı!\nHata: ${result.error}`)
+        await dialogs.alert({
+          message: `Veritabanı güncellenemedi veya dosya açılamadı!\nHata: ${result.error}`,
+          variant: 'danger'
+        })
       }
     } catch (err: any) {
-      alert(`Hata oluştu!\nHata: ${err.message}`)
+      await dialogs.alert({
+        message: `Hata oluştu!\nHata: ${err.message}`,
+        variant: 'danger'
+      })
     } finally {
       setCreating(false)
     }

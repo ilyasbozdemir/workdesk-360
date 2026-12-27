@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   Coins,
   ReceiptText,
@@ -113,7 +114,10 @@ export function ButceVeOdenekCard({
 
     const exists = presets.some((p) => p.kod.toLowerCase() === trimmedKod.toLowerCase())
     if (exists) {
-      alert('Bu bütçe tertibi kodu listede zaten mevcut!')
+      void dialogs.alert({
+        message: 'Bu bütçe tertibi kodu listede zaten mevcut!',
+        variant: 'warning'
+      })
       return
     }
 
@@ -138,7 +142,10 @@ export function ButceVeOdenekCard({
 
     const exists = presets.some((p) => p.kod.toLowerCase() === trimmedKod.toLowerCase())
     if (exists) {
-      alert('Bu bütçe tertibi zaten kayıtlı.')
+      void dialogs.alert({
+        message: 'Bu bütçe tertibi zaten kayıtlı.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -159,10 +166,11 @@ export function ButceVeOdenekCard({
   }
 
   // Reset to defaults
-  const handleResetPresets = (): void => {
-    const confirmed = confirm(
-      'Bütçe tertipleri listesini varsayılan fabrika ayarlarına sıfırlamak istiyor musunuz?'
-    )
+  const handleResetPresets = async (): Promise<void> => {
+    const confirmed = await dialogs.confirm({
+      message: 'Bütçe tertipleri listesini varsayılan fabrika ayarlarına sıfırlamak istiyor musunuz?',
+      variant: 'warning'
+    })
     if (confirmed) {
       savePresetsToStorage(DEFAULT_ODENEK_TERTIPLERI)
     }
@@ -234,7 +242,10 @@ export function ButceVeOdenekCard({
       onSaved?.()
     } catch (err) {
       console.error('Error saving budget details:', err)
-      alert('Bütçe bilgileri kaydedilirken bir hata oluştu: ' + err)
+      await dialogs.alert({
+        message: 'Bütçe bilgileri kaydedilirken bir hata oluştu: ' + err,
+        variant: 'danger'
+      })
     } finally {
       setSaving(false)
     }

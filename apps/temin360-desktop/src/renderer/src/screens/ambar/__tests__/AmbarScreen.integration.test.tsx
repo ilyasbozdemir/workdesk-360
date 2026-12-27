@@ -3,6 +3,7 @@ import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dialogs } from '../../../components/ui/alertDialogContext'
 import AmbarScreen from '../index.screen'
 import type { Ambar, AmbarHareket, AmbarStok, TifKayit } from '../types/ambar.types'
 
@@ -113,8 +114,8 @@ describe('AmbarScreen (Integration & Regression)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.stubGlobal('alert', vi.fn())
-    vi.stubGlobal('confirm', vi.fn(() => true))
+    vi.spyOn(dialogs, 'alert').mockResolvedValue(undefined)
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true)
     Object.defineProperty(window, 'electron', {
       configurable: true,
       value: { ipcRenderer: { invoke: invokeMock } }

@@ -3,6 +3,7 @@ import { Wallet, Plus, Edit2, Trash2, Search, Building2, Layers } from 'lucide-r
 import { Button } from '../../../components/ui/Button'
 import { ButceOdenekModal, ButceOdenekKayit } from '../../raporlar/components/ButceOdenekModal'
 import { emitAppEvent } from '../../../utils/appEvents'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 export const ButceOdenekTanimTab: React.FC = () => {
   const [odenekler, setOdenekler] = useState<ButceOdenekKayit[]>([])
@@ -49,7 +50,13 @@ export const ButceOdenekTanimTab: React.FC = () => {
 
   const handleDelete = async (id?: number): Promise<void> => {
     if (!id) return
-    if (!confirm('Bu bütçe ödenek kaydını silmek istediğinize emin misiniz?')) return
+    if (
+      !(await dialogs.confirm({
+        message: 'Bu bütçe ödenek kaydını silmek istediğinize emin misiniz?',
+        variant: 'danger'
+      }))
+    )
+      return
     try {
       const delRes = await window.electron.ipcRenderer.invoke(
         'db:run',

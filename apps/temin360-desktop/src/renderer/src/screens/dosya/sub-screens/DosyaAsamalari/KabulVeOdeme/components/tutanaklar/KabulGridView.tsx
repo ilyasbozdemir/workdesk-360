@@ -1,4 +1,5 @@
 import React from 'react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   Calendar,
   Edit2,
@@ -156,11 +157,12 @@ export function KabulGridView({
                 {tut.id !== 'default_1' && onDeleteTutanak && (
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
-                          `"${tut.tutanakNo}" numaralı tutanağı silmek istediğinizden emin misiniz?`
-                        )
+                        await dialogs.confirm({
+                          message: `"${tut.tutanakNo}" numaralı tutanağı silmek istediğinizden emin misiniz?`,
+                          variant: 'danger'
+                        })
                       ) {
                         onDeleteTutanak(tut.id)
                       }

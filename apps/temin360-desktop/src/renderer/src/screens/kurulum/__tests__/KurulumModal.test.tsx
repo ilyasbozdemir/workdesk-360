@@ -1,6 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { KurulumModal } from '../KurulumModal'
 
 const { mockLoadSettings } = vi.hoisted(() => ({
@@ -29,7 +30,7 @@ vi.mock('@renderer/services/rotaDefaultsService', () => ({
 describe('KurulumModal — Hızlı Kurulum & Başlangıç Popup Modalı', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    vi.spyOn(dialogs, 'alert').mockResolvedValue(undefined)
     window.electron = {
       ipcRenderer: {
         invoke: vi.fn().mockImplementation((channel: string, ...args: any[]) => {

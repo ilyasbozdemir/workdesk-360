@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link2, Unlink, Search, FolderKanban, Check, Calendar, Info } from 'lucide-react'
 import { Modal } from '../../../components/ui/Modal'
+import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   DosyaOption,
   IhtiyacRaporu,
@@ -67,7 +68,10 @@ export function DosyaBaglamaModal({
 
   const handleLink = async () => {
     if (!selectedDosyaId) {
-      alert('Lütfen bağlanacak bir alım dosyası seçiniz.')
+      await dialogs.alert({
+        message: 'Lütfen bağlanacak bir alım dosyası seçiniz.',
+        variant: 'warning'
+      })
       return
     }
 
@@ -79,15 +83,19 @@ export function DosyaBaglamaModal({
       })
 
       if (copyItems && res.skippedCount > 0) {
-        alert(
-          `Dosya bağlantısı tamamlandı:\n- ${res.transferredCount} kalem aktarıldı.\n- ${res.skippedCount} mükerrer kalem tespit edildi ve atlandı.`
-        )
+        await dialogs.alert({
+          message: `Dosya bağlantısı tamamlandı:\n- ${res.transferredCount} kalem aktarıldı.\n- ${res.skippedCount} mükerrer kalem tespit edildi ve atlandı.`,
+          variant: 'warning'
+        })
       }
 
       onSuccess()
       onClose()
     } catch (err: any) {
-      alert('Dosya bağlanırken hata oluştu: ' + (err.message || err))
+      await dialogs.alert({
+        message: 'Dosya bağlanırken hata oluştu: ' + (err.message || err),
+        variant: 'danger'
+      })
     } finally {
       setSubmitting(false)
     }
@@ -95,7 +103,10 @@ export function DosyaBaglamaModal({
 
   const handleUnlink = async () => {
     if (
-      !confirm('İhtiyaç raporunun alım dosyası bağlantısını kaldırmak istediğinize emin misiniz?')
+      !(await dialogs.confirm({
+        message: 'İhtiyaç raporunun alım dosyası bağlantısını kaldırmak istediğinize emin misiniz?',
+        variant: 'warning'
+      }))
     ) {
       return
     }
@@ -106,7 +117,10 @@ export function DosyaBaglamaModal({
       onSuccess()
       onClose()
     } catch (err: any) {
-      alert('Bağlantı kaldırılırken hata oluştu: ' + (err.message || err))
+      await dialogs.alert({
+        message: 'Bağlantı kaldırılırken hata oluştu: ' + (err.message || err),
+        variant: 'danger'
+      })
     } finally {
       setSubmitting(false)
     }
