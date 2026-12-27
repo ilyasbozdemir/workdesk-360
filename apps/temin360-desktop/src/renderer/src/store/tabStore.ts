@@ -241,6 +241,14 @@ export const useTabStore = create<TabState>((set, get) => ({
 
     // Check if the new path belongs to the Kurum family
     const cleanPath = path.split('?')[0]
+    // Hesaplama Araçları / Araçlar rotaları üst sekme çubuğuna eklenmez
+    if (
+      cleanPath.startsWith(APP_ROUTES.HESAPLAMA_ARACLARI) ||
+      cleanPath === '/araclar' ||
+      cleanPath.startsWith('/araclar/')
+    ) {
+      return
+    }
     const isKurumFamily = [
       APP_ROUTES.BIRIMLER,
       APP_ROUTES.PERSONEL,

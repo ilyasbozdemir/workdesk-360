@@ -48,4 +48,18 @@ describe('tabStore - Sekme Yönetimi ve Başlık Çözümleme', () => {
     expect(updated.tabs[0].path).toBe('/rota-yonetimi')
     expect(updated.activeTabPath).toBe('/rota-yonetimi')
   })
+
+  it('addTab fonksiyonu Hesaplama Araçları / Araçlar rotalarını üst sekme çubuğuna eklemez', () => {
+    const store = useTabStore.getState()
+    store.addTab(APP_ROUTES.DASHBOARD)
+    store.addTab(APP_ROUTES.HESAPLAMA_ARACLARI)
+    store.addTab(`${APP_ROUTES.HESAPLAMA_ARACLARI}?tab=butce`)
+    store.addTab(`${APP_ROUTES.HESAPLAMA_ARACLARI}?tab=vergi`)
+    store.addTab('/araclar?tab=hesap')
+
+    const updated = useTabStore.getState()
+    expect(updated.tabs).toHaveLength(1)
+    expect(updated.tabs[0].path).toBe(APP_ROUTES.DASHBOARD)
+    expect(updated.activeTabPath).toBe(APP_ROUTES.DASHBOARD)
+  })
 })
