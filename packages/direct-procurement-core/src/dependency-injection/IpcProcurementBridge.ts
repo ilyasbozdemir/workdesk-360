@@ -204,6 +204,25 @@ export const IPC_PROCUREMENT_CHANNELS = {
     HOME_GET_REFERENCE_META: "procurement:home:get-reference-meta",
     HOME_LIST_PRICE_RESEARCH_TABLE:
         "procurement:home:list-price-research-table",
+    // Komisyon ve Görev Yönetimi Kanalları
+    COMMISSION_LIST_TASKS: "procurement:commission:list-tasks",
+    COMMISSION_SAVE_TASK: "procurement:commission:save-task",
+    COMMISSION_DELETE_TASK: "procurement:commission:delete-task",
+    COMMISSION_GET_DETAIL: "procurement:commission:get-detail",
+    COMMISSION_ADD_MEMBER_SLOT: "procurement:commission:add-member-slot",
+    COMMISSION_DELETE_MEMBER_SLOT: "procurement:commission:delete-member-slot",
+    COMMISSION_ASSIGN_MEMBER_PERSONNEL:
+        "procurement:commission:assign-member-personnel",
+    COMMISSION_GET_ROLE_DETAIL: "procurement:commission:get-role-detail",
+    COMMISSION_LIST_ACTIVE_PERSONNEL:
+        "procurement:commission:list-active-personnel",
+    COMMISSION_LIST_TEMPLATES: "procurement:commission:list-templates",
+    COMMISSION_LIST_DOSSIER_OVERVIEW:
+        "procurement:commission:list-dossier-overview",
+    COMMISSION_LIST_HISTORY: "procurement:commission:list-history",
+    COMMISSION_GET_HIZLI_KADRO_BUNDLE:
+        "procurement:commission:get-hizli-kadro-bundle",
+    COMMISSION_SAVE_HIZLI_KADRO: "procurement:commission:save-hizli-kadro",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -988,6 +1007,106 @@ export interface HomeReferenceMetaDto {
         ad_soyad: string;
         unvan: string | null;
     } | null;
+}
+
+export interface CommissionTaskDto {
+    id: number;
+    ad: string;
+    aciklama?: string | null;
+    aktif_mi?: number | null;
+    kullanim_sayisi?: number;
+    kullanilan_komisyonlar?: string | null;
+}
+
+export interface CommissionTaskSaveInputDto {
+    id?: number | null;
+    ad: string;
+    aciklama?: string | null;
+}
+
+export interface CommissionDetailMemberDto {
+    role_id: number;
+    komisyon_id: number;
+    personel_id: number | null;
+    gorev_id: number;
+    asil_mi: number;
+    ad_soyad?: string | null;
+    unvan?: string | null;
+    gorev_adi?: string | null;
+}
+
+export interface CommissionDetailDto {
+    id: number;
+    ad: string;
+    tur?: string | null;
+    aciklama?: string | null;
+    aktif_mi?: number | null;
+    uyeler: CommissionDetailMemberDto[];
+}
+
+export interface CommissionRoleDetailDto {
+    id: number;
+    komisyon_id: number;
+    gorev_id: number;
+    asil_mi: number;
+    sira?: number | null;
+    personel_id: number | null;
+    gorev_adi?: string | null;
+    komisyon_adi?: string | null;
+    mevcut_personel?: string | null;
+    mevcut_unvan?: string | null;
+}
+
+export interface CommissionPersonnelDto {
+    id: number;
+    ad_soyad: string;
+    unvan: string | null;
+    birim?: string | null;
+    birim_id?: number | null;
+}
+
+export interface CommissionTemplatesBundleDto {
+    komisyonlar: Record<string, unknown>[];
+    members: Record<string, unknown>[];
+}
+
+export interface CommissionDossierOverviewDto {
+    dosyalar: Record<string, unknown>[];
+    members: Record<string, unknown>[];
+}
+
+export interface CommissionHistoryRowDto {
+    id: number;
+    temin_dosya_id: number;
+    komisyon_turu?: string | null;
+    islem_turu?: string | null;
+    islem_yapan?: string | null;
+    snapshot_data?: string | null;
+    created_at?: string | null;
+    dosya_no?: string | null;
+    is_tanimi?: string | null;
+}
+
+export interface CommissionHizliKadroBundleDto {
+    masterData: Record<string, unknown>[];
+    fileData: Record<string, unknown>[];
+}
+
+export interface CommissionHizliKadroRowInputDto {
+    gorevId: number | null;
+    gorevAd: string;
+    personelId: number | null;
+    asilMi: number;
+    imzaTuru?: string;
+    belgeSablonIds: string[] | null;
+}
+
+export interface CommissionHizliKadroSaveInputDto {
+    komisyonId: number;
+    komisyonAdi: string;
+    activeDosyaId?: number | null;
+    syncToActiveFile: boolean;
+    rows: CommissionHizliKadroRowInputDto[];
 }
 
 export interface HomePriceResearchItemDto {
@@ -3125,6 +3244,122 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         > {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.HOME_LIST_PRICE_RESEARCH_TABLE,
+            );
+        },
+        async listCommissionTasks(input?: {
+            includeInactive?: boolean;
+            withUsage?: boolean;
+        }): Promise<ProcurementIpcResponse<CommissionTaskDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_LIST_TASKS,
+                input ?? {},
+            );
+        },
+        async saveCommissionTask(
+            input: CommissionTaskSaveInputDto,
+        ): Promise<ProcurementIpcResponse<{ id: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_SAVE_TASK,
+                input,
+            );
+        },
+        async deleteCommissionTask(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_DELETE_TASK,
+                { id },
+            );
+        },
+        async getCommissionDetail(
+            komisyonId: number,
+        ): Promise<ProcurementIpcResponse<CommissionDetailDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_GET_DETAIL,
+                { komisyonId },
+            );
+        },
+        async addCommissionMemberSlot(input: {
+            komisyonId: number;
+            gorevId: number;
+            asilMi: number;
+        }): Promise<ProcurementIpcResponse<{ id: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_ADD_MEMBER_SLOT,
+                input,
+            );
+        },
+        async deleteCommissionMemberSlot(
+            roleId: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_DELETE_MEMBER_SLOT,
+                { roleId },
+            );
+        },
+        async assignCommissionMemberPersonnel(input: {
+            roleId: number;
+            personelId: number | null;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_ASSIGN_MEMBER_PERSONNEL,
+                input,
+            );
+        },
+        async getCommissionRoleDetail(
+            roleId: number,
+        ): Promise<ProcurementIpcResponse<CommissionRoleDetailDto | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_GET_ROLE_DETAIL,
+                { roleId },
+            );
+        },
+        async listCommissionActivePersonnel(): Promise<
+            ProcurementIpcResponse<CommissionPersonnelDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_LIST_ACTIVE_PERSONNEL,
+            );
+        },
+        async listCommissionTemplates(): Promise<
+            ProcurementIpcResponse<CommissionTemplatesBundleDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_LIST_TEMPLATES,
+            );
+        },
+        async listCommissionDossierOverview(): Promise<
+            ProcurementIpcResponse<CommissionDossierOverviewDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_LIST_DOSSIER_OVERVIEW,
+            );
+        },
+        async listCommissionHistory(input?: {
+            dosyaId?: number | null;
+            limit?: number;
+        }): Promise<ProcurementIpcResponse<CommissionHistoryRowDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_LIST_HISTORY,
+                input ?? {},
+            );
+        },
+        async getCommissionHizliKadroBundle(input: {
+            komisyonId: number;
+            komisyonAdi: string;
+            activeDosyaId?: number | null;
+        }): Promise<ProcurementIpcResponse<CommissionHizliKadroBundleDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_GET_HIZLI_KADRO_BUNDLE,
+                input,
+            );
+        },
+        async saveCommissionHizliKadro(
+            input: CommissionHizliKadroSaveInputDto,
+        ): Promise<ProcurementIpcResponse<{ saved: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.COMMISSION_SAVE_HIZLI_KADRO,
+                input,
             );
         },
     };

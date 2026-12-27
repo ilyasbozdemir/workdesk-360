@@ -9,6 +9,7 @@ import {
   applyCommissionToAllDossiers,
   restoreCommissionFromHistoryFis
 } from '../../../services/commission/commissionSeedService'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 import type {
   DosyaFilterMode,
   DosyaKomisyonItem,
@@ -64,28 +65,9 @@ export function useKomisyonlarV2() {
   } = useQuery({
     queryKey: ['kurumsal-komisyon-tanimlari'],
     queryFn: async () => {
-      const kRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_Komisyon WHERE aktif_mi = 1 ORDER BY id ASC'
-      )
-      const komisyonlar = kRes.success ? kRes.data || [] : []
-
-      const uRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT u.id as role_id, u.komisyon_id, u.asil_mi, u.personel_id, 
-                COALESCE(p.ad_soyad, 'İsimsiz') as ad_soyad, 
-                COALESCE(p.unvan, '') as unvan, 
-                COALESCE(g.ad, 'Üye') as gorev_adi,
-                k.ad as komisyon_adi,
-                k.tur as komisyon_tur_kodu
-         FROM TANIM_KomisyonUye u
-         LEFT JOIN TANIM_Personel p ON u.personel_id = p.id
-         LEFT JOIN TANIM_KomisyonGorevi g ON u.gorev_id = g.id
-         LEFT JOIN TANIM_Komisyon k ON u.komisyon_id = k.id
-         WHERE u.personel_id IS NOT NULL
-         ORDER BY u.komisyon_id ASC, u.sira ASC`
-      )
-      const members = uRes.success ? uRes.data || [] : []
+      const res = await getProcurementClient().listCommissionTemplates()
+      const komisyonlar = res.success ? res.data.komisyonlar || [] : []
+      const members = res.success ? res.data.members || [] : []
 
       const isPiyasaCheck = (m: any): boolean => {
         if (m.komisyon_id === 1) return true
@@ -143,31 +125,10 @@ export function useKomisyonlarV2() {
   } = useQuery<DosyaKomisyonItem[]>({
     queryKey: ['dosya-komisyonlari-v2-list'],
     queryFn: async () => {
-      const dosyaRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT d.id, 
-                COALESCE(d.dosya_no, d.temin_no, '#' || d.id) as dosya_no, 
-                COALESCE(d.is_tanimi, d.konu, 'Doğrudan Temin Dosyası') as is_tanimi, 
-                d.created_at,
-                (SELECT COUNT(*) FROM DATA_TeminKomisyonHistory h WHERE h.temin_dosya_id = d.id) as history_count
-         FROM DATA_TeminDosyasi d
-         WHERE COALESCE(d.is_deleted, 0) = 0
-         ORDER BY d.id DESC`
-      )
-      if (!dosyaRes.success) return []
-      const dosyalar = dosyaRes.data || []
-
-      const membersRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT k.id, k.temin_dosya_id, k.komisyon_id, k.komisyon_turu, k.asli_yedek, k.personel_id, k.gorev, k.updated_at,
-                COALESCE(k.ad_soyad, p.ad_soyad) as ad_soyad, 
-                COALESCE(k.unvan, p.unvan) as unvan, 
-                COALESCE(k.gorev, 'Üye') as gorev_adi
-         FROM DATA_TeminKomisyon k
-         LEFT JOIN TANIM_Personel p ON k.personel_id = p.id
-         ORDER BY k.id ASC`
-      )
-      const members = membersRes.success ? membersRes.data || [] : []
+      const res = await getProcurementClient().listCommissionDossierOverview()
+      if (!res.success) return []
+      const dosyalar = res.data.dosyalar || []
+      const members = res.data.members || []
 
       const isPiyasa = (m: any): boolean => {
         if (m.komisyon_id === 1) return true
@@ -260,17 +221,8 @@ export function useKomisyonlarV2() {
   } = useQuery<GlobalHistoryItem[]>({
     queryKey: ['global-komisyon-history-list'],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT h.id, h.temin_dosya_id, h.komisyon_turu, h.islem_turu, h.islem_yapan, h.snapshot_data, h.created_at,
-                COALESCE(d.dosya_no, d.temin_no, '#' || d.id) as dosya_no,
-                COALESCE(d.is_tanimi, d.konu, 'Doğrudan Temin Dosyası') as is_tanimi
-         FROM DATA_TeminKomisyonHistory h
-         LEFT JOIN DATA_TeminDosyasi d ON h.temin_dosya_id = d.id
-         ORDER BY h.id DESC
-         LIMIT 150`
-      )
-      return res.success ? res.data || [] : []
+      const res = await getProcurementClient().listCommissionHistory({ limit: 150 })
+      return res.success ? (res.data as unknown as GlobalHistoryItem[]) || [] : []
     }
   })
 

@@ -40,6 +40,7 @@ import { registerDosyaKapatmaIpc } from './dosyaKapatma.ipc'
 import { registerSuppliersIpc } from './suppliers.ipc'
 import { registerDosyaDetailIpc } from './dosyaDetail.ipc'
 import { registerHomeIpc } from './home.ipc'
+import { registerCommissionIpc } from './commission.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -788,6 +789,12 @@ export function registerProcurementIpc(options?: {
   })
 
   registerHomeIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerCommissionIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery
