@@ -29,3 +29,12 @@ export {
     type PriceResearchClientLike,
     type UsePriceResearchResult,
 } from "./usePriceResearch";
+
+export {
+    useSpendingLimit,
+    resolveSpendingLimit,
+    type SpendingLimitClientLike,
+    type UseSpendingLimitOptions,
+    type ResolvedSpendingLimit,
+    type UseSpendingLimitResult,
+} from "./useSpendingLimit";

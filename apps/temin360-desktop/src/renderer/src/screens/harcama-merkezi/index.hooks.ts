@@ -1,11 +1,11 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useCallback } from 'react'
+import { useSpendingLimit } from '@temin360/direct-procurement-core/hooks'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useDosyalarHooks } from '../dosyalar/index.hooks'
 import {
   DEFAULT_SIMULATED_BUDGET,
   HarcamaWorkType,
-  formatHarcamaCurrency,
-  getActiveHarcamaLimit
+  formatHarcamaCurrency
 } from './index.utils'
 
 export function useHarcamaMerkeziScreen() {
@@ -15,7 +15,8 @@ export function useHarcamaMerkeziScreen() {
   const [simulatedBudget, setSimulatedBudget] = useState<number>(DEFAULT_SIMULATED_BUDGET)
   const [simulatedWorkType, setSimulatedWorkType] = useState<HarcamaWorkType>('mal')
 
-  const activeLimit = useMemo(() => getActiveHarcamaLimit(limitType), [limitType])
+  const authorityType = limitType === 'buyuksehir' ? 'buyuksehir' : 'diger'
+  const { md22dLimitTL: activeLimit } = useSpendingLimit({ authorityType })
   const formatCurrency = useCallback((val: number) => formatHarcamaCurrency(val), [])
 
   return {
