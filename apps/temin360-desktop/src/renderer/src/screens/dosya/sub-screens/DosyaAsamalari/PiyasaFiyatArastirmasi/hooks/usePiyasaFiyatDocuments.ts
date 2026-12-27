@@ -227,18 +227,7 @@ export function usePiyasaFiyatDocuments(
 
         let komisyonListesi: any[] = []
         try {
-          const komsRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT tk.*, 
-                    COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as adSoyad,
-                    COALESCE(NULLIF(tk.unvan, ''), NULLIF(p.unvan, ''), '') as unvan,
-                    COALESCE(NULLIF(tk.gorev, ''), NULLIF(k.ad, ''), 'Üye') as gorevi
-             FROM DATA_TeminKomisyon tk 
-             LEFT JOIN TANIM_Personel p ON tk.personel_id = p.id 
-             LEFT JOIN TANIM_Komisyon k ON tk.komisyon_id = k.id
-             WHERE tk.temin_dosya_id = ?`,
-            [activeDosyaId]
-          )
+          const komsRes = await getProcurementClient().listPiyasaKomisyon(activeDosyaId!)
           if (komsRes.success && komsRes.data && komsRes.data.length > 0) {
             komisyonListesi = komsRes.data.filter(
               (tk: any) => resolveCommissionCategory(tk) === 'maliyet'
@@ -327,26 +316,12 @@ export function usePiyasaFiyatDocuments(
         }
       }
 
-      const existingDocRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id FROM DATA_TeminBelge WHERE temin_dosya_id = ? AND belge_adi = ? ORDER BY id DESC LIMIT 1',
-        [activeDosyaId, docName]
-      )
-
-      if (existingDocRes.success && existingDocRes.data && existingDocRes.data.length > 0) {
-        const existingId = existingDocRes.data[0].id
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminBelge SET belge_tarihi = ?, veri_json = ? WHERE id = ?',
-          [docDate || null, mergedCtxStr, existingId]
-        )
-      } else {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'INSERT INTO DATA_TeminBelge (temin_dosya_id, belge_adi, belge_tarihi, dosya_yolu, veri_json) VALUES (?, ?, ?, ?, ?)',
-          [activeDosyaId, docName, docDate || null, '', mergedCtxStr]
-        )
-      }
+      const resBelgelerNew = await getProcurementClient().upsertPiyasaDocument({
+        dosyaId: activeDosyaId!,
+        docName,
+        docDate: docDate || null,
+        veriJson: mergedCtxStr || '{}'
+      })
 
       await dialogs.alert({
         message: `${docName} başarıyla üretildi ve güncellendi: ₺ ${total.toLocaleString('tr-TR', {
@@ -355,12 +330,7 @@ export function usePiyasaFiyatDocuments(
         variant: 'success'
       })
 
-      const resBelgelerNew = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        "SELECT * FROM DATA_TeminBelge WHERE temin_dosya_id = ? AND belge_adi IN ('Yaklaşık Maliyet Cetveli', 'Piyasa Fiyat Araştırma Tutanağı')",
-        [activeDosyaId]
-      )
-      if (resBelgelerNew.success && resBelgelerNew.data) {
+      if (resBelgelerNew?.success && resBelgelerNew.data) {
         setSavedDocuments(resBelgelerNew.data)
       }
 
@@ -383,11 +353,11 @@ export function usePiyasaFiyatDocuments(
     docName: string
   ): Promise<void> => {
     try {
-      await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminBelge SET belge_tarihi = ? WHERE id = ?',
-        [newDate || null, docId]
-      )
+      const resBelgelerNew = await getProcurementClient().updatePiyasaDocumentDate({
+        dosyaId: activeDosyaId!,
+        docId,
+        newDate: newDate || null
+      })
 
       if (docName === 'Yaklaşık Maliyet Cetveli') {
         setMaliyetCetveliTarihi(newDate)
@@ -434,12 +404,7 @@ export function usePiyasaFiyatDocuments(
         }
       }
 
-      const resBelgelerNew = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        "SELECT * FROM DATA_TeminBelge WHERE temin_dosya_id = ? AND belge_adi IN ('Yaklaşık Maliyet Cetveli', 'Piyasa Fiyat Araştırma Tutanağı')",
-        [activeDosyaId]
-      )
-      if (resBelgelerNew.success && resBelgelerNew.data) {
+      if (resBelgelerNew?.success && resBelgelerNew.data) {
         setSavedDocuments(resBelgelerNew.data)
       }
     } catch (err) {
@@ -457,19 +422,13 @@ export function usePiyasaFiyatDocuments(
       return
     }
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminBelge WHERE id = ?',
-        [docId]
-      )
-      if (res.success) {
-        const resBelgelerNew = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          "SELECT * FROM DATA_TeminBelge WHERE temin_dosya_id = ? AND belge_adi IN ('Yaklaşık Maliyet Cetveli', 'Piyasa Fiyat Araştırma Tutanağı')",
-          [activeDosyaId]
-        )
-        if (resBelgelerNew.success && resBelgelerNew.data) {
-          setSavedDocuments(resBelgelerNew.data)
+      const res = await getProcurementClient().deletePiyasaDocument({
+        dosyaId: activeDosyaId!,
+        docId
+      })
+      if (res?.success) {
+        if (res.data) {
+          setSavedDocuments(res.data)
         }
       } else {
         await dialogs.alert({

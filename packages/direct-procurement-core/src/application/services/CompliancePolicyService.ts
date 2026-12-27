@@ -10,11 +10,11 @@ import {
     validateProcurementFeature,
     type RuleEvaluationContext,
     type RuleEvaluationResult,
-} from "../../domain/rules/fiyatFarkiRuleEngine";
+} from "../../domain/rules/priceDifferenceRuleEngine";
 import type { AuditLogPort } from "../ports";
 import {
-    md22dLimiti,
-    type IdareTipi,
+    getMd22dLimit,
+    type AuthorityType,
 } from "../../domain/kik/limits";
 import { Money } from "../../domain/money";
 
@@ -61,10 +61,10 @@ export class CompliancePolicyService {
         budgetYear: number,
         referenceDate?: string,
     ): Result<number, AppError> {
-        const idare: IdareTipi = isMetropolitan ? "buyuksehir" : "diger";
+        const idare: AuthorityType = isMetropolitan ? "buyuksehir" : "diger";
         const targetDate = referenceDate?.trim() || `${budgetYear}-06-01`;
         try {
-            return success(md22dLimiti(targetDate, idare).toDecimal().toNumber());
+            return success(getMd22dLimit(targetDate, idare).toDecimal().toNumber());
         } catch (err) {
             return failure(
                 new AppError({
@@ -105,7 +105,7 @@ export class CompliancePolicyService {
         if (!limitRes.success) return limitRes;
         const currentLimit = limitRes.data;
 
-        const utilizationBasisPuan = Money.fromDecimal(estimatedCost, "yariYukari").oranBasisPuan(
+        const utilizationBasisPuan = Money.fromDecimal(estimatedCost, "yariYukari").ratioBasisPoints(
             Money.fromDecimal(currentLimit, "yariYukari"),
         );
         const utilizationRate = Number(utilizationBasisPuan) / 100;

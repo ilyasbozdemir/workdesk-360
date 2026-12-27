@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   validateTckn,
-  validateVergiNo,
+  validateTaxNumber,
   normalizeIban,
   sanitizeNumericInput,
   sanitizeTurkishIbanInput,
@@ -10,11 +10,11 @@ import {
   formatIban,
   maskIban,
   validateEmail,
-  validateFirmaInput,
+  validateSupplierInput,
   tlToKurus,
   kurusToTl,
-  deriveTeklifFlags,
-  isImzaSirkuleriExpiringSoon
+  deriveBidFlags,
+  isSignatureCircularExpiringSoon
 } from '../../../src/domain/supplier/firmValidation'
 
 describe('firmValidation domain helpers', () => {
@@ -27,10 +27,10 @@ describe('firmValidation domain helpers', () => {
   })
 
   it('validates 10-digit Vergi No', () => {
-    expect(validateVergiNo('1234567890')).toBe(true)
-    expect(validateVergiNo('123456789')).toBe(false)
-    expect(validateVergiNo('12345678901')).toBe(false)
-    expect(validateVergiNo('12345abcde')).toBe(false)
+    expect(validateTaxNumber('1234567890')).toBe(true)
+    expect(validateTaxNumber('123456789')).toBe(false)
+    expect(validateTaxNumber('12345678901')).toBe(false)
+    expect(validateTaxNumber('12345abcde')).toBe(false)
   })
 
   it('normalizes, formats, masks, and mod-97 validates Turkish IBAN', () => {
@@ -70,7 +70,7 @@ describe('firmValidation domain helpers', () => {
 
   it('enforces GERCEK vs TUZEL firma input rules', () => {
     expect(
-      validateFirmaInput({
+      validateSupplierInput({
         firma_tipi: 'GERCEK',
         unvan: 'Ahmet Yılmaz',
         tc_kimlik_no: '10000000146'
@@ -78,7 +78,7 @@ describe('firmValidation domain helpers', () => {
     ).toBe(true)
 
     expect(
-      validateFirmaInput({
+      validateSupplierInput({
         firma_tipi: 'GERCEK',
         unvan: 'Ahmet Yılmaz',
         tc_kimlik_no: ''
@@ -86,7 +86,7 @@ describe('firmValidation domain helpers', () => {
     ).toBe(false)
 
     expect(
-      validateFirmaInput({
+      validateSupplierInput({
         firma_tipi: 'TUZEL',
         unvan: 'Örnek A.Ş.',
         vergi_no: '1234567890'
@@ -94,7 +94,7 @@ describe('firmValidation domain helpers', () => {
     ).toBe(true)
 
     expect(
-      validateFirmaInput({
+      validateSupplierInput({
         firma_tipi: 'TUZEL',
         unvan: 'Örnek A.Ş.',
         vergi_no: ''
@@ -111,22 +111,22 @@ describe('firmValidation domain helpers', () => {
   })
 
   it('derives teklif flags from single source teklif_durumu', () => {
-    expect(deriveTeklifFlags('Davet Edildi')).toEqual({
+    expect(deriveBidFlags('Davet Edildi')).toEqual({
       davetEdildi: true,
       teklifVerdi: false,
       kazandi: false
     })
-    expect(deriveTeklifFlags('Teklif Verdi')).toEqual({
+    expect(deriveBidFlags('Teklif Verdi')).toEqual({
       davetEdildi: true,
       teklifVerdi: true,
       kazandi: false
     })
-    expect(deriveTeklifFlags('Kazandı')).toEqual({
+    expect(deriveBidFlags('Kazandı')).toEqual({
       davetEdildi: true,
       teklifVerdi: true,
       kazandi: true
     })
-    expect(deriveTeklifFlags('Elendi')).toEqual({
+    expect(deriveBidFlags('Elendi')).toEqual({
       davetEdildi: true,
       teklifVerdi: true,
       kazandi: false
@@ -135,8 +135,8 @@ describe('firmValidation domain helpers', () => {
 
   it('detects expiring imza sirküleri within 30 days', () => {
     const ref = new Date(2026, 4, 1) // 2026-05-01
-    expect(isImzaSirkuleriExpiringSoon('2026-05-20', 30, ref).expiringSoon).toBe(true)
-    expect(isImzaSirkuleriExpiringSoon('2026-04-20', 30, ref).expired).toBe(true)
-    expect(isImzaSirkuleriExpiringSoon('2026-08-01', 30, ref).expiringSoon).toBe(false)
+    expect(isSignatureCircularExpiringSoon('2026-05-20', 30, ref).expiringSoon).toBe(true)
+    expect(isSignatureCircularExpiringSoon('2026-04-20', 30, ref).expired).toBe(true)
+    expect(isSignatureCircularExpiringSoon('2026-08-01', 30, ref).expiringSoon).toBe(false)
   })
 })

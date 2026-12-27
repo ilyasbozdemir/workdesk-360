@@ -170,7 +170,7 @@ function buildStage(
   };
 }
 
-export const IHTIYAC_RAPORU_STAGE: DocumentStageInfo = buildStage({
+export const REQUIREMENTS_REPORT_STAGE: DocumentStageInfo = buildStage({
   id: 0,
   key: "ihtiyac-raporu",
   name: "İhtiyaç Raporu Belgeleri",
@@ -286,7 +286,7 @@ export function getStageById(
     stageIdOrKey === 0 || stageIdOrKey === "ihtiyac-raporu" ||
     stageIdOrKey === "0"
   ) {
-    return IHTIYAC_RAPORU_STAGE;
+    return REQUIREMENTS_REPORT_STAGE;
   }
 
   const num = typeof stageIdOrKey === "number"
@@ -316,7 +316,7 @@ export function getStageForTemplate(
   sourceKind?: string | null,
 ): DocumentStageInfo {
   if (sourceKind === "ihtiyacRaporu") {
-    return IHTIYAC_RAPORU_STAGE;
+    return REQUIREMENTS_REPORT_STAGE;
   }
 
   if (templateId) {
@@ -329,7 +329,7 @@ export function getStageForTemplate(
 
   if (category) {
     const cleanCat = category.toLowerCase();
-    if (cleanCat.includes("ihtiyac-raporu")) return IHTIYAC_RAPORU_STAGE;
+    if (cleanCat.includes("ihtiyac-raporu")) return REQUIREMENTS_REPORT_STAGE;
     const matched = DOCUMENT_STAGES.find((s) =>
       s.categories.some(
         (c) =>

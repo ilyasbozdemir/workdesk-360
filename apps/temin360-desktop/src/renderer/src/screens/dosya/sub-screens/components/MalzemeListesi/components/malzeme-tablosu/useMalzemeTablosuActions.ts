@@ -1,3 +1,4 @@
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import {
   type Dispatch,
   type SetStateAction,
@@ -171,20 +172,7 @@ export function useMalzemeTablosuActions({
 
     try {
       for (const id of ids) {
-        // İlgili kalem silinirken tekliflerini de dosya bazlı temizle
-        if (activeDosyaId) {
-          await (window as any).electron.ipcRenderer.invoke(
-            "db:run",
-            "DELETE FROM DATA_TeminKalemTeklif WHERE temin_kalem_id = ? AND temin_dosya_id = ?",
-            [id, activeDosyaId],
-          );
-        }
-        await (window as any).electron.ipcRenderer.invoke(
-          "db:run",
-          "DELETE FROM DATA_TeminKalem WHERE id = ?" +
-            (activeDosyaId ? " AND temin_dosya_id = ?" : ""),
-          activeDosyaId ? [id, activeDosyaId] : [id],
-        );
+        await getProcurementClient().deleteKalemWithBids(id, activeDosyaId ?? null);
       }
       setSelectedIds(new Set());
       state.notifyAfterImpactedChange?.("Toplu Kalem Silme", impact);
@@ -242,23 +230,17 @@ export function useMalzemeTablosuActions({
         const kdvOrani = row[6] !== undefined ? Number(row[6]) : 20;
         const aciklama = row[7] ? String(row[7]).trim() : null;
 
-        await (window as any).electron.ipcRenderer.invoke(
-          "db:run",
-          `INSERT INTO DATA_TeminKalem 
-           (temin_dosya_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, miktar, kdv_orani, aciklama) 
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            activeDosyaId,
-            tasinirKodu,
-            okasKodu,
-            kalemAdi,
-            tipi,
-            birim,
-            miktar,
-            kdvOrani,
-            aciklama,
-          ],
-        );
+        await getProcurementClient().insertTeminKalem({
+          dosyaId: activeDosyaId,
+          tasinirKodu,
+          okasKodu,
+          kalemAdi,
+          tipi,
+          birim,
+          miktar,
+          kdvOrani,
+          aciklama,
+        });
         count++;
       }
 
@@ -339,10 +321,7 @@ export function useMalzemeTablosuActions({
       let addedCount = 0;
       let skippedCount = 0;
 
-      const libRes = await (window as any).electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT tasinir_kodu, okas_kodu, kalem_adi FROM TANIM_Kalem",
-      );
+      const libRes = await getProcurementClient().listLibraryKalemKeys();
       const libItems = libRes.success ? libRes.data : [];
 
       const cleanString = (str: string): string => {
@@ -400,20 +379,15 @@ export function useMalzemeTablosuActions({
           Math.random().toString(36).substr(2, 5)
         }`;
 
-        const insertRes = await (window as any).electron.ipcRenderer.invoke(
-          "db:run",
-          `INSERT INTO TANIM_Kalem (barkod_id, tasinir_kodu, okas_kodu, kalem_adi, tipi, birim, kdv_orani, aktif_mi)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-          [
-            barkodId,
-            item.tasinir_kodu || null,
-            item.okas_kodu || null,
-            item.kalem_adi,
-            item.tipi || "Mal",
-            item.birim || "Adet",
-            item.kdv_orani ?? 20,
-          ],
-        );
+        const insertRes = await getProcurementClient().insertLibraryKalem({
+          barkodId,
+          tasinirKodu: item.tasinir_kodu || null,
+          okasKodu: item.okas_kodu || null,
+          kalemAdi: item.kalem_adi,
+          tipi: item.tipi || "Mal",
+          birim: item.birim || "Adet",
+          kdvOrani: item.kdv_orani ?? 20,
+        });
         if (insertRes.success) {
           addedCount++;
           libItems.push({
@@ -444,25 +418,14 @@ export function useMalzemeTablosuActions({
   >({
     queryKey: ["tanim_komisyonlar_with_sablons"],
     queryFn: async () => {
-      const res = await (window as any).electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT id, ad FROM TANIM_Komisyon WHERE aktif_mi = 1 ORDER BY id ASC",
-      );
-      if (!res.success) throw new Error(res.error);
+      const bundleRes = await getProcurementClient().listKomisyonWithSablons();
+      if (!bundleRes?.success) throw new Error(bundleRes?.error?.message || 'Komisyonlar yüklenemedi.');
+      const koms = bundleRes.data?.komisyonlar || [];
+      const sablonlar = bundleRes.data?.sablonlar || [];
 
-      const sablonlarRes = await (window as any).electron.ipcRenderer.invoke(
-        "db:query",
-        `SELECT ks.komisyon_id, s.id, s.ad, s.aciklama, s.icerik, s.dosya_adi, s.route_path, s.test_verisi, s.kategori 
-         FROM TANIM_Komisyon_Sablon ks
-         JOIN TANIM_Sablon s ON ks.sablon_id = s.id
-         WHERE s.aktif_mi = 1`,
-      );
-
-      return res.data.map((k: any) => ({
+      return koms.map((k: any) => ({
         ...k,
-        sablonlar: sablonlarRes.success
-          ? sablonlarRes.data.filter((s: any) => s.komisyon_id === k.id)
-          : [],
+        sablonlar: sablonlar.filter((s: any) => s.komisyon_id === k.id),
       }));
     },
     staleTime: 30_000,
@@ -580,41 +543,16 @@ export function useMalzemeTablosuActions({
     if (!activeDosyaId) return;
     try {
       setIsExportingMasterExcel(true);
-      const firmalarRes = await (window as any).electron.ipcRenderer.invoke(
-        "db:query",
-        `SELECT f.*, tf.id as temin_firma_id,
-                CASE WHEN tf.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi,
-                ROUND(COALESCE(tf.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami
-         FROM DATA_TeminFirma tf 
-         JOIN TANIM_Firma f ON tf.firma_id = f.id 
-         WHERE tf.temin_dosya_id = ?`,
-        [activeDosyaId],
-      );
-
-      const tekliflerRes = await (window as any).electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT * FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ?",
-        [activeDosyaId],
-      );
-
-      const komisyonRes = await (window as any).electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT * FROM DATA_TeminKomisyon WHERE temin_dosya_id = ?",
-        [activeDosyaId],
-      );
-
-      const kurumRes = await (window as any).electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT * FROM TANIM_Kurum LIMIT 1",
-      );
+      const bundleRes = await getProcurementClient().getMalzemeExcelExportBundle(activeDosyaId);
+      const bundle = bundleRes?.success ? bundleRes.data : null;
 
       await exportDogrudanTeminMasterExcel({
         dosya: activeDosya,
         kalemler: items,
-        firmalar: firmalarRes.success ? firmalarRes.data : [],
-        teklifler: tekliflerRes.success ? tekliflerRes.data : [],
-        komisyon: komisyonRes.success ? komisyonRes.data : [],
-        kurum: kurumRes.success ? kurumRes.data?.[0] : null,
+        firmalar: bundle?.firmalar ?? [],
+        teklifler: bundle?.teklifler ?? [],
+        komisyon: bundle?.komisyon ?? [],
+        kurum: bundle?.kurum ?? null,
         sablons: sablons,
       });
     } catch (err: any) {

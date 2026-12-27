@@ -1,5 +1,5 @@
 import {
-  DEFAULT_SONUC_ONAY_EKLER,
+  DEFAULT_RESULT_APPROVAL_ATTACHMENTS,
   computeDeliveryDateFromDays
 } from '@temin360/direct-procurement-core'
 import { useEffect, useState } from 'react'
@@ -47,7 +47,7 @@ export function useSiparisVeSozlesmeData() {
   )
 
   const [sonucOnayEkler, setSonucOnayEkler] = useState<string[]>(
-    cached?.sonucOnayEkler || [...DEFAULT_SONUC_ONAY_EKLER]
+    cached?.sonucOnayEkler || [...DEFAULT_RESULT_APPROVAL_ATTACHMENTS]
   )
 
   const [savedFeedback, setSavedFeedback] = useState(false)

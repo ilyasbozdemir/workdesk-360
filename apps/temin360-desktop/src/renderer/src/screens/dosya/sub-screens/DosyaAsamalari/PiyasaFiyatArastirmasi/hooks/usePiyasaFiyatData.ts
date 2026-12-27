@@ -107,28 +107,24 @@ export function usePiyasaFiyatData(
     if (!silent) setLoading(true)
     try {
       const procurementClient = getProcurementClient()
-      const [resInvited, resPool] = await Promise.all([
+      const [resInvited, resPool, bundleRes] = await Promise.all([
         procurementClient.listDossierFirms(activeDosyaId),
-        procurementClient.listPoolFirms()
+        procurementClient.listPoolFirms(),
+        procurementClient.getPiyasaFiyatLoadBundle(activeDosyaId)
       ])
 
-      const resItems = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id, sira_no, kalem_adi, miktar, birim FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY COALESCE(sira_no, id) ASC, id ASC',
-        [activeDosyaId]
-      )
-
-      const resBids = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id, temin_kalem_id, temin_firma_id, birim_fiyat FROM DATA_TeminKalemTeklif WHERE (temin_dosya_id = ? OR dosya_id = ?) ORDER BY id ASC',
-        [activeDosyaId, activeDosyaId]
-      )
-
-      const resDosya = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT dosya_acilis_tarihi, temin_no, evrak_sayisi, hesaplama_esasi, yaklasik_maliyet_hesaplamasi, komisyon_takdiri, temin_tarihi, firma_id, piyasa_fiyat_onay_durumu, piyasa_fiyat_onay_tarihi, maliyet_cetveli_tarihi FROM DATA_TeminDosyasi WHERE id = ?',
-        [activeDosyaId]
-      )
+      const resItems = {
+        success: bundleRes.success,
+        data: bundleRes.success ? ((bundleRes.data.items || []) as unknown as BiddingKalem[]) : []
+      }
+      const resBids = {
+        success: bundleRes.success,
+        data: bundleRes.success ? ((bundleRes.data.bids || []) as Record<string, any>[]) : []
+      }
+      const resDosya = {
+        success: bundleRes.success,
+        data: bundleRes.success && bundleRes.data.dosya ? [bundleRes.data.dosya as Record<string, any>] : []
+      }
 
       if (reqSeq !== loadSeqRef.current) return
 
@@ -194,11 +190,10 @@ export function usePiyasaFiyatData(
         setPiyasaFiyatOnayTarihi(resDosya.data[0].piyasa_fiyat_onay_tarihi || null)
       }
 
-      const resBelgeler = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        "SELECT * FROM DATA_TeminBelge WHERE temin_dosya_id = ? AND belge_adi IN ('Yaklaşık Maliyet Cetveli', 'Piyasa Fiyat Araştırma Tutanağı')",
-        [activeDosyaId]
-      )
+      const resBelgeler = {
+        success: bundleRes.success,
+        data: bundleRes.success ? ((bundleRes.data.savedDocuments || []) as Record<string, any>[]) : []
+      }
 
       let mDate = ''
       let tDate = ''

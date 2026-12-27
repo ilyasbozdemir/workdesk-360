@@ -11,7 +11,7 @@ import {
   type TeknikUygunluk,
   tlToKurus,
   validateEmail,
-  validateFirmaInput,
+  validateSupplierInput,
   validateTurkishIban,
   type YasaklilikDurumu
 } from '@temin360/direct-procurement-core'
@@ -114,7 +114,7 @@ export interface CreateOrUpdateFirmaPayload {
 }
 
 export async function createFirma(payload: CreateOrUpdateFirmaPayload): Promise<{ id: number }> {
-  const validation = validateFirmaInput(payload)
+  const validation = validateSupplierInput(payload)
   if (!validation.valid) {
     throw new Error(validation.errors.join('\n'))
   }
@@ -242,7 +242,7 @@ export async function updateFirma(
     data.kep_adresi !== undefined
 
   if (isIdentityEdit) {
-    const validation = validateFirmaInput(merged)
+    const validation = validateSupplierInput(merged)
     if (!validation.valid) {
       throw new Error(validation.errors.join('\n'))
     }

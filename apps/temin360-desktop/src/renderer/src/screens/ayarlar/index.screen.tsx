@@ -15,12 +15,14 @@ import { DeveloperTab } from './components/DeveloperTab'
 import { AiTab } from './components/AiTab'
 import { SyncTab } from './components/SyncTab'
 import { GenelTab } from './components/GenelTab'
+import { MonthlyClosingRuleSettingsCard } from './components/MonthlyClosingRuleSettingsCard'
 import { DocumentThemeTab } from './components/DocumentThemeTab'
 import { NewFeaturesTab } from './components/NewFeaturesTab'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
 type TabType =
   | 'genel'
+  | 'kapanis-kurali'
   | 'yeni-ozellikler'
   | 'smtp'
   | 'tema'
@@ -44,6 +46,7 @@ export default function AyarlarScreen(): React.ReactNode {
   const [activeTab, setActiveTab] = useState<TabType>(() => {
     if (
       searchTab === 'genel' ||
+      searchTab === 'kapanis-kurali' ||
       searchTab === 'yeni-ozellikler' ||
       searchTab === 'smtp' ||
       searchTab === 'tema' ||
@@ -61,6 +64,7 @@ export default function AyarlarScreen(): React.ReactNode {
   useEffect(() => {
     if (
       searchTab === 'genel' ||
+      searchTab === 'kapanis-kurali' ||
       searchTab === 'yeni-ozellikler' ||
       searchTab === 'smtp' ||
       searchTab === 'tema' ||
@@ -411,6 +415,8 @@ export default function AyarlarScreen(): React.ReactNode {
                   />
                 )}
 
+                {activeTab === 'kapanis-kurali' && <MonthlyClosingRuleSettingsCard />}
+
                 {activeTab === 'yeni-ozellikler' && <NewFeaturesTab />}
 
                 {activeTab === 'smtp' && (
@@ -488,7 +494,10 @@ export default function AyarlarScreen(): React.ReactNode {
               </div>
 
               {/* SEKMEYİ KAYDET BUTONU */}
-              {activeTab !== 'archive' && activeTab !== 'sync' && activeTab !== 'yeni-ozellikler' && (
+              {activeTab !== 'archive' &&
+                activeTab !== 'sync' &&
+                activeTab !== 'yeni-ozellikler' &&
+                activeTab !== 'kapanis-kurali' && (
                 <div className="flex justify-end border-t border-slate-100 dark:border-slate-800 pt-4 mt-6">
                   <Button
                     onClick={() => handleSaveTab(activeTab)}

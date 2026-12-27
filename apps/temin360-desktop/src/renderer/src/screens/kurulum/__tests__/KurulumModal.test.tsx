@@ -2,6 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { IPC_PROCUREMENT_CHANNELS } from '@temin360/direct-procurement-core'
 import { KurulumModal } from '../KurulumModal'
 
 const { mockLoadSettings } = vi.hoisted(() => ({
@@ -33,25 +34,24 @@ describe('KurulumModal — Hızlı Kurulum & Başlangıç Popup Modalı', () => 
     vi.spyOn(dialogs, 'alert').mockResolvedValue(undefined)
     window.electron = {
       ipcRenderer: {
-        invoke: vi.fn().mockImplementation((channel: string, ...args: any[]) => {
-          if (channel === 'db:query') {
-            const sql = args[0]
-            if (sql.includes('SELECT * FROM TANIM_Kurum')) {
-              return Promise.resolve({ success: true, data: [] })
-            }
-            if (sql.includes('SELECT id FROM TANIM_Kurum')) {
-              return Promise.resolve({ success: true, data: [] })
-            }
-            if (sql.includes('SELECT id FROM TANIM_Birim')) {
-              return Promise.resolve({ success: true, data: [] })
-            }
-            if (sql.includes('SELECT id FROM TANIM_Personel')) {
-              return Promise.resolve({ success: true, data: [] })
-            }
-            return Promise.resolve({ success: true, data: [] })
+        invoke: vi.fn().mockImplementation((channel: string) => {
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURUM_GET) {
+            return Promise.resolve({ success: true, data: null })
           }
-          if (channel === 'db:run') {
-            return Promise.resolve({ success: true, changes: 1 })
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURULUM_SYNC_AND_FETCH_TAKIP) {
+            return Promise.resolve({
+              success: true,
+              data: { isNewWorkspace: true, isSetupCompleted: false, isSetupDismissed: false, items: [] }
+            })
+          }
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP) {
+            return Promise.resolve({ success: true, data: { applied: true } })
+          }
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURULUM_DISMISS) {
+            return Promise.resolve({ success: true, data: { dismissed: true } })
+          }
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURULUM_COMPLETE) {
+            return Promise.resolve({ success: true, data: { completed: true } })
           }
           return Promise.resolve({ success: true })
         }),

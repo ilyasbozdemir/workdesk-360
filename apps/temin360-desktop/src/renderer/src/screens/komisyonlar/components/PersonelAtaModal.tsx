@@ -4,6 +4,7 @@ import { AlertCircle, Shield, User, UserPlus, Users, X } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import { PersonelCombobox } from '../../../components/ui/PersonelCombobox'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 interface PersonelAtaModalProps {
   isOpen: boolean
@@ -33,20 +34,9 @@ export function PersonelAtaModal({
     queryKey: ['komisyon_role_detail', roleId],
     queryFn: async () => {
       if (!roleId) return null
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT u.id, u.komisyon_id, u.gorev_id, u.asil_mi, u.sira, u.personel_id,
-                g.ad as gorev_adi, k.ad as komisyon_adi,
-                p.ad_soyad as mevcut_personel, p.unvan as mevcut_unvan
-         FROM TANIM_KomisyonUye u
-         LEFT JOIN TANIM_KomisyonGorevi g ON u.gorev_id = g.id
-         LEFT JOIN TANIM_Komisyon k ON u.komisyon_id = k.id
-         LEFT JOIN TANIM_Personel p ON u.personel_id = p.id
-         WHERE u.id = ?`,
-        [roleId]
-      )
-      if (res.success && res.data && res.data.length > 0) {
-        return res.data[0]
+      const res = await getProcurementClient().getCommissionRoleDetail(roleId)
+      if (res.success) {
+        return res.data
       }
       return null
     },
@@ -61,11 +51,8 @@ export function PersonelAtaModal({
   const { data: personeller = [] } = useQuery<PersonelInfo[]>({
     queryKey: ['personel_listesi_komisyon_ata'],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_Personel WHERE aktif_mi = 1 ORDER BY ad_soyad ASC'
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().listCommissionActivePersonnel()
+      if (!res.success) throw new Error(res.error?.message || 'Personel listesi alınamadı.')
       return res.data as PersonelInfo[]
     },
     enabled: isOpen
@@ -80,13 +67,11 @@ export function PersonelAtaModal({
         throw new Error('Rol veya Komisyon ID eksik.')
       }
 
-      const updateRes = await window.electron.ipcRenderer.invoke('db:transaction', [
-        {
-          sql: 'UPDATE TANIM_KomisyonUye SET personel_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          params: [selectedPersonelId, roleId]
-        }
-      ])
-      if (!updateRes.success) throw new Error(updateRes.error)
+      const updateRes = await getProcurementClient().assignCommissionMemberPersonnel({
+        roleId,
+        personelId: selectedPersonelId
+      })
+      if (!updateRes.success) throw new Error(updateRes.error?.message || 'Atama yapılamadı.')
       return true
     },
     onSuccess: () => {
@@ -136,12 +121,12 @@ export function PersonelAtaModal({
                 </div>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    roleDetail.asil_mi === 1 || roleDetail.asil_mi === true
+                    Number(roleDetail.asil_mi) === 1
                       ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                       : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
                   }`}
                 >
-                  {roleDetail.asil_mi === 1 || roleDetail.asil_mi === true
+                  {Number(roleDetail.asil_mi) === 1
                     ? 'Asil Üye'
                     : 'Yedek Üye'}
                 </span>

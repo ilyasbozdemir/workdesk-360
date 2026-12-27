@@ -75,6 +75,8 @@ interface RowTeminDosyasi {
     is_ekap_sent?: number | null;
     kayit_kaynagi?: string | null;
     kaynak_kayit_id?: string | null;
+    firma_id?: number | null;
+    kazanan_firma_adi?: string | null;
     birim_adi?: string | null;
     irtibat_ad?: string | null;
     onaylayan_ad?: string | null;
@@ -336,6 +338,8 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
             requestingPersonnelName: row.talep_eden_ad ?? undefined,
             source: (row.kayit_kaynagi as ProcurementFile["properties"]["source"]) ?? undefined,
             sourceRecordId: row.kaynak_kayit_id ?? undefined,
+            winningCompanyId: row.firma_id ?? undefined,
+            winningCompanyName: row.kazanan_firma_adi ?? undefined,
             isLocked: row.is_locked === 1,
             lockReason: row.lock_reason ?? undefined,
             isDeleted: row.is_deleted === 1,
@@ -401,6 +405,7 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
             "is_ekap_sent",
             "kayit_kaynagi",
             "kaynak_kayit_id",
+            "firma_id",
             "created_at",
             "updated_at",
         ].filter((col) => dosCols.has(col));
@@ -416,6 +421,12 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
         if (birimCols.has("id") && birimCols.has("birim_adi") && dosCols.has("birim_id")) {
             selectParts.push("tb.birim_adi AS birim_adi");
             joinParts.push("LEFT JOIN TANIM_Birim tb ON DATA_TeminDosyasi.birim_id = tb.id");
+        }
+
+        const firmaCols = await this.getTableColumns("TANIM_Firma");
+        if (firmaCols.has("id") && firmaCols.has("unvan") && dosCols.has("firma_id")) {
+            selectParts.push("tf.unvan AS kazanan_firma_adi");
+            joinParts.push("LEFT JOIN TANIM_Firma tf ON DATA_TeminDosyasi.firma_id = tf.id");
         }
 
         const projeCols = await this.getTableColumns("TANIM_Proje");

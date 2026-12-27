@@ -23,6 +23,7 @@ import {
 } from "../../../utils/kurumHelper";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { KurumTabProps } from "../types";
+import { getProcurementClient } from "../../../services/procurement/procurementClient";
 
 export const IdariBilgilerTab: React.FC<KurumTabProps> = ({
   data,
@@ -41,17 +42,23 @@ export const IdariBilgilerTab: React.FC<KurumTabProps> = ({
   const [isManualInput, setIsManualInput] = useState(false);
 
   useEffect(() => {
-    window.electron?.ipcRenderer
-      ?.invoke(
-        "db:query",
-        "SELECT id, ad_soyad, unvan, birim, birim_id FROM TANIM_Personel WHERE aktif_mi = 1 OR aktif_mi IS NULL ORDER BY ad_soyad ASC"
-      )
-      .then((res: any) => {
+    if (typeof window === "undefined" || !window.electron?.ipcRenderer) return;
+    getProcurementClient()
+      .listBirimPersoneller()
+      .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
-          setPersonelList(res.data);
+          setPersonelList(
+            res.data.map((p) => ({
+              id: p.id,
+              ad_soyad: p.ad_soyad,
+              unvan: p.unvan ?? undefined,
+              birim: p.birim ?? undefined,
+              birim_id: p.birim_id ?? null,
+            }))
+          );
         }
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         console.error("Personel fetch error in IdariBilgilerTab:", err);
       });
   }, []);

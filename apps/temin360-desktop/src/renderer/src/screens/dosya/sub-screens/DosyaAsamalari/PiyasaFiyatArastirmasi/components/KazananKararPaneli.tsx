@@ -3,8 +3,8 @@ import { Calculator, RotateCcw, Sparkles, Trophy } from 'lucide-react'
 import { KazananKararPaneliProps } from './types'
 import {
   normalizePricingBasis as normalizeHesaplamaEsasi,
-  PRICING_BASIS_ORTALAMA as HESAPLAMA_ESASI_ORTALAMA,
-  PRICING_BASIS_EN_DUSUK as HESAPLAMA_ESASI_EN_DUSUK
+  PRICING_BASIS_AVERAGE as HESAPLAMA_ESASI_ORTALAMA,
+  PRICING_BASIS_LOWEST as HESAPLAMA_ESASI_EN_DUSUK
 } from '@temin360/direct-procurement-core'
 
 export function KazananKararPaneli({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  PRICING_BASIS_EN_DUSUK,
-  PRICING_BASIS_ORTALAMA,
+  PRICING_BASIS_LOWEST,
+  PRICING_BASIS_AVERAGE,
   calculateMatrixEstimatedCost,
   evaluateDossierPricing,
   findLowestBidFirm,
@@ -9,11 +9,11 @@ import {
   getAverageMatrixBid,
   getLowestMatrixBidInfo,
   isLowestPriceBasis,
-  kurusToTlExact,
+  centsToTlExact,
   normalizePricingBasis,
   resolvePricingQuantity,
   roundCurrency,
-  tlToKurusExact,
+  tlToCentsExact,
 } from "../../../src/index";
 
 describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", () => {
@@ -27,18 +27,18 @@ describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", (
     });
 
     it("TL <-> kuruş dönüşümlerinde kayıp üretmez ve geçersiz değerleri 0 döndürür", () => {
-      expect(tlToKurusExact(19.99)).toBe(1999);
-      expect(tlToKurusExact(1.005)).toBe(101);
-      expect(tlToKurusExact("125000.50")).toBe(12500050);
-      expect(tlToKurusExact(null)).toBe(0);
-      expect(tlToKurusExact(undefined)).toBe(0);
-      expect(tlToKurusExact("")).toBe(0);
-      expect(tlToKurusExact(Number.NaN)).toBe(0);
+      expect(tlToCentsExact(19.99)).toBe(1999);
+      expect(tlToCentsExact(1.005)).toBe(101);
+      expect(tlToCentsExact("125000.50")).toBe(12500050);
+      expect(tlToCentsExact(null)).toBe(0);
+      expect(tlToCentsExact(undefined)).toBe(0);
+      expect(tlToCentsExact("")).toBe(0);
+      expect(tlToCentsExact(Number.NaN)).toBe(0);
 
-      expect(kurusToTlExact(1999)).toBe(19.99);
-      expect(kurusToTlExact(12500050n)).toBe(125000.5);
-      expect(kurusToTlExact(null)).toBe(0);
-      expect(kurusToTlExact(Number.POSITIVE_INFINITY)).toBe(0);
+      expect(centsToTlExact(1999)).toBe(19.99);
+      expect(centsToTlExact(12500050n)).toBe(125000.5);
+      expect(centsToTlExact(null)).toBe(0);
+      expect(centsToTlExact(Number.POSITIVE_INFINITY)).toBe(0);
     });
 
     it("NUMERIC(18,4) miktar hassasiyetini korur, geçersiz/0 miktarlarda fallback uygular", () => {
@@ -53,15 +53,15 @@ describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", (
 
   describe("Hesaplama esası normalizasyonu", () => {
     it("boş/tanımsız değerlerde kanonik varsayılan olarak Ortalama esasını döner", () => {
-      expect(normalizePricingBasis(undefined)).toBe(PRICING_BASIS_ORTALAMA);
-      expect(normalizePricingBasis(null)).toBe(PRICING_BASIS_ORTALAMA);
-      expect(normalizePricingBasis("")).toBe(PRICING_BASIS_ORTALAMA);
+      expect(normalizePricingBasis(undefined)).toBe(PRICING_BASIS_AVERAGE);
+      expect(normalizePricingBasis(null)).toBe(PRICING_BASIS_AVERAGE);
+      expect(normalizePricingBasis("")).toBe(PRICING_BASIS_AVERAGE);
       expect(isLowestPriceBasis("")).toBe(false);
     });
 
     it("en düşük / dusuk ifadelerini En Düşük Fiyat Esasına normalize eder", () => {
-      expect(normalizePricingBasis("en_dusuk")).toBe(PRICING_BASIS_EN_DUSUK);
-      expect(normalizePricingBasis("En Düşük fiyat esasına göre")).toBe(PRICING_BASIS_EN_DUSUK);
+      expect(normalizePricingBasis("en_dusuk")).toBe(PRICING_BASIS_LOWEST);
+      expect(normalizePricingBasis("En Düşük fiyat esasına göre")).toBe(PRICING_BASIS_LOWEST);
       expect(isLowestPriceBasis("EN DÜŞÜK")).toBe(true);
     });
   });
@@ -90,7 +90,7 @@ describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", (
         items,
         firms,
         bids,
-        hesaplamaEsasi: PRICING_BASIS_ORTALAMA,
+        hesaplamaEsasi: PRICING_BASIS_AVERAGE,
       });
 
       expect(res.pricingBasis).toBe("ortalama");
@@ -136,7 +136,7 @@ describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", (
           items,
           firms,
           bids,
-          hesaplamaEsasi: PRICING_BASIS_ORTALAMA,
+          hesaplamaEsasi: PRICING_BASIS_AVERAGE,
         }),
       ).toBe(443);
     });
@@ -146,7 +146,7 @@ describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", (
         items,
         firms,
         bids,
-        hesaplamaEsasi: PRICING_BASIS_EN_DUSUK,
+        hesaplamaEsasi: PRICING_BASIS_LOWEST,
       });
 
       expect(res.pricingBasis).toBe("en_dusuk");
@@ -163,7 +163,7 @@ describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", (
         items,
         firms,
         bids: updatedBids,
-        hesaplamaEsasi: PRICING_BASIS_ORTALAMA,
+        hesaplamaEsasi: PRICING_BASIS_AVERAGE,
       });
       expect(res.lowestFirm?.firmaId).toBe(11);
       expect(res.lowestFirm?.total).toBe(370.5);

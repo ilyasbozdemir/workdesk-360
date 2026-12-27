@@ -10,6 +10,7 @@ import {
   getCurrentMonthlyClosingInfo,
   isFileFromPriorPeriod
 } from '../../../../../shared/monthlyClosingRule'
+import { useSettingsStore } from '../../../store/settingsStore'
 
 interface HomeUnclosedFilesBannerProps {
   dosyalar: any[]
@@ -47,8 +48,15 @@ export const HomeUnclosedFilesBanner: React.FC<HomeUnclosedFilesBannerProps> = (
   dosyalar,
   onOpenClosingCenter
 }) => {
+  const monthlyClosingRuleSettings = useSettingsStore((s) => s.monthlyClosingRuleSettings)
+
   const summary = useMemo(() => {
-    const closingInfo = getCurrentMonthlyClosingInfo(new Date())
+    const closingInfo = getCurrentMonthlyClosingInfo(new Date(), {
+      deadlineDay: monthlyClosingRuleSettings.deadlineDay,
+      shiftOnHoliday: monthlyClosingRuleSettings.shiftOnHoliday,
+      approachingDays: monthlyClosingRuleSettings.approachingDays,
+      extraHolidays: monthlyClosingRuleSettings.extraHolidays
+    })
     const unclosed = dosyalar.filter((d) => !isClosedOrCompleted(d) && !isLocked(d))
     const priorPeriodUnclosed = unclosed.filter((d) =>
       isFileFromPriorPeriod(getFileDate(d), new Date())
@@ -68,9 +76,9 @@ export const HomeUnclosedFilesBanner: React.FC<HomeUnclosedFilesBannerProps> = (
       missingEkapCount: missingEkap.length,
       missingDataCount: missingData.length
     }
-  }, [dosyalar])
+  }, [dosyalar, monthlyClosingRuleSettings])
 
-  if (summary.unclosedCount === 0) return null
+  if (!monthlyClosingRuleSettings.enabled || summary.unclosedCount === 0) return null
 
   const { closingInfo } = summary
   const isUrgent =
@@ -153,7 +161,7 @@ export const HomeUnclosedFilesBanner: React.FC<HomeUnclosedFilesBannerProps> = (
               )}
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 <Lock className="w-3 h-3" />
-                Kural: Her ayın 10&apos;u (tatilse ilk resmi iş günü)
+                Kural: {closingInfo.ruleShortLabel}
               </span>
             </div>
           </div>

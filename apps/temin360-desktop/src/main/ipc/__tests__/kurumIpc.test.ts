@@ -114,4 +114,38 @@ describe('Kurum IPC Handler (Real SQLite + In-Memory IPC)', () => {
     const delLast = await client.deleteKurum(1, 999)
     expect(delLast.success).toBe(false)
   })
+
+  it('lists and deletes TANIM_ButceOdenek and lists active TANIM_KodSozlugu rows', async () => {
+    const client = createProcurementIpcClient({ invoke: bridge.invoke })
+
+    db.prepare(
+      `INSERT INTO TANIM_ButceOdenek (birim_adi, kurumsal_kod, butce_kodu, butce_kalemi, butce_turu, butce_yili, yillik_odenek)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run('Destek Hizmetleri', '46.06.01', '03.2.1.01', 'Kırtasiye Alımı', 'Mal Alımı', 2026, 150000)
+
+    const listRes = await client.listKurumButceOdenek(2026)
+    expect(listRes.success).toBe(true)
+    if (!listRes.success) return
+    expect(listRes.data.length).toBe(1)
+    expect(listRes.data[0].butce_kodu).toBe('03.2.1.01')
+
+    const odenekId = Number(listRes.data[0].id)
+    const badDel = await client.deleteKurumButceOdenek(0)
+    expect(badDel.success).toBe(false)
+
+    const delRes = await client.deleteKurumButceOdenek(odenekId)
+    expect(delRes.success).toBe(true)
+
+    const afterDel = await client.listKurumButceOdenek(2026)
+    expect(afterDel.success).toBe(true)
+    if (afterDel.success) {
+      expect(afterDel.data.length).toBe(0)
+    }
+
+    const sozlukRes = await client.listKurumKodSozlugu()
+    expect(sozlukRes.success).toBe(true)
+    if (sozlukRes.success) {
+      expect(Array.isArray(sozlukRes.data)).toBe(true)
+    }
+  })
 })

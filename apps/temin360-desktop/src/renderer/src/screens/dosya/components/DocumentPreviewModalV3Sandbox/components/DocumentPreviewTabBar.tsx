@@ -7,7 +7,7 @@ import { copyToClipboard } from '../../../../../utils/copyToClipboard'
 import { cn } from '../../../../../utils/cn'
 import {
   DOCUMENT_STAGES,
-  IHTIYAC_RAPORU_STAGE,
+  REQUIREMENTS_REPORT_STAGE,
   DocumentStageInfo,
   filterTemplatesByStage
 } from '../stages'
@@ -127,7 +127,7 @@ export function DocumentPreviewTabBar({
 
   const stagesList = useMemo(() => {
     if (sourceKind === 'ihtiyacRaporu') {
-      return [IHTIYAC_RAPORU_STAGE]
+      return [REQUIREMENTS_REPORT_STAGE]
     }
     return DOCUMENT_STAGES
   }, [sourceKind])

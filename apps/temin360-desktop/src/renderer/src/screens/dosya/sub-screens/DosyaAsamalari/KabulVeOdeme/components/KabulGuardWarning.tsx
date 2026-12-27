@@ -8,6 +8,7 @@ import {
   executeSetWinnerTransaction
 } from '../../../../../../services/dossier/winnerSyncService'
 import { emitAppEvent } from '@renderer/utils/appEvents'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 
 interface QuickFirma {
   id: number
@@ -25,18 +26,7 @@ export function KabulGuardWarning() {
     if (!activeDosyaId) return
     const loadFirms = async () => {
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT df.id, df.firma_id,
-                  COALESCE(NULLIF(df.unvan, ''), NULLIF(f.unvan, ''), 'İstekli Firma') as unvan,
-                  CASE WHEN df.teklif_toplami_kurus IS NOT NULL THEN ROUND(df.teklif_toplami_kurus / 100.0, 2) ELSE NULL END as teklif_toplami
-           FROM DATA_TeminFirma df
-           LEFT JOIN TANIM_Firma f ON df.firma_id = f.id
-           WHERE df.temin_dosya_id = ?
-             AND (COALESCE(df.aktif_mi, 1) = 1 OR df.aktif_mi = '1')
-           ORDER BY df.id ASC`,
-          [activeDosyaId]
-        )
+        const res = await getProcurementClient().listDosyaGuardFirms(activeDosyaId)
         if (res.success && Array.isArray(res.data)) {
           setAvailableFirms(res.data)
         }

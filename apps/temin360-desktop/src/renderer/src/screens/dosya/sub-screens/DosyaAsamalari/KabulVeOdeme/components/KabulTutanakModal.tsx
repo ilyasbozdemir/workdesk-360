@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { Building2, ExternalLink, Info, Truck, Receipt, Unlink } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { APP_ROUTES } from '@renderer/constants/routeConstants'
@@ -127,12 +128,9 @@ export function KabulTutanakModal({
     if (!isOpen) return
 
     let cancelled = false
-    window.electron?.ipcRenderer
-      ?.invoke(
-        'db:query',
-        'SELECT id, ambar_adi, tasinir_kodu FROM TANIM_Ambar WHERE aktif_mi = 1 ORDER BY ambar_adi ASC'
-      )
-      .then((res: { success?: boolean; data?: AmbarOption[] }) => {
+    getProcurementClient()
+      .listAmbarOptions()
+      .then((res) => {
         if (cancelled) return
         if (res?.success && Array.isArray(res.data)) {
           setAmbarList(res.data)

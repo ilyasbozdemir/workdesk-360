@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { useSettingsStore } from '@renderer/store/settingsStore'
@@ -104,10 +105,7 @@ export function useDosyaEvrakAkisi() {
   const fetchAllDosyalar = useCallback(async () => {
     if (!window.electron?.ipcRenderer) return
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id, temin_no, konu FROM DATA_TeminDosyasi ORDER BY id DESC'
-      )
+      const res = await getProcurementClient().listEvrakAkisiDossiers()
       if (res?.success && Array.isArray(res.data)) {
         setDosyalarList(
           res.data.map((d: any) => ({
@@ -132,42 +130,12 @@ export function useDosyaEvrakAkisi() {
     try {
       setLoading(true)
 
-      // 2.1 Dosya Bilgisini Oku (Hatasız ve Çok Katmanlı Güvenli Arama)
+      // 2.1 Dosya Bilgisini Oku (Main IPC üzerinden güvenli çözümleme)
       let d: any = null
-      const numId = Number(activeDosyaId)
-      const strId = String(activeDosyaId || '').trim()
-
-      if (activeDosyaId) {
-        // 1. Doğrudan ID ile sorgula (sayısal veya metin olarak)
-        const fileRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminDosyasi WHERE id = ? OR id = ? LIMIT 1',
-          [!isNaN(numId) ? numId : 0, strId]
-        )
-        d = fileRes?.data?.[0] || (Array.isArray(fileRes) ? fileRes[0] : null)
-
-        // 2. Eğer id ile bulunamadıysa, temin_no veya kaynak_kayit_id ile sorgula
-        if (!d && strId) {
-          const altRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT * FROM DATA_TeminDosyasi WHERE temin_no = ? OR kaynak_kayit_id = ? OR temin_no LIKE ? LIMIT 1',
-            [strId, !isNaN(numId) ? numId : 0, `%${strId}%`]
-          )
-          d = altRes?.data?.[0] || (Array.isArray(altRes) ? altRes[0] : null)
-          if (d && d.id) {
-            setActiveDosyaId(d.id)
-          }
-        }
-      }
-
-      // 3. Eğer hala dosya bulunamadıysa (örneğin oturumdan kalan geçersiz dosya ID'si), veritabanındaki en son aktif dosyayı seç
-      if (!d) {
-        const fallbackRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminDosyasi ORDER BY id DESC LIMIT 1'
-        )
-        d = fallbackRes?.data?.[0] || (Array.isArray(fallbackRes) ? fallbackRes[0] : null)
-        if (d && d.id) {
+      const resolveRes = await getProcurementClient().resolveEvrakAkisiDossier(activeDosyaId)
+      if (resolveRes?.success && resolveRes.data?.dossier) {
+        d = resolveRes.data.dossier
+        if (resolveRes.data.resolvedByFallback && d.id) {
           setActiveDosyaId(d.id)
         }
       }
@@ -181,37 +149,38 @@ export function useDosyaEvrakAkisi() {
 
       const actualDosyaId = d.id
 
-      // Kazanan veya İlgili İstekli Firma Bilgisini Çek
+      // 2.2 Kazanan firma, snapshot, imzalı belgeler ve yasaklılık belgelerini tek IPC çağrısında al
       let kazananFirmaUnvan = ''
       let kazananFirmaVkn = ''
+      const snapshotsMap = new Map<string, any>()
+      const signedDocsList: any[] = []
+      const yasaklilikDocsList: any[] = []
+
       try {
-        const firmRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT df.unvan, f.vergi_no FROM DATA_TeminFirma df
-           LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
-           WHERE df.temin_dosya_id = ? AND df.teklif_durumu = 'Kazandı' AND COALESCE(df.aktif_mi, 1) = 1
-           ORDER BY df.id DESC LIMIT 1`,
-          [actualDosyaId]
-        )
-        if (firmRes?.success && firmRes.data?.[0]) {
-          kazananFirmaUnvan = firmRes.data[0].unvan || ''
-          kazananFirmaVkn = firmRes.data[0].vergi_no || ''
-        } else {
-          const fallbackFirm = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT df.unvan, f.vergi_no FROM DATA_TeminFirma df
-             LEFT JOIN TANIM_Firma f ON f.id = df.firma_id
-             WHERE df.temin_dosya_id = ? AND COALESCE(df.aktif_mi, 1) = 1
-             ORDER BY df.id ASC LIMIT 1`,
-            [actualDosyaId]
-          )
-          if (fallbackFirm?.success && fallbackFirm.data?.[0]) {
-            kazananFirmaUnvan = fallbackFirm.data[0].unvan || ''
-            kazananFirmaVkn = fallbackFirm.data[0].vergi_no || ''
+        const ctxRes = await getProcurementClient().getEvrakAkisiContext(actualDosyaId)
+        if (ctxRes?.success && ctxRes.data) {
+          if (ctxRes.data.winnerFirm) {
+            kazananFirmaUnvan = String(ctxRes.data.winnerFirm.unvan || '')
+            kazananFirmaVkn = String(ctxRes.data.winnerFirm.vergi_no || '')
+          }
+          if (Array.isArray(ctxRes.data.snapshots)) {
+            for (const s of ctxRes.data.snapshots) {
+              const kod = String(s.sablon_kodu || '').toLowerCase()
+              if (kod) {
+                snapshotsMap.set(kod, s)
+                snapshotsMap.set(kod.replace(/_/g, '-'), s)
+              }
+            }
+          }
+          if (Array.isArray(ctxRes.data.signedDocs)) {
+            signedDocsList.push(...ctxRes.data.signedDocs)
+          }
+          if (Array.isArray(ctxRes.data.yasaklilikDocs)) {
+            yasaklilikDocsList.push(...ctxRes.data.yasaklilikDocs)
           }
         }
-      } catch (firmErr) {
-        console.warn('[DosyaEvrakAkisi] Firma sorgusu atlandı:', firmErr)
+      } catch (ctxErr) {
+        console.warn('[DosyaEvrakAkisi] Bağlam sorgusu atlandı:', ctxErr)
       }
 
       const sozlesmeliMi = Number(d.sozlesme_yapilacak_mi) === 1 || d.sozlesme_yapilacak_mi === true
@@ -235,44 +204,6 @@ export function useDosyaEvrakAkisi() {
       }
       setDosyaInfo(summary)
 
-      // 2.2 Belge Snapshot'larını Çek (DATA_TeminBelgeSnapshot)
-      const snapshotsMap = new Map<string, any>()
-      try {
-        const snapRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT id, sablon_kodu, updated_at, created_at 
-           FROM DATA_TeminBelgeSnapshot 
-           WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)`,
-          [actualDosyaId]
-        )
-        if (snapRes?.success && Array.isArray(snapRes.data)) {
-          for (const s of snapRes.data) {
-            snapshotsMap.set(s.sablon_kodu.toLowerCase(), s)
-            snapshotsMap.set(s.sablon_kodu.toLowerCase().replace(/_/g, '-'), s)
-          }
-        }
-      } catch (err) {
-        console.warn('[DosyaEvrakAkisi] Snapshotlar okunamadı:', err)
-      }
-
-      // 2.3 İmzalı ve Yüklenen Belgeleri Çek (DATA_TeminBelge)
-      const signedDocsList: any[] = []
-      try {
-        const signedRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT id, dosya_id, temin_dosya_id, belge_adi, is_signed, imzali_dosya_yolu, dosya_yolu, belge_tarihi, durum, veri_json, created_at 
-           FROM DATA_TeminBelge 
-           WHERE (temin_dosya_id = ? OR dosya_id = ?) 
-           ORDER BY id ASC`,
-          [actualDosyaId, actualDosyaId]
-        )
-        if (signedRes?.success && Array.isArray(signedRes.data)) {
-          signedDocsList.push(...signedRes.data)
-        }
-      } catch (err) {
-        console.warn('[DosyaEvrakAkisi] İmzalı belgeler okunamadı:', err)
-      }
-
       // 2.4 Tercihlerdeki Ekler ve Fatura PDF'leri
       let preferences: any = {}
       if (d.sablon_tercihleri) {
@@ -283,23 +214,6 @@ export function useDosyaEvrakAkisi() {
         } catch {
           preferences = {}
         }
-      }
-
-      // 2.5 Firmalar Yasaklılık Belgeleri
-      const yasaklilikDocsList: any[] = []
-      try {
-        const firmaRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT id, unvan, yasaklilik_belgesi 
-           FROM DATA_TeminFirma 
-           WHERE temin_dosya_id = ? AND yasaklilik_belgesi IS NOT NULL AND yasaklilik_belgesi != ''`,
-          [actualDosyaId]
-        )
-        if (firmaRes?.success && Array.isArray(firmaRes.data)) {
-          yasaklilikDocsList.push(...firmaRes.data)
-        }
-      } catch (err) {
-        console.warn('[DosyaEvrakAkisi] Yasaklılık belgeleri okunamadı:', err)
       }
 
       // 2.6 Süreç Standart Akış Belgelerini Oluştur
@@ -999,12 +913,13 @@ export function useDosyaEvrakAkisi() {
             order: item.order
           })
 
-          await window.electron.ipcRenderer.invoke(
-            'db:run',
-            `INSERT INTO DATA_TeminBelge (temin_dosya_id, dosya_id, belge_adi, is_signed, imzali_dosya_yolu, belge_tarihi, veri_json)
-             VALUES (?, ?, ?, 1, ?, ?, ?)`,
-            [activeDosyaId, activeDosyaId, `${baseName} (İmzalı)`, relativePath, currentDate, veriJson]
-          )
+          await getProcurementClient().insertSignedDoc({
+            dosyaId: activeDosyaId,
+            belgeAdi: `${baseName} (İmzalı)`,
+            imzaliDosyaYolu: relativePath,
+            belgeTarihi: currentDate,
+            veriJson
+          })
         }
       }
       await fetchDosyaEvraklari()
@@ -1023,7 +938,7 @@ export function useDosyaEvrakAkisi() {
     if (!confirmed) return
 
     try {
-      await window.electron.ipcRenderer.invoke('db:run', 'DELETE FROM DATA_TeminBelge WHERE id = ?', [docId])
+      await getProcurementClient().deleteDosyaSignedDoc(docId)
       await fetchDosyaEvraklari()
     } catch (e) {
       console.error('[DosyaEvrakAkisi] İmzalı belge silinemedi:', e)

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
     evaluateProcurementRule,
-    getApplicableFiyatFarkiEsasi,
+    getApplicablePriceDifferenceBasis,
     validateProcurementFeature,
     type Rule,
-} from "../fiyatFarkiRuleEngine";
+} from "../priceDifferenceRuleEngine";
 import { CompliancePolicyService } from "../../../application/services/CompliancePolicyService";
 
 describe("fiyatFarkiRuleEngine (Issue #115)", () => {
@@ -79,7 +79,7 @@ describe("fiyatFarkiRuleEngine (Issue #115)", () => {
     });
 
     it("yapım işleri için 2013/5217 esasını önerir", () => {
-        expect(getApplicableFiyatFarkiEsasi("yapim")).toContain("2013/5217");
+        expect(getApplicablePriceDifferenceBasis("yapim")).toContain("2013/5217");
     });
 
     it("geçerlilik tarih aralığı (validFrom/validUntil) dışındaki kuralı işlem tarihine göre uygulamaz", () => {

@@ -12,8 +12,8 @@ import { lineTotal } from "../../domain/numeric";
 import { TeminPreferencesStore } from "./TeminPreferencesStore";
 import type { ItemRef } from "./mappers/AcceptanceJsonMapper";
 
-const toMoney = (tl: number): Money => Money.fromKurus(Math.round(tl * 100));
-const toTL = (m: Money): number => m.toKurusNumber() / 100;
+const toMoney = (tl: number): Money => Money.fromCents(Math.round(tl * 100));
+const toTL = (m: Money): number => m.toCentsNumber() / 100;
 
 /**
  * Temin 360 veritabanındaki tabloları (`DATA_TeminDosyasi`, `DATA_TeminKalem`, `DATA_TeminFirma`,

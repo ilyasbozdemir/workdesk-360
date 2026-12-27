@@ -1,16 +1,16 @@
 import {
   calculateNextTeminNoWithDb,
-  getDosyaCountsWithDb,
-  cloneDosyaWithDb,
-  type CloneDosyaCustomOptions,
-  type CloneDosyaResult,
+  getDossierCountsWithDb,
+  cloneDossierWithDb,
+  type CloneDossierCustomOptions,
+  type CloneDossierResult,
   type DossierDbExecutor
 } from '@temin360/direct-procurement-core'
 import { TeminDosyasi } from '../screens/dosyalar/index.hooks'
 import { getProcurementClient } from '../services/procurement/procurementClient'
 import { emitAppEvent } from './appEvents'
 
-export type { CloneDosyaCustomOptions, CloneDosyaResult }
+export type { CloneDossierCustomOptions, CloneDossierResult }
 
 function getElectronDbExecutor(): DossierDbExecutor | null {
   const ipc = typeof window !== 'undefined' ? window.electron?.ipcRenderer : undefined
@@ -68,7 +68,7 @@ export async function getDosyaCounts(
   } catch {
     // Test fallback
   }
-  return getDosyaCountsWithDb(dosyaId, getElectronDbExecutor())
+  return getDossierCountsWithDb(dosyaId, getElectronDbExecutor())
 }
 
 /**
@@ -80,8 +80,8 @@ export async function cloneDosyaWithItems(
   eskiDosya: TeminDosyasi,
   dosyalarList: TeminDosyasi[],
   addDosyaFn: (data: Partial<TeminDosyasi>) => Promise<any>,
-  options?: CloneDosyaCustomOptions
-): Promise<CloneDosyaResult> {
+  options?: CloneDossierCustomOptions
+): Promise<CloneDossierResult> {
   if (eskiDosya?.id) {
     try {
       const ipcRes = await getProcurementClient().cloneFile({
@@ -109,7 +109,7 @@ export async function cloneDosyaWithItems(
     }
   }
 
-  return cloneDosyaWithDb(
+  return cloneDossierWithDb(
     eskiDosya,
     dosyalarList,
     addDosyaFn,

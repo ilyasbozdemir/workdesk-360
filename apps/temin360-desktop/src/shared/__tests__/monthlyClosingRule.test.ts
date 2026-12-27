@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
+  DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS,
   getMonthlyClosingDeadline,
   getCurrentMonthlyClosingInfo,
-  isFileFromPriorPeriod
+  isFileFromPriorPeriod,
+  normalizeExtraHolidays,
+  parseMonthlyClosingRuleSettings
 } from '../monthlyClosingRule'
 
 describe('monthlyClosingRule', () => {
@@ -54,5 +57,65 @@ describe('monthlyClosingRule', () => {
     expect(isFileFromPriorPeriod('2026-11-30', '2026-12-05')).toBe(true)
     expect(isFileFromPriorPeriod('2026-12-01', '2026-12-05')).toBe(false)
     expect(isFileFromPriorPeriod('2026-12-04', '2026-12-05')).toBe(false)
+  })
+
+  it('özel gün, tatil kaydırma kapalı ve ek resmi tatil ayarlarını uygular', () => {
+    // Kaydırma kapalı: 2026-10-10 Cumartesi olarak kalır
+    const noShift = getMonthlyClosingDeadline(2026, 9, {
+      deadlineDay: 10,
+      shiftOnHoliday: false
+    })
+    expect(noShift.deadlineIso).toBe('2026-10-10')
+    expect(noShift.wasShifted).toBe(false)
+
+    // Özel gün 15 (2026-11-15 Pazar -> 2026-11-16 Pazartesi)
+    const customDay = getCurrentMonthlyClosingInfo('2026-11-12', {
+      deadlineDay: 15,
+      shiftOnHoliday: true,
+      approachingDays: 5
+    })
+    expect(customDay.deadlineIso).toBe('2026-11-16')
+    expect(customDay.wasShifted).toBe(true)
+    expect(customDay.ruleShortLabel).toContain('Her ayın 15. günü')
+    expect(customDay.isApproaching).toBe(true)
+
+    // Ek resmi tatil (2026-12-10 Perşembe tatil -> 2026-12-11 Cuma)
+    const extraHoliday = getMonthlyClosingDeadline(2026, 11, {
+      deadlineDay: 10,
+      shiftOnHoliday: true,
+      extraHolidays: ['2026-12-10']
+    })
+    expect(extraHoliday.deadlineIso).toBe('2026-12-11')
+    expect(extraHoliday.wasShifted).toBe(true)
+    expect(extraHoliday.shiftReason).toBe('Resmi tatil')
+  })
+
+  it('ayar JSON değerini güvenli şekilde ayrıştırır ve sınırlandırır', () => {
+    expect(parseMonthlyClosingRuleSettings(null)).toEqual(DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS)
+    expect(parseMonthlyClosingRuleSettings('{bad-json')).toEqual(
+      DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS
+    )
+
+    const parsed = parseMonthlyClosingRuleSettings(
+      JSON.stringify({
+        enabled: false,
+        deadlineDay: 45,
+        shiftOnHoliday: false,
+        approachingDays: -3,
+        extraHolidays: ['2026-03-20', 'invalid', '2026-03-20', '2026-05-27']
+      })
+    )
+    expect(parsed).toEqual({
+      enabled: false,
+      deadlineDay: 28,
+      shiftOnHoliday: false,
+      approachingDays: 0,
+      extraHolidays: ['2026-03-20', '2026-05-27']
+    })
+
+    expect(normalizeExtraHolidays('2026-05-27, gecersiz\n2026-03-20; 2026-05-27')).toEqual([
+      '2026-03-20',
+      '2026-05-27'
+    ])
   })
 })

@@ -26,6 +26,7 @@ import {
   saveRotaConfigForTemplate,
   GLOBAL_ROTA_KEY
 } from '../../services/rotaDefaultsService'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 import {
   syncAndFetchKurulumTakip,
   dismissKurulumInDatabase,
@@ -95,12 +96,9 @@ export function KurulumModal({ isOpen, onClose, onSuccess }: KurulumModalProps):
     const fetchExisting = async () => {
       try {
         if (typeof window !== 'undefined' && window.electron?.ipcRenderer) {
-          const kRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT * FROM TANIM_Kurum LIMIT 1'
-          )
-          if (kRes?.success && kRes?.data?.[0]) {
-            const row = kRes.data[0]
+          const kRes = await getProcurementClient().getKurum()
+          if (kRes?.success && kRes.data) {
+            const row = kRes.data
             setFormState((prev) => ({
               ...prev,
               kurum: {
@@ -143,84 +141,13 @@ export function KurulumModal({ isOpen, onClose, onSuccess }: KurulumModalProps):
       const { kurum, birimler, personeller, rota } = formState
 
       if (typeof window !== 'undefined' && window.electron?.ipcRenderer) {
-        const ipc = window.electron.ipcRenderer
-
-        // 1. TANIM_Kurum Güncelle / Ekle
-        const checkKurum = await ipc.invoke('db:query', 'SELECT id FROM TANIM_Kurum LIMIT 1')
-        if (checkKurum?.success && checkKurum?.data?.length > 0) {
-          await ipc.invoke(
-            'db:run',
-            `UPDATE TANIM_Kurum SET 
-              kurum_adi = ?, 
-              ust_kurum_adi = ?, 
-              il = ?, 
-              ilce = ?, 
-              makam_adi = ?, 
-              detsis_kodu = ?, 
-              harcama_birim_adi = ?,
-              updated_at = CURRENT_TIMESTAMP
-             WHERE id = ?`,
-            [
-              kurum.kurumAdi,
-              kurum.ustKurumAdi,
-              kurum.il,
-              kurum.ilce,
-              kurum.makamAdi,
-              kurum.detsisNo,
-              kurum.harcamaBirimAdi,
-              checkKurum.data[0].id
-            ]
-          )
-        } else {
-          await ipc.invoke(
-            'db:run',
-            `INSERT INTO TANIM_Kurum (
-              kurum_adi, ust_kurum_adi, il, ilce, makam_adi, detsis_kodu, harcama_birim_adi
-             ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [
-              kurum.kurumAdi,
-              kurum.ustKurumAdi,
-              kurum.il,
-              kurum.ilce,
-              kurum.makamAdi,
-              kurum.detsisNo,
-              kurum.harcamaBirimAdi
-            ]
-          )
-        }
-
-        // 2. Birimleri TANIM_Birim'e Ekle
-        for (const b of birimler) {
-          const checkB = await ipc.invoke(
-            'db:query',
-            'SELECT id FROM TANIM_Birim WHERE birim_adi = ? OR ad = ?',
-            [b.birimAdi, b.birimAdi]
-          )
-          if (!checkB?.data || checkB.data.length === 0) {
-            await ipc.invoke(
-              'db:run',
-              `INSERT INTO TANIM_Birim (birim_adi, ad, antet_ek_satir, sunum_makami, aktif_mi) 
-               VALUES (?, ?, ?, ?, 1)`,
-              [b.birimAdi, b.birimAdi, b.antetEkSatir || b.birimAdi, b.sunumMakami || 'BAŞKANLIK MAKAMINA']
-            )
-          }
-        }
-
-        // 3. Personelleri TANIM_Personel'e Ekle
-        for (const p of personeller) {
-          const checkP = await ipc.invoke(
-            'db:query',
-            'SELECT id FROM TANIM_Personel WHERE ad_soyad = ?',
-            [p.adSoyad]
-          )
-          if (!checkP?.data || checkP.data.length === 0) {
-            await ipc.invoke(
-              'db:run',
-              `INSERT INTO TANIM_Personel (ad_soyad, unvan, gorev, birim, aktif_mi) 
-               VALUES (?, ?, ?, ?, 1)`,
-              [p.adSoyad, p.unvan, p.gorev, p.birim]
-            )
-          }
+        const applyRes = await getProcurementClient().applyKurulumSetup({
+          kurum,
+          birimler,
+          personeller
+        })
+        if (!applyRes.success) {
+          throw new Error(applyRes.error?.message || 'Kurulum verileri kaydedilemedi')
         }
 
         // 4. Varsayılan Rota Yapılandırması Kaydı

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  PRICING_BASIS_EN_DUSUK,
-  PRICING_BASIS_ORTALAMA,
+  PRICING_BASIS_LOWEST,
+  PRICING_BASIS_AVERAGE,
   normalizePricingBasis,
   isLowestPriceBasis,
   getLowestMatrixBidInfo,
@@ -13,12 +13,12 @@ import {
   resolveProcurementKind,
   matchesStageCategory,
   isDagitimTemplate,
-  parseSonucOnayEklerFromPrefs,
-  DEFAULT_SONUC_ONAY_EKLER,
+  parseResultApprovalAttachmentsFromPrefs,
+  DEFAULT_RESULT_APPROVAL_ATTACHMENTS,
   resolveDirectProcurementContractEligibility,
   computeDeliveryDateFromDays,
   resolveDeliveryScheduleFromDossier,
-  extractMuayeneCommissionSummary,
+  extractInspectionCommissionSummary,
   normalizeTurkishMatchKey,
   parseArchiveLocationsSetting,
   DEFAULT_ARCHIVE_LOCATIONS,
@@ -47,10 +47,10 @@ describe("DossierPricingEvaluator", () => {
   };
 
   it("hesaplama esasini kanonik formata normalize eder", () => {
-    expect(normalizePricingBasis("en_dusuk")).toBe(PRICING_BASIS_EN_DUSUK);
-    expect(normalizePricingBasis("En Düşük Fiyat Esasına Göre")).toBe(PRICING_BASIS_EN_DUSUK);
-    expect(normalizePricingBasis("ortalama")).toBe(PRICING_BASIS_ORTALAMA);
-    expect(normalizePricingBasis(null)).toBe(PRICING_BASIS_ORTALAMA);
+    expect(normalizePricingBasis("en_dusuk")).toBe(PRICING_BASIS_LOWEST);
+    expect(normalizePricingBasis("En Düşük Fiyat Esasına Göre")).toBe(PRICING_BASIS_LOWEST);
+    expect(normalizePricingBasis("ortalama")).toBe(PRICING_BASIS_AVERAGE);
+    expect(normalizePricingBasis(null)).toBe(PRICING_BASIS_AVERAGE);
     expect(isLowestPriceBasis("En Düşük")).toBe(true);
     expect(isLowestPriceBasis("Ortalama")).toBe(false);
   });
@@ -71,7 +71,7 @@ describe("DossierPricingEvaluator", () => {
         items,
         firms,
         bids,
-        hesaplamaEsasi: PRICING_BASIS_EN_DUSUK,
+        hesaplamaEsasi: PRICING_BASIS_LOWEST,
         lowestBidFirmTotal: lowestFirm.total,
       }),
     ).toBe(10500);
@@ -82,7 +82,7 @@ describe("DossierPricingEvaluator", () => {
         items,
         firms,
         bids,
-        hesaplamaEsasi: PRICING_BASIS_ORTALAMA,
+        hesaplamaEsasi: PRICING_BASIS_AVERAGE,
         lowestBidFirmTotal: lowestFirm.total,
       }),
     ).toBe(11250);
@@ -147,12 +147,12 @@ describe("ProcurementStageContext", () => {
   });
 
   it("sonuc onay eklerini ve muayene komisyon baskanini ayiklar", () => {
-    expect(parseSonucOnayEklerFromPrefs(null)).toEqual(DEFAULT_SONUC_ONAY_EKLER);
-    expect(parseSonucOnayEklerFromPrefs(JSON.stringify({ sonucOnayEkler: ["Fatura"] }))).toEqual([
+    expect(parseResultApprovalAttachmentsFromPrefs(null)).toEqual(DEFAULT_RESULT_APPROVAL_ATTACHMENTS);
+    expect(parseResultApprovalAttachmentsFromPrefs(JSON.stringify({ sonucOnayEkler: ["Fatura"] }))).toEqual([
       "Fatura",
     ]);
 
-    const summary = extractMuayeneCommissionSummary([
+    const summary = extractInspectionCommissionSummary([
       { ad_soyad: "Ali Kaya", gorev: "Üye", komisyon_turu: "muayene" },
       { ad_soyad: "Veli Demir", gorev: "Komisyon Başkanı", komisyon_turu: "muayene" },
       { ad_soyad: "Ayşe Yılmaz", gorev: "Üye", komisyon_turu: "piyasa" },

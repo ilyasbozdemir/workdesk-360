@@ -6,6 +6,7 @@ import { useSettingsStore } from '../../../store/settingsStore'
 import { useModuleStore } from '../../../store/moduleStore'
 import { RESMI_MODUL_PAKETLERI } from '../../modul-magazasi/data/moduller.data'
 import { formatTRY } from '@renderer/utils/formatters'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 import type { Announcement } from './types'
 
 export function useAnnouncements() {
@@ -22,16 +23,15 @@ export function useAnnouncements() {
         })
       )
 
-      // Fetch from local LOG_SystemLog
+      // Fetch system logs, recent files, and trashed files via typed Core IPC
       let localLogs: Announcement[] = []
+      let fileNotifications: Announcement[] = []
+      let fileTrashNotifications: Announcement[] = []
       try {
         if (window.electron) {
-          const logRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT id, title, message, type, created_at FROM LOG_SystemLog ORDER BY created_at DESC LIMIT 50'
-          )
-          if (logRes?.success && logRes.data) {
-            localLogs = logRes.data.map((row: any) => ({
+          const dataRes = await getProcurementClient().listHomeAnnouncementsData()
+          if (dataRes.success && dataRes.data) {
+            localLogs = dataRes.data.systemLogs.map((row) => ({
               id: `syslog_${row.id}`,
               title: row.title || 'Sistem Bildirimi',
               content: row.message || '',
@@ -45,29 +45,9 @@ export function useAnnouncements() {
               _rawDate: row.created_at ? new Date(row.created_at).getTime() : 0,
               type: (row.type as 'info' | 'success' | 'warning' | 'error') || 'info'
             }))
-          }
-        }
-      } catch {
-        // quiet fallback
-      }
 
-      // Fetch recent files to generate smart notifications
-      let fileNotifications: Announcement[] = []
-      try {
-        if (window.electron) {
-          const filesRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT d.id, d.temin_no, d.konu, d.yaklasik_maliyet, d.durum_asama_id, d.created_at, d.status,
-                    f.unvan as firma_adi, b.ad as birim_adi
-             FROM DATA_TeminDosyasi d
-             LEFT JOIN TANIM_Firma f ON d.firma_id = f.id
-             LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-             WHERE d.is_deleted = 0
-             ORDER BY d.created_at DESC LIMIT 15`
-          )
-          if (filesRes?.success && filesRes.data) {
-            fileNotifications = filesRes.data.map((row: any) => {
-              const dateObj = new Date(row.created_at)
+            fileNotifications = dataRes.data.recentFiles.map((row) => {
+              const dateObj = new Date(row.created_at || Date.now())
               const dateStr = dateObj.toLocaleDateString('tr-TR', {
                 day: '2-digit',
                 month: 'short',
@@ -116,7 +96,7 @@ export function useAnnouncements() {
                     type = 'success'
                     break
                   default:
-                    if (row.yaklasik_maliyet > 500000) {
+                    if ((row.yaklasik_maliyet || 0) > 500000) {
                       title = 'Yüksek Limitli Doğrudan Temin'
                       content = `"${row.konu}" (${row.temin_no}) dosyası yüksek maliyet limitine sahip: ${formattedMaliyet}.`
                       type = 'warning'
@@ -134,26 +114,9 @@ export function useAnnouncements() {
                 type
               }
             })
-          }
-        }
-      } catch {
-        // quiet fallback
-      }
 
-      // Fetch soft-deleted files to alert user about trash expiration
-      let fileTrashNotifications: Announcement[] = []
-      try {
-        if (window.electron) {
-          const trashFilesRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT d.id, d.temin_no, d.konu, d.updated_at
-             FROM DATA_TeminDosyasi d
-             WHERE d.is_deleted = 1
-             ORDER BY d.updated_at DESC LIMIT 10`
-          )
-          if (trashFilesRes?.success && trashFilesRes.data) {
             const retentionDays = useSettingsStore.getState().trashRetentionDays || 30
-            fileTrashNotifications = trashFilesRes.data.map((row: any) => {
+            fileTrashNotifications = dataRes.data.trashedFiles.map((row) => {
               const dateObj = new Date(row.updated_at || Date.now())
               const dateStr = dateObj.toLocaleDateString('tr-TR', {
                 day: '2-digit',

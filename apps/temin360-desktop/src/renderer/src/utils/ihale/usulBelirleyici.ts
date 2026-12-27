@@ -14,7 +14,7 @@ import { getEsikDegerler } from './parametreDeposu'
 import { formatTL } from '../formatters'
 
 export type AlimTuru = 'MAL' | 'HIZMET' | 'YAPIM' | 'DANISMANLIK' | 'KIRA_GELIR' | 'SATIS_GELIR'
-export type IdareTipi =
+export type AuthorityType =
   | 'BUYUKSEHIR_BELEDIYESI'
   | 'DIGER_BELEDIYE'
   | 'GENEL_BUTCE'
@@ -24,7 +24,7 @@ export type IdareTipi =
 export interface UsulBelirlemeInput {
   tutar: number // KDV Hariç Yaklaşık Maliyet veya Tahmini Tutar
   alimTuru: AlimTuru
-  idareTipi?: IdareTipi
+  idareTipi?: AuthorityType
   mevzuatKapsami?: '4734' | '2886' // 4734 Gider (Harcama) / 2886 Gelir (Kira/Satış/İşletme)
   yil?: number
 }

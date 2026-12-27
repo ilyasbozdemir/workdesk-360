@@ -10,7 +10,7 @@ import { DBBirim, DBPersonel, DBKodSozlugu, DBRol } from './types'
 import { buildAIFormContext, resolveDefaultPersonnel } from './yeni.config'
 import { AIFilledValues } from '../../components/ui/AIFormFillModal'
 import { logActivity } from '../../utils/logger'
-import { cloneDosyaWithItems, CloneDosyaCustomOptions } from '../../utils/cloneDosya'
+import { cloneDosyaWithItems, CloneDossierCustomOptions } from '../../utils/cloneDosya'
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 
@@ -51,7 +51,7 @@ export interface UseYeniDosyaScreenReturn {
   handleCopyKonuToAciklama: () => void
   handleCopyDosya: (
     eskiDosya: TeminDosyasi,
-    options?: CloneDosyaCustomOptions
+    options?: CloneDossierCustomOptions
   ) => Promise<void> | void
   showAIModal: boolean
   setShowAIModal: React.Dispatch<React.SetStateAction<boolean>>
@@ -355,7 +355,7 @@ export function useYeniDosyaScreen(
   // Active Tab (Stepper)
   const [activeTab, setActiveTab] = useState<'genel' | 'ihtiyac'>('genel')
 
-  const handleCopyDosya = async (eskiDosya: TeminDosyasi, options?: CloneDosyaCustomOptions) => {
+  const handleCopyDosya = async (eskiDosya: TeminDosyasi, options?: CloneDossierCustomOptions) => {
     if (options) {
       const res = await cloneDosyaWithItems(eskiDosya, dosyalar, addDosya, options)
       setShowKopyalaModal(false)

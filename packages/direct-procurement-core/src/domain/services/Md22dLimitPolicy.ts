@@ -1,4 +1,4 @@
-import { md22dLimiti, type IdareTipi } from '../kik/limits'
+import { getMd22dLimit, type AuthorityType } from '../kik/limits'
 import type { Money } from '../money'
 
 /**
@@ -28,8 +28,8 @@ export class Md22dLimitPolicy {
    * @param idare - İdare türü ('buyuksehir' veya 'diger')
    * @returns Limit değerlendirme sonucu
    */
-  evaluate(costKdvHaric: Money, isoDate: string, idare: IdareTipi): LimitEvaluation {
-    const limit = md22dLimiti(isoDate, idare)
+  evaluate(costKdvHaric: Money, isoDate: string, idare: AuthorityType): LimitEvaluation {
+    const limit = getMd22dLimit(isoDate, idare)
     return { limit, withinLimit: costKdvHaric.compareTo(limit) <= 0, margin: limit.minus(costKdvHaric) }
   }
 }

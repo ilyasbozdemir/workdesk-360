@@ -1,9 +1,9 @@
-export const ALIM_USULLERI = {
+export const PROCUREMENT_METHODS = {
   ACIK_IHALE: "Açık İhale Usulü",
   BELLI_ISTEKLILER: "Belli İstekliler Arasında İhale Usulü",
   PAZARLIK: "Pazarlık Usulü",
   DOGRUDAN_TEMIN: "Doğrudan Temin",
 } as const;
 
-export type AlimUsulu =
-  (typeof ALIM_USULLERI)[keyof typeof ALIM_USULLERI];
+export type ProcurementMethod =
+  (typeof PROCUREMENT_METHODS)[keyof typeof PROCUREMENT_METHODS];

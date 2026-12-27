@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { useQueryClient } from '@tanstack/react-query'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copyToClipboard } from '../../../utils/copyToClipboard'
@@ -79,51 +80,12 @@ export function useDosyaScreenData() {
     const fetchDosyaDetails = async () => {
       setLoadingDosya(true)
       try {
-        const dosyaRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminDosyasi WHERE id = ?',
-          [activeDosyaId]
-        )
-        if (dosyaRes.success && dosyaRes.data.length > 0) {
-          const dosya = dosyaRes.data[0]
-          setDosyaData(dosya)
-
-          // Birim adını getir
-          if (dosya.birim_id) {
-            const birimRes = await window.electron.ipcRenderer.invoke(
-              'db:query',
-              'SELECT birim_adi FROM TANIM_Birim WHERE id = ?',
-              [dosya.birim_id]
-            )
-            if (birimRes.success && birimRes.data.length > 0) {
-              setBirimAdi(birimRes.data[0].birim_adi)
-            }
-          } else {
-            setBirimAdi('')
-          }
-
-          // Kalemleri getir
-          const kalemRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ? ORDER BY id ASC',
-            [activeDosyaId]
-          )
-          if (kalemRes.success) {
-            setKalemler(kalemRes.data || [])
-          }
-
-          // Firmaları getir
-          const firmaRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT df.*, f.unvan 
-             FROM DATA_TeminFirma df 
-             JOIN TANIM_Firma f ON df.firma_id = f.id 
-             WHERE df.temin_dosya_id = ?`,
-            [activeDosyaId]
-          )
-          if (firmaRes.success) {
-            setFirmalar(firmaRes.data || [])
-          }
+        const bundleRes = await getProcurementClient().getDosyaScreenBundle(activeDosyaId)
+        if (bundleRes?.success && bundleRes.data?.dosya) {
+          setDosyaData(bundleRes.data.dosya)
+          setBirimAdi(bundleRes.data.birimAdi || '')
+          setKalemler(bundleRes.data.kalemler || [])
+          setFirmalar(bundleRes.data.firmalar || [])
         } else {
           setDosyaData(null)
         }
@@ -309,28 +271,16 @@ export function useDosyaScreenData() {
           }
         ]
 
-        const statsPromises = tables.map(async (table) => {
-          const res = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT COUNT(*) as row_count FROM ${table.name}`
-          )
-          if (res.success && res.data && res.data.length > 0) {
-            return {
-              tableName: table.name,
-              label: table.label,
-              count: res.data[0].row_count,
-              description: table.desc
-            }
-          }
-          return {
-            tableName: table.name,
-            label: table.label,
-            count: 0,
-            description: table.desc
-          }
-        })
+        const countsRes = await getProcurementClient().getDatabaseTableCounts()
+        const countsMap: Record<string, number> =
+          countsRes?.success && countsRes.data ? countsRes.data : {}
 
-        const results = await Promise.all(statsPromises)
+        const results = tables.map((table) => ({
+          tableName: table.name,
+          label: table.label,
+          count: countsMap[table.name] ?? 0,
+          description: table.desc
+        }))
         setDbStats(results)
       } catch (err: any) {
         console.error('Veritabanı istatistikleri alınamadı:', err)

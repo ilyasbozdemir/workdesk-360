@@ -249,7 +249,7 @@ export function validateTckn(raw?: string | null): boolean {
 /**
  * Vergi Kimlik Numarası doğrulaması (10 hane sayısal).
  */
-export function validateVergiNo(raw?: string | null): boolean {
+export function validateTaxNumber(raw?: string | null): boolean {
   if (!raw) return false
   const vkn = String(raw).trim()
   return /^\d{10}$/.test(vkn)
@@ -443,7 +443,7 @@ export function kurusToTl(kurus?: number | null): number | null {
 /**
  * Tek kaynak `teklif_durumu` değerinden türetilen durum bayrakları.
  */
-export function deriveTeklifFlags(teklifDurumu?: string | null): {
+export function deriveBidFlags(teklifDurumu?: string | null): {
   davetEdildi: boolean
   teklifVerdi: boolean
   kazandi: boolean
@@ -459,7 +459,7 @@ export function deriveTeklifFlags(teklifDurumu?: string | null): {
 /**
  * İmza sirküleri bitiş tarihinin verilen gün sayısı (varsayılan 30) içinde dolup dolmayacağını kontrol eder.
  */
-export function isImzaSirkuleriExpiringSoon(
+export function isSignatureCircularExpiringSoon(
   bitisTarihi?: string | null,
   withinDays = 30,
   now: Date = new Date()
@@ -489,7 +489,7 @@ export interface FirmaValidationResult {
  * - TUZEL kişi için 10 hane vergi_no zorunlu
  * - E-posta / KEP doluysa format geçerli olmalı
  */
-export function validateFirmaInput(input: {
+export function validateSupplierInput(input: {
   firma_tipi?: FirmaTipi | string | null
   unvan?: string | null
   tc_kimlik_no?: string | null
@@ -515,13 +515,13 @@ export function validateFirmaInput(input: {
     } else if (!validateTckn(tckn)) {
       errors.push('Geçersiz T.C. Kimlik Numarası.')
     }
-    if (vkn && !validateVergiNo(vkn)) {
+    if (vkn && !validateTaxNumber(vkn)) {
       errors.push('Vergi numarası 10 haneli sayısal olmalıdır.')
     }
   } else {
     if (!vkn) {
       errors.push('Tüzel kişi firmalarda 10 haneli Vergi Numarası zorunludur.')
-    } else if (!validateVergiNo(vkn)) {
+    } else if (!validateTaxNumber(vkn)) {
       errors.push('Vergi numarası 10 haneli sayısal olmalıdır.')
     }
     if (tckn && !validateTckn(tckn)) {

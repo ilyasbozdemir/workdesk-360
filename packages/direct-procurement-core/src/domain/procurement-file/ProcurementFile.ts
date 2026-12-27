@@ -142,6 +142,7 @@ export interface ProcurementFileProps {
 
     procurementDate?: Date;
     winningCompanyId?: number;
+    winningCompanyName?: string;
 
     approvingPersonnelId?: number;
     preparingPersonnelId?: number;
@@ -472,6 +473,10 @@ export class ProcurementFile {
 
     get winningCompanyId(): number | undefined {
         return this._props.winningCompanyId;
+    }
+
+    get winningCompanyName(): string | undefined {
+        return this._props.winningCompanyName;
     }
 
     get approvingPersonnelId(): number | undefined {

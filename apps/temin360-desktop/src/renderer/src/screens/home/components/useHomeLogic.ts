@@ -15,6 +15,7 @@ import { Dosya2886Item } from '../../../components/layout/temin-selector/teminSe
 import { buildTeminPillars, getAsamaDetails, getInstitutionTypeLabel } from './home.helpers'
 import { formatTRY } from '@renderer/utils/formatters'
 import { IS_DT_EDITION } from '../../../../../shared/edition'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 const formatDashboardCurrency = (value: number): string =>
   formatTRY(value || 0, { maximumFractionDigits: 0 })
@@ -148,41 +149,18 @@ export function useHomeLogic() {
   const yapimPct = Math.round(((stats.yapimYaklasikMaliyet || 0) / totalCat) * 100)
   const danismanlikPct = Math.max(0, 100 - malPct - hizmetPct - yapimPct)
 
-  // Asamalar Sorgusu
-  const fetchAsamalar = async (): Promise<any[]> => {
-    const res = await window.electron.ipcRenderer.invoke(
-      'db:query',
-      'SELECT * FROM TANIM_Asama WHERE aktif_mi = 1 ORDER BY asama_sira ASC'
-    )
-    if (!res.success) throw new Error(res.error)
-    return res.data
-  }
-
-  const { data: asamalar = [] } = useQuery<any[]>({
-    queryKey: ['asamalar_dashboard_v2'],
-    queryFn: fetchAsamalar
+  // Referans metadata (Aşamalar + Harcama Yetkilisi)
+  const { data: referenceMeta } = useQuery({
+    queryKey: ['home_reference_meta_v2'],
+    queryFn: async () => {
+      const res = await getProcurementClient().getHomeReferenceMeta()
+      if (!res.success) throw new Error(res.error.message)
+      return res.data
+    }
   })
 
-  // Harcama Yetkilisi
-  const fetchHarcamaYetkilisi = async (): Promise<{
-    ad_soyad: string
-    unvan: string | null
-  } | null> => {
-    const res = await window.electron.ipcRenderer.invoke(
-      'db:query',
-      `SELECT p.ad_soyad, p.unvan 
-       FROM TANIM_Roller r 
-       LEFT JOIN TANIM_Personel p ON r.varsayilan_personel_id = p.id 
-       WHERE r.rol_kodu = 'harcama_yetkilisi'`
-    )
-    if (!res.success) throw new Error(res.error)
-    return res.data[0] || null
-  }
-
-  const { data: harcamaYetkilisi = null } = useQuery({
-    queryKey: ['harcama_yetkilisi_dashboard_v2'],
-    queryFn: fetchHarcamaYetkilisi
-  })
+  const asamalar = referenceMeta?.asamalar ?? []
+  const harcamaYetkilisi = referenceMeta?.harcamaYetkilisi ?? null
 
   // Aktif Dosya Özet Sorgusu (akıllı uyarılar için)
   const { data: activeDosyaSummary = null } = useQuery({
@@ -191,28 +169,12 @@ export function useHomeLogic() {
     queryFn: async () => {
       if (!activeDosyaId) return null
       try {
-        const [dosyaRes, kalemRes, firmaRes] = await Promise.all([
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT yaklasik_maliyet FROM DATA_TeminDosyasi WHERE id = ?`,
-            [activeDosyaId]
-          ),
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT COUNT(*) as count FROM DATA_TeminKalem WHERE temin_dosya_id = ?`,
-            [activeDosyaId]
-          ),
-          window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT COUNT(DISTINCT firma_id) as count FROM DATA_TeminFirma WHERE temin_dosya_id = ?`,
-            [activeDosyaId]
-          )
-        ])
-        if (!dosyaRes?.success || !dosyaRes.data?.[0]) return null
+        const res = await getProcurementClient().getHomeActiveDosyaSummary(activeDosyaId)
+        if (!res.success || !res.data) return null
         return {
-          malzemeSayisi: Number(kalemRes?.data?.[0]?.count || 0),
-          yaklasikMaliyet: Number(dosyaRes.data[0].yaklasik_maliyet || 0),
-          katilanFirmaSayisi: Number(firmaRes?.data?.[0]?.count || 0)
+          malzemeSayisi: res.data.malzemeSayisi,
+          yaklasikMaliyet: res.data.yaklasikMaliyet,
+          katilanFirmaSayisi: res.data.katilanFirmaSayisi
         }
       } catch {
         return null

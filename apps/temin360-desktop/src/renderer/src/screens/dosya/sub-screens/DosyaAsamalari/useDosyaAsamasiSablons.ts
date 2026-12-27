@@ -362,13 +362,14 @@ export function useDosyaAsamasiSablons() {
       checkAndAddUpdate('ilgiliPersonelAdi', 'irtibat_yetkilisi_id')
 
       if (updates.length > 0) {
+        const fields: Record<string, number | null> = {}
         for (const update of updates) {
-          await (window as any).electron.ipcRenderer.invoke(
-            'db:run',
-            `UPDATE DATA_TeminDosyasi SET ${update.col} = ? WHERE id = ?`,
-            [update.val, activeDosyaId]
-          )
+          fields[update.col] = update.val
         }
+        await getProcurementClient().updateDosyaFields({
+          dosyaId: activeDosyaId,
+          fields
+        })
         // Değişikliklerin ekranda hemen güncellenmesi için veri kaynağını yenile
         await refresh(true)
       }
@@ -582,11 +583,10 @@ export function useDosyaAsamasiSablons() {
     }
 
     setActiveStarredDocs(newDocs)
-    await (window as any).electron.ipcRenderer.invoke(
-      'db:run',
-      'UPDATE DATA_TeminDosyasi SET starred_docs = ? WHERE id = ?',
-      [JSON.stringify(newDocs), activeDosyaId]
-    )
+    await getProcurementClient().updateDosyaFields({
+      dosyaId: activeDosyaId,
+      fields: { starred_docs: JSON.stringify(newDocs) }
+    })
   }
 
   const isSablonDisabled = (cleanName: string): boolean => {

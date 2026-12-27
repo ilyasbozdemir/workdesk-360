@@ -20,7 +20,7 @@ import {
 } from "../../services/documentViewModelService";
 export { formatTurkishNumber };
 
-import { ALIM_USULLERI, KANUN_MADDELERI } from "@temin360/direct-procurement-core/contracts";
+import { PROCUREMENT_METHODS, LAW_ARTICLES } from "@temin360/direct-procurement-core/contracts";
 
 export interface ProcessedIhtiyacKalem {
   id?: number | string;
@@ -113,15 +113,15 @@ export function useIhtiyacListesi(
   } = params;
 
   return useMemo(() => {
-    const ALIM_USULU = data.alimUsulu?.trim() || ALIM_USULLERI.DOGRUDAN_TEMIN;
+    const ALIM_USULU = data.alimUsulu?.trim() || PROCUREMENT_METHODS.DOGRUDAN_TEMIN;
 
-    const MADDE_NO = data.maddeNo?.trim() || KANUN_MADDELERI.GENEL;
+    const MADDE_NO = data.maddeNo?.trim() || LAW_ARTICLES.GENEL;
 
-    //const KANUN_DAYANAGI = MADDE_NO === KANUN_MADDELERI.GENEL ? "" : MADDE_NO;
+    //const KANUN_DAYANAGI = MADDE_NO === LAW_ARTICLES.GENEL ? "" : MADDE_NO;
     const KANUN_DAYANAGI = "ilgili"; // default oalrka bu olucak
 
-    const ALIM_USULU_METNI = ALIM_USULU === ALIM_USULLERI.DOGRUDAN_TEMIN
-      ? ALIM_USULLERI.DOGRUDAN_TEMIN
+    const ALIM_USULU_METNI = ALIM_USULU === PROCUREMENT_METHODS.DOGRUDAN_TEMIN
+      ? PROCUREMENT_METHODS.DOGRUDAN_TEMIN
       : ALIM_USULU;
 
     const tableColumns = columns && columns.length > 0

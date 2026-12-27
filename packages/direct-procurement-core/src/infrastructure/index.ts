@@ -8,3 +8,4 @@ export * from "./database/InMemoryFileRepository";
 export * from "./database/SqliteMevzuatRateProvider";
 export * from "./database/SqliteReactionAdapters";
 export * from "./database/TeminPreferencesStore";
+export * from "./database/SqliteDosyaDetailRepository";

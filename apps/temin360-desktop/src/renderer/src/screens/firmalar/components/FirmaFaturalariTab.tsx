@@ -9,6 +9,7 @@ import type { FaturaRecord } from '../../../../../shared/types/fatura'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 import { useTabStore } from '../../../store/tabStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 interface FirmaFaturalariTabProps {
   firmaId: number
@@ -137,17 +138,7 @@ export const FirmaFaturalariTab: React.FC<FirmaFaturalariTabProps> = ({
           success?: boolean
           data?: FaturaRecord[]
         }>,
-        window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT tf.temin_dosya_id, d.temin_no, d.konu
-           FROM DATA_TeminFirma tf
-           JOIN DATA_TeminDosyasi d ON d.id = tf.temin_dosya_id
-           WHERE tf.firma_id = ? AND tf.teklif_durumu = 'Kazandı'`,
-          [firmaId]
-        ) as Promise<{
-          success?: boolean
-          data?: Array<{ temin_dosya_id: number; temin_no?: string; konu?: string }>
-        }>
+        getProcurementClient().listSupplierWonDossiers(firmaId)
       ])
 
       const nextWonMap = new Map<number, { temin_no: string; konu: string }>()

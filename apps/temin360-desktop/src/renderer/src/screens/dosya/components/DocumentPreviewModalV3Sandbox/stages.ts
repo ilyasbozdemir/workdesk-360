@@ -6,7 +6,7 @@
 export {
   type DocumentStageInfo,
   type StageTemplateItem,
-  IHTIYAC_RAPORU_STAGE,
+  REQUIREMENTS_REPORT_STAGE,
   DOCUMENT_STAGES,
   getStageById,
   getStageForTemplate,

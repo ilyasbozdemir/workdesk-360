@@ -1,8 +1,8 @@
 import {
-  KIK_LIMIT_DONEMLERI,
+  KIK_LIMIT_PERIODS,
   Money,
-  denetleYuzde10Siniri,
-  md22dLimiti
+  checkTenPercentLimit,
+  getMd22dLimit
 } from '@temin360/direct-procurement-core'
 import {
   ButceTertip,
@@ -36,9 +36,9 @@ export function getCurrentKikMd22dLimit(
   const isoTarih = (referansTarih || new Date().toISOString().slice(0, 10)).slice(0, 10)
   let esikDegerMoney: Money
   try {
-    esikDegerMoney = md22dLimiti(isoTarih, idareTuru)
+    esikDegerMoney = getMd22dLimit(isoTarih, idareTuru)
   } catch {
-    const latestDonem = KIK_LIMIT_DONEMLERI[KIK_LIMIT_DONEMLERI.length - 1]
+    const latestDonem = KIK_LIMIT_PERIODS[KIK_LIMIT_PERIODS.length - 1]
     esikDegerMoney = latestDonem.md22d[idareTuru]
   }
   return Number(esikDegerMoney.kurus) / 100
@@ -454,7 +454,7 @@ export function calculateKikKotaFromData(
     assertValidMoney(val, 'baslangicOdenegi')
     return acc + val
   }, 0)
-  const yuzde10Sonuc = denetleYuzde10Siniri({
+  const yuzde10Sonuc = checkTenPercentLimit({
     kategori: 'mal',
     odenek: assertValidMoney(toplamMalHizmetButcesi, 'toplamMalHizmetButcesi'),
     mevcutHarcama: assertValidMoney(gerceklesen22dToplami, 'gerceklesen22dToplami'),
