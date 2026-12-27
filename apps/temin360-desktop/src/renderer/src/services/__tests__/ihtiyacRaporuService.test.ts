@@ -6,7 +6,19 @@ import {
   sanitizeKdvOrani,
   sanitizeBirimFiyat
 } from '../ihtiyacRaporuAdapter'
-import { dbClient } from '../db/dbClient'
+import { IPC_PROCUREMENT_CHANNELS } from '@temin360/direct-procurement-core'
+
+function makeItemDedupKey(item: any): string {
+  return [
+    String(item.kalem_adi || '').trim().toLowerCase(),
+    String(item.tipi || 'Mal').trim().toLowerCase(),
+    String(item.birim || 'Adet').trim().toLowerCase(),
+    String(item.tasinir_kodu || '').trim().toLowerCase(),
+    String(item.okas_kodu || '').trim().toLowerCase(),
+    String(item.poz_no || '').trim().toLowerCase(),
+    String(item.aciklama || '').trim().toLowerCase()
+  ].join('|')
+}
 
 describe('ihtiyacRaporuService Tests', () => {
   // In-memory mock database state
@@ -17,6 +29,7 @@ describe('ihtiyacRaporuService Tests', () => {
   let nextRaporId = 1
   let nextKalemId = 1
   let nextTeminKalemId = 1
+  let ipcInvoke: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
     mockRaporlar = []
@@ -36,272 +49,221 @@ describe('ihtiyacRaporuService Tests', () => {
     nextKalemId = 1
     nextTeminKalemId = 1
 
-    // Mock dbClient.query
-    vi.spyOn(dbClient, 'query').mockImplementation(async (sql: string, params: any[] = []) => {
-      // getRaporlar
-      if (sql.includes('FROM DATA_IhtiyacRaporu r') && sql.includes('GROUP BY r.id')) {
-        let results = mockRaporlar.map((r) => {
-          const kCount = mockKalemler.filter((k) => k.rapor_id === r.id).length
-          const d = mockDosyalar.find((dosya) => dosya.id === r.temin_dosya_id)
+    const enrichRapor = (r: any) => {
+      const kCount = mockKalemler.filter((k) => k.rapor_id === r.id).length
+      const d = mockDosyalar.find((dosya) => dosya.id === r.temin_dosya_id)
+      return {
+        ...r,
+        kalem_sayisi: kCount,
+        dosya_no: d?.temin_no || d?.dosya_no || null,
+        dosya_konu: d?.konu || null,
+        dosya_tur: d?.tur || null,
+        dosya_evrak_sayisi: d?.evrak_sayisi || null
+      }
+    }
+
+    ipcInvoke = vi.fn(async (channel: string, payload?: any) => {
+      switch (channel) {
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LIST: {
+          let results = mockRaporlar.map(enrichRapor)
+          if (payload?.durum) {
+            results = results.filter((r) => r.durum === payload.durum)
+          }
+          if (payload?.id) {
+            results = results.filter((r) => r.id === Number(payload.id))
+          }
+          return { success: true, data: results }
+        }
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_GET: {
+          const r = mockRaporlar.find((item) => item.id === Number(payload?.id))
+          return { success: true, data: r ? enrichRapor(r) : null }
+        }
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_GET_KALEMLER: {
           return {
-            ...r,
-            kalem_sayisi: kCount,
-            dosya_no: d?.temin_no || d?.dosya_no || null,
-            dosya_konu: d?.konu || null,
-            dosya_tur: d?.tur || null
+            success: true,
+            data: mockKalemler.filter((k) => k.rapor_id === Number(payload?.raporId))
           }
-        })
-
-        if (sql.includes('r.durum = ?')) {
-          const durumParam = params[0]
-          results = results.filter((r) => r.durum === durumParam)
         }
-
-        if (sql.includes('r.id = ?')) {
-          const idParam = params[0]
-          results = results.filter((r) => r.id === idParam)
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_NEXT_NO: {
+          const year = Number(payload?.year || new Date().getFullYear())
+          const prefix = `IR-${year}/`
+          const matches = mockRaporlar
+            .filter((r) => r.rapor_no && String(r.rapor_no).startsWith(prefix))
+            .sort((a, b) => b.id - a.id)
+          const lastNum = matches.length
+            ? Number(String(matches[0].rapor_no).split('/')[1] || 0)
+            : 0
+          return {
+            success: true,
+            data: `${prefix}${String(lastNum + 1).padStart(3, '0')}`
+          }
         }
-
-        return results
-      }
-
-      // getRaporKalemleri
-      if (sql.includes('FROM DATA_IhtiyacRaporuKalem') && sql.includes('WHERE rapor_id = ?')) {
-        const rId = params[0]
-        return mockKalemler.filter((k) => k.rapor_id === rId)
-      }
-
-      // getDosyalarForSelect
-      if (sql.includes('FROM DATA_TeminDosyasi')) {
-        return mockDosyalar
-      }
-
-      // DATA_TeminKalem by temin_dosya_id
-      if (sql.includes('FROM DATA_TeminKalem WHERE temin_dosya_id = ?')) {
-        const dId = params[0]
-        return mockTeminKalemler.filter((tk) => tk.temin_dosya_id === dId)
-      }
-
-      return []
-    })
-
-    // Mock dbClient.queryFirst
-    vi.spyOn(dbClient, 'queryFirst').mockImplementation(async (sql: string, params: any[] = []) => {
-      if (sql.includes('WHERE r.id = ?')) {
-        const id = params[0]
-        const r = mockRaporlar.find((item) => item.id === id)
-        if (!r) return null
-        const kCount = mockKalemler.filter((k) => k.rapor_id === r.id).length
-        const d = mockDosyalar.find((dosya) => dosya.id === r.temin_dosya_id)
-        return {
-          ...r,
-          kalem_sayisi: kCount,
-          dosya_no: d?.temin_no || d?.dosya_no || null,
-          dosya_konu: d?.konu || null,
-          dosya_tur: d?.tur || null,
-          dosya_evrak_sayisi: d?.evrak_sayisi || null
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_CREATE: {
+          const rapor = payload?.rapor || {}
+          const kalemler = Array.isArray(payload?.kalemler) ? payload.kalemler : []
+          const id = nextRaporId++
+          mockRaporlar.push({
+            id,
+            rapor_no: rapor.rapor_no ?? `IR-${new Date().getFullYear()}/${String(id).padStart(3, '0')}`,
+            baslik: rapor.baslik ?? '',
+            gerekce: rapor.gerekce ?? '',
+            birim_id: rapor.birim_id ?? null,
+            birim_adi: rapor.birim_adi ?? null,
+            talep_eden_personel_id: rapor.talep_eden_personel_id ?? null,
+            talep_eden_personel: rapor.talep_eden_personel ?? null,
+            talep_eden_unvan: rapor.talep_eden_unvan ?? null,
+            durum: rapor.durum ?? 'taslak',
+            temin_dosya_id: rapor.temin_dosya_id ?? null,
+            tarih: rapor.tarih ?? null,
+            onay_tarihi: rapor.onay_tarihi ?? null,
+            tahmini_butce: rapor.tahmini_butce ?? 0,
+            notlar: rapor.notlar ?? null,
+            evrak_sayisi: rapor.evrak_sayisi ?? null
+          })
+          kalemler.forEach((k: any, idx: number) => {
+            mockKalemler.push({
+              id: nextKalemId++,
+              rapor_id: id,
+              sira_no: k.sira_no ?? idx + 1,
+              kalem_adi: k.kalem_adi,
+              tipi: k.tipi ?? 'Mal',
+              birim: k.birim ?? 'Adet',
+              miktar: k.miktar,
+              kdv_orani: k.kdv_orani ?? 20,
+              tasinir_kodu: k.tasinir_kodu ?? null,
+              okas_kodu: k.okas_kodu ?? null,
+              poz_no: k.poz_no ?? null,
+              aciklama: k.aciklama ?? null,
+              tahmini_birim_fiyat: k.tahmini_birim_fiyat ?? 0
+            })
+          })
+          return { success: true, data: id }
         }
-      }
-
-      if (sql.includes('FROM DATA_TeminDosyasi WHERE id = ?')) {
-        const id = params[0]
-        return mockDosyalar.find((d) => d.id === id) || null
-      }
-
-      if (sql.includes('SELECT rapor_no FROM DATA_IhtiyacRaporu')) {
-        const prefix = (params[0] || '').replace('%', '')
-        const matches = mockRaporlar
-          .filter((r) => r.rapor_no && String(r.rapor_no).startsWith(prefix))
-          .sort((a, b) => b.id - a.id)
-        return matches.length > 0 ? { rapor_no: matches[0].rapor_no } : null
-      }
-
-      if (sql.includes('MAX(sira_no)')) {
-        const dId = params[0]
-        const items = mockTeminKalemler.filter((tk) => tk.temin_dosya_id === dId)
-        const max = items.reduce((m, i) => Math.max(m, i.sira_no || 0), 0)
-        return { max_sira: max }
-      }
-
-      return null
-    })
-
-    // Mock dbClient.transaction (atomic runner with snapshot rollback simulation)
-    vi.spyOn(dbClient, 'transaction').mockImplementation(
-      async (statements: { sql: string; params?: any[] }[]) => {
-        // 1. Transaction öncesi anlık durum (Snapshot) alınır
-        const snapshotRaporlar = JSON.parse(JSON.stringify(mockRaporlar))
-        const snapshotTeminKalemler = JSON.parse(JSON.stringify(mockTeminKalemler))
-        const snapshotDosyalar = JSON.parse(JSON.stringify(mockDosyalar))
-
-        try {
-          for (const stmt of statements) {
-            const sql = stmt.sql
-            const params = stmt.params || []
-
-            // Simüle edilmiş SQL/Kısıtlama hatası tetikleyici
-            if (sql.includes('SIMULATE_SQL_FAILURE')) {
-              throw new Error('SQLite SQLITE_CONSTRAINT: foreign key mismatch in transaction')
-            }
-
-            if (sql.includes('UPDATE DATA_IhtiyacRaporu SET temin_dosya_id = ?')) {
-              const dosyaId = params[0]
-              const raporId = params[1]
-              const r = mockRaporlar.find((item) => item.id === raporId)
-              if (r) {
-                r.temin_dosya_id = dosyaId
-                r.durum = 'dosyaya_aktarildi'
-              }
-            } else if (sql.includes('DELETE FROM DATA_TeminKalem WHERE temin_dosya_id = ?')) {
-              const dId = params[0]
-              mockTeminKalemler = mockTeminKalemler.filter((tk) => tk.temin_dosya_id !== dId)
-            } else if (sql.includes('INSERT INTO DATA_TeminKalem')) {
-              const id = nextTeminKalemId++
-              mockTeminKalemler.push({
-                id,
-                temin_dosya_id: params[0],
-                sira_no: params[1],
-                kalem_adi: params[2],
-                tipi: params[3],
-                birim: params[4],
-                miktar: params[5],
-                kdv_orani: params[6],
-                tasinir_kodu: params[7],
-                okas_kodu: params[8],
-                poz_no: params[9],
-                aciklama: params[10]
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_UPDATE: {
+          const id = Number(payload?.id)
+          const r = mockRaporlar.find((item) => item.id === id)
+          if (r && payload?.rapor) {
+            Object.assign(r, payload.rapor)
+          }
+          if (Array.isArray(payload?.kalemler)) {
+            mockKalemler = mockKalemler.filter((k) => k.rapor_id !== id)
+            payload.kalemler.forEach((k: any, idx: number) => {
+              mockKalemler.push({
+                id: nextKalemId++,
+                rapor_id: id,
+                sira_no: k.sira_no ?? idx + 1,
+                ...k
               })
-            } else if (sql.includes('UPDATE DATA_TeminDosyasi SET')) {
-              const dId = params[params.length - 1]
-              const d = mockDosyalar.find((item) => item.id === dId)
-              if (d && sql.includes('isin_aciklamasi = ?')) {
-                d.isin_aciklamasi = params[0]
+            })
+          }
+          return { success: true, data: true }
+        }
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DELETE: {
+          const id = Number(payload?.id)
+          mockRaporlar = mockRaporlar.filter((r) => r.id !== id)
+          mockKalemler = mockKalemler.filter((k) => k.rapor_id !== id)
+          return { success: true, data: true }
+        }
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DUPLICATE: {
+          const source = mockRaporlar.find((r) => r.id === Number(payload?.id))
+          if (!source) {
+            return { success: false, error: { code: 'NOT_FOUND', message: 'Rapor bulunamadı' } }
+          }
+          const newId = nextRaporId++
+          mockRaporlar.push({
+            ...source,
+            id: newId,
+            rapor_no: `${source.rapor_no}-KOPYA-${newId}`,
+            baslik: `${source.baslik} (Kopya)`,
+            durum: 'taslak',
+            temin_dosya_id: null,
+            evrak_sayisi: null,
+            onay_tarihi: null
+          })
+          const sourceItems = mockKalemler.filter((k) => k.rapor_id === source.id)
+          sourceItems.forEach((k) => {
+            mockKalemler.push({
+              ...k,
+              id: nextKalemId++,
+              rapor_id: newId
+            })
+          })
+          return { success: true, data: newId }
+        }
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINK_TO_DOSYA: {
+          const raporId = Number(payload?.raporId)
+          const dosyaId = Number(payload?.dosyaId)
+          const options = payload?.options || {}
+          const copyItemsToDosya = options.copyItemsToDosya !== false
+          const transferMode = options.transferMode || 'append_if_missing'
+          const r = mockRaporlar.find((item) => item.id === raporId)
+          if (!r) {
+            return { success: false, error: { code: 'NOT_FOUND', message: 'Rapor bulunamadı' } }
+          }
+          r.temin_dosya_id = dosyaId
+          r.durum = 'dosyaya_aktarildi'
+          let transferredCount = 0
+          let skippedCount = 0
+          if (copyItemsToDosya) {
+            const raporItems = mockKalemler.filter((k) => k.rapor_id === raporId)
+            if (transferMode === 'replace_all') {
+              mockTeminKalemler = mockTeminKalemler.filter((tk) => tk.temin_dosya_id !== dosyaId)
+            }
+            const existingKeys = new Set(
+              mockTeminKalemler
+                .filter((tk) => tk.temin_dosya_id === dosyaId)
+                .map(makeItemDedupKey)
+            )
+            let sira = mockTeminKalemler
+              .filter((tk) => tk.temin_dosya_id === dosyaId)
+              .reduce((m, i) => Math.max(m, i.sira_no || 0), 0)
+            for (const item of raporItems) {
+              const key = makeItemDedupKey(item)
+              if (transferMode === 'append_if_missing' && existingKeys.has(key)) {
+                skippedCount++
+                continue
               }
+              existingKeys.add(key)
+              sira++
+              mockTeminKalemler.push({
+                id: nextTeminKalemId++,
+                temin_dosya_id: dosyaId,
+                sira_no: sira,
+                kalem_adi: item.kalem_adi,
+                tipi: item.tipi ?? 'Mal',
+                birim: item.birim ?? 'Adet',
+                miktar: item.miktar,
+                kdv_orani: item.kdv_orani ?? 20,
+                tasinir_kodu: item.tasinir_kodu ?? null,
+                okas_kodu: item.okas_kodu ?? null,
+                poz_no: item.poz_no ?? null,
+                aciklama: item.aciklama ?? null
+              })
+              transferredCount++
             }
           }
-          return { success: true, changes: statements.length }
-        } catch (err) {
-          // Rollback: Hata durumunda veritabanı anlık durumuna (snapshot) geri döndürülür
-          mockRaporlar = snapshotRaporlar
-          mockTeminKalemler = snapshotTeminKalemler
-          mockDosyalar = snapshotDosyalar
-          throw err
-        }
-      }
-    )
-
-    // Mock dbClient.run
-    vi.spyOn(dbClient, 'run').mockImplementation(async (sql: string, params: any[] = []) => {
-      if (
-        sql.includes('CREATE TABLE') ||
-        sql.includes('CREATE INDEX') ||
-        sql.includes('ALTER TABLE')
-      ) {
-        return { success: true, changes: 0 }
-      }
-
-      // Insert Kalem (must check before DATA_IhtiyacRaporu)
-      if (sql.includes('INSERT INTO DATA_IhtiyacRaporuKalem')) {
-        const id = nextKalemId++
-        mockKalemler.push({
-          id,
-          rapor_id: params[0],
-          sira_no: params[1],
-          kalem_adi: params[2],
-          tipi: params[3],
-          birim: params[4],
-          miktar: params[5],
-          kdv_orani: params[6],
-          tasinir_kodu: params[7],
-          okas_kodu: params[8],
-          poz_no: params[9],
-          aciklama: params[10],
-          tahmini_birim_fiyat: params[11]
-        })
-        return { success: true, lastInsertRowid: id, changes: 1 }
-      }
-
-      // Insert Rapor
-      if (sql.includes('INSERT INTO DATA_IhtiyacRaporu (')) {
-        const id = nextRaporId++
-        const newRecord = {
-          id,
-          rapor_no: params[0],
-          baslik: params[1],
-          gerekce: params[2],
-          birim_id: params[3],
-          birim_adi: params[4],
-          talep_eden_personel_id: params[5],
-          talep_eden_personel: params[6],
-          talep_eden_unvan: params[7],
-          durum: params[8],
-          temin_dosya_id: params[9],
-          tarih: params[10],
-          onay_tarihi: params[11],
-          tahmini_butce: params[12],
-          notlar: params[13],
-          evrak_sayisi: params[14]
-        }
-        mockRaporlar.push(newRecord)
-        return { success: true, lastInsertRowid: id, changes: 1 }
-      }
-
-      // Delete Kalemler by rapor_id
-      if (sql.includes('DELETE FROM DATA_IhtiyacRaporuKalem WHERE rapor_id = ?')) {
-        const rId = params[0]
-        mockKalemler = mockKalemler.filter((k) => k.rapor_id !== rId)
-        return { success: true, changes: 1 }
-      }
-
-      // Update Rapor
-      if (sql.includes('UPDATE DATA_IhtiyacRaporu SET')) {
-        const id = params[params.length - 1]
-        const r = mockRaporlar.find((item) => item.id === id)
-        if (r) {
-          if (sql.includes('temin_dosya_id = ?')) {
-            r.temin_dosya_id = params[0]
-            if (sql.includes("durum = 'dosyaya_aktarildi'")) {
-              r.durum = 'dosyaya_aktarildi'
-            }
+          return {
+            success: true,
+            data: { success: true, transferredCount, skippedCount }
           }
-          if (sql.includes('temin_dosya_id = NULL')) {
+        }
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_UNLINK_FROM_DOSYA: {
+          const r = mockRaporlar.find((item) => item.id === Number(payload?.raporId))
+          if (r) {
             r.temin_dosya_id = null
             r.durum = 'taslak'
           }
+          return { success: true, data: true }
         }
-        return { success: true, changes: 1 }
+        case IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DOSYA_OPTIONS: {
+          return { success: true, data: mockDosyalar }
+        }
+        default:
+          return { success: true, data: null }
       }
-
-      // Delete Rapor
-      if (sql.includes('DELETE FROM DATA_IhtiyacRaporu WHERE id = ?')) {
-        const id = params[0]
-        mockRaporlar = mockRaporlar.filter((r) => r.id !== id)
-        mockKalemler = mockKalemler.filter((k) => k.rapor_id !== id)
-        return { success: true, changes: 1 }
-      }
-
-      // Insert into DATA_TeminKalem
-      if (sql.includes('INSERT INTO DATA_TeminKalem')) {
-        const id = nextTeminKalemId++
-        mockTeminKalemler.push({
-          id,
-          temin_dosya_id: params[0],
-          sira_no: params[1],
-          kalem_adi: params[2],
-          tipi: params[3],
-          birim: params[4],
-          miktar: params[5],
-          kdv_orani: params[6],
-          tasinir_kodu: params[7],
-          okas_kodu: params[8],
-          poz_no: params[9],
-          aciklama: params[10]
-        })
-        return { success: true, lastInsertRowid: id, changes: 1 }
-      }
-
-      return { success: true }
     })
+
+    ;(window as any).electron = { ipcRenderer: { invoke: ipcInvoke } }
   })
 
   it('1. should create an independent need report without requiring an active dossier', async () => {
@@ -612,8 +574,6 @@ describe('ihtiyacRaporuService Tests', () => {
   })
 
   it('10. should execute dossier link and item transfer in a single atomic transaction', async () => {
-    const txSpy = vi.spyOn(dbClient, 'transaction')
-
     const raporId = await ihtiyacRaporuService.createRapor(
       {
         rapor_no: 'IR-2026/008',
@@ -625,17 +585,21 @@ describe('ihtiyacRaporuService Tests', () => {
       [{ kalem_adi: 'Atomik Kalem', tipi: 'Mal', birim: 'Adet', miktar: 1 }]
     )
 
+    ipcInvoke.mockClear()
     await ihtiyacRaporuService.linkToDosya(raporId, 10, { copyItemsToDosya: true })
 
-    // dbClient.transaction en az 1 kez ve tüm SQL cümlelerini içeren liste ile çağrılmalıdır
-    expect(txSpy).toHaveBeenCalledTimes(1)
-    const statements = txSpy.mock.calls[0][0]
-    expect(Array.isArray(statements)).toBe(true)
-    // Rapor güncelleme ve kalem ekleme aynı transaction dizisinde olmalıdır
-    const hasReportUpdate = statements.some((s) => s.sql.includes('UPDATE DATA_IhtiyacRaporu'))
-    const hasKalemInsert = statements.some((s) => s.sql.includes('INSERT INTO DATA_TeminKalem'))
-    expect(hasReportUpdate).toBe(true)
-    expect(hasKalemInsert).toBe(true)
+    // Renderer tek bir atomik IPC çağrısı yapmalıdır (IHTIYAC_RAPORU_LINK_TO_DOSYA)
+    const linkCalls = ipcInvoke.mock.calls.filter(
+      (call) => call[0] === IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINK_TO_DOSYA
+    )
+    expect(linkCalls).toHaveLength(1)
+    expect(linkCalls[0][1]).toMatchObject({
+      raporId,
+      dosyaId: 10,
+      options: { copyItemsToDosya: true }
+    })
+    expect(mockRaporlar.find((r) => r.id === raporId)?.durum).toBe('dosyaya_aktarildi')
+    expect(mockTeminKalemler.filter((k) => k.temin_dosya_id === 10)).toHaveLength(1)
   })
 
   it('11. should match items using multi-field key (name, type, unit, codes, description) so distinct items with same name are not lost', async () => {
@@ -715,12 +679,19 @@ describe('ihtiyacRaporuService Tests', () => {
       [{ kalem_adi: 'Hatalı Kalem', tipi: 'Mal', birim: 'Adet', miktar: 1 }]
     )
 
-    // Transaction mock'una ortada bir hatayı tetiklemesini sağlayacak bir SQL enjekte edelim
-    const origTransaction = dbClient.transaction
-    vi.spyOn(dbClient, 'transaction').mockImplementationOnce(async (statements) => {
-      // Birinci statement (UPDATE DATA_IhtiyacRaporu) çalıştıktan sonra hata patlat
-      const augmentedStatements = [...statements, { sql: 'SIMULATE_SQL_FAILURE' }]
-      return origTransaction.call(dbClient, augmentedStatements)
+    // IPC handler hatasında (rollback) hata fırlatılmalı ve hiçbir kısmi state kalmamalıdır
+    const origImpl = ipcInvoke.getMockImplementation()!
+    ipcInvoke.mockImplementationOnce(async (channel: string, payload?: any) => {
+      if (channel === IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINK_TO_DOSYA) {
+        return {
+          success: false,
+          error: {
+            code: 'SQLITE_CONSTRAINT',
+            message: 'SQLite SQLITE_CONSTRAINT: foreign key mismatch in transaction'
+          }
+        }
+      }
+      return origImpl(channel, payload)
     })
 
     // linkToDosya çağrısı transaction hatası nedeniyle reject etmeli

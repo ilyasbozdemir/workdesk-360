@@ -33,6 +33,8 @@ import { validateIpcSender } from './utils/senderGuard'
 import { registerIhtiyacRaporuIpc } from './ihtiyacRaporu.ipc'
 import { registerBirimlerIpc } from './birimler.ipc'
 import { registerMaliYonetimIpc } from './maliYonetim.ipc'
+import { registerKurumIpc } from './kurum.ipc'
+import { registerButceKodIpc } from './butceKod.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -782,6 +784,18 @@ export function registerProcurementIpc(options?: {
   })
 
   registerMaliYonetimIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerKurumIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerButceKodIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

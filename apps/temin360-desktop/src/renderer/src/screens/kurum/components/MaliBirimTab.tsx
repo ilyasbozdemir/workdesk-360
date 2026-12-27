@@ -183,7 +183,7 @@ export const MaliBirimTab: React.FC<KurumTabProps> = ({ data, onChange }) => {
               DETSİS Kodu
             </label>
             <DetsisBadge
-              detsisNo={data.detsis_kodu}
+              detsisNo={data.detsis_kodu ?? undefined}
               compact={false}
               showSearchButton={true}
               searchTitle="DETSİS'te Kurum Ara"

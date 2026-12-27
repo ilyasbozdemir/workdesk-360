@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import RotaYonetimiScreen from '../index.screen'
 
 // Mock Workspace Store
@@ -128,11 +128,16 @@ describe('RotaYonetimiScreen — Şablon Rota & Canlı Önizleme Testleri', () =
   })
 
   it('5. Rota editöründe yapılan değişiklikler DocumentRenderer önizleme verisine canlı aktarılır', async () => {
+    const { DocumentEngine } = await import('@worksuite-360/document-engine')
     render(<RotaYonetimiScreen />)
 
-    // Wait for initial async IPC loading effect to settle before editing form state
+    // Wait for initial async IPC and DocumentEngine loading effects to settle before editing form state
     await waitFor(() => {
       expect(window.electron.ipcRenderer.invoke).toHaveBeenCalled()
+      expect(DocumentEngine.loadOrCreateDocument).toHaveBeenCalled()
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
     })
 
     const changeBtn = screen.getByText('Onaylayan Değiştir')

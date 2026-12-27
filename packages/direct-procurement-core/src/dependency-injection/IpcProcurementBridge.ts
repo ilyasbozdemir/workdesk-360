@@ -153,6 +153,17 @@ export const IPC_PROCUREMENT_CHANNELS = {
     BIRIMLER_ADD_PERSONEL: "procurement:birimler:add-personel",
     BIRIMLER_ASSIGN_PERSONEL: "procurement:birimler:assign-personel",
     BIRIMLER_REMOVE_PERSONEL: "procurement:birimler:remove-personel",
+    // Kurum Ayarları & Profil Kanalları
+    KURUM_GET: "procurement:kurum:get",
+    KURUM_LIST: "procurement:kurum:list",
+    KURUM_SAVE: "procurement:kurum:save",
+    KURUM_CREATE: "procurement:kurum:create",
+    KURUM_DELETE: "procurement:kurum:delete",
+    // Bütçe Kodları Tanım Kanalları
+    BUTCEKOD_LIST: "procurement:butcekod:list",
+    BUTCEKOD_CREATE: "procurement:butcekod:create",
+    BUTCEKOD_UPDATE: "procurement:butcekod:update",
+    BUTCEKOD_DELETE: "procurement:butcekod:delete",
     // Mali Yönetim & Fatura / Ödeme Süreçleri Kanalları
     MALI_YONETIM_LOAD_OVERVIEW: "procurement:mali-yonetim:load-overview",
     MALI_YONETIM_LIST_DOSYA_FATURALAR:
@@ -321,6 +332,62 @@ export interface RemovePersonelFromBirimDto {
 }
 
 export interface BirimMutationResult {
+    id: number;
+}
+
+export interface KurumDto extends Record<string, unknown> {
+    id: number;
+    kurum_adi?: string | null;
+    detsis_kodu?: string | null;
+    is_active?: number | null;
+    is_deleted?: number | null;
+}
+
+export interface KurumSaveInputDto {
+    id: number;
+    data: Record<string, unknown>;
+}
+
+export interface KurumMutationResult {
+    id: number;
+}
+
+export interface ButceKodDto {
+    id: number;
+    kod: string;
+    duzey_1: string | null;
+    duzey_2: string | null;
+    duzey_3: string | null;
+    duzey_4: string | null;
+    duzey: number;
+    hesap_kodu: string | null;
+    hesap_adi: string;
+    butce_turu: string | null;
+    aciklama: string | null;
+    aktif_mi: number;
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface ButceKodInputDto {
+    kod: string;
+    duzey_1?: string | null;
+    duzey_2?: string | null;
+    duzey_3?: string | null;
+    duzey_4?: string | null;
+    duzey?: number;
+    hesap_kodu?: string | null;
+    hesap_adi: string;
+    butce_turu?: string | null;
+    aciklama?: string | null;
+    aktif_mi?: number;
+}
+
+export interface ButceKodUpdateInputDto extends ButceKodInputDto {
+    id: number;
+}
+
+export interface ButceKodMutationResult {
     id: number;
 }
 
@@ -1814,6 +1881,70 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.MALI_YONETIM_TOGGLE_DOSYA_LOCK,
                 input,
+            );
+        },
+        // Kurum Ayarları & Profil İstemci Metotları
+        async getKurum(
+            id?: number,
+        ): Promise<ProcurementIpcResponse<KurumDto | null>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_GET, {
+                id,
+            });
+        },
+        async listKurumlar(): Promise<ProcurementIpcResponse<KurumDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_LIST);
+        },
+        async saveKurum(
+            id: number,
+            data: Record<string, unknown>,
+        ): Promise<ProcurementIpcResponse<KurumMutationResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_SAVE, {
+                id,
+                data,
+            } satisfies KurumSaveInputDto);
+        },
+        async createKurum(
+            data?: Record<string, unknown>,
+        ): Promise<ProcurementIpcResponse<KurumMutationResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_CREATE, {
+                data,
+            });
+        },
+        async deleteKurum(
+            id: number,
+            activeKurumId?: number,
+        ): Promise<ProcurementIpcResponse<KurumMutationResult>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_DELETE, {
+                id,
+                activeKurumId,
+            });
+        },
+        // Bütçe Kodları İstemci Metotları
+        async listButceKodlar(): Promise<ProcurementIpcResponse<ButceKodDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.BUTCEKOD_LIST);
+        },
+        async createButceKod(
+            input: ButceKodInputDto,
+        ): Promise<ProcurementIpcResponse<ButceKodMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BUTCEKOD_CREATE,
+                input,
+            );
+        },
+        async updateButceKod(
+            input: ButceKodUpdateInputDto,
+        ): Promise<ProcurementIpcResponse<ButceKodMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BUTCEKOD_UPDATE,
+                input,
+            );
+        },
+        async deleteButceKod(
+            id: number,
+        ): Promise<ProcurementIpcResponse<ButceKodMutationResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BUTCEKOD_DELETE,
+                { id },
             );
         },
     };
