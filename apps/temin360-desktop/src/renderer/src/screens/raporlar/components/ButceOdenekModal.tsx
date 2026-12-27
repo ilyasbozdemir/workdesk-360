@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { X, Plus, Wallet, Save } from 'lucide-react'
 import { emitAppEvent } from '../../../utils/appEvents'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 export interface ButceOdenekKayit {
   id?: number
@@ -44,11 +45,11 @@ export function ButceOdenekModal({
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.electron?.ipcRenderer) {
-      window.electron.ipcRenderer
-        .invoke('db:query', 'SELECT id, ad FROM TANIM_Birim WHERE aktif_mi = 1 ORDER BY ad ASC')
-        .then((res: any) => {
-          if (res.success && Array.isArray(res.data)) {
-            setBirimler(res.data)
+      getProcurementClient()
+        .getRaporlarMeta()
+        .then((res) => {
+          if (res.success && res.data) {
+            setBirimler(res.data.birimler)
           }
         })
         .catch(() => {})
@@ -95,32 +96,19 @@ export function ButceOdenekModal({
 
     setSaving(true)
     try {
-      if (editingRecord?.id) {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `UPDATE TANIM_ButceOdenek SET
-            birim_adi = ?, kurumsal_kod = ?, butce_kodu = ?, butce_kalemi = ?,
-            butce_turu = ?, butce_yili = ?, yillik_odenek = ?, aciklama = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = ?`,
-          [
-            birimAdi,
-            kurumsalKod,
-            butceKodu,
-            butceKalemi,
-            butceTuru,
-            butceYili,
-            odenekNum,
-            aciklama,
-            editingRecord.id
-          ]
-        )
-      } else {
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO TANIM_ButceOdenek (birim_adi, kurumsal_kod, butce_kodu, butce_kalemi, butce_turu, butce_yili, yillik_odenek, aciklama)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [birimAdi, kurumsalKod, butceKodu, butceKalemi, butceTuru, butceYili, odenekNum, aciklama]
-        )
+      const res = await getProcurementClient().saveRaporButceOdenek({
+        id: editingRecord?.id,
+        birim_adi: birimAdi,
+        kurumsal_kod: kurumsalKod,
+        butce_kodu: butceKodu,
+        butce_kalemi: butceKalemi,
+        butce_turu: butceTuru,
+        butce_yili: butceYili,
+        yillik_odenek: odenekNum,
+        aciklama
+      })
+      if (!res.success) {
+        throw new Error(res.error.message)
       }
       emitAppEvent('workspace:refreshed')
       onSaved()

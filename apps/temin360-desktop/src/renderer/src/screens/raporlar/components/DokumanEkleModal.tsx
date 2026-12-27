@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { X, Upload, FileText, Calendar, Check, AlertCircle } from 'lucide-react'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 interface DokumanEkleModalProps {
   isOpen: boolean
@@ -20,13 +21,9 @@ export function DokumanEkleModal({ isOpen, onClose, onSuccess }: DokumanEkleModa
 
   useEffect(() => {
     if (!isOpen) return
-    window.electron?.ipcRenderer
-      ?.invoke(
-        'db:query',
-        `SELECT id, COALESCE(dosya_no, temin_no, '#' || id) as dosya_no, COALESCE(is_adi, dosya_adi, konu, 'İsimsiz') as is_adi 
-         FROM DATA_TeminDosyasi WHERE is_deleted = 0 ORDER BY id DESC`
-      )
-      .then((res: any) => {
+    getProcurementClient()
+      .listRaporDokumanDosyaOptions()
+      .then((res) => {
         if (res.success && Array.isArray(res.data)) {
           setDosyalar(res.data)
           if (res.data.length > 0 && !seciliDosyaId) {
@@ -61,24 +58,18 @@ export function DokumanEkleModal({ isOpen, onClose, onSuccess }: DokumanEkleModa
     setError(null)
 
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `INSERT INTO DATA_TeminBelge (temin_dosya_id, dosya_id, belge_adi, dosya_yolu, belge_tarihi) 
-         VALUES (?, ?, ?, ?, ?)`,
-        [
-          Number(seciliDosyaId),
-          Number(seciliDosyaId),
-          belgeAdi.trim(),
-          dosyaYolu.trim(),
-          belgeTarihi
-        ]
-      )
+      const res = await getProcurementClient().addRaporDokuman({
+        dosyaId: Number(seciliDosyaId),
+        belgeAdi: belgeAdi.trim(),
+        dosyaYolu: dosyaYolu.trim(),
+        belgeTarihi
+      })
 
       if (res.success) {
         onSuccess()
         onClose()
       } else {
-        setError(res.error || 'Kaydedilirken bir hata oluştu.')
+        setError(res.error.message || 'Kaydedilirken bir hata oluştu.')
       }
     } catch (err: any) {
       setError(err.message || 'Veritabanı hatası')

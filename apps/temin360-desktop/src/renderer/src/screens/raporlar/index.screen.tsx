@@ -23,6 +23,7 @@ import { AylikOzetView } from './components/AylikOzetView'
 import { YillikOzetView } from './components/YillikOzetView'
 import { ButceView } from './components/ButceView'
 import { RaporFilters } from './index.hooks'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 type RaporTipi =
   | 'olay-orgusu'
@@ -105,29 +106,13 @@ export default function RaporlarScreen(): React.JSX.Element {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.electron?.ipcRenderer) {
-      window.electron.ipcRenderer
-        .invoke(
-          'db:query',
-          'SELECT DISTINCT butce_yili FROM DATA_TeminDosyasi WHERE butce_yili IS NOT NULL ORDER BY butce_yili DESC'
-        )
-        .then((res: any) => {
-          if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-            const list = res.data.map((r: any) => String(r.butce_yili))
-            setDinamikYillar(list)
-            setSeciliYil(list[0])
-          } else {
-            const curY = new Date().getFullYear().toString()
-            setDinamikYillar([curY, '2025', '2024'])
-            setSeciliYil(curY)
-          }
-        })
-        .catch(() => {})
-
-      window.electron.ipcRenderer
-        .invoke('db:query', 'SELECT id, ad FROM TANIM_Birim WHERE aktif_mi = 1 ORDER BY ad ASC')
-        .then((res: any) => {
-          if (res.success && Array.isArray(res.data)) {
-            setBirimlerList(res.data)
+      getProcurementClient()
+        .getRaporlarMeta()
+        .then((res) => {
+          if (res.success && res.data) {
+            setDinamikYillar(res.data.years)
+            if (res.data.years.length > 0) setSeciliYil(res.data.years[0])
+            setBirimlerList(res.data.birimler)
           }
         })
         .catch(() => {})

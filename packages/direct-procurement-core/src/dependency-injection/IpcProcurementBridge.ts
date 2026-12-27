@@ -232,6 +232,18 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // Raporlar Kanalları
+    RAPORLAR_META: "procurement:raporlar:meta",
+    RAPORLAR_DOSYA_LIST: "procurement:raporlar:dosya-list",
+    RAPORLAR_DOKUMAN_LIST: "procurement:raporlar:dokuman-list",
+    RAPORLAR_DOKUMAN_DOSYA_OPTIONS: "procurement:raporlar:dokuman-dosya-options",
+    RAPORLAR_DOKUMAN_ADD: "procurement:raporlar:dokuman-add",
+    RAPORLAR_DOKUMAN_DELETE: "procurement:raporlar:dokuman-delete",
+    RAPORLAR_MUHTEVIYAT_BUNDLE: "procurement:raporlar:muhteviyat-bundle",
+    RAPORLAR_BUTCE_ODENEK_BUNDLE: "procurement:raporlar:butce-odenek-bundle",
+    RAPORLAR_BUTCE_ODENEK_SAVE: "procurement:raporlar:butce-odenek-save",
+    RAPORLAR_MALZEME_HARCAMA: "procurement:raporlar:malzeme-harcama",
+    RAPORLAR_OLAY_ORGUSU: "procurement:raporlar:olay-orgusu",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -3506,6 +3518,104 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
+            );
+        },
+        async getRaporlarMeta(): Promise<
+            ProcurementIpcResponse<{
+                years: string[];
+                birimler: Array<{ id: number; ad: string }>;
+            }>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.RAPORLAR_META);
+        },
+        async listRaporDosyalar(input?: {
+            tarihEsasi?: "temin" | "acilis";
+        }): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_DOSYA_LIST,
+                input ?? {},
+            );
+        },
+        async listRaporDokumanlar(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_DOKUMAN_LIST,
+            );
+        },
+        async listRaporDokumanDosyaOptions(): Promise<
+            ProcurementIpcResponse<
+                Array<{ id: number; dosya_no: string; is_adi: string }>
+            >
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_DOKUMAN_DOSYA_OPTIONS,
+            );
+        },
+        async addRaporDokuman(input: {
+            dosyaId: number;
+            belgeAdi: string;
+            dosyaYolu: string;
+            belgeTarihi: string;
+        }): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_DOKUMAN_ADD,
+                input,
+            );
+        },
+        async deleteRaporDokuman(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_DOKUMAN_DELETE,
+                { id },
+            );
+        },
+        async getRaporMuhteviyatBundle(): Promise<
+            ProcurementIpcResponse<{
+                dosyalar: Array<Record<string, any>>;
+                kalemler: Array<Record<string, any>>;
+                firmalar: Array<Record<string, any>>;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_MUHTEVIYAT_BUNDLE,
+            );
+        },
+        async getRaporButceOdenekBundle(
+            yil: string,
+        ): Promise<
+            ProcurementIpcResponse<{
+                odenekler: Array<Record<string, any>>;
+                harcamalar: Array<{ kod: string; toplam: number }>;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_BUTCE_ODENEK_BUNDLE,
+                { yil },
+            );
+        },
+        async saveRaporButceOdenek(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_BUTCE_ODENEK_SAVE,
+                input,
+            );
+        },
+        async listRaporMalzemeHarcama(input?: {
+            tarihEsasi?: "temin" | "acilis";
+        }): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_MALZEME_HARCAMA,
+                input ?? {},
+            );
+        },
+        async listRaporOlayOrgusu(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.RAPORLAR_OLAY_ORGUSU,
             );
         },
     };

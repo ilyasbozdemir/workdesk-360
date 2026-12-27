@@ -15,6 +15,7 @@ import {
 import { cn } from '../../../utils/cn'
 import { exportCsv } from '../../../utils/csvExport'
 import type { RaporFilters } from '../index.hooks'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 const fmt = (n: number): string =>
   (n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
@@ -68,71 +69,14 @@ export const DosyaMuhteviyatView: React.FC<DosyaMuhteviyatViewProps> = ({ filter
     setLoading(true)
 
     try {
-      // 1. Dosyaları çek (Şemaya tam uyumlu alanlar)
-      const resDosyalar = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          d.id,
-          COALESCE(NULLIF(d.temin_no, ''), '#' || d.id) as dosya_no,
-          d.temin_no,
-          COALESCE(NULLIF(d.konu, ''), 'İsimsiz Temin') as is_adi,
-          d.konu,
-          COALESCE(b.birim_adi, b.ad, d.birim, d.harcama_birimi, 'Genel İdare') as birim,
-          d.birim_id,
-          COALESCE(NULLIF(d.tur, ''), 'mal') as alim_turu,
-          COALESCE(d.butce_yili, CAST(strftime('%Y', COALESCE(d.dosya_acilis_tarihi, d.created_at, 'now')) AS INTEGER)) as butce_yili,
-          COALESCE(d.status, 'devam_ediyor') as durum,
-          COALESCE(d.yaklasik_maliyet, 0) as yaklasik_maliyet,
-          COALESCE(d.net_odenen, 0) as net_odenen,
-          d.firma_id
-        FROM DATA_TeminDosyasi d
-        LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-        WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-        ORDER BY d.id DESC`
-      )
-
-      if (!resDosyalar.success || !Array.isArray(resDosyalar.data)) {
+      const bundleRes = await getProcurementClient().getRaporMuhteviyatBundle()
+      if (!bundleRes.success || !bundleRes.data) {
         setDosyalar([])
         return
       }
-
-      // 2. Kalemleri çek (Şemaya tam uyumlu alanlar)
-      const resKalemler = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          k.id,
-          COALESCE(k.temin_dosya_id, k.dosya_id) as dosya_id,
-          COALESCE(k.kalem_adi, 'Kalem') as kalem_adi,
-          COALESCE(k.miktar, 1) as miktar,
-          COALESCE(k.birim, 'Adet') as birim,
-          COALESCE(
-            (
-              SELECT AVG(t.birim_fiyat) 
-              FROM DATA_TeminKalemTeklif t 
-              WHERE t.temin_kalem_id = k.id AND t.birim_fiyat > 0
-            ), 
-            0
-          ) as yaklasik_birim_fiyat
-        FROM DATA_TeminKalem k
-        ORDER BY k.id ASC`
-      )
-
-      // 3. Firmaları çek (Şemaya tam uyumlu alanlar)
-      const resFirmalar = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          f.id,
-          f.firma_id,
-          f.temin_dosya_id as dosya_id,
-          COALESCE(tf.unvan, f.unvan, 'Firma') as unvan,
-          COALESCE(tf.vergi_no, '') as vergi_no,
-          ROUND(COALESCE(f.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_tutari,
-          CASE WHEN f.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazanan
-        FROM DATA_TeminFirma f
-        LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-        WHERE COALESCE(f.aktif_mi, 1) = 1
-        ORDER BY f.id ASC`
-      )
+      const resDosyalar = { success: true, data: bundleRes.data.dosyalar }
+      const resKalemler = { success: true, data: bundleRes.data.kalemler }
+      const resFirmalar = { success: true, data: bundleRes.data.firmalar }
 
       const kalemlerMap: Record<number, KalemItem[]> = {}
       if (resKalemler.success && Array.isArray(resKalemler.data)) {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Package, Download, Printer, Search, Building2, Tag } from 'lucide-react'
 import { exportCsv } from '../../../utils/csvExport'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 const fmt = (n: number) =>
   n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
@@ -45,37 +46,7 @@ export const MalzemeHarcamaView: React.FC<MalzemeHarcamaViewProps> = ({
       if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return
       setLoading(true)
       try {
-        const dateCol =
-          tarihEsasi === 'acilis'
-            ? 'COALESCE(d.dosya_acilis_tarihi, d.tarih)'
-            : 'COALESCE(d.temin_tarihi, d.tarih)'
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT 
-            k.id,
-            COALESCE(k.kalem_adi, k.poz_tanimi, 'Belirtilmemiş') as kalem_adi,
-            COALESCE(k.miktar, 1) as miktar,
-            COALESCE(k.birim, k.olcu_birimi, 'Adet') as birim,
-            COALESCE(k.birim_fiyat, 0) as birim_fiyat,
-            (COALESCE(k.miktar, 1) * COALESCE(k.birim_fiyat, 0)) as toplam_tutar,
-            COALESCE(d.dosya_no, d.temin_no, '#' || d.id) as dosya_no,
-            COALESCE(d.is_adi, d.dosya_adi, d.konu, '') as is_adi,
-            COALESCE(d.alim_turu, d.tur, 'mal') as alim_turu,
-            ${dateCol} as tarih,
-            d.butce_yili,
-            d.birim as harcama_birimi,
-            (
-              SELECT COALESCE(tf.unvan, f.unvan)
-              FROM DATA_TeminFirma f
-              LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-              WHERE (f.temin_dosya_id = d.id OR f.dosya_id = d.id) AND (f.secildi = 1 OR f.kazanan = 1)
-              LIMIT 1
-            ) as kazanan_firma
-          FROM DATA_TeminKalem k
-          JOIN DATA_TeminDosyasi d ON (d.id = k.temin_dosya_id OR d.id = k.dosya_id)
-          WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-          ORDER BY k.id DESC`
-        )
+        const res = await getProcurementClient().listRaporMalzemeHarcama({ tarihEsasi })
 
         if (res.success && Array.isArray(res.data)) {
           let rows: MalzemeHarcamaItem[] = res.data.map((r: any) => ({
