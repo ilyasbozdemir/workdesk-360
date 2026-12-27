@@ -39,6 +39,7 @@ import { registerDenetimMasasiIpc } from './denetimMasasi.ipc'
 import { registerDosyaKapatmaIpc } from './dosyaKapatma.ipc'
 import { registerSuppliersIpc } from './suppliers.ipc'
 import { registerDosyaDetailIpc } from './dosyaDetail.ipc'
+import { registerHomeIpc } from './home.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -781,6 +782,12 @@ export function registerProcurementIpc(options?: {
   })
 
   registerDenetimMasasiIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerHomeIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

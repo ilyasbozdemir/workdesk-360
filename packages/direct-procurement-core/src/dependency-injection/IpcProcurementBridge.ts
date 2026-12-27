@@ -59,8 +59,8 @@ import type {
     DossierCounts,
 } from "../application/contracts/IDossierCloneRepository";
 import type {
-    CloneDossierSource,
     CloneDossierResult,
+    CloneDossierSource,
 } from "../application/usecases/CloneDossier";
 import type {
     CreateProcurementFileDto,
@@ -160,9 +160,11 @@ export const IPC_PROCUREMENT_CHANNELS = {
     IHTIYAC_RAPORU_DUPLICATE: "procurement:ihtiyac-raporu:duplicate",
     IHTIYAC_RAPORU_SAVE_SNAPSHOT: "procurement:ihtiyac-raporu:save-snapshot",
     IHTIYAC_RAPORU_LINK_TO_DOSYA: "procurement:ihtiyac-raporu:link-to-dosya",
-    IHTIYAC_RAPORU_UNLINK_FROM_DOSYA: "procurement:ihtiyac-raporu:unlink-from-dosya",
+    IHTIYAC_RAPORU_UNLINK_FROM_DOSYA:
+        "procurement:ihtiyac-raporu:unlink-from-dosya",
     IHTIYAC_RAPORU_DOSYA_OPTIONS: "procurement:ihtiyac-raporu:dosya-options",
-    IHTIYAC_RAPORU_LINKED_FOR_DOSYA: "procurement:ihtiyac-raporu:linked-for-dosya",
+    IHTIYAC_RAPORU_LINKED_FOR_DOSYA:
+        "procurement:ihtiyac-raporu:linked-for-dosya",
     // Birimler & Personel Atama Kanalları
     BIRIMLER_LIST: "procurement:birimler:list",
     BIRIMLER_LIST_PERSONEL: "procurement:birimler:list-personel",
@@ -195,9 +197,17 @@ export const IPC_PROCUREMENT_CHANNELS = {
     CLOSING_SET_LOCK: "procurement:closing:set-lock",
     CLOSING_CLOSE: "procurement:closing:close",
     CLOSING_UPDATE_EKAP: "procurement:closing:update-ekap",
+    // Home Dashboard Channels
+    HOME_GET_DASHBOARD_STATS: "procurement:home:get-dashboard-stats",
+    HOME_GET_ACTIVE_DOSYA_SUMMARY: "procurement:home:get-active-dosya-summary",
+    HOME_LIST_ANNOUNCEMENTS_DATA: "procurement:home:list-announcements-data",
+    HOME_GET_REFERENCE_META: "procurement:home:get-reference-meta",
+    HOME_LIST_PRICE_RESEARCH_TABLE:
+        "procurement:home:list-price-research-table",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
-    SUPPLIERS_LIST_ATTACHED_DOSSIERS: "procurement:suppliers:list-attached-dossiers",
+    SUPPLIERS_LIST_ATTACHED_DOSSIERS:
+        "procurement:suppliers:list-attached-dossiers",
     SUPPLIERS_MERGE: "procurement:suppliers:merge",
     SUPPLIERS_ASSIGN_CODE: "procurement:suppliers:assign-code",
     SUPPLIERS_DELETE_STUB: "procurement:suppliers:delete-stub",
@@ -273,8 +283,7 @@ export const IPC_PROCUREMENT_CHANNELS = {
         "procurement:dosya:update-personnel-pref",
     DOSYA_DETAIL_RECORD_KOMISYON_HISTORY:
         "procurement:dosya:record-komisyon-history",
-    DOSYA_DETAIL_SYNC_GLOBAL_KOMISYON:
-        "procurement:dosya:sync-global-komisyon",
+    DOSYA_DETAIL_SYNC_GLOBAL_KOMISYON: "procurement:dosya:sync-global-komisyon",
     DOSYA_DETAIL_GET_KOMISYON_COUNT: "procurement:dosya:get-komisyon-count",
     DOSYA_DETAIL_MARK_KOMISYON_SEEDED: "procurement:dosya:mark-komisyon-seeded",
     DOSYA_DETAIL_LIST_KOMISYON_RAW: "procurement:dosya:list-komisyon-raw",
@@ -848,6 +857,152 @@ export interface MaliYonetimDosyaFaturaRow {
 export interface MaliYonetimDosyaFaturaBundleDto {
     dosyalar: MaliYonetimDosyaFaturaRow[];
     snapshots: MaliYonetimSnapshotRow[];
+}
+
+export type HomeFilterMode =
+    | "dogrudan_temin"
+    | "ihale"
+    | "devlet_ihale_2886"
+    | "all";
+
+export interface HomeDashboardStatsInputDto {
+    filterMode?: HomeFilterMode;
+    limitType?: string;
+}
+
+export interface HomeBirimHarcamaStatDto {
+    id: number;
+    birim_adi: string;
+    dosya_sayisi: number;
+    toplam_harcama: number;
+    yaklasik_maliyet?: number;
+    net_odenen?: number;
+    yuzde: number;
+}
+
+export interface HomeKikLimitStatDto {
+    donem_kodu: string;
+    baslangic_tarihi: string;
+    bitis_tarihi: string;
+    limit: number;
+    tekAlimEsigi: number;
+    yillikOdenekToplam: number;
+    yuzdeOnTavan: number;
+    odenekKalemSayisi: number;
+    hasOdenekTanim: boolean;
+    harcananTutar: number;
+    kalanTutar: number;
+    tuketimYuzdesi: number;
+    durum: "normal" | "uyari" | "kritik" | "asildi" | "tanimsiz";
+    limitType: string;
+}
+
+export interface HomeDashboardStatsDto {
+    ihaleDosyaSayisi: number;
+    kayitliFirmaSayisi: number;
+    kayitliPersonelSayisi: number;
+    toplamYaklasikMaliyet: number;
+    malYaklasikMaliyet: number;
+    hizmetYaklasikMaliyet: number;
+    yapimYaklasikMaliyet: number;
+    danismanlikYaklasikMaliyet: number;
+    aylikHarcamalar: { ay: string; tutar: number }[];
+    ihalelereSecilenFirmaSayisi: number;
+    ihalelereKatilanFirmaSayisi: number;
+    ihaleEdilenMalzemeSayisi: number;
+    kayitliBirimSayisi: number;
+    kayitliAmbarSayisi: number;
+    aktifDosyaSayisi: number;
+    tamamlananDosyaSayisi: number;
+    malDosyaSayisi: number;
+    hizmetDosyaSayisi: number;
+    yapimDosyaSayisi: number;
+    danismanlikDosyaSayisi: number;
+    enCokSecilenFirma: { unvan: string; count: number } | null;
+    enCokHarcamaYapanBirim: { birim_adi: string; total: number } | null;
+    dogrudanTeminSayisi: number;
+    dogrudanTeminMaliyet: number;
+    acikIhaleSayisi: number;
+    acikIhaleMaliyet: number;
+    pazarlikSayisi: number;
+    pazarlikMaliyet: number;
+    hakediseSayisi: number;
+    hakediseMaliyet: number;
+    birimHarcamalari: HomeBirimHarcamaStatDto[];
+    kikLimitStat: HomeKikLimitStatDto | null;
+}
+
+export interface HomeActiveDosyaSummaryDto {
+    teminNo: string | null;
+    konu: string | null;
+    tur: string;
+    birimAdi: string | null;
+    secilenFirma: string | null;
+    katilanFirmaSayisi: number;
+    malzemeSayisi: number;
+    yaklasikMaliyet: number;
+    butceKodu: string | null;
+    ihaleSekli: string | null;
+    kdv: string | null;
+    teklifSozlesmeTuru: string | null;
+    tekrarNo: number | null;
+    durumAsamaId: number | null;
+}
+
+export interface HomeAnnouncementLogRowDto {
+    id: number;
+    title: string | null;
+    message: string | null;
+    type: string | null;
+    created_at: string | null;
+}
+
+export interface HomeAnnouncementRecentFileRowDto {
+    id: number;
+    temin_no: string | null;
+    konu: string | null;
+    yaklasik_maliyet: number | null;
+    durum_asama_id: number | null;
+    created_at: string | null;
+    status: string | null;
+    firma_adi: string | null;
+    birim_adi: string | null;
+}
+
+export interface HomeAnnouncementTrashedFileRowDto {
+    id: number;
+    temin_no: string | null;
+    konu: string | null;
+    updated_at: string | null;
+}
+
+export interface HomeAnnouncementsDataDto {
+    systemLogs: HomeAnnouncementLogRowDto[];
+    recentFiles: HomeAnnouncementRecentFileRowDto[];
+    trashedFiles: HomeAnnouncementTrashedFileRowDto[];
+}
+
+export interface HomeReferenceMetaDto {
+    asamalar: Record<string, unknown>[];
+    harcamaYetkilisi: {
+        ad_soyad: string;
+        unvan: string | null;
+    } | null;
+}
+
+export interface HomePriceResearchItemDto {
+    id: number;
+    temin_no: string;
+    konu: string;
+    birim_adi: string;
+    yaklasik_maliyet: number;
+    tur: string;
+    dosya_acilis_tarihi?: string;
+    toplam_teklif_sayisi: number;
+    gecerli_teklif_sayisi: number;
+    en_dusuk_teklif: number | null;
+    kazanan_firma: string | null;
+    kazanan_tutar: number | null;
 }
 
 export interface MaliYonetimFaturaSaveInputDto {
@@ -2263,10 +2418,13 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             id: number,
             data: Record<string, unknown>,
         ): Promise<ProcurementIpcResponse<KurumMutationResult>> {
-            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.KURUM_SAVE, {
-                id,
-                data,
-            } satisfies KurumSaveInputDto);
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURUM_SAVE,
+                {
+                    id,
+                    data,
+                } satisfies KurumSaveInputDto,
+            );
         },
         async createKurum(
             data?: Record<string, unknown>,
@@ -2285,7 +2443,9 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             });
         },
         // Bütçe Kodları İstemci Metotları
-        async listButceKodlar(): Promise<ProcurementIpcResponse<ButceKodDto[]>> {
+        async listButceKodlar(): Promise<
+            ProcurementIpcResponse<ButceKodDto[]>
+        > {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.BUTCEKOD_LIST);
         },
         async createButceKod(
@@ -2537,7 +2697,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             snapshotJson: string,
         ): Promise<ProcurementIpcResponse<{ version: number }>> {
             return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_RECORD_CALCULATION_REVISION,
+                IPC_PROCUREMENT_CHANNELS
+                    .DOSYA_DETAIL_RECORD_CALCULATION_REVISION,
                 { dosyaId, baslik, snapshotJson },
             );
         },
@@ -2584,7 +2745,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             dosyaId?: string | number | null,
         ): Promise<ProcurementIpcResponse<EvrakAkisiResolvedDossierDto>> {
             return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_RESOLVE_EVRAK_AKISI_DOSSIER,
+                IPC_PROCUREMENT_CHANNELS
+                    .DOSYA_DETAIL_RESOLVE_EVRAK_AKISI_DOSSIER,
                 { dosyaId },
             );
         },
@@ -2696,7 +2858,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             }>
         > {
             return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_KOMISYON_WITH_SABLONS,
+                IPC_PROCUREMENT_CHANNELS
+                    .DOSYA_DETAIL_LIST_KOMISYON_WITH_SABLONS,
             );
         },
         async getMalzemeExcelExportBundle(dosyaId: number): Promise<
@@ -2801,7 +2964,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             isMaliyet: boolean,
         ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
             return ipcRenderer.invoke(
-                IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_LIST_GLOBAL_KOMISYON_MEMBERS,
+                IPC_PROCUREMENT_CHANNELS
+                    .DOSYA_DETAIL_LIST_GLOBAL_KOMISYON_MEMBERS,
                 { isMaliyet },
             );
         },
@@ -2924,6 +3088,43 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.DOSYA_DETAIL_UPDATE_FATURA_BELGE,
                 input,
+            );
+        },
+        async getHomeDashboardStats(
+            input?: HomeDashboardStatsInputDto,
+        ): Promise<ProcurementIpcResponse<HomeDashboardStatsDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.HOME_GET_DASHBOARD_STATS,
+                input ?? {},
+            );
+        },
+        async getHomeActiveDosyaSummary(
+            dossierId: number,
+        ): Promise<ProcurementIpcResponse<HomeActiveDosyaSummaryDto | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.HOME_GET_ACTIVE_DOSYA_SUMMARY,
+                { dossierId },
+            );
+        },
+        async listHomeAnnouncementsData(): Promise<
+            ProcurementIpcResponse<HomeAnnouncementsDataDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.HOME_LIST_ANNOUNCEMENTS_DATA,
+            );
+        },
+        async getHomeReferenceMeta(): Promise<
+            ProcurementIpcResponse<HomeReferenceMetaDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.HOME_GET_REFERENCE_META,
+            );
+        },
+        async listHomePriceResearchTable(): Promise<
+            ProcurementIpcResponse<HomePriceResearchItemDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.HOME_LIST_PRICE_RESEARCH_TABLE,
             );
         },
     };
