@@ -1,59 +1,20 @@
 import { useState, useCallback } from 'react'
+import type { KurumDto } from '@temin360/direct-procurement-core'
 import { useSettingsStore } from '../../store/settingsStore'
 import { emitAppEvent } from '../../utils/appEvents'
 import { InstitutionalHeaderProvider } from '@temin360/document-templates'
 import { documentPreloadService } from '../../services/documentPreloadService'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
-export interface KurumVerisi {
-  id?: number
-  kurum_adi?: string
-  kurum_anteti?: string
-  makam_adi?: string
-  sunulacak_makam_secimi?: 'kurum' | 'makam'
-  sunulacak_kurum_adi?: string
-  makam_adi_custom?: string
-  ust_kurum_adi?: string
-  logo_sol?: string
-  logo_sag?: string
-  logo_kurum?: string
-  limit_tipi?: string
-  finansman_kodu?: string
-  kurum_tipi?: string
-  alt_kurum_tipi?: string
-  alt_kurum_ozel_tanim?: string
-  alt_kurum_bizim?: string
-  alt_kurum_bulunma?: string
-  alt_kurum_sizin?: string
-  alt_kurum_onun?: string
-  alt_kurum_onlarin?: string
-  ebutce_kodu?: string
-  say2000i_kodu?: string
-  fonksiyonel_kod?: string
-  muhasebe_birim_kodu?: string
-  muhasebe_birim_adi?: string
-  harcama_birim_kodu?: string
-  harcama_birim_adi?: string
-  dtvt_kodu?: string
-  detsis_kodu?: string
-  konu_ortalama_siniri?: string
-  adres?: string
-  ilce?: string
-  posta_kodu?: string
-  il?: string
-  telefon?: string
-  faks?: string
-  eposta?: string
-  kep_adresi?: string
-  web_sitesi?: string
-  kurum_baskani?: string
-  baskan_unvani?: string
-  harcama_yetkilisi?: string
-  created_by?: number | null
-  created_at?: string
-  updated_by?: number | null
-  updated_at?: string
-  is_active?: number
-  is_deleted?: number
+export type KurumVerisi = KurumDto
+
+function unwrapErrorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === 'object' && 'message' in error) {
+    const msg = (error as { message?: unknown }).message
+    if (typeof msg === 'string' && msg.trim()) return msg
+  }
+  if (typeof error === 'string' && error.trim()) return error
+  return fallback
 }
 
 export function useKurumHooks() {
@@ -63,52 +24,47 @@ export function useKurumHooks() {
   const [isLoadingKurum, setIsLoadingKurum] = useState(true)
 
   const fetchKurum = useCallback(
-    async (targetId?: number) => {
+    async (targetId?: number): Promise<void> => {
       setIsLoadingKurum(true)
       try {
         const currentId = targetId || activeKurumId || 1
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Kurum WHERE id = ?',
-          [currentId]
-        )
-        let baseRow: KurumVerisi | null = null
-        if (res.success && res.data && res.data.length > 0) {
-          baseRow = { ...res.data[0] }
-        } else {
-          // Fallback to first available or default
-          const allRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT * FROM TANIM_Kurum ORDER BY id ASC LIMIT 1'
-          )
-          if (allRes.success && allRes.data && allRes.data.length > 0) {
-            baseRow = { ...allRes.data[0] }
-          } else {
-            baseRow = {
-              id: 1,
-              kurum_adi: '',
-              kurum_anteti: '[""]',
-              limit_tipi: 'diger',
-              finansman_kodu: '5',
-              alt_kurum_tipi: 'belediye'
-            }
-          }
-        }
+        const client = getProcurementClient()
+        const res = await client.getKurum(currentId)
+
+        let baseRow: KurumVerisi | null =
+          res.success && res.data
+            ? { ...res.data }
+            : {
+                id: 1,
+                kurum_adi: '',
+                kurum_anteti: '[""]',
+                limit_tipi: 'diger',
+                finansman_kodu: '5',
+                alt_kurum_tipi: 'belediye'
+              }
 
         // Cross-fallback: if any critical administrative fields are blank in TANIM_Kurum, pull from settings
         if (baseRow) {
           try {
             const settings = await window.electron.ipcRenderer.invoke('db:get-settings')
             if (settings) {
-              if (!baseRow.kurum_baskani && settings.kurumBaskani) baseRow.kurum_baskani = settings.kurumBaskani
-              if (!baseRow.baskan_unvani && settings.baskanUnvani) baseRow.baskan_unvani = settings.baskanUnvani
-              if (!baseRow.harcama_yetkilisi && settings.harcamaYetkilisi) baseRow.harcama_yetkilisi = settings.harcamaYetkilisi
-              if (!baseRow.sunulacak_makam_secimi && settings.sunulacakMakamSecimi) baseRow.sunulacak_makam_secimi = settings.sunulacakMakamSecimi
-              if (!baseRow.sunulacak_kurum_adi && settings.sunulacakKurumAdi) baseRow.sunulacak_kurum_adi = settings.sunulacakKurumAdi
-              if (!baseRow.makam_adi_custom && settings.makamAdiCustom) baseRow.makam_adi_custom = settings.makamAdiCustom
+              if (!baseRow.kurum_baskani && settings.kurumBaskani)
+                baseRow.kurum_baskani = settings.kurumBaskani
+              if (!baseRow.baskan_unvani && settings.baskanUnvani)
+                baseRow.baskan_unvani = settings.baskanUnvani
+              if (!baseRow.harcama_yetkilisi && settings.harcamaYetkilisi)
+                baseRow.harcama_yetkilisi = settings.harcamaYetkilisi
+              if (!baseRow.sunulacak_makam_secimi && settings.sunulacakMakamSecimi)
+                baseRow.sunulacak_makam_secimi = settings.sunulacakMakamSecimi
+              if (!baseRow.sunulacak_kurum_adi && settings.sunulacakKurumAdi)
+                baseRow.sunulacak_kurum_adi = settings.sunulacakKurumAdi
+              if (!baseRow.makam_adi_custom && settings.makamAdiCustom)
+                baseRow.makam_adi_custom = settings.makamAdiCustom
               if (!baseRow.makam_adi && settings.makamAdi) baseRow.makam_adi = settings.makamAdi
             }
-          } catch {}
+          } catch {
+            // Settings fallback optional
+          }
 
           // Legacy data backward compatibility for muhatap fields
           if (baseRow.makam_adi) {
@@ -125,17 +81,7 @@ export function useKurumHooks() {
           setKurumData(baseRow)
         }
 
-        // Also fetch all kurumlar list with resilient fallback
-        let listRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Kurum WHERE is_deleted = 0 OR is_deleted IS NULL ORDER BY id ASC'
-        )
-        if (!listRes.success) {
-          listRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT * FROM TANIM_Kurum ORDER BY id ASC'
-          )
-        }
+        const listRes = await client.listKurumlar()
         if (listRes.success && listRes.data) {
           setAllKurumlar(listRes.data)
         }
@@ -150,106 +96,15 @@ export function useKurumHooks() {
   )
 
   const saveKurum = useCallback(
-    async (data: KurumVerisi, targetId?: number) => {
+    async (data: KurumVerisi, targetId?: number): Promise<boolean> => {
       try {
         const idToUpdate = targetId || data.id || activeKurumId || 1
-        const validColumns = new Set([
-          'kurum_adi',
-          'kurum_anteti',
-          'makam_adi',
-          'ust_kurum_adi',
-          'logo_sol',
-          'logo_sag',
-          'logo_kurum',
-          'limit_tipi',
-          'finansman_kodu',
-          'kurum_tipi',
-          'alt_kurum_tipi',
-          'alt_kurum_ozel_tanim',
-          'alt_kurum_bizim',
-          'alt_kurum_bulunma',
-          'alt_kurum_sizin',
-          'alt_kurum_onun',
-          'alt_kurum_onlarin',
-          'ebutce_kodu',
-          'say2000i_kodu',
-          'fonksiyonel_kod',
-          'muhasebe_birim_kodu',
-          'muhasebe_birim_adi',
-          'harcama_birim_kodu',
-          'harcama_birim_adi',
-          'dtvt_kodu',
-          'detsis_kodu',
-          'konu_ortalama_siniri',
-          'adres',
-          'ilce',
-          'posta_kodu',
-          'il',
-          'telefon',
-          'faks',
-          'eposta',
-          'kep_adresi',
-          'web_sitesi',
-          'kurum_baskani',
-          'baskan_unvani',
-          'harcama_yetkilisi',
-          'sunulacak_makam_secimi',
-          'sunulacak_kurum_adi',
-          'makam_adi_custom',
-          'is_deleted',
-          'created_at',
-          'updated_at'
-        ])
-
-        const keys = Object.keys(data).filter((k) => k !== 'id' && validColumns.has(k))
-        const values = keys.map((k) => data[k as keyof KurumVerisi] ?? '')
-
-        // Check if record exists in TANIM_Kurum
-        const checkRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id FROM TANIM_Kurum WHERE id = ?',
-          [idToUpdate]
-        )
-        const rowExists = checkRes.success && Array.isArray(checkRes.data) && checkRes.data.length > 0
-
-        let res: any
-        if (rowExists) {
-          const setClause = keys.map((k) => `${k} = ?`).join(', ')
-          try {
-            res = await window.electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE TANIM_Kurum SET ${setClause}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-              [...values, idToUpdate]
-            )
-            if (!res.success && res.error && res.error.includes('updated_at')) {
-              res = await window.electron.ipcRenderer.invoke(
-                'db:run',
-                `UPDATE TANIM_Kurum SET ${setClause} WHERE id = ?`,
-                [...values, idToUpdate]
-              )
-            }
-          } catch {
-            res = await window.electron.ipcRenderer.invoke(
-              'db:run',
-              `UPDATE TANIM_Kurum SET ${setClause} WHERE id = ?`,
-              [...values, idToUpdate]
-            )
-          }
-        } else {
-          const insertCols = ['id', ...keys]
-          const placeholders = insertCols.map(() => '?').join(', ')
-          res = await window.electron.ipcRenderer.invoke(
-            'db:run',
-            `INSERT INTO TANIM_Kurum (${insertCols.join(', ')}) VALUES (${placeholders})`,
-            [idToUpdate, ...values]
-          )
-        }
-
+        const res = await getProcurementClient().saveKurum(idToUpdate, data)
         if (!res.success) {
-          throw new Error(res.error || 'Güncelleme hatası')
+          throw new Error(unwrapErrorMessage(res.error, 'Güncelleme hatası'))
         }
 
-        // Always sync active institution with settings table
+        // Always sync active institution with settings table (vault-aware main handler)
         const activeNum = Number(activeKurumId || 1)
         const updatedNum = Number(idToUpdate || 1)
         if (activeNum === updatedNum || !activeKurumId) {
@@ -297,20 +152,15 @@ export function useKurumHooks() {
   )
 
   const switchActiveKurum = useCallback(
-    async (id: number) => {
+    async (id: number): Promise<boolean> => {
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Kurum WHERE id = ?',
-          [id]
-        )
-        if (!res.success || !res.data || res.data.length === 0) {
+        const res = await getProcurementClient().getKurum(id)
+        if (!res.success || !res.data || (res.data.id !== undefined && res.data.id !== id)) {
           throw new Error('Seçilen kurum profili bulunamadı.')
         }
 
-        const targetKurum: KurumVerisi = res.data[0]
+        const targetKurum: KurumVerisi = res.data
 
-        // Update settings in database
         await window.electron.ipcRenderer.invoke('db:save-settings', {
           activeKurumId: String(id),
           institutionName: targetKurum.kurum_adi || '',
@@ -344,52 +194,14 @@ export function useKurumHooks() {
   )
 
   const createKurumProfile = useCallback(
-    async (data: Partial<KurumVerisi>, switchImmediately: boolean = true) => {
+    async (data: Partial<KurumVerisi>, switchImmediately: boolean = true): Promise<number> => {
       try {
-        const payload: KurumVerisi = {
-          kurum_adi: data.kurum_adi || 'Yeni Kurum Profili',
-          makam_adi: data.makam_adi || '',
-          sunulacak_makam_secimi: data.sunulacak_makam_secimi || 'makam',
-          sunulacak_kurum_adi: data.sunulacak_kurum_adi || '',
-          makam_adi_custom: data.makam_adi_custom || '',
-          ust_kurum_adi: data.ust_kurum_adi || '',
-          kurum_anteti: data.kurum_anteti || '[""]',
-          limit_tipi: data.limit_tipi || 'diger',
-          finansman_kodu: data.finansman_kodu || '5',
-          kurum_tipi: data.kurum_tipi || '',
-          alt_kurum_tipi: data.alt_kurum_tipi || 'belediye',
-          detsis_kodu: data.detsis_kodu || '',
-          ebutce_kodu: data.ebutce_kodu || '',
-          say2000i_kodu: data.say2000i_kodu || '',
-          telefon: data.telefon || '',
-          eposta: data.eposta || '',
-          adres: data.adres || '',
-          kurum_baskani: data.kurum_baskani || '',
-          baskan_unvani: data.baskan_unvani || '',
-          harcama_yetkilisi: data.harcama_yetkilisi || '',
-          logo_kurum: data.logo_kurum || '',
-          logo_sol: data.logo_sol || '',
-          logo_sag: data.logo_sag || '',
-          is_active: 1,
-          is_deleted: 0
-        }
-
-        const keys = Object.keys(payload)
-        const placeholders = keys.map(() => '?').join(', ')
-        const values = Object.values(payload)
-
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO TANIM_Kurum (${keys.join(', ')}) VALUES (${placeholders})`,
-          values
-        )
-
+        const res = await getProcurementClient().createKurum(data)
         if (!res.success) {
-          throw new Error(res.error || 'Yeni kurum profili eklenemedi')
+          throw new Error(unwrapErrorMessage(res.error, 'Yeni kurum profili eklenemedi'))
         }
 
-        const newId = Number(res.lastInsertRowid)
-
+        const newId = Number(res.data.id)
         if (switchImmediately && newId) {
           await switchActiveKurum(newId)
         } else {
@@ -406,46 +218,11 @@ export function useKurumHooks() {
   )
 
   const deleteKurumProfile = useCallback(
-    async (id: number) => {
+    async (id: number): Promise<boolean> => {
       try {
-        if (id === activeKurumId) {
-          throw new Error(
-            'Aktif olan kurum profili silinemez. Lütfen önce başka bir profile geçiş yapın.'
-          )
-        }
-
-        const countRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT COUNT(*) as total FROM TANIM_Kurum WHERE is_deleted = 0 OR is_deleted IS NULL'
-        )
-        if (countRes.success && countRes.data && countRes.data[0]?.total <= 1) {
-          throw new Error('Sistemde en az bir kurum profili kalmalıdır.')
-        }
-
-        let res: any
-        try {
-          res = await window.electron.ipcRenderer.invoke(
-            'db:run',
-            'UPDATE TANIM_Kurum SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            [id]
-          )
-          if (!res.success && res.error && res.error.includes('updated_at')) {
-            res = await window.electron.ipcRenderer.invoke(
-              'db:run',
-              'UPDATE TANIM_Kurum SET is_deleted = 1 WHERE id = ?',
-              [id]
-            )
-          }
-        } catch {
-          res = await window.electron.ipcRenderer.invoke(
-            'db:run',
-            'DELETE FROM TANIM_Kurum WHERE id = ?',
-            [id]
-          )
-        }
-
+        const res = await getProcurementClient().deleteKurum(id, activeKurumId)
         if (!res.success) {
-          throw new Error(res.error || 'Profil silinemedi.')
+          throw new Error(unwrapErrorMessage(res.error, 'Profil silinemedi.'))
         }
 
         await fetchKurum()
