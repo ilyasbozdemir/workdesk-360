@@ -1,4 +1,5 @@
 import { validateDogrudanTeminPayload } from './hariciAktarimSchema'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 import type {
   BatchSyncResult,
   DogrudanTeminDosyasi,
@@ -390,18 +391,9 @@ export async function fetchExistingDossiers(): Promise<ExistingDossierSummary[]>
     if (!window.electron?.ipcRenderer) {
       return []
     }
-    const res = await window.electron.ipcRenderer.invoke(
-      'db:query',
-      `SELECT id, temin_no, ekap_no, konu, butce_yili, durum_asama_id, yaklasik_maliyet, created_at,
-              kayit_kaynagi, kaynak_kayit_id, is_locked, lock_reason
-       FROM DATA_TeminDosyasi
-       WHERE is_deleted = 0
-       ORDER BY id DESC
-       LIMIT 1000`
-    )
-    if (Array.isArray(res)) return res as ExistingDossierSummary[]
-    if (res && Array.isArray((res as { data?: unknown }).data)) {
-      return (res as { data: ExistingDossierSummary[] }).data
+    const res = await getProcurementClient().listSystemHariciDossiers()
+    if (res.success && Array.isArray(res.data)) {
+      return res.data as ExistingDossierSummary[]
     }
     return []
   } catch (err) {
@@ -415,20 +407,9 @@ export async function searchDossiers(query: string): Promise<ExistingDossierSumm
     if (!window.electron?.ipcRenderer || !query.trim()) {
       return []
     }
-    const pattern = `%${query.trim()}%`
-    const res = await window.electron.ipcRenderer.invoke(
-      'db:query',
-      `SELECT id, temin_no, ekap_no, konu, butce_yili, durum_asama_id, yaklasik_maliyet, created_at,
-              kayit_kaynagi, kaynak_kayit_id, is_locked, lock_reason
-       FROM DATA_TeminDosyasi
-       WHERE is_deleted = 0 AND (temin_no LIKE ? OR ekap_no LIKE ? OR konu LIKE ?)
-       ORDER BY id DESC
-       LIMIT 50`,
-      [pattern, pattern, pattern]
-    )
-    if (Array.isArray(res)) return res as ExistingDossierSummary[]
-    if (res && Array.isArray((res as { data?: unknown }).data)) {
-      return (res as { data: ExistingDossierSummary[] }).data
+    const res = await getProcurementClient().searchSystemHariciDossiers(query)
+    if (res.success && Array.isArray(res.data)) {
+      return res.data as ExistingDossierSummary[]
     }
     return []
   } catch (err) {
@@ -961,14 +942,16 @@ export async function executeDossierEzmeSync(
 
     // 6. ATOMİK TRANZAKSİYON YÜRÜTME (SQLite BEGIN TRANSACTION -> RUN ALL -> COMMIT / ROLLBACK)
     if (txQueries.length > 0) {
-      const txResult = await ipc.invoke('db:transaction', txQueries)
-      if (!txResult || !txResult.success) {
+      const txResult = await getProcurementClient().executeSystemHariciTx({
+        queries: txQueries
+      })
+      if (!txResult.success) {
         throw new Error(
-          txResult?.error || 'Veritabanı tranzaksiyonu başarısız oldu (Değişiklikler geri alındı).'
+          txResult.error.message || 'Veritabanı tranzaksiyonu başarısız oldu (Değişiklikler geri alındı).'
         )
       }
       if (isNew) {
-        finalDosyaId = Number(txResult.rootInsertRowid || txResult.lastInsertRowid || 0)
+        finalDosyaId = Number(txResult.data.rootInsertRowid || txResult.data.lastInsertRowid || 0)
       }
     }
 
@@ -1296,14 +1279,13 @@ export async function toggleDossierLock(
   isLocked: boolean,
   reason?: string
 ): Promise<boolean> {
-  const ipc = window.electron?.ipcRenderer
-  if (!ipc) return false
-  const res = await ipc.invoke(
-    'db:run',
-    'UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [isLocked ? 1 : 0, isLocked ? reason || 'Kullanıcı tarafından kilitlendi' : null, dosyaId]
-  )
-  return Boolean(res?.success)
+  if (!window.electron?.ipcRenderer) return false
+  const res = await getProcurementClient().toggleSystemDosyaLock({
+    dosyaId,
+    isLocked,
+    reason
+  })
+  return res.success
 }
 
 /**

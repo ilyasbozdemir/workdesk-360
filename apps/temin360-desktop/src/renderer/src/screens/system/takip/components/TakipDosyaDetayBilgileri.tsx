@@ -42,6 +42,7 @@ import { formatMoney } from '@renderer/utils/formatters'
 import { formatDate } from '../../../../utils/formatters'
 import { APP_ROUTES } from '../../../../constants/routeConstants'
 import { AktarimDurumBadge } from '../../../dosyalar/components/Badges'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 
 interface TakipDosyaDetayBilgileriProps {
   activeDosya: any
@@ -94,11 +95,10 @@ export function TakipDosyaDetayBilgileri({
   const handleChangeHesaplamaEsasi = async (newEsas: string) => {
     if (!d.id || !(window as any).electron?.ipcRenderer) return
     try {
-      await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET hesaplama_esasi = ? WHERE id = ?',
-        [newEsas, d.id]
-      )
+      await getProcurementClient().updateSystemDosyaHesaplamaEsasi({
+        dosyaId: d.id,
+        hesaplamaEsasi: newEsas
+      })
       await fetchCanonicalDossierPricing(d.id)
       await queryClient.invalidateQueries({ queryKey: ['takip_dosya'] })
       await queryClient.invalidateQueries({ queryKey: ['dosyalar'] })
@@ -116,11 +116,10 @@ export function TakipDosyaDetayBilgileri({
     if (val === null) return
     if (!d.id || !(window as any).electron?.ipcRenderer) return
     try {
-      await (window as any).electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET kaynak_kayit_id = ?, kayit_kaynagi = COALESCE(kayit_kaynagi, ?) WHERE id = ?',
-        [val.trim(), 'eski_sistem', d.id]
-      )
+      await getProcurementClient().updateSystemDosyaKaynakId({
+        dosyaId: d.id,
+        kaynakKayitId: val.trim()
+      })
       await queryClient.invalidateQueries({ queryKey: ['takip_dosya'] })
       await queryClient.invalidateQueries({ queryKey: ['dosyalar'] })
       emitAppEvent('dossier:updated', { dosyaId: d.id })

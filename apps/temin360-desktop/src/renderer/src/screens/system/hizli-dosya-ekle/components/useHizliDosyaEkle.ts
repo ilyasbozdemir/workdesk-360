@@ -14,6 +14,7 @@ import {
 } from './hizliDosyaEkle.types'
 import { readFromClipboard } from '../../../../utils/copyToClipboard'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 
 export function useHizliDosyaEkle() {
   const queryClient = useQueryClient()
@@ -68,16 +69,12 @@ export function useHizliDosyaEkle() {
       }
       setIsSaving(true)
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [row.id]
-        )
+        const res = await getProcurementClient().softDeleteSystemHizliDosya(row.id!)
         if (res.success) {
           queryClient.invalidateQueries({ queryKey: ['dosyalar'] })
         } else {
           await dialogs.alert({
-            message: 'Silme işlemi başarısız oldu: ' + res.error,
+            message: 'Silme işlemi başarısız oldu: ' + res.error.message,
             variant: 'danger'
           })
           return
@@ -116,16 +113,7 @@ export function useHizliDosyaEkle() {
   const loadExisting = useCallback(async () => {
     setIsLoading(true)
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT id, temin_no, ekap_no, konu, isin_aciklamasi, ihale_tipi, ihale_sekli,
-                dosya_acilis_tarihi, son_teklif_verme_tarihi, teslim_tarihi, status, tur
-         FROM DATA_TeminDosyasi
-         WHERE is_deleted = 0
-         ORDER BY COALESCE(dosya_acilis_tarihi, created_at) DESC, id DESC
-         LIMIT ?`,
-        [loadLimit]
-      )
+      const res = await getProcurementClient().listSystemHizliDosyalar(loadLimit)
       if (res.success) {
         const loaded: DosyaRow[] = res.data.map((d: any) => ({
           _key: Math.random().toString(36).slice(2),
@@ -151,7 +139,7 @@ export function useHizliDosyaEkle() {
         setResult(null)
       } else {
         await dialogs.alert({
-          message: 'Kayıtlar yüklenemedi: ' + res.error,
+          message: 'Kayıtlar yüklenemedi: ' + res.error.message,
           variant: 'danger'
         })
       }
@@ -193,30 +181,22 @@ export function useHizliDosyaEkle() {
 
     for (const row of toInsert) {
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO DATA_TeminDosyasi
-            (temin_no, ekap_no, konu, isin_aciklamasi, ihale_tipi, ihale_sekli,
-             dosya_acilis_tarihi, son_teklif_verme_tarihi, teslim_tarihi, status, tur, is_deleted)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-          [
-            row.dosya_no || null,
-            row.dt_no || null,
-            row.dosya_adi.trim(),
-            row.aciklama || null,
-            'Doğrudan Temin',
-            row.temin_sekli || '22/d',
-            row.dosya_acilis_tarihi || null,
-            row.son_teklif_verme_tarihi || null,
-            row.teslim_tarihi || null,
-            mapStatus(row.surec_asamasi),
-            mapTur(row.temin_turu)
-          ]
-        )
+        const res = await getProcurementClient().insertSystemHizliDosya({
+          dosya_no: row.dosya_no || null,
+          dt_no: row.dt_no || null,
+          dosya_adi: row.dosya_adi.trim(),
+          aciklama: row.aciklama || null,
+          temin_sekli: row.temin_sekli || '22/d',
+          dosya_acilis_tarihi: row.dosya_acilis_tarihi || null,
+          son_teklif_verme_tarihi: row.son_teklif_verme_tarihi || null,
+          teslim_tarihi: row.teslim_tarihi || null,
+          status: mapStatus(row.surec_asamasi),
+          tur: mapTur(row.temin_turu)
+        })
         if (res.success) {
           insertCount++
         } else {
-          errors.push(`EKLE "${row.dosya_adi}" - ${res.error}`)
+          errors.push(`EKLE "${row.dosya_adi}" - ${res.error.message}`)
         }
       } catch (err: unknown) {
         errors.push(`EKLE "${row.dosya_adi}" - ${err instanceof Error ? err.message : String(err)}`)
@@ -225,34 +205,24 @@ export function useHizliDosyaEkle() {
 
     for (const row of toUpdate) {
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `UPDATE DATA_TeminDosyasi SET
-            temin_no = ?, ekap_no = ?, konu = ?, isin_aciklamasi = ?,
-            ihale_tipi = ?, ihale_sekli = ?,
-            dosya_acilis_tarihi = ?, son_teklif_verme_tarihi = ?, teslim_tarihi = ?,
-            status = ?, tur = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = ?`,
-          [
-            row.dosya_no || null,
-            row.dt_no || null,
-            row.dosya_adi.trim(),
-            row.aciklama || null,
-            'Doğrudan Temin',
-            row.temin_sekli || '22/d',
-            row.dosya_acilis_tarihi || null,
-            row.son_teklif_verme_tarihi || null,
-            row.teslim_tarihi || null,
-            mapStatus(row.surec_asamasi),
-            mapTur(row.temin_turu),
-            row.id
-          ]
-        )
+        const res = await getProcurementClient().updateSystemHizliDosya({
+          id: row.id,
+          dosya_no: row.dosya_no || null,
+          dt_no: row.dt_no || null,
+          dosya_adi: row.dosya_adi.trim(),
+          aciklama: row.aciklama || null,
+          temin_sekli: row.temin_sekli || '22/d',
+          dosya_acilis_tarihi: row.dosya_acilis_tarihi || null,
+          son_teklif_verme_tarihi: row.son_teklif_verme_tarihi || null,
+          teslim_tarihi: row.teslim_tarihi || null,
+          status: mapStatus(row.surec_asamasi),
+          tur: mapTur(row.temin_turu)
+        })
         if (res.success) {
           updateCount++
           setRows((prev) => prev.map((r) => (r._key === row._key ? { ...r, _dirty: false } : r)))
         } else {
-          errors.push(`GÜNCELLE "${row.dosya_adi}" - ${res.error}`)
+          errors.push(`GÜNCELLE "${row.dosya_adi}" - ${res.error.message}`)
         }
       } catch (err: unknown) {
         errors.push(
@@ -433,15 +403,11 @@ export function useHizliDosyaEkle() {
 
     for (const id of idsToDelete) {
       try {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [id]
-        )
+        const res = await getProcurementClient().softDeleteSystemHizliDosya(id)
         if (res.success) {
           deletedCount++
         } else {
-          errors.push(`ID #${id} silinemedi: ${res.error}`)
+          errors.push(`ID #${id} silinemedi: ${res.error.message}`)
         }
       } catch (err: unknown) {
         errors.push(`ID #${id} silinemedi: ${err instanceof Error ? err.message : String(err)}`)

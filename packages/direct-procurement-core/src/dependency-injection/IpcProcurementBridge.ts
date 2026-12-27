@@ -232,6 +232,37 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // System / Mevzuat / Takip / Hızlı Dosya / Harici Aktarım Kanalları
+    SYSTEM_KIK_LIMIT_LIST: "procurement:system:kik-limit-list",
+    SYSTEM_KIK_LIMIT_UPSERT: "procurement:system:kik-limit-upsert",
+    SYSTEM_KIK_LIMIT_DELETE: "procurement:system:kik-limit-delete",
+    SYSTEM_MALI_LIST_KOD_SOZLUGU: "procurement:system:mali-list-kod-sozlugu",
+    SYSTEM_MALI_SAVE_KOD_SOZLUGU: "procurement:system:mali-save-kod-sozlugu",
+    SYSTEM_LIST_ASAMALAR: "procurement:system:list-asamalar",
+    SYSTEM_GET_STARRED_DOCS: "procurement:system:get-starred-docs",
+    SYSTEM_SET_STARRED_DOCS: "procurement:system:set-starred-docs",
+    SYSTEM_TAKIP_UPDATE_DOSYA: "procurement:system:takip-update-dosya",
+    SYSTEM_TAKIP_LIST_BELGELER: "procurement:system:takip-list-belgeler",
+    SYSTEM_TAKIP_LIST_ALL_BELGELER: "procurement:system:takip-list-all-belgeler",
+    SYSTEM_TAKIP_LIST_KOMISYONLAR: "procurement:system:takip-list-komisyonlar",
+    SYSTEM_TAKIP_TOGGLE_SIGN: "procurement:system:takip-toggle-sign",
+    SYSTEM_TAKIP_UPSERT_BELGE: "procurement:system:takip-upsert-belge",
+    SYSTEM_TAKIP_UPDATE_BELGE: "procurement:system:takip-update-belge",
+    SYSTEM_TAKIP_DELETE_BELGE: "procurement:system:takip-delete-belge",
+    SYSTEM_DOSYA_UPDATE_HESAPLAMA_ESASI:
+        "procurement:system:dosya-update-hesaplama-esasi",
+    SYSTEM_DOSYA_UPDATE_KAYNAK_ID: "procurement:system:dosya-update-kaynak-id",
+    SYSTEM_DOSYA_UPDATE_STAGE_STATUS:
+        "procurement:system:dosya-update-stage-status",
+    SYSTEM_DOSYA_TOGGLE_LOCK: "procurement:system:dosya-toggle-lock",
+    SYSTEM_DOSYA_PERSIST_PROGRESS: "procurement:system:dosya-persist-progress",
+    SYSTEM_HIZLI_DOSYA_LIST: "procurement:system:hizli-dosya-list",
+    SYSTEM_HIZLI_DOSYA_SOFT_DELETE: "procurement:system:hizli-dosya-soft-delete",
+    SYSTEM_HIZLI_DOSYA_INSERT: "procurement:system:hizli-dosya-insert",
+    SYSTEM_HIZLI_DOSYA_UPDATE: "procurement:system:hizli-dosya-update",
+    SYSTEM_HARICI_LIST_DOSSIERS: "procurement:system:harici-list-dossiers",
+    SYSTEM_HARICI_SEARCH_DOSSIERS: "procurement:system:harici-search-dossiers",
+    SYSTEM_HARICI_EXECUTE_TX: "procurement:system:harici-execute-tx",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -3505,6 +3536,246 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         ): Promise<ProcurementIpcResponse<{ applied: boolean }>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
+                input,
+            );
+        },
+        async listSystemKikLimits(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_KIK_LIMIT_LIST,
+            );
+        },
+        async upsertSystemKikLimit(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_KIK_LIMIT_UPSERT,
+                input,
+            );
+        },
+        async deleteSystemKikLimit(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_KIK_LIMIT_DELETE,
+                { id },
+            );
+        },
+        async listSystemMaliKodSozlugu(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_MALI_LIST_KOD_SOZLUGU,
+            );
+        },
+        async saveSystemMaliKodSozlugu(input: {
+            kodRows: Array<{ tur: string; kod: string; aciklama: string }>;
+            birimUpdates: Array<{ id: number; e_butce: string; say2000i: string }>;
+        }): Promise<ProcurementIpcResponse<{ saved: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_MALI_SAVE_KOD_SOZLUGU,
+                input,
+            );
+        },
+        async listSystemAsamalar(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_LIST_ASAMALAR,
+            );
+        },
+        async getSystemStarredDocs(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<{ starredDocs: string | null }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_GET_STARRED_DOCS,
+                { dosyaId },
+            );
+        },
+        async setSystemStarredDocs(input: {
+            dosyaId: number;
+            starredDocs: string;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_SET_STARRED_DOCS,
+                input,
+            );
+        },
+        async updateSystemTakipDosya(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_UPDATE_DOSYA,
+                input,
+            );
+        },
+        async listSystemTakipBelgeler(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_LIST_BELGELER,
+                { dosyaId },
+            );
+        },
+        async listSystemTakipAllBelgeler(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_LIST_ALL_BELGELER,
+            );
+        },
+        async listSystemTakipKomisyonlar(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_LIST_KOMISYONLAR,
+                { dosyaId },
+            );
+        },
+        async toggleSystemTakipSign(input: {
+            belgeId: number;
+            isSigned: number;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_TOGGLE_SIGN,
+                input,
+            );
+        },
+        async upsertSystemTakipBelge(input: {
+            dosyaId: number;
+            belgeAdi: string;
+            isSigned: boolean;
+            existingId?: number;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_UPSERT_BELGE,
+                input,
+            );
+        },
+        async updateSystemTakipBelge(input: {
+            belgeId: number;
+            patch: Record<string, any>;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_UPDATE_BELGE,
+                input,
+            );
+        },
+        async deleteSystemTakipBelge(
+            belgeId: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_TAKIP_DELETE_BELGE,
+                { belgeId },
+            );
+        },
+        async updateSystemDosyaHesaplamaEsasi(input: {
+            dosyaId: number;
+            hesaplamaEsasi: string;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_DOSYA_UPDATE_HESAPLAMA_ESASI,
+                input,
+            );
+        },
+        async updateSystemDosyaKaynakId(input: {
+            dosyaId: number;
+            kaynakKayitId: string;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_DOSYA_UPDATE_KAYNAK_ID,
+                input,
+            );
+        },
+        async updateSystemDosyaStageStatus(input: {
+            dosyaId: number;
+            stageId: number;
+            status: string;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_DOSYA_UPDATE_STAGE_STATUS,
+                input,
+            );
+        },
+        async toggleSystemDosyaLock(input: {
+            dosyaId: number;
+            isLocked: boolean;
+            reason?: string;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_DOSYA_TOGGLE_LOCK,
+                input,
+            );
+        },
+        async persistSystemDosyaProgress(input: {
+            dosyaId: number;
+            nextChecklist: Record<string, boolean>;
+            targetStageId: number;
+            targetStatus: string;
+        }): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_DOSYA_PERSIST_PROGRESS,
+                input,
+            );
+        },
+        async listSystemHizliDosyalar(
+            limit: number,
+        ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HIZLI_DOSYA_LIST,
+                { limit },
+            );
+        },
+        async softDeleteSystemHizliDosya(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HIZLI_DOSYA_SOFT_DELETE,
+                { id },
+            );
+        },
+        async insertSystemHizliDosya(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ inserted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HIZLI_DOSYA_INSERT,
+                input,
+            );
+        },
+        async updateSystemHizliDosya(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ updated: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HIZLI_DOSYA_UPDATE,
+                input,
+            );
+        },
+        async listSystemHariciDossiers(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_LIST_DOSSIERS,
+            );
+        },
+        async searchSystemHariciDossiers(
+            query: string,
+        ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_SEARCH_DOSSIERS,
+                { query },
+            );
+        },
+        async executeSystemHariciTx(input: {
+            queries: Array<{ sql: string; params?: unknown[] }>;
+        }): Promise<
+            ProcurementIpcResponse<{
+                rootInsertRowid?: number;
+                lastInsertRowid?: number;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_EXECUTE_TX,
                 input,
             );
         },

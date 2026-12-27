@@ -14,6 +14,7 @@ import { PresetModals } from './components/PresetModals'
 
 // Utilities
 import { normalizeForMatch, parseStatusAndName } from '../utils/statusUtils'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 export default function TaslakYoneticisi(): React.JSX.Element {
   const { data: sablonlar = [] } = useSablonlar()
@@ -46,14 +47,12 @@ export default function TaslakYoneticisi(): React.JSX.Element {
   // Sync active file starred docs from DB on mount/change
   React.useEffect(() => {
     if (!activeDosyaId) return
-    window.electron.ipcRenderer
-      .invoke('db:query', 'SELECT starred_docs FROM DATA_TeminDosyasi WHERE id = ?', [
-        activeDosyaId
-      ])
+    getProcurementClient()
+      .getSystemStarredDocs(activeDosyaId)
       .then((res) => {
-        if (res.success && res.data.length > 0) {
+        if (res.success && res.data) {
           try {
-            const docs = res.data[0].starred_docs ? JSON.parse(res.data[0].starred_docs) : []
+            const docs = res.data.starredDocs ? JSON.parse(res.data.starredDocs) : []
             setActiveStarredDocs(docs)
           } catch (e) {
             console.error('Failed to parse active file starred docs:', e)
@@ -209,11 +208,10 @@ export default function TaslakYoneticisi(): React.JSX.Element {
     } else {
       if (activeDosyaId) {
         setActiveStarredDocs(updated)
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          'UPDATE DATA_TeminDosyasi SET starred_docs = ? WHERE id = ?',
-          [JSON.stringify(updated), activeDosyaId]
-        )
+        await getProcurementClient().setSystemStarredDocs({
+          dosyaId: activeDosyaId,
+          starredDocs: JSON.stringify(updated)
+        })
       } else {
         saveStarred(updated)
       }
