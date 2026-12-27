@@ -202,11 +202,11 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     try {
       const nextLocked = item.isLocked ? 0 : 1
       const reason = nextLocked ? 'Aylık kapanış ve EKAP hazırlığı' : null
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-        [nextLocked, reason, item.id]
-      )
+      const res = await window.electron.ipcRenderer.invoke('procurement:closing:set-lock', {
+        id: item.id,
+        isLocked: nextLocked as 0 | 1,
+        lockReason: reason
+      })
       if (res && res.success === false) throw new Error(res.error)
       setStatusMessage(
         nextLocked
@@ -229,19 +229,17 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     try {
       // Önce kilitsiz durumda kapat, ardından kilitle (dossierLockGuard uyumu)
       if (!item.isClosed) {
-        const resClose = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `UPDATE DATA_TeminDosyasi SET status = 'kapandi', dosya_kapali_mi = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-          [item.id]
-        )
+        const resClose = await window.electron.ipcRenderer.invoke('procurement:closing:close', {
+          id: item.id
+        })
         if (resClose && resClose.success === false) throw new Error(resClose.error)
       }
       if (!item.isLocked) {
-        const resLock = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `UPDATE DATA_TeminDosyasi SET is_locked = 1, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-          ['Aylık kapanış ve EKAP hazırlığı tamamlandı', item.id]
-        )
+        const resLock = await window.electron.ipcRenderer.invoke('procurement:closing:set-lock', {
+          id: item.id,
+          isLocked: 1,
+          lockReason: 'Aylık kapanış ve EKAP hazırlığı tamamlandı'
+        })
         if (resLock && resLock.success === false) throw new Error(resLock.error)
       }
       setStatusMessage(`${item.teminNo} dosyası kapatıldı ve kilitlendi.`)
@@ -263,16 +261,12 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
       const item = items.find((i) => i.id === id)
       if (!item || item.isLocked) continue
       try {
-        await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `UPDATE DATA_TeminDosyasi SET status = 'kapandi', dosya_kapali_mi = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-          [id]
-        )
-        await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `UPDATE DATA_TeminDosyasi SET is_locked = 1, lock_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-          ['Toplu aylık kapanış ve EKAP hazırlığı', id]
-        )
+        await window.electron.ipcRenderer.invoke('procurement:closing:close', { id })
+        await window.electron.ipcRenderer.invoke('procurement:closing:set-lock', {
+          id,
+          isLocked: 1,
+          lockReason: 'Toplu aylık kapanış ve EKAP hazırlığı'
+        })
         done++
       } catch {
         // devam et
@@ -296,11 +290,11 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     setError(null)
     setStatusMessage(null)
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `UPDATE DATA_TeminDosyasi SET ekap_no = ?, is_ekap_sent = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-        [ekapNoInput.trim() || null, ekapSentInput ? 1 : 0, ekapEditing.id]
-      )
+      const res = await window.electron.ipcRenderer.invoke('procurement:closing:update-ekap', {
+        id: ekapEditing.id,
+        ekapNo: ekapNoInput.trim() || null,
+        isEkapSent: ekapSentInput ? 1 : 0
+      })
       if (res && res.success === false) throw new Error(res.error)
       setStatusMessage(`${ekapEditing.teminNo} için EKAP bilgileri güncellendi.`)
       setEkapEditing(null)

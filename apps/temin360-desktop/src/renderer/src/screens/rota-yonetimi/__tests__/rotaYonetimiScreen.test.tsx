@@ -130,6 +130,11 @@ describe('RotaYonetimiScreen — Şablon Rota & Canlı Önizleme Testleri', () =
   it('5. Rota editöründe yapılan değişiklikler DocumentRenderer önizleme verisine canlı aktarılır', async () => {
     render(<RotaYonetimiScreen />)
 
+    // Wait for initial async IPC loading effect to settle before editing form state
+    await waitFor(() => {
+      expect(window.electron.ipcRenderer.invoke).toHaveBeenCalled()
+    })
+
     const changeBtn = screen.getByText('Onaylayan Değiştir')
     fireEvent.click(changeBtn)
 
