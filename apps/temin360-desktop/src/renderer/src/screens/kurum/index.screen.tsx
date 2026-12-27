@@ -27,6 +27,7 @@ import { useSettingsStore } from '../../store/settingsStore'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { useTabStore } from '../../store/tabStore'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 import BirimlerScreen from '../birimler/index.screen'
 import PersonelScreen from '../personel/index.screen'
@@ -170,9 +171,9 @@ export default function KurumScreen(): React.JSX.Element {
 
   // Load sözlük data
   useEffect(() => {
-    window.electron.ipcRenderer
-      .invoke('db:query', 'SELECT * FROM TANIM_KodSozlugu WHERE aktif_mi = 1')
-      .then((res: any) => {
+    getProcurementClient()
+      .listKurumKodSozlugu()
+      .then((res) => {
         if (res.success && res.data) {
           setSozlukData(res.data)
         }

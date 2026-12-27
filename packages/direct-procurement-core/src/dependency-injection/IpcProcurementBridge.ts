@@ -181,6 +181,9 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURUM_SAVE: "procurement:kurum:save",
     KURUM_CREATE: "procurement:kurum:create",
     KURUM_DELETE: "procurement:kurum:delete",
+    KURUM_LIST_BUTCE_ODENEK: "procurement:kurum:list-butce-odenek",
+    KURUM_DELETE_BUTCE_ODENEK: "procurement:kurum:delete-butce-odenek",
+    KURUM_LIST_KOD_SOZLUGU: "procurement:kurum:list-kod-sozlugu",
     // Bütçe Kodları Tanım Kanalları
     BUTCEKOD_LIST: "procurement:butcekod:list",
     BUTCEKOD_CREATE: "procurement:butcekod:create",
@@ -551,6 +554,29 @@ export interface KurumSaveInputDto {
 
 export interface KurumMutationResult {
     id: number;
+}
+
+export interface KurumButceOdenekDto {
+    id?: number;
+    birim_id?: number;
+    birim_adi: string;
+    kurumsal_kod?: string;
+    butce_kodu: string;
+    butce_kalemi: string;
+    butce_turu: string;
+    butce_yili: number;
+    yillik_odenek: number;
+    aciklama?: string;
+}
+
+export interface KurumKodSozluguDto {
+    id?: number;
+    tur?: string;
+    kod?: string;
+    aciklama?: string;
+    ust_kod?: string | null;
+    aktif_mi?: number;
+    [key: string]: unknown;
 }
 
 export interface ButceKodDto {
@@ -2620,6 +2646,29 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 id,
                 activeKurumId,
             });
+        },
+        async listKurumButceOdenek(
+            butceYili: number,
+        ): Promise<ProcurementIpcResponse<KurumButceOdenekDto[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURUM_LIST_BUTCE_ODENEK,
+                { butceYili },
+            );
+        },
+        async deleteKurumButceOdenek(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURUM_DELETE_BUTCE_ODENEK,
+                { id },
+            );
+        },
+        async listKurumKodSozlugu(): Promise<
+            ProcurementIpcResponse<KurumKodSozluguDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURUM_LIST_KOD_SOZLUGU,
+            );
         },
         // Bütçe Kodları İstemci Metotları
         async listButceKodlar(): Promise<

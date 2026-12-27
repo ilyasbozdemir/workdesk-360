@@ -1,7 +1,9 @@
 import {
   IPC_PROCUREMENT_CHANNELS,
   type IpcMainLike,
+  type KurumButceOdenekDto,
   type KurumDto,
+  type KurumKodSozluguDto,
   type KurumMutationResult,
   type KurumSaveInputDto
 } from '@temin360/direct-procurement-core'
@@ -265,5 +267,55 @@ export function registerKurumIpc(deps: KurumIpcDeps): void {
           return { deleted: true }
         }
       )
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.KURUM_LIST_BUTCE_ODENEK,
+    (event, params?: { butceYili?: number }) =>
+      handleSafeMainQuery<KurumButceOdenekDto[]>(
+        event,
+        IPC_PROCUREMENT_CHANNELS.KURUM_LIST_BUTCE_ODENEK,
+        async () => {
+          const year = Number(params?.butceYili || 0) || new Date().getFullYear()
+          return await sqlExecutor.query<KurumButceOdenekDto>(
+            'SELECT * FROM TANIM_ButceOdenek WHERE butce_yili = ? ORDER BY butce_kodu ASC',
+            [year]
+          )
+        }
+      )
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.KURUM_DELETE_BUTCE_ODENEK,
+    (event, params: { id: number }) =>
+      handleSafeMainQuery<{ deleted: boolean }>(
+        event,
+        IPC_PROCUREMENT_CHANNELS.KURUM_DELETE_BUTCE_ODENEK,
+        async () => {
+          const id = Number(params?.id || 0)
+          if (!Number.isInteger(id) || id <= 0) {
+            throw new Error('Geçersiz bütçe ödenek kimliği.')
+          }
+          await sqlExecutor.transaction([
+            {
+              sql: 'DELETE FROM TANIM_ButceOdenek WHERE id = ?',
+              params: [id]
+            }
+          ])
+          return { deleted: true }
+        }
+      )
+  )
+
+  targetIpc.handle(IPC_PROCUREMENT_CHANNELS.KURUM_LIST_KOD_SOZLUGU, (event) =>
+    handleSafeMainQuery<KurumKodSozluguDto[]>(
+      event,
+      IPC_PROCUREMENT_CHANNELS.KURUM_LIST_KOD_SOZLUGU,
+      async () => {
+        return await sqlExecutor.query<KurumKodSozluguDto>(
+          'SELECT * FROM TANIM_KodSozlugu WHERE aktif_mi = 1'
+        )
+      }
+    )
   )
 }

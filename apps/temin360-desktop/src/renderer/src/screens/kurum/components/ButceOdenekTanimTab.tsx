@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button'
 import { ButceOdenekModal, ButceOdenekKayit } from '../../raporlar/components/ButceOdenekModal'
 import { emitAppEvent } from '../../../utils/appEvents'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 export const ButceOdenekTanimTab: React.FC = () => {
   const [odenekler, setOdenekler] = useState<ButceOdenekKayit[]>([])
@@ -26,10 +27,8 @@ export const ButceOdenekTanimTab: React.FC = () => {
     if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return
     setLoading(true)
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT * FROM TANIM_ButceOdenek WHERE butce_yili = ? ORDER BY butce_kodu ASC`,
-        [parseInt(selectedYil, 10) || 2026]
+      const res = await getProcurementClient().listKurumButceOdenek(
+        parseInt(selectedYil, 10) || 2026
       )
       if (res.success && Array.isArray(res.data)) {
         setOdenekler(res.data)
@@ -58,11 +57,7 @@ export const ButceOdenekTanimTab: React.FC = () => {
     )
       return
     try {
-      const delRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM TANIM_ButceOdenek WHERE id = ?',
-        [id]
-      )
+      const delRes = await getProcurementClient().deleteKurumButceOdenek(id)
       if (!delRes?.success) {
         console.error('Bütçe ödenek kaydı silinemedi:', delRes?.error)
       } else {
