@@ -160,6 +160,8 @@ export interface ProcurementFileDto {
     templatePreferences?: Record<string, unknown>;
     unitId?: number;
     unitName?: string;
+    winningCompanyId?: number;
+    winningCompanyName?: string;
     projectId?: number;
     projectCode?: string;
     projectName?: string;

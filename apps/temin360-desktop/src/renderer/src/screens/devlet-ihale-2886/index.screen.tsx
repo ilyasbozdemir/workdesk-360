@@ -1,227 +1,245 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useState } from "react";
 import {
+  ArrowLeft,
+  Building2,
   Calculator,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   FileText,
   FolderOpen,
+  FolderSync,
   Gavel,
   Landmark,
   Layers,
-  Sparkles,
-  Building2,
-  ArrowLeft,
   PlusCircle,
-  FolderSync
-} from 'lucide-react'
-import { IslemTuru2886 } from './types/devletIhale2886.types'
-import { IslemTuruSecici } from './components/IslemTuruSecici'
-import { BelgeVeSablonStudyoTab } from './components/BelgeVeSablonStudyoTab'
-import { MuhammenBedelVeTakdirTab } from './components/MuhammenBedelVeTakdirTab'
-import { UsulVeKararMatrisiTab } from './components/UsulVeKararMatrisiTab'
-import { SurecEvraklariTab } from './components/SurecEvraklariTab'
-import { IhaleGunuVeTekliflerTab } from './components/IhaleGunuVeTekliflerTab'
-import { KiraVeTahsilatTakipTab } from './components/KiraVeTahsilatTakipTab'
-import { DosyaYonetimi2886Tab, Dosya2886Item } from './components/DosyaYonetimi2886Tab'
+  Sparkles,
+} from "lucide-react";
+import { IslemTuru2886 } from "./types/devletIhale2886.types";
+import { IslemTuruSecici } from "./components/IslemTuruSecici";
+import { BelgeVeSablonStudyoTab } from "./components/BelgeVeSablonStudyoTab";
+import { MuhammenBedelVeTakdirTab } from "./components/MuhammenBedelVeTakdirTab";
+import { UsulVeKararMatrisiTab } from "./components/UsulVeKararMatrisiTab";
+import { SurecEvraklariTab } from "./components/SurecEvraklariTab";
+import { IhaleGunuVeTekliflerTab } from "./components/IhaleGunuVeTekliflerTab";
+import { KiraVeTahsilatTakipTab } from "./components/KiraVeTahsilatTakipTab";
+import {
+  Dosya2886Item,
+  DosyaYonetimi2886Tab,
+} from "./components/DosyaYonetimi2886Tab";
 import {
   getInitial2886ActiveDosya,
   getInitial2886Dosyalar,
   persist2886ActiveDosya,
-  persist2886Dosyalar
-} from '../../components/layout/temin-selector/teminSelector.storage'
-import { DEFAULT_2886_DOSYALAR } from '../../components/layout/temin-selector/teminSelector.constants'
+  persist2886Dosyalar,
+} from "../../components/layout/temin-selector/teminSelector.storage";
+import { DEFAULT_2886_DOSYALAR } from "../../components/layout/temin-selector/teminSelector.constants";
 
 export type TabId2886 =
-  | 'dosyalar'
-  | 'studyo'
-  | 'takdir'
-  | 'usul'
-  | 'evraklar'
-  | 'ihale_gunu'
-  | 'tahsilat'
+  | "dosyalar"
+  | "studyo"
+  | "takdir"
+  | "usul"
+  | "evraklar"
+  | "ihale_gunu"
+  | "tahsilat";
 
 interface MenuItem {
-  id: TabId2886
-  stepNum: number
-  label: string
-  subtitle: string
-  icon: React.ComponentType<{ className?: string }>
-  badge?: string
+  id: TabId2886;
+  stepNum: number;
+  label: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
 }
 
 interface MenuGroup {
-  groupTitle: string
-  items: MenuItem[]
+  groupTitle: string;
+  items: MenuItem[];
 }
 
 export default function DevletIhale2886Screen(): React.JSX.Element {
   const [allDosyalar, setAllDosyalar] = useState<Dosya2886Item[]>(() => {
-    const list = getInitial2886Dosyalar()
+    const list = getInitial2886Dosyalar();
     if (list.length === 0) {
-      persist2886Dosyalar(DEFAULT_2886_DOSYALAR)
-      return DEFAULT_2886_DOSYALAR
+      persist2886Dosyalar(DEFAULT_2886_DOSYALAR);
+      return DEFAULT_2886_DOSYALAR;
     }
-    return list
-  })
+    return list;
+  });
 
-  const [selectedDosya, setSelectedDosya] = useState<Dosya2886Item | null>(() => {
-    const active = getInitial2886ActiveDosya()
-    if (active) return active
-    const list = getInitial2886Dosyalar()
-    return list.length > 0 ? list[0] : null
-  })
+  const [selectedDosya, setSelectedDosya] = useState<Dosya2886Item | null>(
+    () => {
+      const active = getInitial2886ActiveDosya();
+      if (active) return active;
+      const list = getInitial2886Dosyalar();
+      return list.length > 0 ? list[0] : null;
+    },
+  );
 
   const [islemTuru, setIslemTuru] = useState<IslemTuru2886>(() => {
     if (selectedDosya) {
-      return selectedDosya.islemTuru === 'irtifak_hakki'
-        ? 'irtifak'
-        : (selectedDosya.islemTuru as IslemTuru2886)
+      return selectedDosya.islemTuru === "irtifak_hakki"
+        ? "irtifak"
+        : (selectedDosya.islemTuru as IslemTuru2886);
     }
-    return 'satis'
-  })
+    return "satis";
+  });
 
-  const [activeTab, setActiveTab] = useState<TabId2886>('dosyalar')
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [activeTab, setActiveTab] = useState<TabId2886>("dosyalar");
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // Header and storage synchronizer
   useEffect(() => {
     const handleSync = (): void => {
-      const list = getInitial2886Dosyalar()
-      setAllDosyalar(list)
-      const active = getInitial2886ActiveDosya()
+      const list = getInitial2886Dosyalar();
+      setAllDosyalar(list);
+      const active = getInitial2886ActiveDosya();
       if (active) {
-        setSelectedDosya(active)
+        setSelectedDosya(active);
         setIslemTuru(
-          active.islemTuru === 'irtifak_hakki' ? 'irtifak' : (active.islemTuru as IslemTuru2886)
-        )
+          active.islemTuru === "irtifak_hakki"
+            ? "irtifak"
+            : (active.islemTuru as IslemTuru2886),
+        );
       }
-    }
+    };
 
-    window.addEventListener('devlet-ihale-2886-reloaded', handleSync)
-    window.addEventListener('storage', handleSync)
+    window.addEventListener("devlet-ihale-2886-reloaded", handleSync);
+    window.addEventListener("storage", handleSync);
     return () => {
-      window.removeEventListener('devlet-ihale-2886-reloaded', handleSync)
-      window.removeEventListener('storage', handleSync)
-    }
-  }, [])
+      window.removeEventListener("devlet-ihale-2886-reloaded", handleSync);
+      window.removeEventListener("storage", handleSync);
+    };
+  }, []);
 
   // Listen to URL ?tab=
   useEffect(() => {
     const handleUrlTab = (): void => {
-      const searchParams = new URLSearchParams(window.location.search)
-      const tabParam = searchParams.get('tab')
+      const searchParams = new URLSearchParams(window.location.search);
+      const tabParam = searchParams.get("tab");
       if (
         tabParam &&
-        ['dosyalar', 'studyo', 'takdir', 'usul', 'evraklar', 'ihale_gunu', 'tahsilat'].includes(
-          tabParam
+        [
+          "dosyalar",
+          "studyo",
+          "takdir",
+          "usul",
+          "evraklar",
+          "ihale_gunu",
+          "tahsilat",
+        ].includes(
+          tabParam,
         )
       ) {
-        setActiveTab(tabParam as TabId2886)
+        setActiveTab(tabParam as TabId2886);
       }
-    }
+    };
 
-    handleUrlTab()
-    window.addEventListener('popstate', handleUrlTab)
-    return () => window.removeEventListener('popstate', handleUrlTab)
-  }, [])
+    handleUrlTab();
+    window.addEventListener("popstate", handleUrlTab);
+    return () => window.removeEventListener("popstate", handleUrlTab);
+  }, []);
 
   const handleSelectDosya = (dosya: Dosya2886Item | null): void => {
-    setSelectedDosya(dosya)
-    persist2886ActiveDosya(dosya)
+    setSelectedDosya(dosya);
+    persist2886ActiveDosya(dosya);
     if (dosya) {
       setIslemTuru(
-        dosya.islemTuru === 'irtifak_hakki' ? 'irtifak' : (dosya.islemTuru as IslemTuru2886)
-      )
+        dosya.islemTuru === "irtifak_hakki"
+          ? "irtifak"
+          : (dosya.islemTuru as IslemTuru2886),
+      );
     }
-  }
+  };
 
   const handleRestoreSamples = (): void => {
-    persist2886Dosyalar(DEFAULT_2886_DOSYALAR)
-    setAllDosyalar(DEFAULT_2886_DOSYALAR)
+    persist2886Dosyalar(DEFAULT_2886_DOSYALAR);
+    setAllDosyalar(DEFAULT_2886_DOSYALAR);
     if (DEFAULT_2886_DOSYALAR.length > 0) {
-      handleSelectDosya(DEFAULT_2886_DOSYALAR[0])
+      handleSelectDosya(DEFAULT_2886_DOSYALAR[0]);
     }
-  }
+  };
 
   const menuGroups: MenuGroup[] = [
     {
-      groupTitle: '1. Dosya & Hazırlık',
+      groupTitle: "1. Dosya & Hazırlık",
       items: [
         {
-          id: 'dosyalar',
+          id: "dosyalar",
           stepNum: 1,
-          label: 'İhale Dosyaları Yönetimi',
-          subtitle: 'Kayıt, liste ve dosya detayları',
+          label: "İhale Dosyaları Yönetimi",
+          subtitle: "Kayıt, liste ve dosya detayları",
           icon: FolderOpen,
-          badge: 'Dosya Masası'
+          badge: "Dosya Masası",
         },
         {
-          id: 'takdir',
+          id: "takdir",
           stepNum: 2,
-          label: 'Taşınmaz & Kıymet Takdiri',
-          subtitle: 'Muhammen bedel & Takdir komisyonu',
+          label: "Taşınmaz & Kıymet Takdiri",
+          subtitle: "Muhammen bedel & Takdir komisyonu",
           icon: Calculator,
-          badge: 'Takdir'
-        }
-      ]
+          badge: "Takdir",
+        },
+      ],
     },
     {
-      groupTitle: '2. Mevzuat & Şartname',
+      groupTitle: "2. Mevzuat & Şartname",
       items: [
         {
-          id: 'usul',
+          id: "usul",
           stepNum: 3,
-          label: 'İhale Usulü & Encümen Kararları',
-          subtitle: 'Md. 45 / 36 / 51 Karar matrisi',
+          label: "İhale Usulü & Encümen Kararları",
+          subtitle: "Md. 45 / 36 / 51 Karar matrisi",
           icon: Gavel,
-          badge: 'Mevzuat'
+          badge: "Mevzuat",
         },
         {
-          id: 'evraklar',
+          id: "evraklar",
           stepNum: 4,
-          label: 'Süreç Evrakları & İlanlar',
-          subtitle: 'Şartname ve 16 resmi evrak',
+          label: "Süreç Evrakları & İlanlar",
+          subtitle: "Şartname ve 16 resmi evrak",
           icon: FileText,
-          badge: '16 Evrak'
-        }
-      ]
+          badge: "16 Evrak",
+        },
+      ],
     },
     {
-      groupTitle: '3. İhale & Gelir Yönetimi',
+      groupTitle: "3. İhale & Gelir Yönetimi",
       items: [
         {
-          id: 'ihale_gunu',
+          id: "ihale_gunu",
           stepNum: 5,
-          label: 'İhale Günü & Teklifler',
-          subtitle: 'Açık artırma ve pey sürme tutanağı',
+          label: "İhale Günü & Teklifler",
+          subtitle: "Açık artırma ve pey sürme tutanağı",
           icon: Layers,
-          badge: 'Pey Sürme'
+          badge: "Pey Sürme",
         },
         {
-          id: 'tahsilat',
+          id: "tahsilat",
           stepNum: 6,
-          label:
-            islemTuru === 'kiralama' ? 'Kira Geliri & Artış Takibi' : 'Tahsilat & Taksit Planı',
-          subtitle: '5018 Gelir & Tahakkuk takibi',
+          label: islemTuru === "kiralama"
+            ? "Kira Geliri & Artış Takibi"
+            : "Tahsilat & Taksit Planı",
+          subtitle: "5018 Gelir & Tahakkuk takibi",
           icon: CreditCard,
-          badge: '5018 Gelir'
+          badge: "5018 Gelir",
         },
         {
-          id: 'studyo',
+          id: "studyo",
           stepNum: 7,
-          label: 'Dinamik Belge & Form Stüdyosu',
-          subtitle: 'Word / TipTap canlı metin editörü',
+          label: "Dinamik Belge & Form Stüdyosu",
+          subtitle: "Word / TipTap canlı metin editörü",
           icon: Sparkles,
-          badge: 'Word Stüdyosu'
-        }
-      ]
-    }
-  ]
+          badge: "Word Stüdyosu",
+        },
+      ],
+    },
+  ];
 
   const currentMenuItem =
     menuGroups.flatMap((g) => g.items).find((item) => item.id === activeTab) ||
-    menuGroups[0].items[0]
+    menuGroups[0].items[0];
 
   return (
     <div className="w-full min-h-full bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col p-3 md:p-5 gap-4">
@@ -237,59 +255,67 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
               <span>Taşınmaz Satış, Kiralama ve Gelir Yönetimi</span>
             </h1>
             <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-              4734&apos;ten bağımsız gelir odaklı ihale süreçleri, kıymet takdir komisyonu, açık
-              artırma ve tahsilat takibi.
+              4734&apos;ten bağımsız gelir odaklı ihale süreçleri, kıymet takdir
+              komisyonu, açık artırma ve tahsilat takibi.
             </p>
           </div>
 
           {/* Aktif Dosya Seçici ve Hızlı Değiştirici */}
           <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center">
-            {allDosyalar.length > 0 ? (
-              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/15 p-1.5 rounded-2xl">
-                <select
-                  value={selectedDosya?.id || ''}
-                  onChange={(e) => {
-                    const found = allDosyalar.find((d) => d.id === e.target.value) || null
-                    handleSelectDosya(found)
-                  }}
-                  className="bg-transparent text-white text-xs font-bold px-2 py-1 outline-none cursor-pointer max-w-[280px] truncate"
-                >
-                  <option value="" className="bg-slate-900 text-white">
-                    -- Bir 2886 İhalesi Seçin --
-                  </option>
-                  {allDosyalar.map((d) => (
-                    <option key={d.id} value={d.id} className="bg-slate-900 text-white">
-                      {d.ihaleKayitNo} • {d.ihaleAdi}
-                    </option>
-                  ))}
-                </select>
-
-                {selectedDosya && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('studyo')}
-                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center gap-1 shrink-0"
-                    title="Bu dosyanın Word / Şablon Stüdyosunu Aç"
+            {allDosyalar.length > 0
+              ? (
+                <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/15 p-1.5 rounded-2xl">
+                  <select
+                    value={selectedDosya?.id || ""}
+                    onChange={(e) => {
+                      const found = allDosyalar.find((d) =>
+                        d.id === e.target.value
+                      ) || null;
+                      handleSelectDosya(found);
+                    }}
+                    className="bg-transparent text-white text-xs font-bold px-2 py-1 outline-none cursor-pointer max-w-[280px] truncate"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Şablonda Aç</span>
-                  </button>
-                )}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleRestoreSamples}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
-              >
-                <FolderSync className="w-3.5 h-3.5" />
-                <span>Örnek Dosyaları Yükle</span>
-              </button>
-            )}
+                    <option value="" className="bg-slate-900 text-white">
+                      -- Bir 2886 İhalesi Seçin --
+                    </option>
+                    {allDosyalar.map((d) => (
+                      <option
+                        key={d.id}
+                        value={d.id}
+                        className="bg-slate-900 text-white"
+                      >
+                        {d.ihaleKayitNo} • {d.ihaleAdi}
+                      </option>
+                    ))}
+                  </select>
+
+                  {selectedDosya && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("studyo")}
+                      className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+                      title="Bu dosyanın Word / Şablon Stüdyosunu Aç"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Şablonda Aç</span>
+                    </button>
+                  )}
+                </div>
+              )
+              : (
+                <button
+                  type="button"
+                  onClick={handleRestoreSamples}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
+                >
+                  <FolderSync className="w-3.5 h-3.5" />
+                  <span>Örnek Dosyaları Yükle</span>
+                </button>
+              )}
 
             <button
               type="button"
-              onClick={() => setActiveTab('dosyalar')}
+              onClick={() => setActiveTab("dosyalar")}
               className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 border border-white/15"
             >
               <PlusCircle className="w-3.5 h-3.5" />
@@ -304,7 +330,7 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
         {/* Sol Menü Sidebar */}
         <aside
           className={`shrink-0 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs transition-all duration-300 flex flex-col ${
-            isSidebarCollapsed ? 'w-full md:w-16' : 'w-full md:w-72'
+            isSidebarCollapsed ? "w-full md:w-16" : "w-full md:w-72"
           }`}
         >
           {/* Sidebar Başlık ve Daraltma Düğmesi */}
@@ -319,13 +345,11 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
               type="button"
               onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
               className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 transition-colors ml-auto cursor-pointer"
-              title={isSidebarCollapsed ? 'Menüyü Genişlet' : 'Menüyü Daralt'}
+              title={isSidebarCollapsed ? "Menüyü Genişlet" : "Menüyü Daralt"}
             >
-              {isSidebarCollapsed ? (
-                <ChevronRight className="w-4 h-4" />
-              ) : (
-                <ChevronLeft className="w-4 h-4" />
-              )}
+              {isSidebarCollapsed
+                ? <ChevronRight className="w-4 h-4" />
+                : <ChevronLeft className="w-4 h-4" />}
             </button>
           </div>
 
@@ -340,8 +364,8 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
                 )}
                 <div className="space-y-1">
                   {group.items.map((item) => {
-                    const Icon = item.icon
-                    const isActive = activeTab === item.id
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
                     return (
                       <button
                         key={item.id}
@@ -349,16 +373,16 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
                         onClick={() => setActiveTab(item.id)}
                         className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer select-none group relative ${
                           isActive
-                            ? 'bg-indigo-600 text-white font-bold shadow-xs'
-                            : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium'
+                            ? "bg-indigo-600 text-white font-bold shadow-xs"
+                            : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium"
                         }`}
                         title={isSidebarCollapsed ? item.label : undefined}
                       >
                         <div
                           className={`w-5 h-5 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 ${
                             isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                              ? "bg-white/20 text-white"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400"
                           }`}
                         >
                           {item.stepNum}
@@ -366,8 +390,8 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
                         <Icon
                           className={`w-4 h-4 shrink-0 transition-colors ${
                             isActive
-                              ? 'text-white'
-                              : 'text-slate-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-400'
+                              ? "text-white"
+                              : "text-slate-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-400"
                           }`}
                         />
                         {!isSidebarCollapsed && (
@@ -378,8 +402,8 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
                                 <span
                                   className={`text-[9px] px-1.5 py-0.2 rounded font-mono shrink-0 ${
                                     isActive
-                                      ? 'bg-indigo-700 text-indigo-100'
-                                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700'
+                                      ? "bg-indigo-700 text-indigo-100"
+                                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700"
                                   }`}
                                 >
                                   {item.badge}
@@ -388,7 +412,9 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
                             </div>
                             <div
                               className={`text-[10px] truncate ${
-                                isActive ? 'text-indigo-100' : 'text-slate-400 dark:text-slate-500'
+                                isActive
+                                  ? "text-indigo-100"
+                                  : "text-slate-400 dark:text-slate-500"
                               }`}
                             >
                               {item.subtitle}
@@ -396,7 +422,7 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
                           </div>
                         )}
                       </button>
-                    )
+                    );
                   })}
                 </div>
               </div>
@@ -420,16 +446,16 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
                 <span className="font-bold text-slate-700 dark:text-slate-300">
                   ₺
                   {Number(
-                    selectedDosya.muhammenBedel?.takdirEdilenMuhammenBedel || 0
-                  ).toLocaleString('tr-TR')}
+                    selectedDosya.muhammenBedel?.takdirEdilenMuhammenBedel || 0,
+                  ).toLocaleString("tr-TR")}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedDosya(null)
-                  persist2886ActiveDosya(null)
-                  setActiveTab('dosyalar')
+                  setSelectedDosya(null);
+                  persist2886ActiveDosya(null);
+                  setActiveTab("dosyalar");
                 }}
                 className="w-full mt-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition-colors cursor-pointer"
               >
@@ -464,27 +490,33 @@ export default function DevletIhale2886Screen(): React.JSX.Element {
 
           {/* Aktif Ekran Bileşeni */}
           <div className="w-full">
-            {activeTab === 'dosyalar' && (
+            {activeTab === "dosyalar" && (
               <DosyaYonetimi2886Tab
                 activeDosyaId={selectedDosya?.id}
                 onSelectDosya={(dosya) => {
-                  handleSelectDosya(dosya)
-                  setActiveTab('studyo')
+                  handleSelectDosya(dosya);
+                  setActiveTab("studyo");
                 }}
-                onOpenStudyo={() => setActiveTab('studyo')}
+                onOpenStudyo={() => setActiveTab("studyo")}
               />
             )}
-            {activeTab === 'studyo' && (
+            {activeTab === "studyo" && (
               <BelgeVeSablonStudyoTab initialDosyaId={selectedDosya?.id} />
             )}
-            {activeTab === 'takdir' && <MuhammenBedelVeTakdirTab islemTuru={islemTuru} />}
-            {activeTab === 'usul' && <UsulVeKararMatrisiTab />}
-            {activeTab === 'evraklar' && <SurecEvraklariTab selectedDosya={selectedDosya} />}
-            {activeTab === 'ihale_gunu' && <IhaleGunuVeTekliflerTab />}
-            {activeTab === 'tahsilat' && <KiraVeTahsilatTakipTab islemTuru={islemTuru} />}
+            {activeTab === "takdir" && (
+              <MuhammenBedelVeTakdirTab islemTuru={islemTuru} />
+            )}
+            {activeTab === "usul" && <UsulVeKararMatrisiTab />}
+            {activeTab === "evraklar" && (
+              <SurecEvraklariTab selectedDosya={selectedDosya} />
+            )}
+            {activeTab === "ihale_gunu" && <IhaleGunuVeTekliflerTab />}
+            {activeTab === "tahsilat" && (
+              <KiraVeTahsilatTakipTab islemTuru={islemTuru} />
+            )}
           </div>
         </main>
       </div>
     </div>
-  )
+  );
 }

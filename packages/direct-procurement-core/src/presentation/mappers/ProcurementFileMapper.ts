@@ -66,6 +66,8 @@ export class ProcurementFileMapper {
                     : undefined,
             unitId: entity.unitId,
             unitName: entity.unitName,
+            winningCompanyId: entity.winningCompanyId,
+            winningCompanyName: entity.winningCompanyName,
             projectId: entity.properties.projectId,
             projectCode: entity.properties.projectCode,
             projectName: entity.properties.projectName,

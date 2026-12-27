@@ -64,36 +64,59 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     return fallback;
   };
 
+  const fetchDossiers = useCallback(async (): Promise<DossierClosingItem[]> => {
+    const client = getProcurementClient();
+    const res = await client.listClosingDossiers();
+    if (!res?.success) {
+      throw new Error(getErrorMessage(res?.error, "Dosya listesi yüklenemedi"));
+    }
+    if (!Array.isArray(res.data)) {
+      throw new Error("Dosya listesi yüklenemedi");
+    }
+    return res.data
+      .map((row: Record<string, unknown>) =>
+        analyzeClosingDossier(row, new Date())
+      )
+      .filter((x: DossierClosingItem | null): x is DossierClosingItem =>
+        x !== null
+      );
+  }, []);
+
   const loadDossiers = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const client = getProcurementClient();
-      const res = await client.listClosingDossiers();
-      if (!res?.success) {
-        throw new Error(getErrorMessage(res?.error, "Dosya listesi yüklenemedi"));
-      }
-      if (!Array.isArray(res.data)) {
-        throw new Error("Dosya listesi yüklenemedi");
-      }
-      const analyzed = res.data
-        .map((row: Record<string, unknown>) =>
-          analyzeClosingDossier(row, new Date())
-        )
-        .filter((x: DossierClosingItem | null): x is DossierClosingItem =>
-          x !== null
-        );
+      const analyzed = await fetchDossiers();
       setItems(analyzed);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchDossiers]);
 
   useEffect(() => {
-    void loadDossiers();
-  }, [loadDossiers]);
+    let cancelled = false;
+    fetchDossiers()
+      .then((analyzed) => {
+        if (!cancelled) {
+          setItems(analyzed);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchDossiers]);
 
   const printMap = useMemo(() => {
     const map = new Map<number, DossierPrintSummary>();

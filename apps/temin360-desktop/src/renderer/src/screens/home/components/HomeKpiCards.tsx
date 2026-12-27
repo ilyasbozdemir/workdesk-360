@@ -1,8 +1,9 @@
 import React from 'react'
 import { Building2, Coins, Scale, ShieldCheck, Users } from 'lucide-react'
+import type { DashboardStats } from '../home.hooks/types'
 
 interface HomeKpiCardsProps {
-  stats: any
+  stats: DashboardStats
   isLoading: boolean
   kikLimit: number
   formatCurrency: (value: number) => string
@@ -14,6 +15,19 @@ export const HomeKpiCards: React.FC<HomeKpiCardsProps> = ({
   kikLimit,
   formatCurrency
 }) => {
+  const limitStat = stats.kikLimitStat
+  const tekAlimLimiti = limitStat?.tekAlimEsigi || kikLimit
+  const hasOdenekTanim = Boolean(limitStat?.hasOdenekTanim && limitStat.yuzdeOnTavan > 0)
+
+  const tavanColorClass =
+    limitStat?.durum === 'asildi'
+      ? 'text-red-600 dark:text-red-400'
+      : limitStat?.durum === 'kritik'
+        ? 'text-orange-600 dark:text-orange-400'
+        : limitStat?.durum === 'uyari'
+          ? 'text-amber-600 dark:text-amber-400'
+          : 'text-emerald-600 dark:text-emerald-400'
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
       {/* Kart 1: Toplam Yaklaşık Maliyet & Bütçe */}
@@ -31,11 +45,44 @@ export const HomeKpiCards: React.FC<HomeKpiCardsProps> = ({
             <Coins className="w-5 h-5" />
           </div>
         </div>
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-          <span className="text-slate-500 dark:text-slate-400 font-medium">KİK Eşik Durumu:</span>
-          <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">
-            {formatCurrency(kikLimit)} / limit
-          </span>
+        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
+          {hasOdenekTanim && limitStat ? (
+            <div
+              className="flex items-center justify-between gap-2"
+              title="4734 Md. 62/ı kapsamında yıllık bütçe ödenek toplamının %10 tavanı"
+            >
+              <span className="text-slate-500 dark:text-slate-400 font-medium truncate">
+                Md. 62/ı %10 Tavan:
+              </span>
+              <span className={`font-bold font-mono whitespace-nowrap ${tavanColorClass}`}>
+                {formatCurrency(limitStat.yuzdeOnTavan)} (%{limitStat.tuketimYuzdesi})
+              </span>
+            </div>
+          ) : (
+            <div
+              className="flex items-center justify-between gap-2"
+              title="4734 Md. 22/d tek seferlik alım eşiğidir; yukarıdaki toplam yaklaşık maliyetle kıyaslanmaz."
+            >
+              <span className="text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+                22/d Tek Alım Eşiği:
+              </span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold font-mono whitespace-nowrap">
+                {formatCurrency(tekAlimLimiti)}
+              </span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 dark:text-slate-500">
+            {hasOdenekTanim ? (
+              <>
+                <span>22/d Tek Alım Eşiği (tek dosya)</span>
+                <span className="font-mono font-semibold whitespace-nowrap">
+                  {formatCurrency(tekAlimLimiti)}
+                </span>
+              </>
+            ) : (
+              <span>Tek alım başına limit · toplamla kıyaslanmaz</span>
+            )}
+          </div>
         </div>
       </div>
 

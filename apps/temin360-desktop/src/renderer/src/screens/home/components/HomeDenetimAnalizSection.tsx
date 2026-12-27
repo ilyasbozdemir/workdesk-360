@@ -8,6 +8,7 @@ import {
   ShieldCheck
 } from 'lucide-react'
 import { getProcurementClient } from '../../../services/procurement/procurementClient'
+import type { ProcurementFileDto } from '@temin360/direct-procurement-core'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 import { formatDosyaNo } from '../../../utils/formatDosyaNo'
 
@@ -30,10 +31,12 @@ interface AnalyzedDossier {
   raw: any
 }
 
-function getFieldAmount(d: any): number {
+function getFieldAmount(d: Partial<ProcurementFileDto> & Record<string, any>): number {
   return (
     Number(
-      d?.yaklasik_maliyet ??
+      d?.estimatedCost ??
+        d?.totalAmount ??
+        d?.yaklasik_maliyet ??
         d?.approximateCost ??
         d?.muhammenBedel?.hesaplananBedel ??
         d?.muhammenBedel?.takdirEdilenMuhammenBedel ??
@@ -42,24 +45,24 @@ function getFieldAmount(d: any): number {
   )
 }
 
-function getFieldSubject(d: any): string {
-  return String(d?.konu ?? d?.subject ?? d?.is_adi ?? d?.isin_adi ?? '').trim()
+function getFieldSubject(d: Partial<ProcurementFileDto> & Record<string, any>): string {
+  return String(d?.subject ?? d?.konu ?? d?.is_adi ?? d?.isin_adi ?? '').trim()
 }
 
-function isDossierCompleted(d: any): boolean {
+function isDossierCompleted(d: Partial<ProcurementFileDto> & Record<string, any>): boolean {
   const status = String(d?.status ?? d?.durum ?? '').toLowerCase()
   return (
-    Boolean(d?.dosya_kapali_mi || d?.isClosed) ||
+    Boolean(d?.isClosed || d?.dosya_kapali_mi) ||
+    status === 'completed' ||
     status === 'tamamlandi' ||
     status === 'kapandi' ||
-    status === 'completed' ||
-    Number(d?.asama_sira ?? d?.durum_asama_id ?? 0) >= 5
+    Number(d?.stageId ?? d?.asama_sira ?? d?.durum_asama_id ?? 0) >= 5
   )
 }
 
-function analyzeDossier(d: any): AnalyzedDossier {
+function analyzeDossier(d: Partial<ProcurementFileDto> & Record<string, any>): AnalyzedDossier {
   const id = d?.id ?? ''
-  const no = formatDosyaNo(d?.temin_no ?? d?.procurementNumber ?? d?.ihaleKayitNo ?? id)
+  const no = formatDosyaNo(d?.procurementNumber ?? d?.temin_no ?? d?.ihaleKayitNo ?? id)
   const subject = getFieldSubject(d)
   const amount = getFieldAmount(d)
   const isCompleted = isDossierCompleted(d)
@@ -72,7 +75,12 @@ function analyzeDossier(d: any): AnalyzedDossier {
     missingItems.push('Yaklaşık maliyet girilmemiş')
   }
   const hasWinner = Boolean(
-    d?.firma_id || d?.winnerFirmaId || d?.kazanan_firma_id || d?.kazanan_firma_adi
+    d?.winningCompanyId ||
+      d?.winningCompanyName ||
+      d?.firma_id ||
+      d?.winnerFirmaId ||
+      d?.kazanan_firma_id ||
+      d?.kazanan_firma_adi
   )
   if (!hasWinner && !isCompleted) {
     missingItems.push('Yüklenici firma seçilmemiş')
@@ -96,7 +104,7 @@ export const HomeDenetimAnalizSection: React.FC<HomeDenetimAnalizSectionProps> =
   onOpenDenetimMasasi
 }) => {
   const [filter, setFilter] = useState<InsightFilter>('all')
-  const [coreFiles, setCoreFiles] = useState<any[] | null>(null)
+  const [coreFiles, setCoreFiles] = useState<ProcurementFileDto[] | null>(null)
 
   // Doğrudan `@temin360/direct-procurement-core` IPC hattından özet dosya listesi çekilir
   useEffect(() => {
