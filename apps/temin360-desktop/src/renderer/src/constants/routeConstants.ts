@@ -14,6 +14,7 @@ export const APP_ROUTES = {
   DOSYA_DETAY_KLASIK: "/takip",
   CIKTI_MERKEZI_DASHBOARD: "/cikti-merkezi",
   DENETIM_MASASI: "/denetim-masasi",
+  DOSYA_KAPATMA_MERKEZI: "/dosya-kapatma-merkezi",
 
   // Modüller
   PROJELER: "/projeler",

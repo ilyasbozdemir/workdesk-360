@@ -174,4 +174,22 @@ describe('NotificationManager', () => {
     const oldFindings = findings.filter((f) => f.title.includes('2024/DT-OLD'))
     expect(oldFindings).toHaveLength(0)
   })
+
+  it('önceki dönemden kapatılmayan dosyalar için her ayın 10\'u (hafta sonu kaydırmalı) uyarısı üretir', () => {
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (temin_no, konu, status, durum_asama_id, yaklasik_maliyet, firma_id, ekap_no, is_ekap_sent, kayit_kaynagi, is_locked, updated_at)
+       VALUES ('2026/DT-PRIOR', 'Önceki Ay Açık Dosya', 'aktif', 2, 12000, 1, '2026/55555', 0, 'yeni', 0, '2026-09-25')`
+    ).run()
+
+    // 2026-10-10 Cumartesi -> takip eden ilk resmi iş günü 2026-10-12 Pazartesi
+    const { findings } = collectWorkspaceFindings(db, {
+      todayIso: '2026-10-13T09:00:00Z'
+    })
+
+    const monthly = findings.filter((f) => f.ruleCode === 'unclosed_monthly_deadline')
+    expect(monthly).toHaveLength(1)
+    expect(monthly[0].type).toBe('error')
+    expect(monthly[0].message).toContain('12.10.2026')
+    expect(monthly[0].message).toContain('Cumartesi')
+  })
 })

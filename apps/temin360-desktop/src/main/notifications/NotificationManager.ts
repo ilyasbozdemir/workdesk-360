@@ -4,6 +4,10 @@ import { workspaceManager } from '../database/workspace'
 import { ensureSchemaIntegrity } from '../database/workspace/schemaIntegrity'
 import { appPreferencesStore, applyLoginItemSettings } from '../store/appPreferences'
 import { FaturaRepository } from '../ipc/fatura/FaturaRepository'
+import {
+  getCurrentMonthlyClosingInfo,
+  isFileFromPriorPeriod
+} from '../../shared/monthlyClosingRule'
 
 export type ScanSeverity = 'error' | 'warning' | 'info'
 
@@ -268,6 +272,38 @@ export function collectWorkspaceFindings(
     }
 
     if (completed || legacyExempt) continue
+
+    // 1a. Aylık Dosya Kapatma Kuralı (Her ayın 10'u; hafta sonu/tatilse takip eden ilk resmi iş günü)
+    const fileRefDate =
+      parseIsoDateOnly(d.temin_tarihi) ??
+      parseIsoDateOnly(d.tarih) ??
+      parseIsoDateOnly(d.created_at) ??
+      parseIsoDateOnly(d.updated_at)
+    if (fileRefDate && isFileFromPriorPeriod(fileRefDate, todayOnly)) {
+      const closingInfo = getCurrentMonthlyClosingInfo(todayOnly)
+      const shiftNote = closingInfo.wasShifted
+        ? ` (ayın 10'u ${closingInfo.shiftReason} gününe denk geldiği için takip eden ilk resmi iş günü: ${closingInfo.deadlineTr})`
+        : ''
+      const severity: ScanSeverity =
+        closingInfo.isOverdue || closingInfo.daysRemaining === 0
+          ? 'error'
+          : closingInfo.isApproaching
+            ? 'warning'
+            : 'info'
+      const timingText = closingInfo.isOverdue
+        ? `Son tarih (${closingInfo.deadlineTr}) ${Math.abs(closingInfo.daysRemaining)} gün geçti.`
+        : closingInfo.daysRemaining === 0
+          ? `Son tarih BUGÜN (${closingInfo.deadlineTr}).`
+          : `Son tarihe (${closingInfo.deadlineTr}) ${closingInfo.daysRemaining} gün kaldı.`
+      findings.push({
+        id: `scan:unclosed_monthly_deadline:${dosyaId}`,
+        ruleCode: 'unclosed_monthly_deadline',
+        dosyaId,
+        title: `Kapatılmayan Dosya (${label})`,
+        message: `${label} — "${subject || 'İsimsiz Dosya'}" önceki dönemden açık kalmış.${shiftNote} ${timingText} Eksikleri giderip dosyayı kilitleyin ve EKAP için hazır hale getirin.`,
+        type: severity
+      })
+    }
 
     // 1b. EKAP DTN No Gir & Takip Et
     if (dosyaCols.has('ekap_no') && !ekapNo) {

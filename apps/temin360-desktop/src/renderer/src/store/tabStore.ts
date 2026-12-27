@@ -57,6 +57,7 @@ export function getTabLabel(fullPath: string): string {
     return 'Kayıtlı Firmalar'
   }
   if (path.startsWith(APP_ROUTES.DENETIM_MASASI)) return 'Denetim Masası'
+  if (path.startsWith(APP_ROUTES.DOSYA_KAPATMA_MERKEZI)) return 'Dosya Kapatma & EKAP'
   if (path.startsWith(APP_ROUTES.PERSONEL)) return 'Personel Yönetimi'
   if (path.startsWith(APP_ROUTES.MEVZUAT)) {
     const query = fullPath.split('?')[1] || ''

@@ -18,6 +18,9 @@ const TakipScreen = lazyRoute(
 const DenetimMasasiScreen = lazyRoute(() =>
   import("../screens/denetim-masasi/index.screen")
 );
+const DosyaKapatmaMerkeziScreen = lazyRoute(() =>
+  import("../screens/dosya-kapatma-merkezi/index.screen")
+);
 const CiktiMerkeziScreen = lazyRoute(
   () => import("../screens/dosya/CiktiMerkezi.screen"),
   "CiktiMerkeziScreen",
@@ -57,6 +60,11 @@ export const dashboardRoutes = [
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.DENETIM_MASASI,
     component: DenetimMasasiScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: APP_ROUTES.DOSYA_KAPATMA_MERKEZI,
+    component: DosyaKapatmaMerkeziScreen,
   }),
   createRoute({
     getParentRoute: () => rootRoute,

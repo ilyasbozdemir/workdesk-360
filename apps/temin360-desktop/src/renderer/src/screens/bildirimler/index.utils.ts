@@ -40,6 +40,7 @@ export function isEkapNotification(n: NotificationRecord): boolean {
 }
 
 export function getCategoryLabel(n: NotificationRecord): string {
+  if (n.id.startsWith('scan:unclosed_monthly_deadline')) return 'Kapatılmayan Dosya'
   if (n.id.startsWith('scan:missing_ekap_notification')) return 'EKAP Bildirim'
   if (n.id.startsWith('scan:missing_ekap_dtn')) return 'EKAP / DTN'
   if (n.id.startsWith('scan:overdue_delivery') || n.id.startsWith('scan:upcoming_delivery')) {

@@ -15,6 +15,7 @@ import {
   Home,
   Key,
   Landmark,
+  Lock,
   Layers,
   LayoutGrid,
   LayoutTemplate,
@@ -423,6 +424,12 @@ export function getSidebarMenuGroups(
           path: APP_ROUTES.DENETIM_MASASI,
           icon: FileCheck,
           badge: 'YENİ'
+        },
+        {
+          name: 'Dosya Kapatma & EKAP',
+          path: APP_ROUTES.DOSYA_KAPATMA_MERKEZI,
+          icon: Lock,
+          badge: "10'u"
         }
       ]
     },
