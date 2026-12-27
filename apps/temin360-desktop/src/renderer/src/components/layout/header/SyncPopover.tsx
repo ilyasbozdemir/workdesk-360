@@ -1,6 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Cloud, Globe, Shield, Wifi, WifiOff } from 'lucide-react'
-import { GoogleDriveModal } from '../../ui/GoogleDriveModal'
+const GoogleDriveModal = lazy(() =>
+  import('../../ui/GoogleDriveModal').then((m) => ({
+    default: m.GoogleDriveModal
+  }))
+)
 import { useSyncStore } from '../../../store/syncStore'
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus'
 import {
@@ -196,7 +200,11 @@ export function SyncPopover({
         </div>
       )}
 
-      <GoogleDriveModal isOpen={showGDriveModal} onClose={() => setShowGDriveModal(false)} />
+      {showGDriveModal && (
+        <Suspense fallback={null}>
+          <GoogleDriveModal isOpen={showGDriveModal} onClose={() => setShowGDriveModal(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }

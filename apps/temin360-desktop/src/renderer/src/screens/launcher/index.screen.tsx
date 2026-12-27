@@ -1,6 +1,10 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import { FolderOpen, PlusCircle } from 'lucide-react'
-import { NetworkSyncModal } from '../../components/network/NetworkSyncModal'
+const NetworkSyncModal = lazy(() =>
+  import('../../components/network/NetworkSyncModal').then((m) => ({
+    default: m.NetworkSyncModal
+  }))
+)
 import { useLauncherLogic } from './index.hooks'
 import { LauncherTitleBar } from './components/LauncherTitleBar'
 import { LauncherRecentFiles } from './components/LauncherRecentFiles'
@@ -141,7 +145,11 @@ export default function LauncherScreen(): React.ReactNode {
         onConfirm={handleConfirmMigration}
       />
 
-      {showNetworkModal && <NetworkSyncModal onClose={() => setShowNetworkModal(false)} />}
+      {showNetworkModal && (
+        <Suspense fallback={null}>
+          <NetworkSyncModal onClose={() => setShowNetworkModal(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }
