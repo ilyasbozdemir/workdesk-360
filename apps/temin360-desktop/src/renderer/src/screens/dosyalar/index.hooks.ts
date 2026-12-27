@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
+  CreateProcurementFileDto,
   ProcurementFileDto,
+  ProcurementFileExtraWriteFields,
   UpdateProcurementFileDto
 } from '@temin360/direct-procurement-core'
 import { getProcurementClient } from '../../services/procurement/procurementClient'
@@ -214,50 +216,135 @@ const fetchDosyalar = async (): Promise<TeminDosyasi[]> => {
   return res.data.map(mapProcurementDtoToTeminDosyasi)
 }
 
-const CORE_SUPPORTED_UPDATE_KEYS = new Set<string>([
-  'id',
-  'status',
-  'yaklasik_maliyet',
-  'kdv',
-  'yaklasik_maliyet_hesaplamasi',
-  'yaklasik_maliyet_kdv_dahil_mi',
-  'is_ekap_sent',
-  'ekap_no'
-])
+const mapUiStatusToCoreStatus = (status: string): string => {
+  switch (status) {
+    case 'tamamlandi':
+      return 'completed'
+    case 'devam_ediyor':
+      return 'in_progress'
+    case 'iptal':
+      return 'cancelled'
+    case 'taslak':
+      return 'draft'
+    default:
+      return status
+  }
+}
+
+const mapUiFieldsToCoreWriteFields = (
+  dosya: Partial<TeminDosyasi>
+): ProcurementFileExtraWriteFields & {
+  procurementNumber?: string
+  procurementType?: CreateProcurementFileDto['procurementType']
+  budgetYear?: number
+  budgetType?: CreateProcurementFileDto['budgetType']
+  contractType?: CreateProcurementFileDto['contractType']
+  unitId?: number
+  estimatedCost?: number
+} => {
+  const out: Record<string, unknown> = {}
+  const setIfDefined = (key: string, value: unknown): void => {
+    if (value !== undefined) out[key] = value
+  }
+  const setBoolIfDefined = (key: string, value: unknown): void => {
+    if (value !== undefined && value !== null) out[key] = Number(value) === 1
+  }
+
+  setIfDefined('procurementNumber', dosya.temin_no)
+  setIfDefined('openingDate', dosya.dosya_acilis_tarihi)
+  setIfDefined('budgetYear', dosya.butce_yili ?? undefined)
+  setIfDefined('budgetType', dosya.butce_tipi ?? undefined)
+  setIfDefined('workDefinition', dosya.isin_tanimi)
+  setIfDefined('description', dosya.isin_aciklamasi)
+  setIfDefined('unitId', dosya.birim_id ?? undefined)
+  setIfDefined('additionalHeaderLine', dosya.antet_ek_satir)
+  setIfDefined('presentedAuthority', dosya.sunulacak_makam ?? undefined)
+  setIfDefined('placeOfNeed', dosya.ihtiyac_yeri)
+  setIfDefined('eBudget', dosya.e_butce)
+  setIfDefined('functionalCode', dosya.fonksiyonel_kod)
+  setIfDefined('accountingUnit', dosya.muhasebe_birimi)
+  setIfDefined('spendingUnit', dosya.harcama_birimi)
+  setIfDefined('financingCode', dosya.finansman_kodu)
+  setIfDefined('economicCode', dosya.ekonomik_kod)
+  setIfDefined('tenderType', dosya.ihale_tipi)
+  setIfDefined('procurementType', dosya.tur)
+  setIfDefined('tenderMethod', dosya.ihale_sekli)
+  setIfDefined('contractType', dosya.teklif_sozlesme_turu ?? undefined)
+  setBoolIfDefined('hasSubcontractor', dosya.alt_yuklenici_olacak_mi)
+  setBoolIfDefined('allowsPartialOffers', dosya.kismi_teklif_verilecek_mi)
+  setIfDefined('investmentProjectNumber', dosya.yatirim_proje_no)
+  setIfDefined('projectId', dosya.project_id)
+  setIfDefined('projectName', dosya.proje_adi)
+  setIfDefined('tags', dosya.tags)
+  setBoolIfDefined('hasAdvancePayment', dosya.avans_verilecek_mi)
+  setBoolIfDefined('isMultiYear', dosya.yillara_yaygin)
+  setBoolIfDefined('requiresContract', dosya.sozlesme_yapilacak_mi)
+  setIfDefined('commissionSeedStatus', dosya.komisyon_seed_edildi)
+  setIfDefined('workDescriptionItems', dosya.isin_aciklama_maddeleri)
+  setIfDefined('estimatedCostCalculation', dosya.yaklasik_maliyet_hesaplamasi)
+  setBoolIfDefined('estimatedCostIncludesVat', dosya.yaklasik_maliyet_kdv_dahil_mi)
+  setIfDefined('vatRate', dosya.kdv)
+  setIfDefined('calculationBasis', dosya.hesaplama_esasi)
+  setIfDefined('commissionOpinion', dosya.komisyon_takdiri)
+  setBoolIfDefined('isMedicalDeviceProcurement', dosya.tibbi_cihaz_alimi_mi)
+  setIfDefined('contactPersonId', dosya.irtibat_yetkilisi_id)
+  setIfDefined('offerDeadline', dosya.son_teklif_verme_tarihi)
+  setIfDefined('deliveryDate', dosya.teslim_tarihi)
+  if (dosya.yaklasik_maliyet !== undefined) {
+    out.estimatedCost = Number(dosya.yaklasik_maliyet) || 0
+  }
+  setIfDefined('budgetCode', dosya.butce_kodu ?? undefined)
+  setIfDefined('deliveryDays', dosya.teslim_gun ?? undefined)
+  setIfDefined('procurementDate', dosya.temin_tarihi)
+  setIfDefined('winningCompanyId', dosya.firma_id)
+  setIfDefined('approvingPersonnelId', dosya.onay_personel_id)
+  setIfDefined('preparingPersonnelId', dosya.hazirlayan_personel_id)
+  setIfDefined('requestingPersonnelId', dosya.talep_eden_personel_id)
+  setIfDefined('presentingPersonnelId', dosya.sunan_personel_id)
+  if (dosya.sablon_tercihleri !== undefined) {
+    if (dosya.sablon_tercihleri === null) {
+      out.templatePreferences = null
+    } else if (typeof dosya.sablon_tercihleri === 'string') {
+      try {
+        out.templatePreferences = JSON.parse(dosya.sablon_tercihleri)
+      } catch {
+        // geçersiz JSON şablon tercihi atlanır
+      }
+    } else {
+      out.templatePreferences = dosya.sablon_tercihleri
+    }
+  }
+  setIfDefined('stageId', dosya.durum_asama_id)
+  setIfDefined('legislationId', dosya.mevzuat_id)
+  setIfDefined('notes', dosya.notlar)
+  setIfDefined('repetitionNumber', dosya.tekrar_no)
+  if (dosya.status !== undefined) {
+    out.status = mapUiStatusToCoreStatus(dosya.status)
+  }
+  setIfDefined('ekapNumber', dosya.ekap_no)
+  setBoolIfDefined('isEkapSent', dosya.is_ekap_sent)
+  setIfDefined('processTemplateId', dosya.surec_taslak_id)
+  setIfDefined('orderedDocuments', dosya.ordered_docs)
+  setIfDefined('starredDocuments', dosya.starred_docs)
+  setIfDefined('skippedDocuments', dosya.skipped_docs)
+  setIfDefined('source', dosya.kayit_kaynagi)
+  setIfDefined('transferGroupId', dosya.aktarim_grubu_id)
+  setIfDefined('sourceRecordId', dosya.kaynak_kayit_id)
+  setBoolIfDefined('isLocked', dosya.is_locked)
+  setIfDefined('lockReason', dosya.lock_reason)
+
+  return out
+}
 
 const mapUiUpdateToCoreDto = (
   dosya: Partial<TeminDosyasi> & { id: number }
 ): UpdateProcurementFileDto => {
-  const dto: UpdateProcurementFileDto = {}
-  if (dosya.status !== undefined) {
-    dto.status =
-      dosya.status === 'tamamlandi'
-        ? 'completed'
-        : dosya.status === 'devam_ediyor'
-          ? 'in_progress'
-          : dosya.status === 'iptal'
-            ? 'cancelled'
-            : dosya.status === 'taslak'
-              ? 'draft'
-              : dosya.status
+  const dto: UpdateProcurementFileDto = {
+    ...mapUiFieldsToCoreWriteFields(dosya)
   }
-  if (dosya.yaklasik_maliyet !== undefined) {
-    dto.estimatedCost = Number(dosya.yaklasik_maliyet) || 0
-  }
-  if (dosya.kdv !== undefined) {
-    dto.vatRate = dosya.kdv
-  }
-  if (dosya.yaklasik_maliyet_hesaplamasi !== undefined) {
-    dto.estimatedCostCalculation = dosya.yaklasik_maliyet_hesaplamasi
-  }
-  if (dosya.yaklasik_maliyet_kdv_dahil_mi !== undefined) {
-    dto.estimatedCostIncludesVat = Number(dosya.yaklasik_maliyet_kdv_dahil_mi) === 1
-  }
-  if (dosya.is_ekap_sent !== undefined) {
-    dto.isEkapSent = Number(dosya.is_ekap_sent) === 1
-  }
-  if (dosya.ekap_no !== undefined) {
-    dto.ekapNumber = dosya.ekap_no
+  // DATA_TeminDosyasi.konu NOT NULL kısıtına sahiptir; null/boş konu güncellemesini engelle
+  if (typeof dosya.konu === 'string' && dosya.konu.trim() !== '') {
+    dto.subject = dosya.konu.trim()
   }
   return dto
 }
@@ -290,71 +377,6 @@ export function useDosyalarHooks() {
           'Bu özellik sadece masaüstü uygulamasında çalışır (Tarayıcı desteklenmiyor).'
         )
 
-      let validColumns: string[] = []
-      try {
-        const pragmaRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'PRAGMA table_info(DATA_TeminDosyasi)'
-        )
-        if (pragmaRes?.success && Array.isArray(pragmaRes.data)) {
-          validColumns = pragmaRes.data.map((col: any) => col.name)
-        }
-      } catch (e) {
-        console.warn('Pragma table info failed', e)
-      }
-
-      let safeTeminNo = (dosya.temin_no || '').trim()
-      const targetYear =
-        dosya.butce_yili ||
-        (dosya.dosya_acilis_tarihi
-          ? new Date(dosya.dosya_acilis_tarihi).getFullYear()
-          : new Date().getFullYear())
-
-      if (safeTeminNo) {
-        try {
-          const checkRaw = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            'SELECT id, temin_no, butce_yili, dosya_acilis_tarihi FROM DATA_TeminDosyasi WHERE (is_deleted = 0 OR is_deleted IS NULL)'
-          )
-          const rows: any[] = Array.isArray(checkRaw)
-            ? checkRaw
-            : Array.isArray(checkRaw?.data)
-            ? checkRaw.data
-            : []
-
-          const hasCollision = rows.some((r) => {
-            const rYear =
-              Number(r.butce_yili) ||
-              (r.dosya_acilis_tarihi ? new Date(r.dosya_acilis_tarihi).getFullYear() : targetYear)
-            if (rYear !== targetYear && rYear !== 0) return false
-            const cleanR = String(r.temin_no || '').trim()
-            return (
-              cleanR.toLowerCase() === safeTeminNo.toLowerCase() ||
-              cleanR.toLowerCase() === `${targetYear}/${safeTeminNo}`.toLowerCase() ||
-              `${targetYear}/${cleanR}`.toLowerCase() === safeTeminNo.toLowerCase()
-            )
-          })
-
-          if (hasCollision) {
-            let maxSeq = 0
-            rows.forEach((r) => {
-              const raw = String(r.temin_no || '').trim()
-              const parts = raw.split(/[/_ -]+/)
-              for (let i = parts.length - 1; i >= 0; i--) {
-                const num = parseInt(parts[i], 10)
-                if (!isNaN(num) && num !== targetYear && num > 0 && num < 100000) {
-                  if (num > maxSeq) maxSeq = num
-                  break
-                }
-              }
-            })
-            safeTeminNo = `${targetYear}/${maxSeq + 1}`
-          }
-        } catch {
-          // ignore check error
-        }
-      }
-
       const rawKonu =
         dosya.konu ??
         (dosya as Record<string, unknown>).dosya_adi ??
@@ -365,30 +387,19 @@ export function useDosyalarHooks() {
           ? rawKonu.trim()
           : 'Doğrudan Temin Alımı'
 
-      const dosyaToInsert: Partial<TeminDosyasi> = {
-        ...dosya,
-        konu: safeKonu,
-        temin_no: safeTeminNo || dosya.temin_no,
-        komisyon_seed_edildi:
-          dosya.komisyon_seed_edildi !== undefined ? dosya.komisyon_seed_edildi : 0
+      const fields = mapUiFieldsToCoreWriteFields(dosya)
+      const createDto: CreateProcurementFileDto = {
+        ...fields,
+        subject: safeKonu,
+        procurementType: fields.procurementType ?? 'mal',
+        commissionSeedStatus:
+          dosya.komisyon_seed_edildi !== undefined ? dosya.komisyon_seed_edildi : 0,
+        resolveNumberCollision: true
       }
 
-      const columns = Object.keys(dosyaToInsert).filter(
-        (k) =>
-          k !== 'id' &&
-          dosyaToInsert[k as keyof TeminDosyasi] !== undefined &&
-          (validColumns.length === 0 || validColumns.includes(k))
-      )
-      const placeholders = columns.map(() => '?').join(', ')
-      const values = columns.map((k) => dosyaToInsert[k as keyof TeminDosyasi])
-
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `INSERT INTO DATA_TeminDosyasi (${columns.join(', ')}) VALUES (${placeholders})`,
-        values
-      )
-      if (!res.success) throw new Error(res.error)
-      return res
+      const res = await getProcurementClient().createFile(createDto)
+      if (!res.success) throw new Error(res.error.message)
+      return { success: true as const, data: res.data, lastInsertRowid: res.data.id }
     },
     onSuccess: async (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['temin_dosyalari'] })
@@ -411,60 +422,13 @@ export function useDosyalarHooks() {
     mutationFn: async (dosya: Partial<TeminDosyasi> & { id: number }) => {
       if (!window.electron) throw new Error('Bu özellik sadece masaüstü uygulamasında çalışır.')
 
-      const keys = Object.keys(dosya).filter((k) => dosya[k as keyof TeminDosyasi] !== undefined)
-      const canUseCoreUpdate =
-        keys.length > 0 && keys.every((k) => CORE_SUPPORTED_UPDATE_KEYS.has(k))
-
-      if (canUseCoreUpdate) {
-        const res = await getProcurementClient().updateFile(dosya.id, mapUiUpdateToCoreDto(dosya))
-        if (!res.success) throw new Error(res.error.message)
-        return res
-      }
-
-      let validColumns: string[] = []
-      try {
-        const pragmaRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'PRAGMA table_info(DATA_TeminDosyasi)'
-        )
-        if (pragmaRes?.success && Array.isArray(pragmaRes.data)) {
-          validColumns = pragmaRes.data.map((col: any) => col.name)
-        }
-      } catch (e) {
-        console.warn('Pragma table info failed', e)
-      }
-
-      const sanitizedDosya: Partial<TeminDosyasi> & { id: number } = { ...dosya }
-      // DATA_TeminDosyasi.konu NOT NULL kısıtına sahiptir; null/boş konu güncellemesini engelle
-      if (
-        'konu' in sanitizedDosya &&
-        (sanitizedDosya.konu === null ||
-          sanitizedDosya.konu === undefined ||
-          String(sanitizedDosya.konu).trim() === '')
-      ) {
-        delete sanitizedDosya.konu
-      } else if (typeof sanitizedDosya.konu === 'string') {
-        sanitizedDosya.konu = sanitizedDosya.konu.trim()
-      }
-
-      const columns = Object.keys(sanitizedDosya).filter(
-        (k) =>
-          k !== 'id' &&
-          sanitizedDosya[k as keyof TeminDosyasi] !== undefined &&
-          (validColumns.length === 0 || validColumns.includes(k))
-      )
-      if (columns.length === 0) {
+      const dto = mapUiUpdateToCoreDto(dosya)
+      if (Object.keys(dto).length === 0) {
         return { success: true, changes: 0 }
       }
-      const setClause = columns.map((k) => `${k} = ?`).join(', ')
-      const values = columns.map((k) => sanitizedDosya[k as keyof TeminDosyasi])
 
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `UPDATE DATA_TeminDosyasi SET ${setClause}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-        [...values, dosya.id]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().updateFile(dosya.id, dto)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: (_data, variables) => {

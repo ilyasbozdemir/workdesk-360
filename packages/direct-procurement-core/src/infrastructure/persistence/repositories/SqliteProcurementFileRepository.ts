@@ -104,8 +104,140 @@ function mapDbStatusToDomain(raw?: string | null): ProcurementFileStatus {
     return ProcurementFileStatus.Draft;
 }
 
+type OptionalColumnMapping = {
+    prop: string;
+    column: string;
+    transform?: (value: unknown) => unknown;
+};
+
+const toDateStr = (v: unknown): unknown =>
+    v instanceof Date ? v.toISOString().split("T")[0] : v;
+const toBoolInt = (v: unknown): unknown => (v === null ? null : v ? 1 : 0);
+const toJsonStr = (v: unknown): unknown =>
+    v === null ? null : typeof v === "string" ? v : JSON.stringify(v);
+
+const OPTIONAL_COLUMN_MAPPINGS: readonly OptionalColumnMapping[] = [
+    { prop: "openingDate", column: "dosya_acilis_tarihi", transform: toDateStr },
+    { prop: "workDefinition", column: "isin_tanimi" },
+    { prop: "additionalHeaderLine", column: "antet_ek_satir" },
+    { prop: "placeOfNeed", column: "ihtiyac_yeri" },
+    { prop: "eBudget", column: "e_butce" },
+    { prop: "functionalCode", column: "fonksiyonel_kod" },
+    { prop: "accountingUnit", column: "muhasebe_birimi" },
+    { prop: "spendingUnit", column: "harcama_birimi" },
+    { prop: "financingCode", column: "finansman_kodu" },
+    { prop: "economicCode", column: "ekonomik_kod" },
+    { prop: "tenderType", column: "ihale_tipi" },
+    { prop: "tenderMethod", column: "ihale_sekli" },
+    { prop: "hasSubcontractor", column: "alt_yuklenici_olacak_mi", transform: toBoolInt },
+    { prop: "allowsPartialOffers", column: "kismi_teklif_verilecek_mi", transform: toBoolInt },
+    { prop: "investmentProjectNumber", column: "yatirim_proje_no" },
+    { prop: "projectId", column: "project_id" },
+    { prop: "projectName", column: "proje_adi" },
+    { prop: "tags", column: "tags", transform: toJsonStr },
+    { prop: "hasAdvancePayment", column: "avans_verilecek_mi", transform: toBoolInt },
+    { prop: "isMultiYear", column: "yillara_yaygin", transform: toBoolInt },
+    { prop: "requiresContract", column: "sozlesme_yapilacak_mi", transform: toBoolInt },
+    { prop: "commissionSeedStatus", column: "komisyon_seed_edildi" },
+    { prop: "workDescriptionItems", column: "isin_aciklama_maddeleri", transform: toJsonStr },
+    { prop: "estimatedCostCalculation", column: "yaklasik_maliyet_hesaplamasi" },
+    { prop: "estimatedCostIncludesVat", column: "yaklasik_maliyet_kdv_dahil_mi", transform: toBoolInt },
+    { prop: "vatRate", column: "kdv" },
+    { prop: "calculationBasis", column: "hesaplama_esasi" },
+    { prop: "commissionOpinion", column: "komisyon_takdiri" },
+    { prop: "isMedicalDeviceProcurement", column: "tibbi_cihaz_alimi_mi", transform: toBoolInt },
+    { prop: "contactPersonId", column: "irtibat_yetkilisi_id" },
+    { prop: "offerDeadline", column: "son_teklif_verme_tarihi", transform: toDateStr },
+    { prop: "deliveryDate", column: "teslim_tarihi", transform: toDateStr },
+    { prop: "budgetCode", column: "butce_kodu" },
+    { prop: "estimatedCostDate", column: "maliyet_cetveli_tarihi", transform: toDateStr },
+    { prop: "procurementDate", column: "temin_tarihi", transform: toDateStr },
+    { prop: "winningCompanyId", column: "firma_id" },
+    { prop: "approvingPersonnelId", column: "onay_personel_id" },
+    { prop: "preparingPersonnelId", column: "hazirlayan_personel_id" },
+    { prop: "requestingPersonnelId", column: "talep_eden_personel_id" },
+    { prop: "presentingPersonnelId", column: "sunan_personel_id" },
+    { prop: "stageId", column: "durum_asama_id" },
+    { prop: "legislationId", column: "mevzuat_id" },
+    { prop: "processTemplateId", column: "surec_taslak_id" },
+    { prop: "notes", column: "notlar" },
+    { prop: "repetitionNumber", column: "tekrar_no" },
+    { prop: "ekapNumber", column: "ekap_no" },
+    { prop: "isEkapSent", column: "is_ekap_sent", transform: toBoolInt },
+    { prop: "orderedDocuments", column: "ordered_docs", transform: toJsonStr },
+    { prop: "starredDocuments", column: "starred_docs", transform: toJsonStr },
+    { prop: "skippedDocuments", column: "skipped_docs", transform: toJsonStr },
+    { prop: "source", column: "kayit_kaynagi" },
+    { prop: "transferGroupId", column: "aktarim_grubu_id" },
+    { prop: "sourceRecordId", column: "kaynak_kayit_id" },
+    { prop: "priceResearchApprovalStatus", column: "piyasa_fiyat_onay_durumu" },
+    { prop: "priceResearchApprovalDate", column: "piyasa_fiyat_onay_tarihi" },
+    { prop: "archiveChecklist", column: "klasor_checklist" },
+    { prop: "archiveLocation", column: "arsiv_lokasyon" },
+    { prop: "archiveFolderNo", column: "klasor_no" },
+    { prop: "archiveShelfNo", column: "raf_no" },
+    { prop: "isClosed", column: "dosya_kapali_mi", transform: toBoolInt },
+    { prop: "templatePreferences", column: "sablon_tercihleri", transform: toJsonStr },
+];
+
 export class SqliteProcurementFileRepository implements IProcurementFileRepository {
+    private createQueue: Promise<unknown> = Promise.resolve();
+
     constructor(private readonly db: SqlExecutor) {}
+
+    /**
+     * Eski `index.hooks.old.ts` çakışma kontrolü ile birebir uyumlu:
+     * Aynı bütçe yılında çakışan `temin_no` varsa `${targetYear}/${maxSeq + 1}` döner.
+     */
+    private async resolveUniqueProcurementNumber(
+        rawNumber: string,
+        targetYear: number,
+    ): Promise<string> {
+        const cleanNumber = rawNumber.trim();
+        if (!cleanNumber) return cleanNumber;
+
+        const rows = await this.db.query<{
+            id: number;
+            temin_no?: string | null;
+            butce_yili?: number | null;
+            dosya_acilis_tarihi?: string | null;
+        }>(
+            `SELECT id, temin_no, butce_yili, dosya_acilis_tarihi
+             FROM DATA_TeminDosyasi
+             WHERE COALESCE(is_deleted, 0) = 0`,
+        );
+
+        const hasCollision = rows.some((r) => {
+            const rYear =
+                Number(r.butce_yili) ||
+                (r.dosya_acilis_tarihi
+                    ? new Date(r.dosya_acilis_tarihi).getFullYear()
+                    : targetYear);
+            if (rYear !== targetYear && rYear !== 0) return false;
+            const cleanR = String(r.temin_no || "").trim();
+            return (
+                cleanR.toLowerCase() === cleanNumber.toLowerCase() ||
+                cleanR.toLowerCase() === `${targetYear}/${cleanNumber}`.toLowerCase() ||
+                `${targetYear}/${cleanR}`.toLowerCase() === cleanNumber.toLowerCase()
+            );
+        });
+
+        if (!hasCollision) return cleanNumber;
+
+        let maxSeq = 0;
+        for (const r of rows) {
+            const raw = String(r.temin_no || "").trim();
+            const parts = raw.split(/[/_ -]+/);
+            for (let i = parts.length - 1; i >= 0; i--) {
+                const num = parseInt(parts[i], 10);
+                if (!Number.isNaN(num) && num !== targetYear && num > 0 && num < 100000) {
+                    if (num > maxSeq) maxSeq = num;
+                    break;
+                }
+            }
+        }
+        return `${targetYear}/${maxSeq + 1}`;
+    }
 
     private mapRowToEntity(row: RowTeminDosyasi): ProcurementFile {
         const rawId = Number(row.id);
@@ -425,19 +557,58 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
     async create(
         data: CreateEntity<ProcurementFile, number>,
     ): Promise<Result<ProcurementFile, AppError>> {
-        try {
-            await this.runSql(
-                `INSERT INTO DATA_TeminDosyasi (
-                    temin_no, evrak_sayisi, konu, isin_aciklamasi, tur, ihale_tipi, status,
-                    butce_yili, butce_tipi, birim_id, birim, teklif_sozlesme_turu,
-                    yaklasik_maliyet, teslim_gun, sunulacak_makam, is_locked, lock_reason, is_deleted
-                ) VALUES (?, ?, ?, ?, ?, 'Doğrudan Temin', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-                [
-                    data.procurementNumber ?? null,
+        const task = async (): Promise<Result<ProcurementFile, AppError>> => {
+            try {
+                const payload = data as Record<string, any>;
+                const tableCols = await this.getTableColumns("DATA_TeminDosyasi");
+                const targetYear =
+                    Number(data.budgetYear) ||
+                    (payload.openingDate
+                        ? new Date(String(payload.openingDate)).getFullYear()
+                        : new Date().getFullYear());
+
+                let safeTeminNo =
+                    typeof data.procurementNumber === "string"
+                        ? data.procurementNumber.trim()
+                        : "";
+                if (safeTeminNo && payload.resolveNumberCollision !== false) {
+                    try {
+                        safeTeminNo = await this.resolveUniqueProcurementNumber(
+                            safeTeminNo,
+                            targetYear,
+                        );
+                    } catch {
+                        // Çakışma kontrolü okunamazsa orijinal numarayla devam edilir
+                    }
+                }
+
+                const columns: string[] = [
+                    "temin_no",
+                    "evrak_sayisi",
+                    "konu",
+                    "isin_aciklamasi",
+                    "tur",
+                    "ihale_tipi",
+                    "status",
+                    "butce_yili",
+                    "butce_tipi",
+                    "birim_id",
+                    "birim",
+                    "teklif_sozlesme_turu",
+                    "yaklasik_maliyet",
+                    "teslim_gun",
+                    "sunulacak_makam",
+                    "is_locked",
+                    "lock_reason",
+                    "is_deleted",
+                ];
+                const values: unknown[] = [
+                    safeTeminNo || (data.procurementNumber ?? null),
                     data.documentNumber ?? null,
                     data.subject?.trim() || "Doğrudan Temin Alımı",
-                    (data as any).description ?? null,
+                    payload.description ?? null,
                     data.procurementType || "mal",
+                    payload.tenderType ?? "Doğrudan Temin",
                     data.status ?? ProcurementFileStatus.Draft,
                     data.budgetYear ?? new Date().getFullYear(),
                     data.budgetType ?? "Öz Bütçe",
@@ -445,28 +616,63 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
                     data.unitName ?? null,
                     data.contractType ?? "Doğrudan Temin",
                     data.estimatedCost ?? 0,
-                    data.deliveryDays ?? null,
-                    (data as any).presentedAuthority ?? null,
-                    (data as any).isLocked ? 1 : 0,
-                    (data as any).lockReason ?? null,
-                ],
-            );
+                    data.deliveryDays !== undefined ? data.deliveryDays : null,
+                    payload.presentedAuthority ?? null,
+                    payload.isLocked ? 1 : 0,
+                    payload.lockReason ?? null,
+                    0,
+                ];
 
-            const [lastRow] = await this.db.query<{ id: number }>(
-                "SELECT last_insert_rowid() as id",
-            );
-            const insertedId = lastRow?.id ?? (data.id as number) ?? Date.now();
-            return this.getById(insertedId);
-        } catch (error) {
-            return failure(
-                error instanceof AppError
-                    ? error
-                    : new AppError({
-                          code: "DB_INSERT_ERROR",
-                          message: error instanceof Error ? error.message : String(error),
-                      }),
-            );
-        }
+                const usedColumns = new Set(columns);
+                for (const mapping of OPTIONAL_COLUMN_MAPPINGS) {
+                    if (
+                        usedColumns.has(mapping.column) ||
+                        !(mapping.prop in payload) ||
+                        payload[mapping.prop] === undefined
+                    ) {
+                        continue;
+                    }
+                    if (tableCols.size > 0 && !tableCols.has(mapping.column)) {
+                        continue;
+                    }
+                    usedColumns.add(mapping.column);
+                    columns.push(mapping.column);
+                    values.push(
+                        mapping.transform
+                            ? mapping.transform(payload[mapping.prop])
+                            : payload[mapping.prop],
+                    );
+                }
+
+                const placeholders = columns.map(() => "?").join(", ");
+                await this.runSql(
+                    `INSERT INTO DATA_TeminDosyasi (${columns.join(", ")}) VALUES (${placeholders})`,
+                    values,
+                );
+
+                const [lastRow] = await this.db.query<{ id: number }>(
+                    "SELECT last_insert_rowid() as id",
+                );
+                const insertedId = lastRow?.id ?? (data.id as number) ?? Date.now();
+                return this.getById(insertedId);
+            } catch (error) {
+                return failure(
+                    error instanceof AppError
+                        ? error
+                        : new AppError({
+                              code: "DB_INSERT_ERROR",
+                              message: error instanceof Error ? error.message : String(error),
+                          }),
+                );
+            }
+        };
+
+        const runPromise = this.createQueue.then(task, task);
+        this.createQueue = runPromise.then(
+            () => undefined,
+            () => undefined,
+        );
+        return runPromise;
     }
 
     async update(
@@ -476,42 +682,34 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
         try {
             const currentRes = await this.getById(id);
             if (!currentRes.success) return currentRes;
-            const hasDurum = await this.hasDurumColumn();
+            const tableCols = await this.getTableColumns("DATA_TeminDosyasi");
+            const hasDurum = tableCols.has("durum");
 
             const extraSetClauses: string[] = [];
             const extraParams: unknown[] = [];
             const payload = data as Record<string, any>;
 
-            const appendOptionalColumn = (propKey: string, column: string, transform?: (v: any) => any) => {
-                if (propKey in payload && payload[propKey] !== undefined) {
-                    extraSetClauses.push(`${column} = ?`);
-                    extraParams.push(transform ? transform(payload[propKey]) : payload[propKey]);
+            const usedExtraCols = new Set<string>();
+            for (const mapping of OPTIONAL_COLUMN_MAPPINGS) {
+                if (
+                    !(mapping.prop in payload) ||
+                    payload[mapping.prop] === undefined ||
+                    usedExtraCols.has(mapping.column)
+                ) {
+                    continue;
                 }
-            };
+                if (tableCols.size > 0 && !tableCols.has(mapping.column)) {
+                    continue;
+                }
+                usedExtraCols.add(mapping.column);
+                extraSetClauses.push(`${mapping.column} = ?`);
+                extraParams.push(
+                    mapping.transform
+                        ? mapping.transform(payload[mapping.prop])
+                        : payload[mapping.prop],
+                );
+            }
 
-            appendOptionalColumn("deliveryDate", "teslim_tarihi", (v) =>
-                v instanceof Date ? v.toISOString().split("T")[0] : v,
-            );
-            appendOptionalColumn("estimatedCostCalculation", "yaklasik_maliyet_hesaplamasi");
-            appendOptionalColumn("estimatedCostIncludesVat", "yaklasik_maliyet_kdv_dahil_mi", (v) =>
-                v ? 1 : 0,
-            );
-            appendOptionalColumn("vatRate", "kdv");
-            appendOptionalColumn("ekapNumber", "ekap_no");
-            appendOptionalColumn("isEkapSent", "is_ekap_sent", (v) => (v ? 1 : 0));
-            appendOptionalColumn("requiresContract", "sozlesme_yapilacak_mi", (v) => (v ? 1 : 0));
-            appendOptionalColumn("calculationBasis", "hesaplama_esasi");
-            appendOptionalColumn("estimatedCostDate", "maliyet_cetveli_tarihi");
-            appendOptionalColumn("procurementDate", "temin_tarihi", (v) =>
-                v instanceof Date ? v.toISOString().split("T")[0] : v,
-            );
-            appendOptionalColumn("priceResearchApprovalStatus", "piyasa_fiyat_onay_durumu");
-            appendOptionalColumn("priceResearchApprovalDate", "piyasa_fiyat_onay_tarihi");
-            appendOptionalColumn("archiveChecklist", "klasor_checklist");
-            appendOptionalColumn("archiveLocation", "arsiv_lokasyon");
-            appendOptionalColumn("archiveFolderNo", "klasor_no");
-            appendOptionalColumn("archiveShelfNo", "raf_no");
-            appendOptionalColumn("isClosed", "dosya_kapali_mi", (v) => (v ? 1 : 0));
             if (hasDurum && "isClosed" in payload && payload.isClosed !== undefined) {
                 if (payload.isClosed) {
                     extraSetClauses.push("durum = ?");
@@ -529,52 +727,59 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
                     }
                 }
             }
-            appendOptionalColumn("templatePreferences", "sablon_tercihleri", (v) =>
-                v === null ? null : typeof v === "string" ? v : JSON.stringify(v),
-            );
 
+            const baseSetClauses: string[] = [
+                "temin_no = COALESCE(?, temin_no)",
+                "evrak_sayisi = COALESCE(?, evrak_sayisi)",
+                "konu = COALESCE(?, konu)",
+                "tur = COALESCE(?, tur)",
+                "status = COALESCE(?, status)",
+                "butce_yili = COALESCE(?, butce_yili)",
+                "butce_tipi = COALESCE(?, butce_tipi)",
+                "birim_id = COALESCE(?, birim_id)",
+                "birim = COALESCE(?, birim)",
+                "teklif_sozlesme_turu = COALESCE(?, teklif_sozlesme_turu)",
+                "yaklasik_maliyet = COALESCE(?, yaklasik_maliyet)",
+                "teslim_gun = COALESCE(?, teslim_gun)",
+                "is_locked = COALESCE(?, is_locked)",
+            ];
+            const baseParams: unknown[] = [
+                data.procurementNumber ?? null,
+                data.documentNumber ?? null,
+                data.subject ?? null,
+                data.procurementType ?? null,
+                data.status ?? null,
+                data.budgetYear ?? null,
+                data.budgetType ?? null,
+                data.unitId ?? null,
+                data.unitName ?? null,
+                data.contractType ?? null,
+                data.estimatedCost ?? null,
+                data.deliveryDays ?? null,
+                payload.isLocked !== undefined ? (payload.isLocked ? 1 : 0) : null,
+            ];
+
+            // Açık null değerlerini koruyabilen metin kolonları
+            if ("description" in payload && payload.description !== undefined) {
+                baseSetClauses.push("isin_aciklamasi = ?");
+                baseParams.push(payload.description);
+            }
+            if ("presentedAuthority" in payload && payload.presentedAuthority !== undefined) {
+                baseSetClauses.push("sunulacak_makam = ?");
+                baseParams.push(payload.presentedAuthority);
+            }
+            if ("lockReason" in payload && payload.lockReason !== undefined) {
+                baseSetClauses.push("lock_reason = ?");
+                baseParams.push(payload.lockReason);
+            }
+
+            const allSetClauses = [...baseSetClauses, ...extraSetClauses];
             const updateStmt = {
                 sql: `UPDATE DATA_TeminDosyasi SET
-                    temin_no = COALESCE(?, temin_no),
-                    evrak_sayisi = COALESCE(?, evrak_sayisi),
-                    konu = COALESCE(?, konu),
-                    isin_aciklamasi = COALESCE(?, isin_aciklamasi),
-                    tur = COALESCE(?, tur),
-                    status = COALESCE(?, status),
-                    butce_yili = COALESCE(?, butce_yili),
-                    butce_tipi = COALESCE(?, butce_tipi),
-                    birim_id = COALESCE(?, birim_id),
-                    birim = COALESCE(?, birim),
-                    teklif_sozlesme_turu = COALESCE(?, teklif_sozlesme_turu),
-                    yaklasik_maliyet = COALESCE(?, yaklasik_maliyet),
-                    teslim_gun = COALESCE(?, teslim_gun),
-                    sunulacak_makam = COALESCE(?, sunulacak_makam),
-                    is_locked = COALESCE(?, is_locked),
-                    lock_reason = COALESCE(?, lock_reason)${
-                        extraSetClauses.length > 0 ? `, ${extraSetClauses.join(", ")}` : ""
-                    },
+                    ${allSetClauses.join(", ")},
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ? AND COALESCE(is_deleted, 0) = 0`,
-                params: [
-                    data.procurementNumber ?? null,
-                    data.documentNumber ?? null,
-                    data.subject ?? null,
-                    payload.description ?? null,
-                    data.procurementType ?? null,
-                    data.status ?? null,
-                    data.budgetYear ?? null,
-                    data.budgetType ?? null,
-                    data.unitId ?? null,
-                    data.unitName ?? null,
-                    data.contractType ?? null,
-                    data.estimatedCost ?? null,
-                    data.deliveryDays ?? null,
-                    payload.presentedAuthority ?? null,
-                    payload.isLocked !== undefined ? (payload.isLocked ? 1 : 0) : null,
-                    payload.lockReason ?? null,
-                    ...extraParams,
-                    id,
-                ],
+                params: [...baseParams, ...extraParams, id],
             };
             if (this.db.transaction) {
                 await this.db.transaction([updateStmt]);

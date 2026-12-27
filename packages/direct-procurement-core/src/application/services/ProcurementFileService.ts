@@ -13,6 +13,76 @@ import type {
     UpdateProcurementFileDto,
 } from "../dto/procurement-file/ProcurementFileDto";
 
+const EXTRA_WRITE_FIELD_KEYS = [
+    "description",
+    "openingDate",
+    "workDefinition",
+    "additionalHeaderLine",
+    "placeOfNeed",
+    "eBudget",
+    "functionalCode",
+    "accountingUnit",
+    "spendingUnit",
+    "financingCode",
+    "economicCode",
+    "tenderType",
+    "tenderMethod",
+    "hasSubcontractor",
+    "allowsPartialOffers",
+    "investmentProjectNumber",
+    "projectId",
+    "projectName",
+    "tags",
+    "hasAdvancePayment",
+    "isMultiYear",
+    "requiresContract",
+    "commissionSeedStatus",
+    "workDescriptionItems",
+    "estimatedCostCalculation",
+    "estimatedCostIncludesVat",
+    "vatRate",
+    "calculationBasis",
+    "commissionOpinion",
+    "isMedicalDeviceProcurement",
+    "contactPersonId",
+    "offerDeadline",
+    "deliveryDate",
+    "deliveryDays",
+    "budgetCode",
+    "procurementDate",
+    "winningCompanyId",
+    "approvingPersonnelId",
+    "preparingPersonnelId",
+    "requestingPersonnelId",
+    "presentingPersonnelId",
+    "stageId",
+    "legislationId",
+    "processTemplateId",
+    "notes",
+    "repetitionNumber",
+    "ekapNumber",
+    "isEkapSent",
+    "orderedDocuments",
+    "starredDocuments",
+    "skippedDocuments",
+    "source",
+    "transferGroupId",
+    "sourceRecordId",
+    "isLocked",
+    "lockReason",
+    "presentedAuthority",
+] as const;
+
+function pickDefinedExtraFields(dto: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const key of EXTRA_WRITE_FIELD_KEYS) {
+        if (key in dto && dto[key] !== undefined) {
+            out[key] = dto[key];
+        }
+    }
+    return out;
+}
+
 export class ProcurementFileService {
     constructor(private readonly repo: IProcurementFileRepository) {}
 
@@ -51,7 +121,31 @@ export class ProcurementFileService {
                 estimatedCost: dto.estimatedCost ?? 0,
             });
 
-            const saved = await this.repo.create(file);
+            const extraFields = pickDefinedExtraFields(dto as unknown as Record<string, unknown>);
+            if (extraFields.commissionSeedStatus === undefined) {
+                extraFields.commissionSeedStatus = 0;
+            }
+            const createPayload: Record<string, unknown> = {
+                ...file,
+                id: file.id,
+                subject: file.subject,
+                procurementType: file.procurementType,
+                procurementNumber: file.procurementNumber,
+                documentNumber: file.documentNumber,
+                budgetYear: file.budgetYear,
+                budgetType: file.budgetType,
+                unitId: file.unitId,
+                unitName: file.unitName,
+                contractType: file.contractType,
+                estimatedCost: file.estimatedCost,
+                status: dto.status ?? file.status,
+                deliveryDays: dto.deliveryDays !== undefined ? dto.deliveryDays : file.deliveryDays,
+                templatePreferences: dto.templatePreferences,
+                resolveNumberCollision: dto.resolveNumberCollision,
+                ...extraFields,
+            };
+
+            const saved = await this.repo.create(createPayload as any);
             return saved;
         } catch (error) {
             return failure(
@@ -176,37 +270,34 @@ export class ProcurementFileService {
                       }
                     : dto.templatePreferences;
 
+            const extraFields = pickDefinedExtraFields(dto as unknown as Record<string, unknown>);
+
             const patchPayload: Record<string, unknown> = {
                 subject: file.subject,
-                description: dto.description !== undefined ? dto.description : file.description,
+                description:
+                    dto.description === null
+                        ? null
+                        : dto.description !== undefined
+                          ? dto.description
+                          : file.description,
                 procurementNumber: dto.procurementNumber ?? file.procurementNumber,
                 documentNumber: dto.documentNumber ?? file.documentNumber,
                 procurementType: dto.procurementType ?? file.procurementType,
                 budgetYear: dto.budgetYear ?? file.budgetYear,
                 budgetType: dto.budgetType ?? file.budgetType,
                 contractType: dto.contractType ?? file.contractType,
-                unitId: file.unitId,
-                unitName: file.unitName,
+                unitId: dto.unitId !== undefined ? dto.unitId : file.unitId,
+                unitName: dto.unitName !== undefined ? dto.unitName : file.unitName,
                 estimatedCost: file.estimatedCost,
-                deliveryDays: file.deliveryDays,
-                presentedAuthority: dto.presentedAuthority ?? file.presentedAuthority,
+                deliveryDays: dto.deliveryDays !== undefined ? dto.deliveryDays : file.deliveryDays,
+                presentedAuthority:
+                    dto.presentedAuthority !== undefined
+                        ? dto.presentedAuthority
+                        : file.presentedAuthority,
                 status: dto.status ?? file.status,
                 isLocked: dto.isLocked ?? file.isLocked,
                 lockReason: dto.lockReason !== undefined ? dto.lockReason : file.lockReason,
-                ...(dto.deliveryDate !== undefined ? { deliveryDate: dto.deliveryDate } : {}),
-                ...(dto.estimatedCostCalculation !== undefined
-                    ? { estimatedCostCalculation: dto.estimatedCostCalculation }
-                    : {}),
-                ...(dto.estimatedCostIncludesVat !== undefined
-                    ? { estimatedCostIncludesVat: dto.estimatedCostIncludesVat }
-                    : {}),
-                ...(dto.vatRate !== undefined ? { vatRate: dto.vatRate } : {}),
-                ...(dto.ekapNumber !== undefined ? { ekapNumber: dto.ekapNumber } : {}),
-                ...(dto.isEkapSent !== undefined ? { isEkapSent: dto.isEkapSent } : {}),
-                ...(dto.requiresContract !== undefined ? { requiresContract: dto.requiresContract } : {}),
-                ...(dto.calculationBasis !== undefined ? { calculationBasis: dto.calculationBasis } : {}),
                 ...(dto.estimatedCostDate !== undefined ? { estimatedCostDate: dto.estimatedCostDate } : {}),
-                ...(dto.procurementDate !== undefined ? { procurementDate: dto.procurementDate } : {}),
                 ...(dto.priceResearchApprovalStatus !== undefined
                     ? { priceResearchApprovalStatus: dto.priceResearchApprovalStatus }
                     : {}),
@@ -219,6 +310,7 @@ export class ProcurementFileService {
                 ...(dto.archiveShelfNo !== undefined ? { archiveShelfNo: dto.archiveShelfNo } : {}),
                 ...(dto.isClosed !== undefined ? { isClosed: dto.isClosed } : {}),
                 ...(mergedTemplatePrefs !== undefined ? { templatePreferences: mergedTemplatePrefs } : {}),
+                ...extraFields,
             };
 
             return this.repo.update(id, patchPayload as any);
