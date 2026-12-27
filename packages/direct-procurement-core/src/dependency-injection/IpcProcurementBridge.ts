@@ -223,6 +223,12 @@ export const IPC_PROCUREMENT_CHANNELS = {
     COMMISSION_GET_HIZLI_KADRO_BUNDLE:
         "procurement:commission:get-hizli-kadro-bundle",
     COMMISSION_SAVE_HIZLI_KADRO: "procurement:commission:save-hizli-kadro",
+    // Kurulum Sihirbazı & Başlangıç Takip Kanalları
+    KURULUM_SYNC_AND_FETCH_TAKIP: "procurement:kurulum:sync-and-fetch-takip",
+    KURULUM_DISMISS: "procurement:kurulum:dismiss",
+    KURULUM_COMPLETE: "procurement:kurulum:complete",
+    KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
+    KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1107,6 +1113,60 @@ export interface CommissionHizliKadroSaveInputDto {
     activeDosyaId?: number | null;
     syncToActiveFile: boolean;
     rows: CommissionHizliKadroRowInputDto[];
+}
+
+export interface KurulumTakipItemDto {
+    id?: number;
+    adim_kodu: string;
+    adim_adi: string;
+    tablo_adi: string;
+    kayit_sayisi: number;
+    durum: "tamamlandi" | "bekliyor" | "atlandi";
+    ozet_bilgi: string;
+    detay_json?: string | null;
+    updated_at?: string;
+}
+
+export interface KurulumGenelDurumuDto {
+    isNewWorkspace: boolean;
+    isSetupCompleted: boolean;
+    isSetupDismissed: boolean;
+    items: KurulumTakipItemDto[];
+}
+
+export interface KurulumSetupStatusDto {
+    isCompleted: boolean;
+    isDismissed: boolean;
+    isNewWorkspace: boolean;
+    dosyaCount: number;
+    birimCount: number;
+    personelCount: number;
+    kurumAdi: string;
+    hasExistingData: boolean;
+    sealedAsExisting: boolean;
+}
+
+export interface KurulumApplySetupInputDto {
+    kurum: {
+        kurumAdi: string;
+        ustKurumAdi: string;
+        il: string;
+        ilce: string;
+        makamAdi: string;
+        detsisNo: string;
+        harcamaBirimAdi: string;
+    };
+    birimler: Array<{
+        birimAdi: string;
+        antetEkSatir?: string;
+        sunumMakami?: string;
+    }>;
+    personeller: Array<{
+        adSoyad: string;
+        unvan: string;
+        gorev: string;
+        birim: string;
+    }>;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3359,6 +3419,43 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         ): Promise<ProcurementIpcResponse<{ saved: boolean }>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.COMMISSION_SAVE_HIZLI_KADRO,
+                input,
+            );
+        },
+        async syncAndFetchKurulumTakip(): Promise<
+            ProcurementIpcResponse<KurulumGenelDurumuDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURULUM_SYNC_AND_FETCH_TAKIP,
+            );
+        },
+        async dismissKurulum(): Promise<
+            ProcurementIpcResponse<{ dismissed: boolean }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURULUM_DISMISS,
+            );
+        },
+        async completeKurulum(): Promise<
+            ProcurementIpcResponse<{ completed: boolean }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURULUM_COMPLETE,
+            );
+        },
+        async checkKurulumSetupStatus(input?: {
+            sessionDismissed?: boolean;
+        }): Promise<ProcurementIpcResponse<KurulumSetupStatusDto>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURULUM_CHECK_SETUP_STATUS,
+                input ?? {},
+            );
+        },
+        async applyKurulumSetup(
+            input: KurulumApplySetupInputDto,
+        ): Promise<ProcurementIpcResponse<{ applied: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
             );
         },

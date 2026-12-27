@@ -41,6 +41,7 @@ import { registerSuppliersIpc } from './suppliers.ipc'
 import { registerDosyaDetailIpc } from './dosyaDetail.ipc'
 import { registerHomeIpc } from './home.ipc'
 import { registerCommissionIpc } from './commission.ipc'
+import { registerKurulumIpc } from './kurulum.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -795,6 +796,12 @@ export function registerProcurementIpc(options?: {
   })
 
   registerCommissionIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerKurulumIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery
