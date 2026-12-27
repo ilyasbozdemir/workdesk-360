@@ -112,10 +112,11 @@ describe('suppliers.ipc', () => {
 
   it('syncs orphan bids and returns updated row count', async () => {
     const { invoke, sqlExecutor } = createHarness()
-    sqlExecutor.run.mockResolvedValueOnce({ changes: 3 })
+    sqlExecutor.query.mockResolvedValueOnce([{ count: 3 }])
 
     const res = await invoke(IPC_PROCUREMENT_CHANNELS.SUPPLIERS_SYNC_ORPHAN_BIDS)
     expect(res.success).toBe(true)
     expect(res.data).toEqual({ updatedCount: 3 })
+    expect(sqlExecutor.transaction).toHaveBeenCalledTimes(1)
   })
 })
