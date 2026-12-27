@@ -1,5 +1,8 @@
 import type { Ambar, AmbarHareket, AmbarInput, AmbarStok, TifKayit } from '../types/ambar.types'
 
+const normalizeText = (value?: string | null): string =>
+  (value ?? '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/i\u0307/g, 'i')
+
 export const toAmbarInput = (ambar: Ambar): AmbarInput => ({
   ambar_adi: ambar.ambar_adi || '',
   aciklama: ambar.aciklama || '',
@@ -16,46 +19,50 @@ export const toAmbarInput = (ambar: Ambar): AmbarInput => ({
 })
 
 export const filterAmbarlar = (ambarlar: Ambar[], query: string): Ambar[] => {
-  if (!query) return ambarlar
+  const q = normalizeText(query.trim())
+  if (!q) return ambarlar
   return ambarlar.filter(
     (a) =>
-      a.ambar_adi?.toLowerCase().includes(query) ||
-      a.tasinir_kodu?.toLowerCase().includes(query) ||
-      a.tasinir_adi?.toLowerCase().includes(query) ||
-      a.sehir?.toLowerCase().includes(query) ||
-      a.adres?.toLowerCase().includes(query)
+      normalizeText(a.ambar_adi).includes(q) ||
+      normalizeText(a.tasinir_kodu).includes(q) ||
+      normalizeText(a.tasinir_adi).includes(q) ||
+      normalizeText(a.sehir).includes(q) ||
+      normalizeText(a.adres).includes(q)
   )
 }
 
 export const filterStoklar = (stoklar: AmbarStok[], query: string): AmbarStok[] => {
-  if (!query) return stoklar
+  const q = normalizeText(query.trim())
+  if (!q) return stoklar
   return stoklar.filter(
     (s) =>
-      s.kalem_adi?.toLowerCase().includes(query) ||
-      s.tasinir_kodu?.toLowerCase().includes(query) ||
-      s.ambar_adi?.toLowerCase().includes(query)
+      normalizeText(s.kalem_adi).includes(q) ||
+      normalizeText(s.tasinir_kodu).includes(q) ||
+      normalizeText(s.ambar_adi).includes(q)
   )
 }
 
 export const filterHareketler = (hareketler: AmbarHareket[], query: string): AmbarHareket[] => {
-  if (!query) return hareketler
+  const q = normalizeText(query.trim())
+  if (!q) return hareketler
   return hareketler.filter(
     (h) =>
-      h.kalem_adi?.toLowerCase().includes(query) ||
-      h.kisi_veya_birim?.toLowerCase().includes(query) ||
-      h.belge_no?.toLowerCase().includes(query) ||
-      h.dosya_no?.toLowerCase().includes(query) ||
-      h.ambar_adi?.toLowerCase().includes(query)
+      normalizeText(h.kalem_adi).includes(q) ||
+      normalizeText(h.kisi_veya_birim).includes(q) ||
+      normalizeText(h.belge_no).includes(q) ||
+      normalizeText(h.dosya_no).includes(q) ||
+      normalizeText(h.ambar_adi).includes(q)
   )
 }
 
 export const filterTifler = (tifler: TifKayit[], query: string): TifKayit[] => {
-  if (!query) return tifler
+  const q = normalizeText(query.trim())
+  if (!q) return tifler
   return tifler.filter(
     (t) =>
-      t.fis_no?.toLowerCase().includes(query) ||
-      t.dosya_no?.toLowerCase().includes(query) ||
-      t.dosya_adi?.toLowerCase().includes(query) ||
-      t.ambar_adi?.toLowerCase().includes(query)
+      normalizeText(t.fis_no).includes(q) ||
+      normalizeText(t.dosya_no).includes(q) ||
+      normalizeText(t.dosya_adi).includes(q) ||
+      normalizeText(t.ambar_adi).includes(q)
   )
 }

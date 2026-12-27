@@ -128,7 +128,7 @@ export function useAmbarScreenState() {
     setSelectedStokForHareket(null)
   }
 
-  const normalizedQuery = searchTerm.trim().toLowerCase()
+  const normalizedQuery = searchTerm.trim()
 
   const filteredAmbarlar = useMemo(
     () => filterAmbarlar(ambarlar, normalizedQuery),
