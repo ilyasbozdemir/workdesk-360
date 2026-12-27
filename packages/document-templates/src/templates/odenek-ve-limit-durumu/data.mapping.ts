@@ -11,6 +11,16 @@ export const dataMapping: ProcessMapping = {
     sutun: "kurum_adi",
     aciklama: "Kurum Adı",
   },
+  muhasebeBirimAdi: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Kurum Genel Muhasebe Birimi Adı (evrakı çıkaran birim)",
+  },
+  muhasebeBirimi: {
+    tablo: "TANIM_Kurum",
+    sutun: "muhasebe_birim_adi",
+    aciklama: "Muhasebe Birimi",
+  },
   dosyaKonusu: {
     deger: "Ödenek ve Limit Durumu",
     aciklama: "Belge Başlığı / Konusu",

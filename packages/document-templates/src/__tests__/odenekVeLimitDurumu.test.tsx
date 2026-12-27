@@ -73,10 +73,13 @@ describe("Ödenek ve Limit Durumu şablonu", () => {
       React.createElement(OdenekVeLimitDurumu, {
         data: {
           isAdi: "Boş İmza Testi",
+          kurumAdi: "Örnek Belediye",
+          muhasebeBirimAdi: "Mali Hizmetler Müdürlüğü",
         },
       }),
     );
 
+    expect(html).toContain("Mali Hizmetler Müdürlüğü");
     expect(html).toContain("Muhasebe Yetkilisi");
     expect(html).toContain("Harcama Yetkilisi");
     expect(html).toContain("OLUR");

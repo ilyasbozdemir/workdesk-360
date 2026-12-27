@@ -240,9 +240,21 @@ export function OdenekVeLimitDurumu({
     ? "Yapılan kontrol sonucunda ödenek veya 22/d parasal limit şartının sağlanmadığı görülmüştür. İşleme devam edilmeden önce gerekli düzeltmenin yapılmasını arz ederim."
     : "Ödenek yeterli olup alım, 22/d parasal limiti ve yıllık %10 sınırı içindedir. İhtiyacın doğrudan temin yöntemiyle karşılanmasını olurlarınıza arz ederim.";
 
+  const muhasebeBirimAdi = String(
+    data.muhasebeBirimAdi || data.muhasebeBirimi || "",
+  ).trim();
+
+  const layoutData = muhasebeBirimAdi
+    ? {
+      ...(data as any),
+      antetEkSatir: data.antetEkSatir || muhasebeBirimAdi,
+      harcamaBirimi: muhasebeBirimAdi,
+    }
+    : (data as any);
+
   return (
     <DocumentLayout
-      data={{ ...(data as any), antetBirimGosterilsin: false }}
+      data={layoutData}
       hideFooter={false}
       pageSize={pageSize}
       orientation={orientation}

@@ -3,6 +3,8 @@ import { BaseDocumentSchema } from "../../base.schema";
 
 export const OdenekVeLimitDurumuSchema = BaseDocumentSchema.extend({
   konu: z.string().optional().describe("Belge Konusu"),
+  muhasebeBirimAdi: z.string().optional().describe("Muhasebe Birimi Adı"),
+  muhasebeBirimi: z.string().optional().describe("Muhasebe Birimi"),
   isAdi: z.string().optional().describe("İşin Adı"),
   alimTuru: z.string().optional().describe("Alım Türü (Mal / Hizmet / Yapım)"),
   butceYili: z.union([z.number(), z.string()]).optional().describe("Bütçe Yılı"),
