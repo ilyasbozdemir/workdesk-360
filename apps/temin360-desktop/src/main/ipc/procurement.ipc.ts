@@ -15,7 +15,14 @@ import {
   type IpcMainLike,
   type RuleEvaluationContext
 } from '@temin360/direct-procurement-core'
-import { InstitutionalHeaderProvider } from '@temin360/document-templates'
+import {
+  getTemplateMapping,
+  InstitutionalHeaderProvider,
+  registerTeminTemplates,
+  resolveTemplateKey,
+  TemplateResolver
+} from '@temin360/document-templates'
+import { TemplateRegistry } from '@worksuite-360/document-engine'
 import { workspaceManager } from '../database/workspace'
 import { MainSqlExecutor, type MainDb, type WorkspaceLike } from '../infrastructure/MainSqlExecutor'
 import {
@@ -23,6 +30,7 @@ import {
   type PdfRenderFn
 } from '../services/TeminDocumentPipelineService'
 import { validateIpcSender } from './utils/senderGuard'
+import { registerIhtiyacRaporuIpc } from './ihtiyacRaporu.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -462,6 +470,243 @@ export function registerProcurementIpc(options?: {
         )
       })
   )
+
+  const ACTIVE_PERSONEL_SQL =
+    "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
+  const ACTIVE_BIRIM_SQL =
+    'SELECT id, ad, birim_adi, kisa_ad, sunum_makami, antet_ek_satir, harcama_yetkilisi_id, harcama_yetkilisi_unvan FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_REFERENCE_LISTS,
+    (event) =>
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_REFERENCE_LISTS, async () => {
+        const [personel, birim] = await Promise.all([
+          runtime.sqlExecutor.query(ACTIVE_PERSONEL_SQL),
+          runtime.sqlExecutor.query(ACTIVE_BIRIM_SQL)
+        ])
+        return { personel, birim }
+      })
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_DOSYA_LISTS,
+    (event, params: { dosyaId: number }) =>
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_DOSYA_LISTS, async () => {
+        const dosyaId = Number(params?.dosyaId || 0)
+        const [personel, birim, firma, komisyon] = await Promise.all([
+          runtime.sqlExecutor.query(ACTIVE_PERSONEL_SQL),
+          runtime.sqlExecutor.query(ACTIVE_BIRIM_SQL),
+          runtime.sqlExecutor.query(
+            'SELECT f.id, f.unvan, f.vergi_no, f.adres, f.telefon, f.email FROM DATA_TeminFirma tf JOIN TANIM_Firma f ON tf.firma_id = f.id WHERE tf.temin_dosya_id = ? ORDER BY tf.id ASC',
+            [dosyaId]
+          ),
+          runtime.sqlExecutor.query(
+            `SELECT tk.*,
+                    COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as resolved_ad_soyad,
+                    CASE
+                      WHEN tk.unvan IS NOT NULL
+                       AND LOWER(TRIM(tk.unvan)) NOT IN (
+                         'komisyon başkanı', 'komisyon baskani', 'başkan', 'baskan',
+                         'üye', 'uye', 'yedek üye', 'yedek uye', 'komisyon üyesi', 'komisyon uyesi',
+                         'fiyat araştırma görevlisi', 'fiyat arastirma gorevlisi',
+                         'muayene kabul başkanı', 'muayene kabul baskani',
+                         'muayene ve kabul komisyon başkanı', 'muayene ve kabul komisyon baskani',
+                         'muayene komisyon başkanı', 'muayene komisyon baskani',
+                         'asil üye', 'asil uye',
+                         'Üye', 'Uye', 'ÜYE', 'Başkan', 'Baskan', 'BAŞKAN',
+                         'Komisyon Başkanı', 'Komisyon Baskani', 'KOMİSYON BAŞKANI',
+                         'Yedek Üye', 'Yedek Uye', 'Komisyon Üyesi', 'Komisyon Uyesi',
+                         'Asil Üye', 'Asil Uye', 'Fiyat Araştırma Görevlisi', 'Muayene Kabul Başkanı'
+                       )
+                      THEN tk.unvan
+                      ELSE COALESCE(NULLIF(p.unvan, ''), NULLIF(tk.unvan, ''), '')
+                    END as resolved_unvan,
+                    COALESCE(NULLIF(tk.birim, ''), NULLIF(p.birim, ''), '') as resolved_birim
+             FROM DATA_TeminKomisyon tk
+             LEFT JOIN TANIM_Personel p ON (
+               (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
+               OR
+               ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
+             )
+             WHERE tk.temin_dosya_id = ? AND (tk.belgede_goster = 1 OR tk.belgede_goster IS NULL)
+             ORDER BY tk.id ASC`,
+            [dosyaId]
+          )
+        ])
+
+        const firmaFinal =
+          Array.isArray(firma) && firma.length > 0
+            ? firma
+            : await runtime.sqlExecutor.query(
+                'SELECT id, unvan, vergi_no, adres, telefon, email FROM TANIM_Firma ORDER BY unvan ASC LIMIT 200'
+              )
+
+        return { personel, birim, firma: firmaFinal, komisyon }
+      })
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.SYNC_PREVIEW_DOSSIER_HEADER,
+    (
+      event,
+      params: {
+        dosyaId: number
+        sunulacakMakam?: string | null
+        evrakSayisi?: string | null
+        teminNo?: string | null
+      }
+    ) =>
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.SYNC_PREVIEW_DOSSIER_HEADER, async () => {
+        const dosyaId = Number(params?.dosyaId || 0)
+        if (!Number.isInteger(dosyaId) || dosyaId <= 0) {
+          throw new Error('Geçersiz dosya kimliği.')
+        }
+
+        const dossierSets: string[] = []
+        const dossierParams: unknown[] = []
+
+        if (typeof params?.sunulacakMakam === 'string' && params.sunulacakMakam.trim().length > 0) {
+          dossierSets.push('sunulacak_makam = ?')
+          dossierParams.push(params.sunulacakMakam.trim())
+        }
+        if (typeof params?.evrakSayisi === 'string' && params.evrakSayisi.trim().length > 0) {
+          dossierSets.push('evrak_sayisi = ?')
+          dossierParams.push(params.evrakSayisi.trim())
+        }
+        if (typeof params?.teminNo === 'string' && params.teminNo.trim().length > 0) {
+          dossierSets.push('temin_no = ?')
+          dossierParams.push(params.teminNo.trim())
+        }
+
+        if (dossierSets.length === 0) {
+          return { updated: false, changes: 0 }
+        }
+
+        dossierSets.push('updated_at = CURRENT_TIMESTAMP')
+        dossierParams.push(dosyaId)
+
+        const existing = await runtime.sqlExecutor.query<{ id: number }>(
+          'SELECT id FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
+          [dosyaId]
+        )
+        if (!existing.length) {
+          return { updated: false, changes: 0 }
+        }
+
+        await runtime.sqlExecutor.transaction([
+          {
+            sql: `UPDATE DATA_TeminDosyasi SET ${dossierSets.join(', ')} WHERE id = ?`,
+            params: dossierParams
+          }
+        ])
+        return { updated: true, changes: 1 }
+      })
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_KURUM_INFO,
+    (event) =>
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_KURUM_INFO, async () => {
+        const rows = await runtime.sqlExecutor.query(
+          'SELECT kurum_adi, kurum_anteti, makam_adi, sunulacak_makam_secimi, sunulacak_kurum_adi, makam_adi_custom, harcama_birim_adi, il, ilce FROM TANIM_Kurum LIMIT 1'
+        )
+        return rows[0] ?? null
+      })
+  )
+
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.PRELOAD_PREVIEW_DOCUMENT,
+    (event, params: { dosyaId: number; templateId: string; scopeKey?: string }) =>
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.PRELOAD_PREVIEW_DOCUMENT, async () => {
+        const dosyaId = Number(params?.dosyaId || 0)
+        const resolvedId = resolveTemplateKey(String(params?.templateId || '').trim()) || String(params?.templateId || '').trim()
+        const scopeKey = String(params?.scopeKey || 'default').trim() || 'default'
+
+        const queryExecutor = async (sql: string, sqlParams: unknown[] = []): Promise<any[]> => {
+          return await runtime.sqlExecutor.query(sql, sqlParams)
+        }
+
+        let savedSnapshot: Record<string, unknown> | null = null
+        if (dosyaId > 0 && resolvedId) {
+          const snapRows = await runtime.sqlExecutor.query<{ veri_json?: string | null }>(
+            `SELECT veri_json
+             FROM DATA_TeminBelgeSnapshot
+             WHERE dosya_id = ?
+               AND sablon_kodu = ?
+               AND COALESCE(scope_key, 'default') = ?
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+             ORDER BY id DESC
+             LIMIT 1`,
+            [dosyaId, resolvedId, scopeKey]
+          )
+          const rawJson = snapRows[0]?.veri_json
+          if (rawJson) {
+            try {
+              const parsed = JSON.parse(rawJson)
+              if (parsed && typeof parsed === 'object') {
+                savedSnapshot = parsed as Record<string, unknown>
+              }
+            } catch {
+              savedSnapshot = null
+            }
+          }
+        }
+
+        let resolvedData: Record<string, unknown> = {}
+        if (savedSnapshot) {
+          resolvedData = { ...savedSnapshot }
+          try {
+            const headerData = await InstitutionalHeaderProvider.resolve(dosyaId, queryExecutor)
+            const hMakam = headerData?.sunulacakMakamAdi || headerData?.sunulacakMakam
+            const curMakam = String(
+              resolvedData.sunulacakMakamAdi || resolvedData.sunulacakMakam || ''
+            ).trim()
+            const kAdi = String(headerData?.kurumAdi || '').trim()
+            const sKurum = String((headerData as Record<string, unknown>)?.sunulacakKurumAdi || '').trim()
+            const isBare =
+              !curMakam ||
+              (kAdi && curMakam.toLowerCase() === kAdi.toLowerCase()) ||
+              (sKurum && curMakam.toLowerCase() === sKurum.toLowerCase()) ||
+              !curMakam.toUpperCase().includes('MAKAM')
+            if (hMakam && isBare) {
+              resolvedData.sunulacakMakamAdi = hMakam
+              resolvedData.sunulacakMakam = hMakam
+            }
+          } catch {
+            // Başlık çözümleme hatası mevcut snapshot verisini engellemez
+          }
+        } else {
+          if (TemplateRegistry.getAll().length === 0) {
+            registerTeminTemplates()
+          }
+          const headerData = await InstitutionalHeaderProvider.resolve(dosyaId, queryExecutor)
+          const definition = TemplateRegistry.get(resolvedId)
+          if (definition?.resolver) {
+            resolvedData = (await definition.resolver.resolve({
+              dosyaId,
+              templateKey: resolvedId,
+              headerData,
+              queryExecutor
+            })) as Record<string, unknown>
+          } else {
+            const mapping = getTemplateMapping(resolvedId)
+            if (mapping) {
+              const resolver = new TemplateResolver(queryExecutor)
+              resolvedData = (await resolver.resolve(mapping, dosyaId || 0)) as Record<string, unknown>
+            }
+          }
+        }
+
+        return { resolvedData }
+      })
+  )
+
+  registerIhtiyacRaporuIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    getDb: () => (options?.workspace ?? workspaceManager).getDb() as unknown as MainDb,
+    handleSafeMainQuery
+  })
 
   return runtime
 }

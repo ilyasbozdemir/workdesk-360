@@ -235,10 +235,10 @@ describe("P2.2-B saveDocumentToDb Yazma Akışı (db:query yerine atomik db:tran
     delete (globalThis as any).window;
   });
 
-  it("sunulacak_makam ve evrak_sayisi güncellemelerini read-only db:query yerine tek atomik db:transaction ile yapar ve cache/event senkronize eder", async () => {
+  it("sunulacak_makam ve evrak_sayisi güncellemelerini raw db:query/db:transaction yerine kanonik procurement:preview:sync-dossier-header IPC kanalıyla yapar ve cache/event senkronize eder", async () => {
     const invokeMock = vi.fn().mockResolvedValue({
       success: true,
-      totalChanges: 1,
+      data: { updated: true, changes: 1 },
     });
     const winTarget = new EventTarget();
     (globalThis as any).window = Object.assign(winTarget, {
@@ -278,29 +278,23 @@ describe("P2.2-B saveDocumentToDb Yazma Akışı (db:query yerine atomik db:tran
         orientation: "portrait",
       });
 
-      // Asla read-only db:query üzerinden UPDATE gönderilmemeli
+      // Asla read-only db:query veya ham db:transaction üzerinden UPDATE gönderilmemeli
       const dbQueryCalls = invokeMock.mock.calls.filter(([ch]) =>
-        ch === "db:query"
+        ch === "db:query" || ch === "db:transaction"
       );
       expect(dbQueryCalls).toHaveLength(0);
 
-      // Tek atomik db:transaction çağrısı yapılmalı
-      const txCalls = invokeMock.mock.calls.filter(([ch]) =>
-        ch === "db:transaction"
+      // Kanonik direct-procurement-core IPC kanalı çağrılmalı
+      const syncCalls = invokeMock.mock.calls.filter(([ch]) =>
+        ch === "procurement:preview:sync-dossier-header"
       );
-      expect(txCalls).toHaveLength(1);
-      const statements = txCalls[0][1];
-      expect(statements).toHaveLength(1);
-      expect(statements[0].sql).toContain("UPDATE DATA_TeminDosyasi SET");
-      expect(statements[0].sql).toContain("sunulacak_makam = ?");
-      expect(statements[0].sql).toContain("evrak_sayisi = ?");
-      expect(statements[0].sql).toContain("temin_no = ?");
-      expect(statements[0].params).toEqual([
-        "BELEDİYE BAŞKANLIĞINA",
-        "96904102-934.02-0017",
-        "2026/17",
-        42,
-      ]);
+      expect(syncCalls).toHaveLength(1);
+      expect(syncCalls[0][1]).toEqual({
+        dosyaId: 42,
+        sunulacakMakam: "BELEDİYE BAŞKANLIĞINA",
+        evrakSayisi: "96904102-934.02-0017",
+        teminNo: "2026/17",
+      });
 
       expect(clearCacheSpy).toHaveBeenCalledWith(42);
       expect(dossierUpdatedListener).toHaveBeenCalledWith(
@@ -348,10 +342,10 @@ describe("P2.2-B saveDocumentToDb Yazma Akışı (db:query yerine atomik db:tran
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
-  it("db:transaction başarısız dönerse dossier:updated eventini yayınlamaz ve uyarı loglar", async () => {
+  it("sync-dossier-header IPC başarısız dönerse dossier:updated eventini yayınlamaz ve uyarı loglar", async () => {
     const invokeMock = vi.fn().mockResolvedValue({
       success: false,
-      error: "SQLITE_BUSY",
+      error: { message: "SQLITE_BUSY" },
     });
     const winTarget = new EventTarget();
     (globalThis as any).window = Object.assign(winTarget, {

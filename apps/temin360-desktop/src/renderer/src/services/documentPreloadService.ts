@@ -1,7 +1,6 @@
-import { TemplateResolver, resolveTemplateKey, InstitutionalHeaderProvider } from '@temin360/document-templates'
-import { getDefaultMappingForProcess } from '../constants/mappings'
+import { resolveTemplateKey, InstitutionalHeaderProvider } from '@temin360/document-templates'
 import { resolveTemplateConfig } from '../screens/dosya/components/DocumentPreviewModalV3/utils'
-import { TemplateRegistry } from '@worksuite-360/document-engine'
+import { getProcurementClient } from './procurement/procurementClient'
 import { onAppEvent, type AppEventMessage } from '../utils/appEvents'
 
 export interface PreloadedDocumentData {
@@ -160,65 +159,16 @@ class DocumentPreloadService {
       try {
         const { resolvedId } = resolveTemplateConfig(documentId)
 
-        const queryExecutor = async (sql: string, params: any[]): Promise<any[]> => {
-          if (!window.electron?.ipcRenderer) return []
-          try {
-            const res = await window.electron.ipcRenderer.invoke('db:query', sql, params)
-            return res && res.success ? res.data : []
-          } catch {
-            return []
-          }
-        }
-
         const payloadData: any = {}
         let resolvedData: any = {}
-        let savedSnapshot: any = null
         if (window.electron?.ipcRenderer) {
-          try {
-            const getRes = await window.electron.ipcRenderer.invoke('belge:get-document', {
-              dosyaId,
-              templateKey: resolvedId,
-              scopeKey
-            })
-            if (getRes?.success && getRes.exists && getRes.record?.data) {
-              savedSnapshot = getRes.record.data
-            }
-          } catch (err) {
-            console.warn('[DocumentPreloadService] belge:get-document error:', err)
-          }
-        }
-
-        if (savedSnapshot && typeof savedSnapshot === 'object') {
-          resolvedData = { ...savedSnapshot }
-          try {
-            const headerData = await InstitutionalHeaderProvider.resolve(dosyaId, queryExecutor)
-            const hMakam = headerData?.sunulacakMakamAdi || headerData?.sunulacakMakam
-            const curMakam = String(resolvedData.sunulacakMakamAdi || resolvedData.sunulacakMakam || '').trim()
-            const kAdi = String(headerData?.kurumAdi || '').trim()
-            const sKurum = String((headerData as any)?.sunulacakKurumAdi || '').trim()
-            const isBare = !curMakam ||
-              (kAdi && curMakam.toLowerCase() === kAdi.toLowerCase()) ||
-              (sKurum && curMakam.toLowerCase() === sKurum.toLowerCase()) ||
-              !curMakam.toUpperCase().includes('MAKAM')
-            if (hMakam && isBare) {
-              resolvedData.sunulacakMakamAdi = hMakam
-              resolvedData.sunulacakMakam = hMakam
-            }
-          } catch {}
-        } else {
-          try {
-            const definition = TemplateRegistry.get(resolvedId)
-            const headerData = await InstitutionalHeaderProvider.resolve(dosyaId, queryExecutor)
-            if (!definition?.resolver) { throw new Error('No resolver'); } resolvedData = await definition.resolver.resolve({
-              dosyaId,
-              templateKey: resolvedId,
-              headerData,
-              queryExecutor
-            })
-          } catch {
-            const mapping = getDefaultMappingForProcess(resolvedId)
-            const resolver = new TemplateResolver(queryExecutor)
-            resolvedData = await resolver.resolve(mapping, dosyaId || 0)
+          const preloadRes = await getProcurementClient().preloadPreviewDocument({
+            dosyaId,
+            templateId: resolvedId,
+            scopeKey
+          })
+          if (preloadRes && preloadRes.success && preloadRes.data?.resolvedData) {
+            resolvedData = preloadRes.data.resolvedData
           }
         }
 

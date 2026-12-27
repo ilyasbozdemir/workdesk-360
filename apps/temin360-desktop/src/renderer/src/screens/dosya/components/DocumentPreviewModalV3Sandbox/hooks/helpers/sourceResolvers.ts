@@ -45,17 +45,6 @@ export const IHTIYAC_RAPORU_TEMPLATES: TemplateOptionItem[] = [
 ]
 
 
-async function queryRows(sql: string, params: unknown[] = []): Promise<any[]> {
-  try {
-    if (!window.electron?.ipcRenderer) return []
-    const res = await window.electron.ipcRenderer.invoke('db:query', sql, params)
-    return res && res.success && Array.isArray(res.data) ? res.data : []
-  } catch (err) {
-    console.warn('[sourceResolvers] liste sorgusu hatası:', err)
-    return []
-  }
-}
-
 export interface DosyaListsResult {
   personel: any[]
   birim: any[]
@@ -114,56 +103,24 @@ function ensureListCacheInvalidationListeners(): void {
 }
 
 async function fetchDosyaListsUncached(dosyaId: number): Promise<DosyaListsResult> {
-  const [personel, birim, firma, komisyonRows] = await Promise.all([
-    queryRows(
-      "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
-    ),
-    queryRows(
-      'SELECT id, ad, birim_adi, kisa_ad, sunum_makami, antet_ek_satir, harcama_yetkilisi_id, harcama_yetkilisi_unvan FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
-    ),
-    queryRows(
-      'SELECT f.id, f.unvan, f.vergi_no, f.adres, f.telefon, f.email FROM DATA_TeminFirma tf JOIN TANIM_Firma f ON tf.firma_id = f.id WHERE tf.temin_dosya_id = ? ORDER BY tf.id ASC',
-      [dosyaId]
-    ),
-    queryRows(
-      `SELECT tk.*, 
-              COALESCE(NULLIF(tk.ad_soyad, ''), NULLIF(p.ad_soyad, ''), '') as resolved_ad_soyad,
-              CASE 
-                WHEN tk.unvan IS NOT NULL 
-                 AND LOWER(TRIM(tk.unvan)) NOT IN (
-                   'komisyon başkanı', 'komisyon baskani', 'başkan', 'baskan', 
-                   'üye', 'uye', 'yedek üye', 'yedek uye', 'komisyon üyesi', 'komisyon uyesi',
-                   'fiyat araştırma görevlisi', 'fiyat arastirma gorevlisi',
-                   'muayene kabul başkanı', 'muayene kabul baskani',
-                   'muayene ve kabul komisyon başkanı', 'muayene ve kabul komisyon baskani',
-                   'muayene komisyon başkanı', 'muayene komisyon baskani',
-                   'asil üye', 'asil uye',
-                   'Üye', 'Uye', 'ÜYE', 'Başkan', 'Baskan', 'BAŞKAN',
-                   'Komisyon Başkanı', 'Komisyon Baskani', 'KOMİSYON BAŞKANI',
-                   'Yedek Üye', 'Yedek Uye', 'Komisyon Üyesi', 'Komisyon Uyesi',
-                   'Asil Üye', 'Asil Uye', 'Fiyat Araştırma Görevlisi', 'Muayene Kabul Başkanı'
-                 )
-                THEN tk.unvan
-                ELSE COALESCE(NULLIF(p.unvan, ''), NULLIF(tk.unvan, ''), '')
-              END as resolved_unvan,
-              COALESCE(NULLIF(tk.birim, ''), NULLIF(p.birim, ''), '') as resolved_birim
-       FROM DATA_TeminKomisyon tk
-       LEFT JOIN TANIM_Personel p ON (
-         (tk.personel_id IS NOT NULL AND tk.personel_id > 0 AND tk.personel_id = p.id)
-         OR
-         ((tk.personel_id IS NULL OR tk.personel_id = 0) AND LOWER(TRIM(tk.ad_soyad)) = LOWER(TRIM(p.ad_soyad)))
-       )
-       WHERE tk.temin_dosya_id = ? AND (tk.belgede_goster = 1 OR tk.belgede_goster IS NULL)
-       ORDER BY tk.id ASC`,
-      [dosyaId]
-    )
-  ])
-  const firmaFinal = firma.length
-    ? firma
-    : await queryRows(
-        'SELECT id, unvan, vergi_no, adres, telefon, email FROM TANIM_Firma ORDER BY unvan ASC LIMIT 200'
-      )
-  return { personel, birim, firma: firmaFinal, komisyon: komisyonRows }
+  if (typeof window === 'undefined' || !window.electron?.ipcRenderer) {
+    return { personel: [], birim: [], firma: [], komisyon: [] }
+  }
+  try {
+    const res = await getProcurementClient().getPreviewDosyaLists(dosyaId)
+    if (res && res.success && res.data) {
+      return {
+        personel: Array.isArray(res.data.personel) ? res.data.personel : [],
+        birim: Array.isArray(res.data.birim) ? res.data.birim : [],
+        firma: Array.isArray(res.data.firma) ? res.data.firma : [],
+        komisyon: Array.isArray(res.data.komisyon) ? res.data.komisyon : []
+      }
+    }
+    return { personel: [], birim: [], firma: [], komisyon: [] }
+  } catch (err) {
+    console.warn('[sourceResolvers] dosya liste IPC hatası:', err)
+    return { personel: [], birim: [], firma: [], komisyon: [] }
+  }
 }
 
 export async function loadDosyaLists(
@@ -526,17 +483,31 @@ export const ihtiyacRaporuResolver: DocumentResolver = {
       )
     }
 
-    const [rapor, kalemler, kurumInfo, personelRows, birimRows] = await Promise.all([
+    const [rapor, kalemler, kurumInfo, refLists] = await Promise.all([
       ihtiyacRaporuService.getRaporById(source.raporId),
       ihtiyacRaporuService.getRaporKalemleri(source.raporId),
       kurumService.getKurumInfo(),
-      queryRows(
-        "SELECT id, ad_soyad, COALESCE(NULLIF(unvan, ''), NULLIF(gorev, ''), '') AS unvan, gorev, telefon, eposta, birim, birim_id, sicil_no FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 OR aktif_mi = '1' OR aktif_mi = 'true' ORDER BY ad_soyad ASC"
-      ),
-      queryRows(
-        'SELECT id, ad, birim_adi, kisa_ad, sunum_makami, antet_ek_satir, harcama_yetkilisi_id, harcama_yetkilisi_unvan FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
-      )
+      (async () => {
+        if (typeof window === 'undefined' || !window.electron?.ipcRenderer) {
+          return { personel: [], birim: [] }
+        }
+        try {
+          const res = await getProcurementClient().getPreviewReferenceLists()
+          if (res && res.success && res.data) {
+            return {
+              personel: Array.isArray(res.data.personel) ? res.data.personel : [],
+              birim: Array.isArray(res.data.birim) ? res.data.birim : []
+            }
+          }
+          return { personel: [], birim: [] }
+        } catch (err) {
+          console.warn('[sourceResolvers] referans liste IPC hatası:', err)
+          return { personel: [], birim: [] }
+        }
+      })()
     ])
+    const personelRows = refLists.personel
+    const birimRows = refLists.birim
 
     if (!rapor) {
       throw new Error(`İhtiyaç raporu bulunamadı (ID: ${source.raporId})`)

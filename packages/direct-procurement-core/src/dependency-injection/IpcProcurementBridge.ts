@@ -122,6 +122,26 @@ export const IPC_PROCUREMENT_CHANNELS = {
     // Kanonik Dosya CRUD & Merkezi DocumentContext / Preview / PDF Kanalları (P2.2-C)
     LIST_FILES: "procurement:files:list",
     GET_BUDGET_CEILING_SUMMARY: "procurement:budget-ceiling:summary",
+    GET_PREVIEW_DOSYA_LISTS: "procurement:preview:dosya-lists",
+    GET_PREVIEW_REFERENCE_LISTS: "procurement:preview:reference-lists",
+    GET_PREVIEW_KURUM_INFO: "procurement:preview:kurum-info",
+    PRELOAD_PREVIEW_DOCUMENT: "procurement:preview:preload-document",
+    SYNC_PREVIEW_DOSSIER_HEADER: "procurement:preview:sync-dossier-header",
+    // İhtiyaç Raporu (Lüzum Müzekkeresi) Kanalları
+    IHTIYAC_RAPORU_LIST: "procurement:ihtiyac-raporu:list",
+    IHTIYAC_RAPORU_GET: "procurement:ihtiyac-raporu:get",
+    IHTIYAC_RAPORU_GET_KALEMLER: "procurement:ihtiyac-raporu:get-kalemler",
+    IHTIYAC_RAPORU_NEXT_NO: "procurement:ihtiyac-raporu:next-no",
+    IHTIYAC_RAPORU_CREATE: "procurement:ihtiyac-raporu:create",
+    IHTIYAC_RAPORU_UPDATE: "procurement:ihtiyac-raporu:update",
+    IHTIYAC_RAPORU_SAVE_KALEMLER: "procurement:ihtiyac-raporu:save-kalemler",
+    IHTIYAC_RAPORU_DELETE: "procurement:ihtiyac-raporu:delete",
+    IHTIYAC_RAPORU_DUPLICATE: "procurement:ihtiyac-raporu:duplicate",
+    IHTIYAC_RAPORU_SAVE_SNAPSHOT: "procurement:ihtiyac-raporu:save-snapshot",
+    IHTIYAC_RAPORU_LINK_TO_DOSYA: "procurement:ihtiyac-raporu:link-to-dosya",
+    IHTIYAC_RAPORU_UNLINK_FROM_DOSYA: "procurement:ihtiyac-raporu:unlink-from-dosya",
+    IHTIYAC_RAPORU_DOSYA_OPTIONS: "procurement:ihtiyac-raporu:dosya-options",
+    IHTIYAC_RAPORU_LINKED_FOR_DOSYA: "procurement:ihtiyac-raporu:linked-for-dosya",
     CREATE_FILE: "procurement:files:create",
     UPDATE_FILE: "procurement:files:update",
     DELETE_FILE: "procurement:files:delete",
@@ -160,6 +180,50 @@ export interface BudgetCeilingFileSummaryItem {
     tarih?: string | null;
     kullanilabilir_odenek?: string | null;
     toplam_tutar: number;
+}
+
+export interface PreviewReferenceListsResult {
+    personel: Record<string, unknown>[];
+    birim: Record<string, unknown>[];
+}
+
+export interface PreviewDosyaListsResult extends PreviewReferenceListsResult {
+    firma: Record<string, unknown>[];
+    komisyon: Record<string, unknown>[];
+}
+
+export interface SyncPreviewDossierHeaderInput {
+    dosyaId: number;
+    sunulacakMakam?: string | null;
+    evrakSayisi?: string | null;
+    teminNo?: string | null;
+}
+
+export interface SyncPreviewDossierHeaderResult {
+    updated: boolean;
+    changes: number;
+}
+
+export interface PreviewKurumInfoRow {
+    kurum_adi?: string | null;
+    kurum_anteti?: string | null;
+    makam_adi?: string | null;
+    sunulacak_makam_secimi?: "kurum" | "makam" | null;
+    sunulacak_kurum_adi?: string | null;
+    makam_adi_custom?: string | null;
+    harcama_birim_adi?: string | null;
+    il?: string | null;
+    ilce?: string | null;
+}
+
+export interface PreloadPreviewDocumentInput {
+    dosyaId: number;
+    templateId: string;
+    scopeKey?: string;
+}
+
+export interface PreloadPreviewDocumentResult {
+    resolvedData: Record<string, unknown>;
 }
 
 export type ProcurementIpcChannel =
@@ -1217,6 +1281,175 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         > {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.GET_BUDGET_CEILING_SUMMARY,
+            );
+        },
+        async getPreviewDosyaLists(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<PreviewDosyaListsResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_DOSYA_LISTS,
+                { dosyaId },
+            );
+        },
+        async getPreviewReferenceLists(): Promise<
+            ProcurementIpcResponse<PreviewReferenceListsResult>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_REFERENCE_LISTS,
+            );
+        },
+        async syncPreviewDossierHeader(
+            params: SyncPreviewDossierHeaderInput,
+        ): Promise<ProcurementIpcResponse<SyncPreviewDossierHeaderResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYNC_PREVIEW_DOSSIER_HEADER,
+                params,
+            );
+        },
+        async getPreviewKurumInfo(): Promise<
+            ProcurementIpcResponse<PreviewKurumInfoRow | null>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_PREVIEW_KURUM_INFO,
+            );
+        },
+        async preloadPreviewDocument(
+            params: PreloadPreviewDocumentInput,
+        ): Promise<ProcurementIpcResponse<PreloadPreviewDocumentResult>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.PRELOAD_PREVIEW_DOCUMENT,
+                params,
+            );
+        },
+        async listIhtiyacRaporlari(
+            filters?: Record<string, unknown>,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LIST,
+                filters,
+            );
+        },
+        async getIhtiyacRaporuById(
+            id: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown> | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_GET,
+                { id },
+            );
+        },
+        async getIhtiyacRaporuKalemleri(
+            raporId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown>[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_GET_KALEMLER,
+                { raporId },
+            );
+        },
+        async getNextIhtiyacRaporuNo(
+            year?: number,
+        ): Promise<ProcurementIpcResponse<string>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_NEXT_NO,
+                { year },
+            );
+        },
+        async createIhtiyacRaporu(params: {
+            rapor: Record<string, unknown>;
+            kalemler?: Record<string, unknown>[];
+        }): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_CREATE,
+                params,
+            );
+        },
+        async updateIhtiyacRaporu(params: {
+            id: number;
+            rapor: Record<string, unknown>;
+            kalemler?: Record<string, unknown>[];
+        }): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_UPDATE,
+                params,
+            );
+        },
+        async saveIhtiyacRaporuKalemler(params: {
+            raporId: number;
+            kalemler: Record<string, unknown>[];
+        }): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_SAVE_KALEMLER,
+                params,
+            );
+        },
+        async deleteIhtiyacRaporu(
+            id: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DELETE,
+                { id },
+            );
+        },
+        async duplicateIhtiyacRaporu(
+            id: number,
+        ): Promise<ProcurementIpcResponse<number>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DUPLICATE,
+                { id },
+            );
+        },
+        async saveIhtiyacRaporuSnapshot(params: {
+            raporId: number;
+            templateId: string;
+            data: Record<string, unknown>;
+        }): Promise<
+            ProcurementIpcResponse<{
+                rapor: Record<string, unknown>;
+                linkedDosyaId: number | null;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_SAVE_SNAPSHOT,
+                params,
+            );
+        },
+        async linkIhtiyacRaporuToDosya(params: {
+            raporId: number;
+            dosyaId: number;
+            options?: Record<string, unknown>;
+        }): Promise<
+            ProcurementIpcResponse<{
+                success: boolean;
+                transferredCount: number;
+                skippedCount: number;
+                totalRaporKalemCount: number;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINK_TO_DOSYA,
+                params,
+            );
+        },
+        async unlinkIhtiyacRaporuFromDosya(
+            raporId: number,
+        ): Promise<ProcurementIpcResponse<void>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_UNLINK_FROM_DOSYA,
+                { raporId },
+            );
+        },
+        async getIhtiyacRaporuDosyaOptions(): Promise<
+            ProcurementIpcResponse<Record<string, unknown>[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_DOSYA_OPTIONS,
+            );
+        },
+        async getLinkedIhtiyacRaporuForDosya(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Record<string, unknown> | null>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.IHTIYAC_RAPORU_LINKED_FOR_DOSYA,
+                { dosyaId },
             );
         },
     };

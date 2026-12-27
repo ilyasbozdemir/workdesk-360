@@ -1,4 +1,4 @@
-import { dbClient } from './db/dbClient'
+import { getProcurementClient } from './procurement/procurementClient'
 
 export interface KurumInfo {
   kurum_adi?: string
@@ -18,19 +18,11 @@ export const kurumService = {
    */
   async getKurumInfo(): Promise<KurumInfo | null> {
     try {
-      const row = await dbClient.queryFirst<{
-        kurum_adi?: string | null
-        kurum_anteti?: string | null
-        makam_adi?: string | null
-        sunulacak_makam_secimi?: 'kurum' | 'makam' | null
-        sunulacak_kurum_adi?: string | null
-        makam_adi_custom?: string | null
-        harcama_birim_adi?: string | null
-        il?: string | null
-        ilce?: string | null
-      }>(
-        'SELECT kurum_adi, kurum_anteti, makam_adi, sunulacak_makam_secimi, sunulacak_kurum_adi, makam_adi_custom, harcama_birim_adi, il, ilce FROM TANIM_Kurum LIMIT 1'
-      )
+      if (typeof window === 'undefined' || !window.electron?.ipcRenderer) {
+        return null
+      }
+      const res = await getProcurementClient().getPreviewKurumInfo()
+      const row = res && res.success ? res.data : null
 
       if (!row) return null
 
