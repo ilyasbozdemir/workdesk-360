@@ -232,6 +232,10 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // OKAS Kodu Kanalları
+    OKASKOD_LIST: "procurement:okaskod:list",
+    OKASKOD_ADD: "procurement:okaskod:add",
+    OKASKOD_DELETE: "procurement:okaskod:delete",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1193,6 +1197,15 @@ export interface KurulumApplySetupInputDto {
         gorev: string;
         birim: string;
     }>;
+}
+
+export interface OkasKodDto {
+    id: number;
+    kod: string;
+    bolum: string | null;
+    grup: string | null;
+    sinif: string | null;
+    aciklama: string;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3507,6 +3520,24 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
             );
+        },
+        async listOkasKodlar(): Promise<ProcurementIpcResponse<OkasKodDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OKASKOD_LIST);
+        },
+        async addOkasKod(
+            input: Omit<OkasKodDto, "id">,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.OKASKOD_ADD,
+                input,
+            );
+        },
+        async deleteOkasKod(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OKASKOD_DELETE, {
+                id,
+            });
         },
     };
 }
