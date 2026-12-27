@@ -232,6 +232,10 @@ export const IPC_PROCUREMENT_CHANNELS = {
     KURULUM_COMPLETE: "procurement:kurulum:complete",
     KURULUM_CHECK_SETUP_STATUS: "procurement:kurulum:check-setup-status",
     KURULUM_APPLY_SETUP: "procurement:kurulum:apply-setup",
+    // Taşınır Kod Kanalları
+    TASINIRKOD_LIST: "procurement:tasinirkod:list",
+    TASINIRKOD_ADD: "procurement:tasinirkod:add",
+    TASINIRKOD_DELETE: "procurement:tasinirkod:delete",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -3506,6 +3510,27 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
                 input,
+            );
+        },
+        async listTasinirKodlar(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.TASINIRKOD_LIST);
+        },
+        async addTasinirKod(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.TASINIRKOD_ADD,
+                input,
+            );
+        },
+        async deleteTasinirKod(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.TASINIRKOD_DELETE,
+                { id },
             );
         },
     };
