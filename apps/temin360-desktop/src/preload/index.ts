@@ -296,6 +296,7 @@ const allowedChannels = new Set([
   'procurement:items:duplicate',
   'procurement:items:sync-library',
   'procurement:files:list',
+  'procurement:budget-ceiling:summary',
   'procurement:files:create',
   'procurement:files:update',
   'procurement:files:delete',

@@ -25,6 +25,7 @@ export {
     createProcurementIpcClient,
     serializeIpcError,
     serializeIpcResult,
+    type BudgetCeilingFileSummaryItem,
     type IpcMainLike,
     type IpcRendererLike,
     type ProcurementIpcChannel,

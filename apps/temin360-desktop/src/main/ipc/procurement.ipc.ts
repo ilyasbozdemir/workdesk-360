@@ -444,5 +444,24 @@ export function registerProcurementIpc(options?: {
       })
   )
 
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.GET_BUDGET_CEILING_SUMMARY,
+    (event) =>
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.GET_BUDGET_CEILING_SUMMARY, async () => {
+        return await runtime.sqlExecutor.query(
+          `SELECT d.id,
+                  d.temin_no AS dosya_no,
+                  d.konu AS ad,
+                  d.tur,
+                  d.temin_tarihi AS tarih,
+                  d.kullanilabilir_odenek,
+                  COALESCE(d.yaklasik_maliyet, 0) AS toplam_tutar
+           FROM DATA_TeminDosyasi d
+           WHERE COALESCE(d.is_deleted, 0) = 0
+           ORDER BY d.id DESC`
+        )
+      })
+  )
+
   return runtime
 }

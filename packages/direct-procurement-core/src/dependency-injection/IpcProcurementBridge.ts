@@ -121,6 +121,7 @@ export const IPC_PROCUREMENT_CHANNELS = {
     SYNC_DOSSIER_ITEMS_TO_LIBRARY: "procurement:items:sync-library",
     // Kanonik Dosya CRUD & Merkezi DocumentContext / Preview / PDF Kanalları (P2.2-C)
     LIST_FILES: "procurement:files:list",
+    GET_BUDGET_CEILING_SUMMARY: "procurement:budget-ceiling:summary",
     CREATE_FILE: "procurement:files:create",
     UPDATE_FILE: "procurement:files:update",
     DELETE_FILE: "procurement:files:delete",
@@ -150,6 +151,16 @@ export const IPC_PROCUREMENT_CHANNELS = {
     DOC_INSTANCE_UNLOCK: "procurement:doc-instance:unlock",
     DOC_INSTANCE_REVISIONS: "procurement:doc-instance:revisions",
 } as const;
+
+export interface BudgetCeilingFileSummaryItem {
+    id: number;
+    dosya_no?: string | null;
+    ad?: string | null;
+    tur?: string | null;
+    tarih?: string | null;
+    kullanilabilir_odenek?: string | null;
+    toplam_tutar: number;
+}
 
 export type ProcurementIpcChannel =
     (typeof IPC_PROCUREMENT_CHANNELS)[keyof typeof IPC_PROCUREMENT_CHANNELS];
@@ -1199,6 +1210,13 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.DOC_INSTANCE_REVISIONS,
                 documentId,
+            );
+        },
+        async getBudgetCeilingSummary(): Promise<
+            ProcurementIpcResponse<BudgetCeilingFileSummaryItem[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.GET_BUDGET_CEILING_SUMMARY,
             );
         },
     };
