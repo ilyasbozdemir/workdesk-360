@@ -7,6 +7,7 @@ import { getDeviceInfo } from '../utils/deviceInfo'
 import { registerGdriveIpcHandlers } from './workspace/gdrive.ipc'
 import { registerRemoteSyncIpcHandlers } from './workspace/remoteSync.ipc'
 import { recentFilesStore } from '../store/recentFiles'
+import { notificationManager } from '../notifications/NotificationManager'
 
 export { getDeviceInfo }
 
@@ -25,6 +26,7 @@ export function registerWorkspaceIpcHandlers(closeAllSecondaryWindows: () => voi
     ) => {
       try {
         const meta = workspaceManager.create(filePath, institutionName, adminUsername)
+        notificationManager.start(true)
         return { success: true, meta, newFilePath: workspaceManager.getCurrentFilePath() }
       } catch (error: any) {
         console.error('Create workspace error:', error)
@@ -44,6 +46,7 @@ export function registerWorkspaceIpcHandlers(closeAllSecondaryWindows: () => voi
       try {
         closeAllSecondaryWindows()
         const meta = workspaceManager.open(filePath, allowMigration, unlockOptions)
+        notificationManager.start(true)
         return { success: true, meta, newFilePath: workspaceManager.getCurrentFilePath() }
       } catch (error: any) {
         if (error.message && error.message.startsWith('MIGRATION_REQUIRED|')) {
@@ -127,6 +130,7 @@ export function registerWorkspaceIpcHandlers(closeAllSecondaryWindows: () => voi
         }
       }
       workspaceManager.close()
+      notificationManager.stop()
       return { success: true }
     } catch (error: any) {
       console.error('Close workspace error:', error)

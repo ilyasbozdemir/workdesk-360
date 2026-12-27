@@ -28,17 +28,24 @@ function toMargins(value: unknown): SayfaKenarBoslugu | undefined {
   return Object.keys(margins).length > 0 ? margins : undefined
 }
 
-const IHTIYAC_LISTESI_TEMPLATE_IDS = new Set(['ihtiyac-listesi', 'ihtiyac_listesi'])
+const SABLON_CONFIG: Record<string, { sablonId: SablonId; defaultTitle: string }> = {
+  'ihtiyac-listesi': { sablonId: 'mektup', defaultTitle: 'İhtiyaç Listesi' },
+  ihtiyac_listesi: { sablonId: 'mektup', defaultTitle: 'İhtiyaç Listesi' },
+  mektup: { sablonId: 'mektup', defaultTitle: 'İhtiyaç Listesi' },
+  'fiyat-mektup': { sablonId: 'fiyat-mektup', defaultTitle: 'Fiyat Araştırma Mektubu' },
+  fiyat_mektup: { sablonId: 'fiyat-mektup', defaultTitle: 'Fiyat Araştırma Mektubu' },
+  'fiyat-arastirma-mektubu': { sablonId: 'fiyat-mektup', defaultTitle: 'Fiyat Araştırma Mektubu' },
+  cetvel: { sablonId: 'cetvel', defaultTitle: 'Birim Fiyat Teklif Cetveli' },
+  'birim-fiyat-teklif-cetveli': { sablonId: 'cetvel', defaultTitle: 'Birim Fiyat Teklif Cetveli' },
+  'teklif-cetveli': { sablonId: 'cetvel', defaultTitle: 'Birim Fiyat Teklif Cetveli' },
+  onay: { sablonId: 'onay', defaultTitle: 'Onay Belgesi' },
+  'onay-belgesi': { sablonId: 'onay', defaultTitle: 'Onay Belgesi' }
+}
 
-function resolveSablonId(templateId: string): SablonId | null {
+function resolveSablonConfig(templateId: string): { sablonId: SablonId; defaultTitle: string } | null {
   const normalized = templateId.trim().toLowerCase()
   if (!normalized) return null
-
-  if (IHTIYAC_LISTESI_TEMPLATE_IDS.has(normalized)) {
-    return 'mektup'
-  }
-
-  return null
+  return SABLON_CONFIG[normalized] ?? null
 }
 
 export function registerTemplatePlatformIpcHandlers(): void {
@@ -50,11 +57,11 @@ export function registerTemplatePlatformIpcHandlers(): void {
         return { success: false, error: 'Şablon kimliği (templateId) gereklidir.' }
       }
 
-      const sablonId = resolveSablonId(templateId)
-      if (!sablonId) {
+      const resolved = resolveSablonConfig(templateId)
+      if (!resolved) {
         return {
           success: false,
-          error: `Henüz hazır değil: "${templateId}" şablonu için HBS dosyası henüz hazır değil. Şu an yalnızca İhtiyaç Listesi (.hbs) desteklenmektedir.`
+          error: `Bilinmeyen HBS şablonu: "${templateId}". Desteklenen şablonlar: mektup, fiyat-mektup, cetvel, onay.`
         }
       }
 
@@ -64,13 +71,13 @@ export function registerTemplatePlatformIpcHandlers(): void {
       const baslik =
         typeof rawBaslik === 'string' && rawBaslik.trim().length > 0
           ? rawBaslik.trim()
-          : 'İhtiyaç Listesi'
-      const html = renderIhtiyacListesiSablonDocument('mektup', rawData, baslik, margins)
+          : resolved.defaultTitle
+      const html = renderIhtiyacListesiSablonDocument(resolved.sablonId, rawData, baslik, margins)
 
       return {
         success: true,
         html,
-        templateId,
+        templateId: resolved.sablonId,
         title: baslik,
         orientation: 'portrait'
       }

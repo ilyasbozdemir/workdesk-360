@@ -431,15 +431,19 @@ export class DirectProcurementFile extends AggregateRoot {
           b.push("En az bir ihtiyaç kalemi gerekli.");
         }
         break;
-      case "arastirma":
-        if (this._bidders.length < MIN_BIDDERS) {
-          b.push(`En az ${MIN_BIDDERS} firmadan fiyat alınmalı.`);
+      case "arastirma": {
+        const quotedBidderCount = this._bidders.filter((bidder) =>
+          this._items.some((item) => this._quotes.get(item.id, bidder.id) !== undefined),
+        ).length;
+        if (this._bidders.length < MIN_BIDDERS || quotedBidderCount < MIN_BIDDERS) {
+          b.push(`En az ${MIN_BIDDERS} firmadan fiyat teklifi alınmalı.`);
         }
         if (this._winnerId === undefined) b.push("Kazanan firma belirlenmedi.");
         else if (!this._quotes.isCompleteFor(this._winnerId, this._items)) {
           b.push("Kazanan firmanın tüm kalemleri fiyatlanmamış.");
         }
         break;
+      }
       case "yuklenici":
         if (!this._resultApproved) b.push("Sonuç onayı verilmedi.");
         break;

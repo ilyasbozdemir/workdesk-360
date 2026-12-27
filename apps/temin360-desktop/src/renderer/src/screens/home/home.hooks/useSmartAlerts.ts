@@ -61,7 +61,7 @@ export function useSmartAlerts(
           message:
             'İhtiyaç listesi oluşturulmuş fakat Piyasa Fiyat Araştırması yapılarak Yaklaşık Maliyet henüz hesaplanmamış.',
           type: 'error',
-          actionLink: '/dosya/firmalar-maliyet/yaklasik',
+          actionLink: '/dosya/piyasa-fiyat-arastirmasi',
           actionText: 'Maliyet Hesapla'
         })
       }
@@ -73,7 +73,7 @@ export function useSmartAlerts(
           title: 'İstekli Firma Eklenmemiş',
           message: 'Piyasa araştırmasına veya doğrudan temine davet edilecek firma seçilmemiş.',
           type: 'warning',
-          actionLink: '/dosya/firmalar-maliyet/istekliler',
+          actionLink: '/dosya/piyasa-fiyat-arastirmasi',
           actionText: 'Firma Davet Et'
         })
       }

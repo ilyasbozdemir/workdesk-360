@@ -13,7 +13,6 @@ import {
 } from "../../domain/rules/fiyatFarkiRuleEngine";
 import type { AuditLogPort } from "../ports";
 import {
-    KIK_LIMIT_DONEMLERI,
     md22dLimiti,
     type IdareTipi,
 } from "../../domain/kik/limits";
@@ -57,27 +56,41 @@ export interface RequiredAcceptanceDocumentsResult {
  * Veritabanından bağımsız (DB-agnostic) çalışır; kural motoru olarak görev yapar.
  */
 export class CompliancePolicyService {
-    private resolveMd22dLimit(isMetropolitan: boolean, budgetYear: number): number {
+    private resolveMd22dLimit(
+        isMetropolitan: boolean,
+        budgetYear: number,
+        referenceDate?: string,
+    ): Result<number, AppError> {
         const idare: IdareTipi = isMetropolitan ? "buyuksehir" : "diger";
-        const probeDate = `${budgetYear}-06-01`;
-        const matched = KIK_LIMIT_DONEMLERI.find(
-            (d) => probeDate >= d.baslangic && probeDate <= d.bitis,
-        );
-        const targetDate =
-            matched?.baslangic ??
-            (probeDate < KIK_LIMIT_DONEMLERI[0]!.baslangic
-                ? KIK_LIMIT_DONEMLERI[0]!.baslangic
-                : KIK_LIMIT_DONEMLERI[KIK_LIMIT_DONEMLERI.length - 1]!.baslangic);
-        return md22dLimiti(targetDate, idare).toDecimal().toNumber();
+        const targetDate = referenceDate?.trim() || `${budgetYear}-06-01`;
+        try {
+            return success(md22dLimiti(targetDate, idare).toDecimal().toNumber());
+        } catch (err) {
+            return failure(
+                new AppError({
+                    code: "KIK_LIMIT_PERIOD_NOT_FOUND",
+                    message:
+                        err instanceof Error
+                            ? err.message
+                            : `${targetDate} tarihi için tanımlı KİK parasal limit dönemi bulunamadı.`,
+                }),
+            );
+        }
     }
 
     /**
      * Dosya yaklaşık maliyetinin 22/d parasal limitleri dahilinde olup olmadığını denetler.
+     *
+     * ÖNEMLİ: 4734 sayılı Kanun md. 67 uyarınca KİK limitleri takvim yılına değil,
+     * 1 Şubat – 31 Ocak dönemine göre uygulanır. Ocak ayı alımlarında doğru dönemin
+     * (bir önceki yılın Tebliği) seçilmesi için mutlaka `referenceDate` (YYYY-MM-DD) geçin.
+     * Tanımlı bir dönem yoksa sessizce eski limit kullanılmaz; `KIK_LIMIT_PERIOD_NOT_FOUND` hatası döner.
      */
     checkMd22dLimit(
         estimatedCost: number,
         isMetropolitan = true,
         budgetYear = new Date().getFullYear(),
+        referenceDate?: string,
     ): Result<LimitCheckResult, AppError> {
         if (estimatedCost < 0) {
             return failure(
@@ -88,7 +101,9 @@ export class CompliancePolicyService {
             );
         }
 
-        const currentLimit = this.resolveMd22dLimit(isMetropolitan, budgetYear);
+        const limitRes = this.resolveMd22dLimit(isMetropolitan, budgetYear, referenceDate);
+        if (!limitRes.success) return limitRes;
+        const currentLimit = limitRes.data;
 
         const utilizationBasisPuan = Money.fromDecimal(estimatedCost, "yariYukari").oranBasisPuan(
             Money.fromDecimal(currentLimit, "yariYukari"),

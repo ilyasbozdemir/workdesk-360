@@ -24,7 +24,6 @@ export default function HomeScreen(): React.JSX.Element {
     adminName,
     adminTitle,
     adminUsername,
-    activeDosyaId,
     setActiveDosyaId,
     procurementMode,
     isIhale,
@@ -179,18 +178,18 @@ export default function HomeScreen(): React.JSX.Element {
           }`}
           initialPrompt={`Aşağıdaki konu ve bütçe detaylarına sahip kamu satın alma süreci için çalışıyorum:\n- Dosya/Konu: ${
             selectedFileForAI.konu || selectedFileForAI.ihaleAdi
-          }\n- Tutar/Bedel: ${formatCurrency(
-            selectedFileForAI.yaklasik_maliyet ||
-              selectedFileForAI.muhammenBedel ||
-              0,
-          )}\n\nLütfen mevzuata uygun dikkat edilmesi gereken hususlar ve adımlar hakkında uzman tavsiyesi sun.`}
+          }\n- Tutar/Bedel: ${
+            formatCurrency(
+              selectedFileForAI.yaklasik_maliyet ||
+                selectedFileForAI.muhammenBedel ||
+                0,
+            )
+          }\n\nLütfen mevzuata uygun dikkat edilmesi gereken hususlar ve adımlar hakkında uzman tavsiyesi sun.`}
           placeholderMappings={{
-            "[DOSYA_NO]":
-              selectedFileForAI.temin_no ||
+            "[DOSYA_NO]": selectedFileForAI.temin_no ||
               selectedFileForAI.ihaleKayitNo ||
               "Belirtilmemiş",
-            "[DOSYA_KONU]":
-              selectedFileForAI.konu ||
+            "[DOSYA_KONU]": selectedFileForAI.konu ||
               selectedFileForAI.ihaleAdi ||
               "Belirtilmemiş",
             "[DOSYA_MALIYET]": formatCurrency(

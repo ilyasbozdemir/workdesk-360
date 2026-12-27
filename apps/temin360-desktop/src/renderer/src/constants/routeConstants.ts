@@ -54,6 +54,7 @@ export const APP_ROUTES = {
   KURULUM_SIHIRBAZI: "/kurulum",
   PROFIL: "/profil",
   HAKEDIS: "/hakedis",
+  TAKVIM: "/takvim",
   NOTLAR: "/notlar",
   PLAYGROUND: "/playground",
   HESAPLAMA_ARACLARI: "/hesaplama-araclari",
@@ -70,7 +71,6 @@ export const APP_ROUTES = {
   KLASOR_VE_KAPAKLAR: "/dosya/klasor-ve-kapaklar",
 
   // Diğer Alt Modüller
-  YAKLASIK_MALIYET: "/dosya/firmalar-maliyet/yaklasik",
   DOSYA_CIKTI_MERKEZI: "/dosya/cikti-merkezi",
   DOSYA_VERITABANI: "/dosya/veritabani",
   FATURA_VE_IRSALIYE: "/dosya/fatura-ve-irsaliye",

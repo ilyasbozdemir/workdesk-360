@@ -14,7 +14,6 @@ describe('Desktop Screen & Mapping Bridge Testleri', () => {
     )
     expect(screenTemplateMap['/dosya/onay/dt-onay']).toBe('dogrudan-temin-onay-belgesi')
     expect(screenTemplateMap['/dosya/harcama/talimat']).toBe('harcama-talimati')
-    expect(screenTemplateMap['/dosya/firmalar-maliyet/yaklasik']).toBe('yaklasik-maliyet-cetveli')
   })
 
   it('resolveTemplateIdFromPath tam URL, .html, index ve alias yollarını temizleyerek çözümler', () => {

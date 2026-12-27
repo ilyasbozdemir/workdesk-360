@@ -26,11 +26,16 @@ let activeWorkspace: DtmWorkspace | null = null
 let debouncedSaveTimer: NodeJS.Timeout | null = null
 
 export const workspaceManager = {
-  create: (filePath: string, institutionName: string, adminUsername?: string) => {
+  create: (
+    filePath: string,
+    institutionName: string,
+    adminUsername?: string,
+    options?: { seedTasinirKodlari?: boolean }
+  ) => {
     workspaceManager.flushSave()
     if (activeWorkspace) activeWorkspace.closeWorkspace()
     activeWorkspace = new DtmWorkspace()
-    return activeWorkspace.createWorkspace(filePath, institutionName, adminUsername)
+    return activeWorkspace.createWorkspace(filePath, institutionName, adminUsername, options)
   },
   open: (
     filePath: string,

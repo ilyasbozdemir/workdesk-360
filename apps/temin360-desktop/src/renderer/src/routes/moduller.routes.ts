@@ -19,6 +19,9 @@ const ModulMagazasiScreen = lazyRoute(() =>
 const SurecStudyosuScreen = lazyRoute(() =>
   import("../screens/modul-magazasi/SurecStudyosuScreen")
 );
+const TakvimScreen = lazyRoute(() =>
+  import("../screens/takvim/index.screen")
+);
 
 export const modullerRoutes = [
   createRoute({
@@ -50,5 +53,10 @@ export const modullerRoutes = [
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.SUREC_STUDYOSU,
     component: SurecStudyosuScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: APP_ROUTES.TAKVIM,
+    component: TakvimScreen,
   }),
 ] as const;

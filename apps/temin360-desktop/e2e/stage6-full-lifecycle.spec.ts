@@ -561,8 +561,9 @@ test.describe('Aşama 6: Tam Yaşam Döngüsü E2E (Tüm Süreç + Kapat/Aç Kal
 
     await expect(page.locator(':visible:has-text("Aşama 6 Beta Kırtasiye Ltd.")').first()).toBeVisible({ timeout: 20000 })
     const betaWinnerBadge = page
-      .locator('div, tr', { hasText: 'Aşama 6 Beta Kırtasiye Ltd.' })
+      .locator('tr:visible, div:visible', { hasText: 'Aşama 6 Beta Kırtasiye Ltd.' })
       .locator('text=Kazanan')
+      .and(page.locator(':visible'))
       .first()
     await expect(betaWinnerBadge).toBeVisible({ timeout: 15000 })
 

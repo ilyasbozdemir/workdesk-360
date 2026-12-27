@@ -68,10 +68,10 @@ export type {
 } from "./application/ports/IPrinterPort";
 export type {
     CatalogTemplateSummary,
+    InstalledTemplateVersion,
     ITemplateCatalogPort,
     ITemplatePackageStorePort,
     ITemplateRendererPort,
-    InstalledTemplateVersion,
     OpenDocumentOptions,
     OpenedDocumentResult,
     TemplateColumnDescriptor,

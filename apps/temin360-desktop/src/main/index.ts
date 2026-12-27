@@ -112,6 +112,7 @@ import { renderPdfBuffer } from './pdfService'
 import { renderDocxBuffer } from './docxService'
 import { startExpressServer, stopExpressServer } from './network/expressServer'
 import { registerAllIpcHandlers } from './ipc'
+import { notificationManager } from './notifications/NotificationManager'
 import { performAutoCloudSync } from './ipc/network.ipc'
 import { TANIM_Placeholder } from '@dt/database'
 
@@ -789,6 +790,7 @@ if (!gotTheLock && !isMultiInstance) {
 }
 
 app.on('window-all-closed', () => {
+  notificationManager.stop()
   if (process.platform !== 'darwin') {
     safeExitApp()
   }

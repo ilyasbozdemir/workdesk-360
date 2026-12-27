@@ -263,6 +263,10 @@ const allowedChannels = new Set([
   'workflow:get-notifications',
   'workflow:mark-notification-read',
   'workflow:mark-all-notifications-read',
+  // Background Notification Manager
+  'notifications:get-status',
+  'notifications:scan-now',
+  'notifications:update-config',
   // Direct Procurement Core Channels (@temin360/direct-procurement-core)
   'procurement:get-file',
   'procurement:enter-quote',
@@ -386,7 +390,8 @@ const allowedListenChannels = new Set([
   'workspace:dirty-changed',
   'workspace:gdrive-status',
   'network:db-pushed',
-  'sync:document-updated'
+  'sync:document-updated',
+  'notifications:updated'
 ])
 
 // Secure gated wrapper exposing only authorized channels to renderer
@@ -508,6 +513,17 @@ const api = {
       ipcRenderer.invoke('workflow:mark-notification-read', id),
     markAllNotificationsRead: () =>
       ipcRenderer.invoke('workflow:mark-all-notifications-read')
+  },
+  notifications: {
+    getStatus: () => ipcRenderer.invoke('notifications:get-status'),
+    scanNow: () => ipcRenderer.invoke('notifications:scan-now'),
+    updateConfig: (partial: {
+      enabled?: boolean
+      desktopNotificationsEnabled?: boolean
+      intervalMs?: number
+      staleDaysThreshold?: number
+      upcomingDaysThreshold?: number
+    }) => ipcRenderer.invoke('notifications:update-config', partial)
   },
   telemetry: {
     trackEvent: (payload: {

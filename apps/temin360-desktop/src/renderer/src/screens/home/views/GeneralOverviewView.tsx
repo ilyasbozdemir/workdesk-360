@@ -3,11 +3,10 @@ import { HomeHero } from "../components/HomeHero";
 import { HomeKpiCards } from "../components/HomeKpiCards";
 import { HomeChartsSection } from "../components/HomeChartsSection";
 import { CostDistributionSection } from "../components/CostDistributionSection";
-import { LivePipelineSection } from "../components/LivePipelineSection";
+import { HomeDenetimAnalizSection } from "../components/HomeDenetimAnalizSection";
 import { InstitutionCardV2 } from "../components/InstitutionCardV2";
 import { AnnouncementsCardV2 } from "../components/AnnouncementsCardV2";
 import { KikLimitVeBirimAnalizSection } from "../components/KikLimitVeBirimAnalizSection";
-import { getDtFileColor, getDtFileText } from "../components/home.helpers";
 import { persist2886ActiveDosya } from "../../../components/layout/temin-selector/teminSelector.storage";
 import { APP_ROUTES } from "../../../constants/routeConstants";
 import type { Announcement, DashboardStats, SmartAlert } from "../home.hooks/types";
@@ -135,34 +134,13 @@ export const GeneralOverviewView: React.FC<GeneralOverviewViewProps> = ({
         formatCurrency={formatCurrency}
       />
 
-      {/* İNTERAKTİF GRAFİKLER (Aylık Trend & Birim Bazlı Harcamalar) */}
-      <HomeChartsSection
-        stats={stats}
-        isLoading={isLoading}
-        formatCurrency={formatCurrency}
-      />
-
-      {/* K.İ.K 22/d YILLIK LİMİT & BİRİM HARCAMA ANALİZİ */}
-      <KikLimitVeBirimAnalizSection
-        stats={stats}
-        isLoading={isLoading}
-        formatCurrency={formatCurrency}
-      />
-
-      {/* İKİ SÜTUNLU ANALİTİK & OPERASYON PANELİ */}
+      {/* İKİ SÜTUNLU OPERASYON PANELİ (Öncelikli: Aktif Dosyalar & Kurum Özeti) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* SOL TARAF: AKTİF DOSYALAR & ALIM TÜRÜ DAĞILIMI (8 Kolon) */}
+        {/* SOL TARAF: DENETİM MASASI ANALİZ ÖZETİ (8 Kolon) */}
         <div className="lg:col-span-8 flex flex-col gap-6">
-          <LivePipelineSection
+          <HomeDenetimAnalizSection
             filteredDosyalar={filteredDosyalar}
-            searchTerm={searchTerm}
-            setSearchTerm={setSearchTerm}
-            harcamaBirimAdi={harcamaBirimAdi}
-            getAsamaDetails={resolveAsamaDetails}
-            getDtFileColor={getDtFileColor}
-            getDtFileText={getDtFileText}
             formatCurrency={formatCurrency}
-            isAiConfigured={isAiConfigured}
             onOpenDosya={(id, dosya) => {
               if (dosya?.ihaleKayitNo || dosya?.islemTuru) {
                 persist2886ActiveDosya(dosya);
@@ -172,23 +150,9 @@ export const GeneralOverviewView: React.FC<GeneralOverviewViewProps> = ({
                 navigate({ to: APP_ROUTES.DOSYA_DETAY });
               }
             }}
-            onAiConsult={(dosya) => {
-              if (!isAiConfigured) {
-                onShowAiMissing();
-                return;
-              }
-              onOpenAi(dosya);
+            onOpenDenetimMasasi={() => {
+              navigate({ to: APP_ROUTES.DENETIM_MASASI });
             }}
-          />
-
-          <CostDistributionSection
-            stats={stats}
-            totalCat={totalCat}
-            malPct={malPct}
-            hizmetPct={hizmetPct}
-            yapimPct={yapimPct}
-            danismanlikPct={danismanlikPct}
-            formatCurrency={formatCurrency}
           />
         </div>
 
@@ -208,6 +172,31 @@ export const GeneralOverviewView: React.FC<GeneralOverviewViewProps> = ({
           <AnnouncementsCardV2 announcements={announcements} />
         </div>
       </div>
+
+      {/* K.İ.K 22/d YILLIK LİMİT & BİRİM HARCAMA ANALİZİ */}
+      <KikLimitVeBirimAnalizSection
+        stats={stats}
+        isLoading={isLoading}
+        formatCurrency={formatCurrency}
+      />
+
+      {/* İNTERAKTİF GRAFİKLER (Aylık Trend & Birim Bazlı Harcamalar) */}
+      <HomeChartsSection
+        stats={stats}
+        isLoading={isLoading}
+        formatCurrency={formatCurrency}
+      />
+
+      {/* ALIM TÜRÜ MALİYET DAĞILIMI */}
+      <CostDistributionSection
+        stats={stats}
+        totalCat={totalCat}
+        malPct={malPct}
+        hizmetPct={hizmetPct}
+        yapimPct={yapimPct}
+        danismanlikPct={danismanlikPct}
+        formatCurrency={formatCurrency}
+      />
     </div>
   );
 };

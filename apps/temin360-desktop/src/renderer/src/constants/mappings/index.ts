@@ -28,7 +28,6 @@ export const screenTemplateMap: Record<string, string> = {
   '/dosya/komisyon/onay-eki': 'komisyon-gorevlendirme-onayi-eki',
   '/dosya/komisyon/muayene-kabul': 'muayene-kabul-komisyonu',
   '/dosya/harcama/talimat': 'harcama-talimati',
-  '/dosya/firmalar-maliyet/yaklasik': 'yaklasik-maliyet-cetveli',
 
   // Diğer süreç ve onay sayfaları
   '/dosya/firmalar-maliyet/tutanak': 'piyasa-fiyat-arastirma-tutanagi',

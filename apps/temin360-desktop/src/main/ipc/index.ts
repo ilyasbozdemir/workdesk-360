@@ -22,6 +22,7 @@ import { registerSearchHandlers } from './search/searchHandlers'
 import { registerSablonDogrulamaHandlers } from './sablonDogrulama/sablonDogrulamaHandlers'
 import { registerSecurityIpcHandlers } from './security.ipc'
 import { registerTelemetryIpcHandlers, getMainTelemetry } from '../telemetry'
+import { registerNotificationIpcHandlers } from '../notifications/notificationHandlers'
 import { workspaceManager } from '../database/workspace'
 
 export interface IpcRegistrationOptions {
@@ -77,4 +78,5 @@ export function registerAllIpcHandlers(options: IpcRegistrationOptions): void {
   safeRegister('SablonDogrulama', () => registerSablonDogrulamaHandlers(() => workspaceManager.getDb()))
   safeRegister('Security', () => registerSecurityIpcHandlers())
   safeRegister('Telemetry', () => registerTelemetryIpcHandlers())
+  safeRegister('Notifications', () => registerNotificationIpcHandlers())
 }
