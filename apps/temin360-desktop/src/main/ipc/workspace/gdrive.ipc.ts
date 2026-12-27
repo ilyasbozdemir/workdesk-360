@@ -194,28 +194,84 @@ async function cleanupOrphanManifestBestEffort(
 
 let inflightRefreshPromise: Promise<string | null> | null = null
 
-// Shared Google Drive Token Refresh Helper (DB'den dinamik okunur, asla hardcoded değil)
+function readGdriveSecret(
+  db: any,
+  key: 'gdriveAccessToken' | 'gdriveRefreshToken' | 'gdriveClientSecret'
+): string {
+  const vaultVal = localSecretVault.getSecret(key)
+  if (vaultVal && vaultVal.trim()) return vaultVal.trim()
+
+  // Eski SQLite settings kaydı varsa otomatik olarak LocalSecretVault'a taşı ve SQLite'tan sil
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
+      | { value?: string }
+      | undefined
+    const legacyVal = row?.value?.trim()
+    if (legacyVal) {
+      localSecretVault.setSecret(key, legacyVal)
+      try {
+        db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+      } catch {
+        // read-only db fallback
+      }
+      return legacyVal
+    }
+  } catch {
+    // ignore
+  }
+  return ''
+}
+
+function saveGdriveSecret(
+  db: any,
+  key: 'gdriveAccessToken' | 'gdriveRefreshToken' | 'gdriveClientSecret',
+  value: string
+): void {
+  const clean = String(value ?? '').trim()
+  localSecretVault.setSecret(key, clean)
+  if (clean) {
+    try {
+      gdriveSyncStore.deleteConfig('disconnected_at')
+    } catch {
+      // ignore sync store error
+    }
+  }
+  try {
+    db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+  } catch {
+    // read-only db fallback
+  }
+}
+
+function maskGdriveValue(val?: string | null): string {
+  const v = String(val ?? '').trim()
+  if (!v) return '(yok)'
+  if (v.length <= 10) return `*** (len=${v.length})`
+  return `${v.slice(0, 6)}...${v.slice(-4)} (len=${v.length})`
+}
+
+// Shared Google Drive Token Refresh Helper (LocalSecretVault + settings'ten dinamik okunur)
 async function tryRefreshToken(db: any): Promise<string | null> {
   if (!isNetworkOnline()) return null
   if (inflightRefreshPromise) return inflightRefreshPromise
 
   inflightRefreshPromise = (async () => {
     try {
-      const refreshRow = db
-        .prepare("SELECT value FROM settings WHERE key = 'gdriveRefreshToken'")
-        .get() as { value?: string }
-      const refreshToken = refreshRow?.value
-      if (!refreshToken) return null
-
+      const refreshToken = readGdriveSecret(db, 'gdriveRefreshToken')
       const clientIdRow = db
         .prepare("SELECT value FROM settings WHERE key = 'gdriveClientId'")
-        .get() as { value?: string }
-      const clientSecretRow = db
-        .prepare("SELECT value FROM settings WHERE key = 'gdriveClientSecret'")
-        .get() as { value?: string }
+        .get() as { value?: string } | undefined
+      const clientId = clientIdRow?.value?.trim() || ''
+      const clientSecret = readGdriveSecret(db, 'gdriveClientSecret')
 
-      const clientId = clientIdRow?.value?.trim()
-      const clientSecret = clientSecretRow?.value?.trim()
+      console.log('[Google Drive] Token yenileme kontrolü:', {
+        source: 'localSecretVault+settings',
+        clientId: maskGdriveValue(clientId),
+        clientSecret: maskGdriveValue(clientSecret),
+        refreshToken: maskGdriveValue(refreshToken)
+      })
+
+      if (!refreshToken) return null
 
       if (!clientId || !clientSecret) {
         console.warn(
@@ -243,10 +299,11 @@ async function tryRefreshToken(db: any): Promise<string | null> {
       if (res.ok) {
         const data = (await res.json()) as { access_token?: string }
         if (data.access_token) {
-          db.prepare(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveAccessToken', ?)"
-          ).run(data.access_token)
-          console.log('[Google Drive] Access token otomatik yenilendi.')
+          saveGdriveSecret(db, 'gdriveAccessToken', data.access_token)
+          console.log(
+            '[Google Drive] Access token otomatik yenilendi ve kasaya kaydedildi:',
+            maskGdriveValue(data.access_token)
+          )
           return data.access_token
         }
       } else {
@@ -707,10 +764,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           clientId = clientIdRow?.value?.trim()
         }
         if (!clientSecret) {
-          const clientSecretRow = db
-            .prepare("SELECT value FROM settings WHERE key = 'gdriveClientSecret'")
-            .get() as { value?: string }
-          clientSecret = clientSecretRow?.value?.trim()
+          clientSecret = readGdriveSecret(db, 'gdriveClientSecret') || undefined
         }
 
         if (!clientId || !clientSecret) {
@@ -721,14 +775,12 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
           }
         }
 
-        // Güncel değerleri veritabanına kaydet
+        // Güncel değerleri kaydet (clientId -> settings, clientSecret -> LocalSecretVault)
         try {
           db.prepare(
             "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveClientId', ?)"
           ).run(clientId)
-          db.prepare(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveClientSecret', ?)"
-          ).run(clientSecret)
+          saveGdriveSecret(db, 'gdriveClientSecret', clientSecret)
         } catch (dbSaveErr) {
           console.warn('Could not save client id/secret before oauth:', dbSaveErr)
         }
@@ -806,15 +858,15 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
                   refresh_token?: string
                 }
                 if (tokenData.access_token) {
-                  db.prepare(
-                    "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveAccessToken', ?)"
-                  ).run(tokenData.access_token)
+                  saveGdriveSecret(db, 'gdriveAccessToken', tokenData.access_token)
                 }
                 if (tokenData.refresh_token) {
-                  db.prepare(
-                    "INSERT OR REPLACE INTO settings (key, value) VALUES ('gdriveRefreshToken', ?)"
-                  ).run(tokenData.refresh_token)
+                  saveGdriveSecret(db, 'gdriveRefreshToken', tokenData.refresh_token)
                 }
+                console.log('[Google Drive] OAuth tokenlari LocalSecretVault kasasına kaydedildi:', {
+                  accessToken: maskGdriveValue(tokenData.access_token),
+                  refreshToken: maskGdriveValue(tokenData.refresh_token)
+                })
 
                 if (!isResolved) {
                   isResolved = true
@@ -1066,14 +1118,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
             const adoptDb = workspaceManager.getDb()
             let adoptToken = args?.token
             if (!adoptToken) {
-              try {
-                const row = adoptDb
-                  .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-                  .get() as { value?: string }
-                adoptToken = row?.value
-              } catch {
-                // Ayar tablosu yoksa fallback refresh denenir
-              }
+              adoptToken = readGdriveSecret(adoptDb, 'gdriveAccessToken') || undefined
             }
             if (!adoptToken) {
               adoptToken = (await tryRefreshToken(adoptDb)) || undefined
@@ -1209,14 +1254,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         const db = workspaceManager.getDb()
         let token = args?.token
         if (!token) {
-          try {
-            const row = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-              .get() as { value?: string }
-            token = row?.value
-          } catch {
-            // Table/setting check fallback
-          }
+          token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
           if (!token) {
             token = (await tryRefreshToken(db)) || undefined
           }
@@ -1783,13 +1821,9 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
       const db = workspaceManager.getDb()
       let token = args?.token
       if (!token) {
-        try {
-          const row = db
-            .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-            .get() as { value?: string }
-          token = row?.value
-        } catch {
-          // Fallback
+        token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
+        if (!token) {
+          token = (await tryRefreshToken(db)) || undefined
         }
       }
 
@@ -2000,14 +2034,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         let token = args.token
         const db = workspaceManager.getDb()
         if (!token) {
-          try {
-            const row = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-              .get() as { value?: string }
-            token = row?.value
-          } catch {
-            // Fallback
-          }
+          token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
           if (!token) {
             token = (await tryRefreshToken(db)) || undefined
           }
@@ -2276,14 +2303,7 @@ export function registerGdriveIpcHandlers(closeAllSecondaryWindows: () => void):
         let token = args.token
         const db = workspaceManager.getDb()
         if (!token) {
-          try {
-            const row = db
-              .prepare("SELECT value FROM settings WHERE key = 'gdriveAccessToken'")
-              .get() as { value?: string }
-            token = row?.value
-          } catch {
-            // Fallback
-          }
+          token = readGdriveSecret(db, 'gdriveAccessToken') || undefined
           if (!token) {
             token = (await tryRefreshToken(db)) || undefined
           }

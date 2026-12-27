@@ -19,6 +19,7 @@ import {
   localSecretVault,
   VAULT_SECRET_SETTING_KEYS
 } from '../../security/localSecretVault'
+import { gdriveSyncStore } from '../../database/gdriveSyncDb'
 import { validateIpcSender } from '../utils/senderGuard'
 
 // Kimlik bilgisi anahtarları genel ayar IPC'si üzerinden okunamaz/yazılamaz.
@@ -283,7 +284,20 @@ export function registerDbSettingsHandlers(): void {
         for (const [key, value] of Object.entries(settings)) {
           if (PROTECTED_KEY_RE.test(key)) continue
           if (isVaultSecretKey(key)) {
-            localSecretVault.setSecret(key, String(value ?? ''))
+            const secretVal = String(value ?? '').trim()
+            localSecretVault.setSecret(key, secretVal)
+            if (
+              secretVal &&
+              (key === 'gdriveAccessToken' ||
+                key === 'gdriveRefreshToken' ||
+                key === 'gdriveClientSecret')
+            ) {
+              try {
+                gdriveSyncStore.deleteConfig('disconnected_at')
+              } catch {
+                // ignore sync store error
+              }
+            }
             deleteStmt.run(key)
             continue
           }

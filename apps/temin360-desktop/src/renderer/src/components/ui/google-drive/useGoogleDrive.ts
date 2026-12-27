@@ -41,6 +41,7 @@ export interface GoogleDriveState {
   handleStartGoogleOAuth: () => Promise<void>
   handleOpenGoogleAuth: () => void
   handleImportClientJson: (e: React.ChangeEvent<HTMLInputElement>) => void
+  handleParseClientJsonText: (raw: string) => boolean
   handleSaveApiSettings: () => Promise<void>
   handleSaveManualToken: () => Promise<void>
   handleUploadCurrentFile: () => Promise<void>
@@ -184,6 +185,7 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
       if (res.accessToken) setToken(res.accessToken)
       if (res.refreshToken) setRefreshToken(res.refreshToken)
       setIsSavedToken(true)
+      window.dispatchEvent(new CustomEvent('gdrive-connected'))
       notify(
         '🎉 Google Hesabınız başarıyla bağlandı! Kalıcı yetki alındı, yedekleme sistemi anında aktif edildi.',
         'success'
@@ -206,28 +208,34 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
     )
   }
 
+  const handleParseClientJsonText = (raw: string): boolean => {
+    try {
+      const parsed = JSON.parse(raw.trim())
+      const data = parsed.installed || parsed.web || parsed
+      if (data.client_id) setClientId(String(data.client_id).trim())
+      if (data.client_secret) setClientSecret(String(data.client_secret).trim())
+      if (data.client_id || data.client_secret) {
+        notify(
+          "✅ JSON içeriğinden Client ID ve Client Secret başarıyla okundu! Şimdi 'Google Hesabı ile Oturum Aç' veya 'API Bilgilerini Kaydet' butonunu kullanabilirsiniz.",
+          'success'
+        )
+        setAuthTab('api')
+        return true
+      }
+      notify('JSON içinde geçerli client_id veya client_secret bulunamadı.', 'error')
+      return false
+    } catch {
+      notify('Geçersiz veya bozuk JSON formatı.', 'error')
+      return false
+    }
+  }
+
   const handleImportClientJson = (e: React.ChangeEvent<HTMLInputElement>): void => {
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
     reader.onload = (evt) => {
-      try {
-        const parsed = JSON.parse(evt.target?.result as string)
-        const data = parsed.installed || parsed.web || parsed
-        if (data.client_id) setClientId(data.client_id.trim())
-        if (data.client_secret) setClientSecret(data.client_secret.trim())
-        if (data.client_id || data.client_secret) {
-          notify(
-            "✅ JSON dosyasından Client ID ve Client Secret başarıyla okundu! Aşağıdaki 'Kaydet ve Kalıcı Modu Aktif Et' butonuna basarak kaydedebilirsiniz.",
-            'success'
-          )
-          setAuthTab('api')
-        } else {
-          notify('JSON dosyasında geçerli client_id veya client_secret bulunamadı.', 'error')
-        }
-      } catch {
-        notify('Geçersiz veya bozuk JSON dosyası.', 'error')
-      }
+      handleParseClientJsonText(String(evt.target?.result || ''))
     }
     reader.readAsText(file)
     e.target.value = ''
@@ -254,6 +262,7 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
       })
       if (cRefresh || cToken) {
         setIsSavedToken(true)
+        window.dispatchEvent(new CustomEvent('gdrive-connected'))
         notify(
           '✅ Google Cloud API bilgileri ve Yetki Anahtarı kaydedildi! Kalıcı mod aktif.',
           'success'
@@ -278,6 +287,7 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
       await ipc('db:save-settings', { gdriveAccessToken: cToken })
       setToken(cToken)
       setIsSavedToken(true)
+      window.dispatchEvent(new CustomEvent('gdrive-connected'))
       notify('✅ Manuel Access Token kaydedildi. Google Drive dosyalarınız çekiliyor...', 'success')
       fetchDriveFiles(cToken)
     } catch (err) {
@@ -467,6 +477,7 @@ export function useGoogleDrive(isOpen: boolean, onClose: () => void): GoogleDriv
     handleStartGoogleOAuth,
     handleOpenGoogleAuth,
     handleImportClientJson,
+    handleParseClientJsonText,
     handleSaveApiSettings,
     handleSaveManualToken,
     handleUploadCurrentFile,

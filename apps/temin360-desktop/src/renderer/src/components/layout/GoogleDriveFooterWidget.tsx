@@ -60,7 +60,11 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       const gdriveState = await window.electron.ipcRenderer
         .invoke('workspace:get-gdrive-state')
         .catch(() => null)
-      if (gdriveState?.disconnectedAt) {
+      const hasDrive =
+        !!settings?.gdriveAccessToken ||
+        !!settings?.gdriveRefreshToken ||
+        (!!settings?.gdriveClientId && !!settings?.gdriveClientSecret)
+      if (gdriveState?.disconnectedAt && !hasDrive) {
         setIsConfigured(false)
         setHasNewerVersion(false)
         setNewerFile(null)
@@ -69,10 +73,6 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
         setIsChecking(false)
         return
       }
-      const hasDrive =
-        !!settings?.gdriveAccessToken ||
-        !!settings?.gdriveRefreshToken ||
-        (!!settings?.gdriveClientId && !!settings?.gdriveClientSecret)
       setIsConfigured(hasDrive)
 
       if (!hasDrive) {
@@ -242,8 +242,15 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       setSyncActivity({ status: 'idle' })
     }
 
+    const handleConnected = (): void => {
+      if (!active) return
+      setAuthError(false)
+      void checkGoogleDriveUpdates(false)
+    }
+
     window.addEventListener('workspace-saved', handleSaved)
     window.addEventListener('gdrive-disconnected', handleDisconnected)
+    window.addEventListener('gdrive-connected', handleConnected)
 
     return () => {
       active = false
@@ -251,6 +258,7 @@ export function GoogleDriveFooterWidget(): React.JSX.Element | null {
       clearInterval(interval)
       window.removeEventListener('workspace-saved', handleSaved)
       window.removeEventListener('gdrive-disconnected', handleDisconnected)
+      window.removeEventListener('gdrive-connected', handleConnected)
       if (typeof removeStatusListener === 'function') {
         removeStatusListener()
       }
