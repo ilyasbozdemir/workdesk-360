@@ -123,6 +123,21 @@ describe("DB Harici Servisler & En Üst Servisler (External & Top-Level Services
                 expect(otherExceed.data.currentLimit).toBe(340391);
                 expect(otherExceed.data.isWithinLimit).toBe(false);
             }
+
+            // Ocak 2026 (1 Şubat öncesi) bir önceki döneme tabidir: 800.366 ₺
+            const jan2026 = compliance.checkMd22dLimit(850000, true, 2026, "2026-01-15");
+            expect(jan2026.success).toBe(true);
+            if (jan2026.success) {
+                expect(jan2026.data.currentLimit).toBe(800366);
+                expect(jan2026.data.isWithinLimit).toBe(false);
+            }
+
+            // Tanımsız dönem (1 Şubat 2027 sonrası) sessizce eski limiti kullanmamalı
+            const unknownPeriod = compliance.checkMd22dLimit(100000, true, 2027, "2027-02-01");
+            expect(unknownPeriod.success).toBe(false);
+            if (!unknownPeriod.success) {
+                expect(unknownPeriod.error.code).toBe("KIK_LIMIT_PERIOD_NOT_FOUND");
+            }
         });
 
         it("Tebliğ 40666 Madde 5 Rol İzolasyonu (Separation of Duties) çatışmalarını tespit eder", () => {
