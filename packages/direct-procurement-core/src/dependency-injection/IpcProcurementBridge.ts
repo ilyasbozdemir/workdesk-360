@@ -347,6 +347,8 @@ export const IPC_PROCUREMENT_CHANNELS = {
     TASINIRKOD_LIST: "procurement:tasinirkod:list",
     TASINIRKOD_ADD: "procurement:tasinirkod:add",
     TASINIRKOD_DELETE: "procurement:tasinirkod:delete",
+    // Test Ekranları Snapshot Kanalları
+    TEST_EKRANLARI_LIST_SNAPSHOTS: "procurement:test-ekranlari:list-snapshots",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -4647,6 +4649,12 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.TASINIRKOD_DELETE,
                 { id },
+        async listTestEkranlariSnapshots(
+            dosyaId: number,
+        ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.TEST_EKRANLARI_LIST_SNAPSHOTS,
+                { dosyaId },
             );
         },
     };
