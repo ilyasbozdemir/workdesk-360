@@ -46,7 +46,7 @@ export function YeniDosyaSecimModal({
 
   const handleExecuteClone = async (
     eskiDosya: TeminDosyasi,
-    options: import('../../utils/cloneDosya').CloneDosyaCustomOptions
+    options: import('../../utils/cloneDosya').CloneDossierCustomOptions
   ) => {
     try {
       setIsCloning(true)

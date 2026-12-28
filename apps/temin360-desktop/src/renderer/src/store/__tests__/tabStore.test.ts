@@ -18,7 +18,6 @@ describe('tabStore - Sekme Yönetimi ve Başlık Çözümleme', () => {
   })
 
   it('Tüm ana ve yeni eklenen ekran rotaları için doğru Türkçe sekme başlığı döner', () => {
-    expect(getTabLabel(APP_ROUTES.ROTA_YONETIMI)).toBe('Belge Rota & Onay Akışı')
     expect(getTabLabel(APP_ROUTES.ISLAK_IMZA)).toBe('Islak İmzalı Belge Yönetimi')
     expect(getTabLabel(APP_ROUTES.DEVLET_IHALE_2886)).toBe('2886 Satış & Kiralama Masası')
     expect(getTabLabel(APP_ROUTES.HESAPLAMA_ARACLARI)).toBe('Hesaplama Araçları')
@@ -40,13 +39,13 @@ describe('tabStore - Sekme Yönetimi ve Başlık Çözümleme', () => {
 
   it('addTab fonksiyonu tanımlı rotaları sekme olarak ekler ve aktif eder', () => {
     const store = useTabStore.getState()
-    store.addTab(APP_ROUTES.ROTA_YONETIMI)
+    store.addTab(APP_ROUTES.ISLAK_IMZA)
 
     const updated = useTabStore.getState()
     expect(updated.tabs.length).toBe(1)
-    expect(updated.tabs[0].label).toBe('Belge Rota & Onay Akışı')
-    expect(updated.tabs[0].path).toBe('/rota-yonetimi')
-    expect(updated.activeTabPath).toBe('/rota-yonetimi')
+    expect(updated.tabs[0].label).toBe('Islak İmzalı Belge Yönetimi')
+    expect(updated.tabs[0].path).toBe('/islak-imza')
+    expect(updated.activeTabPath).toBe('/islak-imza')
   })
 
   it('addTab fonksiyonu Hesaplama Araçları / Araçlar rotalarını üst sekme çubuğuna eklemez', () => {

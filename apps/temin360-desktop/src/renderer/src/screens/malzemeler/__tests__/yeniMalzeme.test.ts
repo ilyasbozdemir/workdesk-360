@@ -56,47 +56,44 @@ describe('Issue #18 Düzeltmeleri ve Doğrulama Testleri', () => {
     } as any)
 
     mockIpcInvoke = vi.fn().mockImplementation(async (channel: string, ...args: any[]) => {
-      if (channel === 'db:query') {
-        const sql = args[0] as string
-        const params = args[1] || []
+      const payload = (args[0] || {}) as Record<string, any>
 
-        // Barkod teklik kontrolü
-        if (sql.includes('SELECT id FROM TANIM_Kalem WHERE barkod_id = ? AND id != ?')) {
-          const [barkod, excludeId] = params
-          if (barkod === 'DUPLICATE-BARKOD') {
-            return { success: true, data: [{ id: 99 }] }
-          }
-          if (barkod === 'EXISTING-OWN-BARKOD' && excludeId === 10) {
-            return { success: true, data: [] }
-          }
-          if (barkod === 'EXISTING-OWN-BARKOD' && excludeId !== 10) {
-            return { success: true, data: [{ id: 10 }] }
-          }
-          return { success: true, data: [] }
+      if (channel === 'procurement:malzeme:check-barkod') {
+        const barkod = String(payload.barkodId || '').trim()
+        const excludeId = Number(payload.excludeId || 0)
+        if (barkod === 'DUPLICATE-BARKOD') {
+          return { success: true, data: { exists: true } }
         }
-
-        // Asenkron kayıt sorgusu fallback
-        if (sql.includes('SELECT * FROM TANIM_Kalem WHERE id = ?')) {
-          const [id] = params
-          if (id === 20) {
-            return {
-              success: true,
-              data: [
-                {
-                  id: 20,
-                  kalem_adi: 'Veritabanından Gelen Kalem',
-                  tipi: 'Hizmet',
-                  birim: 'Ay',
-                  barkod_id: 'DB-BARKOD-20'
-                }
-              ]
-            }
-          }
-          return { success: true, data: [] }
+        if (barkod === 'EXISTING-OWN-BARKOD' && excludeId === 10) {
+          return { success: true, data: { exists: false } }
         }
+        if (barkod === 'EXISTING-OWN-BARKOD' && excludeId !== 10) {
+          return { success: true, data: { exists: true } }
+        }
+        return { success: true, data: { exists: false } }
+      }
 
+      if (channel === 'procurement:malzeme:check-name') {
         return { success: true, data: [] }
       }
+
+      if (channel === 'procurement:malzeme:get') {
+        const id = Number(payload.id || 0)
+        if (id === 20) {
+          return {
+            success: true,
+            data: {
+              id: 20,
+              kalem_adi: 'Veritabanından Gelen Kalem',
+              tipi: 'Hizmet',
+              birim: 'Ay',
+              barkod_id: 'DB-BARKOD-20'
+            }
+          }
+        }
+        return { success: true, data: null }
+      }
+
       return { success: true }
     })
 
@@ -292,9 +289,8 @@ describe('Issue #18 Düzeltmeleri ve Doğrulama Testleri', () => {
       })
 
       expect(mockIpcInvoke).toHaveBeenCalledWith(
-        'db:query',
-        'SELECT * FROM TANIM_Kalem WHERE id = ?',
-        [20]
+        'procurement:malzeme:get',
+        { id: 20 }
       )
       expect(result.current.formData.kalem_adi).toBe('Veritabanından Gelen Kalem')
       expect(result.current.formData.tipi).toBe('Hizmet')
@@ -498,9 +494,8 @@ describe('Issue #18 Düzeltmeleri ve Doğrulama Testleri', () => {
       })
 
       expect(mockIpcInvoke).toHaveBeenCalledWith(
-        'db:query',
-        'SELECT id FROM TANIM_Kalem WHERE barkod_id = ? AND id != ?',
-        ['DUPLICATE-BARKOD', 0]
+        'procurement:malzeme:check-barkod',
+        { barkodId: 'DUPLICATE-BARKOD', excludeId: 0 }
       )
       expect(mockAddKalem).not.toHaveBeenCalled()
       expect(alertMock).toHaveBeenCalledWith(

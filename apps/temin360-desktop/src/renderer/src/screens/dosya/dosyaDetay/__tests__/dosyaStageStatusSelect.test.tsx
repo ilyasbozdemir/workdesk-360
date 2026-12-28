@@ -47,9 +47,8 @@ describe('DosyaStageStatusSelect', () => {
 
     await waitFor(() => {
       expect(mockInvoke).toHaveBeenCalledWith(
-        'db:run',
-        expect.stringContaining('UPDATE DATA_TeminDosyasi SET durum_asama_id = ?, status = ?'),
-        [3, 'devam_ediyor', 42]
+        'procurement:system:dosya-update-stage-status',
+        { dosyaId: 42, stageId: 3, status: 'devam_ediyor' }
       )
     })
     expect(onChanged).toHaveBeenCalledWith(3, 'devam_ediyor')
@@ -65,9 +64,8 @@ describe('DosyaStageStatusSelect', () => {
 
     await waitFor(() => {
       expect(mockInvoke).toHaveBeenCalledWith(
-        'db:run',
-        expect.stringContaining('UPDATE DATA_TeminDosyasi SET durum_asama_id = ?, status = ?'),
-        [4, 'tamamlandi', 7]
+        'procurement:system:dosya-update-stage-status',
+        { dosyaId: 7, stageId: 4, status: 'tamamlandi' }
       )
     })
   })

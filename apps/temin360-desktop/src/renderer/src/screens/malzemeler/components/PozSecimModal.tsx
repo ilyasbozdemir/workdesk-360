@@ -7,6 +7,7 @@ import { PozKatalogTab } from './poz-secim/PozKatalogTab'
 import { PozOzelPozTab } from './poz-secim/PozOzelPozTab'
 import { PozSecimFooter } from './poz-secim/PozSecimFooter'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 export type SelectedPozData = PozItem
 
@@ -62,14 +63,8 @@ export const PozSecimModal: React.FC<PozSecimModalProps> = ({
       try {
         setIsLoading(true)
         if (window.electron?.ipcRenderer) {
-          const res = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            `SELECT * FROM TANIM_Kalem 
-             WHERE tipi = 'Yapım' 
-                OR (poz_no IS NOT NULL AND poz_no != '')
-             ORDER BY id DESC`
-          )
-          if (res?.success && Array.isArray(res.data)) {
+          const res = await getProcurementClient().listMalzemePozlar()
+          if (res.success && Array.isArray(res.data)) {
             const mapped: PozItem[] = res.data.map((item: any) => ({
               id: item.id,
               poz_no: item.poz_no || item.barkod_id || `POZ-${item.id}`,

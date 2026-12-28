@@ -2,6 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { IPC_PROCUREMENT_CHANNELS } from '@temin360/direct-procurement-core'
 import KurulumSihirbaziScreen from '../index.screen'
 
 const { mockAddTab, mockLoadSettings } = vi.hoisted(() => ({
@@ -40,22 +41,21 @@ describe('KurulumSihirbaziScreen — İlk Kurulum Sihirbazı Testleri', () => {
     vi.spyOn(dialogs, 'alert').mockResolvedValue(undefined)
     window.electron = {
       ipcRenderer: {
-        invoke: vi.fn().mockImplementation((channel: string, ...args: any[]) => {
-          if (channel === 'db:query') {
-            const sql = args[0]
-            if (sql.includes('SELECT * FROM TANIM_Kurum')) {
-              return Promise.resolve({ success: true, data: [] })
-            }
-            if (sql.includes('SELECT * FROM TANIM_Birim') || sql.includes('SELECT id FROM TANIM_Birim')) {
-              return Promise.resolve({ success: true, data: [] })
-            }
-            if (sql.includes('SELECT * FROM TANIM_Personel') || sql.includes('SELECT id FROM TANIM_Personel')) {
-              return Promise.resolve({ success: true, data: [] })
-            }
-            return Promise.resolve({ success: true, data: [] })
+        invoke: vi.fn().mockImplementation((channel: string) => {
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURUM_GET) {
+            return Promise.resolve({ success: true, data: null })
           }
-          if (channel === 'db:run' || channel === 'db:execute') {
-            return Promise.resolve({ success: true, data: { changes: 1, lastInsertRowid: 1 } })
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURULUM_SYNC_AND_FETCH_TAKIP) {
+            return Promise.resolve({
+              success: true,
+              data: { isNewWorkspace: true, isSetupCompleted: false, isSetupDismissed: false, items: [] }
+            })
+          }
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP) {
+            return Promise.resolve({ success: true, data: { applied: true } })
+          }
+          if (channel === IPC_PROCUREMENT_CHANNELS.KURULUM_COMPLETE) {
+            return Promise.resolve({ success: true, data: { completed: true } })
           }
           return Promise.resolve({ success: true })
         }),
@@ -149,11 +149,18 @@ describe('KurulumSihirbaziScreen — İlk Kurulum Sihirbazı Testleri', () => {
     fireEvent.click(screen.getByText('Tüm Ayarları Kaydet ve Başlat'))
 
     await waitFor(() => {
-      // IPC DB Run / Execute çağrılmış olmalı (TANIM_Kurum, TANIM_Birim, TANIM_Personel)
       expect(window.electron.ipcRenderer.invoke).toHaveBeenCalledWith(
-        'db:run',
-        expect.stringContaining('TANIM_Kurum'),
-        expect.any(Array)
+        IPC_PROCUREMENT_CHANNELS.KURULUM_APPLY_SETUP,
+        expect.objectContaining({
+          kurum: expect.objectContaining({
+            kurumAdi: 'KADIKÖY BELEDİYE BAŞKANLIĞI'
+          }),
+          birimler: expect.any(Array),
+          personeller: expect.any(Array)
+        })
+      )
+      expect(window.electron.ipcRenderer.invoke).toHaveBeenCalledWith(
+        IPC_PROCUREMENT_CHANNELS.KURULUM_COMPLETE
       )
     })
   })

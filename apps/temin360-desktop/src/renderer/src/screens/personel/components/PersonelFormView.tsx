@@ -10,7 +10,7 @@ interface PersonelFormViewProps {
   setFormData: React.Dispatch<React.SetStateAction<PersonelWithRoles>>
   rollerList: Rol[]
   birimler: Array<{ id: number; birim_adi: string }>
-  kurumData?: { kurum_adi?: string } | null
+  kurumData?: { kurum_adi?: string | null } | null
   closeForm: () => void
   handleSubmit: (e: React.FormEvent) => Promise<void>
   toggleRole: (rol_kodu: string, isChecked: boolean) => void

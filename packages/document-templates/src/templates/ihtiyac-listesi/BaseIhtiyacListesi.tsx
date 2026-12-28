@@ -133,8 +133,15 @@ export function BaseIhtiyacListesi(props: BaseIhtiyacListesiProps) {
                   nameField="hazirlayanPersonelAdi"
                   unvanField="hazirlayanPersonelUnvan"
                   role="Hazırlayan"
-                  adSoyad={data.hazirlayanPersonelAdi}
-                  unvan={data.hazirlayanPersonelUnvan}
+                  adSoyad={
+                    data.hazirlayanPersonelAdi ||
+                    data.gerceklestirmeGorevlisiAdi
+                  }
+                  unvan={
+                    data.hazirlayanPersonelUnvan ||
+                    data.gerceklestirmeGorevlisiUnvani ||
+                    data.gerceklestirmeGorevlisiUnvan
+                  }
                   align="right"
                   marginTop={20}
                   marginBottom={30}

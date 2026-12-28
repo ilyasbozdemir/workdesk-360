@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Coins, Eraser, TrendingUp } from 'lucide-rea
 import { TeklifMatrisiProps, FirmBasedEntryView, TableView } from './TeklifMatrisi/index'
 import { useWorkspaceStore } from '@renderer/store/workspaceStore'
 import { emitAppEvent } from '@renderer/utils/appEvents'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 
 export type { TeklifMatrisiProps }
 
@@ -54,11 +55,10 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
     }
     setIsSaving(true)
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = ? WHERE id = ?',
-        [total, activeDosyaId]
-      )
+      const res = await getProcurementClient().updateDosyaFields({
+        dosyaId: activeDosyaId,
+        fields: { yaklasik_maliyet: total }
+      })
       if (res.success) {
         setSaveSuccessMsg(
           `Yaklaşık maliyet başarıyla güncellendi: ₺ ${total.toLocaleString('tr-TR', {
@@ -68,7 +68,7 @@ export const TeklifMatrisi: React.FC<TeklifMatrisiProps> = ({
         setTimeout(() => setSaveSuccessMsg(null), 3500)
         emitAppEvent('dossier:updated', { dosyaId: activeDosyaId })
       } else {
-        await dialogs.alert({ message: res.error, variant: 'danger' })
+        await dialogs.alert({ message: res.error?.message || 'Güncelleme başarısız.', variant: 'danger' })
       }
     } catch (err: any) {
       await dialogs.alert({ message: err.message, variant: 'danger' })

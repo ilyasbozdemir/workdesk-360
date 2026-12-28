@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { ExcelActions } from '../../components/ui/ExcelActions'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 export default function KomisyonGorevleriScreen({
   isSubComponent = false
@@ -21,17 +22,8 @@ export default function KomisyonGorevleriScreen({
   const { data: gorevler = [], isLoading } = useQuery({
     queryKey: ['komisyon_gorevleri'],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          kg.*,
-          (SELECT COUNT(*) FROM TANIM_KomisyonUye ku WHERE ku.gorev_id = kg.id) as kullanim_sayisi,
-          (SELECT GROUP_CONCAT(DISTINCT k.ad) FROM TANIM_Komisyon k INNER JOIN TANIM_KomisyonUye ku ON ku.komisyon_id = k.id WHERE ku.gorev_id = kg.id) as kullanilan_komisyonlar
-         FROM TANIM_KomisyonGorevi kg 
-         WHERE kg.aktif_mi = 1 
-         ORDER BY kg.id ASC`
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().listCommissionTasks({ withUsage: true })
+      if (!res.success) throw new Error(res.error?.message || 'Görevler yüklenemedi.')
       return res.data
     }
   })
@@ -46,23 +38,12 @@ export default function KomisyonGorevleriScreen({
     mutationFn: async () => {
       if (!formData.ad.trim()) throw new Error('Görev adı boş olamaz.')
 
-      if (editingId) {
-        const res = await window.electron.ipcRenderer.invoke('db:transaction', [
-          {
-            sql: 'UPDATE TANIM_KomisyonGorevi SET ad = ?, aciklama = ? WHERE id = ?',
-            params: [formData.ad, formData.aciklama, editingId]
-          }
-        ])
-        if (!res.success) throw new Error(res.error)
-      } else {
-        const res = await window.electron.ipcRenderer.invoke('db:transaction', [
-          {
-            sql: 'INSERT INTO TANIM_KomisyonGorevi (ad, aciklama) VALUES (?, ?)',
-            params: [formData.ad, formData.aciklama]
-          }
-        ])
-        if (!res.success) throw new Error(res.error)
-      }
+      const res = await getProcurementClient().saveCommissionTask({
+        id: editingId,
+        ad: formData.ad,
+        aciklama: formData.aciklama
+      })
+      if (!res.success) throw new Error(res.error?.message || 'Görev kaydedilemedi.')
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['komisyon_gorevleri'] })
@@ -74,13 +55,8 @@ export default function KomisyonGorevleriScreen({
 
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
-      const res = await window.electron.ipcRenderer.invoke('db:transaction', [
-        {
-          sql: 'DELETE FROM TANIM_KomisyonGorevi WHERE id = ?',
-          params: [id]
-        }
-      ])
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().deleteCommissionTask(id)
+      if (!res.success) throw new Error(res.error?.message || 'Görev silinemedi.')
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['komisyon_gorevleri'] })

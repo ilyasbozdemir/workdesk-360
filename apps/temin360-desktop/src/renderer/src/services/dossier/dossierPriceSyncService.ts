@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import {
-  PRICING_BASIS_EN_DUSUK,
-  PRICING_BASIS_ORTALAMA,
+  PRICING_BASIS_LOWEST,
+  PRICING_BASIS_AVERAGE,
   evaluateDossierPricing,
   normalizePricingBasis
 } from '@temin360/direct-procurement-core'
@@ -9,8 +9,8 @@ import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
 import { recordDiagnosticEvent } from './dossierDiagnosticsService'
 import { calculateInvoiceFinancials } from '../../screens/mali-yonetim/utils/invoiceFinancials'
 
-export const HESAPLAMA_ESASI_ORTALAMA = PRICING_BASIS_ORTALAMA
-export const HESAPLAMA_ESASI_EN_DUSUK = PRICING_BASIS_EN_DUSUK
+export const HESAPLAMA_ESASI_ORTALAMA = PRICING_BASIS_AVERAGE
+export const HESAPLAMA_ESASI_EN_DUSUK = PRICING_BASIS_LOWEST
 
 export type CanonicalHesaplamaEsasi =
   | typeof HESAPLAMA_ESASI_ORTALAMA

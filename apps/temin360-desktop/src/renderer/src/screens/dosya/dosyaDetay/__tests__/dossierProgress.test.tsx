@@ -97,9 +97,13 @@ describe('DosyaProgressChecklistCard', () => {
 
     await waitFor(() => {
       expect(mockInvoke).toHaveBeenCalledWith(
-        'db:run',
-        expect.stringContaining('UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ?, durum_asama_id = ?, status = ?'),
-        [expect.stringContaining('"kalem_eklendi":true'), 2, 'devam_ediyor', 99]
+        'procurement:system:dosya-persist-progress',
+        {
+          dosyaId: 99,
+          nextChecklist: { kalem_eklendi: true },
+          targetStageId: 2,
+          targetStatus: 'devam_ediyor'
+        }
       )
     })
     expect(onStageSynced).toHaveBeenCalledWith(2, 'devam_ediyor', 25)

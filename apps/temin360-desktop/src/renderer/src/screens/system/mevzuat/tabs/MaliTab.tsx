@@ -8,6 +8,7 @@ import { Button } from '../../../../components/ui/Button'
 import { Input } from '../../../../components/ui/Input'
 import { EKONOMIK_KODLAR, FONKSIYONEL_KODLAR } from '../../../../constants/butce-kodlari'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 
 export function MaliTab(): React.JSX.Element {
   const { settings, isLoadingSettings, saveSettings } = useAyarlarHooks()
@@ -59,8 +60,8 @@ export function MaliTab(): React.JSX.Element {
         return []
       }
 
-      window.electron.ipcRenderer
-        .invoke('db:query', 'SELECT * FROM TANIM_KodSozlugu WHERE aktif_mi = 1')
+      getProcurementClient()
+        .listSystemMaliKodSozlugu()
         .then((res) => {
           if (res.success && res.data) {
             setFonksiyonelCodes(
@@ -163,41 +164,17 @@ export function MaliTab(): React.JSX.Element {
         taxNumber
       }
 
-      await window.electron.ipcRenderer.invoke('db:run', 'DELETE FROM TANIM_KodSozlugu')
-
-      const insertQueries = [
-        ...kurumsalCodes.map((c) => ({
-          sql: 'INSERT INTO TANIM_KodSozlugu (tur, kod, aciklama) VALUES (?, ?, ?)',
-          params: ['kurumsal', c.code, c.description]
-        })),
-        ...fonksiyonelCodes.map((c) => ({
-          sql: 'INSERT INTO TANIM_KodSozlugu (tur, kod, aciklama) VALUES (?, ?, ?)',
-          params: ['fonksiyonel', c.code, c.description]
-        })),
-        ...muhasebeBirimleri.map((c) => ({
-          sql: 'INSERT INTO TANIM_KodSozlugu (tur, kod, aciklama) VALUES (?, ?, ?)',
-          params: ['muhasebe_birimi', c.code, c.description]
-        })),
-        ...harcamaBirimleri.map((c) => ({
-          sql: 'INSERT INTO TANIM_KodSozlugu (tur, kod, aciklama) VALUES (?, ?, ?)',
-          params: ['harcama_birimi', c.code, c.description]
-        }))
+      const kodRows = [
+        ...kurumsalCodes.map((c) => ({ tur: 'kurumsal', kod: c.code, aciklama: c.description })),
+        ...fonksiyonelCodes.map((c) => ({ tur: 'fonksiyonel', kod: c.code, aciklama: c.description })),
+        ...muhasebeBirimleri.map((c) => ({ tur: 'muhasebe_birimi', kod: c.code, aciklama: c.description })),
+        ...harcamaBirimleri.map((c) => ({ tur: 'harcama_birimi', kod: c.code, aciklama: c.description }))
       ]
-
-      const updateBirimQueries = [
-        { sql: 'UPDATE TANIM_Birim SET e_butce = NULL, say2000i = NULL', params: [] },
-        ...localBirimCodes.map((lb) => ({
-          sql: 'UPDATE TANIM_Birim SET e_butce = ?, say2000i = ? WHERE id = ?',
-          params: [lb.e_butce, lb.say2000i, lb.id]
-        }))
-      ]
-
-      if (insertQueries.length > 0 || updateBirimQueries.length > 0) {
-        await window.electron.ipcRenderer.invoke('db:transaction', [
-          ...insertQueries,
-          ...updateBirimQueries
-        ])
-      }
+      const saveRes = await getProcurementClient().saveSystemMaliKodSozlugu({
+        kodRows,
+        birimUpdates: localBirimCodes
+      })
+      if (!saveRes.success) throw new Error(saveRes.error.message)
 
       await saveSettings(dataToSave)
       await reloadSettingsStore()

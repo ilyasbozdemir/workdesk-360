@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { emitAppEvent, useAppEventListener } from '../../../../../utils/appEvents'
 import { useSettingsStore } from '../../../../../store/settingsStore'
@@ -822,24 +823,10 @@ export function useMalzemeListesi(
   const handleCheckKatalogDiffs = async (targetItem?: any): Promise<any[]> => {
     if (!activeDosyaId) return []
     try {
-      // 1. Kütüphanedeki tüm TANIM_Kalem kayıtlarını çek
-      const resLib = await (window as any).electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_Kalem WHERE aktif_mi = 1'
-      )
-      const libData: any[] = resLib.success ? resLib.data || [] : []
-
-      // 2. Varsa TANIM_Poz kayıtlarını da çek (özellikle Yapım işleri için)
-      let pozData: any[] = []
-      try {
-        const resPoz = await (window as any).electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Poz WHERE aktif_mi = 1'
-        )
-        if (resPoz.success) pozData = resPoz.data || []
-      } catch {
-        // TANIM_Poz tablosu yoksa devam et
-      }
+      // 1-2. Kütüphanedeki tüm aktif TANIM_Kalem ve varsa TANIM_Poz kayıtlarını çek
+      const resCatalog = await getProcurementClient().listCatalogForSync()
+      const libData: any[] = resCatalog?.success ? resCatalog.data?.libData || [] : []
+      const pozData: any[] = resCatalog?.success ? resCatalog.data?.pozData || [] : []
 
       // 3. Karşılaştırılacak kalemler (tekil veya tüm liste)
       const targetItems = targetItem ? [targetItem] : items
@@ -1030,34 +1017,11 @@ export function useMalzemeListesi(
         const yeni = diff.yeniKatalogVerisi
         if (!yeni) continue
 
-        await (window as any).electron.ipcRenderer.invoke(
-          'db:run',
-          `UPDATE DATA_TeminKalem SET
-            kalem_adi = COALESCE(?, kalem_adi),
-            birim = COALESCE(?, birim),
-            tasinir_kodu = ?,
-            okas_kodu = ?,
-            kdv_orani = COALESCE(?, kdv_orani),
-            tipi = COALESCE(?, tipi),
-            aciklama = COALESCE(?, aciklama),
-            poz_no = COALESCE(?, poz_no),
-            poz_tanimi = COALESCE(?, poz_tanimi),
-            updated_at = CURRENT_TIMESTAMP
-           WHERE id = ? AND temin_dosya_id = ?`,
-          [
-            yeni.kalem_adi,
-            yeni.birim,
-            yeni.tasinir_kodu || null,
-            yeni.okas_kodu || null,
-            yeni.kdv_orani,
-            yeni.tipi,
-            yeni.aciklama || null,
-            yeni.poz_no || null,
-            yeni.poz_tanimi || null,
-            diff.teminKalemId,
-            activeDosyaId
-          ]
-        )
+        await getProcurementClient().syncKalemFromCatalog({
+          dosyaId: activeDosyaId,
+          teminKalemId: diff.teminKalemId,
+          yeni
+        })
       }
 
       notifyAfterImpactedChange('Katalog Senkronizasyonu', impact)

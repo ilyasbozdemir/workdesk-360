@@ -70,7 +70,7 @@ export const KurumProfilesSection: React.FC<KurumProfilesSectionProps> = ({
                   <div className="pr-16">
                     <h3
                       className="font-bold text-slate-800 dark:text-slate-100 text-sm leading-snug line-clamp-2"
-                      title={kurum.kurum_adi}
+                      title={kurum.kurum_adi || undefined}
                     >
                       {kurum.kurum_adi || 'İsimsiz Kurum'}
                     </h3>

@@ -29,7 +29,7 @@ describe('ihtiyacRaporuService Tests', () => {
   let nextRaporId = 1
   let nextKalemId = 1
   let nextTeminKalemId = 1
-  let ipcInvoke: ReturnType<typeof vi.fn>
+  let ipcInvoke: ReturnType<typeof vi.fn<(channel: string, payload?: any) => Promise<any>>>
 
   beforeEach(() => {
     mockRaporlar = []

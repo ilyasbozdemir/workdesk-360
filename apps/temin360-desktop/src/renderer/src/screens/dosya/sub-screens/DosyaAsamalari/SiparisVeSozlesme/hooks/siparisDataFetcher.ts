@@ -1,10 +1,11 @@
 import {
-  parseSonucOnayEklerFromPrefs,
+  parseResultApprovalAttachmentsFromPrefs,
   resolveDeliveryScheduleFromDossier,
   resolveDirectProcurementContractEligibility
 } from '@temin360/direct-procurement-core'
 import { FirmaStats, IslemlerData } from '../components/types'
 import { fetchCanonicalDossierPricing } from '../../../../../../services/dossier/dossierPriceSyncService'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 
 export interface ResolvedSiparisData {
   kazananFirmaId: number | null
@@ -17,22 +18,14 @@ export interface ResolvedSiparisData {
 export async function fetchSiparisVeSozlesmeData(
   activeDosyaId: number
 ): Promise<ResolvedSiparisData | null> {
-  const dosyaRes = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    `SELECT d.firma_id, d.yaklasik_maliyet, d.teslim_tarihi, d.teslim_gun,
-            d.teklif_sozlesme_turu, d.sozlesme_yapilacak_mi, d.sablon_tercihleri,
-            d.ihale_usulu, d.ihale_sekli, d.tedarik_sekli, d.tur
-     FROM DATA_TeminDosyasi d
-     WHERE d.id = ?`,
-    [activeDosyaId]
-  )
+  const dosyaRes = await getProcurementClient().getDosyaSummaryFields(activeDosyaId)
 
-  if (!dosyaRes.success || !dosyaRes.data || dosyaRes.data.length === 0) {
+  if (!dosyaRes.success || !dosyaRes.data) {
     return null
   }
 
-  const dosyaRow = dosyaRes.data[0]
-  const sonucOnayEkler = parseSonucOnayEklerFromPrefs(dosyaRow.sablon_tercihleri)
+  const dosyaRow = dosyaRes.data
+  const sonucOnayEkler = parseResultApprovalAttachmentsFromPrefs(dosyaRow.sablon_tercihleri)
   const { sozlesmeYapilacakMi: effectiveSozlesme } =
     resolveDirectProcurementContractEligibility(dosyaRow)
   const { teslimGunu, teslimTarihi: formattedDate } = resolveDeliveryScheduleFromDossier(dosyaRow)

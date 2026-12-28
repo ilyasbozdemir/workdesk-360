@@ -63,7 +63,7 @@ export function SonAlimYiUfeEki({
   const guncelMoney = Money.fromDecimal(sonuc.guncelToplam, 'yariYukari');
   const artisYuzde =
     !sonAlimMoney.isZero()
-      ? Number(guncelMoney.minus(sonAlimMoney).oranBasisPuan(sonAlimMoney)) / 100
+      ? Number(guncelMoney.minus(sonAlimMoney).ratioBasisPoints(sonAlimMoney)) / 100
       : 0;
   const pages = paginateData(sonuc.satirlar, limits);
 

@@ -158,9 +158,8 @@ describe('TakipKanbanBoard (Issue #11)', () => {
 
       await waitFor(() => {
         expect(window.electron.ipcRenderer.invoke).toHaveBeenCalledWith(
-          'db:run',
-          expect.stringContaining('UPDATE DATA_TeminDosyasi SET durum_asama_id = ?'),
-          [2, 'devam_ediyor', 101]
+          'procurement:system:dosya-update-stage-status',
+          { dosyaId: 101, stageId: 2, status: 'devam_ediyor' }
         )
       })
     }
@@ -182,9 +181,8 @@ describe('TakipKanbanBoard (Issue #11)', () => {
 
       await waitFor(() => {
         expect(window.electron.ipcRenderer.invoke).toHaveBeenCalledWith(
-          'db:run',
-          expect.stringContaining('UPDATE DATA_TeminDosyasi SET durum_asama_id = ?'),
-          [4, 'tamamlandi', 101]
+          'procurement:system:dosya-update-stage-status',
+          { dosyaId: 101, stageId: 4, status: 'tamamlandi' }
         )
       })
     }

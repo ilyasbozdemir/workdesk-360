@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { Modal } from '../../../components/ui/Modal'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 
 interface SubScreenProps {
   title: string
@@ -55,13 +56,11 @@ export function SubScreen({
   useEffect(() => {
     if (!activeDosyaId) return
     setLoading(true)
-    window.electron.ipcRenderer
-      .invoke('db:query', 'SELECT id, konu, temin_no FROM DATA_TeminDosyasi WHERE id = ?', [
-        activeDosyaId
-      ])
+    getProcurementClient()
+      .getDosyaSummaryFields(activeDosyaId)
       .then((res) => {
-        if (res.success && res.data.length > 0) {
-          setActiveDosya(res.data[0])
+        if (res.success && res.data) {
+          setActiveDosya(res.data)
         }
       })
       .finally(() => {

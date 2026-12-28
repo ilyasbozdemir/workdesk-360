@@ -21,6 +21,7 @@ import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { fetchCanonicalDossierPricing } from "../../../../services/dossier/dossierPriceSyncService";
 import { STEP_LABELS } from "../../../../constants/stepLabels";
 import { dialogs } from "@renderer/components/ui/alertDialogContext";
+import { getProcurementClient } from "../../../../services/procurement/procurementClient";
 
 export const STAGE_ROUTES: Record<number, string> = {
   1: "/dosya/hazirlik-ve-ihtiyac",
@@ -158,19 +159,15 @@ export function useTakip(): UseTakipReturn {
     setSaveMessage("");
 
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "UPDATE DATA_TeminDosyasi SET status = ?, dosya_acilis_tarihi = ?, son_teklif_verme_tarihi = ?, temin_tarihi = ?, teslim_tarihi = ?, notlar = ? WHERE id = ?",
-        [
-          status,
-          acilisTarihi || null,
-          sonTeklifTarihi || null,
-          teminTarihi || null,
-          teslimTarihi || null,
-          notlar || null,
-          activeDosyaId,
-        ],
-      );
+      const res = await getProcurementClient().updateSystemTakipDosya({
+        dosyaId: activeDosyaId,
+        status,
+        acilisTarihi: acilisTarihi || null,
+        sonTeklifTarihi: sonTeklifTarihi || null,
+        teminTarihi: teminTarihi || null,
+        teslimTarihi: teslimTarihi || null,
+        notlar: notlar || null
+      });
 
       if (res.success) {
         setSaveMessage("Dosya bilgileri başarıyla güncellendi.");
@@ -182,7 +179,7 @@ export function useTakip(): UseTakipReturn {
         });
         setTimeout(() => setSaveMessage(""), 3000);
       } else {
-        setSaveMessage("Güncelleme hatası: " + res.error);
+        setSaveMessage("Güncelleme hatası: " + res.error.message);
       }
     } catch (err: any) {
       setSaveMessage("Sistem hatası: " + err.message);
@@ -198,13 +195,9 @@ export function useTakip(): UseTakipReturn {
     queryKey: ["takip_belgeler", activeDosyaId],
     queryFn: async () => {
       if (!activeDosyaId) return [];
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT * FROM DATA_TeminBelge WHERE temin_dosya_id = ?",
-        [activeDosyaId],
-      );
+      const res = await getProcurementClient().listSystemTakipBelgeler(activeDosyaId);
       if (!res.success) return [];
-      return res.data;
+      return res.data as unknown as TeminBelgeItem[];
     },
     enabled: !!activeDosyaId,
   });
@@ -213,12 +206,9 @@ export function useTakip(): UseTakipReturn {
   const { data: dbAsamalar = [] } = useQuery<AsamaItem[]>({
     queryKey: ["takip_asamalar"],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT * FROM TANIM_Asama WHERE aktif_mi = 1 ORDER BY asama_sira ASC",
-      );
+      const res = await getProcurementClient().listSystemAsamalar();
       if (!res.success) return [];
-      return res.data;
+      return res.data as unknown as AsamaItem[];
     },
   });
 
@@ -226,12 +216,9 @@ export function useTakip(): UseTakipReturn {
   const { data: allBelgeler = [] } = useQuery<TeminBelgeItem[]>({
     queryKey: ["takip_tum_belgeler"],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        "SELECT id, belge_adi, is_signed, temin_dosya_id FROM DATA_TeminBelge",
-      );
+      const res = await getProcurementClient().listSystemTakipAllBelgeler();
       if (!res.success) return [];
-      return res.data;
+      return res.data as unknown as TeminBelgeItem[];
     },
     enabled: !activeDosyaId,
   });
@@ -263,12 +250,9 @@ export function useTakip(): UseTakipReturn {
     queryKey: ["takip_komisyonlar", activeDosyaId],
     queryFn: async () => {
       if (!activeDosyaId) return [];
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        `SELECT * FROM DATA_TeminKomisyon WHERE temin_dosya_id = ${activeDosyaId} ORDER BY id ASC`,
-      );
+      const res = await getProcurementClient().listSystemTakipKomisyonlar(activeDosyaId);
       if (!res.success) return [];
-      return res.data;
+      return res.data as unknown as TeminKomisyonItem[];
     },
     enabled: !!activeDosyaId,
   });
@@ -323,11 +307,10 @@ export function useTakip(): UseTakipReturn {
   const handleToggleSign = async (belgeId: number, currentState: number) => {
     try {
       const newState = currentState ? 0 : 1;
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "UPDATE DATA_TeminBelge SET is_signed = ? WHERE id = ?",
-        [newState, belgeId],
-      );
+      const res = await getProcurementClient().toggleSystemTakipSign({
+        belgeId,
+        isSigned: newState
+      });
       if (res.success) {
         await refetchBelgeler();
       }
@@ -344,25 +327,12 @@ export function useTakip(): UseTakipReturn {
   ) => {
     if (!activeDosyaId) return;
     try {
-      const signedVal = isSigned ? 1 : 0;
-      if (existingId) {
-        const res = await window.electron.ipcRenderer.invoke(
-          "db:run",
-          "UPDATE DATA_TeminBelge SET is_signed = ? WHERE id = ?",
-          [signedVal, existingId],
-        );
-        if (res.success) {
-          await refetchBelgeler();
-        }
-        return;
-      }
-
-      const today = new Date().toISOString().slice(0, 10);
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "INSERT INTO DATA_TeminBelge (temin_dosya_id, belge_adi, is_signed, belge_tarihi) VALUES (?, ?, ?, ?)",
-        [activeDosyaId, belgeAdi, signedVal, today],
-      );
+      const res = await getProcurementClient().upsertSystemTakipBelge({
+        dosyaId: activeDosyaId,
+        belgeAdi,
+        isSigned,
+        existingId
+      });
       if (res.success) {
         await refetchBelgeler();
       }
@@ -376,37 +346,11 @@ export function useTakip(): UseTakipReturn {
     belgeId: number,
     patch: TeminBelgeUpdatePatch,
   ) => {
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    if (patch.belge_adi !== undefined) {
-      sets.push("belge_adi = ?");
-      params.push(patch.belge_adi.trim());
-    }
-    if (patch.is_signed !== undefined) {
-      sets.push("is_signed = ?");
-      params.push(patch.is_signed ? 1 : 0);
-    }
-    if (patch.belge_tarihi !== undefined) {
-      sets.push("belge_tarihi = ?");
-      params.push(patch.belge_tarihi || null);
-    }
-    if (patch.durum !== undefined) {
-      sets.push("durum = ?");
-      params.push(patch.durum || "hazirlaniyor");
-    }
-    if (patch.bekleme_nedeni !== undefined) {
-      sets.push("bekleme_nedeni = ?");
-      params.push(patch.bekleme_nedeni || null);
-    }
-    if (sets.length === 0) return;
-
-    params.push(belgeId);
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        `UPDATE DATA_TeminBelge SET ${sets.join(", ")} WHERE id = ?`,
-        params,
-      );
+      const res = await getProcurementClient().updateSystemTakipBelge({
+        belgeId,
+        patch: patch as Record<string, any>
+      });
       if (res.success) {
         await refetchBelgeler();
       }
@@ -418,11 +362,7 @@ export function useTakip(): UseTakipReturn {
   // Delete a DATA_TeminBelge record (resets status back to Üretilmedi)
   const handleDeleteBelge = async (belgeId: number) => {
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:run",
-        "DELETE FROM DATA_TeminBelge WHERE id = ?",
-        [belgeId],
-      );
+      const res = await getProcurementClient().deleteSystemTakipBelge(belgeId);
       if (res.success) {
         await refetchBelgeler();
       }

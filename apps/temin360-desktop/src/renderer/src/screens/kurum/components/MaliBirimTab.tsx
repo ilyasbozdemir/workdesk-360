@@ -5,6 +5,7 @@ import { DetsisBadge, DetsisVerificationState } from '../../../components/ui/Det
 import { DetsisSearchModal } from '../../../components/ui/DetsisSearchModal'
 import { Sparkles } from 'lucide-react'
 import { KurumTabProps } from '../types'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 interface BirimOption {
   id: number
@@ -24,12 +25,9 @@ export const MaliBirimTab: React.FC<KurumTabProps> = ({ data, onChange }) => {
     const loadBirimler = async (): Promise<void> => {
       try {
         if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT id, birim_adi, ad, sunum_makami, muhasebe_kodu, muhasebe_adi FROM TANIM_Birim WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY birim_adi ASC'
-        )
+        const res = await getProcurementClient().listBirimler()
         if (active && res?.success && Array.isArray(res.data)) {
-          setBirimList(res.data)
+          setBirimList(res.data.filter((b) => Number(b.aktif_mi ?? 1) === 1))
         }
       } catch {
         if (active) setBirimList([])

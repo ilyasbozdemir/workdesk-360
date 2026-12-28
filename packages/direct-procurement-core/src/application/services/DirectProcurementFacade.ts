@@ -48,7 +48,7 @@ import type { DirectProcurementService } from "../../dependency-injection/Direct
 import type {
     CloneDossierSource,
     CloneDossierUseCase,
-    CloneDosyaResult,
+    CloneDossierResult,
 } from "../usecases/CloneDossier";
 import type {
     CloneDossierCommand,
@@ -205,7 +205,7 @@ export class DirectProcurementFacade {
 
     async cloneDossier(
         command: CloneDossierCommand,
-    ): Promise<Result<CloneDosyaResult, AppError>> {
+    ): Promise<Result<CloneDossierResult, AppError>> {
         if (!this.deps.cloneDossierUseCase) {
             return failure(
                 new AppError({

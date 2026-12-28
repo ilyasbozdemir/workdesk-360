@@ -7,7 +7,7 @@
  * 4. %10 Bütçe / Ödenek Sınırı Kontrolü (4734 Sayılı Kanun Md. 62/ı)
  */
 
-import { Money, denetleYuzde10Siniri } from '@temin360/direct-procurement-core'
+import { Money, checkTenPercentLimit } from '@temin360/direct-procurement-core'
 import { roundKurus } from './paraVeYuvarlamaUtils'
 import { formatTL } from '../formatters'
 
@@ -187,7 +187,7 @@ function assertValidMoney(amount: number, label: string): Money {
 
 export function denetleButceYuzdeOnSiniri(input: ButceSinirKontrolInput): ButceSinirKontrolSonucu {
   const { yillikToplamOdenek, oncekiHarcananToplam22d, buAlimTutari } = input
-  const coreSonuc = denetleYuzde10Siniri({
+  const coreSonuc = checkTenPercentLimit({
     kategori: 'mal',
     odenek: assertValidMoney(yillikToplamOdenek, 'yillikToplamOdenek'),
     mevcutHarcama: assertValidMoney(oncekiHarcananToplam22d, 'oncekiHarcananToplam22d'),

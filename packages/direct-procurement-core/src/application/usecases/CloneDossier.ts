@@ -66,7 +66,7 @@ export interface CloneDossierSource {
   [key: string]: any
 }
 
-export interface CloneDosyaCustomOptions {
+export interface CloneDossierCustomOptions {
   temin_no?: string
   butce_yili?: number
   konu?: string
@@ -78,7 +78,7 @@ export interface CloneDosyaCustomOptions {
   cloneCommissions?: boolean
 }
 
-export interface CloneDosyaResult {
+export interface CloneDossierResult {
   success: boolean
   newId?: number
   nextTeminNo?: string
@@ -109,7 +109,7 @@ export function extractMaxTeminSeq(
   return maxSeq
 }
 
-export function resolveCloneTargetYear(options?: CloneDosyaCustomOptions): number {
+export function resolveCloneTargetYear(options?: CloneDossierCustomOptions): number {
   const currentYear = new Date().getFullYear()
   return (
     options?.butce_yili ||
@@ -120,7 +120,7 @@ export function resolveCloneTargetYear(options?: CloneDosyaCustomOptions): numbe
 export function buildCleanClonePayload(
   eskiDosya: CloneDossierSource,
   finalTeminNo: string,
-  options?: CloneDosyaCustomOptions,
+  options?: CloneDossierCustomOptions,
 ): Record<string, any> {
   const targetYear = resolveCloneTargetYear(options)
   const finalKonu = options?.konu?.trim() || `${eskiDosya.konu || 'Doğrudan Temin'} (Kopya)`
@@ -226,7 +226,7 @@ export class CloneDossierUseCase {
     }
   }
 
-  async execute(command: CloneDossierCommand): Promise<Result<CloneDosyaResult, AppError>> {
+  async execute(command: CloneDossierCommand): Promise<Result<CloneDossierResult, AppError>> {
     if (!command.sourceDossierId || command.sourceDossierId <= 0) {
       return failure(
         new AppError({
@@ -269,7 +269,7 @@ export async function calculateNextTeminNoWithDb(
 /**
  * Bir dosyanın alt kalem, firma ve komisyon sayılarını sorgular.
  */
-export async function getDosyaCountsWithDb(
+export async function getDossierCountsWithDb(
   dosyaId: number,
   db?: DossierDbExecutor | null
 ): Promise<{ itemCount: number; firmCount: number; commissionCount: number }> {
@@ -299,14 +299,14 @@ export async function getDosyaCountsWithDb(
  * Mevcut Doğrudan Temin Dosyasını yalnızca temiz yapısal alanları ve kullanıcının
  * seçtiği alt kayıtlarla (kalem/firma/komisyon) klonlar.
  */
-export async function cloneDosyaWithDb(
+export async function cloneDossierWithDb(
   eskiDosya: CloneDossierSource,
   dosyalarList: CloneDossierSource[],
   addDosyaFn: (data: Record<string, any>) => Promise<any>,
-  options?: CloneDosyaCustomOptions,
+  options?: CloneDossierCustomOptions,
   db?: DossierDbExecutor | null,
   onCloned?: (newId: number) => void
-): Promise<CloneDosyaResult> {
+): Promise<CloneDossierResult> {
   try {
     const targetYear = resolveCloneTargetYear(options)
     const finalTeminNo =

@@ -21,7 +21,7 @@ import type {
 import { ProcurementFileMapper } from "../../presentation/mappers/ProcurementFileMapper";
 import {
     evaluateDossierPricing,
-    kurusToTlExact,
+    centsToTlExact,
     type PricingMatrixFirmLike,
     type PricingMatrixItemLike,
 } from "../../domain/pricing/DossierPricingEvaluator";
@@ -273,7 +273,7 @@ export class DocumentContextService {
             const firmByTeminFirmaId = new Map<number, DossierContextFirm>();
             const firms: DossierContextFirm[] = dossierFirms.map((df) => {
                 const teklifToplamiKurus = Number(df.teklif_toplami_kurus ?? 0);
-                const teklifToplami = kurusToTlExact(teklifToplamiKurus);
+                const teklifToplami = centsToTlExact(teklifToplamiKurus);
                 const mapped: DossierContextFirm = {
                     id: df.id,
                     teminFirmaId: df.id,

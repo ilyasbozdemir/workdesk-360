@@ -1,13 +1,13 @@
-import React from 'react'
-import { formatTRY as formatCurrency } from '@renderer/utils/formatters'
-import { useHakedisScreen } from './index.hooks'
-import { HakedisHeader } from './components/HakedisHeader'
-import { HakedisTabs } from './components/HakedisTabs'
-import { HakedisOzetKapak } from './components/HakedisOzetKapak'
-import { YesilDefterMetraj } from './components/YesilDefterMetraj'
-import { FiyatFarkiHesaplayici } from './components/FiyatFarkiHesaplayici'
-import { KesintilerVeStopaj } from './components/KesintilerVeStopaj'
-import { DiziPusulasiVeImzalar } from './components/DiziPusulasiVeImzalar'
+import React from "react";
+import { formatTRY as formatCurrency } from "@renderer/utils/formatters";
+import { useHakedisScreen } from "./index.hooks";
+import { HakedisHeader } from "./components/HakedisHeader";
+import { HakedisTabs } from "./components/HakedisTabs";
+import { HakedisOzetKapak } from "./components/HakedisOzetKapak";
+import { YesilDefterMetraj } from "./components/YesilDefterMetraj";
+import { FiyatFarkiHesaplayici } from "./components/FiyatFarkiHesaplayici";
+import { KesintilerVeStopaj } from "./components/KesintilerVeStopaj";
+import { DiziPusulasiVeImzalar } from "./components/DiziPusulasiVeImzalar";
 
 export default function HakedisScreen(): React.JSX.Element {
   const {
@@ -30,8 +30,8 @@ export default function HakedisScreen(): React.JSX.Element {
     handleUpdateKesintiler,
     handleLoadFromActiveDosya,
     handleAktarToOeb,
-    handlePrintA4
-  } = useHakedisScreen()
+    handlePrintA4,
+  } = useHakedisScreen();
 
   return (
     <div className="flex flex-col gap-6 w-full max-w-[1600px] mx-auto pb-12 animate-in fade-in duration-300">
@@ -49,7 +49,7 @@ export default function HakedisScreen(): React.JSX.Element {
       />
 
       <div className="min-h-[500px]">
-        {activeTab === 'ozet' && (
+        {activeTab === "ozet" && (
           <HakedisOzetKapak
             bilgiler={bilgiler}
             onUpdateBilgiler={handleUpdateBilgiler}
@@ -61,18 +61,20 @@ export default function HakedisScreen(): React.JSX.Element {
           />
         )}
 
-        {activeTab === 'yesil_defter' && (
+        {activeTab === "yesil_defter" && (
           <YesilDefterMetraj
             kalemler={kalemler}
             onUpdateKalem={handleUpdateKalem}
             onAddKalem={handleAddKalem}
             onRemoveKalem={handleRemoveKalem}
-            onLoadFromActiveDosya={activeDosyaId ? handleLoadFromActiveDosya : undefined}
+            onLoadFromActiveDosya={activeDosyaId
+              ? handleLoadFromActiveDosya
+              : undefined}
             formatCurrency={formatCurrency}
           />
         )}
 
-        {activeTab === 'fiyat_farki' && (
+        {activeTab === "fiyat_farki" && (
           <FiyatFarkiHesaplayici
             parametreler={fiyatFarki}
             onUpdateParametreler={handleUpdateFiyatFarki}
@@ -82,7 +84,7 @@ export default function HakedisScreen(): React.JSX.Element {
           />
         )}
 
-        {activeTab === 'kesintiler' && (
+        {activeTab === "kesintiler" && (
           <KesintilerVeStopaj
             parametreler={kesintiler}
             onUpdateParametreler={handleUpdateKesintiler}
@@ -99,7 +101,7 @@ export default function HakedisScreen(): React.JSX.Element {
           />
         )}
 
-        {activeTab === 'dizi_pusulasi' && (
+        {activeTab === "dizi_pusulasi" && (
           <DiziPusulasiVeImzalar
             bilgiler={bilgiler}
             buHakedisImalatTutari={buHakedisImalatTutari}
@@ -112,5 +114,5 @@ export default function HakedisScreen(): React.JSX.Element {
         )}
       </div>
     </div>
-  )
+  );
 }

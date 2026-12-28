@@ -4,7 +4,7 @@ import Database from 'better-sqlite3'
 import type { IpcMainLike } from '@temin360/direct-procurement-core'
 import { initializeDatabase } from '../../database/index'
 import type { MainDb, WorkspaceLike } from '../../infrastructure/MainSqlExecutor'
-import { IPC_AMBAR_CHANNELS, registerAmbarIpcHandlers } from '../ambar.ipc'
+import { IPC_AMBAR_CHANNELS, registerAmbarIpcHandlers } from '../warehouse.ipc'
 
 interface InMemoryIpc {
   ipc: IpcMainLike

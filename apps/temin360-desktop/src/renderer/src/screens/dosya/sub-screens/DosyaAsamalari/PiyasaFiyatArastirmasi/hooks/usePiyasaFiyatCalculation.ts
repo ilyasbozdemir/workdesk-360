@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
-  PRICING_BASIS_EN_DUSUK,
+  PRICING_BASIS_LOWEST,
   calculateMatrixEstimatedCost,
   findLowestTotalMatrixFirm,
   getAverageMatrixBid,
@@ -203,26 +203,10 @@ export function usePiyasaFiyatCalculation(
         }
 
         // Değişiklik geçmişi için kalıcı revizyon kaydı oluştur
-        const revRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT COALESCE(MAX(versiyon), 0) as maxVer
-           FROM DATA_DosyaRevizyon
-           WHERE temin_dosya_id = ? AND belge_kodu = 'piyasa-hesaplama-esasi-snapshot'`,
-          [activeDosyaId]
-        )
-        const nextVer =
-          (revRes?.success && revRes.data?.[0]?.maxVer ? Number(revRes.data[0].maxVer) : 0) + 1
-
-        await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO DATA_DosyaRevizyon (temin_dosya_id, modul_adi, surec_kodu, belge_kodu, versiyon, baslik, veri_json, olusturan)
-           VALUES (?, 'piyasa_fiyat_arastirmasi', 'hesaplama_esasi', 'piyasa-hesaplama-esasi-snapshot', ?, ?, ?, 'SYSTEM')`,
-          [
-            activeDosyaId,
-            nextVer,
-            `Hesaplama Esası Snapshot (${canonicalEsas})`,
-            snapshotJson
-          ]
+        await getProcurementClient().recordDosyaCalculationRevision(
+          activeDosyaId,
+          `Hesaplama Esası Snapshot (${canonicalEsas})`,
+          snapshotJson
         )
 
         try {
@@ -262,7 +246,7 @@ export function usePiyasaFiyatCalculation(
           )
           const isLowestBasis =
             isLowestPriceBasis(hesaplamaEsasi) ||
-            normalizePricingBasis(hesaplamaEsasi) === PRICING_BASIS_EN_DUSUK
+            normalizePricingBasis(hesaplamaEsasi) === PRICING_BASIS_LOWEST
 
           if (winnerFirma && winnerFirma.teklif_toplami && winnerFirma.teklif_toplami > 0) {
             if (isLowestBasis) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { emitAppEvent } from '@renderer/utils/appEvents'
 import { syncDossierCommissionSnapshots } from '@renderer/services/commission/syncCommissionSnapshots'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { DOC_GROUPS } from '@temin360/document-templates'
 import {
   DEFAULT_MUAYENE_ROLES,
@@ -40,11 +41,8 @@ export function useHizliKadro({
   const { data: personeller = [] } = useQuery<PersonelItem[]>({
     queryKey: ['tum_personel_hizli_kadro'],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id, ad_soyad, unvan, birim, birim_id FROM TANIM_Personel WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY ad_soyad ASC'
-      )
-      if (res && res.success && Array.isArray(res.data)) return res.data
+      const res = await getProcurementClient().listCommissionActivePersonnel()
+      if (res && res.success && Array.isArray(res.data)) return res.data as PersonelItem[]
       return []
     },
     enabled: isOpen
@@ -53,11 +51,8 @@ export function useHizliKadro({
   const { data: gorevler = [] } = useQuery<GorevItem[]>({
     queryKey: ['tum_gorevler_hizli_kadro'],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id, ad, aciklama FROM TANIM_KomisyonGorevi WHERE COALESCE(aktif_mi, 1) = 1 ORDER BY id ASC'
-      )
-      if (res && res.success && Array.isArray(res.data)) return res.data
+      const res = await getProcurementClient().listCommissionTasks()
+      if (res && res.success && Array.isArray(res.data)) return res.data as GorevItem[]
       return []
     },
     enabled: isOpen
@@ -70,46 +65,20 @@ export function useHizliKadro({
 
     const fetchCurrentMembers = async () => {
       try {
-        // 1. Her durumda kurumsal TANIM_KomisyonUye kayıtlarını al (Master şablon)
-        const masterRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT u.id as db_id, u.komisyon_id, u.personel_id, u.gorev_id, u.asil_mi,
-                  COALESCE(u.imza_turu, 'İmza') as imza_turu,
-                  COALESCE(u.belgede_goster, 1) as belgede_goster,
-                  COALESCE(u.belge_kapsami, 'tumu') as belge_kapsami,
-                  u.hedef_belgeler,
-                  p.ad_soyad, p.unvan, g.ad as gorev_adi
-           FROM TANIM_KomisyonUye u
-           LEFT JOIN TANIM_Personel p ON u.personel_id = p.id
-           LEFT JOIN TANIM_KomisyonGorevi g ON u.gorev_id = g.id
-           WHERE u.komisyon_id = ?
-           ORDER BY u.id ASC`,
-          [komisyonId]
-        )
-        const masterData = masterRes.success && masterRes.data ? masterRes.data : []
-
-        // 2. Eğer aktif dosya seçiliyse, bu dosyadaki DATA_TeminKomisyon kayıtlarını al
-        let fileData: any[] = []
-        if (activeDosyaId) {
-          const lower = komisyonAdi.toLowerCase()
-          const isMaliyet = lower.includes('maliyet') || lower.includes('fiyat') || komisyonId === 1
-          const fileKomisyonRes = await window.electron.ipcRenderer.invoke(
-            'db:query',
-            isMaliyet
-              ? `SELECT tk.*, tk.gorev as gorev_adi
-                 FROM DATA_TeminKomisyon tk
-                 WHERE tk.temin_dosya_id = ? AND (tk.komisyon_id = 1 OR LOWER(COALESCE(tk.komisyon_turu, '')) LIKE '%maliyet%' OR LOWER(COALESCE(tk.komisyon_turu, '')) LIKE '%fiyat%')
-                 ORDER BY tk.id ASC`
-              : `SELECT tk.*, tk.gorev as gorev_adi
-                 FROM DATA_TeminKomisyon tk
-                 WHERE tk.temin_dosya_id = ? AND (tk.komisyon_id = 2 OR LOWER(COALESCE(tk.komisyon_turu, '')) LIKE '%muayene%' OR LOWER(COALESCE(tk.komisyon_turu, '')) LIKE '%kabul%')
-                 ORDER BY tk.id ASC`,
-            [activeDosyaId]
-          )
-          if (fileKomisyonRes.success && fileKomisyonRes.data) {
-            fileData = fileKomisyonRes.data
-          }
-        }
+        // 1. & 2. Kurumsal TANIM_KomisyonUye ve (varsa) aktif dosya DATA_TeminKomisyon kayıtlarını al
+        const bundleRes = await getProcurementClient().getCommissionHizliKadroBundle({
+          komisyonId,
+          komisyonAdi,
+          activeDosyaId: activeDosyaId ?? null
+        })
+        const masterData: any[] =
+          bundleRes.success && Array.isArray(bundleRes.data?.masterData)
+            ? bundleRes.data.masterData
+            : []
+        const fileData: any[] =
+          bundleRes.success && Array.isArray(bundleRes.data?.fileData)
+            ? bundleRes.data.fileData
+            : []
 
         const parseDocs = (raw: any): string[] => {
           if (!raw) return []
@@ -351,122 +320,22 @@ export function useHizliKadro({
     mutationFn: async () => {
       if (!komisyonId) throw new Error('Komisyon kimliği bulunamadı.')
 
-      // Görev isimlerini tamamla
-      for (const row of rows) {
-        if (!row.gorevId && row.gorevAd) {
-          const findG = gorevler.find((g) => g.ad.toLowerCase() === row.gorevAd.toLowerCase())
-          if (findG) {
-            row.gorevId = findG.id
-          } else {
-            const insRes = await window.electron.ipcRenderer.invoke(
-              'db:run',
-              'INSERT INTO TANIM_KomisyonGorevi (ad, aktif_mi) VALUES (?, 1)',
-              [row.gorevAd]
-            )
-            if (insRes && insRes.lastInsertRowid) {
-              row.gorevId = insRes.lastInsertRowid
-            }
-          }
-        }
-      }
-
-      // Atomic Transaction hazırlanıyor
-      const txStatements: { sql: string; params: any[] }[] = []
-
-      // 1. TANIM_KomisyonUye temizleme ve toplu ekleme
-      txStatements.push({
-        sql: 'DELETE FROM TANIM_KomisyonUye WHERE komisyon_id = ?',
-        params: [komisyonId]
+      const res = await getProcurementClient().saveCommissionHizliKadro({
+        komisyonId,
+        komisyonAdi,
+        activeDosyaId: activeDosyaId ?? null,
+        syncToActiveFile,
+        rows: rows.map((r) => ({
+          gorevId: r.gorevId ?? null,
+          gorevAd: r.gorevAd,
+          personelId: r.personelId ?? null,
+          asilMi: r.asilMi,
+          imzaTuru: r.imzaTuru || 'İmza',
+          belgeSablonIds: r.belgeSablonIds
+        }))
       })
-
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i]
-        const p = personeller.find((item) => item.id === r.personelId)
-        const isShow = r.belgeSablonIds === null || r.belgeSablonIds.length > 0
-        const scope =
-          r.belgeSablonIds === null ? 'tumu' : r.belgeSablonIds.length === 0 ? 'gizli' : 'ozel'
-        const hedefJson = JSON.stringify(r.belgeSablonIds === null ? ['*'] : r.belgeSablonIds)
-        txStatements.push({
-          sql: 'INSERT INTO TANIM_KomisyonUye (komisyon_id, gorev_id, personel_id, asil_mi, sira, belgede_goster, belge_kapsami, hedef_belgeler, imza_turu, birim_id, birim) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          params: [
-            komisyonId,
-            r.gorevId || 1,
-            r.personelId || null,
-            r.asilMi,
-            i + 1,
-            isShow ? 1 : 0,
-            scope,
-            hedefJson,
-            r.imzaTuru || 'İmza',
-            p?.birim_id || null,
-            p?.birim || null
-          ]
-        })
-      }
-
-      // 2. Aktif dosyaya senkronize et
-      if (syncToActiveFile && activeDosyaId) {
-        const lower = komisyonAdi.toLowerCase()
-        const isMaliyet = lower.includes('maliyet') || lower.includes('fiyat') || komisyonId === 1
-
-        txStatements.push({
-          sql: isMaliyet
-            ? `DELETE FROM DATA_TeminKomisyon WHERE temin_dosya_id = ? AND (komisyon_id = ? OR komisyon_id = 1 OR LOWER(COALESCE(komisyon_turu, '')) LIKE '%maliyet%' OR LOWER(COALESCE(komisyon_turu, '')) LIKE '%fiyat%')`
-            : `DELETE FROM DATA_TeminKomisyon WHERE temin_dosya_id = ? AND (komisyon_id = ? OR komisyon_id = 2 OR LOWER(COALESCE(komisyon_turu, '')) LIKE '%muayene%' OR LOWER(COALESCE(komisyon_turu, '')) LIKE '%kabul%')`,
-          params: [activeDosyaId, komisyonId]
-        })
-
-        const insertedPids = new Set<number>()
-        for (const r of rows) {
-          if (r.personelId && !insertedPids.has(r.personelId)) {
-            insertedPids.add(r.personelId)
-            const p = personeller.find((item) => item.id === r.personelId)
-            if (p) {
-              const rol =
-                r.asilMi === 0
-                  ? 'Yedek Üye'
-                  : r.gorevAd.toLowerCase().includes('başkan')
-                    ? 'Başkan'
-                    : 'Üye'
-              const isShow = r.belgeSablonIds === null || r.belgeSablonIds.length > 0
-              const scope =
-                r.belgeSablonIds === null
-                  ? 'tumu'
-                  : r.belgeSablonIds.length === 0
-                    ? 'gizli'
-                    : 'ozel'
-              const hedefJson = JSON.stringify(r.belgeSablonIds === null ? ['*'] : r.belgeSablonIds)
-              txStatements.push({
-                sql: `INSERT INTO DATA_TeminKomisyon 
-                      (temin_dosya_id, komisyon_id, personel_id, ad_soyad, unvan, gorev, rol, komisyon_turu, belgede_goster, belge_kapsami, hedef_belgeler, asli_yedek, imza_turu, birim_id, birim)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                params: [
-                  activeDosyaId,
-                  komisyonId,
-                  p.id,
-                  p.ad_soyad,
-                  p.unvan || '',
-                  r.gorevAd,
-                  rol,
-                  komisyonAdi,
-                  isShow ? 1 : 0,
-                  scope,
-                  hedefJson,
-                  r.asilMi === 0 ? 'Yedek' : 'Asil',
-                  r.imzaTuru || 'İmza',
-                  p.birim_id || null,
-                  p.birim || null
-                ]
-              })
-            }
-          }
-        }
-      }
-
-      // Tekil atomic transaction çalıştır
-      const txRes = await window.electron.ipcRenderer.invoke('db:transaction', txStatements)
-      if (txRes && txRes.success === false) {
-        throw new Error(txRes.error || 'Veritabanı transaction kaydedilemedi.')
+      if (!res.success) {
+        throw new Error(res.error?.message || 'Veritabanı transaction kaydedilemedi.')
       }
 
       return true

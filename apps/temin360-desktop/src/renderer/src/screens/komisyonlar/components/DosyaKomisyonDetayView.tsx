@@ -3,6 +3,7 @@ import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import { ArrowLeft, CheckCircle2, Clock, History, RefreshCw, RotateCcw, Users, Zap } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { restoreCommissionFromHistoryFis } from '../../../services/commission/commissionSeedService'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 import {
   KomisyonAtamaFooter,
   KomisyonAtamaTable,
@@ -80,11 +81,7 @@ export const DosyaKomisyonDetayView: React.FC<DosyaKomisyonDetayViewProps> = ({
   } = useQuery({
     queryKey: ['dosya-komisyon-history', dosyaId],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT * FROM DATA_TeminKomisyonHistory WHERE temin_dosya_id = ? ORDER BY id DESC`,
-        [dosyaId]
-      )
+      const res = await getProcurementClient().listCommissionHistory({ dosyaId })
       return res.success ? res.data : []
     }
   })

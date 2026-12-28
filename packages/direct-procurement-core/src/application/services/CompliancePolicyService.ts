@@ -1,20 +1,15 @@
-import {
-    AppError,
-    failure,
-    type Result,
-    success,
-} from "@worksuite-360/core";
+import { AppError, failure, type Result, success } from "@worksuite-360/core";
 import type { ProcurementFileType } from "../../domain/procurement-file/ProcurementFile";
 import {
     evaluateProcurementRule,
-    validateProcurementFeature,
     type RuleEvaluationContext,
     type RuleEvaluationResult,
-} from "../../domain/rules/fiyatFarkiRuleEngine";
+    validateProcurementFeature,
+} from "../../domain/rules/priceDifferenceRuleEngine";
 import type { AuditLogPort } from "../ports";
 import {
-    md22dLimiti,
-    type IdareTipi,
+    type AuthorityType,
+    getDirectProcurementLimit,
 } from "../../domain/kik/limits";
 import { Money } from "../../domain/money";
 
@@ -61,18 +56,28 @@ export class CompliancePolicyService {
         budgetYear: number,
         referenceDate?: string,
     ): Result<number, AppError> {
-        const idare: IdareTipi = isMetropolitan ? "buyuksehir" : "diger";
-        const targetDate = referenceDate?.trim() || `${budgetYear}-06-01`;
+        const idare: AuthorityType = isMetropolitan ? "buyuksehir" : "diger";
+        const dosyaTarihi = referenceDate?.trim() || undefined;
         try {
-            return success(md22dLimiti(targetDate, idare).toDecimal().toNumber());
+            const limit = getDirectProcurementLimit({
+                bent: "22/d",
+                idare,
+                dosyaTarihi,
+                butceYili: budgetYear,
+            });
+            if (!limit) {
+                throw new RangeError("22/d parasal limiti çözümlenemedi.");
+            }
+            return success(limit.toDecimal().toNumber());
         } catch (err) {
             return failure(
                 new AppError({
                     code: "KIK_LIMIT_PERIOD_NOT_FOUND",
-                    message:
-                        err instanceof Error
-                            ? err.message
-                            : `${targetDate} tarihi için tanımlı KİK parasal limit dönemi bulunamadı.`,
+                    message: err instanceof Error
+                        ? err.message
+                        : `${
+                            dosyaTarihi ?? budgetYear
+                        } için tanımlı KİK parasal limit dönemi bulunamadı.`,
                 }),
             );
         }
@@ -101,22 +106,35 @@ export class CompliancePolicyService {
             );
         }
 
-        const limitRes = this.resolveMd22dLimit(isMetropolitan, budgetYear, referenceDate);
+        const limitRes = this.resolveMd22dLimit(
+            isMetropolitan,
+            budgetYear,
+            referenceDate,
+        );
         if (!limitRes.success) return limitRes;
         const currentLimit = limitRes.data;
 
-        const utilizationBasisPuan = Money.fromDecimal(estimatedCost, "yariYukari").oranBasisPuan(
+        const utilizationBasisPuan = Money.fromDecimal(
+            estimatedCost,
+            "yariYukari",
+        ).ratioBasisPoints(
             Money.fromDecimal(currentLimit, "yariYukari"),
         );
         const utilizationRate = Number(utilizationBasisPuan) / 100;
         const isWithinLimit = estimatedCost <= currentLimit;
         const isWarningThresholdExceeded = utilizationRate >= 90;
 
-        let message = `Yaklaşık maliyet limit dahilindedir (%${utilizationRate}).`;
+        let message =
+            `Yaklaşık maliyet limit dahilindedir (%${utilizationRate}).`;
         if (!isWithinLimit) {
-            message = `Yaklaşık maliyet (${estimatedCost.toLocaleString("tr-TR")} ₺), 4734 sayılı KİK Md. 22/d yasal sınırını (${currentLimit.toLocaleString("tr-TR")} ₺) aşmaktadır. Açık ihale usulü değerlendirilmelidir.`;
+            message = `Yaklaşık maliyet (${
+                estimatedCost.toLocaleString("tr-TR")
+            } ₺), 4734 sayılı KİK Md. 22/d yasal sınırını (${
+                currentLimit.toLocaleString("tr-TR")
+            } ₺) aşmaktadır. Açık ihale usulü değerlendirilmelidir.`;
         } else if (isWarningThresholdExceeded) {
-            message = `DİKKAT: Yaklaşık maliyet limitin %${utilizationRate}'ine ulaşmıştır. Yıl içi limit aşımlarına dikkat ediniz.`;
+            message =
+                `DİKKAT: Yaklaşık maliyet limitin %${utilizationRate}'ine ulaşmıştır. Yıl içi limit aşımlarına dikkat ediniz.`;
         }
 
         return success({
@@ -141,7 +159,9 @@ export class CompliancePolicyService {
         spendingAuthorizerId?: number;
         realizationOfficerId?: number;
         pfaMembers: Array<{ id: number; name?: string }>;
-        acceptanceMembers: Array<{ id: number; name?: string; isChairman?: boolean }>;
+        acceptanceMembers: Array<
+            { id: number; name?: string; isChairman?: boolean }
+        >;
     }): Result<SeparationOfDutiesCheck, AppError> {
         const conflicts: SeparationOfDutiesCheck["conflicts"] = [];
         const warnings: string[] = [];
@@ -176,7 +196,10 @@ export class CompliancePolicyService {
                 conflicts.push({
                     personnelId: spendingAuthorizerId,
                     personnelName: inAcceptance.name,
-                    roles: ["Harcama Yetkilisi", "Muayene Kabul Komisyon Üyesi"],
+                    roles: [
+                        "Harcama Yetkilisi",
+                        "Muayene Kabul Komisyon Üyesi",
+                    ],
                     violationReason:
                         "Harcama Yetkilisi kabul komisyonunda üye olarak görev alamaz (Tebliğ No: 40666).",
                 });
@@ -232,7 +255,8 @@ export class CompliancePolicyService {
                     hasTimesheet: false,
                     deliveryReceiverAuthority:
                         "Taşınır Kayıt ve Kontrol Yetkilisi / Ambar Memuru (Tek Yetkili)",
-                    note: "Fiziki teslimatta tek ambar görevlisi teslim alır; komisyon daha sonra muayene eder.",
+                    note:
+                        "Fiziki teslimatta tek ambar görevlisi teslim alır; komisyon daha sonra muayene eder.",
                 };
             case "hizmet":
                 return {
@@ -243,8 +267,10 @@ export class CompliancePolicyService {
                     ],
                     hasDeliveryReceipt: false,
                     hasTimesheet: true,
-                    deliveryReceiverAuthority: "Kontrol Teşkilatı / Hizmet Denetim Görevlisi",
-                    note: "Tebliğ 40666 gereği hizmet alımlarında teslim-tesellüm düzenlenmez; puantaj esastır.",
+                    deliveryReceiverAuthority:
+                        "Kontrol Teşkilatı / Hizmet Denetim Görevlisi",
+                    note:
+                        "Tebliğ 40666 gereği hizmet alımlarında teslim-tesellüm düzenlenmez; puantaj esastır.",
                 };
             case "yapim_isi":
                 return {
@@ -256,8 +282,10 @@ export class CompliancePolicyService {
                     ],
                     hasDeliveryReceipt: false,
                     hasTimesheet: false,
-                    deliveryReceiverAuthority: "Yapım Denetim Heyeti / Şantiye Şefi",
-                    note: "Yapım işlerinde KİK standart formları esastır; fen kurallarına uygunluk aranır.",
+                    deliveryReceiverAuthority:
+                        "Yapım Denetim Heyeti / Şantiye Şefi",
+                    note:
+                        "Yapım işlerinde KİK standart formları esastır; fen kurallarına uygunluk aranır.",
                 };
             case "danismanlik":
             default:
@@ -269,8 +297,10 @@ export class CompliancePolicyService {
                     ],
                     hasDeliveryReceipt: false,
                     hasTimesheet: false,
-                    deliveryReceiverAuthority: "Proje Yöneticisi / İlgili Şube Müdürü",
-                    note: "Danışmanlık çıktısı (rapor, proje vb.) incelenerek kabul tutanağı bağlanır.",
+                    deliveryReceiverAuthority:
+                        "Proje Yöneticisi / İlgili Şube Müdürü",
+                    note:
+                        "Danışmanlık çıktısı (rapor, proje vb.) incelenerek kabul tutanağı bağlanır.",
                 };
         }
     }
@@ -297,8 +327,8 @@ export class CompliancePolicyService {
         const auditRecord = validation.success
             ? validation.data.auditRecord
             : (validation.error.details?.auditRecord as
-                  | RuleEvaluationResult["auditRecord"]
-                  | undefined);
+                | RuleEvaluationResult["auditRecord"]
+                | undefined);
 
         if (auditPort && auditRecord) {
             try {
@@ -309,7 +339,9 @@ export class CompliancePolicyService {
                     message: JSON.stringify({
                         actor,
                         ...auditRecord,
-                        errorMessage: validation.success ? undefined : validation.error.message,
+                        errorMessage: validation.success
+                            ? undefined
+                            : validation.error.message,
                     }),
                     level: validation.success ? "info" : "warning",
                 });

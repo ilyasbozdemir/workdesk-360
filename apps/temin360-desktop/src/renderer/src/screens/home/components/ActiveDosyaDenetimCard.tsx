@@ -17,6 +17,7 @@ import {
 import { usePrintQueueStore } from "../../../store/printQueueStore";
 import { APP_ROUTES } from "../../../constants/routeConstants";
 import { cn } from "../../../utils/cn";
+import { getProcurementClient } from "../../../services/procurement/procurementClient";
 
 interface ActiveDosyaDenetimCardProps {
   activeDosyaId: number;
@@ -85,25 +86,19 @@ export const ActiveDosyaDenetimCard: React.FC<ActiveDosyaDenetimCardProps> = ({
       : Number(activeDosya?.is_locked || 0) === 1;
 
   const handleToggleLock = async (): Promise<void> => {
-    const ipc = (window as any).electron?.ipcRenderer;
-    if (!ipc || !activeDosyaId || isUpdatingLock) return;
+    if (!activeDosyaId || isUpdatingLock) return;
 
     const nextLocked = !isLocked;
     setLockError(null);
     setIsUpdatingLock(true);
     try {
-      const res = await ipc.invoke(
-        "db:run",
-        "UPDATE DATA_TeminDosyasi SET is_locked = ?, lock_reason = ?, updated_at = ? WHERE id = ?",
-        [
-          nextLocked ? 1 : 0,
-          nextLocked ? "Denetim ve veri bütünlüğü kilidi" : null,
-          new Date().toISOString(),
-          activeDosyaId,
-        ],
-      );
-      if (res && res.success === false) {
-        setLockError(res.error || "Kilit durumu güncellenemedi.");
+      const res = await getProcurementClient().setClosingDossierLock({
+        id: activeDosyaId,
+        isLocked: nextLocked ? 1 : 0,
+        lockReason: nextLocked ? "Denetim ve veri bütünlüğü kilidi" : null,
+      });
+      if (!res.success) {
+        setLockError(res.error?.message || "Kilit durumu güncellenemedi.");
         return;
       }
       setLockOverride({ dosyaId: activeDosyaId, locked: nextLocked });
@@ -121,24 +116,14 @@ export const ActiveDosyaDenetimCard: React.FC<ActiveDosyaDenetimCardProps> = ({
   };
 
   const handleToggleCompleted = async (): Promise<void> => {
-    const ipc = (window as any).electron?.ipcRenderer;
-    if (!ipc || !activeDosyaId || isUpdatingStatus) return;
+    if (!activeDosyaId || isUpdatingStatus) return;
 
     setIsUpdatingStatus(true);
     try {
-      if (isCompleted) {
-        await ipc.invoke(
-          "db:run",
-          "UPDATE DATA_TeminDosyasi SET durum_asama_id = 4, status = 'devam_ediyor', updated_at = ? WHERE id = ?",
-          [new Date().toISOString(), activeDosyaId],
-        );
-      } else {
-        await ipc.invoke(
-          "db:run",
-          "UPDATE DATA_TeminDosyasi SET durum_asama_id = 5, status = 'tamamlandi', updated_at = ? WHERE id = ?",
-          [new Date().toISOString(), activeDosyaId],
-        );
-      }
+      await getProcurementClient().toggleDenetimMasasiDosyaCompleted({
+        dosyaId: activeDosyaId,
+        isDone: isCompleted,
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["dosyalar"] }),
         queryClient.invalidateQueries({

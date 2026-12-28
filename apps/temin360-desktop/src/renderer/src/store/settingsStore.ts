@@ -1,4 +1,11 @@
 import { create } from "zustand";
+import {
+  DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS,
+  MONTHLY_CLOSING_RULE_SETTINGS_KEY,
+  normalizeMonthlyClosingRuleSettings,
+  parseMonthlyClosingRuleSettings,
+  type MonthlyClosingRuleSettings,
+} from "../../../shared/monthlyClosingRule";
 
 export interface ItemChangeAlertSettings {
   enabled: boolean;
@@ -129,6 +136,11 @@ interface SettingsState {
   updateItemChangeAlertSettings: (
     patch: Partial<ItemChangeAlertSettings>,
   ) => Promise<void>;
+  monthlyClosingRuleSettings: MonthlyClosingRuleSettings;
+  updateMonthlyClosingRuleSettings: (
+    patch: Partial<MonthlyClosingRuleSettings>,
+  ) => Promise<void>;
+  resetMonthlyClosingRuleSettings: () => Promise<void>;
   loadSettings: () => Promise<void>;
 }
 
@@ -246,6 +258,43 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     } catch (e) {
       console.error("Failed to save itemChangeAlertSettings:", e);
     }
+  },
+  monthlyClosingRuleSettings: parseMonthlyClosingRuleSettings(
+    typeof window !== "undefined"
+      ? localStorage.getItem(MONTHLY_CLOSING_RULE_SETTINGS_KEY)
+      : null,
+  ),
+  updateMonthlyClosingRuleSettings: async (
+    patch: Partial<MonthlyClosingRuleSettings>,
+  ) => {
+    const next = normalizeMonthlyClosingRuleSettings({
+      ...get().monthlyClosingRuleSettings,
+      ...patch,
+    });
+    set({ monthlyClosingRuleSettings: next });
+    const serialized = JSON.stringify(next);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(MONTHLY_CLOSING_RULE_SETTINGS_KEY, serialized);
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    try {
+      if (typeof window !== "undefined" && window.electron?.ipcRenderer) {
+        await window.electron.ipcRenderer.invoke("db:save-settings", {
+          [MONTHLY_CLOSING_RULE_SETTINGS_KEY]: serialized,
+        });
+      }
+    } catch (e) {
+      console.error("Failed to save monthlyClosingRuleSettings:", e);
+    }
+  },
+  resetMonthlyClosingRuleSettings: async () => {
+    await get().updateMonthlyClosingRuleSettings({
+      ...DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS,
+      extraHolidays: [],
+    });
   },
   adminName: "Sistem Yöneticisi",
   adminTitle: "Destek Sorumlusu",
@@ -422,6 +471,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           settings.itemChangeAlertSettings ||
             (typeof window !== "undefined"
               ? localStorage.getItem(ITEM_CHANGE_ALERT_STORAGE_KEY)
+              : null),
+        ),
+        monthlyClosingRuleSettings: parseMonthlyClosingRuleSettings(
+          settings[MONTHLY_CLOSING_RULE_SETTINGS_KEY] ||
+            (typeof window !== "undefined"
+              ? localStorage.getItem(MONTHLY_CLOSING_RULE_SETTINGS_KEY)
               : null),
         ),
         // Sorumluluk/kullanım koşulları NSIS kurulum aşamasında onaylanır

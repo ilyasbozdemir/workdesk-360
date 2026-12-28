@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 export interface OkasKod {
   id: number
@@ -10,11 +11,8 @@ export interface OkasKod {
 }
 
 const fetchOkasKodlar = async (): Promise<OkasKod[]> => {
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    'SELECT * FROM TANIM_OkasKod ORDER BY kod ASC'
-  )
-  if (!res.success) throw new Error(res.error)
+  const res = await getProcurementClient().listOkasKodlar()
+  if (!res.success) throw new Error(res.error.message)
   return res.data
 }
 
@@ -28,10 +26,8 @@ export function useOkasKodHooks() {
 
   const addOkasKodMutation = useMutation({
     mutationFn: async (kayit: Omit<OkasKod, 'id'>) => {
-      const sql = `INSERT INTO TANIM_OkasKod (kod, bolum, grup, sinif, aciklama) VALUES (?, ?, ?, ?, ?)`
-      const params = [kayit.kod, kayit.bolum, kayit.grup, kayit.sinif, kayit.aciklama]
-      const res = await window.electron.ipcRenderer.invoke('db:run', sql, params)
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().addOkasKod(kayit)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {
@@ -41,12 +37,8 @@ export function useOkasKodHooks() {
 
   const deleteOkasKodMutation = useMutation({
     mutationFn: async (id: number) => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM TANIM_OkasKod WHERE id = ?',
-        [id]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().deleteOkasKod(id)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {

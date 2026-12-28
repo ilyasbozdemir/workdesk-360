@@ -1,8 +1,8 @@
 /**
  * İHTİYAÇ LİSTESİNE ÖZEL ROTA TANIMI
- * Hazırlayan: aktif dosyadan tek kişi (hazirlayanPersonelAdi / hazirlayanPersonelUnvan).
- * Onaylayan: sistem/şablon ayarlarından veya dosyadan tek kişi (onaylayanPersonelAdi / onaylayanPersonelUnvan).
- * Sunulacak Makam: ilgili birim/makam (sunulacakMakamAdi).
+ * - Hazırlayan / Düzenleyen: Gerçekleştirme Görevlisi (hazirlayanPersonelAdi / gerceklestirmeGorevlisiAdi).
+ * - Onaylayan (OLUR): Harcama Yetkilisi (onaylayanPersonelAdi / harcamaYetkilisiAdi).
+ * - Sunulacak Makam: ilgili birim/makam (sunulacakMakamAdi).
  */
 import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
 
@@ -12,27 +12,57 @@ export const ihtiyacListesiRoute = {
   slots: [
     {
       id: "hazirlayan",
-      label: "Hazırlayan Personel",
+      label: "Düzenleyen / Hazırlayan (Gerçekleştirme Görevlisi)",
       kind: "person",
       defaultSource: "document",
       required: true,
       fieldKey: "hazirlayanPersonelAdi",
       titleFieldKey: "hazirlayanPersonelUnvan",
-      sourceFieldKeys: ["hazirlayanPersonelAdi", "talepEdenPersonelAdi"],
-      sourceTitleFieldKeys: ["hazirlayanPersonelUnvan", "talepEdenPersonelUnvan"],
-      description: "İhtiyaç listesini düzenleyen / teklif eden görevli",
+      targetFieldKeys: [
+        "hazirlayanPersonelAdi",
+        "gerceklestirmeGorevlisiAdi",
+        "talepEdenPersonelAdi",
+      ],
+      targetTitleFieldKeys: [
+        "hazirlayanPersonelUnvan",
+        "gerceklestirmeGorevlisiUnvani",
+        "gerceklestirmeGorevlisiUnvan",
+        "talepEdenPersonelUnvan",
+      ],
+      sourceFieldKeys: [
+        "hazirlayanPersonelAdi",
+        "gerceklestirmeGorevlisiAdi",
+        "talepEdenPersonelAdi",
+      ],
+      sourceTitleFieldKeys: [
+        "hazirlayanPersonelUnvan",
+        "gerceklestirmeGorevlisiUnvani",
+        "gerceklestirmeGorevlisiUnvan",
+        "talepEdenPersonelUnvan",
+      ],
+      description:
+        "İhtiyaç listesini düzenleyen ve onaya arz eden gerçekleştirme görevlisi",
     },
     {
       id: "onaylayan",
-      label: "Onaylayan (OLUR Makamı)",
+      label: "Onaylayan / OLUR (Harcama Yetkilisi)",
       kind: "person",
       defaultSource: "settings",
       required: true,
       fieldKey: "onaylayanPersonelAdi",
       titleFieldKey: "onaylayanPersonelUnvan",
-      sourceFieldKeys: ["onaylayanPersonelAdi"],
-      sourceTitleFieldKeys: ["onaylayanPersonelUnvan"],
-      description: "Belge altındaki OLUR bloğunu imzalayan harcama yetkilisi",
+      targetFieldKeys: ["onaylayanPersonelAdi", "harcamaYetkilisiAdi"],
+      targetTitleFieldKeys: [
+        "onaylayanPersonelUnvan",
+        "harcamaYetkilisiUnvan",
+      ],
+      sourceFieldKeys: ["onaylayanPersonelAdi", "harcamaYetkilisiAdi"],
+      sourceTitleFieldKeys: [
+        "onaylayanPersonelUnvan",
+        "harcamaYetkilisiUnvan",
+      ],
+      description:
+        "Belge altındaki OLUR bloğunu imzalayan harcama yetkilisi",
     },
     {
       id: "sunulacakMakam",

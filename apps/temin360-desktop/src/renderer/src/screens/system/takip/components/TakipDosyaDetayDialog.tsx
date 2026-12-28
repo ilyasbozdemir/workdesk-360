@@ -28,6 +28,7 @@ import { logActivity } from "../../../../utils/logger";
 import { formatDate } from "../../../../utils/formatters";
 import type { TeminDosyasi } from "../../../dosyalar/index.hooks";
 import { STEP_LABELS } from "../../../../constants/stepLabels";
+import { getProcurementClient } from "../../../../services/procurement/procurementClient";
 
 export interface TakipDosyaDetayDialogProps {
   isOpen: boolean;
@@ -110,11 +111,11 @@ export function TakipDosyaDetayDialog({
       setOverrideStatus(newStatus);
 
       if (window.electron?.ipcRenderer) {
-        await window.electron.ipcRenderer.invoke(
-          "db:run",
-          "UPDATE DATA_TeminDosyasi SET durum_asama_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-          [newStageId, newStatus, dosya.id],
-        );
+        await getProcurementClient().updateSystemDosyaStageStatus({
+          dosyaId: dosya.id,
+          stageId: newStageId,
+          status: newStatus
+        });
       }
 
       emitAppEvent("status:changed", {
@@ -165,11 +166,11 @@ export function TakipDosyaDetayDialog({
       }
 
       if (window.electron?.ipcRenderer) {
-        await window.electron.ipcRenderer.invoke(
-          "db:run",
-          "UPDATE DATA_TeminDosyasi SET status = ?, durum_asama_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-          [newStatus, newStage, dosya.id],
-        );
+        await getProcurementClient().updateSystemDosyaStageStatus({
+          dosyaId: dosya.id,
+          stageId: newStage,
+          status: newStatus
+        });
       }
 
       emitAppEvent("status:changed", {

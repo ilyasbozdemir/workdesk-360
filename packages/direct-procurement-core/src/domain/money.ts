@@ -11,7 +11,7 @@ const D = Decimal.clone({ precision: 50 });
  * 'yariYukari': 0.5 ve üzeri değerler sıfırdan uzağa yuvarlanır.
  * 'asagi': Taban yuvarlama (floor) yapılır.
  */
-export type YuvarlamaKipi = "yariYukari" | "asagi";
+export type RoundingMode = "yariYukari" | "asagi";
 
 const TL_REGEX = /^-?\d+(\.\d{1,2})?$/;
 
@@ -36,7 +36,7 @@ export class Money {
    * @returns Kuruş değerini temsil eden Money nesnesi.
    * @throws {RangeError} Number parametre güvenli tamsayı (`Number.isSafeInteger`) değilse fırlatılır.
    */
-  static fromKurus(kurus: bigint | number): Money {
+  static fromCents(kurus: bigint | number): Money {
     if (typeof kurus === "number") {
       if (!Number.isSafeInteger(kurus)) {
         throw new RangeError(`Geçersiz kuruş değeri: ${kurus}`);
@@ -93,7 +93,7 @@ export class Money {
    */
   static fromDecimal(
     tl: Decimal.Value,
-    kip: YuvarlamaKipi = "yariYukari",
+    kip: RoundingMode = "yariYukari",
   ): Money {
     return Money.kurusFromDecimal(new D(tl).times(100), kip);
   }
@@ -117,7 +117,7 @@ export class Money {
    * Money.fromTL('150798.33').mulDecimal('0.00569'); // 858,04 TL
    * ```
    */
-  mulDecimal(carpan: Decimal.Value, kip: YuvarlamaKipi = "yariYukari"): Money {
+  mulDecimal(carpan: Decimal.Value, kip: RoundingMode = "yariYukari"): Money {
     return Money.kurusFromDecimal(
       new D(this.kurus.toString()).times(carpan),
       kip,
@@ -125,7 +125,7 @@ export class Money {
   }
 
   /** Kuruş cinsinden (kesirli olabilir) Decimal'i tam kuruşa yuvarlayıp Money yapar. */
-  private static kurusFromDecimal(kurus: Decimal, kip: YuvarlamaKipi): Money {
+  private static kurusFromDecimal(kurus: Decimal, kip: RoundingMode): Money {
     if (!kurus.isFinite()) {
       throw new RangeError(`Geçersiz tutar: ${kurus.toString()}`);
     }
@@ -165,7 +165,7 @@ export class Money {
   mulRate(
     pay: bigint | number,
     payda: bigint | number,
-    kip: YuvarlamaKipi = "yariYukari",
+    kip: RoundingMode = "yariYukari",
   ): Money {
     const p = BigInt(pay);
     const d = BigInt(payda);
@@ -230,7 +230,7 @@ export class Money {
    * @returns Baz puan cinsinden oran.
    * @throws {RangeError} Payda sıfır veya negatif ise fırlatılır.
    */
-  oranBasisPuan(payda: Money): bigint {
+  ratioBasisPoints(payda: Money): bigint {
     if (payda.kurus <= 0n) throw new RangeError("Payda pozitif olmalı");
     const n = this.kurus * 10000n;
     let q = n / payda.kurus;
@@ -244,7 +244,7 @@ export class Money {
    * @returns Kuruş değeri number cinsinden.
    * @throws {RangeError} Güvenli tamsayı sınırı (`Number.MAX_SAFE_INTEGER`) aşılırsa fırlatılır.
    */
-  toKurusNumber(): number {
+  toCentsNumber(): number {
     const n = Number(this.kurus);
     if (!Number.isSafeInteger(n)) {
       throw new RangeError("Tutar number olarak güvenle saklanamaz");

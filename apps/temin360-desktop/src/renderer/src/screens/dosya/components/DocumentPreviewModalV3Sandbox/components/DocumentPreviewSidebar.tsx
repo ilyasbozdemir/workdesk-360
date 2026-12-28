@@ -24,7 +24,7 @@ import { DocumentPreviewFormBuilder } from './DocumentPreviewFormBuilder'
 import { useSettingsStore } from '../../../../../store/settingsStore'
 import {
   DOCUMENT_STAGES,
-  IHTIYAC_RAPORU_STAGE,
+  REQUIREMENTS_REPORT_STAGE,
   DocumentStageInfo,
   filterTemplatesByStage
 } from '../stages'
@@ -100,7 +100,7 @@ export function DocumentPreviewSidebar({
 
   const stagesList = useMemo(() => {
     if (sourceKind === 'ihtiyacRaporu') {
-      return [IHTIYAC_RAPORU_STAGE]
+      return [REQUIREMENTS_REPORT_STAGE]
     }
     return DOCUMENT_STAGES
   }, [sourceKind])

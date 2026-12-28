@@ -5,8 +5,12 @@ import { ensureSchemaIntegrity } from '../database/workspace/schemaIntegrity'
 import { appPreferencesStore, applyLoginItemSettings } from '../store/appPreferences'
 import { FaturaRepository } from '../ipc/fatura/FaturaRepository'
 import {
+  DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS,
+  MONTHLY_CLOSING_RULE_SETTINGS_KEY,
   getCurrentMonthlyClosingInfo,
-  isFileFromPriorPeriod
+  isFileFromPriorPeriod,
+  parseMonthlyClosingRuleSettings,
+  type MonthlyClosingRuleSettings
 } from '../../shared/monthlyClosingRule'
 
 export type ScanSeverity = 'error' | 'warning' | 'info'
@@ -161,6 +165,20 @@ function getDossierLabel(row: Record<string, unknown>): string {
   return `#${String(row.id ?? '?')}`
 }
 
+function readMonthlyClosingRuleFromDb(db: Database.Database): MonthlyClosingRuleSettings {
+  try {
+    if (!tableExists(db, 'settings')) {
+      return { ...DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS, extraHolidays: [] }
+    }
+    const row = db
+      .prepare('SELECT value FROM settings WHERE key = ?')
+      .get(MONTHLY_CLOSING_RULE_SETTINGS_KEY) as { value?: string } | undefined
+    return parseMonthlyClosingRuleSettings(row?.value)
+  } catch {
+    return { ...DEFAULT_MONTHLY_CLOSING_RULE_SETTINGS, extraHolidays: [] }
+  }
+}
+
 /**
  * Veritabanındaki aktif dosyaları tarayıp tüm eksik, geciken, riskli veya
  * mükerrer durumları bulgu (NotificationFinding) listesi olarak üretir.
@@ -173,6 +191,7 @@ export function collectWorkspaceFindings(
   const staleDays = options?.staleDaysThreshold ?? DEFAULT_CONFIG.staleDaysThreshold
   const upcomingDays = options?.upcomingDaysThreshold ?? DEFAULT_CONFIG.upcomingDaysThreshold
   const todayOnly = (options?.todayIso ?? new Date().toISOString()).slice(0, 10)
+  const monthlyClosingRule = readMonthlyClosingRuleFromDb(db)
   const findings: NotificationFinding[] = []
 
   if (!tableExists(db, 'DATA_TeminDosyasi')) {
@@ -273,36 +292,47 @@ export function collectWorkspaceFindings(
 
     if (completed || legacyExempt) continue
 
-    // 1a. Aylık Dosya Kapatma Kuralı (Her ayın 10'u; hafta sonu/tatilse takip eden ilk resmi iş günü)
-    const fileRefDate =
-      parseIsoDateOnly(d.temin_tarihi) ??
-      parseIsoDateOnly(d.tarih) ??
-      parseIsoDateOnly(d.created_at) ??
-      parseIsoDateOnly(d.updated_at)
-    if (fileRefDate && isFileFromPriorPeriod(fileRefDate, todayOnly)) {
-      const closingInfo = getCurrentMonthlyClosingInfo(todayOnly)
-      const shiftNote = closingInfo.wasShifted
-        ? ` (ayın 10'u ${closingInfo.shiftReason} gününe denk geldiği için takip eden ilk resmi iş günü: ${closingInfo.deadlineTr})`
-        : ''
-      const severity: ScanSeverity =
-        closingInfo.isOverdue || closingInfo.daysRemaining === 0
-          ? 'error'
-          : closingInfo.isApproaching
-            ? 'warning'
-            : 'info'
-      const timingText = closingInfo.isOverdue
-        ? `Son tarih (${closingInfo.deadlineTr}) ${Math.abs(closingInfo.daysRemaining)} gün geçti.`
-        : closingInfo.daysRemaining === 0
-          ? `Son tarih BUGÜN (${closingInfo.deadlineTr}).`
-          : `Son tarihe (${closingInfo.deadlineTr}) ${closingInfo.daysRemaining} gün kaldı.`
-      findings.push({
-        id: `scan:unclosed_monthly_deadline:${dosyaId}`,
-        ruleCode: 'unclosed_monthly_deadline',
-        dosyaId,
-        title: `Kapatılmayan Dosya (${label})`,
-        message: `${label} — "${subject || 'İsimsiz Dosya'}" önceki dönemden açık kalmış.${shiftNote} ${timingText} Eksikleri giderip dosyayı kilitleyin ve EKAP için hazır hale getirin.`,
-        type: severity
-      })
+    // 1a. Aylık Dosya Kapatma Kuralı (varsayılan: her ayın 10'u; hafta sonu/tatilse takip eden ilk resmi iş günü)
+    if (monthlyClosingRule.enabled) {
+      const fileRefDate =
+        parseIsoDateOnly(d.temin_tarihi) ??
+        parseIsoDateOnly(d.tarih) ??
+        parseIsoDateOnly(d.created_at) ??
+        parseIsoDateOnly(d.updated_at)
+      if (fileRefDate && isFileFromPriorPeriod(fileRefDate, todayOnly)) {
+        const closingInfo = getCurrentMonthlyClosingInfo(todayOnly, {
+          deadlineDay: monthlyClosingRule.deadlineDay,
+          shiftOnHoliday: monthlyClosingRule.shiftOnHoliday,
+          approachingDays: monthlyClosingRule.approachingDays,
+          extraHolidays: monthlyClosingRule.extraHolidays
+        })
+        const dayLabel =
+          closingInfo.deadlineDay === 10
+            ? "ayın 10'u"
+            : `ayın ${closingInfo.deadlineDay}. günü`
+        const shiftNote = closingInfo.wasShifted
+          ? ` (${dayLabel} ${closingInfo.shiftReason} gününe denk geldiği için takip eden ilk resmi iş günü: ${closingInfo.deadlineTr})`
+          : ''
+        const severity: ScanSeverity =
+          closingInfo.isOverdue || closingInfo.daysRemaining === 0
+            ? 'error'
+            : closingInfo.isApproaching
+              ? 'warning'
+              : 'info'
+        const timingText = closingInfo.isOverdue
+          ? `Son tarih (${closingInfo.deadlineTr}) ${Math.abs(closingInfo.daysRemaining)} gün geçti.`
+          : closingInfo.daysRemaining === 0
+            ? `Son tarih BUGÜN (${closingInfo.deadlineTr}).`
+            : `Son tarihe (${closingInfo.deadlineTr}) ${closingInfo.daysRemaining} gün kaldı.`
+        findings.push({
+          id: `scan:unclosed_monthly_deadline:${dosyaId}`,
+          ruleCode: 'unclosed_monthly_deadline',
+          dosyaId,
+          title: `Kapatılmayan Dosya (${label})`,
+          message: `${label} — "${subject || 'İsimsiz Dosya'}" önceki dönemden açık kalmış.${shiftNote} ${timingText} Eksikleri giderip dosyayı kilitleyin ve EKAP için hazır hale getirin.`,
+          type: severity
+        })
+      }
     }
 
     // 1b. EKAP DTN No Gir & Takip Et

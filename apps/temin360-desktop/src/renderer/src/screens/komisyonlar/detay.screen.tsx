@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { PersonelAtaModal } from './components/PersonelAtaModal'
 import { useTabStore } from '../../store/tabStore'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 interface KomisyonUyeInfo {
   role_id: number
@@ -39,11 +40,8 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
   const { data: gorevler = [] } = useQuery({
     queryKey: ['komisyon_gorevleri'],
     queryFn: async () => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_KomisyonGorevi ORDER BY id ASC'
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().listCommissionTasks({ includeInactive: true })
+      if (!res.success) throw new Error(res.error?.message || 'Görevler yüklenemedi.')
       return res.data as { id: number; ad: string; aciklama: string | null }[]
     }
   })
@@ -52,11 +50,11 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
     if (!komisyonId) return
     setIsSavingUye(true)
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'INSERT INTO TANIM_KomisyonUye (komisyon_id, gorev_id, asil_mi) VALUES (?, ?, ?)',
-        [komisyonId, gorevId, newAsilMi]
-      )
+      const res = await getProcurementClient().addCommissionMemberSlot({
+        komisyonId,
+        gorevId,
+        asilMi: newAsilMi
+      })
       if (res.success) {
         queryClient.invalidateQueries({
           queryKey: ['komisyon_detay', komisyonId]
@@ -64,7 +62,7 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
         // Eklenen mesajı verilebilir veya sessizce eklenebilir, hızlı olması için sessiz ekliyoruz
       } else {
         await dialogs.alert({
-          message: 'Kontenjan eklenirken hata oluştu: ' + res.error,
+          message: 'Kontenjan eklenirken hata oluştu: ' + (res.error?.message || 'Bilinmeyen hata'),
           variant: 'danger'
         })
       }
@@ -87,35 +85,15 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
     queryFn: async () => {
       if (!komisyonId) throw new Error('Komisyon ID bulunamadı')
 
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_Komisyon WHERE id = ?',
-        [komisyonId]
-      )
-      if (!res.success || res.data.length === 0) {
+      const res = await getProcurementClient().getCommissionDetail(komisyonId)
+      if (!res.success) {
+        throw new Error(res.error?.message || 'Komisyon bulunamadı')
+      }
+      if (!res.data) {
         throw new Error('Komisyon bulunamadı')
       }
 
-      const komisyonData = res.data[0]
-
-      const membersRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT u.id as role_id, u.komisyon_id, u.personel_id, u.gorev_id, u.asil_mi, p.ad_soyad, p.unvan, g.ad as gorev_adi
-         FROM TANIM_KomisyonUye u
-         LEFT JOIN TANIM_Personel p ON u.personel_id = p.id
-         LEFT JOIN TANIM_KomisyonGorevi g ON u.gorev_id = g.id
-         WHERE u.komisyon_id = ?
-         ORDER BY u.id ASC`,
-        [komisyonId]
-      )
-
-      if (membersRes.success) {
-        komisyonData.uyeler = membersRes.data
-      } else {
-        komisyonData.uyeler = []
-      }
-
-      return komisyonData
+      return res.data
     },
     enabled: !!komisyonId
   })
@@ -301,10 +279,8 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                               variant: 'danger'
                             })
                           ) {
-                            const res = await window.electron.ipcRenderer.invoke(
-                              'db:run',
-                              'DELETE FROM TANIM_KomisyonUye WHERE id = ?',
-                              [uye.role_id]
+                            const res = await getProcurementClient().deleteCommissionMemberSlot(
+                              uye.role_id
                             )
                             if (res.success) {
                               queryClient.invalidateQueries({
@@ -366,11 +342,11 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                                   variant: 'warning'
                                 })
                               ) {
-                                const res = await window.electron.ipcRenderer.invoke(
-                                  'db:run',
-                                  'UPDATE TANIM_KomisyonUye SET personel_id = NULL WHERE id = ?',
-                                  [uye.role_id]
-                                )
+                                const res =
+                                  await getProcurementClient().assignCommissionMemberPersonnel({
+                                    roleId: uye.role_id,
+                                    personelId: null
+                                  })
                                 if (res.success) {
                                   queryClient.invalidateQueries({
                                     queryKey: ['komisyon_detay', komisyonId]
@@ -472,11 +448,11 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                                         variant: 'warning'
                                       })
                                     ) {
-                                      const res = await window.electron.ipcRenderer.invoke(
-                                        'db:run',
-                                        'UPDATE TANIM_KomisyonUye SET personel_id = NULL WHERE id = ?',
-                                        [uye.role_id]
-                                      )
+                                      const res =
+                                        await getProcurementClient().assignCommissionMemberPersonnel({
+                                          roleId: uye.role_id,
+                                          personelId: null
+                                        })
                                       if (res.success) {
                                         queryClient.invalidateQueries({
                                           queryKey: ['komisyon_detay', komisyonId]
@@ -498,11 +474,10 @@ export default function KomisyonDetayScreen(): React.JSX.Element {
                                     variant: 'danger'
                                   })
                                 ) {
-                                  const res = await window.electron.ipcRenderer.invoke(
-                                    'db:run',
-                                    'DELETE FROM TANIM_KomisyonUye WHERE id = ?',
-                                    [uye.role_id]
-                                  )
+                                  const res =
+                                    await getProcurementClient().deleteCommissionMemberSlot(
+                                      uye.role_id
+                                    )
                                   if (res.success) {
                                     queryClient.invalidateQueries({
                                       queryKey: ['komisyon_detay', komisyonId]

@@ -147,9 +147,6 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
     }
     if (cleanPath.startsWith("/ihtiyac-raporlari")) return "İhtiyaç Raporları";
     if (cleanPath.startsWith("/komisyonlar")) return "Komisyon Yönetimi";
-    if (cleanPath.startsWith("/rota-yonetimi")) {
-      return "Belge Rota & Onay Akışı";
-    }
     if (cleanPath.startsWith("/ambar")) return "Taşınır & Ambar Yönetimi";
     if (cleanPath.startsWith("/projeler")) return "Proje Yönetimi";
     if (cleanPath.startsWith("/sablonlar")) return "Şablon Yönetimi";
@@ -263,8 +260,7 @@ export const ProcurementWorkspace: React.FC<ProcurementWorkspaceProps> = (
             if (!Component) return null;
 
             const isDossierScopedTab = cleanPath === "/dosya" ||
-              cleanPath.startsWith("/dosya/") ||
-              cleanPath.startsWith("/rota-yonetimi");
+              cleanPath.startsWith("/dosya/");
             const tabKey = isDossierScopedTab
               ? `${tab.path}::dosya_${activeDosyaId ?? "none"}`
               : tab.path;

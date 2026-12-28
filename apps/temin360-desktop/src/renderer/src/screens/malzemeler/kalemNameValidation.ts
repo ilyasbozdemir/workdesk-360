@@ -1,3 +1,5 @@
+import { getProcurementClient } from '../../services/procurement/procurementClient'
+
 const UNIT_ONLY_NAMES = new Set([
   'adet',
   'ad',
@@ -76,13 +78,9 @@ export async function validateLibraryKalemName(
   }
 
   const targetNorm = normalizeKalemNameForMatch(trimmed)
-  const res = (await window.electron.ipcRenderer.invoke(
-    'db:query',
-    'SELECT id, kalem_adi FROM TANIM_Kalem WHERE id != ?',
-    [excludeId]
-  )) as { success?: boolean; data?: Array<{ id: number; kalem_adi: string }> }
+  const res = await getProcurementClient().checkMalzemeNameExists({ excludeId })
 
-  if (res?.success && Array.isArray(res.data)) {
+  if (res.success && Array.isArray(res.data)) {
     const dup = res.data.find((r) => normalizeKalemNameForMatch(r.kalem_adi) === targetNorm)
     if (dup) {
       return {

@@ -5,6 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { AlertCircle, GitBranch, Layers } from "lucide-react";
 import { ProcessStepper } from "./components/ProcessStepper";
 import { APP_ROUTES } from "../../constants/routeConstants";
+import { getProcurementClient } from "@renderer/services/procurement/procurementClient";
 
 const STEPPER_ROUTES = [
   "hazirlik-ve-ihtiyac",
@@ -46,19 +47,13 @@ export function SubScreen({
 
   useEffect(() => {
     if (!activeDosyaId) return;
-    window.electron.ipcRenderer
-      .invoke(
-        "db:query",
-        "SELECT starred_docs FROM DATA_TeminDosyasi WHERE id = ?",
-        [
-          activeDosyaId,
-        ],
-      )
+    getProcurementClient()
+      .getDosyaSummaryFields(activeDosyaId)
       .then((res) => {
-        if (res.success && res.data.length > 0) {
+        if (res.success && res.data) {
           try {
-            const docs = res.data[0].starred_docs
-              ? JSON.parse(res.data[0].starred_docs)
+            const docs = res.data.starred_docs
+              ? JSON.parse(res.data.starred_docs)
               : [];
             setActiveStarredDocs(docs);
           } catch (e) {

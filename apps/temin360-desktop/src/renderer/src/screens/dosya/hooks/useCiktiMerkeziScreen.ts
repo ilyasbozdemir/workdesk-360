@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import Mustache from 'mustache'
 import { useRouterState } from '@tanstack/react-router'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -179,14 +180,9 @@ export function useCiktiMerkeziScreen() {
     }
     try {
       const keys = new Set<string>()
-      // 1. DATA_TeminBelgeSnapshot
-      const snapRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT sablon_kodu, sablon_id, veri_json FROM DATA_TeminBelgeSnapshot WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
-        [activeDosyaId]
-      )
-      if (snapRes?.success && Array.isArray(snapRes.data)) {
-        snapRes.data.forEach((row: any) => {
+      const statusRes = await getProcurementClient().getCiktiMerkeziStatus(activeDosyaId)
+      if (statusRes?.success && Array.isArray(statusRes.data?.snapshots)) {
+        statusRes.data.snapshots.forEach((row: any) => {
           if (row.veri_json && String(row.veri_json).trim().length > 2) {
             if (row.sablon_kodu) keys.add(normalizeForMatch(row.sablon_kodu))
             if (row.sablon_id) keys.add(String(row.sablon_id))
@@ -194,14 +190,8 @@ export function useCiktiMerkeziScreen() {
         })
       }
 
-      // 2. DATA_TeminBelge (üretilmiş veya imzalanmış kayıtlar)
-      const belRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT belge_adi, sablon_id, dosya_yolu, is_signed, durum FROM DATA_TeminBelge WHERE temin_dosya_id = ?',
-        [activeDosyaId]
-      )
-      if (belRes?.success && Array.isArray(belRes.data)) {
-        belRes.data.forEach((row: any) => {
+      if (statusRes?.success && Array.isArray(statusRes.data?.belgeler)) {
+        statusRes.data.belgeler.forEach((row: any) => {
           if (
             row.is_signed === 1 ||
             row.dosya_yolu ||
@@ -262,11 +252,10 @@ export function useCiktiMerkeziScreen() {
       setActiveStarredDocs(updated)
       try {
         if (window.electron?.ipcRenderer) {
-          await window.electron.ipcRenderer.invoke(
-            'db:run',
-            'UPDATE DATA_TeminDosyasi SET starred_docs = ? WHERE id = ?',
-            [JSON.stringify(updated), activeDosyaId]
-          )
+          await getProcurementClient().updateDosyaFields({
+            dosyaId: activeDosyaId,
+            fields: { starred_docs: JSON.stringify(updated) }
+          })
         }
         window.dispatchEvent(new CustomEvent('global_starred_changed'))
         showToast(
@@ -286,14 +275,10 @@ export function useCiktiMerkeziScreen() {
     try {
       await fetchSnapshotsAndBelgeler()
       if (activeDosyaId) {
-        const res = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT starred_docs FROM DATA_TeminDosyasi WHERE id = ?',
-          [activeDosyaId]
-        )
-        if (res.success && res.data.length > 0) {
+        const res = await getProcurementClient().getDosyaSummaryFields(activeDosyaId)
+        if (res.success && res.data) {
           try {
-            const docs = JSON.parse(res.data[0].starred_docs || '[]')
+            const docs = JSON.parse(res.data.starred_docs || '[]')
             setActiveStarredDocs(docs)
           } catch (_e) {
             /* noop */
@@ -487,41 +472,16 @@ export function useCiktiMerkeziScreen() {
     if (action === 'excel') {
       setProcessing(true)
       try {
-        const kalemlerRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminKalem WHERE temin_dosya_id = ?',
-          [activeDosyaId]
-        )
-        const firmalarRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          `SELECT f.*, tf.durum as teklif_durumu, tf.toplam_teklif 
-           FROM DATA_TeminFirma tf 
-           JOIN TANIM_Firma f ON tf.firma_id = f.id 
-           WHERE tf.temin_dosya_id = ?`,
-          [activeDosyaId]
-        )
-        const tekliflerRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminKalemTeklif WHERE temin_dosya_id = ?',
-          [activeDosyaId]
-        )
-        const komisyonRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM DATA_TeminKomisyon WHERE temin_dosya_id = ?',
-          [activeDosyaId]
-        )
-        const kurumRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT * FROM TANIM_Kurum LIMIT 1'
-        )
+        const bundleRes = await getProcurementClient().getExcelExportBundle(activeDosyaId!)
+        const bundle = bundleRes?.success ? bundleRes.data : null
 
         await exportDogrudanTeminMasterExcel({
           dosya: activeDosya,
-          kalemler: kalemlerRes.success ? kalemlerRes.data : [],
-          firmalar: firmalarRes.success ? firmalarRes.data : [],
-          teklifler: tekliflerRes.success ? tekliflerRes.data : [],
-          komisyon: komisyonRes.success ? komisyonRes.data : [],
-          kurum: kurumRes.success ? kurumRes.data?.[0] : null,
+          kalemler: bundle?.kalemler ?? [],
+          firmalar: bundle?.firmalar ?? [],
+          teklifler: bundle?.teklifler ?? [],
+          komisyon: bundle?.komisyon ?? [],
+          kurum: bundle?.kurum ?? null,
           sablons: sablons
         })
 

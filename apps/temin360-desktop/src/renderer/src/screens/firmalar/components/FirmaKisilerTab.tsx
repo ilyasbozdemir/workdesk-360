@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import {
   FIRMA_KISI_ROLLERI,
-  isImzaSirkuleriExpiringSoon,
+  isSignatureCircularExpiringSoon,
   type FirmaKisi,
   type FirmaKisiRolu
 } from '@temin360/direct-procurement-core'
@@ -173,7 +173,7 @@ export const FirmaKisilerTab: React.FC<Props> = ({ firmaId }) => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {kisiler.map((k) => {
-            const sigStatus = isImzaSirkuleriExpiringSoon(k.imza_sirkuleri_bitis_tarihi, 30)
+            const sigStatus = isSignatureCircularExpiringSoon(k.imza_sirkuleri_bitis_tarihi, 30)
             return (
               <div
                 key={k.id}

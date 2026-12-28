@@ -1,10 +1,10 @@
 import React from "react";
 import {
-  denetleYuzde10Siniri,
-  md22dLimiti,
+  checkTenPercentLimit,
+  getMd22dLimit,
   Money,
-  type AlimKategorisi,
-  type IdareTipi,
+  type ProcurementCategory,
+  type AuthorityType,
 } from "@temin360/direct-procurement-core";
 import { DocumentLayout } from "../../document/DocumentLayout";
 import { EditableField } from "../../document/EditableField";
@@ -70,7 +70,7 @@ function toIsoDate(raw: unknown): string {
 }
 
 function detectKategori(rawTur: unknown): {
-  kategori: AlimKategorisi;
+  kategori: ProcurementCategory;
   etiket: string;
 } {
   const s = String(rawTur || "").toLocaleLowerCase("tr-TR");
@@ -156,11 +156,11 @@ export function OdenekVeLimitDurumu({
 
   // 22/d parasal limit
   const isoDate = toIsoDate(data.tarih || data.dosyaTarihi);
-  const idareTipi: IdareTipi =
+  const idareTipi: AuthorityType =
     data.idareTipi === "buyuksehir" ? "buyuksehir" : "diger";
   let computedMd22dLimit: number | null = null;
   try {
-    computedMd22dLimit = moneyToNumber(md22dLimiti(isoDate, idareTipi));
+    computedMd22dLimit = moneyToNumber(getMd22dLimit(isoDate, idareTipi));
   } catch {
     computedMd22dLimit = null;
   }
@@ -186,7 +186,7 @@ export function OdenekVeLimitDurumu({
       ? String(data.oncekiDosyaSayisi)
       : "";
 
-  let yuzde10Sonuc: ReturnType<typeof denetleYuzde10Siniri> | null = null;
+  let yuzde10Sonuc: ReturnType<typeof checkTenPercentLimit> | null = null;
   if (
     yillikOdenekNum !== null &&
     yillikOdenekNum >= 0 &&
@@ -194,7 +194,7 @@ export function OdenekVeLimitDurumu({
     (ymHaricNum ?? 0) >= 0
   ) {
     try {
-      yuzde10Sonuc = denetleYuzde10Siniri({
+      yuzde10Sonuc = checkTenPercentLimit({
         kategori,
         odenek: Money.fromTL(yillikOdenekNum.toFixed(2)),
         mevcutHarcama: Money.fromTL(oncekiHarcamaNum.toFixed(2)),

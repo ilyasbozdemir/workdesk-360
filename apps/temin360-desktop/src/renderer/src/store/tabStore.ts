@@ -211,7 +211,6 @@ export function getTabLabel(fullPath: string): string {
     if (dosyaId) return `İhtiyaç Raporları (Dosya #${dosyaId})`
     return 'İhtiyaç Raporları'
   }
-  if (path.startsWith(APP_ROUTES.ROTA_YONETIMI)) return 'Belge Rota & Onay Akışı'
   if (path.startsWith(APP_ROUTES.KURULUM_SIHIRBAZI)) return 'İlk Kurulum & Yapılandırma Sihirbazı'
   if (path.startsWith(APP_ROUTES.ISLAK_IMZA)) return 'Islak İmzalı Belge Yönetimi'
   if (path.startsWith(APP_ROUTES.DEVLET_IHALE_2886)) return '2886 Satış & Kiralama Masası'
@@ -219,6 +218,7 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.BUTCE_KOD)) return 'Bütçe Kodları'
   if (path.startsWith(APP_ROUTES.TEST_EKRANLARI)) return 'Test Ekranları & Laboratuvar'
   if (path.startsWith(APP_ROUTES.PLAYGROUND)) return 'Şablon Deneme Alanı (Playground)'
+  if (path.startsWith(APP_ROUTES.ASISTAN)) return 'TEMİN Asistan'
   return 'Yeni Sekme'
 }
 

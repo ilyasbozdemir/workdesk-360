@@ -62,7 +62,6 @@ export type V2Tab =
   | "malzeme"
   | "piyasa"
   | "komisyon"
-  | "rota"
   | "notlar"
   | "belgeler"
   | "detay";

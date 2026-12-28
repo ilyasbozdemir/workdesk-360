@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
 import {
   CreditCard,
@@ -71,19 +72,10 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
 
     try {
       setIsLoading(true)
-      const queryRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT id, temin_dosya_id, belge_adi, sablon_kodu, dosya_yolu, belge_tarihi, durum, veri_json, is_signed, created_at
-         FROM DATA_TeminBelge 
-         WHERE temin_dosya_id = ?
-         ORDER BY id DESC`,
-        [activeDosyaId]
-      )
-      const allRows = Array.isArray(queryRes)
-        ? queryRes
-        : Array.isArray(queryRes?.data)
-          ? queryRes.data
-          : []
+      const queryRes = await getProcurementClient().listFaturaBelgeleri(activeDosyaId)
+      const allRows = queryRes.success && Array.isArray(queryRes.data)
+        ? (queryRes.data as unknown as Record<string, any>[])
+        : []
 
       const rows = allRows.filter((row: any) => {
         if (row?.sablon_kodu === 'fatura' || row?.sablon_kodu === 'irsaliye') return true
@@ -194,26 +186,18 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
         mimeType: fileObj.type || 'application/pdf'
       }
 
-      const insertRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `INSERT INTO DATA_TeminBelge (
-          temin_dosya_id, dosya_id, belge_adi, sablon_kodu, dosya_yolu, 
-          belge_tarihi, durum, veri_json, is_signed
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          activeDosyaId,
-          activeDosyaId,
-          fileObj.name,
-          isIrsaliye ? 'irsaliye' : 'fatura',
-          relativePath,
-          new Date().toISOString().split('T')[0],
-          'Pending',
-          JSON.stringify(initialMeta),
-          0
-        ]
-      )
-      if (!insertRes?.success) {
-        throw new Error(insertRes?.error || 'Belge kaydı veritabanına eklenemedi.')
+      const insertRes = await getProcurementClient().insertFaturaBelge({
+        dosyaId: activeDosyaId,
+        belgeAdi: fileObj.name,
+        sablonKodu: isIrsaliye ? 'irsaliye' : 'fatura',
+        dosyaYolu: relativePath,
+        belgeTarihi: new Date().toISOString().split('T')[0],
+        durum: 'Pending',
+        veriJson: JSON.stringify(initialMeta),
+        isSigned: 0
+      })
+      if (!insertRes.success) {
+        throw new Error(insertRes.error?.message || 'Belge kaydı veritabanına eklenemedi.')
       }
 
       await loadFiles()
@@ -316,13 +300,9 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
       return
 
     try {
-      const delRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM DATA_TeminBelge WHERE id = ?',
-        [file.id]
-      )
-      if (!delRes?.success) {
-        throw new Error(delRes?.error || 'Belge kaydı silinemedi.')
+      const delRes = await getProcurementClient().deleteDosyaSignedDoc(file.id)
+      if (!delRes.success) {
+        throw new Error(delRes.error?.message || 'Belge kaydı silinemedi.')
       }
 
       if (file.filePath) {
@@ -353,13 +333,12 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
         mimeType: file.mimeType
       }
 
-      const updRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminBelge SET veri_json = ? WHERE id = ?',
-        [JSON.stringify(currentMeta), file.id]
-      )
-      if (!updRes?.success) {
-        throw new Error(updRes?.error || 'Ödeme durumu güncellenemedi.')
+      const updRes = await getProcurementClient().updateFaturaBelge({
+        docId: file.id,
+        veriJson: JSON.stringify(currentMeta)
+      })
+      if (!updRes.success) {
+        throw new Error(updRes.error?.message || 'Ödeme durumu güncellenemedi.')
       }
 
       setFiles((prev) =>
@@ -386,13 +365,14 @@ export function FaturaVeIrsaliye(): React.JSX.Element {
         mimeType: editingFile.mimeType
       }
 
-      const saveRes = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'UPDATE DATA_TeminBelge SET veri_json = ?, belge_tarihi = ? WHERE id = ?',
-        [JSON.stringify(meta), editingFile.date, editingFile.id]
-      )
-      if (!saveRes?.success) {
-        throw new Error(saveRes?.error || 'Değişiklikler veritabanına kaydedilemedi.')
+      const saveRes = await getProcurementClient().updateFaturaBelge({
+        docId: editingFile.id,
+        veriJson: JSON.stringify(meta),
+        belgeTarihi: editingFile.date,
+        updateDate: true
+      })
+      if (!saveRes.success) {
+        throw new Error(saveRes.error?.message || 'Değişiklikler veritabanına kaydedilemedi.')
       }
 
       await loadFiles()

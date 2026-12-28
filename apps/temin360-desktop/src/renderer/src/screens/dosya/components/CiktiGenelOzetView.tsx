@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { getProcurementClient } from '@renderer/services/procurement/procurementClient'
 import { useNavigate } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -47,20 +48,8 @@ export const CiktiGenelOzetView: React.FC<CiktiGenelOzetViewProps> = ({ sablons 
     setLoading(true)
     try {
       const [dosyaRes, snapRes] = await Promise.all([
-        ipc.invoke(
-          'db:query',
-          `SELECT id, temin_no, konu, status, durum_asama_id, dosya_kapali_mi, tarih, updated_at
-           FROM DATA_TeminDosyasi
-           WHERE COALESCE(is_deleted, 0) = 0
-           ORDER BY id DESC
-           LIMIT 200`
-        ),
-        ipc
-          .invoke(
-            'db:query',
-            `SELECT COUNT(*) as total FROM DATA_TeminBelgeSnapshot WHERE COALESCE(is_deleted, 0) = 0`
-          )
-          .catch(() => null)
+        getProcurementClient().listDosyaOverviewSummaries(),
+        getProcurementClient().getReadySnapshotCount().catch(() => null)
       ])
 
       const rows = Array.isArray(dosyaRes)
@@ -70,12 +59,13 @@ export const CiktiGenelOzetView: React.FC<CiktiGenelOzetViewProps> = ({ sablons 
           : []
       setDosyalar(rows)
 
-      const snapRows = Array.isArray(snapRes)
-        ? snapRes
-        : snapRes?.success && Array.isArray(snapRes.data)
-          ? snapRes.data
-          : []
-      setSnapshotCount(Number(snapRows[0]?.total ?? 0) || 0)
+      const countVal =
+        typeof snapRes === 'number'
+          ? snapRes
+          : snapRes?.success && typeof snapRes.data === 'number'
+            ? snapRes.data
+            : 0
+      setSnapshotCount(Number(countVal) || 0)
     } catch {
       setDosyalar([])
     } finally {

@@ -15,7 +15,7 @@ import type {
 import {
     buildCleanClonePayload,
     type CloneDossierSource,
-    type CloneDosyaResult,
+    type CloneDossierResult,
     extractMaxTeminSeq,
     resolveCloneTargetYear,
 } from "../../../application/usecases/CloneDossier";
@@ -200,7 +200,7 @@ export class SqliteDossierCloneRepository implements IDossierCloneRepository {
 
     async cloneDossier(
         command: CloneDossierCommand,
-    ): Promise<Result<CloneDosyaResult, AppError>> {
+    ): Promise<Result<CloneDossierResult, AppError>> {
         try {
             const dbSourceRows = await this.db.query<CloneDossierSource>(
                 `SELECT * FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1`,
