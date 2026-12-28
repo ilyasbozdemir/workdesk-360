@@ -1,22 +1,28 @@
 import React from "react";
-import { Lock } from "lucide-react";
+import { Lock, LockOpen } from "lucide-react";
 
 interface ClosingBulkBarProps {
   selectedCount: number;
+  selectedOpenCount: number;
+  selectedLockedCount: number;
   allSelectedInView: boolean;
   selectableCount: number;
   onToggleSelectAll: () => void;
   onClearSelection: () => void;
   onBulkCloseAndLock: () => void;
+  onBulkUnlock: () => void;
 }
 
 export function ClosingBulkBar({
   selectedCount,
+  selectedOpenCount,
+  selectedLockedCount,
   allSelectedInView,
   selectableCount,
   onToggleSelectAll,
   onClearSelection,
   onBulkCloseAndLock,
+  onBulkUnlock,
 }: ClosingBulkBarProps): React.JSX.Element | null {
   if (selectedCount === 0) return null;
 
@@ -37,11 +43,11 @@ export function ClosingBulkBar({
           >
             {allSelectedInView
               ? "Görünümdekilerin seçimini kaldır"
-              : `Tüm açıkları seç (${selectableCount})`}
+              : `Tümünü seç (${selectableCount})`}
           </button>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <button
           type="button"
           onClick={onClearSelection}
@@ -49,14 +55,26 @@ export function ClosingBulkBar({
         >
           Seçimi Temizle
         </button>
-        <button
-          type="button"
-          onClick={onBulkCloseAndLock}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
-        >
-          <Lock className="w-3 h-3" />
-          <span>Toplu Kapat &amp; Kilitle</span>
-        </button>
+        {selectedLockedCount > 0 && (
+          <button
+            type="button"
+            onClick={onBulkUnlock}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 text-[11px] font-bold cursor-pointer transition-colors"
+          >
+            <LockOpen className="w-3 h-3" />
+            <span>Toplu Kilidi Aç ({selectedLockedCount})</span>
+          </button>
+        )}
+        {selectedOpenCount > 0 && (
+          <button
+            type="button"
+            onClick={onBulkCloseAndLock}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+          >
+            <Lock className="w-3 h-3" />
+            <span>Toplu Kapat &amp; Kilitle ({selectedOpenCount})</span>
+          </button>
+        )}
       </div>
     </div>
   );

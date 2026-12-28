@@ -54,11 +54,10 @@ export function ClosingGridView({
                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
                   <input
                     type="checkbox"
-                    disabled={item.isLocked}
                     checked={isSelected}
                     onChange={() => onToggleSelect(item.id)}
                     aria-label={`${item.teminNo} dosyasını seç`}
-                    className="rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40 shrink-0"
+                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-blue-600 shrink-0"
                   />
                   <span className="font-mono text-xs font-black text-slate-800 dark:text-slate-100 tabular-nums">
                     {item.teminNo}

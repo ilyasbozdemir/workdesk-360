@@ -124,8 +124,8 @@ export function ClosingTableView({
                 checked={allSelectedInView}
                 disabled={selectableIds.length === 0}
                 onChange={() => onToggleSelectAll(selectableIds)}
-                aria-label="Açık dosyaların tümünü seç"
-                className="rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40"
+                aria-label="Tüm dosyaları seç"
+                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-blue-600 disabled:opacity-40"
               />
             </th>
             <SortableHeader
@@ -187,11 +187,10 @@ export function ClosingTableView({
                 <td className="py-3 px-3.5">
                   <input
                     type="checkbox"
-                    disabled={item.isLocked}
                     checked={isSelected}
                     onChange={() => onToggleSelect(item.id)}
                     aria-label={`${item.teminNo} dosyasını seç`}
-                    className="rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40"
+                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-blue-600"
                   />
                 </td>
                 <td className="py-3 px-3 min-w-[220px]">

@@ -354,6 +354,32 @@ export function useDosyaKapatmaMerkeziScreen() {
     void triggerNotificationScan();
   }, [items, loadDossiers, selectedIds]);
 
+  const handleBulkUnlock = useCallback(async () => {
+    if (selectedIds.length === 0) return;
+    setError(null);
+    setStatusMessage(null);
+    let done = 0;
+    const client = getProcurementClient();
+    for (const id of selectedIds) {
+      const item = items.find((i) => i.id === id);
+      if (!item || !item.isLocked) continue;
+      try {
+        await client.setClosingDossierLock({
+          id,
+          isLocked: 0,
+          lockReason: null,
+        });
+        done++;
+      } catch {
+        // devam et
+      }
+    }
+    setSelectedIds([]);
+    setStatusMessage(`${done} dosyanın kilidi toplu olarak açıldı.`);
+    await loadDossiers();
+    void triggerNotificationScan();
+  }, [items, loadDossiers, selectedIds]);
+
   const openEkapEditor = useCallback((item: DossierClosingItem) => {
     setEkapEditing(item);
     setEkapNoInput(item.ekapNo);
@@ -458,6 +484,7 @@ export function useDosyaKapatmaMerkeziScreen() {
     handleToggleLock,
     handleCloseAndLock,
     handleBulkCloseAndLock,
+    handleBulkUnlock,
     openEkapEditor,
     closeEkapEditor,
     saveEkapInfo,

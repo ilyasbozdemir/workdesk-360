@@ -58,11 +58,10 @@ export function ClosingListView({
             <div className="flex items-start gap-3 min-w-0 flex-1">
               <input
                 type="checkbox"
-                disabled={item.isLocked}
                 checked={isSelected}
                 onChange={() => onToggleSelect(item.id)}
                 aria-label={`${item.teminNo} dosyasını seç`}
-                className="mt-1 rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40 shrink-0"
+                className="w-4 h-4 mt-1 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-blue-600 shrink-0"
               />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center flex-wrap gap-2">

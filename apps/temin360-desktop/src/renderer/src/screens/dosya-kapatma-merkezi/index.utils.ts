@@ -6,6 +6,8 @@ export type ClosingFilterTab =
   | 'all'
   | 'prior'
   | 'missing'
+  | 'missingAmount'
+  | 'missingWinner'
   | 'ekap'
   | 'ready'
   | 'legacy'
@@ -48,6 +50,8 @@ export interface ClosingStats {
   unclosed: number
   prior: number
   missing: number
+  missingAmount: number
+  missingWinner: number
   ekapPending: number
   printed: number
   unprinted: number
@@ -241,6 +245,10 @@ export function buildDossierPrintMap(
   return map
 }
 
+function hasWinnerFirm(row: Record<string, unknown>): boolean {
+  return Boolean(row.firma_id || row.kazanan_firma_id || row.kazanan_firma_adi)
+}
+
 export function computeClosingStats(
   items: DossierClosingItem[],
   printMap: Map<number, DossierPrintSummary>
@@ -248,6 +256,8 @@ export function computeClosingStats(
   const unclosed = items.filter((d) => !d.isClosed && !d.isLocked)
   const prior = unclosed.filter((d) => d.isPriorPeriod)
   const missing = items.filter((d) => !d.isLocked && d.missingItems.length > 0)
+  const missingAmount = items.filter((d) => d.amount <= 0)
+  const missingWinner = items.filter((d) => !d.isClosed && !hasWinnerFirm(d.raw))
   const ekapPending = items.filter((d) => !d.isLegacyExempt && (!d.ekapNo || !d.isEkapSent))
   const printed = items.filter((d) => (printMap.get(d.id)?.printedCount ?? 0) > 0)
   const unprinted = items.filter(
@@ -262,6 +272,8 @@ export function computeClosingStats(
     unclosed: unclosed.length,
     prior: prior.length,
     missing: missing.length,
+    missingAmount: missingAmount.length,
+    missingWinner: missingWinner.length,
     ekapPending: ekapPending.length,
     printed: printed.length,
     unprinted: unprinted.length,
@@ -286,6 +298,12 @@ export function filterClosingDossiers(
       return false
     }
     if (activeTab === 'missing' && (item.isLocked || item.missingItems.length === 0)) {
+      return false
+    }
+    if (activeTab === 'missingAmount' && item.amount > 0) {
+      return false
+    }
+    if (activeTab === 'missingWinner' && (item.isClosed || hasWinnerFirm(item.raw))) {
       return false
     }
     if (activeTab === 'ekap' && (item.isLegacyExempt || (item.ekapNo && item.isEkapSent))) {
@@ -334,6 +352,8 @@ export function buildClosingFilterTabs(
     { id: 'all', label: `Tümü (${stats.total})` },
     { id: 'prior', label: `Önceki Dönem (${stats.prior})` },
     { id: 'missing', label: `Eksik Var (${stats.missing})` },
+    { id: 'missingAmount', label: `Yaklaşık Maliyet Yok (${stats.missingAmount})` },
+    { id: 'missingWinner', label: `Yüklenici Yok (${stats.missingWinner})` },
     { id: 'ekap', label: `EKAP Bekleyen (${stats.ekapPending})` },
     { id: 'ready', label: `Kilide Hazır (${stats.ready})` },
     { id: 'legacy', label: `Aktarılanlar (${stats.legacy})` },

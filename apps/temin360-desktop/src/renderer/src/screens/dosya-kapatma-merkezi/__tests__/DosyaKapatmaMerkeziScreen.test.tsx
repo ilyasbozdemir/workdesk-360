@@ -145,7 +145,7 @@ describe('DosyaKapatmaMerkeziScreen', () => {
     expect(rows[2].textContent).toContain('2026/002')
 
     // Click table header to toggle amount back to DESC
-    fireEvent.click(screen.getByRole('button', { name: /Yaklaşık Maliyet/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Yaklaşık Maliyet$/i }))
     rows = screen.getAllByRole('row')
     expect(rows[1].textContent).toContain('2026/002')
 
@@ -275,7 +275,7 @@ describe('DosyaKapatmaMerkeziScreen', () => {
     })
   })
 
-  it('selects and deselects all unlocked dossiers from the table header checkbox', async () => {
+  it('selects and deselects all dossiers including locked ones and shows bulk actions', async () => {
     render(<DosyaKapatmaMerkeziScreen />)
 
     await waitFor(() => {
@@ -283,20 +283,24 @@ describe('DosyaKapatmaMerkeziScreen', () => {
       expect(screen.getByText('2026/002')).toBeTruthy()
     })
 
-    const selectAll = screen.getByLabelText('Açık dosyaların tümünü seç') as HTMLInputElement
+    const selectAll = screen.getByLabelText('Tüm dosyaları seç') as HTMLInputElement
     expect(selectAll.checked).toBe(false)
 
-    // Select all unlocked (only id 1 / 2026/001 is unlocked; id 2 / 2026/002 is locked)
+    // Select all (both open id 1 and locked id 2)
     fireEvent.click(selectAll)
     expect(selectAll.checked).toBe(true)
     expect((screen.getByLabelText('2026/001 dosyasını seç') as HTMLInputElement).checked).toBe(true)
-    expect((screen.getByLabelText('2026/002 dosyasını seç') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByLabelText('2026/002 dosyasını seç') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText('2026/002 dosyasını seç') as HTMLInputElement).disabled).toBe(false)
     expect(screen.getByText('dosya seçildi')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Toplu Kapat & Kilitle \(1\)/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Toplu Kilidi Aç \(1\)/i })).toBeTruthy()
 
     // Deselect all
     fireEvent.click(selectAll)
     expect(selectAll.checked).toBe(false)
     expect((screen.getByLabelText('2026/001 dosyasını seç') as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText('2026/002 dosyasını seç') as HTMLInputElement).checked).toBe(false)
     expect(screen.queryByText('dosya seçildi')).toBeNull()
   })
 })
