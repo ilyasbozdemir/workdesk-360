@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Wallet, Download, Printer, ShieldAlert, CheckCircle2, ArrowRight } from 'lucide-react'
 import { ButceOdenekKayit } from './ButceOdenekModal'
 import { exportCsv } from '../../../utils/csvExport'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 const fmt = (n: number) =>
   n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
@@ -19,39 +20,17 @@ export const ButceOdenekView: React.FC<ButceOdenekViewProps> = ({ yil }) => {
     if (typeof window === 'undefined' || !window.electron?.ipcRenderer) return
     setLoading(true)
     try {
-      // 1. Ödenek Tanımlarını Çek
-      const odenekRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT * FROM TANIM_ButceOdenek WHERE butce_yili = ? ORDER BY butce_kodu ASC`,
-        [parseInt(yil, 10) || 2026]
-      )
-
-      // 2. Gerçekleşen 22/d Harcamalarını Bütçe Kodu Bazında Grupla
-      const harcamaRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          COALESCE(d.odenek_kalemi, d.odenek_tertibi, '03.2.1.01') as kod,
-          SUM(COALESCE((SELECT SUM(miktar * birim_fiyat) FROM DATA_TeminKalem WHERE (temin_dosya_id = d.id OR dosya_id = d.id)), 0)) as toplam
-         FROM DATA_TeminDosyasi d
-         WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-           AND (d.butce_yili = ? OR d.tarih LIKE ?)
-         GROUP BY kod`,
-        [yil, `${yil}%`]
-      )
-
+      const bundleRes = await getProcurementClient().getRaporButceOdenekBundle(yil)
       const map: Record<string, number> = {}
-      if (harcamaRes.success && Array.isArray(harcamaRes.data)) {
-        for (const row of harcamaRes.data) {
+      if (bundleRes.success && bundleRes.data) {
+        for (const row of bundleRes.data.harcamalar) {
           if (row.kod) map[row.kod] = Number(row.toplam) || 0
         }
-      }
-      setHarcamalarMap(map)
-
-      if (odenekRes.success && Array.isArray(odenekRes.data)) {
-        setOdenekler(odenekRes.data)
+        setOdenekler(bundleRes.data.odenekler as ButceOdenekKayit[])
       } else {
         setOdenekler([])
       }
+      setHarcamalarMap(map)
     } catch (err) {
       console.error('Error loading budget allowances:', err)
       setOdenekler([])

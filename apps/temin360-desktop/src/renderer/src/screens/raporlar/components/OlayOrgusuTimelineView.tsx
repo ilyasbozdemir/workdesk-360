@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { exportCsv } from '../../../utils/csvExport'
 import type { RaporFilters } from '../index.hooks'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 const fmt = (n: number): string =>
   (n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
@@ -73,77 +74,7 @@ export const OlayOrgusuTimelineView: React.FC<OlayOrgusuTimelineViewProps> = ({ 
     setLoading(true)
 
     try {
-      // 1. Ana dosyaları ve özetlerini çek
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          d.id,
-          COALESCE(NULLIF(d.temin_no, ''), '#' || d.id) as dosya_no,
-          d.temin_no,
-          COALESCE(NULLIF(d.konu, ''), 'İsimsiz Temin') as is_adi,
-          d.konu,
-          COALESCE(b.birim_adi, b.ad, d.birim, d.harcama_birimi, 'Genel İdare') as birim,
-          d.birim_id,
-          COALESCE(NULLIF(d.tur, ''), 'mal') as alim_turu,
-          COALESCE(d.butce_yili, CAST(strftime('%Y', COALESCE(d.dosya_acilis_tarihi, d.created_at, 'now')) AS INTEGER)) as butce_yili,
-          d.dosya_acilis_tarihi,
-          d.temin_tarihi,
-          d.teslim_tarihi,
-          d.created_at,
-          d.updated_at,
-          COALESCE(d.status, 'devam_ediyor') as durum,
-          d.status,
-          COALESCE(d.yaklasik_maliyet, 0) as yaklasik_maliyet,
-          COALESCE(d.net_odenen, 0) as net_odenen,
-          (
-            SELECT COUNT(k.id) 
-            FROM DATA_TeminKalem k 
-            WHERE k.temin_dosya_id = d.id OR k.dosya_id = d.id
-          ) as kalem_sayisi,
-          (
-            SELECT COUNT(f.id) 
-            FROM DATA_TeminFirma f 
-            WHERE f.temin_dosya_id = d.id AND COALESCE(f.aktif_mi, 1) = 1
-          ) as firma_sayisi,
-          COALESCE(
-            (
-              SELECT COALESCE(tf.unvan, f.unvan)
-              FROM DATA_TeminFirma f
-              LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-              WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
-              LIMIT 1
-            ),
-            (
-              SELECT tf.unvan FROM TANIM_Firma tf WHERE tf.id = d.firma_id LIMIT 1
-            )
-          ) as kazanan_firma,
-          COALESCE(
-            (
-              SELECT tf.vergi_no
-              FROM DATA_TeminFirma f
-              LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-              WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
-              LIMIT 1
-            ),
-            (
-              SELECT tf.vergi_no FROM TANIM_Firma tf WHERE tf.id = d.firma_id LIMIT 1
-            )
-          ) as kazanan_vkn,
-          COALESCE(
-            (
-              SELECT ROUND(COALESCE(f.teklif_toplami_kurus, 0) / 100.0, 2)
-              FROM DATA_TeminFirma f
-              WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
-              LIMIT 1
-            ),
-            d.net_odenen,
-            0
-          ) as kazanan_teklif
-        FROM DATA_TeminDosyasi d
-        LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-        WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-        ORDER BY d.id DESC`
-      )
+      const res = await getProcurementClient().listRaporOlayOrgusu()
 
       if (res.success && Array.isArray(res.data)) {
         const mapped: DosyaOlayOrgusuItem[] = res.data.map((r: any) => {

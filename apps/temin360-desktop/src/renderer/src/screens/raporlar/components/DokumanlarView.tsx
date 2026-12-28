@@ -16,6 +16,7 @@ import { useDokumanlarRaporu, RaporDokumanItem } from '../useDokumanlarRaporu'
 import { DokumanEkleModal } from './DokumanEkleModal'
 import { exportCsv } from '../../../utils/csvExport'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 interface DokumanlarViewProps {
   filters: RaporFilters
@@ -63,14 +64,10 @@ export function DokumanlarView({ filters }: DokumanlarViewProps): React.JSX.Elem
       }))
     )
       return
-    const delRes = await window.electron?.ipcRenderer?.invoke(
-      'db:run',
-      'DELETE FROM DATA_TeminBelge WHERE id = ?',
-      [id]
-    )
-    if (delRes && delRes.success === false) {
+    const delRes = await getProcurementClient().deleteRaporDokuman(id)
+    if (!delRes.success) {
       await dialogs.alert({
-        message: delRes.error || 'Doküman kaydı silinemedi.',
+        message: delRes.error.message || 'Doküman kaydı silinemedi.',
         variant: 'danger'
       })
       return

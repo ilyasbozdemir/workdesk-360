@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 export interface RaporDosyaItem {
   id: number
@@ -49,63 +50,9 @@ export function useRaporlarData(filtersOrYear: string | RaporFilters, ay?: strin
     setError(null)
 
     try {
-      const dateCol =
-        filters.tarihEsasi === 'acilis'
-          ? 'COALESCE(d.dosya_acilis_tarihi, substr(d.created_at, 1, 10))'
-          : 'COALESCE(d.temin_tarihi, d.dosya_acilis_tarihi, substr(d.created_at, 1, 10))'
-
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          d.id,
-          COALESCE(NULLIF(d.temin_no, ''), '#' || d.id) as dosya_no,
-          d.temin_no,
-          COALESCE(NULLIF(d.konu, ''), 'İsimsiz Alım') as is_adi,
-          d.konu,
-          d.tur,
-          COALESCE(NULLIF(d.tur, ''), 'mal') as alim_turu,
-          d.temin_tarihi,
-          d.dosya_acilis_tarihi,
-          ${dateCol} as aktif_tarih,
-          d.butce_yili,
-          COALESCE(d.butce_kodu, d.e_butce, '') as odenek_tertibi,
-          COALESCE(b.birim_adi, b.ad, d.birim, d.harcama_birimi, '') as birim,
-          d.birim_id,
-          COALESCE(d.status, 'devam_ediyor') as durum,
-          COALESCE(d.ihale_sekli, '4734 Sayılı Kanun Md. 22/d') as madde,
-          d.created_at,
-          COALESCE(d.yaklasik_maliyet, 0) as yaklasik_maliyet,
-          COALESCE(d.net_odenen, 0) as net_odenen,
-          COALESCE(
-            (
-              SELECT ROUND(f.teklif_toplami_kurus / 100.0, 2)
-              FROM DATA_TeminFirma f 
-              WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
-              LIMIT 1
-            ),
-            d.net_odenen,
-            d.yaklasik_maliyet,
-            0
-          ) as toplam_tutar,
-          (
-            SELECT COALESCE(tf.unvan, f.unvan)
-            FROM DATA_TeminFirma f
-            LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-            WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
-            LIMIT 1
-          ) as kazanan_firma,
-          (
-            SELECT tf.vergi_no
-            FROM DATA_TeminFirma f
-            LEFT JOIN TANIM_Firma tf ON tf.id = f.firma_id
-            WHERE f.temin_dosya_id = d.id AND f.teklif_durumu = 'Kazandı' AND COALESCE(f.aktif_mi, 1) = 1
-            LIMIT 1
-          ) as kazanan_vkn
-        FROM DATA_TeminDosyasi d
-        LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-        WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-        ORDER BY d.id DESC`
-      )
+      const res = await getProcurementClient().listRaporDosyalar({
+        tarihEsasi: filters.tarihEsasi
+      })
 
       if (res.success && Array.isArray(res.data)) {
         const units = new Set<string>()

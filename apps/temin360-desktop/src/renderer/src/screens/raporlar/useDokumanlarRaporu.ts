@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { RaporFilters } from './index.hooks'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 export interface RaporDokumanItem {
   id: number
@@ -27,25 +28,7 @@ export function useDokumanlarRaporu(filters: RaporFilters, searchTerm: string = 
     setError(null)
 
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT 
-          b.id,
-          b.temin_dosya_id,
-          COALESCE(d.dosya_no, d.temin_no, '#' || d.id) as ihale_no,
-          COALESCE(d.is_adi, d.dosya_adi, d.konu, 'İsimsiz İhale / Temin') as ihale_adi,
-          b.belge_adi as dosya_adi,
-          b.dosya_yolu,
-          b.imzali_dosya_yolu,
-          b.is_signed,
-          COALESCE(b.belge_tarihi, b.created_at, d.temin_tarihi, d.created_at) as eklenme_tarihi,
-          d.butce_yili,
-          d.birim
-        FROM DATA_TeminBelge b
-        LEFT JOIN DATA_TeminDosyasi d ON (d.id = b.temin_dosya_id OR d.id = b.dosya_id)
-        WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
-        ORDER BY b.id DESC`
-      )
+      const res = await getProcurementClient().listRaporDokumanlar()
 
       if (res.success && Array.isArray(res.data)) {
         const mapped: RaporDokumanItem[] = res.data.map((r: any) => {
