@@ -31,21 +31,23 @@ import {
   type PdfRenderFn
 } from '../services/TeminDocumentPipelineService'
 import { validateIpcSender } from './utils/senderGuard'
-import { registerIhtiyacRaporuIpc } from './ihtiyacRaporu.ipc'
-import { registerBirimlerIpc } from './birimler.ipc'
-import { registerMaliYonetimIpc } from './maliYonetim.ipc'
-import { registerKurumIpc } from './kurum.ipc'
-import { registerButceKodIpc } from './butceKod.ipc'
-import { registerDenetimMasasiIpc } from './denetimMasasi.ipc'
-import { registerDosyaKapatmaIpc } from './dosyaKapatma.ipc'
+import { registerIhtiyacRaporuIpc } from './requirementReport.ipc'
+import { registerBirimlerIpc } from './unit.ipc'
+import { registerMaliYonetimIpc } from './financeManagement.ipc'
+import { registerKurumIpc } from './institution.ipc'
+import { registerButceKodIpc } from './budgetCode.ipc'
+import { registerDenetimMasasiIpc } from './auditDesk.ipc'
+import { registerDosyaKapatmaIpc } from './dossierClosing.ipc'
 import { registerSuppliersIpc } from './suppliers.ipc'
-import { registerDosyaDetailIpc } from './dosyaDetail.ipc'
+import { registerDosyaDetailIpc } from './dossierDetail.ipc'
 import { registerHomeIpc } from './home.ipc'
 import { registerCommissionIpc } from './commission.ipc'
 import { registerKurulumIpc } from './kurulum.ipc'
 import { registerMalzemelerIpc } from './malzemeler.ipc'
 import { registerNotlarIpc } from './notlar.ipc'
 import { registerOkasKodIpc } from './okaskod.ipc'
+import { registerKurulumIpc } from './setup.ipc'
+import { registerOlcuBirimleriIpc } from './olcubirimleri.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -551,6 +553,7 @@ export function registerProcurementIpc(options?: {
   registerMalzemelerIpc({
   registerNotlarIpc({
   registerOkasKodIpc({
+  registerOlcuBirimleriIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

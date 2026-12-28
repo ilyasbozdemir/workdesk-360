@@ -260,6 +260,13 @@ export const IPC_PROCUREMENT_CHANNELS = {
     OKASKOD_LIST: "procurement:okaskod:list",
     OKASKOD_ADD: "procurement:okaskod:add",
     OKASKOD_DELETE: "procurement:okaskod:delete",
+    // Ölçü Birimleri & Dönüşümleri Kanalları
+    OLCUBIRIMI_LIST: "procurement:olcubirimi:list",
+    OLCUBIRIMI_SAVE: "procurement:olcubirimi:save",
+    OLCUBIRIMI_DELETE: "procurement:olcubirimi:delete",
+    BIRIM_DONUSUM_LIST: "procurement:olcubirimi:list-donusumler",
+    BIRIM_DONUSUM_SAVE: "procurement:olcubirimi:save-donusum",
+    BIRIM_DONUSUM_DELETE: "procurement:olcubirimi:delete-donusum",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1357,6 +1364,36 @@ export interface OkasKodDto {
     grup: string | null;
     sinif: string | null;
     aciklama: string;
+export interface OlcuBirimiDto {
+    id: number;
+    ad: string;
+    kisa_ad?: string | null;
+    kategori?: string | null;
+    sembol?: string | null;
+    donusum_faktoru?: number | null;
+    temel_birim_mi?: number | null;
+    donusum_tipi?: string | null;
+    ondalik_basamak?: number | null;
+    iliskili_birimler?: string | null;
+    aciklama?: string | null;
+    aktif_mi: number;
+    created_at?: string;
+}
+
+export interface BirimDonusumDto {
+    id: number;
+    kaynak_birim_id: number;
+    hedef_birim_id: number;
+    kaynak_ad?: string;
+    kaynak_kisa_ad?: string;
+    hedef_ad?: string;
+    hedef_kisa_ad?: string;
+    donusum_faktoru?: number | null;
+    formul?: string | null;
+    ters_formul?: string | null;
+    aciklama?: string | null;
+    aktif_mi: number;
+    created_at?: string;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3838,6 +3875,51 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OKASKOD_DELETE, {
                 id,
             });
+        async listOlcuBirimleri(): Promise<
+            ProcurementIpcResponse<OlcuBirimiDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.OLCUBIRIMI_LIST,
+            );
+        },
+        async saveOlcuBirimi(
+            input: Partial<OlcuBirimiDto>,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.OLCUBIRIMI_SAVE,
+                input,
+            );
+        },
+        async deleteOlcuBirimi(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.OLCUBIRIMI_DELETE,
+                { id },
+            );
+        },
+        async listBirimDonusumleri(): Promise<
+            ProcurementIpcResponse<BirimDonusumDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIM_DONUSUM_LIST,
+            );
+        },
+        async saveBirimDonusum(
+            input: Partial<BirimDonusumDto>,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIM_DONUSUM_SAVE,
+                input,
+            );
+        },
+        async deleteBirimDonusum(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.BIRIM_DONUSUM_DELETE,
+                { id },
+            );
         },
     };
 }

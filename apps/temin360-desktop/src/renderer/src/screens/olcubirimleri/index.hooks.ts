@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { calistirFormul } from '@renderer/utils/engine/formulaParser'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 export interface OlcuBirimi {
   id: number
@@ -49,11 +50,8 @@ export function useOlcuBirimleri() {
   return useQuery({
     queryKey: ['olcu-birimleri'],
     queryFn: async (): Promise<OlcuBirimi[]> => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_OlcuBirimi ORDER BY kategori ASC, temel_birim_mi DESC, ad ASC'
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().listOlcuBirimleri()
+      if (!res.success) throw new Error(res.error.message)
       return res.data
     }
   })
@@ -64,64 +62,8 @@ export function useSaveOlcuBirimi() {
 
   return useMutation({
     mutationFn: async (birim: Partial<OlcuBirimi>) => {
-      let res
-      if (birim.id) {
-        // Update
-        res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `UPDATE TANIM_OlcuBirimi SET
-            ad = ?,
-            kisa_ad = ?,
-            kategori = ?,
-            sembol = ?,
-            donusum_faktoru = ?,
-            temel_birim_mi = ?,
-            donusum_tipi = ?,
-            ondalik_basamak = ?,
-            iliskili_birimler = ?,
-            aciklama = ?,
-            aktif_mi = ?
-          WHERE id = ?`,
-          [
-            birim.ad,
-            birim.kisa_ad || null,
-            birim.kategori || 'Adet/Miktar',
-            birim.sembol || null,
-            birim.donusum_faktoru ?? 1.0,
-            birim.temel_birim_mi ? 1 : 0,
-            birim.donusum_tipi || 'linear',
-            birim.ondalik_basamak ?? 2,
-            birim.iliskili_birimler || null,
-            birim.aciklama || null,
-            birim.aktif_mi ?? 1,
-            birim.id
-          ]
-        )
-      } else {
-        // Insert
-        res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO TANIM_OlcuBirimi (
-            ad, kisa_ad, kategori, sembol, donusum_faktoru,
-            temel_birim_mi, donusum_tipi, ondalik_basamak,
-            iliskili_birimler, aciklama, aktif_mi
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            birim.ad,
-            birim.kisa_ad || null,
-            birim.kategori || 'Adet/Miktar',
-            birim.sembol || null,
-            birim.donusum_faktoru ?? 1.0,
-            birim.temel_birim_mi ? 1 : 0,
-            birim.donusum_tipi || 'linear',
-            birim.ondalik_basamak ?? 2,
-            birim.iliskili_birimler || null,
-            birim.aciklama || null,
-            birim.aktif_mi ?? 1
-          ]
-        )
-      }
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().saveOlcuBirimi(birim)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {
@@ -136,34 +78,8 @@ export function useDeleteOlcuBirimi() {
 
   return useMutation({
     mutationFn: async (id: number) => {
-      const birimRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT ad FROM TANIM_OlcuBirimi WHERE id = ?',
-        [id]
-      )
-
-      if (birimRes.success && birimRes.data && birimRes.data.length > 0) {
-        const ad = birimRes.data[0].ad
-        const checkRes = await window.electron.ipcRenderer.invoke(
-          'db:query',
-          'SELECT COUNT(*) as count FROM TANIM_Kalem WHERE birim = ?',
-          [ad]
-        )
-        if (checkRes.success && checkRes.data && checkRes.data[0].count > 0) {
-          throw new Error(
-            'Bu ölçü birimi ' +
-              checkRes.data[0].count +
-              ' adet malzemede kullanıldığı için silinemez! Bunun yerine "Pasif" duruma getirebilirsiniz.'
-          )
-        }
-      }
-
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM TANIM_OlcuBirimi WHERE id = ?',
-        [id]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().deleteOlcuBirimi(id)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {
@@ -177,17 +93,8 @@ export function useBirimDonusumleri() {
   return useQuery({
     queryKey: ['birim-donusumleri'],
     queryFn: async (): Promise<BirimDonusum[]> => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        `SELECT d.*, 
-                kb.ad as kaynak_ad, kb.kisa_ad as kaynak_kisa_ad,
-                hb.ad as hedef_ad, hb.kisa_ad as hedef_kisa_ad
-         FROM TANIM_BirimDonusum d
-         JOIN TANIM_OlcuBirimi kb ON d.kaynak_birim_id = kb.id
-         JOIN TANIM_OlcuBirimi hb ON d.hedef_birim_id = hb.id
-         ORDER BY d.id DESC`
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().listBirimDonusumleri()
+      if (!res.success) throw new Error(res.error.message)
       return res.data
     }
   })
@@ -198,49 +105,8 @@ export function useSaveBirimDonusum() {
 
   return useMutation({
     mutationFn: async (donusum: Partial<BirimDonusum>) => {
-      let res
-      if (donusum.id) {
-        res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `UPDATE TANIM_BirimDonusum SET
-            kaynak_birim_id = ?,
-            hedef_birim_id = ?,
-            donusum_faktoru = ?,
-            formul = ?,
-            ters_formul = ?,
-            aciklama = ?,
-            aktif_mi = ?
-          WHERE id = ?`,
-          [
-            donusum.kaynak_birim_id,
-            donusum.hedef_birim_id,
-            donusum.donusum_faktoru ?? null,
-            donusum.formul || null,
-            donusum.ters_formul || null,
-            donusum.aciklama || null,
-            donusum.aktif_mi ?? 1,
-            donusum.id
-          ]
-        )
-      } else {
-        res = await window.electron.ipcRenderer.invoke(
-          'db:run',
-          `INSERT INTO TANIM_BirimDonusum (
-            kaynak_birim_id, hedef_birim_id, donusum_faktoru,
-            formul, ters_formul, aciklama, aktif_mi
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [
-            donusum.kaynak_birim_id,
-            donusum.hedef_birim_id,
-            donusum.donusum_faktoru ?? null,
-            donusum.formul || null,
-            donusum.ters_formul || null,
-            donusum.aciklama || null,
-            donusum.aktif_mi ?? 1
-          ]
-        )
-      }
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().saveBirimDonusum(donusum)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {
@@ -254,12 +120,8 @@ export function useDeleteBirimDonusum() {
 
   return useMutation({
     mutationFn: async (id: number) => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM TANIM_BirimDonusum WHERE id = ?',
-        [id]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().deleteBirimDonusum(id)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: () => {
