@@ -138,4 +138,16 @@ export function registerSystemIpc(deps: SystemIpcDeps): void {
   targetIpc.handle(IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_EXECUTE_TX, (event, payload: { queries: Array<{ sql: string; params?: unknown[] }> }) =>
     handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_EXECUTE_TX, () => repo.systemHariciExecuteTx(payload))
   )
+
+  targetIpc.handle(IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_GET_DOSSIER_LOCK, (event, payload: { id: number }) =>
+    handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_GET_DOSSIER_LOCK, () => repo.systemHariciGetDossierLock(payload))
+  )
+
+  targetIpc.handle(IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_LIST_TEMIN_NUMBERS, (event, payload: { butceYili: number }) =>
+    handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_LIST_TEMIN_NUMBERS, () => repo.systemHariciListTeminNumbers(payload))
+  )
+
+  targetIpc.handle(IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_SYNC_IHTIYAC_RAPORU, (event, payload: Parameters<typeof repo.systemHariciSyncIhtiyacRaporu>[0]) =>
+    handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_SYNC_IHTIYAC_RAPORU, () => repo.systemHariciSyncIhtiyacRaporu(payload))
+  )
 }

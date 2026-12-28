@@ -184,12 +184,18 @@ describe('hariciAktarimService', () => {
       let capturedTxQueries: Array<{ sql: string; params?: unknown[] }> = []
 
       mockInvoke.mockImplementation(async (channel: string, arg1: unknown) => {
-        if (channel === 'db:transaction') {
-          capturedTxQueries = arg1 as Array<{ sql: string; params?: unknown[] }>
-          return { success: true, changes: capturedTxQueries.length }
+        if (channel === 'procurement:system:harici-execute-tx') {
+          capturedTxQueries = (arg1 as { queries: Array<{ sql: string; params?: unknown[] }> }).queries
+          return { success: true, data: { rootInsertRowid: 20, lastInsertRowid: 20 } }
         }
-        if (channel === 'db:run') {
-          return { success: true, lastInsertRowid: 20, changes: 1 }
+        if (channel === 'procurement:system:harici-get-dossier-lock') {
+          return { success: true, data: null }
+        }
+        if (channel === 'procurement:system:harici-list-temin-numbers') {
+          return { success: true, data: [] }
+        }
+        if (channel === 'procurement:system:harici-sync-ihtiyac-raporu') {
+          return { success: true, data: { action: 'none' } }
         }
         return { success: true }
       })
@@ -209,8 +215,10 @@ describe('hariciAktarimService', () => {
       expect(syncResult.offersCount).toBe(2)
       expect(syncResult.commissionsCount).toBe(6)
 
-      // db:transaction çağrısının yapıldığını doğrula
-      const txCall = mockInvoke.mock.calls.find(([channel]) => channel === 'db:transaction')
+      // procurement:system:harici-execute-tx çağrısının yapıldığını doğrula
+      const txCall = mockInvoke.mock.calls.find(
+        ([channel]) => channel === 'procurement:system:harici-execute-tx'
+      )
       expect(txCall).toBeDefined()
 
       // Header update, kalemler ve DATA_TeminKalemTeklif sorgularının transaction'a dahil edildiğini doğrula
@@ -228,8 +236,14 @@ describe('hariciAktarimService', () => {
       const data = parsed.data!
 
       mockInvoke.mockImplementation(async (channel: string) => {
-        if (channel === 'db:transaction') {
-          return { success: false, error: 'FOREIGN KEY constraint failed' }
+        if (channel === 'procurement:system:harici-execute-tx') {
+          return {
+            success: false,
+            error: { code: 'SQL_ERROR', message: 'FOREIGN KEY constraint failed' }
+          }
+        }
+        if (channel === 'procurement:system:harici-get-dossier-lock') {
+          return { success: true, data: null }
         }
         return { success: true }
       })
@@ -252,9 +266,15 @@ describe('hariciAktarimService', () => {
 
       let capturedTxQueries: Array<{ sql: string; params?: unknown[] }> = []
       mockInvoke.mockImplementation(async (channel: string, arg1: unknown) => {
-        if (channel === 'db:transaction') {
-          capturedTxQueries = arg1 as Array<{ sql: string; params?: unknown[] }>
-          return { success: true }
+        if (channel === 'procurement:system:harici-execute-tx') {
+          capturedTxQueries = (arg1 as { queries: Array<{ sql: string; params?: unknown[] }> }).queries
+          return { success: true, data: { rootInsertRowid: 20, lastInsertRowid: 20 } }
+        }
+        if (channel === 'procurement:system:harici-get-dossier-lock') {
+          return { success: true, data: null }
+        }
+        if (channel === 'procurement:system:harici-sync-ihtiyac-raporu') {
+          return { success: true, data: { action: 'none' } }
         }
         return { success: true }
       })
@@ -279,14 +299,14 @@ describe('hariciAktarimService', () => {
       const data = parsed.data!
 
       mockInvoke.mockImplementation(async (channel: string) => {
-        if (channel === 'db:query') {
-          return [{ next_id: 999 }]
+        if (channel === 'procurement:system:harici-list-temin-numbers') {
+          return { success: true, data: [] }
         }
-        if (channel === 'db:run') {
-          return { success: true, lastInsertRowid: 999, changes: 1 }
+        if (channel === 'procurement:system:harici-sync-ihtiyac-raporu') {
+          return { success: true, data: { action: 'none' } }
         }
-        if (channel === 'db:transaction') {
-          return { success: true, rootInsertRowid: 999, lastInsertRowid: 999 }
+        if (channel === 'procurement:system:harici-execute-tx') {
+          return { success: true, data: { rootInsertRowid: 999, lastInsertRowid: 999 } }
         }
         return { success: true }
       })

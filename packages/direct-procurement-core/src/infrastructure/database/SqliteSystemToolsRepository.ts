@@ -399,4 +399,304 @@ export class SqliteSystemToolsRepository {
         const id = Number(idRows[0]?.id ?? 0)
         return { rootInsertRowid: id, lastInsertRowid: id }
     }
+
+    async systemHariciGetDossierLock(payload: { id: number }): Promise<{
+        is_locked?: number | boolean | null
+        lock_reason?: string | null
+        temin_no?: string | null
+        kayit_kaynagi?: string | null
+    } | null> {
+        const rows = await this.sqlExecutor.query<{
+            is_locked?: number | boolean | null
+            lock_reason?: string | null
+            temin_no?: string | null
+            kayit_kaynagi?: string | null
+        }>(
+            'SELECT is_locked, lock_reason, temin_no, kayit_kaynagi FROM DATA_TeminDosyasi WHERE id = ?',
+            [payload.id]
+        )
+        return rows[0] ?? null
+    }
+
+    async systemHariciListTeminNumbers(payload: { butceYili: number }): Promise<
+        Array<{ temin_no?: string | null; kaynak_kayit_id?: string | null }>
+    > {
+        return await this.sqlExecutor.query<{
+            temin_no?: string | null
+            kaynak_kayit_id?: string | null
+        }>(
+            'SELECT temin_no, kaynak_kayit_id FROM DATA_TeminDosyasi WHERE is_deleted = 0 AND butce_yili = ?',
+            [payload.butceYili]
+        )
+    }
+
+    async systemHariciSyncIhtiyacRaporu(payload: {
+        dosyaId: number
+        butceYili?: string | number | null
+        dosyaNo?: string | null
+        dogrudanTeminNumarasi?: string | null
+        isinAdi?: string | null
+        aciklama?: string | null
+        ihalesiYapilacakBirim?: string | null
+        dosyaAcilisTarihi?: string | null
+        itemType: string
+        calculatedYaklasikMaliyet: number
+        materials: Array<{
+            siraNo?: number
+            malzemeAdi: string
+            birimi?: string | null
+            miktar?: number | null
+            kdvOrani?: number | null
+            tasinirKodu?: string | null
+            okasKodu?: string | null
+            ozelligi?: string | null
+            fiyatKaynagi?: string | null
+            birimFiyat?: number | null
+        }>
+    }): Promise<{
+        action: 'linked_existing' | 'created_new' | 'none'
+        raporNo?: string
+        raporId?: number
+        message?: string
+    }> {
+        await this.sqlExecutor.transaction([
+            {
+                sql: `CREATE TABLE IF NOT EXISTS DATA_IhtiyacRaporu (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  rapor_no TEXT NOT NULL UNIQUE,
+                  baslik TEXT NOT NULL,
+                  gerekce TEXT,
+                  birim_id INTEGER,
+                  birim_adi TEXT,
+                  talep_eden_personel_id INTEGER,
+                  talep_eden_personel TEXT,
+                  talep_eden_unvan TEXT,
+                  durum TEXT DEFAULT 'taslak',
+                  temin_dosya_id INTEGER,
+                  tarih DATE DEFAULT CURRENT_DATE,
+                  onay_tarihi DATE,
+                  tahmini_butce REAL DEFAULT 0,
+                  notlar TEXT,
+                  evrak_sayisi TEXT,
+                  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )`,
+                params: []
+            },
+            {
+                sql: `CREATE TABLE IF NOT EXISTS DATA_IhtiyacRaporuKalem (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  rapor_id INTEGER NOT NULL,
+                  sira_no INTEGER,
+                  kalem_adi TEXT NOT NULL,
+                  tipi TEXT DEFAULT 'Mal',
+                  birim TEXT DEFAULT 'Adet',
+                  miktar REAL NOT NULL DEFAULT 1,
+                  kdv_orani REAL DEFAULT 20,
+                  tasinir_kodu TEXT,
+                  okas_kodu TEXT,
+                  poz_no TEXT,
+                  aciklama TEXT,
+                  tahmini_birim_fiyat REAL DEFAULT 0,
+                  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )`,
+                params: []
+            }
+        ])
+
+        const incomingMaterials = payload.materials || []
+        if (incomingMaterials.length === 0) {
+            return { action: 'none' }
+        }
+
+        const materialNames = incomingMaterials
+            .map((m) => m.malzemeAdi && m.malzemeAdi.trim())
+            .filter(Boolean)
+
+        let matchedRapor: {
+            id: number
+            rapor_no: string
+            baslik: string
+            temin_dosya_id: number | null
+        } | null = null
+
+        if (payload.dosyaId) {
+            const linkedRows = await this.sqlExecutor.query<{
+                id: number
+                rapor_no: string
+                baslik: string
+                temin_dosya_id: number | null
+            }>(
+                'SELECT id, rapor_no, baslik, temin_dosya_id FROM DATA_IhtiyacRaporu WHERE temin_dosya_id = ? LIMIT 1',
+                [payload.dosyaId]
+            )
+            if (linkedRows.length > 0) {
+                matchedRapor = linkedRows[0]
+            }
+        }
+
+        if (!matchedRapor && materialNames.length > 0) {
+            const placeholders = materialNames.map(() => '?').join(', ')
+            const commonRows = await this.sqlExecutor.query<{
+                id: number
+                rapor_no: string
+                baslik: string
+                temin_dosya_id: number | null
+            }>(
+                `SELECT r.id, r.rapor_no, r.baslik, r.temin_dosya_id, COUNT(k.id) as ortak_sayisi
+                 FROM DATA_IhtiyacRaporu r
+                 JOIN DATA_IhtiyacRaporuKalem k ON k.rapor_id = r.id
+                 WHERE LOWER(TRIM(k.kalem_adi)) IN (${placeholders})
+                 GROUP BY r.id
+                 ORDER BY ortak_sayisi DESC, r.id DESC
+                 LIMIT 1`,
+                materialNames.map((n) => n.toLowerCase())
+            )
+            if (commonRows.length > 0) {
+                matchedRapor = commonRows[0]
+            }
+        }
+
+        const itemType = payload.itemType || 'Mal'
+
+        if (matchedRapor) {
+            const existingRows = await this.sqlExecutor.query<{ ad: string }>(
+                'SELECT LOWER(TRIM(kalem_adi)) as ad FROM DATA_IhtiyacRaporuKalem WHERE rapor_id = ?',
+                [matchedRapor.id]
+            )
+            const existingNameSet = new Set(existingRows.map((r) => String(r.ad).toLowerCase()))
+
+            const maxRows = await this.sqlExecutor.query<{ max_sira: number }>(
+                'SELECT COALESCE(MAX(sira_no), 0) as max_sira FROM DATA_IhtiyacRaporuKalem WHERE rapor_id = ?',
+                [matchedRapor.id]
+            )
+            let currentSira = Number(maxRows[0]?.max_sira || 0)
+
+            const statements: Array<{ sql: string; params: unknown[] }> = [
+                {
+                    sql: `UPDATE DATA_IhtiyacRaporu
+                          SET temin_dosya_id = ?, durum = 'dosyaya_aktarildi', updated_at = CURRENT_TIMESTAMP
+                          WHERE id = ?`,
+                    params: [payload.dosyaId, matchedRapor.id]
+                }
+            ]
+
+            for (const m of incomingMaterials) {
+                const cleanName = (m.malzemeAdi || '').trim().toLowerCase()
+                if (!existingNameSet.has(cleanName)) {
+                    currentSira++
+                    statements.push({
+                        sql: `INSERT INTO DATA_IhtiyacRaporuKalem (
+                          rapor_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani,
+                          tasinir_kodu, okas_kodu, aciklama, tahmini_birim_fiyat
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        params: [
+                            matchedRapor.id,
+                            currentSira,
+                            m.malzemeAdi.trim(),
+                            itemType,
+                            m.birimi || 'Adet',
+                            m.miktar ?? 1,
+                            m.kdvOrani ?? 20,
+                            m.tasinirKodu || null,
+                            m.okasKodu || null,
+                            m.ozelligi || m.fiyatKaynagi || null,
+                            m.birimFiyat ?? 0
+                        ]
+                    })
+                    existingNameSet.add(cleanName)
+                }
+            }
+
+            statements.push({
+                sql: `UPDATE DATA_IhtiyacRaporu
+                      SET tahmini_butce = (
+                        SELECT COALESCE(SUM(miktar * tahmini_birim_fiyat), 0)
+                        FROM DATA_IhtiyacRaporuKalem
+                        WHERE rapor_id = ?
+                      ), updated_at = CURRENT_TIMESTAMP
+                      WHERE id = ?`,
+                params: [matchedRapor.id, matchedRapor.id]
+            })
+
+            await this.sqlExecutor.transaction(statements)
+
+            return {
+                action: 'linked_existing',
+                raporNo: matchedRapor.rapor_no,
+                raporId: matchedRapor.id,
+                message: `Ortak malzeme tespit edildi: Dosya mevcut ${matchedRapor.rapor_no} nolu İhtiyaç Raporuna bağlandı.`
+            }
+        }
+
+        const year = payload.butceYili || new Date().getFullYear()
+        const cleanNo = String(
+            payload.dosyaNo || payload.dogrudanTeminNumarasi || payload.dosyaId
+        ).replace(/[^a-zA-Z0-9_-]/g, '')
+        const baseRaporNo = `IR-${year}/${cleanNo || '001'}`
+        let raporNo = baseRaporNo
+
+        const existing = await this.sqlExecutor.query<{ id: number }>(
+            'SELECT id FROM DATA_IhtiyacRaporu WHERE rapor_no = ? LIMIT 1',
+            [raporNo]
+        )
+        if (existing.length > 0) {
+            raporNo = `${baseRaporNo}-${Date.now().toString().slice(-4)}`
+        }
+
+        await this.sqlExecutor.transaction([
+            {
+                sql: `INSERT INTO DATA_IhtiyacRaporu (
+                  rapor_no, baslik, gerekce, birim_adi, durum, temin_dosya_id, tarih, tahmini_butce
+                ) VALUES (?, ?, ?, ?, 'dosyaya_aktarildi', ?, ?, ?)`,
+                params: [
+                    raporNo,
+                    payload.isinAdi || 'Doğrudan Temin Alımı',
+                    payload.aciklama || 'Harici aktarım ile oluşturulan doğrudan temin dosyası ihtiyaç listesi.',
+                    payload.ihalesiYapilacakBirim || null,
+                    payload.dosyaId,
+                    payload.dosyaAcilisTarihi || new Date().toISOString().slice(0, 10),
+                    payload.calculatedYaklasikMaliyet
+                ]
+            }
+        ])
+
+        const fetchRows = await this.sqlExecutor.query<{ id: number }>(
+            'SELECT id FROM DATA_IhtiyacRaporu WHERE rapor_no = ? LIMIT 1',
+            [raporNo]
+        )
+        const newRaporId = Number(fetchRows[0]?.id || 0)
+
+        if (newRaporId > 0) {
+            await this.sqlExecutor.transaction(
+                incomingMaterials.map((m, i) => ({
+                    sql: `INSERT INTO DATA_IhtiyacRaporuKalem (
+                      rapor_id, sira_no, kalem_adi, tipi, birim, miktar, kdv_orani,
+                      tasinir_kodu, okas_kodu, aciklama, tahmini_birim_fiyat
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    params: [
+                        newRaporId,
+                        m.siraNo || i + 1,
+                        (m.malzemeAdi || '').trim(),
+                        itemType,
+                        m.birimi || 'Adet',
+                        m.miktar ?? 1,
+                        m.kdvOrani ?? 20,
+                        m.tasinirKodu || null,
+                        m.okasKodu || null,
+                        m.ozelligi || m.fiyatKaynagi || null,
+                        m.birimFiyat ?? 0
+                    ]
+                }))
+            )
+        }
+
+        return {
+            action: 'created_new',
+            raporNo,
+            raporId: newRaporId,
+            message: `Dosya için yeni ${raporNo} nolu İhtiyaç Raporu oluşturuldu ve ${incomingMaterials.length} malzeme işlendi.`
+        }
+    }
 }

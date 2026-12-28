@@ -343,6 +343,9 @@ export const IPC_PROCUREMENT_CHANNELS = {
     SYSTEM_HARICI_LIST_DOSSIERS: "procurement:system:harici-list-dossiers",
     SYSTEM_HARICI_SEARCH_DOSSIERS: "procurement:system:harici-search-dossiers",
     SYSTEM_HARICI_EXECUTE_TX: "procurement:system:harici-execute-tx",
+    SYSTEM_HARICI_GET_DOSSIER_LOCK: "procurement:system:harici-get-dossier-lock",
+    SYSTEM_HARICI_LIST_TEMIN_NUMBERS: "procurement:system:harici-list-temin-numbers",
+    SYSTEM_HARICI_SYNC_IHTIYAC_RAPORU: "procurement:system:harici-sync-ihtiyac-raporu",
     // Taşınır Kod Kanalları
     TASINIRKOD_LIST: "procurement:tasinirkod:list",
     TASINIRKOD_ADD: "procurement:tasinirkod:add",
@@ -4660,6 +4663,72 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         > {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_EXECUTE_TX,
+                input,
+            );
+        },
+        async getSystemHariciDossierLock(
+            id: number,
+        ): Promise<
+            ProcurementIpcResponse<{
+                is_locked?: number | boolean | null;
+                lock_reason?: string | null;
+                temin_no?: string | null;
+                kayit_kaynagi?: string | null;
+            } | null>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_GET_DOSSIER_LOCK,
+                { id },
+            );
+        },
+        async listSystemHariciTeminNumbers(
+            butceYili: number,
+        ): Promise<
+            ProcurementIpcResponse<
+                Array<{
+                    temin_no?: string | null;
+                    kaynak_kayit_id?: string | null;
+                }>
+            >
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_LIST_TEMIN_NUMBERS,
+                { butceYili },
+            );
+        },
+        async syncSystemHariciIhtiyacRaporu(input: {
+            dosyaId: number;
+            butceYili?: string | number | null;
+            dosyaNo?: string | null;
+            dogrudanTeminNumarasi?: string | null;
+            isinAdi?: string | null;
+            aciklama?: string | null;
+            ihalesiYapilacakBirim?: string | null;
+            dosyaAcilisTarihi?: string | null;
+            itemType: string;
+            calculatedYaklasikMaliyet: number;
+            materials: Array<{
+                siraNo?: number;
+                malzemeAdi: string;
+                birimi?: string | null;
+                miktar?: number | null;
+                kdvOrani?: number | null;
+                tasinirKodu?: string | null;
+                okasKodu?: string | null;
+                ozelligi?: string | null;
+                fiyatKaynagi?: string | null;
+                birimFiyat?: number | null;
+            }>;
+        }): Promise<
+            ProcurementIpcResponse<{
+                action: "linked_existing" | "created_new" | "none";
+                raporNo?: string;
+                raporId?: number;
+                message?: string;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_SYNC_IHTIYAC_RAPORU,
                 input,
             );
         },
