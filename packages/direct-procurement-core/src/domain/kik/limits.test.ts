@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { KIK_LIMIT_PERIODS, getKikLimitForDate, getMd22dLimit, getMd21fLimit } from './limits';
+import {
+  KIK_LIMIT_PERIODS,
+  getDirectProcurementLimit,
+  getKikLimitForDate,
+  getKikLimitPeriod,
+  getMd22dLimit,
+  getMd21fLimit,
+} from './limits';
 
 // Bu testler Resmî Gazete'deki Tebliğ rakamlarını kilitler.
 // 2026/1 Tebliği: RG 22.01.2026 / 33145, Yİ-ÜFE %27,67 artış.
@@ -73,5 +80,51 @@ describe('Dönem listesi bütünlüğü', () => {
       expect(d.baslangic.slice(5)).toBe('02-01');
       expect(d.bitis.slice(5)).toBe('01-31');
     }
+  });
+});
+
+describe('Alt bent, dosya tarihi ve bütçe yılı eşleştirmesi', () => {
+  it('dosya tarihi yokken bütçe yılı ile doğrudan eşleştirir', () => {
+    expect(getKikLimitPeriod({ butceYili: 2025 }).kaynak).toContain('2025/1');
+    expect(getKikLimitPeriod({ butceYili: 2026 }).kaynak).toContain('2026/1');
+  });
+
+  it('dosya tarihi ve bütçe yılı birlikte verildiğinde 1 Şubat dönem kuralı uygulanır', () => {
+    expect(getKikLimitPeriod({ dosyaTarihi: '2026-01-15', butceYili: 2026 }).butceYili).toBe(2025);
+    expect(getKikLimitPeriod({ dosyaTarihi: '2026-06-16', butceYili: 2026 }).butceYili).toBe(2026);
+  });
+
+  it('tanımsız bütçe yılı veya boş girdi hata verir', () => {
+    expect(() => getKikLimitPeriod({ butceYili: 2030 })).toThrow(/bütçe yılı/);
+    expect(() => getKikLimitPeriod({})).toThrow(/dosyaTarihi veya butceYili/);
+  });
+
+  it('22/d alt bendi için idare tipine göre limiti döndürür', () => {
+    expect(
+      getDirectProcurementLimit({
+        bent: '22/d',
+        idare: 'buyuksehir',
+        dosyaTarihi: '2026-06-16',
+        butceYili: 2026,
+      })?.toTLString(),
+    ).toBe('1.021.827,00 TL');
+
+    expect(
+      getDirectProcurementLimit({
+        bent: '22/d',
+        idare: 'diger',
+        butceYili: 2026,
+      })?.toTLString(),
+    ).toBe('340.391,00 TL');
+  });
+
+  it('22/a, 22/b ve 22/c alt bentlerinde parasal limit olmadığı için null döner', () => {
+    expect(getDirectProcurementLimit({ bent: '22/a', butceYili: 2026 })).toBeNull();
+    expect(getDirectProcurementLimit({ bent: '22/b', butceYili: 2026 })).toBeNull();
+    expect(getDirectProcurementLimit({ bent: '22/c', butceYili: 2026 })).toBeNull();
+  });
+
+  it('22/d sorgusunda idare tipi eksikse hata verir', () => {
+    expect(() => getDirectProcurementLimit({ bent: '22/d', butceYili: 2026 })).toThrow(/idare/);
   });
 });
