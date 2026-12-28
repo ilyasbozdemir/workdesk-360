@@ -301,6 +301,17 @@ export const IPC_PROCUREMENT_CHANNELS = {
     // Rota Yönetimi Kanalları
     ROTA_GET_BOOTSTRAP_DATA: "procurement:rota:get-bootstrap-data",
     ROTA_AUTO_LINK_DOSYA_BIRIM: "procurement:rota:auto-link-dosya-birim",
+    // Şablonlar & Placeholder Kanalları
+    SABLON_LIST: "procurement:sablon:list",
+    SABLON_HISTORY: "procurement:sablon:history",
+    SABLON_LIST_PLACEHOLDERS: "procurement:sablon:list-placeholders",
+    SABLON_LIST_DB_TABLES: "procurement:sablon:list-db-tables",
+    SABLON_LIST_DB_COLUMNS: "procurement:sablon:list-db-columns",
+    SABLON_SAVE: "procurement:sablon:save",
+    SABLON_DELETE: "procurement:sablon:delete",
+    SABLON_ADD_PLACEHOLDER: "procurement:sablon:add-placeholder",
+    SABLON_UPDATE_PLACEHOLDER: "procurement:sablon:update-placeholder",
+    SABLON_DELETE_PLACEHOLDER: "procurement:sablon:delete-placeholder",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -4274,6 +4285,76 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.ROTA_AUTO_LINK_DOSYA_BIRIM,
                 input,
+        async listSablonlar(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.SABLON_LIST);
+        },
+        async listSablonHistory(
+            parentId: number,
+        ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.SABLON_HISTORY, {
+                parentId,
+            });
+        },
+        async listSablonPlaceholders(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SABLON_LIST_PLACEHOLDERS,
+            );
+        },
+        async listSablonDbTables(): Promise<ProcurementIpcResponse<string[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SABLON_LIST_DB_TABLES,
+            );
+        },
+        async listSablonDbColumns(
+            tableName: string,
+        ): Promise<ProcurementIpcResponse<string[]>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SABLON_LIST_DB_COLUMNS,
+                { tableName },
+            );
+        },
+        async saveSablon(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ id: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SABLON_SAVE,
+                input,
+            );
+        },
+        async deleteSablon(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ id: number }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.SABLON_DELETE, {
+                id,
+            });
+        },
+        async addSablonPlaceholder(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ id: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SABLON_ADD_PLACEHOLDER,
+                input,
+            );
+        },
+        async updateSablonPlaceholder(input: {
+            id: number;
+            data: Record<string, any>;
+        }): Promise<ProcurementIpcResponse<{ id: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SABLON_UPDATE_PLACEHOLDER,
+                input,
+            );
+        },
+        async deleteSablonPlaceholder(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.SABLON_DELETE_PLACEHOLDER,
+                { id },
             );
         },
     };
