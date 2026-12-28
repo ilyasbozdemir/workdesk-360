@@ -51,6 +51,7 @@ import { registerOlcuBirimleriIpc } from './olcubirimleri.ipc'
 import { registerKurulumIpc } from './setup.ipc'
 import { registerOlcuBirimleriIpc } from './olcubirimleri.ipc'
 import { registerPersonelIpc } from './personel.ipc'
+import { registerPfaIpc } from './pfa.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -563,6 +564,7 @@ export function registerProcurementIpc(options?: {
   })
 
   registerPersonelIpc({
+  registerPfaIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

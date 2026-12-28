@@ -278,6 +278,8 @@ export const IPC_PROCUREMENT_CHANNELS = {
     PERSONEL_ADD_UNVAN_GECMISI: "procurement:personel:add-unvan-gecmisi",
     PERSONEL_UPDATE_UNVAN_GECMISI: "procurement:personel:update-unvan-gecmisi",
     PERSONEL_DELETE_UNVAN_GECMISI: "procurement:personel:delete-unvan-gecmisi",
+    // Piyasa Fiyat Araştırması Kanalları
+    PFA_LIST: "procurement:pfa:list",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1443,6 +1445,19 @@ export interface BirimDonusumDto {
     aciklama?: string | null;
     aktif_mi: number;
     created_at?: string;
+export interface PfaListItemDto {
+    id: number;
+    temin_no: string;
+    konu: string;
+    birim_adi: string;
+    yaklasik_maliyet: number;
+    tur: string;
+    dosya_acilis_tarihi?: string;
+    toplam_teklif_sayisi: number;
+    gecerli_teklif_sayisi: number;
+    en_dusuk_teklif: number | null;
+    kazanan_firma: string | null;
+    kazanan_tutar: number | null;
 }
 
 export interface HomePriceResearchItemDto {
@@ -4052,6 +4067,10 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 IPC_PROCUREMENT_CHANNELS.PERSONEL_DELETE_UNVAN_GECMISI,
                 { id },
             );
+        async listPfaItems(): Promise<
+            ProcurementIpcResponse<PfaListItemDto[]>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PFA_LIST);
         },
     };
 }
