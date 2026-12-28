@@ -6,11 +6,13 @@ import type { V2Tab } from "../index.types";
 export interface V2TabBarProps {
   activeTab: V2Tab;
   onSelectTab: (tab: V2Tab) => void;
+  missingCount?: number;
 }
 
 export function V2TabBar({
   activeTab,
   onSelectTab,
+  missingCount = 0,
 }: V2TabBarProps): React.JSX.Element {
   return (
     <div className="w-full min-w-0 overflow-hidden border-b border-slate-200 dark:border-slate-800">
@@ -40,6 +42,11 @@ export function V2TabBar({
             >
               <TabIcon className="h-3.5 w-3.5 shrink-0" />
               <span>{tab.label}</span>
+              {tab.id === "eksikler" && missingCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-black leading-none text-white tabular-nums dark:bg-amber-400 dark:text-slate-950">
+                  {missingCount}
+                </span>
+              )}
               {tab.beta && (
                 <>
                   <span

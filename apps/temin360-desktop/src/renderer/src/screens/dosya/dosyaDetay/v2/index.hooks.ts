@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
+import { analyzeClosingDossier } from "../../../dosya-kapatma-merkezi/index.utils";
 import type { Doc } from "../merkez/types";
-import { STAGE_LABELS } from "./index.constants";
+import { STAGE_LABELS, V2_TABS } from "./index.constants";
 import type {
   DocStats,
   DosyaDetayV2Props,
@@ -30,6 +31,7 @@ export interface UseDosyaDetayV2Result {
   tasarrufOrani: number | null;
   kalemlerToplam: number;
   docStats: DocStats;
+  missingCount: number;
   timelineItems: TimelineItem[];
   sozlesmeDocs: Doc[];
   tutanakDocs: Doc[];
@@ -40,6 +42,7 @@ export function useDosyaDetayV2(
   props: DosyaDetayV2Props,
 ): UseDosyaDetayV2Result {
   const {
+    activeDosya,
     tur,
     durum,
     yaklasikMaliyet,
@@ -54,7 +57,28 @@ export function useDosyaDetayV2(
   } = props;
 
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<V2Tab>("ozet");
+  const searchParams = useSearch({ strict: false }) as { tab?: unknown };
+  const requestedTab = useMemo<V2Tab | null>(() => {
+    const raw = typeof searchParams?.tab === "string" ? searchParams.tab : "";
+    return V2_TABS.some((t) => t.id === raw) ? (raw as V2Tab) : null;
+  }, [searchParams?.tab]);
+
+  const [activeTab, setActiveTab] = useState<V2Tab>(requestedTab ?? "ozet");
+  useEffect(() => {
+    if (requestedTab) {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab]);
+
+  const missingCount = useMemo(() => {
+    if (!activeDosya) return 0;
+    const analysis = analyzeClosingDossier(
+      activeDosya as Record<string, unknown>,
+      new Date(),
+    );
+    return analysis ? analysis.missingItems.length : 0;
+  }, [activeDosya]);
+
   const [piyasaSection, setPiyasaSection] = useState<PiyasaSubTab>("firms");
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -330,6 +354,7 @@ export function useDosyaDetayV2(
     tasarrufOrani,
     kalemlerToplam,
     docStats,
+    missingCount,
     timelineItems,
     sozlesmeDocs,
     tutanakDocs,

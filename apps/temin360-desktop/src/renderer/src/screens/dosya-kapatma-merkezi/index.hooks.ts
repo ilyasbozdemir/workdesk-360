@@ -7,20 +7,20 @@ import { useSettingsStore } from "../../store/settingsStore";
 import { usePrintQueueStore } from "../../store/printQueueStore";
 import { getProcurementClient } from "../../services/procurement/procurementClient";
 import {
-  CLOSING_SORT_OPTIONS,
   analyzeClosingDossier,
   buildClosingFilterTabs,
   buildDossierPrintMap,
-  computeClosingStats,
-  filterClosingDossiers,
-  getClosingTimingBadge,
-  getErrorMessage,
-  sortClosingDossiers,
+  CLOSING_SORT_OPTIONS,
   type ClosingFilterTab,
   type ClosingSortDirection,
   type ClosingSortKey,
   type ClosingViewMode,
+  computeClosingStats,
   type DossierClosingItem,
+  filterClosingDossiers,
+  getClosingTimingBadge,
+  getErrorMessage,
+  sortClosingDossiers,
 } from "./index.utils";
 
 const VIEW_MODE_STORAGE_KEY = "temin360.closingCenter.viewMode";
@@ -64,7 +64,9 @@ export function useDosyaKapatmaMerkeziScreen() {
   const [activeTab, setActiveTab] = useState<ClosingFilterTab>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [viewMode, setViewModeState] = useState<ClosingViewMode>(readInitialViewMode);
+  const [viewMode, setViewModeState] = useState<ClosingViewMode>(
+    readInitialViewMode,
+  );
   const [sortKey, setSortKey] = useState<ClosingSortKey>("date");
   const [sortDir, setSortDir] = useState<ClosingSortDirection>("desc");
 
@@ -123,10 +125,10 @@ export function useDosyaKapatmaMerkeziScreen() {
     }
     return res.data
       .map((row: Record<string, unknown>) =>
-        analyzeClosingDossier(row, new Date()),
+        analyzeClosingDossier(row, new Date())
       )
       .filter((x: DossierClosingItem | null): x is DossierClosingItem =>
-        x !== null,
+        x !== null
       );
   }, []);
 
@@ -196,6 +198,13 @@ export function useDosyaKapatmaMerkeziScreen() {
   const handleOpenDossier = useCallback(
     (item: DossierClosingItem) => {
       setActiveDosyaId(item.id);
+      if (item.missingItems.length > 0 && !item.isLocked) {
+        void navigate({
+          to: APP_ROUTES.DOSYA_DETAY,
+          search: { tab: "eksikler" } as never,
+        });
+        return;
+      }
       void navigate({ to: APP_ROUTES.DOSYA_DETAY });
     },
     [navigate, setActiveDosyaId],
@@ -353,7 +362,7 @@ export function useDosyaKapatmaMerkeziScreen() {
 
   const toggleSelect = useCallback((id: number) => {
     setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   }, []);
 

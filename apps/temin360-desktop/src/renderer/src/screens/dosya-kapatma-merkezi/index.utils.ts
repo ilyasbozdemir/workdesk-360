@@ -9,6 +9,7 @@ export type ClosingFilterTab =
   | 'unprinted'
   | 'printed'
   | 'ready'
+  | 'legacy'
   | 'locked'
 
 export type ClosingViewMode = 'table' | 'grid' | 'list'
@@ -55,6 +56,7 @@ export interface ClosingStats {
   unprinted: number
   totalPrintedDocs: number
   ready: number
+  legacy: number
   locked: number
 }
 
@@ -106,13 +108,20 @@ function isLegacyRow(r: Record<string, unknown>): boolean {
   const source = String(r.kayit_kaynagi ?? '')
     .trim()
     .toLocaleLowerCase('tr-TR')
-  if (source.includes('eski') || source === 'içe_aktarim' || source === 'ice_aktarim') {
+  if (source && source !== 'yeni') {
     return true
   }
+  if (r.kaynak_kayit_id !== null && r.kaynak_kayit_id !== undefined && String(r.kaynak_kayit_id).trim() !== '') {
+    return true
+  }
+  const isLocked = Number(r.is_locked ?? 0) === 1
   const reason = String(r.lock_reason ?? '')
     .trim()
     .toLocaleLowerCase('tr-TR')
-  return reason.includes('eski')
+  if (reason.includes('eski') || reason === 'eski_aktarim_imzali') {
+    return true
+  }
+  return isLocked && reason.includes('aktarim')
 }
 
 export function analyzeClosingDossier(
@@ -146,7 +155,9 @@ export function analyzeClosingDossier(
     normalizeDateIso(row.created_at) ??
     normalizeDateIso(row.updated_at)
 
-  const isPriorPeriod = Boolean(dateIso && isFileFromPriorPeriod(dateIso, referenceDate))
+  const isPriorPeriod = Boolean(
+    !isLegacyExempt && dateIso && isFileFromPriorPeriod(dateIso, referenceDate)
+  )
 
   const missingItems: string[] = []
   if (!isLegacyExempt) {
@@ -234,6 +245,7 @@ export function computeClosingStats(
   )
   const totalPrintedDocs = Array.from(printMap.values()).reduce((sum, p) => sum + p.printedCount, 0)
   const ready = items.filter((d) => !d.isLocked && d.isReadyToLock)
+  const legacy = items.filter((d) => d.isLegacyExempt)
   const locked = items.filter((d) => d.isLocked || d.isClosed)
   return {
     total: items.length,
@@ -245,6 +257,7 @@ export function computeClosingStats(
     unprinted: unprinted.length,
     totalPrintedDocs,
     ready: ready.length,
+    legacy: legacy.length,
     locked: locked.length
   }
 }
@@ -275,6 +288,7 @@ export function filterClosingDossiers(
       return false
     }
     if (activeTab === 'ready' && !item.isReadyToLock) return false
+    if (activeTab === 'legacy' && !item.isLegacyExempt) return false
     if (activeTab === 'locked' && !item.isLocked && !item.isClosed) {
       return false
     }
@@ -320,6 +334,7 @@ export function buildClosingFilterTabs(
     { id: 'unprinted', label: `Yazdırılmamış (${stats.unprinted})` },
     { id: 'printed', label: `Yazdırılan (${stats.printed})` },
     { id: 'ready', label: `Kilide Hazır (${stats.ready})` },
+    { id: 'legacy', label: `Aktarılanlar (${stats.legacy})` },
     { id: 'locked', label: `Kilitli / Kapalı (${stats.locked})` }
   ]
 }

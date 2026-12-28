@@ -163,4 +163,62 @@ describe('DosyaKapatmaMerkeziScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tablo görünümü' }))
     expect(screen.getByRole('table')).toBeTruthy()
   })
+
+  it('displays transferred dossier badges and filters by legacy tab', async () => {
+    mockClient.listClosingDossiers.mockResolvedValue({
+      success: true,
+      data: [
+        ...sampleRows,
+        {
+          id: 3,
+          temin_no: '2025/099',
+          konu: 'Arşivden Aktarılan Alım',
+          tur: 'mal',
+          yaklasik_maliyet: 12000,
+          status: 'kapandi',
+          is_locked: 1,
+          dosya_kapali_mi: 1,
+          kayit_kaynagi: 'eski_sistem',
+          kaynak_kayit_id: 42,
+          lock_reason: 'eski_aktarim_imzali',
+          ekap_no: '',
+          is_ekap_sent: 0,
+          ready_count: 0
+        },
+        {
+          id: 4,
+          temin_no: '2025/1',
+          konu: 'Lisans Sözleşmesi',
+          tur: 'hizmet',
+          yaklasik_maliyet: 8333,
+          temin_tarihi: '2025-10-22',
+          status: 'devam_ediyor',
+          is_locked: 0,
+          dosya_kapali_mi: 0,
+          kayit_kaynagi: 'eski_sistem',
+          kaynak_kayit_id: 183259,
+          ekap_no: '',
+          is_ekap_sent: 0,
+          ready_count: 10
+        }
+      ]
+    })
+
+    render(<DosyaKapatmaMerkeziScreen />)
+
+    await waitFor(() => {
+      expect(screen.getByText('2025/099')).toBeTruthy()
+      expect(screen.getByText('2025/1')).toBeTruthy()
+    })
+
+    expect(screen.getAllByText('Aktarıldı').length).toBe(2)
+    expect(screen.getByText('#42')).toBeTruthy()
+    expect(screen.queryByText('Önceki Dönem')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Aktarılanlar \(2\)/i }))
+    expect(screen.getByText('2025/099')).toBeTruthy()
+    expect(screen.getByText('2025/1')).toBeTruthy()
+    expect(screen.queryByText('2026/001')).toBeNull()
+    expect(screen.queryByText('2026/002')).toBeNull()
+  })
 })
