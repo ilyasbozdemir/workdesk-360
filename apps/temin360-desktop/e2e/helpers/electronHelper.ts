@@ -320,17 +320,36 @@ export function createIsolatedFixtureCopy(sourceFile: string, tag: string): stri
 export async function unlockEncryptedIfPrompted(
   page: Page,
   password = '123456',
-  timeout = 4000
+  timeout = 10000
 ): Promise<boolean> {
   const unlockHeading = page.locator('text=Şifreli Çalışma Dosyasını Aç').first()
-  if (await unlockHeading.isVisible({ timeout }).catch(() => false)) {
-    const pwdInput = page.locator('input[type="password"]').first()
-    await pwdInput.fill(password)
-    await page.locator('button[type="submit"]').first().click()
-    await expect(unlockHeading).not.toBeVisible({ timeout: 15000 })
-    return true
+  // Playwright's locator.isVisible({ timeout }) ignores timeout and returns immediately.
+  // Use waitFor({ state: 'visible', timeout }) so the async IPC-triggered unlock modal is awaited.
+  const appeared = await unlockHeading
+    .waitFor({ state: 'visible', timeout })
+    .then(() => true)
+    .catch(() => false)
+
+  if (!appeared) {
+    return false
   }
-  return false
+
+  const pwdInput = page.locator('input[placeholder="Dosya şifreleme parolanızı girin"]').first()
+  if (await pwdInput.isVisible().catch(() => false)) {
+    await pwdInput.fill(password)
+  } else {
+    await page.locator('input[type="password"]').first().fill(password)
+  }
+
+  const submitBtn = page.locator('button[type="submit"]:has-text("Kilidi Aç")').first()
+  if (await submitBtn.isVisible().catch(() => false)) {
+    await submitBtn.click()
+  } else {
+    await page.locator('button[type="submit"]').first().click()
+  }
+
+  await expect(unlockHeading).not.toBeVisible({ timeout: 15000 })
+  return true
 }
 
 export async function takeE2EScreenshot(page: Page, fileName: string): Promise<string> {
