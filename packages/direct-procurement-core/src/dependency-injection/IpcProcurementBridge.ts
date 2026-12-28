@@ -256,6 +256,10 @@ export const IPC_PROCUREMENT_CHANNELS = {
     NOTLAR_TOGGLE_PIN: "procurement:notlar:toggle-pin",
     NOTLAR_UPDATE: "procurement:notlar:update",
     NOTLAR_DELETE: "procurement:notlar:delete",
+    // OKAS Kodu Kanalları
+    OKASKOD_LIST: "procurement:okaskod:list",
+    OKASKOD_ADD: "procurement:okaskod:add",
+    OKASKOD_DELETE: "procurement:okaskod:delete",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1346,6 +1350,13 @@ export interface NotDosyaOptionDto {
     dosya_no: string;
     isin_adi: string;
     yil: number;
+export interface OkasKodDto {
+    id: number;
+    kod: string;
+    bolum: string | null;
+    grup: string | null;
+    sinif: string | null;
+    aciklama: string;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3810,6 +3821,21 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             id: number,
         ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.NOTLAR_DELETE, {
+        async listOkasKodlar(): Promise<ProcurementIpcResponse<OkasKodDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OKASKOD_LIST);
+        },
+        async addOkasKod(
+            input: Omit<OkasKodDto, "id">,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.OKASKOD_ADD,
+                input,
+            );
+        },
+        async deleteOkasKod(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OKASKOD_DELETE, {
                 id,
             });
         },

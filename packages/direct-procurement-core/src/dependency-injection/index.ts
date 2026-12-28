@@ -101,6 +101,7 @@ export {
     type MalzemeLinkedDossierRowDto,
     type NotDosyaOptionDto,
     type NotVeGorevDto,
+    type OkasKodDto,
     type KurumButceOdenekDto,
     type KurumDto,
     type KurumKodSozluguDto,

@@ -45,6 +45,7 @@ import { registerCommissionIpc } from './commission.ipc'
 import { registerKurulumIpc } from './kurulum.ipc'
 import { registerMalzemelerIpc } from './malzemeler.ipc'
 import { registerNotlarIpc } from './notlar.ipc'
+import { registerOkasKodIpc } from './okaskod.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -549,6 +550,7 @@ export function registerProcurementIpc(options?: {
 
   registerMalzemelerIpc({
   registerNotlarIpc({
+  registerOkasKodIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery
