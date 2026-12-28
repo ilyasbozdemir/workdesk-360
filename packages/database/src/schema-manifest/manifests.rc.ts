@@ -1,3 +1,4 @@
+import rc127 from "./versions/rc/rc.127";
 import rc126 from "./versions/rc/rc.126";
 import rc125 from "./versions/rc/rc.125";
 import rc124 from "./versions/rc/rc.124";
@@ -126,6 +127,7 @@ import rc6 from "./versions/rc/rc.6";
 import rc7 from "./versions/rc/rc.7";
 
 export const rcManifests: any[] = [
+  rc127,
   rc126,
   rc125,
   rc124,
