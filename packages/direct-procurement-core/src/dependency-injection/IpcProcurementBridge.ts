@@ -248,6 +248,14 @@ export const IPC_PROCUREMENT_CHANNELS = {
     MALZEME_LIST_DOSSIER_USAGES: "procurement:malzeme:list-dossier-usages",
     MALZEME_LIST_DOSSIER_COMPANIONS:
         "procurement:malzeme:list-dossier-companions",
+    // Notlar ve Görevler Kanalları
+    NOTLAR_LIST: "procurement:notlar:list",
+    NOTLAR_LIST_DOSYALAR: "procurement:notlar:list-dosyalar",
+    NOTLAR_CREATE: "procurement:notlar:create",
+    NOTLAR_TOGGLE: "procurement:notlar:toggle",
+    NOTLAR_TOGGLE_PIN: "procurement:notlar:toggle-pin",
+    NOTLAR_UPDATE: "procurement:notlar:update",
+    NOTLAR_DELETE: "procurement:notlar:delete",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1311,6 +1319,33 @@ export interface MalzemeDossierCompanionRowDto {
     poz_no?: string | null;
     tipi?: string | null;
     birim_fiyat?: number | null;
+export interface NotVeGorevDto {
+    id: number;
+    uuid: string;
+    temin_dosya_id: number | null;
+    baslik: string;
+    icerik: string | null;
+    tip: "todo" | "note" | string;
+    kategori: string;
+    oncelik: "dusuk" | "orta" | "yuksek" | "acil" | string;
+    tamamlandi: number;
+    tamamlanma_tarihi?: string | null;
+    vade_tarihi?: string | null;
+    renk: string;
+    sabitlendi: number;
+    sira: number;
+    etiketler?: string | null;
+    dosya_no?: string | null;
+    dosya_konusu?: string | null;
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface NotDosyaOptionDto {
+    id: number;
+    dosya_no: string;
+    isin_adi: string;
+    yil: number;
 }
 
 export interface HomePriceResearchItemDto {
@@ -3727,6 +3762,56 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 IPC_PROCUREMENT_CHANNELS.MALZEME_LIST_DOSSIER_COMPANIONS,
                 { dosyaIds },
             );
+        async listNotlar(): Promise<ProcurementIpcResponse<NotVeGorevDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.NOTLAR_LIST);
+        },
+        async listNotDosyalar(): Promise<
+            ProcurementIpcResponse<NotDosyaOptionDto[]>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.NOTLAR_LIST_DOSYALAR,
+            );
+        },
+        async createNot(
+            input: Partial<NotVeGorevDto>,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.NOTLAR_CREATE,
+                input,
+            );
+        },
+        async toggleNot(input: {
+            id: number;
+            tamamlandi: boolean;
+        }): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.NOTLAR_TOGGLE,
+                input,
+            );
+        },
+        async toggleNotPin(input: {
+            id: number;
+            sabitlendi: boolean;
+        }): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.NOTLAR_TOGGLE_PIN,
+                input,
+            );
+        },
+        async updateNot(
+            input: Partial<NotVeGorevDto> & { id: number },
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.NOTLAR_UPDATE,
+                input,
+            );
+        },
+        async deleteNot(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.NOTLAR_DELETE, {
+                id,
+            });
         },
     };
 }

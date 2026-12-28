@@ -99,6 +99,8 @@ export {
     type MalzemeDossierUsageRowDto,
     type MalzemeKalemDto,
     type MalzemeLinkedDossierRowDto,
+    type NotDosyaOptionDto,
+    type NotVeGorevDto,
     type KurumButceOdenekDto,
     type KurumDto,
     type KurumKodSozluguDto,
