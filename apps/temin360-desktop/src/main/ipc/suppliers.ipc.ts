@@ -283,20 +283,34 @@ export function registerSuppliersIpc(deps: SuppliersIpcDeps): void {
       event,
       IPC_PROCUREMENT_CHANNELS.SUPPLIERS_SYNC_ORPHAN_BIDS,
       async () => {
-        const result = await sqlExecutor.run(
-          `UPDATE DATA_TeminFirma
-           SET firma_id = (
-             SELECT f.id FROM TANIM_Firma f
-             WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-             LIMIT 1
-           )
+        const countRows = await sqlExecutor.query<{ count: number }>(
+          `SELECT COUNT(*) as count
+           FROM DATA_TeminFirma
            WHERE (firma_id IS NULL OR firma_id = 0)
            AND EXISTS (
              SELECT 1 FROM TANIM_Firma f
              WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
            )`
         )
-        return { updatedCount: Number(result?.changes ?? 0) }
+        const updatedCount = Number(countRows[0]?.count ?? 0)
+        if (updatedCount > 0) {
+          await sqlExecutor.transaction([
+            {
+              sql: `UPDATE DATA_TeminFirma
+               SET firma_id = (
+                 SELECT f.id FROM TANIM_Firma f
+                 WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
+                 LIMIT 1
+               )
+               WHERE (firma_id IS NULL OR firma_id = 0)
+               AND EXISTS (
+                 SELECT 1 FROM TANIM_Firma f
+                 WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
+               )`
+            }
+          ])
+        }
+        return { updatedCount }
       }
     )
   )

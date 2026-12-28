@@ -18,6 +18,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useWorkspaceStore } from "../../../store/workspaceStore";
 import { APP_ROUTES } from "../../../constants/routeConstants";
 import { cn } from "../../../utils/cn";
+import { getProcurementClient } from "../../../services/procurement/procurementClient";
 import type { DossierCompanionItem } from "./MalzemeDosyalariPopover";
 
 interface GlobalSearchResultRow {
@@ -69,50 +70,8 @@ export function MalzemeDosyaAramaModal({
       const q = searchTerm.trim();
       if (!window.electron || q.length < 2) return [];
 
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        `SELECT 
-           d.id as dosya_id,
-           d.temin_no,
-           d.konu as dosya_konu,
-           COALESCE(NULLIF(d.harcama_birimi, ''), NULLIF(b.ad, ''), 'Harcama Birimi') as harcama_birimi,
-           d.temin_tarihi,
-           d.dosya_acilis_tarihi,
-           d.tur,
-           d.status,
-           tk.id as temin_kalem_id,
-           tk.kalem_adi,
-           tk.miktar,
-           tk.birim,
-           tk.tasinir_kodu,
-           tk.poz_no,
-           tk.aciklama,
-           COALESCE(NULLIF(f.unvan, ''), NULLIF(df.unvan, '')) as kazanan_firma_unvan,
-           (
-             SELECT tkt.birim_fiyat 
-             FROM DATA_TeminKalemTeklif tkt
-             WHERE tkt.temin_kalem_id = tk.id AND tkt.birim_fiyat > 0
-             ORDER BY tkt.birim_fiyat ASC
-             LIMIT 1
-           ) as birim_fiyat
-         FROM DATA_TeminKalem tk
-         INNER JOIN DATA_TeminDosyasi d ON (tk.temin_dosya_id = d.id OR tk.dosya_id = d.id)
-         LEFT JOIN TANIM_Birim b ON d.birim_id = b.id
-         LEFT JOIN TANIM_Firma f ON d.firma_id = f.id
-         LEFT JOIN DATA_TeminFirma df ON (df.temin_dosya_id = d.id AND (df.firma_id = d.firma_id OR df.id = d.firma_id))
-         WHERE (
-           LOWER(tk.kalem_adi) LIKE LOWER(?)
-           OR (tk.tasinir_kodu IS NOT NULL AND tk.tasinir_kodu LIKE ?)
-           OR (tk.poz_no IS NOT NULL AND tk.poz_no LIKE ?)
-           OR (tk.aciklama IS NOT NULL AND LOWER(tk.aciklama) LIKE LOWER(?))
-           OR (LOWER(d.konu) LIKE LOWER(?))
-         )
-         ORDER BY COALESCE(d.temin_tarihi, d.dosya_acilis_tarihi, d.created_at) DESC
-         LIMIT 60`,
-        [`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`],
-      );
-
-      return res?.success && Array.isArray(res.data) ? res.data : [];
+      const res = await getProcurementClient().searchMalzemeInDossiers(q);
+      return res.success && Array.isArray(res.data) ? res.data : [];
     },
     enabled: isOpen && searchTerm.trim().length >= 2,
     staleTime: 10000,
@@ -133,32 +92,8 @@ export function MalzemeDosyaAramaModal({
     queryKey: ["malzeme_dosya_global_search_companions", dosyaIdsKey],
     queryFn: async () => {
       if (!window.electron || uniqueDosyaIds.length === 0) return [];
-      const placeholders = uniqueDosyaIds.map(() => "?").join(", ");
-      const res = await window.electron.ipcRenderer.invoke(
-        "db:query",
-        `SELECT
-           COALESCE(tk.temin_dosya_id, tk.dosya_id) as dosya_id,
-           tk.id as temin_kalem_id,
-           tk.kalem_adi,
-           tk.aciklama,
-           tk.miktar,
-           tk.birim,
-           tk.tasinir_kodu,
-           tk.poz_no,
-           tk.tipi,
-           (
-             SELECT tkt.birim_fiyat
-             FROM DATA_TeminKalemTeklif tkt
-             WHERE tkt.temin_kalem_id = tk.id AND tkt.birim_fiyat > 0
-             ORDER BY tkt.birim_fiyat ASC
-             LIMIT 1
-           ) as birim_fiyat
-         FROM DATA_TeminKalem tk
-         WHERE COALESCE(tk.temin_dosya_id, tk.dosya_id) IN (${placeholders})
-         ORDER BY COALESCE(tk.sira_no, tk.id) ASC`,
-        uniqueDosyaIds,
-      );
-      return res?.success && Array.isArray(res.data) ? res.data : [];
+      const res = await getProcurementClient().listMalzemeDossierCompanions(uniqueDosyaIds);
+      return res.success && Array.isArray(res.data) ? res.data : [];
     },
     enabled: isOpen && uniqueDosyaIds.length > 0,
     staleTime: 15000,

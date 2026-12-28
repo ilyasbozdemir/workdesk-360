@@ -11,6 +11,7 @@ import { HizliKalemRow } from '../dosya/sub-screens/components/MalzemeListesi/Hi
 import { APP_ROUTES } from '../../constants/routeConstants'
 import { useTabStore } from '../../store/tabStore'
 import { dialogs } from '@renderer/components/ui/alertDialogContext'
+import { getProcurementClient } from '../../services/procurement/procurementClient'
 
 export function useYeniMalzeme() {
   const search: any = useSearch({ strict: false })
@@ -93,11 +94,11 @@ export function useYeniMalzeme() {
     if (existing) {
       populateForm(existing)
     } else {
-      window.electron.ipcRenderer
-        .invoke('db:query', 'SELECT * FROM TANIM_Kalem WHERE id = ?', [editId])
-        .then((res: any) => {
-          if (isMounted && res.success && res.data?.[0]) {
-            populateForm(res.data[0])
+      getProcurementClient()
+        .getMalzeme(editId)
+        .then((res) => {
+          if (isMounted && res.success && res.data) {
+            populateForm(res.data)
           }
         })
         .catch((err: unknown) => {
@@ -138,12 +139,11 @@ export function useYeniMalzeme() {
     const trimmed = barkod ? barkod.trim() : ''
     if (!trimmed) return
     try {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id FROM TANIM_Kalem WHERE barkod_id = ? AND id != ?',
-        [trimmed, editId || 0]
-      )
-      if (res.success && res.data && res.data.length > 0) {
+      const res = await getProcurementClient().checkMalzemeBarkodExists({
+        barkodId: trimmed,
+        excludeId: editId || 0
+      })
+      if (res.success && res.data.exists) {
         setBarkodError('Bu Barkod / ID sistemde zaten kayıtlı!')
       } else {
         setBarkodError('')
@@ -300,12 +300,11 @@ export function useYeniMalzeme() {
 
     const currentBarkod = formData.barkod_id.trim()
     try {
-      const checkRes = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT id FROM TANIM_Kalem WHERE barkod_id = ? AND id != ?',
-        [currentBarkod, editId || 0]
-      )
-      if (checkRes.success && checkRes.data && checkRes.data.length > 0) {
+      const checkRes = await getProcurementClient().checkMalzemeBarkodExists({
+        barkodId: currentBarkod,
+        excludeId: editId || 0
+      })
+      if (checkRes.success && checkRes.data.exists) {
         setBarkodError('Bu Barkod / ID sistemde zaten kayıtlı!')
         await dialogs.alert({
           message:
