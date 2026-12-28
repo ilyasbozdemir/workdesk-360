@@ -29,11 +29,7 @@ function assertPositiveId(rawId: unknown, label = "kimlik"): number {
  * tek kaynak SQLite veri erişim katmanı.
  */
 export class SqliteSuppliersRepository {
-    constructor(
-        private readonly sqlExecutor: SqlExecutor & {
-            run?: (sql: string, params?: unknown[]) => Promise<{ changes?: number }>;
-        },
-    ) {}
+    constructor(private readonly sqlExecutor: SqlExecutor) {}
 
     async listMatchingData(): Promise<SupplierMatchingDataDto> {
         const firms = await this.sqlExecutor.query<Record<string, unknown>>(
@@ -232,23 +228,36 @@ export class SqliteSuppliersRepository {
     }
 
     async syncOrphanBids(): Promise<SupplierSyncOrphanBidsResultDto> {
-        const sql = `UPDATE DATA_TeminFirma
-             SET firma_id = (
-               SELECT f.id FROM TANIM_Firma f
-               WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-               LIMIT 1
-             )
+        const countRows = await this.sqlExecutor.query<{ count: number }>(
+            `SELECT COUNT(*) as count
+             FROM DATA_TeminFirma
              WHERE (firma_id IS NULL OR firma_id = 0)
              AND EXISTS (
                SELECT 1 FROM TANIM_Firma f
                WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
-             )`;
-        if (typeof this.sqlExecutor.run === "function") {
-            const result = await this.sqlExecutor.run(sql);
-            return { updatedCount: Number(result?.changes ?? 0) };
+             )`,
+        );
+        const count = Number(countRows[0]?.count ?? 0);
+        if (count === 0) {
+            return { updatedCount: 0 };
         }
-        await this.sqlExecutor.transaction([{ sql, params: [] }]);
-        return { updatedCount: 0 };
+        await this.sqlExecutor.transaction([
+            {
+                sql: `UPDATE DATA_TeminFirma
+                      SET firma_id = (
+                        SELECT f.id FROM TANIM_Firma f
+                        WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
+                        LIMIT 1
+                      )
+                      WHERE (firma_id IS NULL OR firma_id = 0)
+                      AND EXISTS (
+                        SELECT 1 FROM TANIM_Firma f
+                        WHERE LOWER(TRIM(f.unvan)) = LOWER(TRIM(DATA_TeminFirma.unvan))
+                      )`,
+                params: [],
+            },
+        ]);
+        return { updatedCount: count };
     }
 
     async listHistory(params: { supplierId?: number }): Promise<SupplierHistoryRecordDto[]> {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { IPC_PROCUREMENT_CHANNELS, type IpcMainLike } from '@temin360/direct-procurement-core'
-import { registerPozlarIpc } from '../pozlar.ipc'
+import { registerPozlarIpc } from '../constructionItems.ipc'
 import type { MainSqlExecutor } from '../../infrastructure/MainSqlExecutor'
 
 function createHarness() {

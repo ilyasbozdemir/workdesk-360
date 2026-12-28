@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import { IPC_PROCUREMENT_CHANNELS, type IpcMainLike } from '@temin360/direct-procurement-core'
-import { registerNotlarIpc } from '../notlar.ipc'
+import { registerNotlarIpc } from '../notes.ipc'
 import type { MainSqlExecutor } from '../../infrastructure/MainSqlExecutor'
 
-function createHarness() {
+type MockSqlExecutor = MainSqlExecutor & {
+  query: ReturnType<typeof vi.fn>
+  transaction: ReturnType<typeof vi.fn>
+}
+
+interface TestHarness {
+  invoke: (channel: string, params?: any) => Promise<any>
+  sqlExecutor: MockSqlExecutor
+}
+
+function createHarness(): TestHarness {
   const handlers = new Map<string, (event: unknown, params?: any) => Promise<any>>()
   const targetIpc: IpcMainLike = {
     handle(channel, listener) {
@@ -14,12 +24,13 @@ function createHarness() {
   const sqlExecutor = {
     query: vi.fn(),
     transaction: vi.fn().mockResolvedValue(undefined)
-  } as unknown as MainSqlExecutor & {
-    query: ReturnType<typeof vi.fn>
-    transaction: ReturnType<typeof vi.fn>
-  }
+  } as unknown as MockSqlExecutor
 
-  const handleSafeMainQuery = async <T>(_event: unknown, _channel: string, fn: () => Promise<T>) => {
+  const handleSafeMainQuery = async <T>(
+    _event: unknown,
+    _channel: string,
+    fn: () => Promise<T>
+  ): Promise<{ success: true; data: T } | { success: false; error: { message: string } }> => {
     try {
       const data = await fn()
       return { success: true, data }
@@ -34,7 +45,7 @@ function createHarness() {
   registerNotlarIpc({ targetIpc, sqlExecutor, handleSafeMainQuery })
 
   return {
-    invoke: (channel: string, params?: any) => {
+    invoke: (channel: string, params?: any): Promise<any> => {
       const fn = handlers.get(channel)
       if (!fn) throw new Error(`Missing handler for ${channel}`)
       return fn({}, params)

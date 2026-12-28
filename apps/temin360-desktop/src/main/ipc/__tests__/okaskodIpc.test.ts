@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { IPC_PROCUREMENT_CHANNELS, type IpcMainLike } from '@temin360/direct-procurement-core'
-import { registerOkasKodIpc } from '../okaskod.ipc'
+import { registerOkasKodIpc } from '../okasCode.ipc'
 import type { MainSqlExecutor } from '../../infrastructure/MainSqlExecutor'
 
 function createHarness() {
