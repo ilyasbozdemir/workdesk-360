@@ -1,5 +1,6 @@
 import {
   IPC_PROCUREMENT_CHANNELS,
+  SqliteSnapshotBrowserRepository,
   type IpcMainLike
 } from '@temin360/direct-procurement-core'
 import type { MainSqlExecutor } from '../infrastructure/MainSqlExecutor'
@@ -16,25 +17,13 @@ export interface TestEkranlariIpcDeps {
 
 export function registerTestEkranlariIpc(deps: TestEkranlariIpcDeps): void {
   const { targetIpc, sqlExecutor, handleSafeMainQuery } = deps
+  const repo = new SqliteSnapshotBrowserRepository(sqlExecutor)
 
   targetIpc.handle(
     IPC_PROCUREMENT_CHANNELS.TEST_EKRANLARI_LIST_SNAPSHOTS,
     (event, payload: { dosyaId?: number }) =>
-      handleSafeMainQuery(
-        event,
-        IPC_PROCUREMENT_CHANNELS.TEST_EKRANLARI_LIST_SNAPSHOTS,
-        async () => {
-          const dosyaId = Number(payload?.dosyaId)
-          if (!Number.isFinite(dosyaId) || dosyaId <= 0) return []
-          return await sqlExecutor.query(
-            `SELECT *
-             FROM DATA_TeminBelgeSnapshot
-             WHERE dosya_id = ?
-               AND is_deleted = 0
-             ORDER BY updated_at DESC`,
-            [dosyaId]
-          )
-        }
+      handleSafeMainQuery(event, IPC_PROCUREMENT_CHANNELS.TEST_EKRANLARI_LIST_SNAPSHOTS, () =>
+        repo.listSnapshots(payload?.dosyaId)
       )
   )
 }
