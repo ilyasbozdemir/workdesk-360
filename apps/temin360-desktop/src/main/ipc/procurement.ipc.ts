@@ -57,6 +57,7 @@ import { registerRaporlarIpc } from './raporlar.ipc'
 import { registerRotaYonetimiIpc } from './rotaYonetimi.ipc'
 import { registerSablonlarIpc } from './sablonlar.ipc'
 import { registerSystemIpc } from './system.ipc'
+import { registerTasinirKodIpc } from './tasinirkod.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -575,6 +576,7 @@ export function registerProcurementIpc(options?: {
   registerRotaYonetimiIpc({
   registerSablonlarIpc({
   registerSystemIpc({
+  registerTasinirKodIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

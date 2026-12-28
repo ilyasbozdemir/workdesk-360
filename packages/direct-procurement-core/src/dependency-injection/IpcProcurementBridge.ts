@@ -343,6 +343,10 @@ export const IPC_PROCUREMENT_CHANNELS = {
     SYSTEM_HARICI_LIST_DOSSIERS: "procurement:system:harici-list-dossiers",
     SYSTEM_HARICI_SEARCH_DOSSIERS: "procurement:system:harici-search-dossiers",
     SYSTEM_HARICI_EXECUTE_TX: "procurement:system:harici-execute-tx",
+    // Taşınır Kod Kanalları
+    TASINIRKOD_LIST: "procurement:tasinirkod:list",
+    TASINIRKOD_ADD: "procurement:tasinirkod:add",
+    TASINIRKOD_DELETE: "procurement:tasinirkod:delete",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -4624,6 +4628,25 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_EXECUTE_TX,
                 input,
+        async listTasinirKodlar(): Promise<
+            ProcurementIpcResponse<Array<Record<string, any>>>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.TASINIRKOD_LIST);
+        },
+        async addTasinirKod(
+            input: Record<string, any>,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.TASINIRKOD_ADD,
+                input,
+            );
+        },
+        async deleteTasinirKod(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.TASINIRKOD_DELETE,
+                { id },
             );
         },
     };
