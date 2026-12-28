@@ -1,29 +1,17 @@
 import { ipcMain, BrowserWindow } from 'electron'
+import { SqliteDetsisCacheRepository } from '@temin360/direct-procurement-core'
 import { workspaceManager } from '../database/workspace'
+import { MainSqlExecutor, type MainDb } from '../infrastructure/MainSqlExecutor'
 
-function ensureDetsisCacheTable(db: ReturnType<typeof workspaceManager.getDb>): void {
-  if (!db) return
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS TANIM_DetsisCache (
-      detsis_no TEXT PRIMARY KEY,
-      is_verified INTEGER NOT NULL DEFAULT 0,
-      birim_adi TEXT,
-      kurum_adi TEXT,
-      kurum_hiyerarsisi TEXT,
-      ulke_adi TEXT,
-      il_adi TEXT,
-      ilce_adi TEXT,
-      kategori_adi TEXT,
-      statu_adi TEXT,
-      logo_base64 TEXT,
-      ingilizce_adi TEXT,
-      url TEXT,
-      status_code INTEGER,
-      response_data TEXT,
-      verified_at TEXT,
-      updated_at TEXT
-    )
-  `)
+function createDetsisCacheRepo(): SqliteDetsisCacheRepository {
+  const sqlExecutor = new MainSqlExecutor({
+    getDb: () => workspaceManager.getDb() as unknown as MainDb,
+    recordMutation: (tableName, action, count) =>
+      workspaceManager.recordMutation(tableName, action, count),
+    isDirty: () => workspaceManager.isDirty(),
+    save: () => workspaceManager.save()
+  })
+  return new SqliteDetsisCacheRepository(sqlExecutor)
 }
 
 async function scrapeDetsisWithHeadlessBrowser(cleanNo: string): Promise<{
@@ -158,33 +146,12 @@ export function registerDetsisIpcHandlers(): void {
         }
       }
 
-      const db = workspaceManager.getDb()
+      const cacheRepo = createDetsisCacheRepo()
 
       // 1. Önce DB Cache kontrol et (force değilse)
-      if (!force && db) {
+      if (!force) {
         try {
-          ensureDetsisCacheTable(db)
-          const cached = db
-            .prepare('SELECT * FROM TANIM_DetsisCache WHERE detsis_no = ?')
-            .get(cleanNo) as
-            | {
-                detsis_no: string
-                is_verified: number
-                birim_adi?: string
-                kurum_adi?: string
-                kurum_hiyerarsisi?: string
-                ulke_adi?: string
-                il_adi?: string
-                ilce_adi?: string
-                kategori_adi?: string
-                statu_adi?: string
-                logo_base64?: string
-                ingilizce_adi?: string
-                url?: string
-                status_code?: number
-                verified_at?: string
-              }
-            | undefined
+          const cached = await cacheRepo.getByDetsisNo(cleanNo)
 
           if (cached) {
             return {
@@ -357,37 +324,27 @@ export function registerDetsisIpcHandlers(): void {
       const verifiedAt = new Date().toISOString()
 
       // 3. Veritabanına kaydet (Cache)
-      if (db) {
-        try {
-          ensureDetsisCacheTable(db)
-          db.prepare(
-            `
-          INSERT OR REPLACE INTO TANIM_DetsisCache (
-            detsis_no, is_verified, birim_adi, kurum_adi, kurum_hiyerarsisi, ulke_adi, il_adi, ilce_adi,
-            kategori_adi, statu_adi, logo_base64, ingilizce_adi, url, status_code, response_data, verified_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
-        `
-          ).run(
-            cleanNo,
-            isVerified ? 1 : 0,
-            birimAdi || null,
-            kurumAdi || null,
-            kurumHiyerarsisi || null,
-            ulkeAdi || null,
-            ilAdi || null,
-            ilceAdi || null,
-            kategoriAdi || null,
-            statuAdi || null,
-            logoByteArray || null,
-            ingilizceAdi || null,
-            finalUrl,
-            statusCode,
-            rawResponse ? rawResponse.slice(0, 500) : null,
-            verifiedAt
-          )
-        } catch (dbErr) {
-          console.warn('[DETSİS DB Save Warning]:', dbErr)
-        }
+      try {
+        await cacheRepo.upsert({
+          detsis_no: cleanNo,
+          is_verified: isVerified ? 1 : 0,
+          birim_adi: birimAdi || null,
+          kurum_adi: kurumAdi || null,
+          kurum_hiyerarsisi: kurumHiyerarsisi || null,
+          ulke_adi: ulkeAdi || null,
+          il_adi: ilAdi || null,
+          ilce_adi: ilceAdi || null,
+          kategori_adi: kategoriAdi || null,
+          statu_adi: statuAdi || null,
+          logo_base64: logoByteArray || null,
+          ingilizce_adi: ingilizceAdi || null,
+          url: finalUrl,
+          status_code: statusCode,
+          response_data: rawResponse ? rawResponse.slice(0, 500) : null,
+          verified_at: verifiedAt
+        })
+      } catch (dbErr) {
+        console.warn('[DETSİS DB Save Warning]:', dbErr)
       }
 
       return {
@@ -419,30 +376,8 @@ export function registerDetsisIpcHandlers(): void {
       .trim()
       .replace(/[^0-9]/g, '')
     if (!cleanNo) return null
-    const db = workspaceManager.getDb()
-    if (!db) return null
     try {
-      ensureDetsisCacheTable(db)
-      const row = db.prepare('SELECT * FROM TANIM_DetsisCache WHERE detsis_no = ?').get(cleanNo) as
-        | {
-            detsis_no: string
-            is_verified: number
-            birim_adi?: string
-            kurum_adi?: string
-            kurum_hiyerarsisi?: string
-            ulke_adi?: string
-            il_adi?: string
-            ilce_adi?: string
-            kategori_adi?: string
-            statu_adi?: string
-            logo_base64?: string
-            ingilizce_adi?: string
-            url?: string
-            status_code?: number
-            verified_at?: string
-          }
-        | undefined
-
+      const row = await createDetsisCacheRepo().getByDetsisNo(cleanNo)
       if (!row) return null
       return {
         cached: true,

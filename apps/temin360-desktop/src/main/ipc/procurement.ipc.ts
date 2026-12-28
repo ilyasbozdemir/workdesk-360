@@ -48,6 +48,9 @@ import { registerNotlarIpc } from './notlar.ipc'
 import { registerOkasKodIpc } from './okaskod.ipc'
 import { registerKurulumIpc } from './setup.ipc'
 import { registerOlcuBirimleriIpc } from './olcubirimleri.ipc'
+import { registerKurulumIpc } from './setup.ipc'
+import { registerOlcuBirimleriIpc } from './olcubirimleri.ipc'
+import { registerPersonelIpc } from './personel.ipc'
 
 export interface MainProcurementRuntime {
   sqlExecutor: MainSqlExecutor
@@ -554,6 +557,12 @@ export function registerProcurementIpc(options?: {
   registerNotlarIpc({
   registerOkasKodIpc({
   registerOlcuBirimleriIpc({
+    targetIpc,
+    sqlExecutor: runtime.sqlExecutor,
+    handleSafeMainQuery
+  })
+
+  registerPersonelIpc({
     targetIpc,
     sqlExecutor: runtime.sqlExecutor,
     handleSafeMainQuery

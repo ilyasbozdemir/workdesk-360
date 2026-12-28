@@ -5,9 +5,22 @@ import { connectToServer, disconnectFromServer, emitEvent, getSocketClientStatus
 import { startExpressServer, stopExpressServer, getExpressServerStatus } from '../network/expressServer'
 import { isNetworkOnline } from '../utils/networkStatus'
 import type { NetworkSyncRuntimeStatus } from '../../shared/types/devicePresence'
+import { SqliteSyncStorageRepository } from '@temin360/direct-procurement-core'
 import { workspaceManager } from '../database/workspace'
+import { MainSqlExecutor, type MainDb } from '../infrastructure/MainSqlExecutor'
 import { allFormatsFilter } from '../config/fileFormats'
 import { registerDetsisIpcHandlers } from './detsis.ipc'
+
+function createSyncStorageRepo(): SqliteSyncStorageRepository {
+  const sqlExecutor = new MainSqlExecutor({
+    getDb: () => workspaceManager.getDb() as unknown as MainDb,
+    recordMutation: (tableName, action, count) =>
+      workspaceManager.recordMutation(tableName, action, count),
+    isDirty: () => workspaceManager.isDirty(),
+    save: () => workspaceManager.save()
+  })
+  return new SqliteSyncStorageRepository(sqlExecutor)
+}
 
 export { performAutoCloudSync } from '../network/autoCloudSync'
 
@@ -203,19 +216,9 @@ export function registerNetworkIpcHandlers(): void {
         const port = args?.port
 
         if (!url) {
-          try {
-            const db = workspaceManager.getDb()
-            const urlRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'sync_server_url'")
-              .get() as { value?: string }
-            const tokenRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'sync_server_token'")
-              .get() as { value?: string }
-            url = urlRow?.value
-            if (!token) token = tokenRow?.value
-          } catch {
-            // ignore
-          }
+          const settings = await createSyncStorageRepo().getSyncServerSettings()
+          url = settings.url
+          if (!token) token = settings.token
         }
 
         if (!url) return { success: false, error: 'Sunucu adresi girilmedi.' }
@@ -252,20 +255,11 @@ export function registerNetworkIpcHandlers(): void {
       let syncUrl = args?.url
       let syncToken = args?.token
 
+      const syncRepo = createSyncStorageRepo()
       if (!syncUrl) {
-        try {
-          const db = workspaceManager.getDb()
-          const urlRow = db
-            .prepare("SELECT value FROM settings WHERE key = 'sync_server_url'")
-            .get() as { value: string }
-          const tokenRow = db
-            .prepare("SELECT value FROM settings WHERE key = 'sync_server_token'")
-            .get() as { value: string }
-          syncUrl = urlRow?.value
-          syncToken = tokenRow?.value
-        } catch {
-          // ignore
-        }
+        const settings = await syncRepo.getSyncServerSettings()
+        syncUrl = settings.url
+        syncToken = settings.token
       }
 
       if (!syncUrl) {
@@ -278,19 +272,8 @@ export function registerNetworkIpcHandlers(): void {
       const cleanUrl = String(syncUrl).trim().replace(/\/+$/, '')
       const fullUrl = `${cleanUrl}/api/sync`
 
-      let dosyalar: unknown[] = []
+      const dosyalar: unknown[] = await syncRepo.listLegacyFiles({ columns: 'summary', limit: 50 })
       const sablonlar: unknown[] = []
-      try {
-        const db = workspaceManager.getDb()
-        const dCheck = db
-          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='dosyalar'")
-          .get()
-        if (dCheck) {
-          dosyalar = db.prepare('SELECT id, title, created_at FROM dosyalar LIMIT 50').all()
-        }
-      } catch {
-        // fallback
-      }
 
       const res = await fetch(fullUrl, {
         method: 'POST',
@@ -328,19 +311,9 @@ export function registerNetworkIpcHandlers(): void {
         const port = args?.port
 
         if (!url) {
-          try {
-            const db = workspaceManager.getDb()
-            const urlRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'sync_server_url'")
-              .get() as { value?: string }
-            const tokenRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'sync_server_token'")
-              .get() as { value?: string }
-            url = urlRow?.value
-            if (!token) token = tokenRow?.value
-          } catch {
-            // ignore
-          }
+          const settings = await createSyncStorageRepo().getSyncServerSettings()
+          url = settings.url
+          if (!token) token = settings.token
         }
 
         if (!url) return { success: false, error: 'Sunucu adresi tanımlı değil.' }
@@ -348,18 +321,10 @@ export function registerNetworkIpcHandlers(): void {
         if (port && !cleanUrl.includes(':' + port)) {
           cleanUrl = `${cleanUrl}:${port}`
         }
-        let dosyalar: unknown[] = []
-        try {
-          const db = workspaceManager.getDb()
-          const dCheck = db
-            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='dosyalar'")
-            .get()
-          if (dCheck) {
-            dosyalar = db.prepare('SELECT * FROM dosyalar LIMIT 100').all()
-          }
-        } catch {
-          // fallback
-        }
+        const dosyalar: unknown[] = await createSyncStorageRepo().listLegacyFiles({
+          columns: 'all',
+          limit: 100
+        })
 
         const fullUrl = `${cleanUrl}/api/sync`
 
@@ -396,19 +361,9 @@ export function registerNetworkIpcHandlers(): void {
         const port = args?.port
 
         if (!url) {
-          try {
-            const db = workspaceManager.getDb()
-            const urlRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'sync_server_url'")
-              .get() as { value?: string }
-            const tokenRow = db
-              .prepare("SELECT value FROM settings WHERE key = 'sync_server_token'")
-              .get() as { value?: string }
-            url = urlRow?.value
-            if (!token) token = tokenRow?.value
-          } catch {
-            // ignore
-          }
+          const settings = await createSyncStorageRepo().getSyncServerSettings()
+          url = settings.url
+          if (!token) token = settings.token
         }
 
         if (!url) return { success: false, error: 'Sunucu adresi tanımlı değil.' }
@@ -431,33 +386,7 @@ export function registerNetworkIpcHandlers(): void {
             dosyalar?: Array<{ id: string; title?: string; ad?: string; created_at?: string }>
           }
           const files = data.dosyalar || []
-          let imported = 0
-          try {
-            const db = workspaceManager.getDb()
-            const dCheck = db
-              .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='dosyalar'")
-              .get()
-            if (dCheck && files.length > 0) {
-              const insertStmt = db.prepare(`
-                INSERT OR REPLACE INTO dosyalar (id, title, created_at, updated_at)
-                VALUES (@id, @title, @created_at, @updated_at)
-              `)
-              const tx = db.transaction((arr) => {
-                for (const f of arr) {
-                  insertStmt.run({
-                    id: f.id,
-                    title: f.title || f.ad || 'İhale/Temin Dosyası',
-                    created_at: f.created_at || new Date().toISOString(),
-                    updated_at: new Date().toISOString()
-                  })
-                  imported++
-                }
-              })
-              tx(files)
-            }
-          } catch (dbErr) {
-            console.error('Pull DB insert error:', dbErr)
-          }
+          const imported = await createSyncStorageRepo().upsertLegacyFiles(files)
 
           return {
             success: true,

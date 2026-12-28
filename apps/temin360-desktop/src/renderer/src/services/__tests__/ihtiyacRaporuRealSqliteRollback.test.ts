@@ -7,7 +7,7 @@ import {
   SqliteDatabaseLike
 } from '../../../../main/ipc/db/dbTransaction'
 import { ihtiyacRaporuService } from '../ihtiyacRaporuService'
-import { registerIhtiyacRaporuIpc } from '../../../../main/ipc/ihtiyacRaporu.ipc'
+import { registerIhtiyacRaporuIpc } from '../../../../main/ipc/requirementReport.ipc'
 import type { MainDb, MainSqlExecutor } from '../../../../main/infrastructure/MainSqlExecutor'
 import type { IpcMainLike } from '@temin360/direct-procurement-core'
 
