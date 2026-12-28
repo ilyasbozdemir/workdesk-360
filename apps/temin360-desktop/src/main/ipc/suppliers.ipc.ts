@@ -1,8 +1,18 @@
 import {
   IPC_PROCUREMENT_CHANNELS,
-  SqliteSuppliersRepository,
   type IpcMainLike,
-  type SupplierMergeInputDto
+  type SupplierAssignCodeResultDto,
+  type SupplierAttachedDossierDto,
+  type SupplierAutoAssignCodesResultDto,
+  type SupplierDeleteResultDto,
+  type SupplierDossierItemDto,
+  type SupplierHistoryRecordDto,
+  type SupplierMatchingDataDto,
+  type SupplierMergeInputDto,
+  type SupplierMergeResultDto,
+  type SupplierSyncOrphanBidsResultDto,
+  type SupplierUsageStatsDto,
+  type SupplierWonDossierDto
 } from '@temin360/direct-procurement-core'
 import type { MainSqlExecutor } from '../infrastructure/MainSqlExecutor'
 
@@ -16,47 +26,71 @@ export interface SuppliersIpcDeps {
   ) => Promise<any>
 }
 
-/**
- * İnce IPC adaptörü: tüm SQL sorguları ve doğrulamalar
- * `@temin360/direct-procurement-core` içindeki `SqliteSuppliersRepository`'den gelir.
- */
+function validatePositiveId(rawId: unknown, label = 'kimlik'): number {
+  const id = Number(rawId)
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error(`Geçersiz ${label}.`)
+  }
+  return id
+}
+
 export function registerSuppliersIpc(deps: SuppliersIpcDeps): void {
   const { targetIpc, sqlExecutor, handleSafeMainQuery } = deps
-  const repo = new SqliteSuppliersRepository(sqlExecutor)
-  const C = IPC_PROCUREMENT_CHANNELS
 
-  targetIpc.handle(C.SUPPLIERS_LIST_MATCHING_DATA, (event) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_LIST_MATCHING_DATA, () => repo.listMatchingData())
-  )
-
-  targetIpc.handle(C.SUPPLIERS_LIST_ATTACHED_DOSSIERS, (event, params: { supplierId?: number }) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_LIST_ATTACHED_DOSSIERS, () =>
-      repo.listAttachedDossiers(params)
+  targetIpc.handle(IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_MATCHING_DATA, (event) =>
+    handleSafeMainQuery<SupplierMatchingDataDto>(
+      event,
+      IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_MATCHING_DATA,
+      async () => {
+        const firms = await sqlExecutor.query<Record<string, unknown>>(
+          'SELECT * FROM TANIM_Firma ORDER BY unvan ASC'
+        )
+        const usageRows = await sqlExecutor.query<Record<string, unknown>>(
+          `SELECT
+            df.firma_id,
+            COUNT(DISTINCT df.temin_dosya_id) as dosya_sayisi,
+            SUM(ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2)) as toplam_teklif,
+            SUM(CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END) as kazandi_sayisi
+          FROM DATA_TeminFirma df
+          GROUP BY df.firma_id`
+        )
+        const usages: SupplierUsageStatsDto[] = usageRows.map((row) => ({
+          firma_id: Number(row.firma_id) || 0,
+          dosya_sayisi: Number(row.dosya_sayisi) || 0,
+          toplam_teklif: Number(row.toplam_teklif) || 0,
+          kazandi_sayisi: Number(row.kazandi_sayisi) || 0
+        }))
+        return { firms, usages }
+      }
     )
   )
 
-  targetIpc.handle(C.SUPPLIERS_MERGE, (event, params: SupplierMergeInputDto) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_MERGE, () => repo.merge(params))
-  )
-
-  targetIpc.handle(C.SUPPLIERS_ASSIGN_CODE, (event, params: { supplierId?: number }) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_ASSIGN_CODE, () => repo.assignCode(params))
-  )
-
-  targetIpc.handle(C.SUPPLIERS_DELETE_STUB, (event, params: { supplierId?: number }) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_DELETE_STUB, () => repo.deleteStub(params))
-  )
-
-  targetIpc.handle(C.SUPPLIERS_AUTO_ASSIGN_CODES, (event) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_AUTO_ASSIGN_CODES, () => repo.autoAssignCodes())
-  )
-
-  targetIpc.handle(C.SUPPLIERS_SYNC_ORPHAN_BIDS, (event) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_SYNC_ORPHAN_BIDS, () => repo.syncOrphanBids())
-  )
-
-  targetIpc.handle(C.SUPPLIERS_LIST_HISTORY, (event, params: { supplierId?: number }) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_LIST_HISTORY, () => repo.listHistory(params))
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_ATTACHED_DOSSIERS,
+    (event, params: { supplierId?: number }) =>
+      handleSafeMainQuery<SupplierAttachedDossierDto[]>(
+        event,
+        IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_ATTACHED_DOSSIERS,
+        async () => {
+          const supplierId = validatePositiveId(params?.supplierId, 'firma kimliği')
+          return await sqlExecutor.query<SupplierAttachedDossierDto>(
+            `SELECT
+              d.id as dosya_id,
+              d.temin_no,
+              d.konu,
+              d.tur,
+              d.status,
+              d.temin_tarihi,
+              ROUND(COALESCE(df.teklif_toplami_kurus, 0) / 100.0, 2) as teklif_toplami,
+              CASE WHEN df.teklif_durumu = 'Kazandı' THEN 1 ELSE 0 END as kazandi_mi
+            FROM DATA_TeminFirma df
+            JOIN DATA_TeminDosyasi d ON df.temin_dosya_id = d.id
+            WHERE df.firma_id = ? AND d.is_deleted = 0
+            ORDER BY d.id DESC`,
+            [supplierId]
+          )
+        }
+      )
   )
 
   targetIpc.handle(
@@ -318,14 +352,51 @@ export function registerSuppliersIpc(deps: SuppliersIpcDeps): void {
 
   targetIpc.handle(
     IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_DOSSIER_ITEMS,
-    C.SUPPLIERS_LIST_DOSSIER_ITEMS,
     (event, params: { dossierId?: number; supplierId?: number }) =>
-      handleSafeMainQuery(event, C.SUPPLIERS_LIST_DOSSIER_ITEMS, () =>
-        repo.listDossierItems(params)
+      handleSafeMainQuery<SupplierDossierItemDto[]>(
+        event,
+        IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_DOSSIER_ITEMS,
+        async () => {
+          const dossierId = validatePositiveId(params?.dossierId, 'dosya kimliği')
+          const supplierId = validatePositiveId(params?.supplierId, 'firma kimliği')
+          return await sqlExecutor.query<SupplierDossierItemDto>(
+            `SELECT
+              k.kalem_adi,
+              k.miktar,
+              k.birim,
+              k.kdv_orani,
+              COALESCE(t.birim_fiyat, 0) as birim_fiyat
+            FROM DATA_TeminKalem k
+            LEFT JOIN DATA_TeminKalemTeklif t ON t.temin_kalem_id = k.id
+              AND t.temin_firma_id = (
+                SELECT id FROM DATA_TeminFirma
+                WHERE temin_dosya_id = ? AND firma_id = ?
+                LIMIT 1
+              )
+            WHERE k.temin_dosya_id = ?
+            ORDER BY k.id ASC`,
+            [dossierId, supplierId, dossierId]
+          )
+        }
       )
   )
 
-  targetIpc.handle(C.SUPPLIERS_LIST_WON_DOSSIERS, (event, params: { supplierId?: number }) =>
-    handleSafeMainQuery(event, C.SUPPLIERS_LIST_WON_DOSSIERS, () => repo.listWonDossiers(params))
+  targetIpc.handle(
+    IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_WON_DOSSIERS,
+    (event, params: { supplierId?: number }) =>
+      handleSafeMainQuery<SupplierWonDossierDto[]>(
+        event,
+        IPC_PROCUREMENT_CHANNELS.SUPPLIERS_LIST_WON_DOSSIERS,
+        async () => {
+          const supplierId = validatePositiveId(params?.supplierId, 'firma kimliği')
+          return await sqlExecutor.query<SupplierWonDossierDto>(
+            `SELECT tf.temin_dosya_id, d.temin_no, d.konu
+             FROM DATA_TeminFirma tf
+             JOIN DATA_TeminDosyasi d ON d.id = tf.temin_dosya_id
+             WHERE tf.firma_id = ? AND tf.teklif_durumu = 'Kazandı'`,
+            [supplierId]
+          )
+        }
+      )
   )
 }

@@ -1311,7 +1311,6 @@ export interface KurulumApplySetupInputDto {
         birim: string;
     }>;
 }
-
 export interface MalzemeKalemDto {
     id: number;
     barkod_id: string;
@@ -1412,6 +1411,8 @@ export interface MalzemeDossierCompanionRowDto {
     poz_no?: string | null;
     tipi?: string | null;
     birim_fiyat?: number | null;
+}
+
 export interface NotVeGorevDto {
     id: number;
     uuid: string;
@@ -1430,6 +1431,58 @@ export interface NotVeGorevDto {
     etiketler?: string | null;
     dosya_no?: string | null;
     dosya_konusu?: string | null;
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface NotDosyaOptionDto {
+    id: number;
+    dosya_no: string;
+    isin_adi: string;
+    yil: number;
+}
+
+export interface OkasKodDto {
+    id: number;
+    kod: string;
+    bolum: string | null;
+    grup: string | null;
+    sinif: string | null;
+    aciklama: string;
+}
+
+export interface OlcuBirimiDto {
+    id: number;
+    ad: string;
+    kisa_ad?: string | null;
+    kategori?: string | null;
+    sembol?: string | null;
+    donusum_faktoru?: number | null;
+    temel_birim_mi?: number | null;
+    donusum_tipi?: string | null;
+    ondalik_basamak?: number | null;
+    iliskili_birimler?: string | null;
+    aciklama?: string | null;
+    aktif_mi: number;
+    created_at?: string;
+}
+
+export interface BirimDonusumDto {
+    id: number;
+    kaynak_birim_id: number;
+    hedef_birim_id: number;
+    kaynak_ad?: string;
+    kaynak_kisa_ad?: string;
+    hedef_ad?: string;
+    hedef_kisa_ad?: string;
+    donusum_faktoru?: number | null;
+    formul?: string | null;
+    ters_formul?: string | null;
+    aciklama?: string | null;
+    aktif_mi: number;
+    created_at?: string;
+}
+
 export interface PersonelRecordDto {
     id: number;
     ad_soyad: string;
@@ -1472,48 +1525,6 @@ export interface PersonelUnvanGecmisiDto {
     updated_at?: string;
 }
 
-export interface NotDosyaOptionDto {
-    id: number;
-    dosya_no: string;
-    isin_adi: string;
-    yil: number;
-export interface OkasKodDto {
-    id: number;
-    kod: string;
-    bolum: string | null;
-    grup: string | null;
-    sinif: string | null;
-    aciklama: string;
-export interface OlcuBirimiDto {
-    id: number;
-    ad: string;
-    kisa_ad?: string | null;
-    kategori?: string | null;
-    sembol?: string | null;
-    donusum_faktoru?: number | null;
-    temel_birim_mi?: number | null;
-    donusum_tipi?: string | null;
-    ondalik_basamak?: number | null;
-    iliskili_birimler?: string | null;
-    aciklama?: string | null;
-    aktif_mi: number;
-    created_at?: string;
-}
-
-export interface BirimDonusumDto {
-    id: number;
-    kaynak_birim_id: number;
-    hedef_birim_id: number;
-    kaynak_ad?: string;
-    kaynak_kisa_ad?: string;
-    hedef_ad?: string;
-    hedef_kisa_ad?: string;
-    donusum_faktoru?: number | null;
-    formul?: string | null;
-    ters_formul?: string | null;
-    aciklama?: string | null;
-    aktif_mi: number;
-    created_at?: string;
 export interface PfaListItemDto {
     id: number;
     temin_no: string;
@@ -1527,6 +1538,8 @@ export interface PfaListItemDto {
     en_dusuk_teklif: number | null;
     kazanan_firma: string | null;
     kazanan_tutar: number | null;
+}
+
 export interface PozItemDto {
     id?: number;
     eski_id?: string;
@@ -1554,6 +1567,7 @@ export interface PozItemDto {
     kdv_orani?: number;
     aktif_mi?: number;
 }
+
 
 export interface HomePriceResearchItemDto {
     id: number;
@@ -3969,6 +3983,7 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 IPC_PROCUREMENT_CHANNELS.MALZEME_LIST_DOSSIER_COMPANIONS,
                 { dosyaIds },
             );
+        },
         async listNotlar(): Promise<ProcurementIpcResponse<NotVeGorevDto[]>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.NOTLAR_LIST);
         },
@@ -4017,6 +4032,9 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             id: number,
         ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.NOTLAR_DELETE, {
+                id,
+            });
+        },
         async listOkasKodlar(): Promise<ProcurementIpcResponse<OkasKodDto[]>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OKASKOD_LIST);
         },
@@ -4034,6 +4052,7 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.OKASKOD_DELETE, {
                 id,
             });
+        },
         async listOlcuBirimleri(): Promise<
             ProcurementIpcResponse<OlcuBirimiDto[]>
         > {
@@ -4077,6 +4096,9 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.BIRIM_DONUSUM_DELETE,
+                { id },
+            );
+        },
         async listPersoneller(): Promise<
             ProcurementIpcResponse<PersonelRecordDto[]>
         > {
@@ -4162,10 +4184,12 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
                 IPC_PROCUREMENT_CHANNELS.PERSONEL_DELETE_UNVAN_GECMISI,
                 { id },
             );
+        },
         async listPfaItems(): Promise<
             ProcurementIpcResponse<PfaListItemDto[]>
         > {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PFA_LIST);
+        },
         async listPozlar(): Promise<ProcurementIpcResponse<PozItemDto[]>> {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.POZ_LIST);
         },
@@ -4198,6 +4222,7 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.POZ_BULK_ADD, {
                 items,
             });
+        },
         async getRaporlarMeta(): Promise<
             ProcurementIpcResponse<{
                 years: string[];
@@ -4294,6 +4319,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         > {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.RAPORLAR_OLAY_ORGUSU,
+            );
+        },
         async getRotaBootstrapData(input?: {
             dosyaId?: number | null;
         }): Promise<
@@ -4322,6 +4349,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.ROTA_AUTO_LINK_DOSYA_BIRIM,
                 input,
+            );
+        },
         async listSablonlar(): Promise<
             ProcurementIpcResponse<Array<Record<string, any>>>
         > {
@@ -4392,6 +4421,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.SABLON_DELETE_PLACEHOLDER,
                 { id },
+            );
+        },
         async listSystemKikLimits(): Promise<
             ProcurementIpcResponse<Array<Record<string, any>>>
         > {
@@ -4630,6 +4661,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.SYSTEM_HARICI_EXECUTE_TX,
                 input,
+            );
+        },
         async listTasinirKodlar(): Promise<
             ProcurementIpcResponse<Array<Record<string, any>>>
         > {
@@ -4649,6 +4682,8 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.TASINIRKOD_DELETE,
                 { id },
+            );
+        },
         async listTestEkranlariSnapshots(
             dosyaId: number,
         ): Promise<ProcurementIpcResponse<Array<Record<string, any>>>> {
