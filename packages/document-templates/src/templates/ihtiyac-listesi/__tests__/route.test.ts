@@ -174,8 +174,12 @@ describe("İhtiyaç Listesi — Rota (Route) Çözümleme ve Öncelik Testleri",
     const updatedDoc = applyResolvedRouteToDocumentData(initialDoc, resolved);
     expect(updatedDoc.hazirlayanPersonelAdi).toBe("Manuel Seçilen Hazırlayan");
     expect(updatedDoc.hazirlayanPersonelUnvan).toBe("Başmühendis");
+    expect(updatedDoc.gerceklestirmeGorevlisiAdi).toBe("Manuel Seçilen Hazırlayan");
+    expect(updatedDoc.gerceklestirmeGorevlisiUnvani).toBe("Başmühendis");
     expect(updatedDoc.onaylayanPersonelAdi).toBe("Manuel Seçilen Onaylayan");
     expect(updatedDoc.onaylayanPersonelUnvan).toBe("Genel Müdür Yardımcısı");
+    expect(updatedDoc.harcamaYetkilisiAdi).toBe("Manuel Seçilen Onaylayan");
+    expect(updatedDoc.harcamaYetkilisiUnvan).toBe("Genel Müdür Yardımcısı");
     expect(updatedDoc.sunulacakMakamAdi).toBe("GENEL MÜDÜRLÜK MAKAMINA");
   });
 
@@ -187,8 +191,8 @@ describe("İhtiyaç Listesi — Rota (Route) Çözümleme ve Öncelik Testleri",
     });
 
     const errors = validateRoute(resolved);
-    expect(errors).toContain("Hazırlayan Personel: required");
-    expect(errors).toContain("Onaylayan (OLUR Makamı): required");
+    expect(errors).toContain("Düzenleyen / Hazırlayan (Gerçekleştirme Görevlisi): required");
+    expect(errors).toContain("Onaylayan / OLUR (Harcama Yetkilisi): required");
     // sunulacakMakam opsiyonel olduğu için hata üretmemeli
     expect(errors.some((e) => e.includes("Sunulacak Makam"))).toBe(false);
 
@@ -199,7 +203,7 @@ describe("İhtiyaç Listesi — Rota (Route) Çözümleme ve Öncelik Testleri",
         settings: {},
         strict: true,
       }),
-    ).toThrow(/Hazırlayan Personel: required/);
+    ).toThrow(/Düzenleyen \/ Hazırlayan \(Gerçekleştirme Görevlisi\): required/);
   });
 });
 

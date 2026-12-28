@@ -55,9 +55,6 @@ const KurumScreen = lazyRoute(() => import("../screens/kurum/index.screen"));
 const KurulumScreen = lazyRoute(() =>
   import("../screens/kurulum/index.screen")
 );
-const RotaYonetimiScreen = lazyRoute(() =>
-  import("../screens/rota-yonetimi/index.screen")
-);
 
 export const tanimlarRoutes = [
   createRoute({
@@ -166,10 +163,5 @@ export const tanimlarRoutes = [
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.KURULUM_SIHIRBAZI,
     component: KurulumScreen,
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: APP_ROUTES.ROTA_YONETIMI,
-    component: RotaYonetimiScreen,
   }),
 ] as const;

@@ -154,8 +154,7 @@ export function useTeminSelector(options?: UseTeminSelectorOptions): UseTeminSel
         const cleanCurrentPath = currentPath.replace(/^#/, '').split('?')[0]
         const isAlreadyInsideDosyaScreen =
           cleanCurrentPath === '/dosya' ||
-          cleanCurrentPath.startsWith('/dosya/') ||
-          cleanCurrentPath.startsWith('/rota-yonetimi')
+          cleanCurrentPath.startsWith('/dosya/')
 
         if (!isAlreadyInsideDosyaScreen) {
           addTab(APP_ROUTES.DOSYA_DETAY)

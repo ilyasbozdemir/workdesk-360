@@ -7,6 +7,7 @@ import { useSettingsStore } from "../../store/settingsStore";
 import { usePrintQueueStore } from "../../store/printQueueStore";
 import { getProcurementClient } from "../../services/procurement/procurementClient";
 import {
+  CLOSING_SORT_OPTIONS,
   analyzeClosingDossier,
   buildClosingFilterTabs,
   buildDossierPrintMap,
@@ -14,9 +15,27 @@ import {
   filterClosingDossiers,
   getClosingTimingBadge,
   getErrorMessage,
+  sortClosingDossiers,
   type ClosingFilterTab,
+  type ClosingSortDirection,
+  type ClosingSortKey,
+  type ClosingViewMode,
   type DossierClosingItem,
 } from "./index.utils";
+
+const VIEW_MODE_STORAGE_KEY = "temin360.closingCenter.viewMode";
+
+function readInitialViewMode(): ClosingViewMode {
+  try {
+    const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+    if (saved === "table" || saved === "grid" || saved === "list") {
+      return saved;
+    }
+  } catch {
+    // localStorage erişilemezse varsayılan kullan
+  }
+  return "table";
+}
 
 async function triggerNotificationScan(): Promise<void> {
   try {
@@ -45,6 +64,35 @@ export function useDosyaKapatmaMerkeziScreen() {
   const [activeTab, setActiveTab] = useState<ClosingFilterTab>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [viewMode, setViewModeState] = useState<ClosingViewMode>(readInitialViewMode);
+  const [sortKey, setSortKey] = useState<ClosingSortKey>("date");
+  const [sortDir, setSortDir] = useState<ClosingSortDirection>("desc");
+
+  const setViewMode = useCallback((mode: ClosingViewMode) => {
+    setViewModeState(mode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+    } catch {
+      // sessiz geç
+    }
+  }, []);
+
+  const handleSortChange = useCallback(
+    (key: ClosingSortKey) => {
+      if (key === sortKey) {
+        setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+        return;
+      }
+      const meta = CLOSING_SORT_OPTIONS.find((opt) => opt.key === key);
+      setSortKey(key);
+      setSortDir(meta?.defaultDir ?? "asc");
+    },
+    [sortKey],
+  );
+
+  const toggleSortDirection = useCallback(() => {
+    setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+  }, []);
 
   // EKAP düzenleme modalı
   const [ekapEditing, setEkapEditing] = useState<DossierClosingItem | null>(
@@ -131,6 +179,11 @@ export function useDosyaKapatmaMerkeziScreen() {
   const filteredItems = useMemo(
     () => filterClosingDossiers(items, printMap, activeTab, searchTerm),
     [items, printMap, activeTab, searchTerm],
+  );
+
+  const sortedItems = useMemo(
+    () => sortClosingDossiers(filteredItems, printMap, sortKey, sortDir),
+    [filteredItems, printMap, sortKey, sortDir],
   );
 
   const filterTabs = useMemo(() => buildClosingFilterTabs(stats), [stats]);
@@ -304,6 +357,25 @@ export function useDosyaKapatmaMerkeziScreen() {
     );
   }, []);
 
+  const toggleSelectAll = useCallback((eligibleIds: number[]) => {
+    setSelectedIds((prev) => {
+      if (eligibleIds.length === 0) return [];
+      const allSelected = eligibleIds.every((id) => prev.includes(id));
+      if (allSelected) {
+        return prev.filter((id) => !eligibleIds.includes(id));
+      }
+      const next = new Set(prev);
+      for (const id of eligibleIds) {
+        next.add(id);
+      }
+      return Array.from(next);
+    });
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds([]);
+  }, []);
+
   return {
     loading,
     busyId,
@@ -316,6 +388,12 @@ export function useDosyaKapatmaMerkeziScreen() {
     searchTerm,
     setSearchTerm,
     selectedIds,
+    viewMode,
+    setViewMode,
+    sortKey,
+    sortDir,
+    handleSortChange,
+    toggleSortDirection,
     ekapEditing,
     ekapNoInput,
     setEkapNoInput,
@@ -326,6 +404,7 @@ export function useDosyaKapatmaMerkeziScreen() {
     printMap,
     stats,
     filteredItems,
+    sortedItems,
     filterTabs,
     loadDossiers,
     handleOpenDossier,
@@ -337,5 +416,7 @@ export function useDosyaKapatmaMerkeziScreen() {
     closeEkapEditor,
     saveEkapInfo,
     toggleSelect,
+    toggleSelectAll,
+    clearSelection,
   };
 }

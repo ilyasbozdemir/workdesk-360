@@ -11,6 +11,33 @@ export type ClosingFilterTab =
   | 'ready'
   | 'locked'
 
+export type ClosingViewMode = 'table' | 'grid' | 'list'
+
+export type ClosingSortKey =
+  | 'date'
+  | 'teminNo'
+  | 'subject'
+  | 'amount'
+  | 'status'
+  | 'printed'
+  | 'ekap'
+
+export type ClosingSortDirection = 'asc' | 'desc'
+
+export const CLOSING_SORT_OPTIONS: Array<{
+  key: ClosingSortKey
+  label: string
+  defaultDir: ClosingSortDirection
+}> = [
+  { key: 'date', label: 'Tarih', defaultDir: 'desc' },
+  { key: 'teminNo', label: 'Dosya No', defaultDir: 'desc' },
+  { key: 'subject', label: 'Konu', defaultDir: 'asc' },
+  { key: 'amount', label: 'Yaklaşık Maliyet', defaultDir: 'desc' },
+  { key: 'status', label: 'Durum', defaultDir: 'asc' },
+  { key: 'printed', label: 'Yazdırma', defaultDir: 'desc' },
+  { key: 'ekap', label: 'EKAP Durumu', defaultDir: 'asc' }
+]
+
 export interface DossierPrintSummary {
   readyCount: number
   queuedCount: number
@@ -295,4 +322,81 @@ export function buildClosingFilterTabs(
     { id: 'ready', label: `Kilide Hazır (${stats.ready})` },
     { id: 'locked', label: `Kilitli / Kapalı (${stats.locked})` }
   ]
+}
+
+function getStatusSortRank(item: DossierClosingItem): number {
+  if (item.isLocked) return 4
+  if (item.isClosed) return 3
+  if (item.isPriorPeriod) return 0
+  if (item.missingItems.length > 0) return 1
+  return 2
+}
+
+function getEkapSortRank(item: DossierClosingItem): number {
+  if (item.isLegacyExempt) return 3
+  if (item.ekapNo && item.isEkapSent) return 2
+  if (item.ekapNo) return 1
+  return 0
+}
+
+export function sortClosingDossiers(
+  items: DossierClosingItem[],
+  printMap: Map<number, DossierPrintSummary>,
+  sortKey: ClosingSortKey,
+  sortDir: ClosingSortDirection
+): DossierClosingItem[] {
+  const dir = sortDir === 'asc' ? 1 : -1
+  return [...items].sort((a, b) => {
+    let cmp = 0
+    switch (sortKey) {
+      case 'teminNo':
+        cmp = a.teminNo.localeCompare(b.teminNo, 'tr-TR', {
+          numeric: true,
+          sensitivity: 'base'
+        })
+        break
+      case 'subject':
+        cmp = a.subject.localeCompare(b.subject, 'tr-TR', {
+          numeric: true,
+          sensitivity: 'base'
+        })
+        break
+      case 'amount':
+        cmp = a.amount - b.amount
+        break
+      case 'date': {
+        if (!a.dateIso && !b.dateIso) {
+          cmp = 0
+        } else if (!a.dateIso) {
+          return 1
+        } else if (!b.dateIso) {
+          return -1
+        } else {
+          cmp = a.dateIso.localeCompare(b.dateIso)
+        }
+        break
+      }
+      case 'status':
+        cmp = getStatusSortRank(a) - getStatusSortRank(b)
+        if (cmp === 0) cmp = a.missingItems.length - b.missingItems.length
+        break
+      case 'printed': {
+        const aCount = printMap.get(a.id)?.printedCount ?? 0
+        const bCount = printMap.get(b.id)?.printedCount ?? 0
+        cmp = aCount - bCount
+        break
+      }
+      case 'ekap':
+        cmp = getEkapSortRank(a) - getEkapSortRank(b)
+        if (cmp === 0) {
+          cmp = a.ekapNo.localeCompare(b.ekapNo, 'tr-TR', {
+            numeric: true,
+            sensitivity: 'base'
+          })
+        }
+        break
+    }
+    if (cmp !== 0) return cmp * dir
+    return a.id - b.id
+  })
 }

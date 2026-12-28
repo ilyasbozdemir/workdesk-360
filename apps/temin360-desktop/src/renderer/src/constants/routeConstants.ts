@@ -86,7 +86,6 @@ export const APP_ROUTES = {
   MODUL_MAGAZASI: "/modul-magazasi",
   SUREC_STUDYOSU: "/surec-studyosu",
   ISLAK_IMZA: "/islak-imza",
-  ROTA_YONETIMI: "/rota-yonetimi",
   ASISTAN: "/asistan",
 } as const;
 
