@@ -25,6 +25,9 @@ const PlaygroundScreen = lazyRoute(() =>
 const TestEkranlariScreen = lazyRoute(() =>
   import("../screens/test-ekranlari/index.screen")
 );
+const TeminAsistanScreen = lazyRoute(() =>
+  import("../screens/asistan/index.screen")
+);
 
 export const sistemRoutes = [
   createRoute({
@@ -71,5 +74,10 @@ export const sistemRoutes = [
     getParentRoute: () => rootRoute,
     path: APP_ROUTES.TEST_EKRANLARI,
     component: TestEkranlariScreen,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: APP_ROUTES.ASISTAN,
+    component: TeminAsistanScreen,
   }),
 ] as const;

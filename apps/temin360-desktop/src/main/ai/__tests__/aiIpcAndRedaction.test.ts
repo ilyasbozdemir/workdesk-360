@@ -27,7 +27,7 @@ vi.mock('../index', async (importOriginal) => {
   }
 })
 
-import { redactRowsForExternalAi } from '../index'
+import { redactRowsForExternalAi, sanitizePromptForExternalAi } from '../index'
 import { registerAiIpcHandlers } from '../../ipc/ai.ipc'
 
 describe('AI IPC yanıt sözleşmesi ve dış AI veri anonimleştirme', () => {
@@ -101,5 +101,22 @@ describe('AI IPC yanıt sözleşmesi ve dış AI veri anonimleştirme', () => {
     expect(safe.not_alani).not.toContain('test@kurum.gov.tr')
     expect(safe.not_alani).toContain('[TELEFON_MASKELENDI]')
     expect(safe.not_alani).toContain('[EPOSTA_MASKELENDI]')
+  })
+
+  it('sanitizePromptForExternalAi giden kullanıcı mesajındaki hassas verileri maskeler', () => {
+    const raw =
+      'TC 12345678901, IBAN TR330006100519786457841326, tel 0532 111 22 33, mail kisi@kurum.gov.tr, token enc:v1:secretXYZ'
+    const safe = sanitizePromptForExternalAi(raw)
+
+    expect(safe).not.toContain('12345678901')
+    expect(safe).not.toContain('TR330006100519786457841326')
+    expect(safe).not.toContain('0532 111 22 33')
+    expect(safe).not.toContain('kisi@kurum.gov.tr')
+    expect(safe).not.toContain('enc:v1:secretXYZ')
+    expect(safe).toContain('[KIMLIK_MASKELENDI]')
+    expect(safe).toContain('[IBAN_MASKELENDI]')
+    expect(safe).toContain('[TELEFON_MASKELENDI]')
+    expect(safe).toContain('[EPOSTA_MASKELENDI]')
+    expect(safe).toContain('[ŞİFRELİ VERİ MASKELENDİ]')
   })
 })

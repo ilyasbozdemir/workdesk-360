@@ -5,6 +5,12 @@ import { workspaceManager } from '../database/workspace'
 import { getSetting } from '../utils/settingsHelper'
 import { assertReadOnlyQuery, validateSqlQuery } from '../ipc/utils/sqlGuard'
 import { redactSensitiveText } from '../security/logRedaction'
+import {
+  applyPlaceholderVault,
+  buildToolPromptSection,
+  executeAiTool,
+  parseToolCall
+} from './aiTools'
 
 const AI_FORBIDDEN_TABLES_RE =
   /\b(settings|sys_audit_logs|sys_session_context|WORKFLOW_NotificationOutbox)\b/i
@@ -54,6 +60,11 @@ const AI_REDACTED_FIELD_NAMES = new Set([
   'ticaret_sicil_no'
 ])
 
+export function sanitizePromptForExternalAi(input: string): string {
+  if (!input) return input
+  return redactSensitiveText(input).replace(/enc:v1:[A-Za-z0-9+/=:_-]+/g, '[ŞİFRELİ VERİ MASKELENDİ]')
+}
+
 export function redactRowsForExternalAi(rows: unknown[]): Record<string, unknown>[] {
   return rows.map((row) => {
     if (!row || typeof row !== 'object') return {}
@@ -77,6 +88,7 @@ export interface AIGenerateOptions {
   prompt: string
   systemInstruction?: string
   enableDatabaseAccess?: boolean
+  activeDosyaId?: number | null
 }
 
 export interface AIResult {
@@ -171,24 +183,53 @@ async function callProvider(options: AIGenerateOptions): Promise<AIResult> {
 // ─── Ana üretim fonksiyonu (Agentic Loop eklendi) ──────────────────────────
 export async function generateContent(options: AIGenerateOptions): Promise<AIResult> {
   try {
-    const finalOptions = { ...options }
+    const safePrompt = sanitizePromptForExternalAi(options.prompt)
+    const safeSystemInstruction = options.systemInstruction
+      ? sanitizePromptForExternalAi(options.systemInstruction)
+      : undefined
+    const finalOptions: AIGenerateOptions = {
+      ...options,
+      prompt: safePrompt
+    }
 
     const aiIdentity =
       'Sen bir Kamu İhale ve Muhasebe Uzmanısın (Doğrudan Temin - DT). Kullanıcı sana soru sorduğunda veya form incelemesi yaptığında, muhasebe diline (ekonomik kod, bütçe türü, fonksiyonel kod, KDV hesabı vb.) ve Kamu İhale Kanununa (özellikle 22/d) hakim olduğunu göstererek profesyonelce yanıt ver. Analizlerinde tutarsızlıkları bul ve net öneriler sun.'
 
-    finalOptions.systemInstruction = finalOptions.systemInstruction
-      ? `${aiIdentity}\n\nEk Talimat: ${finalOptions.systemInstruction}`
+    finalOptions.systemInstruction = safeSystemInstruction
+      ? `${aiIdentity}\n\nEk Talimat: ${safeSystemInstruction}`
       : aiIdentity
 
     if (options.enableDatabaseAccess) {
+      finalOptions.systemInstruction =
+        (finalOptions.systemInstruction || '') + buildToolPromptSection()
+
       const schema = workspaceManager.getDatabaseSchema()
       if (schema) {
-        const dbInstruction = `\n\nVERİTABANI ERİŞİMİ (Agent Modu):\nAşağıdaki SQLite veritabanı şemasına sahipsin:\n${schema}\n\nEğer kullanıcının isteğine cevap verebilmek veya analiz yapabilmek için veritabanında sorgulama yapman GEREKİYORSA, cevabına SADECE aşağıdaki formatta bir SQL sorgusu yaz:\n<SQL>SELECT * FROM dosyalar LIMIT 50</SQL>\n\nKurallar:\n1. Sorguyu <SQL> ve </SQL> etiketleri arasına al. Başka hiçbir kelime veya açıklama yazma.\n2. Sistem arka planda bu sorguyu senin yerine çalıştıracak ve sana sonucunu (JSON olarak) yeni bir mesajda iletecektir.\n3. Sonucu aldıktan sonra, o verilere dayanarak kullanıcıya detaylı, okunabilir, asıl istediği nihai cevabı üret (Markdown kullan).\n4. Güvenlik: Sadece SELECT sorgusu atabilirsin. UPDATE, INSERT, DELETE, DROP gibi sorgular KESİNLİKLE yasaktır!\n5. Performans: Çok fazla veri dönmemesi için liste veya detay isterse sorgularına otomatik LIMIT 50 ekle. Sadece Toplam, Ortalama, Sayı vs gerekiyorsa (SUM, COUNT vb) LIMIT koymana gerek yok.\n\nEğer soru veritabanı gerektirmiyorsa veya sana zaten "Sorgu Sonucu" verilmişse, doğrudan normal cevabını yaz.`
+        const dbInstruction = `\n\nVERİTABANI ERİŞİMİ (Yedek Salt-Okunur Mod):\nAşağıdaki SQLite veritabanı şemasına sahipsin:\n${schema}\n\nEğer yukarıdaki araçlar yetersiz kalıyorsa ve veritabanında sorgulama yapman GEREKİYORSA, cevabına SADECE aşağıdaki formatta bir SQL sorgusu yaz:\n<SQL>SELECT * FROM DATA_TeminDosyasi LIMIT 50</SQL>\n\nKurallar:\n1. Sorguyu <SQL> ve </SQL> etiketleri arasına al. Başka hiçbir kelime veya açıklama yazma.\n2. Sistem arka planda bu sorguyu senin yerine çalıştıracak ve sana sonucunu (JSON olarak) yeni bir mesajda iletecektir.\n3. Sonucu aldıktan sonra, o verilere dayanarak kullanıcıya detaylı, okunabilir, asıl istediği nihai cevabı üret (Markdown kullan).\n4. Güvenlik: Sadece SELECT sorgusu atabilirsin. UPDATE, INSERT, DELETE, DROP gibi sorgular KESİNLİKLE yasaktır!\n5. Performans: Çok fazla veri dönmemesi için liste veya detay isterse sorgularına otomatik LIMIT 50 ekle. Sadece Toplam, Ortalama, Sayı vs gerekiyorsa (SUM, COUNT vb) LIMIT koymana gerek yok.\n\nEğer soru veritabanı gerektirmiyorsa veya sana zaten "Araç Sonucu" / "Sorgu Sonucu" verilmişse, doğrudan normal cevabını yaz.`
         finalOptions.systemInstruction = (finalOptions.systemInstruction || '') + dbInstruction
       }
     }
 
+    const placeholderVault = new Map<string, string>()
     let result = await callProvider(finalOptions)
+
+    // MCP-uyumlu güvenli araç çağrısı (<TOOL>{...}</TOOL>)
+    if (options.enableDatabaseAccess && result.success && result.data?.includes('<TOOL>')) {
+      const toolCall = parseToolCall(result.data)
+      if (toolCall) {
+        const toolResult = await executeAiTool(toolCall, {
+          activeDosyaId: options.activeDosyaId ?? null,
+          placeholderVault
+        })
+        let toolResultStr = JSON.stringify(toolResult)
+        if (toolResultStr.length > 20000) {
+          toolResultStr =
+            toolResultStr.substring(0, 20000) + '... (veri çok uzun olduğu için kesildi)'
+        }
+        finalOptions.prompt = `Kullanıcının asıl isteği: "${safePrompt}"\n\nÇalıştırılan araç: "${toolCall.name}"\n\nAraç Sonucu: ${toolResultStr}\n\nLütfen yalnızca yukarıdaki "Araç Sonucu" verilerini kullanarak kullanıcıya açık, okunabilir bir yanıt üret. Eğer [KURUM_ADI], [HARCAMA_BIRIMI] veya [MUHASEBE_BIRIMI] yer tutucusu varsa yanıtında aynen kullan.`
+        result = await callProvider(finalOptions)
+      }
+    }
 
     // Check for <SQL> block if success
     if (result.success && result.data && result.data.includes('<SQL>')) {
@@ -230,16 +271,23 @@ export async function generateContent(options: AIGenerateOptions): Promise<AIRes
           }
 
           // Trigger Loop: Send DB results back to AI
-          const secondPrompt = `Kullanıcının asıl isteği: "${options.prompt}"\n\nSenin çalıştırdığın arka plan SQL sorgusu: "${sql}"\n\nSorgu Sonucu: ${dbResultStr}\n\nLütfen sadece yukarıdaki "Sorgu Sonucu" verilerini kullanarak, kullanıcının asıl isteğine okunabilir, detaylı bir cevap üret. Sonuçları listelerken veya analiz ederken şık bir Markdown (listeler, tablolar veya kalın/italik) kullanabilirsin.`
+          const secondPrompt = `Kullanıcının asıl isteği: "${safePrompt}"\n\nSenin çalıştırdığın arka plan SQL sorgusu: "${sql}"\n\nSorgu Sonucu: ${dbResultStr}\n\nLütfen sadece yukarıdaki "Sorgu Sonucu" verilerini kullanarak, kullanıcının asıl isteğine okunabilir, detaylı bir cevap üret. Sonuçları listelerken veya analiz ederken şık bir Markdown (listeler, tablolar veya kalın/italik) kullanabilirsin.`
 
           finalOptions.prompt = secondPrompt
           result = await callProvider(finalOptions)
         } catch (dbErr: any) {
           // If DB throws an error (e.g. syntax error), ask AI to explain it or try without DB
-          const errorPrompt = `Kullanıcının isteği: "${options.prompt}"\n\nYazdığın SQL sorgusu (${sql}) sistemde şu hatayı verdi: ${dbErr.message}\n\nLütfen hatanın nedenini kendi kendine analiz et ve soruyu veritabanı olmadan yanıtla veya kullanıcıya uygun bir dille açıklama yap.`
+          const errorPrompt = `Kullanıcının isteği: "${safePrompt}"\n\nYazdığın SQL sorgusu (${sql}) sistemde şu hatayı verdi: ${dbErr.message}\n\nLütfen hatanın nedenini kendi kendine analiz et ve soruyu veritabanı olmadan yanıtla veya kullanıcıya uygun bir dille açıklama yap.`
           finalOptions.prompt = errorPrompt
           result = await callProvider(finalOptions)
         }
+      }
+    }
+
+    if (result.success && result.data && placeholderVault.size > 0) {
+      result = {
+        ...result,
+        data: applyPlaceholderVault(result.data, placeholderVault)
       }
     }
 

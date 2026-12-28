@@ -219,6 +219,7 @@ export function getTabLabel(fullPath: string): string {
   if (path.startsWith(APP_ROUTES.BUTCE_KOD)) return 'Bütçe Kodları'
   if (path.startsWith(APP_ROUTES.TEST_EKRANLARI)) return 'Test Ekranları & Laboratuvar'
   if (path.startsWith(APP_ROUTES.PLAYGROUND)) return 'Şablon Deneme Alanı (Playground)'
+  if (path.startsWith(APP_ROUTES.ASISTAN)) return 'TEMİN Asistan'
   return 'Yeni Sekme'
 }
 

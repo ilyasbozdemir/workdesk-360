@@ -87,6 +87,7 @@ export const APP_ROUTES = {
   SUREC_STUDYOSU: "/surec-studyosu",
   ISLAK_IMZA: "/islak-imza",
   ROTA_YONETIMI: "/rota-yonetimi",
+  ASISTAN: "/asistan",
 } as const;
 
 export type AppRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES];

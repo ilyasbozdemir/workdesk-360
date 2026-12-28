@@ -28,6 +28,7 @@ import { WorkspaceCloseModal } from "./WorkspaceCloseModal";
 import { ShutdownOverlay } from "./ShutdownOverlay";
 import { GlobalDocumentPreviewHost } from "./GlobalDocumentPreviewHost";
 import { GlobalModalHost } from "./GlobalModalHost";
+import { TeminAssistantWidget } from "../assistant/TeminAssistantWidget";
 import { ProcurementWorkspace } from "../../workspaces/procurement/ProcurementWorkspace";
 import { FinanceWorkspace } from "../../workspaces/finance/FinanceWorkspace";
 
@@ -241,6 +242,7 @@ export function screenwrapper(): React.ReactNode {
       <FindInPage />
       {!isBelgeOnizlemeRoute && <GlobalDocumentPreviewHost />}
       <GlobalModalHost />
+      <TeminAssistantWidget />
       <div className="flex flex-col flex-1 min-w-0 min-h-0 h-full overflow-hidden">
         <Header />
         <TamperAlertBanner />

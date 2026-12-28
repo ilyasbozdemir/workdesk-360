@@ -629,6 +629,7 @@ const api = {
     prompt: string
     systemInstruction?: string
     enableDatabaseAccess?: boolean
+    activeDosyaId?: number | null
   }) => ipcRenderer.invoke('ai:generate', options),
   aiTest: (provider: string, apiKey: string) => ipcRenderer.invoke('ai:test', provider, apiKey),
   getAppVersion: () => ipcRenderer.invoke('app:get-version'),

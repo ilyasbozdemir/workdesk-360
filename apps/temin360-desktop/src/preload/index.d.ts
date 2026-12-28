@@ -12,6 +12,7 @@ declare global {
         prompt: string
         systemInstruction?: string
         enableDatabaseAccess?: boolean
+        activeDosyaId?: number | null
       }) => Promise<{ success: boolean; data?: string; error?: string }>
       aiTest: (
         provider: string,
