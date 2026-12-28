@@ -109,6 +109,7 @@ export {
     type PersonelUnvanGecmisiDto,
     type PersonelWithRolesInputDto,
     type PfaListItemDto,
+    type PozItemDto,
     type KurumButceOdenekDto,
     type KurumDto,
     type KurumKodSozluguDto,

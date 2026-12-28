@@ -280,6 +280,12 @@ export const IPC_PROCUREMENT_CHANNELS = {
     PERSONEL_DELETE_UNVAN_GECMISI: "procurement:personel:delete-unvan-gecmisi",
     // Piyasa Fiyat Araştırması Kanalları
     PFA_LIST: "procurement:pfa:list",
+    // Pozlar Kanalları
+    POZ_LIST: "procurement:poz:list",
+    POZ_ADD: "procurement:poz:add",
+    POZ_UPDATE: "procurement:poz:update",
+    POZ_DELETE: "procurement:poz:delete",
+    POZ_BULK_ADD: "procurement:poz:bulk-add",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -1458,6 +1464,32 @@ export interface PfaListItemDto {
     en_dusuk_teklif: number | null;
     kazanan_firma: string | null;
     kazanan_tutar: number | null;
+export interface PozItemDto {
+    id?: number;
+    eski_id?: string;
+    barkod_id?: string;
+    kalem_adi: string;
+    tipi?: string;
+    birim: string;
+    olcu_birimi?: string;
+    poz_no: string;
+    eski_poz_no?: string | null;
+    fasikul?: string | null;
+    poz_tipi?: string | null;
+    poz_yili?: number | null;
+    poz_tanimi?: string | null;
+    poz_grubu_ref_id?: string | null;
+    yapi_sinifi?: string | null;
+    fiyat_donemi?: string | null;
+    okas_kodu?: string | null;
+    kategori?: string | null;
+    poz_kurumu?: string | null;
+    ozelligi?: string | null;
+    notlar?: string | null;
+    birim_fiyat?: number | null;
+    birim_fiyatlar?: string | null;
+    kdv_orani?: number;
+    aktif_mi?: number;
 }
 
 export interface HomePriceResearchItemDto {
@@ -4071,6 +4103,38 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             ProcurementIpcResponse<PfaListItemDto[]>
         > {
             return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.PFA_LIST);
+        async listPozlar(): Promise<ProcurementIpcResponse<PozItemDto[]>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.POZ_LIST);
+        },
+        async addPoz(
+            input: Omit<PozItemDto, "id">,
+        ): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.POZ_ADD, input);
+        },
+        async updatePoz(input: {
+            id: number;
+            data: Partial<PozItemDto>;
+        }): Promise<ProcurementIpcResponse<{ changes: number }>> {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.POZ_UPDATE,
+                input,
+            );
+        },
+        async deletePoz(
+            id: number,
+        ): Promise<ProcurementIpcResponse<{ deleted: boolean }>> {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.POZ_DELETE, {
+                id,
+            });
+        },
+        async bulkAddPozlar(
+            items: Array<Omit<PozItemDto, "id">>,
+        ): Promise<
+            ProcurementIpcResponse<{ successCount: number; total: number }>
+        > {
+            return ipcRenderer.invoke(IPC_PROCUREMENT_CHANNELS.POZ_BULK_ADD, {
+                items,
+            });
         },
     };
 }
