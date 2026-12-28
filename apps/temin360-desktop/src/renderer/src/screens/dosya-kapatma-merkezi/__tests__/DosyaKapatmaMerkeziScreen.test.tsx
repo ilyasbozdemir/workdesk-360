@@ -60,6 +60,7 @@ describe('DosyaKapatmaMerkeziScreen', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     mockClient.listClosingDossiers.mockResolvedValue({ success: true, data: sampleRows })
     mockClient.closeClosingDossier.mockResolvedValue({ success: true, data: { updated: true } })
     mockClient.setClosingDossierLock.mockResolvedValue({ success: true, data: { updated: true } })
@@ -117,5 +118,49 @@ describe('DosyaKapatmaMerkeziScreen', () => {
         isEkapSent: 0
       })
     })
+  })
+
+  it('switches between table, grid, and list views and sorts asc/desc', async () => {
+    render(<DosyaKapatmaMerkeziScreen />)
+
+    await waitFor(() => {
+      expect(screen.getByText('2026/001')).toBeTruthy()
+      expect(screen.getByText('2026/002')).toBeTruthy()
+    })
+
+    // Sort by amount DESC (80.000 before 50.000)
+    fireEvent.change(screen.getByLabelText('Sıralama ölçütü'), {
+      target: { value: 'amount' }
+    })
+    let rows = screen.getAllByRole('row')
+    expect(rows[1].textContent).toContain('2026/002')
+    expect(rows[2].textContent).toContain('2026/001')
+
+    // Toggle to ASC (50.000 before 80.000)
+    fireEvent.click(screen.getByRole('button', { name: /Azalan sıralama/i }))
+    rows = screen.getAllByRole('row')
+    expect(rows[1].textContent).toContain('2026/001')
+    expect(rows[2].textContent).toContain('2026/002')
+
+    // Click table header to toggle amount back to DESC
+    fireEvent.click(screen.getByRole('button', { name: /Yaklaşık Maliyet/i }))
+    rows = screen.getAllByRole('row')
+    expect(rows[1].textContent).toContain('2026/002')
+
+    // Switch to grid view
+    fireEvent.click(screen.getByRole('button', { name: 'Kart (Grid) görünümü' }))
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByText('2026/001')).toBeTruthy()
+    expect(screen.getByText('2026/002')).toBeTruthy()
+
+    // Switch to list view
+    fireEvent.click(screen.getByRole('button', { name: 'Liste görünümü' }))
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByText('2026/001')).toBeTruthy()
+    expect(screen.getByText('2026/002')).toBeTruthy()
+
+    // Switch back to table view
+    fireEvent.click(screen.getByRole('button', { name: 'Tablo görünümü' }))
+    expect(screen.getByRole('table')).toBeTruthy()
   })
 })
