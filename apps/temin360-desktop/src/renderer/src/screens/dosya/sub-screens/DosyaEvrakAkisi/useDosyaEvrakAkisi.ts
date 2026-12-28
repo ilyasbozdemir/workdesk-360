@@ -457,6 +457,13 @@ export function useDosyaEvrakAkisi() {
       const unmatchedSignedDocs: any[] = []
 
       for (const signed of signedDocsList) {
+        const signedFilePath =
+          typeof signed.imzali_dosya_yolu === 'string' ? signed.imzali_dosya_yolu.trim() : ''
+        const isActuallySigned = Number(signed.is_signed) === 1 && signedFilePath.length > 0
+        if (!isActuallySigned) {
+          continue
+        }
+
         let targetCode = ''
         if (signed.veri_json) {
           try {
@@ -489,7 +496,9 @@ export function useDosyaEvrakAkisi() {
         const matched = matchedSignedMap.get(item.code) || matchedSignedMap.get(itemCodeNorm) || matchedSignedMap.get(itemCodeUnderscore)
 
         if (item.type === 'template' && matched) {
-          const filePath = matched.imzali_dosya_yolu || matched.dosya_yolu || ''
+          const filePath =
+            typeof matched.imzali_dosya_yolu === 'string' ? matched.imzali_dosya_yolu.trim() : ''
+          if (!filePath || Number(matched.is_signed) !== 1) return
           let sayfaAraligi: string | undefined = undefined
           if (matched.veri_json) {
             try {

@@ -1,4 +1,5 @@
 import { isFileFromPriorPeriod } from '../../../../shared/monthlyClosingRule'
+import type { MonthlyClosingInfo } from '../../../../shared/monthlyClosingRule'
 
 export type ClosingFilterTab =
   | 'all'
@@ -15,6 +16,30 @@ export interface DossierPrintSummary {
   queuedCount: number
   printedCount: number
   lastPrintedAt: string | null
+}
+
+export interface ClosingStats {
+  total: number
+  unclosed: number
+  prior: number
+  missing: number
+  ekapPending: number
+  printed: number
+  unprinted: number
+  totalPrintedDocs: number
+  ready: number
+  locked: number
+}
+
+export interface TimingBadgeInfo {
+  label: string
+  cls: string
+}
+
+export interface PrintQueueEntryLike {
+  dosyaId: number
+  status: string
+  lastPrintedAt?: string | null
 }
 
 export interface DossierClosingItem {
@@ -132,4 +157,142 @@ export function analyzeClosingDossier(
     readyCount: Number(row.ready_count ?? 0) || 0,
     raw: row
   }
+}
+
+export function getErrorMessage(err: unknown, fallback: string): string {
+  if (typeof err === 'string' && err.trim()) return err
+  if (err && typeof err === 'object' && 'message' in err) {
+    const msg = (err as { message?: unknown }).message
+    if (typeof msg === 'string' && msg.trim()) return msg
+  }
+  return fallback
+}
+
+export function buildDossierPrintMap(
+  items: DossierClosingItem[],
+  queueItems: PrintQueueEntryLike[]
+): Map<number, DossierPrintSummary> {
+  const map = new Map<number, DossierPrintSummary>()
+  for (const item of items) {
+    const dQueue = queueItems.filter((q) => q.dosyaId === item.id)
+    const printedDocs = dQueue.filter((q) => q.status === 'printed')
+    const queuedDocs = dQueue.filter((q) => q.status === 'ready_to_print')
+    const lastPrintedAt =
+      printedDocs
+        .map((q) => q.lastPrintedAt)
+        .filter((v): v is string => Boolean(v))
+        .sort()
+        .reverse()[0] ?? null
+    map.set(item.id, {
+      readyCount: item.readyCount,
+      queuedCount: queuedDocs.length,
+      printedCount: printedDocs.length,
+      lastPrintedAt
+    })
+  }
+  return map
+}
+
+export function computeClosingStats(
+  items: DossierClosingItem[],
+  printMap: Map<number, DossierPrintSummary>
+): ClosingStats {
+  const unclosed = items.filter((d) => !d.isClosed && !d.isLocked)
+  const prior = unclosed.filter((d) => d.isPriorPeriod)
+  const missing = items.filter((d) => !d.isLocked && d.missingItems.length > 0)
+  const ekapPending = items.filter((d) => !d.isLegacyExempt && (!d.ekapNo || !d.isEkapSent))
+  const printed = items.filter((d) => (printMap.get(d.id)?.printedCount ?? 0) > 0)
+  const unprinted = items.filter(
+    (d) => !d.isLocked && (printMap.get(d.id)?.printedCount ?? 0) === 0
+  )
+  const totalPrintedDocs = Array.from(printMap.values()).reduce((sum, p) => sum + p.printedCount, 0)
+  const ready = items.filter((d) => !d.isLocked && d.isReadyToLock)
+  const locked = items.filter((d) => d.isLocked || d.isClosed)
+  return {
+    total: items.length,
+    unclosed: unclosed.length,
+    prior: prior.length,
+    missing: missing.length,
+    ekapPending: ekapPending.length,
+    printed: printed.length,
+    unprinted: unprinted.length,
+    totalPrintedDocs,
+    ready: ready.length,
+    locked: locked.length
+  }
+}
+
+export function filterClosingDossiers(
+  items: DossierClosingItem[],
+  printMap: Map<number, DossierPrintSummary>,
+  activeTab: ClosingFilterTab,
+  searchTerm: string
+): DossierClosingItem[] {
+  const q = searchTerm.trim().toLocaleLowerCase('tr-TR')
+  return items.filter((item) => {
+    const pInfo = printMap.get(item.id)
+    const printedCount = pInfo?.printedCount ?? 0
+    if (activeTab === 'prior' && (!item.isPriorPeriod || item.isClosed || item.isLocked)) {
+      return false
+    }
+    if (activeTab === 'missing' && (item.isLocked || item.missingItems.length === 0)) {
+      return false
+    }
+    if (activeTab === 'ekap' && (item.isLegacyExempt || (item.ekapNo && item.isEkapSent))) {
+      return false
+    }
+    if (activeTab === 'unprinted' && (item.isLocked || printedCount > 0)) {
+      return false
+    }
+    if (activeTab === 'printed' && printedCount === 0) {
+      return false
+    }
+    if (activeTab === 'ready' && !item.isReadyToLock) return false
+    if (activeTab === 'locked' && !item.isLocked && !item.isClosed) {
+      return false
+    }
+
+    if (!q) return true
+    return (
+      item.teminNo.toLocaleLowerCase('tr-TR').includes(q) ||
+      item.subject.toLocaleLowerCase('tr-TR').includes(q) ||
+      item.ekapNo.toLocaleLowerCase('tr-TR').includes(q)
+    )
+  })
+}
+
+export function getClosingTimingBadge(
+  closingInfo: Pick<MonthlyClosingInfo, 'isOverdue' | 'daysRemaining'>
+): TimingBadgeInfo {
+  if (closingInfo.isOverdue) {
+    return {
+      label: `Son tarih ${Math.abs(closingInfo.daysRemaining)} gün geçti`,
+      cls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800'
+    }
+  }
+  if (closingInfo.daysRemaining === 0) {
+    return {
+      label: 'Son tarih BUGÜN',
+      cls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800'
+    }
+  }
+  return {
+    label: `${closingInfo.daysRemaining} gün kaldı`,
+    cls: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-800'
+  }
+}
+
+export function buildClosingFilterTabs(
+  stats: ClosingStats
+): Array<{ id: ClosingFilterTab; label: string }> {
+  return [
+    { id: 'all', label: `Tümü (${stats.total})` },
+    { id: 'prior', label: `Önceki Dönem (${stats.prior})` },
+    { id: 'missing', label: `Eksik Var (${stats.missing})` },
+    { id: 'ekap', label: `EKAP Bekleyen (${stats.ekapPending})` },
+    { id: 'unprinted', label: `Yazdırılmamış (${stats.unprinted})` },
+    { id: 'printed', label: `Yazdırılan (${stats.printed})` },
+    { id: 'ready', label: `Kilide Hazır (${stats.ready})` },
+    { id: 'locked', label: `Kilitli / Kapalı (${stats.locked})` }
+  ]
 }

@@ -404,6 +404,9 @@ export class SqliteDosyaDetailRepository {
                     `SELECT id, dosya_id, temin_dosya_id, belge_adi, is_signed, imzali_dosya_yolu, dosya_yolu, belge_tarihi, durum, veri_json, created_at
                      FROM DATA_TeminBelge
                      WHERE (temin_dosya_id = ? OR dosya_id = ?)
+                       AND COALESCE(is_signed, 0) = 1
+                       AND imzali_dosya_yolu IS NOT NULL
+                       AND TRIM(imzali_dosya_yolu) != ''
                      ORDER BY id ASC`,
                     [dosyaId, dosyaId],
                 ),

@@ -480,12 +480,21 @@ export function guessDocumentTemplateCodeFromFileName(
   if (!lower) return "";
 
   if (
-    lower.includes("ihtiyaç") ||
-    lower.includes("ihtiyac") ||
+    (lower.includes("ihtiyaç") || lower.includes("ihtiyac")) &&
+    (lower.includes("liste") || lower.includes("icmal"))
+  ) {
+    return "ihtiyac-listesi";
+  }
+  if (
+    lower.includes("talep") ||
     lower.includes("lüzum") ||
     lower.includes("luzum") ||
-    lower.includes("talep")
+    lower.includes("müzekkere") ||
+    lower.includes("muzekkere")
   ) {
+    return "ihtiyac-talep-formu";
+  }
+  if (lower.includes("ihtiyaç") || lower.includes("ihtiyac")) {
     return "ihtiyac-listesi";
   }
   if (lower.includes("harcama") && lower.includes("talimat")) {
