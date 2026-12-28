@@ -148,6 +148,37 @@ describe('Gerçek SQLite Motoru: Harici Dosya Aktarım & Atomik Rollback Doğrul
       electron: {
         ipcRenderer: {
           invoke: async (channel: string, arg1: unknown, arg2: unknown) => {
+            if (channel === 'procurement:system:harici-execute-tx') {
+              const payload = arg1 as { queries: Array<{ sql: string; params?: unknown[] }> }
+              const txRes = await handleDbTransaction(db as any, payload.queries, { validateSql: false })
+              if (!txRes.success) {
+                return { success: false, error: { code: 'TX_ERROR', message: txRes.error || 'Transaction failed' } }
+              }
+              return {
+                success: true,
+                data: {
+                  rootInsertRowid: txRes.rootInsertRowid,
+                  lastInsertRowid: txRes.lastInsertRowid
+                }
+              }
+            }
+            if (channel === 'procurement:system:harici-get-dossier-lock') {
+              const payload = arg1 as { id: number }
+              const row = db
+                .prepare('SELECT is_locked, lock_reason, temin_no, kayit_kaynagi FROM DATA_TeminDosyasi WHERE id = ?')
+                .get(payload.id) as any
+              return { success: true, data: row || null }
+            }
+            if (channel === 'procurement:system:harici-list-temin-numbers') {
+              const payload = arg1 as { butceYili: number }
+              const rows = db
+                .prepare('SELECT temin_no, kaynak_kayit_id FROM DATA_TeminDosyasi WHERE butce_yili = ? AND is_deleted = 0')
+                .all(payload.butceYili)
+              return { success: true, data: rows }
+            }
+            if (channel === 'procurement:system:harici-sync-ihtiyac-raporu') {
+              return { success: true, data: { action: 'none' } }
+            }
             if (channel === 'db:transaction') {
               const queries = arg1 as Array<{ sql: string; params?: unknown[] }>
               return await handleDbTransaction(db as any, queries, { validateSql: false })
@@ -258,6 +289,15 @@ describe('Gerçek SQLite Motoru: Harici Dosya Aktarım & Atomik Rollback Doğrul
     // Ya da IPC invoke katmanında db:transaction'ın SQLite hatası fırlatmasını simüle et
     const originalInvoke = (window as any).electron.ipcRenderer.invoke
     ;(window as any).electron.ipcRenderer.invoke = async (channel: string, arg1: any, arg2: any) => {
+      if (channel === 'procurement:system:harici-execute-tx') {
+        const queries = [...(arg1.queries as Array<{ sql: string; params?: unknown[] }>)]
+        queries.push({ sql: 'INSERT INTO TabloBulunamadi_Hata (kolon) VALUES (?)', params: [123] })
+        const txRes = await handleDbTransaction(db as any, queries, { validateSql: false })
+        if (!txRes.success) {
+          return { success: false, error: { code: 'TX_ERROR', message: txRes.error || 'Transaction failed' } }
+        }
+        return { success: true, data: { rootInsertRowid: txRes.rootInsertRowid, lastInsertRowid: txRes.lastInsertRowid } }
+      }
       if (channel === 'db:transaction') {
         const queries = arg1 as Array<{ sql: string; params?: unknown[] }>
         // Araya kasıtlı olarak patlayacak hatalı bir SQL ekle
@@ -321,6 +361,15 @@ describe('Gerçek SQLite Motoru: Harici Dosya Aktarım & Atomik Rollback Doğrul
   it('yeni dosya oluşturulurken alt tablolarda hata çıkarsa header dahil hiçbir kayıt veritabanında kalmaz (Tekil Atomik Rollback)', async () => {
     const originalInvoke = (window as any).electron.ipcRenderer.invoke
     ;(window as any).electron.ipcRenderer.invoke = async (channel: string, arg1: any, arg2: any) => {
+      if (channel === 'procurement:system:harici-execute-tx') {
+        const queries = [...(arg1.queries as Array<{ sql: string; params?: unknown[] }>)]
+        queries.push({ sql: 'INSERT INTO TabloBulunamadi_Hata (kolon) VALUES (?)', params: [999] })
+        const txRes = await handleDbTransaction(db as any, queries, { validateSql: false })
+        if (!txRes.success) {
+          return { success: false, error: { code: 'TX_ERROR', message: txRes.error || 'Transaction failed' } }
+        }
+        return { success: true, data: { rootInsertRowid: txRes.rootInsertRowid, lastInsertRowid: txRes.lastInsertRowid } }
+      }
       if (channel === 'db:transaction') {
         const queries = arg1 as Array<{ sql: string; params?: unknown[] }>
         // Transaction içine hata alacak bozuk bir sorgu ekle

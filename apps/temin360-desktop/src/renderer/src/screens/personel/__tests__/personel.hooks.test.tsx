@@ -3,6 +3,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { SqlitePersonnelRepository } from '@temin360/direct-procurement-core'
 import { usePersonelHooks, usePersonelUnvanGecmisi } from '../index.hooks'
 
 interface TxQuery {
@@ -43,16 +44,63 @@ describe('personel.hooks — unvan/görev/birim koruma ve atomik güncelleme', (
   beforeEach(() => {
     transactions = []
     runCalls = []
-    invoke = vi.fn(async (channel: string, sqlOrQueries: any, params: any[] = []) => {
+    const sqlExecutor = {
+      query: async (sql: string, _params: unknown[] = []) => {
+        if (sql.includes('FROM TANIM_Personel WHERE id = ?')) {
+          return [OLD_PERSONEL]
+        }
+        if (sql.includes('FROM TANIM_Personel ORDER BY')) {
+          return [OLD_PERSONEL]
+        }
+        if (sql.includes('FROM TANIM_PersonelUnvanGecmisi')) {
+          return []
+        }
+        if (sql.includes('FROM TANIM_Roller')) {
+          return []
+        }
+        return []
+      },
+      run: async (sql: string, params: unknown[] = []) => {
+        runCalls.push({ sql: String(sql), params })
+        return { changes: 1, lastInsertRowid: 1 }
+      },
+      transaction: async (queries: TxQuery[]) => {
+        const isDdl = queries.some((q) =>
+          q.sql.includes('CREATE TABLE IF NOT EXISTS TANIM_PersonelUnvanGecmisi')
+        )
+        if (!isDdl) {
+          transactions.push(queries)
+        }
+        return { success: true }
+      }
+    }
+    const repo = new SqlitePersonnelRepository(sqlExecutor as any)
+
+    invoke = vi.fn(async (channel: string, payload: any, params: any[] = []) => {
+      if (channel === 'procurement:personel:list') {
+        return { success: true, data: await repo.list() }
+      }
+      if (channel === 'procurement:personel:list-roller') {
+        return { success: true, data: await repo.listRoller() }
+      }
+      if (channel === 'procurement:personel:list-unvan-gecmisi') {
+        return { success: true, data: await repo.listUnvanGecmisi(payload.personelId) }
+      }
+      if (channel === 'procurement:personel:update') {
+        return { success: true, data: await repo.update(payload) }
+      }
+      if (channel === 'procurement:personel:update-unvan-gecmisi') {
+        return { success: true, data: await repo.updateUnvanGecmisi(payload) }
+      }
       if (channel === 'db:transaction') {
-        transactions.push(sqlOrQueries as TxQuery[])
+        transactions.push(payload as TxQuery[])
         return { success: true }
       }
       if (channel === 'db:run') {
-        runCalls.push({ sql: String(sqlOrQueries), params })
+        runCalls.push({ sql: String(payload), params })
         return { success: true }
       }
-      const sql = String(sqlOrQueries || '')
+      const sql = String(payload || '')
       if (sql.includes('CREATE TABLE IF NOT EXISTS TANIM_PersonelUnvanGecmisi')) {
         return { success: true }
       }
@@ -153,7 +201,7 @@ describe('personel.hooks — unvan/görev/birim koruma ve atomik güncelleme', (
       await result.current.updateUnvanGecmisi({ id: 5, gorev: 'Yeni Görev' })
     })
 
-    const update = runCalls.find((c) => c.sql.includes('UPDATE TANIM_PersonelUnvanGecmisi'))
+    const update = transactions.flat().find((c) => c.sql.includes('UPDATE TANIM_PersonelUnvanGecmisi'))
     expect(update).toBeTruthy()
     expect(update?.sql).toContain('gorev = ?')
     expect(update?.sql).not.toContain('birim = ?')

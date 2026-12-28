@@ -58,6 +58,37 @@ describe('Gerçek uygulama şeması (@dt/database initializeDatabase) ile harici
       electron: {
         ipcRenderer: {
           invoke: async (channel: string, arg1: unknown, arg2: unknown) => {
+            if (channel === 'procurement:system:harici-execute-tx') {
+              const payload = arg1 as { queries: Array<{ sql: string; params?: unknown[] }> }
+              const txRes = await handleDbTransaction(db as any, payload.queries as any)
+              if (!txRes.success) {
+                return { success: false, error: { code: 'TX_ERROR', message: txRes.error || 'Transaction failed' } }
+              }
+              return {
+                success: true,
+                data: {
+                  rootInsertRowid: txRes.rootInsertRowid,
+                  lastInsertRowid: txRes.lastInsertRowid
+                }
+              }
+            }
+            if (channel === 'procurement:system:harici-get-dossier-lock') {
+              const payload = arg1 as { id: number }
+              const row = db
+                .prepare('SELECT is_locked, lock_reason, temin_no, kayit_kaynagi FROM DATA_TeminDosyasi WHERE id = ?')
+                .get(payload.id) as any
+              return { success: true, data: row || null }
+            }
+            if (channel === 'procurement:system:harici-list-temin-numbers') {
+              const payload = arg1 as { butceYili: number }
+              const rows = db
+                .prepare('SELECT temin_no, kaynak_kayit_id FROM DATA_TeminDosyasi WHERE butce_yili = ? AND is_deleted = 0')
+                .all(payload.butceYili)
+              return { success: true, data: rows }
+            }
+            if (channel === 'procurement:system:harici-sync-ihtiyac-raporu') {
+              return { success: true, data: { action: 'none' } }
+            }
             if (channel === 'db:transaction') {
               // Üretimdeki gibi SQL guard açık
               return await handleDbTransaction(db as any, arg1 as any)
