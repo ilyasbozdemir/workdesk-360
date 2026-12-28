@@ -298,6 +298,9 @@ export const IPC_PROCUREMENT_CHANNELS = {
     RAPORLAR_BUTCE_ODENEK_SAVE: "procurement:raporlar:butce-odenek-save",
     RAPORLAR_MALZEME_HARCAMA: "procurement:raporlar:malzeme-harcama",
     RAPORLAR_OLAY_ORGUSU: "procurement:raporlar:olay-orgusu",
+    // Rota Yönetimi Kanalları
+    ROTA_GET_BOOTSTRAP_DATA: "procurement:rota:get-bootstrap-data",
+    ROTA_AUTO_LINK_DOSYA_BIRIM: "procurement:rota:auto-link-dosya-birim",
     // Suppliers Management & Matching Channels
     SUPPLIERS_LIST_MATCHING_DATA: "procurement:suppliers:list-matching-data",
     SUPPLIERS_LIST_ATTACHED_DOSSIERS:
@@ -4243,6 +4246,34 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
         > {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.RAPORLAR_OLAY_ORGUSU,
+        async getRotaBootstrapData(input?: {
+            dosyaId?: number | null;
+        }): Promise<
+            ProcurementIpcResponse<{
+                personel: Array<Record<string, any>>;
+                birimler: Array<Record<string, any>>;
+                kurum: Record<string, any> | null;
+                dosya: Record<string, any> | null;
+                komisyonlar: Array<Record<string, any>>;
+            }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.ROTA_GET_BOOTSTRAP_DATA,
+                input ?? {},
+            );
+        },
+        async autoLinkRotaDosyaBirim(input: {
+            dosyaId: number;
+            birimAdi: string;
+            antetEkSatir: string;
+            sunumMakami: string;
+            ihtiyacYeriEki: string;
+        }): Promise<
+            ProcurementIpcResponse<{ birim: Record<string, any> | null }>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.ROTA_AUTO_LINK_DOSYA_BIRIM,
+                input,
             );
         },
     };
