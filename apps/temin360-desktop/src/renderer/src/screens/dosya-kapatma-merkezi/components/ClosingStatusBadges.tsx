@@ -174,6 +174,7 @@ export function DossierRowActions({
   item,
   isBusy,
   onOpenDossier,
+  onOpenPrintCenter,
   onToggleLock,
   onCloseAndLock,
   fullWidth = false,
@@ -181,6 +182,7 @@ export function DossierRowActions({
   item: DossierClosingItem;
   isBusy: boolean;
   onOpenDossier: (item: DossierClosingItem) => void;
+  onOpenPrintCenter?: (item: DossierClosingItem) => void;
   onToggleLock: (item: DossierClosingItem) => void;
   onCloseAndLock: (item: DossierClosingItem) => void;
   fullWidth?: boolean;
@@ -189,6 +191,17 @@ export function DossierRowActions({
     <div
       className={`inline-flex items-center gap-1.5 ${fullWidth ? "w-full" : ""}`}
     >
+      {onOpenPrintCenter && (
+        <button
+          type="button"
+          onClick={() => onOpenPrintCenter(item)}
+          className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer transition-colors"
+          title="Denetim Masası'nda aç"
+          aria-label={`${item.teminNo} dosyasını Denetim Masası'nda aç`}
+        >
+          <Printer className="w-3.5 h-3.5 shrink-0" />
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onOpenDossier(item)}

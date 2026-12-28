@@ -12,7 +12,6 @@ import {
   DossierRowActions,
   DossierStatusBadge,
   EkapStatusControl,
-  PrintStatusButton,
 } from "./ClosingStatusBadges";
 
 export interface ClosingViewProps {
@@ -159,13 +158,6 @@ export function ClosingTableView({
               onSort={onSortChange}
             />
             <SortableHeader
-              label="Belge / Yazdırma"
-              colKey="printed"
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={onSortChange}
-            />
-            <SortableHeader
               label="EKAP"
               colKey="ekap"
               sortKey={sortKey}
@@ -181,10 +173,6 @@ export function ClosingTableView({
           {items.map((item) => {
             const isBusy = busyId === item.id;
             const isSelected = selectedIds.includes(item.id);
-            const pInfo = printMap.get(item.id) ?? {
-              ...DEFAULT_PRINT_INFO,
-              readyCount: item.readyCount,
-            };
             return (
               <tr
                 key={item.id}
@@ -230,12 +218,6 @@ export function ClosingTableView({
                   <DossierStatusBadge item={item} />
                 </td>
                 <td className="py-3 px-3 whitespace-nowrap">
-                  <PrintStatusButton
-                    pInfo={pInfo}
-                    onClick={() => onOpenPrintCenter(item)}
-                  />
-                </td>
-                <td className="py-3 px-3 whitespace-nowrap">
                   <EkapStatusControl item={item} onEditEkap={onEditEkap} />
                 </td>
                 <td className="py-3 px-3.5 text-right whitespace-nowrap">
@@ -243,6 +225,7 @@ export function ClosingTableView({
                     item={item}
                     isBusy={isBusy}
                     onOpenDossier={onOpenDossier}
+                    onOpenPrintCenter={onOpenPrintCenter}
                     onToggleLock={onToggleLock}
                     onCloseAndLock={onCloseAndLock}
                   />

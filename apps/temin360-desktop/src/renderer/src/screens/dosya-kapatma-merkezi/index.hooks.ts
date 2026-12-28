@@ -59,6 +59,7 @@ export function useDosyaKapatmaMerkeziScreen() {
   const [items, setItems] = useState<DossierClosingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [normalizingTeminNos, setNormalizingTeminNos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ClosingFilterTab>("all");
@@ -194,6 +195,39 @@ export function useDosyaKapatmaMerkeziScreen() {
     () => getClosingTimingBadge(closingInfo),
     [closingInfo],
   );
+
+  const bareTeminNoCount = useMemo(
+    () =>
+      items.filter((item) => /^\d+$/.test(String(item.raw.temin_no ?? "").trim()))
+        .length,
+    [items],
+  );
+
+  const handleNormalizeTeminNos = useCallback(async () => {
+    setNormalizingTeminNos(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const client = getProcurementClient();
+      const res = await client.normalizeClosingTeminNos();
+      if (!res?.success) {
+        throw new Error(
+          getErrorMessage(res?.error, "Dosya numaraları güncellenemedi"),
+        );
+      }
+      const count = res.data?.updatedCount ?? 0;
+      setStatusMessage(
+        count > 0
+          ? `${count} dosyanın numarası yıl önekiyle (YIL/NO) güncellendi.`
+          : "Güncellenecek yıl öneksiz dosya numarası bulunamadı.",
+      );
+      await loadDossiers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setNormalizingTeminNos(false);
+    }
+  }, [loadDossiers]);
 
   const handleOpenDossier = useCallback(
     (item: DossierClosingItem) => {
@@ -388,6 +422,8 @@ export function useDosyaKapatmaMerkeziScreen() {
   return {
     loading,
     busyId,
+    normalizingTeminNos,
+    bareTeminNoCount,
     error,
     setError,
     statusMessage,
@@ -416,6 +452,7 @@ export function useDosyaKapatmaMerkeziScreen() {
     sortedItems,
     filterTabs,
     loadDossiers,
+    handleNormalizeTeminNos,
     handleOpenDossier,
     handleOpenPrintCenter,
     handleToggleLock,

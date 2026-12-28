@@ -1,13 +1,12 @@
 import { isFileFromPriorPeriod } from '../../../../shared/monthlyClosingRule'
 import type { MonthlyClosingInfo } from '../../../../shared/monthlyClosingRule'
+import { formatActiveDosyaLabel } from '../../utils/formatDosyaNo'
 
 export type ClosingFilterTab =
   | 'all'
   | 'prior'
   | 'missing'
   | 'ekap'
-  | 'unprinted'
-  | 'printed'
   | 'ready'
   | 'legacy'
   | 'locked'
@@ -20,7 +19,6 @@ export type ClosingSortKey =
   | 'subject'
   | 'amount'
   | 'status'
-  | 'printed'
   | 'ekap'
 
 export type ClosingSortDirection = 'asc' | 'desc'
@@ -35,7 +33,6 @@ export const CLOSING_SORT_OPTIONS: Array<{
   { key: 'subject', label: 'Konu', defaultDir: 'asc' },
   { key: 'amount', label: 'Yaklaşık Maliyet', defaultDir: 'desc' },
   { key: 'status', label: 'Durum', defaultDir: 'asc' },
-  { key: 'printed', label: 'Yazdırma', defaultDir: 'desc' },
   { key: 'ekap', label: 'EKAP Durumu', defaultDir: 'asc' }
 ]
 
@@ -131,7 +128,28 @@ export function analyzeClosingDossier(
   const id = Number(row.id)
   if (!Number.isFinite(id) || id <= 0) return null
 
-  const teminNo = String(row.temin_no ?? '').trim() || `#${id}`
+  const dateIso =
+    normalizeDateIso(row.temin_tarihi) ??
+    normalizeDateIso(row.tarih) ??
+    normalizeDateIso(row.onay_tarihi) ??
+    normalizeDateIso(row.dosya_acilis_tarihi) ??
+    normalizeDateIso(row.created_at) ??
+    normalizeDateIso(row.updated_at)
+
+  const parsedButceYili = Number(row.butce_yili)
+  const inferredYear =
+    Number.isFinite(parsedButceYili) && parsedButceYili > 1900
+      ? parsedButceYili
+      : dateIso
+        ? Number(dateIso.slice(0, 4))
+        : null
+
+  const teminNo =
+    formatActiveDosyaLabel({
+      teminNo: row.temin_no as string | null | undefined,
+      butceYili: inferredYear,
+      dosyaId: id
+    }) || `#${id}`
   const subject = String(row.konu ?? row.is_adi ?? '').trim()
   const amount = Number(row.yaklasik_maliyet ?? 0) || 0
   const status = String(row.status ?? row.durum ?? '').toLowerCase()
@@ -146,14 +164,6 @@ export function analyzeClosingDossier(
   const ekapNo = String(row.ekap_no ?? '').trim()
   const isEkapSent = Number(row.is_ekap_sent ?? 0) === 1
   const isLegacyExempt = isLegacyRow(row)
-
-  const dateIso =
-    normalizeDateIso(row.temin_tarihi) ??
-    normalizeDateIso(row.tarih) ??
-    normalizeDateIso(row.onay_tarihi) ??
-    normalizeDateIso(row.dosya_acilis_tarihi) ??
-    normalizeDateIso(row.created_at) ??
-    normalizeDateIso(row.updated_at)
 
   const isPriorPeriod = Boolean(
     !isLegacyExempt && dateIso && isFileFromPriorPeriod(dateIso, referenceDate)
@@ -281,12 +291,6 @@ export function filterClosingDossiers(
     if (activeTab === 'ekap' && (item.isLegacyExempt || (item.ekapNo && item.isEkapSent))) {
       return false
     }
-    if (activeTab === 'unprinted' && (item.isLocked || printedCount > 0)) {
-      return false
-    }
-    if (activeTab === 'printed' && printedCount === 0) {
-      return false
-    }
     if (activeTab === 'ready' && !item.isReadyToLock) return false
     if (activeTab === 'legacy' && !item.isLegacyExempt) return false
     if (activeTab === 'locked' && !item.isLocked && !item.isClosed) {
@@ -331,8 +335,6 @@ export function buildClosingFilterTabs(
     { id: 'prior', label: `Önceki Dönem (${stats.prior})` },
     { id: 'missing', label: `Eksik Var (${stats.missing})` },
     { id: 'ekap', label: `EKAP Bekleyen (${stats.ekapPending})` },
-    { id: 'unprinted', label: `Yazdırılmamış (${stats.unprinted})` },
-    { id: 'printed', label: `Yazdırılan (${stats.printed})` },
     { id: 'ready', label: `Kilide Hazır (${stats.ready})` },
     { id: 'legacy', label: `Aktarılanlar (${stats.legacy})` },
     { id: 'locked', label: `Kilitli / Kapalı (${stats.locked})` }
@@ -395,12 +397,6 @@ export function sortClosingDossiers(
         cmp = getStatusSortRank(a) - getStatusSortRank(b)
         if (cmp === 0) cmp = a.missingItems.length - b.missingItems.length
         break
-      case 'printed': {
-        const aCount = printMap.get(a.id)?.printedCount ?? 0
-        const bCount = printMap.get(b.id)?.printedCount ?? 0
-        cmp = aCount - bCount
-        break
-      }
       case 'ekap':
         cmp = getEkapSortRank(a) - getEkapSortRank(b)
         if (cmp === 0) {
@@ -412,6 +408,11 @@ export function sortClosingDossiers(
         break
     }
     if (cmp !== 0) return cmp * dir
-    return a.id - b.id
+    const noCmp = a.teminNo.localeCompare(b.teminNo, 'tr-TR', {
+      numeric: true,
+      sensitivity: 'base'
+    })
+    if (noCmp !== 0) return noCmp * dir
+    return (a.id - b.id) * dir
   })
 }

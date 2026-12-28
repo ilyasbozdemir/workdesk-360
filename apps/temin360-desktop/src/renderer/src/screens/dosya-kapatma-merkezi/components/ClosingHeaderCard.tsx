@@ -1,5 +1,5 @@
 import React from "react";
-import { CalendarClock, Lock, RefreshCw } from "lucide-react";
+import { CalendarClock, Loader2, Lock, RefreshCw, Wand2 } from "lucide-react";
 import { formatIsoToTrDate } from "../../../../../shared/monthlyClosingRule";
 import type { MonthlyClosingInfo } from "../../../../../shared/monthlyClosingRule";
 import type { ClosingStats, TimingBadgeInfo } from "../index.utils";
@@ -10,6 +10,9 @@ interface ClosingHeaderCardProps {
   stats: ClosingStats;
   loading: boolean;
   selectedCount: number;
+  bareTeminNoCount?: number;
+  normalizingTeminNos?: boolean;
+  onNormalizeTeminNos?: () => void;
   onRefresh: () => void;
   onBulkCloseAndLock: () => void;
 }
@@ -20,6 +23,9 @@ export function ClosingHeaderCard({
   stats,
   loading,
   selectedCount,
+  bareTeminNoCount = 0,
+  normalizingTeminNos = false,
+  onNormalizeTeminNos,
   onRefresh,
   onBulkCloseAndLock,
 }: ClosingHeaderCardProps): React.JSX.Element {
@@ -63,6 +69,22 @@ export function ClosingHeaderCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {bareTeminNoCount > 0 && onNormalizeTeminNos && (
+            <button
+              type="button"
+              onClick={onNormalizeTeminNos}
+              disabled={normalizingTeminNos || loading}
+              title="Veritabanında sadece rakam olarak kayıtlı temin numaralarını dosya yılına göre YIL/NO biçiminde günceller"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+            >
+              {normalizingTeminNos ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Wand2 className="w-3.5 h-3.5" />
+              )}
+              <span>Temin No&apos;lara Yıl Ekle ({bareTeminNoCount})</span>
+            </button>
+          )}
           {selectedCount > 0 && (
             <button
               type="button"

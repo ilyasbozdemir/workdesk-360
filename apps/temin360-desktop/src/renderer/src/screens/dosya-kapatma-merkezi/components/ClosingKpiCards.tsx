@@ -4,7 +4,6 @@ import {
   FileCheck2,
   FolderClock,
   FolderOpen,
-  Printer,
   ShieldAlert,
 } from "lucide-react";
 import type { ClosingFilterTab, ClosingStats } from "../index.utils";
@@ -77,19 +76,6 @@ export function ClosingKpiCards({
       iconTone: "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300",
     },
     {
-      id: "unprinted",
-      label: "Yazdırılmamış",
-      value: stats.unprinted,
-      hint:
-        stats.totalPrintedDocs > 0
-          ? `${stats.totalPrintedDocs} belge yazdırıldı`
-          : "Çıktı alınmadı",
-      icon: Printer,
-      tone: "border-sky-200/80 dark:border-sky-900/60 bg-sky-50/50 dark:bg-sky-950/20 text-sky-700 dark:text-sky-300 hover:border-sky-300 dark:hover:border-sky-700",
-      activeRing: "ring-2 ring-sky-500/70 border-sky-400 dark:border-sky-600",
-      iconTone: "bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300",
-    },
-    {
       id: "locked",
       label: "Kapatılan / Kilitli",
       value: stats.locked,
@@ -104,7 +90,7 @@ export function ClosingKpiCards({
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
       {kpiCards.map((card) => {
         const Icon = card.icon;
         const isActive = activeTab === card.id;

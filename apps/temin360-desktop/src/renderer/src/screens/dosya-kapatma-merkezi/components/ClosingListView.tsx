@@ -7,7 +7,6 @@ import {
   DossierRowActions,
   DossierStatusBadge,
   EkapStatusControl,
-  PrintStatusButton,
 } from "./ClosingStatusBadges";
 
 export function ClosingListView({
@@ -89,18 +88,14 @@ export function ClosingListView({
               </div>
             </div>
 
-            {/* Sağ: Yazdırma, EKAP ve Aksiyonlar */}
+            {/* Sağ: EKAP ve Aksiyonlar */}
             <div className="flex items-center flex-wrap justify-between lg:justify-end gap-2.5 pl-7 lg:pl-0 shrink-0">
-              <PrintStatusButton
-                pInfo={pInfo}
-                showLastDate={false}
-                onClick={() => onOpenPrintCenter(item)}
-              />
               <EkapStatusControl item={item} onEditEkap={onEditEkap} />
               <DossierRowActions
                 item={item}
                 isBusy={isBusy}
                 onOpenDossier={onOpenDossier}
+                onOpenPrintCenter={onOpenPrintCenter}
                 onToggleLock={onToggleLock}
                 onCloseAndLock={onCloseAndLock}
               />

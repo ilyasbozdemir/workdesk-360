@@ -7,7 +7,6 @@ import {
   DossierRowActions,
   DossierStatusBadge,
   EkapStatusControl,
-  PrintStatusButton,
 } from "./ClosingStatusBadges";
 
 export function ClosingGridView({
@@ -95,13 +94,8 @@ export function ClosingGridView({
                 <DossierStatusBadge item={item} />
               </div>
 
-              {/* Yazdırma & EKAP */}
-              <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-                <PrintStatusButton
-                  pInfo={pInfo}
-                  showLastDate={false}
-                  onClick={() => onOpenPrintCenter(item)}
-                />
+              {/* EKAP */}
+              <div className="flex items-center justify-end gap-2 flex-wrap pt-1">
                 <EkapStatusControl item={item} onEditEkap={onEditEkap} />
               </div>
             </div>
@@ -113,6 +107,7 @@ export function ClosingGridView({
                 isBusy={isBusy}
                 fullWidth
                 onOpenDossier={onOpenDossier}
+                onOpenPrintCenter={onOpenPrintCenter}
                 onToggleLock={onToggleLock}
                 onCloseAndLock={onCloseAndLock}
               />

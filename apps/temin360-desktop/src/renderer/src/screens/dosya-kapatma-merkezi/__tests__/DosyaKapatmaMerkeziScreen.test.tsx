@@ -7,7 +7,8 @@ const mockClient = {
   listClosingDossiers: vi.fn(),
   setClosingDossierLock: vi.fn(),
   closeClosingDossier: vi.fn(),
-  updateClosingDossierEkap: vi.fn()
+  updateClosingDossierEkap: vi.fn(),
+  normalizeClosingTeminNos: vi.fn()
 }
 
 vi.mock('../../../services/procurement/procurementClient', () => ({
@@ -65,6 +66,7 @@ describe('DosyaKapatmaMerkeziScreen', () => {
     mockClient.closeClosingDossier.mockResolvedValue({ success: true, data: { updated: true } })
     mockClient.setClosingDossierLock.mockResolvedValue({ success: true, data: { updated: true } })
     mockClient.updateClosingDossierEkap.mockResolvedValue({ success: true, data: { updated: true } })
+    mockClient.normalizeClosingTeminNos.mockResolvedValue({ success: true, data: { updatedCount: 2 } })
   })
 
   it('loads dossiers through procurement client and filters by tab and search', async () => {
@@ -220,5 +222,81 @@ describe('DosyaKapatmaMerkeziScreen', () => {
     expect(screen.getByText('2025/1')).toBeTruthy()
     expect(screen.queryByText('2026/001')).toBeNull()
     expect(screen.queryByText('2026/002')).toBeNull()
+  })
+
+  it('prefixes bare numeric temin_no with dossier year', async () => {
+    mockClient.listClosingDossiers.mockResolvedValue({
+      success: true,
+      data: [
+        {
+          id: 10,
+          temin_no: '10',
+          konu: 'Yıl Öneksiz Eski Dosya',
+          tur: 'mal',
+          yaklasik_maliyet: 15000,
+          temin_tarihi: '2025-11-24',
+          status: 'kapandi',
+          is_locked: 1,
+          dosya_kapali_mi: 1,
+          kayit_kaynagi: 'eski_sistem',
+          kaynak_kayit_id: 184795,
+          ekap_no: '',
+          is_ekap_sent: 0,
+          ready_count: 0
+        },
+        {
+          id: 11,
+          temin_no: '5',
+          butce_yili: 2025,
+          konu: 'Bütçe Yıllı Eski Dosya',
+          tur: 'mal',
+          yaklasik_maliyet: 25000,
+          temin_tarihi: '2026-01-10',
+          status: 'devam_ediyor',
+          is_locked: 0,
+          dosya_kapali_mi: 0,
+          ekap_no: '',
+          is_ekap_sent: 0,
+          ready_count: 0
+        }
+      ]
+    })
+
+    render(<DosyaKapatmaMerkeziScreen />)
+
+    await waitFor(() => {
+      expect(screen.getByText('2025/10')).toBeTruthy()
+      expect(screen.getByText('2025/5')).toBeTruthy()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Temin No'lara Yıl Ekle \(2\)/i }))
+    await waitFor(() => {
+      expect(mockClient.normalizeClosingTeminNos).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('selects and deselects all unlocked dossiers from the table header checkbox', async () => {
+    render(<DosyaKapatmaMerkeziScreen />)
+
+    await waitFor(() => {
+      expect(screen.getByText('2026/001')).toBeTruthy()
+      expect(screen.getByText('2026/002')).toBeTruthy()
+    })
+
+    const selectAll = screen.getByLabelText('Açık dosyaların tümünü seç') as HTMLInputElement
+    expect(selectAll.checked).toBe(false)
+
+    // Select all unlocked (only id 1 / 2026/001 is unlocked; id 2 / 2026/002 is locked)
+    fireEvent.click(selectAll)
+    expect(selectAll.checked).toBe(true)
+    expect((screen.getByLabelText('2026/001 dosyasını seç') as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByLabelText('2026/002 dosyasını seç') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByText('dosya seçildi')).toBeTruthy()
+
+    // Deselect all
+    fireEvent.click(selectAll)
+    expect(selectAll.checked).toBe(false)
+    expect((screen.getByLabelText('2026/001 dosyasını seç') as HTMLInputElement).checked).toBe(false)
+    expect(screen.queryByText('dosya seçildi')).toBeNull()
   })
 })
