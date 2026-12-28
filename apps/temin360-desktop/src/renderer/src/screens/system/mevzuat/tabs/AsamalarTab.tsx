@@ -1,5 +1,6 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 
 interface Asama {
   id: number
@@ -45,15 +46,12 @@ const defaultAsamalar: Asama[] = [
 ]
 
 const fetchAsamalar = async (): Promise<Asama[]> => {
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    'SELECT * FROM TANIM_Asama WHERE aktif_mi = 1 ORDER BY asama_sira ASC'
-  )
-  if (!res.success) throw new Error(res.error)
+  const res = await getProcurementClient().listSystemAsamalar()
+  if (!res.success) throw new Error(res.error.message)
   if (!res.data || res.data.length === 0) {
     return defaultAsamalar
   }
-  return res.data
+  return res.data as Asama[]
 }
 
 export function AsamalarTab(): React.JSX.Element {

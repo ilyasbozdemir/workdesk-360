@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { getProcurementClient } from '../../../services/procurement/procurementClient'
 
 export interface LimitDonemKaydi {
   id?: number
@@ -40,12 +41,9 @@ export function useKikLimitDonemleri() {
   const { data: donemler = [], isLoading } = useQuery<LimitDonemKaydi[]>({
     queryKey: ['kikLimitDonemleri'],
     queryFn: async (): Promise<LimitDonemKaydi[]> => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:query',
-        'SELECT * FROM TANIM_KikLimitDonemleri ORDER BY donem_kodu DESC'
-      )
-      if (!res.success) throw new Error(res.error)
-      return res.data
+      const res = await getProcurementClient().listSystemKikLimits()
+      if (!res.success) throw new Error(res.error.message)
+      return res.data as LimitDonemKaydi[]
     }
   })
 
@@ -91,26 +89,15 @@ export function useKikLimitDonemleri() {
         )
       }
 
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        `INSERT INTO TANIM_KikLimitDonemleri (donem_kodu, baslangic_tarihi, bitis_tarihi, buyuksehir_limit, diger_limit, kaynak) 
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(donem_kodu) DO UPDATE SET
-         baslangic_tarihi = excluded.baslangic_tarihi,
-         bitis_tarihi = excluded.bitis_tarihi,
-         buyuksehir_limit = excluded.buyuksehir_limit,
-         diger_limit = excluded.diger_limit,
-         kaynak = excluded.kaynak`,
-        [
-          donem.donem_kodu,
-          donem.baslangic_tarihi,
-          donem.bitis_tarihi,
-          donem.buyuksehir_limit,
-          donem.diger_limit,
-          'Kullanıcı Güncelledi'
-        ]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().upsertSystemKikLimit({
+        donem_kodu: donem.donem_kodu,
+        baslangic_tarihi: donem.baslangic_tarihi,
+        bitis_tarihi: donem.bitis_tarihi,
+        buyuksehir_limit: donem.buyuksehir_limit,
+        diger_limit: donem.diger_limit,
+        kaynak: 'Kullanıcı Güncelledi'
+      })
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: (): void => {
@@ -121,12 +108,8 @@ export function useKikLimitDonemleri() {
   // Sil
   const deleteMutation = useMutation({
     mutationFn: async (id: number): Promise<unknown> => {
-      const res = await window.electron.ipcRenderer.invoke(
-        'db:run',
-        'DELETE FROM TANIM_KikLimitDonemleri WHERE id = ?',
-        [id]
-      )
-      if (!res.success) throw new Error(res.error)
+      const res = await getProcurementClient().deleteSystemKikLimit(id)
+      if (!res.success) throw new Error(res.error.message)
       return res
     },
     onSuccess: (): void => {

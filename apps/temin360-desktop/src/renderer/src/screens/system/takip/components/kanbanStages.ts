@@ -1,6 +1,7 @@
 import { emitAppEvent } from '../../../../utils/appEvents'
 import { logActivity } from '../../../../utils/logger'
 import type { QueryClient } from '@tanstack/react-query'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 
 export interface KanbanStageDef {
   stageId: number
@@ -100,17 +101,17 @@ export async function persistDossierKanbanStage({
     return { success: false, status: newStatus, error: 'IPC bağlantısı kullanılamıyor.' }
   }
 
-  const res = await window.electron.ipcRenderer.invoke(
-    'db:run',
-    'UPDATE DATA_TeminDosyasi SET durum_asama_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [normalizedStage, newStatus, dosyaId]
-  )
+  const res = await getProcurementClient().updateSystemDosyaStageStatus({
+    dosyaId,
+    stageId: normalizedStage,
+    status: newStatus
+  })
 
-  if (!res?.success) {
+  if (!res.success) {
     return {
       success: false,
       status: newStatus,
-      error: res?.error || 'Veritabanı güncelleme hatası'
+      error: res.error.message || 'Veritabanı güncelleme hatası'
     }
   }
 

@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { emitAppEvent } from '../../../../utils/appEvents'
 import { logActivity } from '../../../../utils/logger'
 import { getKanbanStageDef } from './kanbanStages'
+import { getProcurementClient } from '../../../../services/procurement/procurementClient'
 
 export type ProgressChecklistMap = Record<string, boolean>
 
@@ -267,27 +268,17 @@ export async function persistProgressChecklistAndStage({
     return { success: false, error: 'IPC bağlantısı kullanılamıyor.' }
   }
 
-  const readRes = await window.electron.ipcRenderer.invoke(
-    'db:query',
-    'SELECT sablon_tercihleri FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
-    [dosyaId]
-  )
-  const rawPrefs =
-    readRes?.success && Array.isArray(readRes.data)
-      ? readRes.data[0]?.sablon_tercihleri
-      : null
-  const mergedPrefs = mergeProgressChecklist(rawPrefs, nextChecklist)
+  const updateRes = await getProcurementClient().persistSystemDosyaProgress({
+    dosyaId,
+    nextChecklist,
+    targetStageId,
+    targetStatus
+  })
 
-  const updateRes = await window.electron.ipcRenderer.invoke(
-    'db:run',
-    'UPDATE DATA_TeminDosyasi SET sablon_tercihleri = ?, durum_asama_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [mergedPrefs, targetStageId, targetStatus, dosyaId]
-  )
-
-  if (!updateRes?.success) {
+  if (!updateRes.success) {
     return {
       success: false,
-      error: updateRes?.error || 'İlerleme durumu kaydedilemedi.'
+      error: updateRes.error.message || 'İlerleme durumu kaydedilemedi.'
     }
   }
 
