@@ -302,6 +302,7 @@ const allowedChannels = new Set([
   'procurement:closing:set-lock',
   'procurement:closing:close',
   'procurement:closing:update-ekap',
+  'procurement:closing:normalize-temin-nos',
   'procurement:suppliers:list-matching-data',
   'procurement:suppliers:list-attached-dossiers',
   'procurement:suppliers:merge',
