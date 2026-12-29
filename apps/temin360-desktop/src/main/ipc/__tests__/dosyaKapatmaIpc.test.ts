@@ -181,4 +181,35 @@ describe('DosyaKapatma IPC Handler (Real SQLite + In-Memory IPC)', () => {
     })
     expect(missingEkap.success).toBe(false)
   })
+
+  it('normalizes bare numeric temin_no values using dossier year', async () => {
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (id, temin_no, konu, tur, temin_tarihi, status, is_deleted)
+       VALUES (20, '42', 'Yıl Eksik 2026', 'mal', '2026-09-17', 'devam_ediyor', 0)`
+    ).run()
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (id, temin_no, konu, tur, temin_tarihi, status, is_deleted)
+       VALUES (21, '10', 'Yıl Eksik 2025', 'mal', '2025-11-24', 'kapandi', 0)`
+    ).run()
+    db.prepare(
+      `INSERT INTO DATA_TeminDosyasi (id, temin_no, konu, tur, temin_tarihi, status, is_deleted)
+       VALUES (22, '2026/50', 'Zaten Doğru', 'mal', '2026-10-13', 'devam_ediyor', 0)`
+    ).run()
+
+    const client = createProcurementIpcClient({ invoke: bridge.invoke })
+    const res = await client.normalizeClosingTeminNos()
+    expect(res.success).toBe(true)
+    if (res.success) {
+      expect(res.data.updatedCount).toBe(2)
+    }
+
+    const rows = db
+      .prepare('SELECT id, temin_no FROM DATA_TeminDosyasi WHERE id IN (20, 21, 22) ORDER BY id')
+      .all() as Array<{ id: number; temin_no: string }>
+    expect(rows).toEqual([
+      { id: 20, temin_no: '2026/42' },
+      { id: 21, temin_no: '2025/10' },
+      { id: 22, temin_no: '2026/50' }
+    ])
+  })
 })

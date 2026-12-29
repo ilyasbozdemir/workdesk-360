@@ -1,5 +1,6 @@
 import type React from "react";
 import {
+  AlertTriangle,
   Building2,
   CreditCard,
   FileSignature,
@@ -29,6 +30,7 @@ export const V2_TABS: readonly V2TabItem[] = [
   { id: "komisyon", label: "Komisyon", icon: UserCheck },
   { id: "belgeler", label: "Belgeler", icon: FileText, beta: true },
   { id: "notlar", label: "Notlar", icon: MessageSquare },
+  { id: "eksikler", label: "Eksikler", icon: AlertTriangle },
   { id: "detay", label: "Dosya Detayı", icon: SlidersHorizontal },
 ] as const;
 

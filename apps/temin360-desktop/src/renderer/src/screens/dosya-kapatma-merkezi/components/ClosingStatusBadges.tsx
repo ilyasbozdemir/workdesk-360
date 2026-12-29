@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { DossierClosingItem, DossierPrintSummary } from "../index.utils";
+import { AktarimDurumBadge } from "../../dosyalar/components/Badges";
 
 export function DossierFlags({
   item,
@@ -18,6 +19,14 @@ export function DossierFlags({
 }): React.JSX.Element {
   return (
     <>
+      <AktarimDurumBadge
+        kayitKaynagi={item.raw.kayit_kaynagi as string | null | undefined}
+        kaynakKayitId={
+          item.raw.kaynak_kayit_id as number | string | null | undefined
+        }
+        isLocked={item.isLocked ? 1 : 0}
+        lockReason={item.lockReason}
+      />
       {item.isPriorPeriod && !item.isClosed && !item.isLocked && (
         <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60 text-[10px] font-bold whitespace-nowrap">
           Önceki Dönem
@@ -43,6 +52,14 @@ export function DossierStatusBadge({
       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 text-[11px] font-semibold">
         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
         Kapatıldı &amp; Kilitli
+      </span>
+    );
+  }
+  if (item.isClosed) {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">
+        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        Kapatıldı (Kilitsiz)
       </span>
     );
   }
@@ -157,6 +174,7 @@ export function DossierRowActions({
   item,
   isBusy,
   onOpenDossier,
+  onOpenPrintCenter,
   onToggleLock,
   onCloseAndLock,
   fullWidth = false,
@@ -164,6 +182,7 @@ export function DossierRowActions({
   item: DossierClosingItem;
   isBusy: boolean;
   onOpenDossier: (item: DossierClosingItem) => void;
+  onOpenPrintCenter?: (item: DossierClosingItem) => void;
   onToggleLock: (item: DossierClosingItem) => void;
   onCloseAndLock: (item: DossierClosingItem) => void;
   fullWidth?: boolean;
@@ -172,16 +191,35 @@ export function DossierRowActions({
     <div
       className={`inline-flex items-center gap-1.5 ${fullWidth ? "w-full" : ""}`}
     >
+      {onOpenPrintCenter && (
+        <button
+          type="button"
+          onClick={() => onOpenPrintCenter(item)}
+          className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer transition-colors"
+          title="Denetim Masası'nda aç"
+          aria-label={`${item.teminNo} dosyasını Denetim Masası'nda aç`}
+        >
+          <Printer className="w-3.5 h-3.5 shrink-0" />
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onOpenDossier(item)}
         className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer transition-colors ${
           fullWidth ? "flex-1" : ""
         }`}
-        title="Dosyayı aç ve eksikleri gider"
+        title={
+          item.missingItems.length > 0 && !item.isLocked
+            ? "Dosya detayında Eksikler sekmesini aç"
+            : "Dosya detayını aç"
+        }
       >
         <ExternalLink className="w-3 h-3 shrink-0" />
-        <span>Eksikleri Gider</span>
+        <span>
+          {item.missingItems.length > 0 && !item.isLocked
+            ? "Eksikleri Gider"
+            : "Dosyayı Aç"}
+        </span>
       </button>
 
       {item.isLocked ? (

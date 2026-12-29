@@ -7,20 +7,20 @@ import { useSettingsStore } from "../../store/settingsStore";
 import { usePrintQueueStore } from "../../store/printQueueStore";
 import { getProcurementClient } from "../../services/procurement/procurementClient";
 import {
-  CLOSING_SORT_OPTIONS,
   analyzeClosingDossier,
   buildClosingFilterTabs,
   buildDossierPrintMap,
-  computeClosingStats,
-  filterClosingDossiers,
-  getClosingTimingBadge,
-  getErrorMessage,
-  sortClosingDossiers,
+  CLOSING_SORT_OPTIONS,
   type ClosingFilterTab,
   type ClosingSortDirection,
   type ClosingSortKey,
   type ClosingViewMode,
+  computeClosingStats,
   type DossierClosingItem,
+  filterClosingDossiers,
+  getClosingTimingBadge,
+  getErrorMessage,
+  sortClosingDossiers,
 } from "./index.utils";
 
 const VIEW_MODE_STORAGE_KEY = "temin360.closingCenter.viewMode";
@@ -59,12 +59,15 @@ export function useDosyaKapatmaMerkeziScreen() {
   const [items, setItems] = useState<DossierClosingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [normalizingTeminNos, setNormalizingTeminNos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ClosingFilterTab>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [viewMode, setViewModeState] = useState<ClosingViewMode>(readInitialViewMode);
+  const [viewMode, setViewModeState] = useState<ClosingViewMode>(
+    readInitialViewMode,
+  );
   const [sortKey, setSortKey] = useState<ClosingSortKey>("date");
   const [sortDir, setSortDir] = useState<ClosingSortDirection>("desc");
 
@@ -123,10 +126,10 @@ export function useDosyaKapatmaMerkeziScreen() {
     }
     return res.data
       .map((row: Record<string, unknown>) =>
-        analyzeClosingDossier(row, new Date()),
+        analyzeClosingDossier(row, new Date())
       )
       .filter((x: DossierClosingItem | null): x is DossierClosingItem =>
-        x !== null,
+        x !== null
       );
   }, []);
 
@@ -193,9 +196,49 @@ export function useDosyaKapatmaMerkeziScreen() {
     [closingInfo],
   );
 
+  const bareTeminNoCount = useMemo(
+    () =>
+      items.filter((item) => /^\d+$/.test(String(item.raw.temin_no ?? "").trim()))
+        .length,
+    [items],
+  );
+
+  const handleNormalizeTeminNos = useCallback(async () => {
+    setNormalizingTeminNos(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const client = getProcurementClient();
+      const res = await client.normalizeClosingTeminNos();
+      if (!res?.success) {
+        throw new Error(
+          getErrorMessage(res?.error, "Dosya numaraları güncellenemedi"),
+        );
+      }
+      const count = res.data?.updatedCount ?? 0;
+      setStatusMessage(
+        count > 0
+          ? `${count} dosyanın numarası yıl önekiyle (YIL/NO) güncellendi.`
+          : "Güncellenecek yıl öneksiz dosya numarası bulunamadı.",
+      );
+      await loadDossiers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setNormalizingTeminNos(false);
+    }
+  }, [loadDossiers]);
+
   const handleOpenDossier = useCallback(
     (item: DossierClosingItem) => {
       setActiveDosyaId(item.id);
+      if (item.missingItems.length > 0 && !item.isLocked) {
+        void navigate({
+          to: APP_ROUTES.DOSYA_DETAY,
+          search: { tab: "eksikler" } as never,
+        });
+        return;
+      }
       void navigate({ to: APP_ROUTES.DOSYA_DETAY });
     },
     [navigate, setActiveDosyaId],
@@ -311,6 +354,32 @@ export function useDosyaKapatmaMerkeziScreen() {
     void triggerNotificationScan();
   }, [items, loadDossiers, selectedIds]);
 
+  const handleBulkUnlock = useCallback(async () => {
+    if (selectedIds.length === 0) return;
+    setError(null);
+    setStatusMessage(null);
+    let done = 0;
+    const client = getProcurementClient();
+    for (const id of selectedIds) {
+      const item = items.find((i) => i.id === id);
+      if (!item || !item.isLocked) continue;
+      try {
+        await client.setClosingDossierLock({
+          id,
+          isLocked: 0,
+          lockReason: null,
+        });
+        done++;
+      } catch {
+        // devam et
+      }
+    }
+    setSelectedIds([]);
+    setStatusMessage(`${done} dosyanın kilidi toplu olarak açıldı.`);
+    await loadDossiers();
+    void triggerNotificationScan();
+  }, [items, loadDossiers, selectedIds]);
+
   const openEkapEditor = useCallback((item: DossierClosingItem) => {
     setEkapEditing(item);
     setEkapNoInput(item.ekapNo);
@@ -353,7 +422,7 @@ export function useDosyaKapatmaMerkeziScreen() {
 
   const toggleSelect = useCallback((id: number) => {
     setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   }, []);
 
@@ -379,6 +448,8 @@ export function useDosyaKapatmaMerkeziScreen() {
   return {
     loading,
     busyId,
+    normalizingTeminNos,
+    bareTeminNoCount,
     error,
     setError,
     statusMessage,
@@ -407,11 +478,13 @@ export function useDosyaKapatmaMerkeziScreen() {
     sortedItems,
     filterTabs,
     loadDossiers,
+    handleNormalizeTeminNos,
     handleOpenDossier,
     handleOpenPrintCenter,
     handleToggleLock,
     handleCloseAndLock,
     handleBulkCloseAndLock,
+    handleBulkUnlock,
     openEkapEditor,
     closeEkapEditor,
     saveEkapInfo,

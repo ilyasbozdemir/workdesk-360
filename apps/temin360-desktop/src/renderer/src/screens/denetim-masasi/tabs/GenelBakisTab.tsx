@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { APP_ROUTES } from '../../../constants/routeConstants'
 import { useTabStore } from '../../../store/tabStore'
+import { formatActiveDosyaLabel } from '../../../utils/formatDosyaNo'
 import type { DistributionRecord } from '../../../services/print/DistributionService'
 import type { PrintJobRecord } from '../../../services/print/PrinterPreferenceService'
 import type { QueuedDocument } from '../../../store/printQueueStore'
@@ -67,7 +68,6 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
   jobHistory,
   auditReport,
   onSelectDosya,
-  onToggleDosyaCompleted,
   onSelectTab
 }) => {
   const navigate = useNavigate()
@@ -179,7 +179,12 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
           {activeDosya ? (
             <>
               <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                #{activeDosya.temin_no || activeDosya.id} — {activeDosya.konu}
+                {formatActiveDosyaLabel({
+                  teminNo: activeDosya.temin_no ? String(activeDosya.temin_no) : null,
+                  butceYili: activeDosya.butce_yili ? Number(activeDosya.butce_yili) : null,
+                  dosyaId: activeDosya.id
+                })}{' '}
+                — {activeDosya.konu}
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-300">
                 Aşama: <strong>{activeDosya.durum_asama_id || 1}</strong> · Alım Türü:{' '}
@@ -194,14 +199,23 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => go(nextStep.route)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer shrink-0"
-        >
-          <span>Sürece Git</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => go(APP_ROUTES.DOSYA_KAPATMA_MERKEZI)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+          >
+            <span>Dosya Kapatma Merkezi</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => go(nextStep.route)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+          >
+            <span>Sürece Git</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* Gerçek Veri Kartları */}
@@ -259,7 +273,7 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
                   <th className="p-2.5">Yazdırılan</th>
                   <th className="p-2.5">Durum</th>
                   <th className="p-2.5 text-right">Son Yazdırma</th>
-                  <th className="p-2.5 text-right">Elle Takip</th>
+                  <th className="p-2.5 text-right">Kapanış</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -287,7 +301,12 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
                     >
                       <td className="p-2.5">
                         <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                          <span>#{d.temin_no || d.id}</span>
+                          <span className="font-mono tabular-nums">
+                            {formatActiveDosyaLabel({
+                              teminNo: d.temin_no ? String(d.temin_no) : null,
+                              dosyaId: d.id
+                            })}
+                          </span>
                           {isCurrent && (
                             <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-bold">
                               AKTİF
@@ -340,14 +359,13 @@ export const GenelBakisTab: React.FC<GenelBakisTabProps> = ({
                       >
                         <button
                           type="button"
-                          onClick={() => onToggleDosyaCompleted(d)}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-colors ${
-                            isDone
-                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          }`}
+                          onClick={() => {
+                            onSelectDosya(d.id)
+                            go(APP_ROUTES.DOSYA_KAPATMA_MERKEZI)
+                          }}
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-colors bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200"
                         >
-                          {isDone ? 'Geri Al' : 'Bitti İşaretle'}
+                          Kapanış Merkezi
                         </button>
                       </td>
                     </tr>

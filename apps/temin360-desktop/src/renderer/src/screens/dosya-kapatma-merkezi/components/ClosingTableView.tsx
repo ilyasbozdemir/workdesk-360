@@ -12,7 +12,6 @@ import {
   DossierRowActions,
   DossierStatusBadge,
   EkapStatusControl,
-  PrintStatusButton,
 } from "./ClosingStatusBadges";
 
 export interface ClosingViewProps {
@@ -125,8 +124,8 @@ export function ClosingTableView({
                 checked={allSelectedInView}
                 disabled={selectableIds.length === 0}
                 onChange={() => onToggleSelectAll(selectableIds)}
-                aria-label="Açık dosyaların tümünü seç"
-                className="rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40"
+                aria-label="Tüm dosyaları seç"
+                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-blue-600 disabled:opacity-40"
               />
             </th>
             <SortableHeader
@@ -159,13 +158,6 @@ export function ClosingTableView({
               onSort={onSortChange}
             />
             <SortableHeader
-              label="Belge / Yazdırma"
-              colKey="printed"
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={onSortChange}
-            />
-            <SortableHeader
               label="EKAP"
               colKey="ekap"
               sortKey={sortKey}
@@ -181,10 +173,6 @@ export function ClosingTableView({
           {items.map((item) => {
             const isBusy = busyId === item.id;
             const isSelected = selectedIds.includes(item.id);
-            const pInfo = printMap.get(item.id) ?? {
-              ...DEFAULT_PRINT_INFO,
-              readyCount: item.readyCount,
-            };
             return (
               <tr
                 key={item.id}
@@ -199,11 +187,10 @@ export function ClosingTableView({
                 <td className="py-3 px-3.5">
                   <input
                     type="checkbox"
-                    disabled={item.isLocked}
                     checked={isSelected}
                     onChange={() => onToggleSelect(item.id)}
                     aria-label={`${item.teminNo} dosyasını seç`}
-                    className="rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40"
+                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-blue-600"
                   />
                 </td>
                 <td className="py-3 px-3 min-w-[220px]">
@@ -230,12 +217,6 @@ export function ClosingTableView({
                   <DossierStatusBadge item={item} />
                 </td>
                 <td className="py-3 px-3 whitespace-nowrap">
-                  <PrintStatusButton
-                    pInfo={pInfo}
-                    onClick={() => onOpenPrintCenter(item)}
-                  />
-                </td>
-                <td className="py-3 px-3 whitespace-nowrap">
                   <EkapStatusControl item={item} onEditEkap={onEditEkap} />
                 </td>
                 <td className="py-3 px-3.5 text-right whitespace-nowrap">
@@ -243,6 +224,7 @@ export function ClosingTableView({
                     item={item}
                     isBusy={isBusy}
                     onOpenDossier={onOpenDossier}
+                    onOpenPrintCenter={onOpenPrintCenter}
                     onToggleLock={onToggleLock}
                     onCloseAndLock={onCloseAndLock}
                   />

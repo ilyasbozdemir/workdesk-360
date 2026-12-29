@@ -78,7 +78,40 @@ export const HomeUnclosedFilesBanner: React.FC<HomeUnclosedFilesBannerProps> = (
     }
   }, [dosyalar, monthlyClosingRuleSettings])
 
-  if (!monthlyClosingRuleSettings.enabled || summary.unclosedCount === 0) return null
+  if (!monthlyClosingRuleSettings.enabled || summary.unclosedCount === 0) {
+    return (
+      <section className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 sm:p-4 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <ShieldCheck className="w-4.5 h-4.5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                {!monthlyClosingRuleSettings.enabled
+                  ? 'Dosya Kapatma & EKAP Hazırlık Merkezi'
+                  : 'Tüm dosyalar kapatılmış veya kilitli'}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {!monthlyClosingRuleSettings.enabled
+                  ? 'Aylık kapanış uyarısı ayarlarda kapalı. Dosya kapanış ve EKAP işlemlerine buradan ulaşabilirsiniz.'
+                  : `Seçili filtrede açık dosya yok. Son tarih kuralı: ${summary.closingInfo.ruleShortLabel}.`}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenClosingCenter}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>Dosya Kapatma Merkezi</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </section>
+    )
+  }
 
   const { closingInfo } = summary
   const isUrgent =

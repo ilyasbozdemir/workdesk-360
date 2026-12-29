@@ -104,6 +104,33 @@ export function ClosingToolbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Hızlı Sıralama Kısayolları */}
+          <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 h-9">
+            {(
+              [
+                { key: "date", label: "Tarih" },
+                { key: "teminNo", label: "Dosya No" },
+              ] as const
+            ).map((quick) => {
+              const isActive = sortKey === quick.key;
+              return (
+                <button
+                  key={quick.key}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => onSortChange(quick.key)}
+                  className={`inline-flex items-center px-2.5 h-full rounded-[9px] text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {quick.label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Sıralama Alanı & Yönü */}
           <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden h-9">
             <select

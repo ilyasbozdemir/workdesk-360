@@ -9,15 +9,15 @@ import {
   ClosingEmptyState,
   ClosingLoadingState,
 } from "./components/ClosingEmptyAndLoading";
-import { ClosingTableView } from "./components/ClosingTableView";
-import { ClosingGridView } from "./components/ClosingGridView";
-import { ClosingListView } from "./components/ClosingListView";
+import { ClosingViewProvider } from "./components/ClosingViewProvider";
 import { EkapEditorModal } from "./components/EkapEditorModal";
 
 export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
   const {
     loading,
     busyId,
+    normalizingTeminNos,
+    bareTeminNoCount,
     error,
     setError,
     statusMessage,
@@ -45,11 +45,13 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     sortedItems,
     filterTabs,
     loadDossiers,
+    handleNormalizeTeminNos,
     handleOpenDossier,
     handleOpenPrintCenter,
     handleToggleLock,
     handleCloseAndLock,
     handleBulkCloseAndLock,
+    handleBulkUnlock,
     openEkapEditor,
     closeEkapEditor,
     saveEkapInfo,
@@ -59,8 +61,22 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
   } = useDosyaKapatmaMerkeziScreen();
 
   const selectableIds = useMemo(
-    () => sortedItems.filter((item) => !item.isLocked).map((item) => item.id),
+    () => sortedItems.map((item) => item.id),
     [sortedItems],
+  );
+
+  const selectedOpenCount = useMemo(
+    () =>
+      sortedItems.filter((item) => selectedIds.includes(item.id) && !item.isLocked)
+        .length,
+    [sortedItems, selectedIds],
+  );
+
+  const selectedLockedCount = useMemo(
+    () =>
+      sortedItems.filter((item) => selectedIds.includes(item.id) && item.isLocked)
+        .length,
+    [sortedItems, selectedIds],
   );
 
   const selectedInViewCount = useMemo(
@@ -105,6 +121,9 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
         stats={stats}
         loading={loading}
         selectedCount={selectedIds.length}
+        bareTeminNoCount={bareTeminNoCount}
+        normalizingTeminNos={normalizingTeminNos}
+        onNormalizeTeminNos={() => void handleNormalizeTeminNos()}
         onRefresh={() => void loadDossiers()}
         onBulkCloseAndLock={() => void handleBulkCloseAndLock()}
       />
@@ -140,11 +159,14 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
 
       <ClosingBulkBar
         selectedCount={selectedIds.length}
+        selectedOpenCount={selectedOpenCount}
+        selectedLockedCount={selectedLockedCount}
         allSelectedInView={allSelectedInView}
         selectableCount={selectableIds.length}
         onToggleSelectAll={() => toggleSelectAll(selectableIds)}
         onClearSelection={clearSelection}
         onBulkCloseAndLock={() => void handleBulkCloseAndLock()}
+        onBulkUnlock={() => void handleBulkUnlock()}
       />
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
@@ -158,12 +180,8 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
               setSearchTerm("");
             }}
           />
-        ) : viewMode === "grid" ? (
-          <ClosingGridView {...viewProps} />
-        ) : viewMode === "list" ? (
-          <ClosingListView {...viewProps} />
         ) : (
-          <ClosingTableView {...viewProps} />
+          <ClosingViewProvider viewMode={viewMode} viewProps={viewProps} />
         )}
       </div>
 

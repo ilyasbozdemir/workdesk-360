@@ -200,6 +200,7 @@ export const IPC_PROCUREMENT_CHANNELS = {
     CLOSING_SET_LOCK: "procurement:closing:set-lock",
     CLOSING_CLOSE: "procurement:closing:close",
     CLOSING_UPDATE_EKAP: "procurement:closing:update-ekap",
+    CLOSING_NORMALIZE_TEMIN_NOS: "procurement:closing:normalize-temin-nos",
     // Home Dashboard Channels
     HOME_GET_DASHBOARD_STATS: "procurement:home:get-dashboard-stats",
     HOME_GET_ACTIVE_DOSYA_SUMMARY: "procurement:home:get-active-dosya-summary",
@@ -851,6 +852,10 @@ export interface ClosingUpdateEkapInputDto {
 
 export interface ClosingMutationResultDto {
     updated: boolean;
+}
+
+export interface ClosingNormalizeTeminNosResultDto {
+    updatedCount: number;
 }
 
 export interface SupplierUsageStatsDto {
@@ -3133,6 +3138,13 @@ export function createProcurementIpcClient(ipcRenderer: IpcRendererLike) {
             return ipcRenderer.invoke(
                 IPC_PROCUREMENT_CHANNELS.CLOSING_UPDATE_EKAP,
                 input,
+            );
+        },
+        async normalizeClosingTeminNos(): Promise<
+            ProcurementIpcResponse<ClosingNormalizeTeminNosResultDto>
+        > {
+            return ipcRenderer.invoke(
+                IPC_PROCUREMENT_CHANNELS.CLOSING_NORMALIZE_TEMIN_NOS,
             );
         },
         // Suppliers Management & Matching Client Methods

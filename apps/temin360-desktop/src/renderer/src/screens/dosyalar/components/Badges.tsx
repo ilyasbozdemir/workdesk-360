@@ -222,16 +222,20 @@ export function AktarimDurumBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800/80 shadow-2xs',
+        'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800/80 shadow-2xs',
         className
       )}
-      title="Bu dosya önceki sistemden/arşivden olduğu gibi aktarılmıştır."
+      title={
+        kaynakKayitId
+          ? `Önceki sistemden olduğu gibi aktarıldı (Eski No: #${kaynakKayitId})`
+          : 'Bu dosya önceki sistemden/arşivden olduğu gibi aktarılmıştır.'
+      }
     >
-      <ArchiveRestore size={11} className="text-amber-600 dark:text-amber-400 shrink-0" />
-      <span>Olduğu Gibi Aktarıldı</span>
+      <ArchiveRestore size={10} className="text-amber-600 dark:text-amber-400 shrink-0" />
+      <span>Aktarıldı</span>
       {kaynakKayitId ? (
-        <span className="font-mono text-[9px] text-amber-700 dark:text-amber-300 ml-0.5">
-          (Eski No: #{kaynakKayitId})
+        <span className="font-mono text-[9px] text-amber-700 dark:text-amber-300 opacity-80">
+          #{kaynakKayitId}
         </span>
       ) : onEditKaynak ? (
         <button

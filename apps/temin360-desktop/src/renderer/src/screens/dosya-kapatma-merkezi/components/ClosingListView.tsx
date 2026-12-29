@@ -7,7 +7,6 @@ import {
   DossierRowActions,
   DossierStatusBadge,
   EkapStatusControl,
-  PrintStatusButton,
 } from "./ClosingStatusBadges";
 
 export function ClosingListView({
@@ -59,11 +58,10 @@ export function ClosingListView({
             <div className="flex items-start gap-3 min-w-0 flex-1">
               <input
                 type="checkbox"
-                disabled={item.isLocked}
                 checked={isSelected}
                 onChange={() => onToggleSelect(item.id)}
                 aria-label={`${item.teminNo} dosyasını seç`}
-                className="mt-1 rounded border-slate-300 dark:border-slate-600 cursor-pointer disabled:opacity-40 shrink-0"
+                className="w-4 h-4 mt-1 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-blue-600 shrink-0"
               />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center flex-wrap gap-2">
@@ -89,18 +87,14 @@ export function ClosingListView({
               </div>
             </div>
 
-            {/* Sağ: Yazdırma, EKAP ve Aksiyonlar */}
+            {/* Sağ: EKAP ve Aksiyonlar */}
             <div className="flex items-center flex-wrap justify-between lg:justify-end gap-2.5 pl-7 lg:pl-0 shrink-0">
-              <PrintStatusButton
-                pInfo={pInfo}
-                showLastDate={false}
-                onClick={() => onOpenPrintCenter(item)}
-              />
               <EkapStatusControl item={item} onEditEkap={onEditEkap} />
               <DossierRowActions
                 item={item}
                 isBusy={isBusy}
                 onOpenDossier={onOpenDossier}
+                onOpenPrintCenter={onOpenPrintCenter}
                 onToggleLock={onToggleLock}
                 onCloseAndLock={onCloseAndLock}
               />

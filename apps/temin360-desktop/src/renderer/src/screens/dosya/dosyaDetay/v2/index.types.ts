@@ -64,6 +64,7 @@ export type V2Tab =
   | "komisyon"
   | "notlar"
   | "belgeler"
+  | "eksikler"
   | "detay";
 
 export type PiyasaSubTab =

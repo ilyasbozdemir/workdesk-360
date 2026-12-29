@@ -42,4 +42,8 @@ export function registerDosyaKapatmaIpc(deps: DosyaKapatmaIpcDeps): void {
   targetIpc.handle(C.CLOSING_UPDATE_EKAP, (event, params: ClosingUpdateEkapInputDto) =>
     handleSafeMainQuery(event, C.CLOSING_UPDATE_EKAP, () => repo.updateEkap(params))
   )
+
+  targetIpc.handle(C.CLOSING_NORMALIZE_TEMIN_NOS, (event) =>
+    handleSafeMainQuery(event, C.CLOSING_NORMALIZE_TEMIN_NOS, () => repo.normalizeTeminNos())
+  )
 }

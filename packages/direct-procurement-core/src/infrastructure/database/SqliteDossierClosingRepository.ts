@@ -2,6 +2,7 @@ import type { SqlExecutor } from "@worksuite-360/core";
 import type {
     ClosingCloseInputDto,
     ClosingMutationResultDto,
+    ClosingNormalizeTeminNosResultDto,
     ClosingSetLockInputDto,
     ClosingUpdateEkapInputDto,
 } from "../../dependency-injection/IpcProcurementBridge";
@@ -112,5 +113,58 @@ export class SqliteDossierClosingRepository {
             },
         ]);
         return { updated: true };
+    }
+
+    async normalizeTeminNos(): Promise<ClosingNormalizeTeminNosResultDto> {
+        const rows = await this.listDossiers();
+        const updates: Array<{ sql: string; params: unknown[] }> = [];
+
+        for (const row of rows) {
+            const id = Number(row.id);
+            if (!Number.isInteger(id) || id <= 0) continue;
+
+            const rawNo = String(row.temin_no ?? "").trim();
+            if (!/^\d+$/.test(rawNo)) continue;
+
+            const parsedButceYili = Number(row.butce_yili);
+            let year: number | null =
+                Number.isFinite(parsedButceYili) && parsedButceYili > 1900
+                    ? Math.trunc(parsedButceYili)
+                    : null;
+
+            if (year === null) {
+                const dateCandidates = [
+                    row.temin_tarihi,
+                    row.tarih,
+                    row.onay_tarihi,
+                    row.dosya_acilis_tarihi,
+                    row.created_at,
+                    row.updated_at,
+                ];
+                for (const candidate of dateCandidates) {
+                    const m = String(candidate ?? "")
+                        .trim()
+                        .match(/^(\d{4})-\d{2}-\d{2}/);
+                    if (m) {
+                        year = Number(m[1]);
+                        break;
+                    }
+                }
+            }
+
+            if (!year || year <= 1900) continue;
+
+            const nextTeminNo = `${year}/${rawNo}`;
+            updates.push({
+                sql: `UPDATE DATA_TeminDosyasi SET temin_no = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+                params: [nextTeminNo, id],
+            });
+        }
+
+        if (updates.length > 0) {
+            await this.sqlExecutor.transaction(updates);
+        }
+
+        return { updatedCount: updates.length };
     }
 }

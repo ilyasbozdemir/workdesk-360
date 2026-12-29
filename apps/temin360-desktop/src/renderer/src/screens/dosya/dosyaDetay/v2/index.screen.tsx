@@ -8,7 +8,12 @@ import { DossierPendingCommissionProposalHost } from "../../sub-screens/componen
 import { V2Header, V2KpiStrip, V2TabBar } from "./components";
 import { useDosyaDetayV2 } from "./index.hooks";
 import type { DosyaDetayV2Props, V2Tab } from "./index.types";
-import { OzetDashboardView, SurecTabView, TekliflerTabView } from "./views";
+import {
+  EksiklerTabView,
+  OzetDashboardView,
+  SurecTabView,
+  TekliflerTabView,
+} from "./views";
 import { ButceSorgusuTakipCard } from "../../sub-screens/DosyaAsamalari/HazirlikVeIhtiyac/components/ButceSorgusuTakipCard";
 
 export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
@@ -61,6 +66,7 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
     tasarrufOrani,
     kalemlerToplam,
     docStats,
+    missingCount,
     timelineItems,
     sozlesmeDocs,
     tutanakDocs,
@@ -169,6 +175,16 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
         {belgelerSlot}
       </div>
     ),
+    eksikler: () => (
+      <EksiklerTabView
+        dosyaId={dosyaId}
+        activeDosya={activeDosya as Record<string, unknown> | null}
+        yaklasikMaliyet={yaklasikMaliyet}
+        winnerFirmaName={winnerFirma?.unvan}
+        onSelectTab={setActiveTab}
+        onOpenPiyasaSection={handleOpenPiyasaSection}
+      />
+    ),
     detay: () =>
       dosyaId ? (
         <DosyaDetayV2FormPanel dosyaId={dosyaId} mode="all" />
@@ -217,7 +233,11 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
           <DossierPendingCommissionProposalHost dosyaId={dosyaId} />
         )}
 
-        <V2TabBar activeTab={activeTab} onSelectTab={setActiveTab} />
+        <V2TabBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          missingCount={missingCount}
+        />
 
         <div
           key={activeTab}
