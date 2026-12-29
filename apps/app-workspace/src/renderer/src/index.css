@@ -22,6 +22,9 @@
   --theme-badge-planned-bg: rgba(37, 99, 235, 0.08);
   --theme-badge-planned-text: #2563eb;
   --theme-badge-planned-border: rgba(37, 99, 235, 0.2);
+  --theme-canvas-glow:
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(37, 99, 235, 0.08), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 90% 0%, rgba(16, 185, 129, 0.07), transparent 55%);
 }
 
 .dark {
@@ -36,7 +39,7 @@
   --theme-primary: #3b82f6;
   --theme-primary-hover: #2563eb;
   --theme-accent: #60a5fa;
-  --theme-card-bg: rgba(15, 23, 42, 0.75);
+  --theme-card-bg: rgba(15, 23, 42, 0.78);
   --theme-card-border: #1e293b;
   --theme-badge-installed-bg: rgba(16, 185, 129, 0.15);
   --theme-badge-installed-text: #34d399;
@@ -44,6 +47,9 @@
   --theme-badge-planned-bg: rgba(59, 130, 246, 0.15);
   --theme-badge-planned-text: #60a5fa;
   --theme-badge-planned-border: rgba(59, 130, 246, 0.3);
+  --theme-canvas-glow:
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(59, 130, 246, 0.14), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 90% 0%, rgba(16, 185, 129, 0.1), transparent 55%);
 }
 
 @layer base {
@@ -86,6 +92,27 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--theme-text-200);
+}
+
+.workspace-canvas {
+  background-color: var(--theme-bg-100);
+  background-image: var(--theme-canvas-glow);
+}
+
+.app-card-surface {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
+}
+
+.app-card-surface:hover {
+  transform: translateY(-2px);
+  border-color: var(--theme-border-200) !important;
+  box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.18), 0 4px 10px -4px rgba(37, 99, 235, 0.08);
+}
+
+.dark .app-card-surface:hover {
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(59, 130, 246, 0.25);
 }
 
 /* Frameless Window Drag Region & Interactive Controls */
