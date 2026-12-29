@@ -1,0 +1,24 @@
+﻿TEMİN 360 — KULLANIM SÖZLEŞMESİ, YASAL UYARI VE SORUMLULUK REDDİ
+
+Lütfen yazılımı kurmadan ve kullanmaya başlamadan önce aşağıdaki koşulları dikkatlice okuyunuz. "Kabul Ediyorum" düğmesine tıklayarak veya yazılımı kurarak bu koşulları peşinen kabul etmiş sayılırsınız. Kabul etmiyorsanız kurulumu iptal ediniz.
+
+1. ÜCRETSİZ YARDIMCI ARAÇ NİTELİĞİ
+Bu uygulama; satın alma birimleri ve kamu görevlilerinin 4734 sayılı Kamu İhale Kanunu kapsamındaki doğrudan temin / ihale süreçleri ile 2886 sayılı Devlet İhale Kanunu süreçlerini kolaylaştırmak, kendi veri ve şablonlarını düzenli yönetmelerini sağlamak amacıyla sunulmuş ücretsiz bir masaüstü yardımcı aracıdır.
+
+2. VERİ GİRİŞİ VE MEVZUAT GÜNCELLEME YÜKÜMLÜLÜĞÜNÜN BULUNMAMASI
+Yazılım geliştiricisinin sürekli değişen kamu ihale mevzuatını (4734, 4735, 2886 ve ilgili ikincil mevzuat), parasal limitleri, vergi/SGK oranlarını veya Bakanlık birim fiyat pozlarını takip etme, güncelleme veya sisteme yükleme gibi hiçbir taahhüdü ve yükümlülüğü bulunmamaktadır.
+
+3. VERİ YÖNETİMİ KULLANICIYA AİTTİR
+Kurum ayarları, birim fiyat pozları, komisyon listeleri, firma teklifleri, hesaplama parametreleri ve belge şablonları kullanıcı ve/veya ilgili kamu idaresi tarafından girilir, düzenlenir ve yönetilir.
+
+4. RESMÎ DOĞRULAMA SORUMLULUĞU
+Resmî iş ve işlemlerde kullanılan tüm evrak, oran, limit, mevzuat dayanağı ve hesaplamaların güncelliğini ve doğruluğunu Resmî Gazete, mevzuat.gov.tr ve ihale.gov.tr gibi resmî kaynaklar üzerinden teyit etmek tamamen kullanıcının ve ilgili kamu idaresinin kendi sorumluluğundadır.
+
+5. SORUMLULUK REDDİ (GARANTİ VERİLMEMESİ)
+Bu yazılım "olduğu gibi" sunulmaktadır. Geliştirici ve katkıda bulunanlar; veri girişi eksikliği, mevzuat değişiklikleri, hesaplama farklılıkları, teknik aksaklıklar veya hatalı kullanım sebebiyle oluşabilecek hiçbir hukuki, idari veya mali sonuçtan sorumlu tutulamaz.
+
+6. YEREL VERİLER VE GİZLİLİK
+Uygulama verileri yerel cihazınızda saklanır. Kurulum kaldırma işlemi sırasında mevcut yerel çalışma verilerinizin korunması esastır; düzenli yedek almak kullanıcının sorumluluğundadır.
+
+7. KABUL
+Bu kurulumu tamamlayarak yukarıdaki tüm kullanım koşullarını, yasal uyarıları ve sorumluluk reddi hükümlerini okuduğunuzu, anladığınızı ve kabul ettiğinizi beyan edersiniz.
