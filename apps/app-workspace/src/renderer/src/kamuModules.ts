@@ -63,6 +63,7 @@ export const KAMU_360_MODULES: Record<KamuModuleKey, KamuModuleDefinition> = {
     matchingAppIds: [
       'dev.ilyasbozdemir.temin360',
       'dev.ilyasbozdemir.ihale360',
+      'dev.ilyasbozdemir.gelir360',
       'dev.ilyasbozdemir.hakedis360',
       'dev.ilyasbozdemir.flowdesk360'
     ]
@@ -80,7 +81,11 @@ export const KAMU_360_MODULES: Record<KamuModuleKey, KamuModuleDefinition> = {
     textColor: 'text-emerald-500',
     tagline: 'Arazi, Parsel, Şebeke & Sayaç',
     description: 'Ada/parsel kadastro sorgusu, kamu mülkiyeti, içme suyu şebekesi ve saha analizleri.',
-    matchingAppIds: ['dev.ilyasbozdemir.harita360', 'dev.ilyasbozdemir.diskanaliz360']
+    matchingAppIds: [
+      'dev.ilyasbozdemir.mulk360',
+      'dev.ilyasbozdemir.harita360',
+      'dev.ilyasbozdemir.diskanaliz360'
+    ]
   },
   personel_ik: {
     key: 'personel_ik',

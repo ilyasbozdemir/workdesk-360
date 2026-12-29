@@ -3,6 +3,10 @@ export interface RealAppStatus {
   isDevSource?: boolean
   sourceAvailable?: boolean
   launchable?: boolean
+  canUninstall?: boolean
+  installerAvailable?: boolean
+  installerPath?: string
+  version?: string
   packageName?: string
   path?: string
   details?: string

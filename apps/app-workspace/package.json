@@ -1,6 +1,6 @@
 {
   "name": "app-workspace",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Workspace 360 - WorkSuite 360 Merkezi Çalışma Alanı ve Uygulama Kataloğu",
   "main": "./out/main/index.js",

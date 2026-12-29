@@ -14,6 +14,8 @@ describe('appAllowlist – güvenilmeyen appId girdisi', () => {
       expect(resolveKnownApp(id)).toBe(KNOWN_APPS[id])
     }
     expect(resolveKnownApp('dev.ilyasbozdemir.temin360')?.folderName).toBe('temin360-desktop')
+    expect(resolveKnownApp('dev.ilyasbozdemir.gelir360')?.folderName).toBe('gelir360-desktop')
+    expect(resolveKnownApp('dev.ilyasbozdemir.mulk360')?.folderName).toBe('mulk360-desktop')
   })
 
   it.each([
