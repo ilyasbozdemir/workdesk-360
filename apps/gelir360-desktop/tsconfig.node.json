@@ -3,20 +3,10 @@
   "include": [
     "electron.vite.config.*",
     "src/main/**/*",
-    "src/preload/**/*",
-    "src/shared/**/*",
-    "../../packages/inventory-core/src/**/*"
+    "src/preload/**/*"
   ],
   "compilerOptions": {
     "composite": true,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
-    "types": ["electron-vite/node"],
-    "baseUrl": ".",
-    "paths": {
-      "@temin360/direct-procurement-core/contracts": ["../../packages/direct-procurement-core/src/contracts/index.ts"],
-      "@temin360/inventory-core": ["../../packages/inventory-core/src/index.ts"],
-      "@workdesk-360/workflow-engine": ["../../packages/workflow-engine/src/index.ts"]
-    }
+    "types": ["node"]
   }
 }
