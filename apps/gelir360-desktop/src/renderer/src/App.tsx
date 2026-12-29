@@ -62,61 +62,59 @@ export const App: React.FC = () => {
       style={{ backgroundColor: 'var(--theme-bg-100)', color: 'var(--theme-text-100)' }}
       className="h-screen flex flex-col overflow-hidden transition-colors duration-200"
     >
-      {/* Üst Başlık / Pencere Kontrolleri */}
+      {/* Üst Başlık / Pencere Kontrolleri (TEMİN 360 WindowControls standardı) */}
       <header
         style={{
           backgroundColor: 'var(--theme-bg-200)',
           borderColor: 'var(--theme-border-100)'
         }}
-        className="h-12 px-4 border-b flex items-center justify-between app-drag-region shrink-0"
+        className="h-9 pl-3 pr-0 border-b flex items-center justify-between app-drag-region shrink-0"
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <div
             style={{ backgroundColor: 'var(--theme-primary)' }}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-white"
+            className="w-5 h-5 rounded-md flex items-center justify-center text-white"
           >
-            <Landmark size={16} />
+            <Landmark size={12} />
           </div>
-          <div className="leading-tight">
-            <div className="text-sm font-bold tracking-tight">GELİR 360</div>
-            <div className="text-[10px]" style={{ color: 'var(--theme-text-200)' }}>
-              2886 Devlet İhale Yönetimi
-            </div>
-          </div>
+          <span className="text-xs font-bold tracking-tight">GELİR 360</span>
+          <span className="text-[11px]" style={{ color: 'var(--theme-text-200)' }}>
+            — 2886 Devlet İhale Yönetimi
+          </span>
         </div>
 
-        <div className="flex items-center gap-1 app-no-drag">
+        <div className="flex items-center h-9 mr-0 shrink-0 app-no-drag">
           <button
             onClick={toggleTheme}
-            style={{ color: 'var(--theme-text-200)' }}
-            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+            aria-label={isDark ? 'Açık Tema' : 'Koyu Tema'}
+            className="w-9 h-9 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             title={isDark ? 'Açık Tema' : 'Koyu Tema'}
           >
-            {isDark ? <Sun size={15} /> : <Moon size={15} />}
+            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
           <button
             onClick={() => window.gelirAPI?.minimizeWindow()}
-            style={{ color: 'var(--theme-text-200)' }}
-            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
-            title="Küçült"
+            aria-label="Simge Durumuna Küçült"
+            className="w-9 h-9 sm:w-10 sm:h-9 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            title="Simge Durumuna Küçült"
           >
-            <Minus size={14} />
+            <Minus className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => window.gelirAPI?.maximizeWindow()}
-            style={{ color: 'var(--theme-text-200)' }}
-            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
-            title="Tam Ekran"
+            aria-label="Ekranı Kapla / Geri Getir"
+            className="w-9 h-9 sm:w-10 sm:h-9 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            title="Ekranı Kapla / Geri Getir"
           >
-            <Square size={12} />
+            <Square className="w-3 h-3" />
           </button>
           <button
             onClick={() => window.gelirAPI?.closeWindow()}
-            className="p-1.5 rounded-lg hover:bg-rose-500 hover:text-white transition-colors"
-            style={{ color: 'var(--theme-text-200)' }}
+            aria-label="Pencereyi Kapat"
+            className="w-9 h-9 sm:w-10 sm:h-9 flex items-center justify-center text-slate-500 hover:text-white hover:bg-rose-600 transition-colors cursor-pointer"
             title="Kapat"
           >
-            <X size={14} />
+            <X className="w-4 h-4" />
           </button>
         </div>
       </header>
