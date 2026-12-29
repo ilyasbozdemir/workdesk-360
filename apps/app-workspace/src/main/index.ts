@@ -1,5 +1,5 @@
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { join, resolve, basename } from 'path'
+import { join, resolve, dirname } from 'path'
 import { spawn, execFileSync } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import fs from 'fs'
@@ -36,28 +36,86 @@ export interface AppDetectionResult {
   sourceAvailable?: boolean
   /** Bu makinede gerçekten başlatılabilir mi? (EXE veya tanımlı dev script'i) */
   launchable?: boolean
+  /** Kurulu sürüm için kaldırıcı (uninstaller) bulundu mu? */
+  canUninstall?: boolean
+  /** Yerel NSIS kurulum dosyası (*-setup.exe) mevcut mu? */
+  installerAvailable?: boolean
+  /** Yerel kurulum dosyası yolu */
+  installerPath?: string
+  /** Tespit edilen sürüm (kayıt defteri veya package.json) */
+  version?: string
   /** Geliştirici modunda kullanılacak paket adı */
   packageName?: string
   path?: string
   details?: string
 }
 
+interface RegistryAppInfo {
+  exePath: string | null
+  installLocation: string | null
+  uninstallString: string | null
+  displayVersion: string | null
+}
+
 function readDevScriptInfo(
   appDir: string
-): { packageName: string; hasDevScript: boolean } | null {
+): { packageName: string; version?: string; hasDevScript: boolean } | null {
   try {
     const pkg = JSON.parse(fs.readFileSync(join(appDir, 'package.json'), 'utf-8')) as {
       name?: string
+      version?: string
       scripts?: Record<string, string>
     }
     if (!pkg.name) return null
-    return { packageName: pkg.name, hasDevScript: Boolean(pkg.scripts?.dev) }
+    return {
+      packageName: pkg.name,
+      version: pkg.version,
+      hasDevScript: Boolean(pkg.scripts?.dev)
+    }
   } catch {
     return null
   }
 }
 
-function findExeInWindowsRegistry(displayName: string, exeName: string): string | null {
+function findLocalInstaller(folderName: string): string | null {
+  if (app.isPackaged) return null
+  const distDir = resolve(getRepoRoot(), `apps/${folderName}/dist-local`)
+  if (!fs.existsSync(distDir)) return null
+  try {
+    const candidates = fs
+      .readdirSync(distDir)
+      .filter((name) => /-setup\.exe$/i.test(name))
+      .map((name) => join(distDir, name))
+      .filter((fullPath) => {
+        try {
+          return fs.statSync(fullPath).isFile()
+        } catch {
+          return false
+        }
+      })
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
+    return candidates[0] ?? null
+  } catch {
+    return null
+  }
+}
+
+function queryRegValue(key: string, valueName: string): string | null {
+  try {
+    const valOut = execFileSync('reg', ['query', key, '/v', valueName], {
+      encoding: 'utf-8',
+      windowsHide: true,
+      timeout: 1000
+    })
+    const regex = new RegExp(`${valueName}\\s+REG_(?:EXPAND_)?SZ\\s+(.+)`, 'i')
+    const match = valOut.match(regex)
+    return match?.[1]?.trim().replace(/^"|"$/g, '') || null
+  } catch {
+    return null
+  }
+}
+
+function findAppInfoInWindowsRegistry(displayName: string, exeName: string): RegistryAppInfo | null {
   if (process.platform !== 'win32') return null
   const roots = [
     'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
@@ -76,27 +134,51 @@ function findExeInWindowsRegistry(displayName: string, exeName: string): string 
         .map((line) => line.trim())
         .filter((line) => line.startsWith('HKEY_'))
       for (const key of keyLines) {
-        try {
-          const valOut = execFileSync('reg', ['query', key, '/v', 'InstallLocation'], {
-            encoding: 'utf-8',
-            windowsHide: true,
-            timeout: 1000
-          })
-          const match = valOut.match(/InstallLocation\s+REG_(?:EXPAND_)?SZ\s+(.+)/i)
-          if (match?.[1]) {
-            const candidate = join(match[1].trim().replace(/^"|"$/g, ''), exeName)
-            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-              return candidate
-            }
+        const installLocation = queryRegValue(key, 'InstallLocation')
+        const uninstallString = queryRegValue(key, 'UninstallString')
+        const displayVersion = queryRegValue(key, 'DisplayVersion')
+        if (installLocation) {
+          const candidate = join(installLocation, exeName)
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+            return { exePath: candidate, installLocation, uninstallString, displayVersion }
           }
-        } catch {
-          // Bu anahtarda InstallLocation yoksa devam et
+        }
+        if (uninstallString) {
+          return { exePath: null, installLocation, uninstallString, displayVersion }
         }
       }
     } catch {
       // Erişim veya kayıt bulunamadığında diğer köke geç
     }
   }
+  return null
+}
+
+function findUninstallExecutable(exePath: string | null, displayName: string): string | null {
+  if (!exePath) return null
+  const dir = dirname(exePath)
+  const candidates = [
+    join(dir, `Uninstall ${displayName}.exe`),
+    join(dir, 'Uninstall.exe'),
+    join(dir, 'uninstall.exe')
+  ]
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c) && fs.statSync(c).isFile()) return c
+    } catch {
+      // ignore
+    }
+  }
+  return null
+}
+
+function extractExeFromUninstallString(raw: string | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  const quotedMatch = trimmed.match(/^"([^"]+\.exe)"/i)
+  if (quotedMatch?.[1] && fs.existsSync(quotedMatch[1])) return quotedMatch[1]
+  const plainMatch = trimmed.match(/^([^\s"]+\.exe)/i)
+  if (plainMatch?.[1] && fs.existsSync(plainMatch[1])) return plainMatch[1]
   return null
 }
 
@@ -127,6 +209,9 @@ function detectApp(appId: unknown): AppDetectionResult {
   const folderName = known.folderName
   const exeName = known.exeName
   const folderNamesToCheck = known.installedFolderNames
+  const installerPath = findLocalInstaller(folderName)
+  const registryInfo = findAppInfoInWindowsRegistry(known.displayName, exeName)
+  const registryUninstallExe = extractExeFromUninstallString(registryInfo?.uninstallString ?? null)
 
   // 1. Monorepo içinde yerel paketlenmiş (dist-local/win-unpacked) EXE kontrolü (yalnızca dev/unpacked ortamda)
   if (!app.isPackaged) {
@@ -135,6 +220,10 @@ function detectApp(appId: unknown): AppDetectionResult {
       return {
         installed: true,
         isDevSource: false,
+        canUninstall: Boolean(findUninstallExecutable(localDevUnpacked, known.displayName) || registryUninstallExe),
+        installerAvailable: Boolean(installerPath),
+        installerPath: installerPath ?? undefined,
+        version: registryInfo?.displayVersion ?? undefined,
         path: localDevUnpacked,
         details: `Yerel paketlenmiş sürüm (${folderName}/dist-local/win-unpacked)`
       }
@@ -154,9 +243,14 @@ function detectApp(appId: unknown): AppDetectionResult {
 
   for (const p of candidatePaths) {
     if (p && fs.existsSync(p)) {
+      const localUninstaller = findUninstallExecutable(p, known.displayName)
       return {
         installed: true,
         isDevSource: false,
+        canUninstall: Boolean(localUninstaller || registryUninstallExe),
+        installerAvailable: Boolean(installerPath),
+        installerPath: installerPath ?? undefined,
+        version: registryInfo?.displayVersion ?? undefined,
         path: p,
         details: 'Windows kurulu sürüm'
       }
@@ -164,12 +258,16 @@ function detectApp(appId: unknown): AppDetectionResult {
   }
 
   // 2b. Windows Kayıt Defteri (Uninstall InstallLocation) kontrolü
-  const registryExe = findExeInWindowsRegistry(known.displayName, exeName)
-  if (registryExe) {
+  if (registryInfo?.exePath) {
+    const localUninstaller = findUninstallExecutable(registryInfo.exePath, known.displayName)
     return {
       installed: true,
       isDevSource: false,
-      path: registryExe,
+      canUninstall: Boolean(localUninstaller || registryUninstallExe),
+      installerAvailable: Boolean(installerPath),
+      installerPath: installerPath ?? undefined,
+      version: registryInfo.displayVersion ?? undefined,
+      path: registryInfo.exePath,
       details: 'Windows Kayıt Defteri (kurulu sürüm)'
     }
   }
@@ -185,6 +283,10 @@ function detectApp(appId: unknown): AppDetectionResult {
         isDevSource: true,
         sourceAvailable: true,
         launchable,
+        canUninstall: false,
+        installerAvailable: Boolean(installerPath),
+        installerPath: installerPath ?? undefined,
+        version: info?.version,
         packageName: info?.packageName,
         path: appDir,
         details: launchable
@@ -196,6 +298,9 @@ function detectApp(appId: unknown): AppDetectionResult {
 
   return {
     installed: false,
+    canUninstall: false,
+    installerAvailable: Boolean(installerPath),
+    installerPath: installerPath ?? undefined,
     details: 'Uygulama henüz kurulu değil veya planlama aşamasında.'
   }
 }
@@ -309,6 +414,104 @@ async function launchApp(appId: unknown): Promise<{ success: boolean; message: s
   }
 }
 
+async function installApp(
+  appId: unknown
+): Promise<{ success: boolean; message: string; action?: string }> {
+  const known = resolveKnownApp(appId)
+  if (!known) {
+    return { success: false, message: 'Bilinmeyen veya kayıtlı olmayan uygulama kimliği.' }
+  }
+
+  const installerPath = findLocalInstaller(known.folderName)
+  if (installerPath && fs.existsSync(installerPath) && fs.statSync(installerPath).isFile()) {
+    try {
+      const child = spawn(installerPath, [], { detached: true, stdio: 'ignore' })
+      child.unref()
+      return {
+        success: true,
+        action: 'installer-started',
+        message: `${known.displayName} kurulum sihirbazı başlatıldı (${known.folderName}).`
+      }
+    } catch (err: unknown) {
+      return {
+        success: false,
+        message: `Kurulum başlatılamadı: ${err instanceof Error ? err.message : String(err)}`
+      }
+    }
+  }
+
+  const releasesUrl = 'https://github.com/ilyasbozdemir/workdesk-360/releases'
+  await shell.openExternal(releasesUrl)
+  return {
+    success: true,
+    action: 'opened-url',
+    message: `${known.displayName} için yerel setup bulunamadı; sürüm sayfası açıldı.`
+  }
+}
+
+async function uninstallApp(
+  appId: unknown
+): Promise<{ success: boolean; message: string; action?: string }> {
+  if (isWorkspaceAppId(appId)) {
+    return { success: false, message: 'Workspace 360 kendisini kaldıramaz.' }
+  }
+  const known = resolveKnownApp(appId)
+  if (!known) {
+    return { success: false, message: 'Bilinmeyen veya kayıtlı olmayan uygulama kimliği.' }
+  }
+
+  const detection = detectApp(appId)
+  const registryInfo = findAppInfoInWindowsRegistry(known.displayName, known.exeName)
+  const uninstallerExe =
+    extractExeFromUninstallString(registryInfo?.uninstallString ?? null) ||
+    findUninstallExecutable(detection.path ?? null, known.displayName)
+
+  if (!uninstallerExe || !fs.existsSync(uninstallerExe) || !fs.statSync(uninstallerExe).isFile()) {
+    return {
+      success: false,
+      message: `${known.displayName} için sistemde kayıtlı bir kaldırıcı (uninstaller) bulunamadı.`
+    }
+  }
+
+  try {
+    const child = spawn(uninstallerExe, [], { detached: true, stdio: 'ignore' })
+    child.unref()
+    return {
+      success: true,
+      action: 'uninstaller-started',
+      message: `${known.displayName} kaldırma sihirbazı başlatıldı. İşlem tamamlanınca "Yenile"ye basın.`
+    }
+  } catch (err: unknown) {
+    return {
+      success: false,
+      message: `Kaldırma başlatılamadı: ${err instanceof Error ? err.message : String(err)}`
+    }
+  }
+}
+
+async function revealAppLocation(
+  appId: unknown
+): Promise<{ success: boolean; message: string; action?: string }> {
+  const known = resolveKnownApp(appId)
+  if (!known) {
+    return { success: false, message: 'Bilinmeyen veya kayıtlı olmayan uygulama kimliği.' }
+  }
+  const detection = detectApp(appId)
+  if (!detection.path || !fs.existsSync(detection.path)) {
+    return { success: false, message: `${known.displayName} için yerel dosya yolu bulunamadı.` }
+  }
+  if (fs.statSync(detection.path).isFile()) {
+    shell.showItemInFolder(detection.path)
+  } else {
+    await shell.openPath(detection.path)
+  }
+  return {
+    success: true,
+    action: 'revealed',
+    message: `${known.displayName} klasörü açıldı.`
+  }
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -360,6 +563,18 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('workspace:check-app', async (_event, appId: unknown) => {
     return detectApp(appId)
+  })
+
+  ipcMain.handle('workspace:install-app', async (_event, appId: unknown) => {
+    return await installApp(appId)
+  })
+
+  ipcMain.handle('workspace:uninstall-app', async (_event, appId: unknown) => {
+    return await uninstallApp(appId)
+  })
+
+  ipcMain.handle('workspace:reveal-app', async (_event, appId: unknown) => {
+    return await revealAppLocation(appId)
   })
 
   ipcMain.handle('workspace:get-system-info', async () => {

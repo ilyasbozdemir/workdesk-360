@@ -27,6 +27,18 @@ export const KNOWN_APPS: Readonly<Record<string, EcosystemAppConfig>> = Object.f
     exeName: 'IHALE360.exe',
     installedFolderNames: ['ihale360', 'İHALE 360', 'Ihale 360']
   },
+  'dev.ilyasbozdemir.gelir360': {
+    displayName: 'GELİR 360',
+    folderName: 'gelir360-desktop',
+    exeName: 'GELIR360.exe',
+    installedFolderNames: ['gelir360', 'GELİR 360', 'Gelir 360', 'GELIR360']
+  },
+  'dev.ilyasbozdemir.mulk360': {
+    displayName: 'MÜLK 360',
+    folderName: 'mulk360-desktop',
+    exeName: 'MULK360.exe',
+    installedFolderNames: ['mulk360', 'MÜLK 360', 'Mulk 360', 'MULK360']
+  },
   'dev.ilyasbozdemir.personel360': {
     displayName: 'Personel 360',
     folderName: 'personel360-desktop',

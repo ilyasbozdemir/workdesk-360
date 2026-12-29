@@ -458,9 +458,102 @@ export const MUHASEBE_360_MANIFEST: AppManifest = {
   sizeEstimatedMb: 120
 }
 
+export const GELIR_360_MANIFEST: AppManifest = {
+  id: 'gelir-360',
+  name: 'GELİR 360',
+  version: '1.0.0-alpha.1',
+  summary: '2886 Devlet İhale (Satış, Kiralama, Trampa ve İrtifak) Yönetimi',
+  description:
+    '2886 Sayılı Devlet İhale Kanunu kapsamında kıymet takdir komisyonu, meclis/encümen karar taslakları, cins tashihi yazışmaları, ilan, şartname, ihale tutanakları, sözleşme ve tapu ferağ evrak zincirini tek veri girişiyle üreten masaüstü uygulaması.',
+  category: 'procurement',
+  appId: 'dev.ilyasbozdemir.gelir360',
+  executableName: 'GELIR360.exe',
+  fileAssociations: [
+    {
+      ext: 'gelir',
+      name: 'GELİR 360 Proje Dosyası',
+      description: 'GELİR 360 2886 Devlet İhale Proje Dosyası (*.gelir)',
+      mimeType: 'application/x-gelir',
+      progId: 'Gelir360.Document',
+      perceivedType: 'document',
+      isPrimary: true
+    },
+    {
+      ext: 'glr360',
+      name: 'GELİR 360 Arşiv Dosyası',
+      description: 'GELİR 360 Arşiv Dosyası (*.glr360)',
+      mimeType: 'application/x-gelir360',
+      progId: 'Gelir360.Document',
+      perceivedType: 'document',
+      isPrimary: false,
+      isLegacy: true
+    }
+  ],
+  installState: 'not_installed',
+  modules: [
+    'Kıymet Takdir & Muhammen Bedel',
+    'Meclis / Encümen Karar Taslakları',
+    'Cins Tashihi & Tapu Yazışmaları',
+    '2886 İlan, Şartname & Tutanaklar (Md. 35/45)',
+    'Satış / Kira Sözleşmesi & Tapu Ferağ'
+  ],
+  releaseChannel: 'alpha',
+  minEcosystemVersion: '1.0.0',
+  author: 'ilyasbozdemir.dev',
+  repositoryUrl: 'https://github.com/ilyasbozdemir/workdesk-360',
+  sizeEstimatedMb: 125
+}
+
+export const MULK_360_MANIFEST: AppManifest = {
+  id: 'mulk-360',
+  name: 'MÜLK 360',
+  version: '1.0.0-alpha.1',
+  summary: 'Kamulaştırma, Taşınmaz Envanteri ve Mülkiyet Yönetimi',
+  description:
+    '2942 Sayılı Kamulaştırma Kanunu süreçleri, taşınmaz envanteri, ada/parsel/tapu kayıtları, uzlaşma ve bedel tespiti evrak zinciri ile mülkiyet devir takibi.',
+  category: 'gis',
+  appId: 'dev.ilyasbozdemir.mulk360',
+  executableName: 'MULK360.exe',
+  fileAssociations: [
+    {
+      ext: 'mulk',
+      name: 'MÜLK 360 Proje Dosyası',
+      description: 'MÜLK 360 Kamulaştırma ve Taşınmaz Proje Dosyası (*.mulk)',
+      mimeType: 'application/x-mulk',
+      progId: 'Mulk360.Document',
+      perceivedType: 'document',
+      isPrimary: true
+    },
+    {
+      ext: 'mlk360',
+      name: 'MÜLK 360 Arşiv Dosyası',
+      description: 'MÜLK 360 Arşiv Dosyası (*.mlk360)',
+      mimeType: 'application/x-mulk360',
+      progId: 'Mulk360.Document',
+      perceivedType: 'document',
+      isPrimary: false,
+      isLegacy: true
+    }
+  ],
+  installState: 'not_installed',
+  modules: [
+    'Taşınmaz Sicili & Tapu Envanteri',
+    'Kamulaştırma Kararı & Kıymet Takdiri',
+    'Uzlaşma & Tebligat Yönetimi',
+    'Tescil & Mülkiyet Devir Evrakları'
+  ],
+  releaseChannel: 'alpha',
+  minEcosystemVersion: '1.0.0',
+  author: 'ilyasbozdemir.dev',
+  repositoryUrl: 'https://github.com/ilyasbozdemir/workdesk-360',
+  sizeEstimatedMb: 125
+}
+
 export const DEFAULT_ECOSYSTEM_MANIFESTS: AppManifest[] = [
   TEMIN_360_MANIFEST,
   IHALE_360_MANIFEST,
+  GELIR_360_MANIFEST,
+  MULK_360_MANIFEST,
   HAKEDIS_360_MANIFEST,
   MUHASEBE_360_MANIFEST,
   WORKSPACE_360_MANIFEST,

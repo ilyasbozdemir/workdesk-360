@@ -18,8 +18,8 @@ import {
   Info,
   ExternalLink,
   Download,
-  CheckCircle2,
-  Cpu
+  Trash2,
+  FolderOpen
 } from 'lucide-react'
 import { RealAppStatus, canLaunch } from '../detection.js'
 
@@ -28,6 +28,9 @@ interface AppCardProps {
   realStatus?: RealAppStatus
   onInspect: (manifest: AppManifest) => void
   onLaunch: (manifest: AppManifest) => void
+  onInstall?: (manifest: AppManifest) => void
+  onUninstall?: (manifest: AppManifest) => void
+  onReveal?: (manifest: AppManifest) => void
 }
 
 function getCategoryIcon(cat: AppCategory) {
@@ -54,13 +57,31 @@ function getCategoryIcon(cat: AppCategory) {
   }
 }
 
-export const AppCard: React.FC<AppCardProps> = ({ manifest, realStatus, onInspect, onLaunch }) => {
+export const AppCard: React.FC<AppCardProps> = ({
+  manifest,
+  realStatus,
+  onInspect,
+  onLaunch,
+  onInstall,
+  onUninstall,
+  onReveal
+}) => {
+  const [confirmUninstall, setConfirmUninstall] = React.useState(false)
   const isInstalled = realStatus ? canLaunch(realStatus) : manifest.installState === 'installed'
   const isDevSource = realStatus
     ? !!realStatus.isDevSource || (!realStatus.installed && canLaunch(realStatus))
     : false
+  const canUninstall = Boolean(
+    realStatus?.installed && !isDevSource && realStatus?.canUninstall && onUninstall
+  )
+  const hasLocalPath = Boolean(realStatus?.path && onReveal)
+  const displayVersion = realStatus?.version || manifest.version
 
   const handleDownloadInstall = () => {
+    if (onInstall) {
+      onInstall(manifest)
+      return
+    }
     if (manifest.websiteUrl || manifest.repositoryUrl) {
       const url = manifest.websiteUrl || `${manifest.repositoryUrl}/releases`
       window.open(url, '_blank')
@@ -100,7 +121,7 @@ export const AppCard: React.FC<AppCardProps> = ({ manifest, realStatus, onInspec
                   }}
                   className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded"
                 >
-                  v{manifest.version}
+                  v{displayVersion}
                 </span>
               </div>
               <p className="text-xs font-medium" style={{ color: 'var(--theme-text-200)' }}>
@@ -150,9 +171,23 @@ export const AppCard: React.FC<AppCardProps> = ({ manifest, realStatus, onInspec
         </div>
 
         {/* Description */}
-        <p className="text-xs leading-relaxed mb-4" style={{ color: 'var(--theme-text-200)' }}>
+        <p className="text-xs leading-relaxed mb-3" style={{ color: 'var(--theme-text-200)' }}>
           {manifest.description}
         </p>
+
+        <div className="mb-3">
+          <code
+            style={{
+              backgroundColor: 'var(--theme-bg-200)',
+              color: 'var(--theme-text-200)',
+              borderColor: 'var(--theme-border-100)'
+            }}
+            className="text-[10px] px-1.5 py-0.5 rounded border font-mono select-all"
+            title="Uygulama Kimliği (App ID)"
+          >
+            {manifest.appId}
+          </code>
+        </div>
 
         {/* Modules Section */}
         {manifest.modules.length > 0 && (
@@ -202,6 +237,20 @@ export const AppCard: React.FC<AppCardProps> = ({ manifest, realStatus, onInspec
         </button>
 
         <div className="flex items-center gap-2">
+          {hasLocalPath && (
+            <button
+              onClick={() => onReveal?.(manifest)}
+              style={{
+                borderColor: 'var(--theme-border-100)',
+                color: 'var(--theme-text-200)'
+              }}
+              className="p-1.5 rounded-lg border hover:text-sky-500 transition-colors"
+              title="Kurulum / Kaynak Klasörünü Aç"
+            >
+              <FolderOpen size={14} />
+            </button>
+          )}
+
           {manifest.websiteUrl && (
             <a
               href={manifest.websiteUrl}
@@ -216,6 +265,40 @@ export const AppCard: React.FC<AppCardProps> = ({ manifest, realStatus, onInspec
             >
               <ExternalLink size={14} />
             </a>
+          )}
+
+          {canUninstall && (
+            confirmUninstall ? (
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => {
+                    setConfirmUninstall(false)
+                    onUninstall?.(manifest)
+                  }}
+                  className="px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors"
+                >
+                  Evet, Kaldır
+                </button>
+                <button
+                  onClick={() => setConfirmUninstall(false)}
+                  style={{
+                    backgroundColor: 'var(--theme-bg-200)',
+                    color: 'var(--theme-text-200)'
+                  }}
+                  className="px-2 py-1 rounded-md text-[11px] font-medium hover:opacity-80 transition-opacity"
+                >
+                  Vazgeç
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmUninstall(true)}
+                className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                title="Uygulamayı Sistemden Kaldır"
+              >
+                <Trash2 size={14} />
+              </button>
+            )
           )}
 
           {isInstalled ? (
@@ -251,10 +334,14 @@ export const AppCard: React.FC<AppCardProps> = ({ manifest, realStatus, onInspec
                 borderColor: 'var(--theme-border-100)'
               }}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 hover:bg-blue-500 hover:text-white hover:border-blue-500 transition-all shadow-xs"
-              title="Uygulama indirme veya kurulum sayfasına git"
+              title={
+                realStatus?.installerAvailable
+                  ? 'Yerel kurulum sihirbazını başlat'
+                  : 'Uygulama indirme veya kurulum sayfasına git'
+              }
             >
               <Download size={13} />
-              <span>İndir &amp; Kur</span>
+              <span>{realStatus?.installerAvailable ? 'Kur' : 'İndir & Kur'}</span>
             </button>
           )}
         </div>
