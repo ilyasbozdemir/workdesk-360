@@ -8,6 +8,8 @@ const api: WorkspaceAPI = {
   installApp: (appId: string) => ipcRenderer.invoke('workspace:install-app', appId),
   uninstallApp: (appId: string) => ipcRenderer.invoke('workspace:uninstall-app', appId),
   revealAppLocation: (appId: string) => ipcRenderer.invoke('workspace:reveal-app', appId),
+  getReleaseFeed: (forceRemote?: boolean) =>
+    ipcRenderer.invoke('workspace:get-release-feed', Boolean(forceRemote)),
   getSystemInfo: () => ipcRenderer.invoke('workspace:get-system-info'),
   minimizeWindow: () => ipcRenderer.send('window:minimize'),
   maximizeWindow: () => ipcRenderer.send('window:maximize'),

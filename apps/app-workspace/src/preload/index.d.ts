@@ -25,6 +25,25 @@ export interface WorkspaceActionResult {
   action?: 'launched' | 'installer-started' | 'uninstaller-started' | 'opened-url' | 'revealed'
 }
 
+export interface EcosystemReleaseEntry {
+  version: string
+  releaseTag?: string
+  releaseChannel?: string
+  publishedAt?: string
+  assetName?: string
+  downloadUrl?: string
+  notes?: string
+  sha256?: string
+}
+
+export interface EcosystemReleaseFeed {
+  schemaVersion: number
+  updatedAt: string
+  repository: string
+  source: 'local' | 'github'
+  releases: Record<string, EcosystemReleaseEntry>
+}
+
 export interface WorkspaceAPI {
   isElectron: boolean
   launchApp: (appId: string) => Promise<WorkspaceActionResult>
@@ -32,6 +51,7 @@ export interface WorkspaceAPI {
   installApp?: (appId: string) => Promise<WorkspaceActionResult>
   uninstallApp?: (appId: string) => Promise<WorkspaceActionResult>
   revealAppLocation?: (appId: string) => Promise<WorkspaceActionResult>
+  getReleaseFeed?: (forceRemote?: boolean) => Promise<EcosystemReleaseFeed | null>
   getSystemInfo: () => Promise<SystemInfo>
   minimizeWindow: () => void
   maximizeWindow: () => void

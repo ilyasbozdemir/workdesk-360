@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-29T09:47:00Z",
+  "repository": "ilyasbozdemir/workdesk-360",
+  "releases": {
+    "dev.ilyasbozdemir.workspace360": {
+      "version": "1.0.0-beta.1",
+      "releaseTag": "workspace-v1.0.0-beta.1",
+      "releaseChannel": "beta",
+      "publishedAt": "2026-12-29T09:47:00Z",
+      "assetName": "app-workspace-1.0.0-beta.1-setup.exe",
+      "downloadUrl": "https://github.com/ilyasbozdemir/workdesk-360/releases/tag/workspace-v1.0.0-beta.1",
+      "notes": "App ID tabanlı kurulum takibi, Kur/Kaldır/Klasör Aç desteği, Gelir 360 & Mülk 360 katalog entegrasyonu ve GitHub sürüm kontrolü."
+    },
+    "dev.ilyasbozdemir.temin360": {
+      "version": "1.0.0-rc.127",
+      "releaseTag": "v1.0.0-rc.127",
+      "releaseChannel": "rc",
+      "publishedAt": "2026-12-29T09:40:57Z",
+      "assetName": "temin360-desktop-1.0.0-rc.127-setup.exe",
+      "downloadUrl": "https://github.com/ilyasbozdemir/workdesk-360/releases/tag/v1.0.0-rc.127",
+      "notes": "4734 Doğrudan Temin, piyasa fiyat araştırması ve belge motoru sürüm adayı."
+    },
+    "dev.ilyasbozdemir.gelir360": {
+      "version": "1.0.0-alpha.1",
+      "releaseTag": "gelir360-v1.0.0-alpha.1",
+      "releaseChannel": "alpha",
+      "publishedAt": "2026-12-29T09:42:00Z",
+      "assetName": "gelir360-desktop-1.0.0-alpha.1-setup.exe",
+      "downloadUrl": "https://github.com/ilyasbozdemir/workdesk-360/releases",
+      "notes": "2886 Devlet İhale Kanunu (Satış, Kiralama, Trampa, İrtifak) masaüstü kabuğu."
+    },
+    "dev.ilyasbozdemir.mulk360": {
+      "version": "1.0.0-alpha.1",
+      "releaseTag": "mulk360-v1.0.0-alpha.1",
+      "releaseChannel": "alpha",
+      "publishedAt": "2026-12-29T09:43:00Z",
+      "assetName": "mulk360-desktop-1.0.0-alpha.1-setup.exe",
+      "downloadUrl": "https://github.com/ilyasbozdemir/workdesk-360/releases",
+      "notes": "2942 Kamulaştırma ve taşınmaz envanteri masaüstü kabuğu."
+    },
+    "dev.ilyasbozdemir.muhasebe360": {
+      "version": "1.0.0-alpha.1",
+      "releaseTag": "muhasebe360-v1.0.0-alpha.1",
+      "releaseChannel": "alpha",
+      "publishedAt": "2026-12-29T00:00:00Z",
+      "assetName": "muhasebe360-desktop-1.0.0-alpha.1-setup.exe",
+      "downloadUrl": "https://github.com/ilyasbozdemir/workdesk-360/releases",
+      "notes": "5018/GYMY ve Tekdüzen çift kayıtlı muhasebe uygulaması."
+    }
+  }
+}

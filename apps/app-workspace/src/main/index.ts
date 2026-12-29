@@ -414,6 +414,78 @@ async function launchApp(appId: unknown): Promise<{ success: boolean; message: s
   }
 }
 
+interface ReleaseFeedEntry {
+  version: string
+  releaseTag?: string
+  releaseChannel?: string
+  publishedAt?: string
+  assetName?: string
+  downloadUrl?: string
+  notes?: string
+  sha256?: string
+}
+
+interface ReleaseFeedData {
+  schemaVersion: number
+  updatedAt: string
+  repository: string
+  source: 'local' | 'github'
+  releases: Record<string, ReleaseFeedEntry>
+}
+
+function readLocalReleaseFeed(): ReleaseFeedData | null {
+  const candidates = [
+    join(__dirname, '../../resources/ecosystem-releases.json'),
+    join(process.resourcesPath, 'ecosystem-releases.json')
+  ]
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) {
+        const parsed = JSON.parse(fs.readFileSync(p, 'utf-8')) as Omit<ReleaseFeedData, 'source'>
+        if (parsed && typeof parsed === 'object' && parsed.releases) {
+          return { ...parsed, source: 'local' }
+        }
+      }
+    } catch {
+      // devam et
+    }
+  }
+  return null
+}
+
+async function getReleaseFeed(forceRemote = false): Promise<ReleaseFeedData | null> {
+  const local = readLocalReleaseFeed()
+  if (!forceRemote) return local
+
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 5000)
+    const response = await fetch(
+      'https://raw.githubusercontent.com/ilyasbozdemir/workdesk-360/main/apps/app-workspace/resources/ecosystem-releases.json',
+      { signal: controller.signal, headers: { Accept: 'application/json' } }
+    )
+    clearTimeout(timeout)
+    if (response.ok) {
+      const remote = (await response.json()) as Omit<ReleaseFeedData, 'source'>
+      if (remote && typeof remote === 'object' && remote.releases) {
+        return {
+          schemaVersion: remote.schemaVersion ?? local?.schemaVersion ?? 1,
+          updatedAt: remote.updatedAt ?? new Date().toISOString(),
+          repository: remote.repository ?? local?.repository ?? 'ilyasbozdemir/workdesk-360',
+          source: 'github',
+          releases: {
+            ...(local?.releases ?? {}),
+            ...remote.releases
+          }
+        }
+      }
+    }
+  } catch {
+    // Ağ yoksa yerel dosyaya dön
+  }
+  return local
+}
+
 async function installApp(
   appId: unknown
 ): Promise<{ success: boolean; message: string; action?: string }> {
@@ -440,7 +512,12 @@ async function installApp(
     }
   }
 
-  const releasesUrl = 'https://github.com/ilyasbozdemir/workdesk-360/releases'
+  const feed = readLocalReleaseFeed()
+  const entry = typeof appId === 'string' ? feed?.releases?.[appId] : undefined
+  const releasesUrl =
+    entry?.downloadUrl && entry.downloadUrl.startsWith('https://github.com/ilyasbozdemir/')
+      ? entry.downloadUrl
+      : 'https://github.com/ilyasbozdemir/workdesk-360/releases'
   await shell.openExternal(releasesUrl)
   return {
     success: true,
@@ -575,6 +652,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('workspace:reveal-app', async (_event, appId: unknown) => {
     return await revealAppLocation(appId)
+  })
+
+  ipcMain.handle('workspace:get-release-feed', async (_event, forceRemote: unknown) => {
+    return await getReleaseFeed(Boolean(forceRemote))
   })
 
   ipcMain.handle('workspace:get-system-info', async () => {

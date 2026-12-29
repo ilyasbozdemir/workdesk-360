@@ -15,6 +15,7 @@ import { ManifestModal } from './components/ManifestModal.js'
 import { SearchX, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react'
 import { RealAppStatus, canLaunch } from './detection.js'
 import { KAMU_360_MODULES, KamuModuleKey } from './kamuModules.js'
+import type { EcosystemReleaseFeed } from '../../preload/index.d.js'
 
 export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
@@ -29,34 +30,41 @@ export const App: React.FC = () => {
     isError: boolean
   } | null>(null)
   const [realDetections, setRealDetections] = useState<Record<string, RealAppStatus>>({})
+  const [releaseFeed, setReleaseFeed] = useState<EcosystemReleaseFeed | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
 
-  const refreshDetections = React.useCallback(async () => {
+  const refreshDetections = React.useCallback(async (forceRemote = false) => {
     if (!window.workspaceAPI?.checkAppInstalled) return
     setIsRefreshing(true)
     try {
-      const results = await Promise.all(
-        DEFAULT_ECOSYSTEM_MANIFESTS.map(async (m) => {
-          try {
-            const res = await window.workspaceAPI!.checkAppInstalled(m.appId)
-            return [m.appId, res] as const
-          } catch {
-            return [m.appId, { installed: false }] as const
-          }
-        })
-      )
+      const [results, feed] = await Promise.all([
+        Promise.all(
+          DEFAULT_ECOSYSTEM_MANIFESTS.map(async (m) => {
+            try {
+              const res = await window.workspaceAPI!.checkAppInstalled(m.appId)
+              return [m.appId, res] as const
+            } catch {
+              return [m.appId, { installed: false }] as const
+            }
+          })
+        ),
+        window.workspaceAPI?.getReleaseFeed
+          ? window.workspaceAPI.getReleaseFeed(forceRemote).catch(() => null)
+          : Promise.resolve(null)
+      ])
       const map: Record<string, RealAppStatus> = {}
       for (const [id, res] of results) {
         map[id] = res
       }
       setRealDetections(map)
+      if (feed) setReleaseFeed(feed)
     } finally {
       setIsRefreshing(false)
     }
   }, [])
 
   useEffect(() => {
-    void refreshDetections()
+    void refreshDetections(false)
   }, [refreshDetections])
 
   const toggleTheme = () => {
@@ -327,7 +335,7 @@ export const App: React.FC = () => {
             </div>
             {window.workspaceAPI?.checkAppInstalled && (
               <button
-                onClick={() => void refreshDetections()}
+                onClick={() => void refreshDetections(true)}
                 disabled={isRefreshing}
                 style={{
                   backgroundColor: 'var(--theme-card-bg)',
@@ -335,7 +343,7 @@ export const App: React.FC = () => {
                   color: 'var(--theme-text-100)'
                 }}
                 className="px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 self-start sm:self-center hover:opacity-85 transition-opacity disabled:opacity-50 shrink-0"
-                title="Kurulu uygulamaları App ID ile yeniden tara"
+                title="Kurulu uygulamaları ve GitHub sürüm bildirimlerini (ecosystem-releases.json) yenile"
               >
                 <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
                 <span>Yenile</span>
@@ -351,6 +359,7 @@ export const App: React.FC = () => {
                   key={manifest.id}
                   manifest={manifest}
                   realStatus={realDetections[manifest.appId]}
+                  releaseInfo={releaseFeed?.releases?.[manifest.appId]}
                   onInspect={setInspectedManifest}
                   onLaunch={handleLaunchApp}
                   onInstall={handleInstallApp}

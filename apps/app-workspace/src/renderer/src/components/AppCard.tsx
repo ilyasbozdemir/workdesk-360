@@ -22,10 +22,12 @@ import {
   FolderOpen
 } from 'lucide-react'
 import { RealAppStatus, canLaunch } from '../detection.js'
+import type { EcosystemReleaseEntry } from '../../../preload/index.d.js'
 
 interface AppCardProps {
   manifest: AppManifest
   realStatus?: RealAppStatus
+  releaseInfo?: EcosystemReleaseEntry
   onInspect: (manifest: AppManifest) => void
   onLaunch: (manifest: AppManifest) => void
   onInstall?: (manifest: AppManifest) => void
@@ -60,6 +62,7 @@ function getCategoryIcon(cat: AppCategory) {
 export const AppCard: React.FC<AppCardProps> = ({
   manifest,
   realStatus,
+  releaseInfo,
   onInspect,
   onLaunch,
   onInstall,
@@ -75,7 +78,13 @@ export const AppCard: React.FC<AppCardProps> = ({
     realStatus?.installed && !isDevSource && realStatus?.canUninstall && onUninstall
   )
   const hasLocalPath = Boolean(realStatus?.path && onReveal)
-  const displayVersion = realStatus?.version || manifest.version
+  const displayVersion = realStatus?.version || releaseInfo?.version || manifest.version
+  const hasUpdate = Boolean(
+    isInstalled &&
+      realStatus?.version &&
+      releaseInfo?.version &&
+      realStatus.version !== releaseInfo.version
+  )
 
   const handleDownloadInstall = () => {
     if (onInstall) {
@@ -175,7 +184,7 @@ export const AppCard: React.FC<AppCardProps> = ({
           {manifest.description}
         </p>
 
-        <div className="mb-3">
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
           <code
             style={{
               backgroundColor: 'var(--theme-bg-200)',
@@ -187,6 +196,15 @@ export const AppCard: React.FC<AppCardProps> = ({
           >
             {manifest.appId}
           </code>
+          {hasUpdate && releaseInfo?.version && (
+            <button
+              onClick={handleDownloadInstall}
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 hover:opacity-85 transition-opacity"
+              title={releaseInfo.notes || 'Yeni sürümü indir / güncelle'}
+            >
+              Yeni: v{releaseInfo.version}
+            </button>
+          )}
         </div>
 
         {/* Modules Section */}
