@@ -2,7 +2,7 @@
  * ŞABLON BAZLI ROTA REGISTRY
  * Her belge şablonunun (templateId) kendi içerdiği personel, komisyon (person-list) ve
  * birim (unit) slotlarının şemasını tanımlar.
- * Ortak rota paneli (DocumentPreviewRotaSection & RotaYonetimiScreen) seçili
+ * Ortak rota paneli (DocumentPreviewRotaSection) seçili
  * şablonun buradaki tanımına göre dinamik form üretir.
  */
 import type { TemplateRouteDefinition } from "@temin360/direct-procurement-core/contracts";
