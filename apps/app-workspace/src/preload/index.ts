@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { WorkspaceAPI } from './index.d'
+import type { WorkspaceAPI, UpdaterStatusPayload } from './index.d'
 
 const api: WorkspaceAPI = {
   isElectron: true,
@@ -15,6 +15,16 @@ const api: WorkspaceAPI = {
     ipcRenderer.on('window:maximized-change', handler)
     return () => {
       ipcRenderer.removeListener('window:maximized-change', handler)
+    }
+  },
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  quitAndInstallUpdate: () => ipcRenderer.invoke('updater:quit-and-install'),
+  getAppVersion: () => ipcRenderer.invoke('updater:get-version'),
+  onUpdaterStatus: (callback: (payload: UpdaterStatusPayload) => void) => {
+    const handler = (_: unknown, payload: UpdaterStatusPayload) => callback(payload)
+    ipcRenderer.on('updater:status', handler)
+    return () => {
+      ipcRenderer.removeListener('updater:status', handler)
     }
   }
 }

@@ -15,6 +15,22 @@ export interface AppDetectionResult {
   packageName?: string
 }
 
+export type UpdaterStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+
+export interface UpdaterStatusPayload {
+  status: UpdaterStatus
+  version?: string
+  percent?: number
+  error?: string
+}
+
 export interface WorkspaceAPI {
   isElectron: boolean
   launchApp: (appId: string) => Promise<{ success: boolean; message?: string }>
@@ -25,6 +41,10 @@ export interface WorkspaceAPI {
   closeWindow: () => void
   isMaximized?: () => Promise<boolean>
   onMaximizeChange?: (callback: (isMax: boolean) => void) => () => void
+  checkForUpdates?: () => Promise<{ success: boolean; version?: string; devMode?: boolean; error?: string }>
+  quitAndInstallUpdate?: () => Promise<{ success: boolean; error?: string }>
+  getAppVersion?: () => Promise<string>
+  onUpdaterStatus?: (callback: (payload: UpdaterStatusPayload) => void) => () => void
 }
 
 declare global {
