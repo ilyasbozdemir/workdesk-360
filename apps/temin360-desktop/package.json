@@ -78,6 +78,7 @@
     "@worksuite-360/export": "workspace:*",
     "@worksuite-360/telemetry-node": "workspace:*",
     "@worksuite-360/telemetry-client": "workspace:*",
+    "@worksuite-360/ui": "workspace:*",
     "@temin360/template-platform": "workspace:*",
     "adm-zip": "^0.5.17",
     "better-sqlite3": "^12.10.0",

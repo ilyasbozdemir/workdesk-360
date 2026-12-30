@@ -24,6 +24,7 @@
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@worksuite-360/contracts": "workspace:*",
+    "@worksuite-360/ui": "workspace:*",
     "clsx": "^2.1.1",
     "electron-is-dev": "^3.0.1",
     "electron-updater": "^6.8.3",
