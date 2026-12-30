@@ -7,7 +7,7 @@ import {
   getTemplatesByExplicitState
 } from '../registry'
 import { WORKFLOW_PROFILES, getWorkflowProfile } from '../constants/workflowProfiles'
-import { TANIM_Roller } from '../../../database/src/tables/TANIM_Roller'
+import { TANIM_Roller } from '../../../database/src/tables/tanim-roller.table'
 
 describe('Workflow Profilleri ve Kayıt Defteri Entegrasyon Testleri', () => {
   // Geçerli TANIM_Roller kod kümesi
