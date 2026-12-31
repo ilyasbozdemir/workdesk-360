@@ -495,6 +495,50 @@ describe('Workspace Security & Path Traversal Protections', () => {
       }
     })
   })
+
+  describe('Bozuk / Geçersiz Dosya Başlığı Koruması', () => {
+    it('ne ZIP arşivi ne de SQLite veritabanı olan bir .temin dosyasını MIGRATION_REQUIRED yerine net hata ile reddeder', () => {
+      const corruptPath = path.join(testDir, 'bozuk_dosya.temin')
+      fs.writeFileSync(corruptPath, 'bu gecerli bir zip veya sqlite dosyasi degildir', 'utf-8')
+
+      const ws = new DtmWorkspace()
+      try {
+        expect(() => ws.openWorkspace(corruptPath, false)).toThrow(
+          /Geçersiz veya bozuk çalışma alanı dosyası/i
+        )
+      } finally {
+        ws.closeWorkspace()
+      }
+    })
+
+    it('geçerli ZIP içindeki database.sqlite bozuksa MIGRATION_REQUIRED yerine net hata fırlatır', () => {
+      const badDbZipPath = path.join(testDir, 'bozuk_db_arsiv.temin')
+      const zip = new AdmZip()
+      zip.addFile(
+        'meta.json',
+        Buffer.from(
+          JSON.stringify({
+            dtal_version: '1.0',
+            schema_version: 1,
+            institution_name: 'Test Kurum',
+            active_db_file: 'database.sqlite'
+          }),
+          'utf-8'
+        )
+      )
+      zip.addFile('database.sqlite', Buffer.from('not a sqlite database', 'utf-8'))
+      zip.writeZip(badDbZipPath)
+
+      const ws = new DtmWorkspace()
+      try {
+        expect(() => ws.openWorkspace(badDbZipPath, false)).toThrow(
+          /geçerli bir SQLite veritabanı değil veya bozulmuş/i
+        )
+      } finally {
+        ws.closeWorkspace()
+      }
+    })
+  })
 })
 
 

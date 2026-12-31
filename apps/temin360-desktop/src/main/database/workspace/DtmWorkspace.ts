@@ -268,6 +268,28 @@ export function cleanupStaleWorkspaceArtifacts(
   return result
 }
 
+const SQLITE_MAGIC_HEADER = Buffer.from('SQLite format 3\0', 'ascii')
+
+function hasSqliteMagicHeader(filePath: string): boolean {
+  let fd: number | null = null
+  try {
+    fd = fs.openSync(filePath, 'r')
+    const header = Buffer.alloc(16)
+    const bytesRead = fs.readSync(fd, header, 0, 16, 0)
+    return bytesRead === 16 && header.equals(SQLITE_MAGIC_HEADER)
+  } catch {
+    return false
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
 export class DtmWorkspace {
   private tempDir: string
   private previewCacheDir: string | null = null
@@ -595,6 +617,11 @@ export class DtmWorkspace {
           if (zipErr?.message?.includes('Zip Slip') || openedFromEncryptedPackage) {
             throw zipErr
           }
+          if (!hasSqliteMagicHeader(filePath)) {
+            throw new Error(
+              'Geçersiz veya bozuk çalışma alanı dosyası. Dosya ne geçerli bir .temin arşivi ne de SQLite veritabanı formatında.'
+            )
+          }
           const targetDb = path.join(this.tempDir, 'database.sqlite')
           fs.copyFileSync(filePath, targetDb)
           const dbInfo = extractDbInfo(targetDb, path.basename(filePath, path.extname(filePath)))
@@ -622,6 +649,11 @@ export class DtmWorkspace {
       const hadExplicitProjectId = Boolean(rawMeta && (rawMeta.project_id || rawMeta.projectId))
       const activeDbFile = rawMeta?.active_db_file || 'database.sqlite'
       const targetDbPath = path.join(this.tempDir, activeDbFile)
+      if (fs.existsSync(targetDbPath) && !hasSqliteMagicHeader(targetDbPath)) {
+        throw new Error(
+          `Çalışma alanı içindeki veritabanı dosyası (${activeDbFile}) geçerli bir SQLite veritabanı değil veya bozulmuş.`
+        )
+      }
       let projectDifferentiator: string | undefined = undefined
       if (fs.existsSync(targetDbPath)) {
         try {
