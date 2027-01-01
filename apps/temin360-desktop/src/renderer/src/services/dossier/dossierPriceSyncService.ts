@@ -2,9 +2,11 @@ import Decimal from 'decimal.js'
 import {
   PRICING_BASIS_LOWEST,
   PRICING_BASIS_AVERAGE,
+  PRICING_BASIS_MEDIAN,
   evaluateDossierPricing,
   evaluateWinnerDecision,
   normalizePricingBasis,
+  type CanonicalPricingBasis,
   type PricingValidationIssue
 } from '@temin360/direct-procurement-core'
 import { type WinnerSyncDbExecutor } from './winnerSyncService'
@@ -13,13 +15,13 @@ import { calculateInvoiceFinancials } from '../../screens/mali-yonetim/utils/inv
 
 export const HESAPLAMA_ESASI_ORTALAMA = PRICING_BASIS_AVERAGE
 export const HESAPLAMA_ESASI_EN_DUSUK = PRICING_BASIS_LOWEST
+export const HESAPLAMA_ESASI_MEDYAN = PRICING_BASIS_MEDIAN
 
-export type CanonicalHesaplamaEsasi =
-  | typeof HESAPLAMA_ESASI_ORTALAMA
-  | typeof HESAPLAMA_ESASI_EN_DUSUK
+export type CanonicalHesaplamaEsasi = CanonicalPricingBasis
 
 /**
- * Dosya hesaplama esasını kanonik formata ('Ortalama fiyat esasına göre' | 'En Düşük fiyat esasına göre') dönüştürür.
+ * Dosya hesaplama esasını kanonik formata
+ * ('Ortalama fiyat esasına göre' | 'En Düşük fiyat esasına göre' | 'Medyan fiyat esasına göre') dönüştürür.
  * Tek yetkili kaynak: @temin360/direct-procurement-core#normalizePricingBasis.
  */
 export function normalizeHesaplamaEsasi(val: unknown): CanonicalHesaplamaEsasi {

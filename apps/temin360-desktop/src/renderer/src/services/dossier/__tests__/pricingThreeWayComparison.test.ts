@@ -342,4 +342,28 @@ describe('P1 Tek Hesaplama Otoritesi Eşdeğerliği (evaluateDossierPricing === 
     expect(resen.tiedFirmaIds).toEqual([2])
     expect(runSpy).not.toHaveBeenCalled()
   })
+
+  it('6. Medyan fiyat esası (10,00 / 10,01 x 1.000): CanonicalPricingBasis ve fetchCanonicalDossierPricing uyumlu', async () => {
+    const fixture: FixtureDossier = {
+      dosya: { id: 6, hesaplama_esasi: 'Medyan fiyat esasına göre' },
+      kalemler: [{ id: 601, kalem_adi: 'Dosya Klasörü', miktar: 1000 }],
+      firmalar: [
+        { id: 1, unvan: 'Firma A (10,00)' },
+        { id: 2, unvan: 'Firma B (10,01)' }
+      ],
+      teklifler: [
+        { id: 1, temin_kalem_id: 601, temin_firma_id: 1, birim_fiyat: 10.0 },
+        { id: 2, temin_kalem_id: 601, temin_firma_id: 2, birim_fiyat: 10.01 }
+      ]
+    }
+
+    const { domainEval, canonical, resen, runSpy } = await runAllThree(fixture)
+
+    expect(canonical.hesaplamaEsasi).toBe('Medyan fiyat esasına göre')
+    expect(domainEval.pricingBasis).toBe('medyan')
+    expect(domainEval.approximateCost.computedTotal).toBe(10005)
+    expect(canonical.toplamYaklasikMaliyet).toBe(10005)
+    expect(resen.winner?.temin_firma_id).toBe(1)
+    expect(runSpy).not.toHaveBeenCalled()
+  })
 })
