@@ -1,7 +1,6 @@
 import {
     AppError,
     failure,
-    NotFoundError,
     type Result,
     success,
 } from "@worksuite-360/core";
