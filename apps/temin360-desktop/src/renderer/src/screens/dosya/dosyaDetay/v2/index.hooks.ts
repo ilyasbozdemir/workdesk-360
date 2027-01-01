@@ -3,7 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { APP_ROUTES } from "../../../../constants/routeConstants";
 import { analyzeClosingDossier } from "../../../dosya-kapatma-merkezi/index.utils";
 import type { Doc } from "../merkez/types";
-import { STAGE_LABELS, V2_TABS } from "./index.constants";
+import { getVisibleV2Tabs, STAGE_LABELS } from "./index.constants";
 import type {
   DocStats,
   DosyaDetayV2Props,
@@ -58,10 +58,11 @@ export function useDosyaDetayV2(
 
   const navigate = useNavigate();
   const searchParams = useSearch({ strict: false }) as { tab?: unknown };
+  const visibleTabs = useMemo(() => getVisibleV2Tabs(tur), [tur]);
   const requestedTab = useMemo<V2Tab | null>(() => {
     const raw = typeof searchParams?.tab === "string" ? searchParams.tab : "";
-    return V2_TABS.some((t) => t.id === raw) ? (raw as V2Tab) : null;
-  }, [searchParams?.tab]);
+    return visibleTabs.some((t) => t.id === raw) ? (raw as V2Tab) : null;
+  }, [searchParams?.tab, visibleTabs]);
 
   const [activeTab, setActiveTab] = useState<V2Tab>(requestedTab ?? "ozet");
   useEffect(() => {
@@ -69,6 +70,12 @@ export function useDosyaDetayV2(
       setActiveTab(requestedTab);
     }
   }, [requestedTab]);
+
+  useEffect(() => {
+    if (!visibleTabs.some((t) => t.id === activeTab)) {
+      setActiveTab("ozet");
+    }
+  }, [visibleTabs, activeTab]);
 
   const missingCount = useMemo(() => {
     if (!activeDosya) return 0;

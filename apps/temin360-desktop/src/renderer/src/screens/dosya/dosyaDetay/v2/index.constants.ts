@@ -13,14 +13,19 @@ import {
   Table,
   UserCheck,
   Users,
+  Warehouse,
 } from "lucide-react";
-import type { PiyasaSubTab, V2Tab } from "./index.types";
+import type { DosyaDetayV2Props, PiyasaSubTab, V2Tab } from "./index.types";
+
+export type DosyaAlimTuru = DosyaDetayV2Props["tur"];
 
 export interface V2TabItem {
   id: V2Tab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   beta?: boolean;
+  /** Yalnızca belirtilen alım türlerinde görünür; boşsa tüm türlerde açıktır. */
+  visibleFor?: readonly DosyaAlimTuru[];
 }
 
 export const V2_TABS: readonly V2TabItem[] = [
@@ -28,11 +33,23 @@ export const V2_TABS: readonly V2TabItem[] = [
   { id: "malzeme", label: "Malzeme Listesi", icon: Package },
   { id: "piyasa", label: "Teklifler", icon: Users },
   { id: "komisyon", label: "Komisyon", icon: UserCheck },
+  {
+    id: "tasinir",
+    label: "Taşınır & Ambar",
+    icon: Warehouse,
+    visibleFor: ["Mal"],
+  },
   { id: "belgeler", label: "Belgeler", icon: FileText, beta: true },
   { id: "notlar", label: "Notlar", icon: MessageSquare },
   { id: "eksikler", label: "Eksikler", icon: AlertTriangle },
   { id: "detay", label: "Dosya Detayı", icon: SlidersHorizontal },
 ] as const;
+
+export function getVisibleV2Tabs(tur: DosyaAlimTuru): readonly V2TabItem[] {
+  return V2_TABS.filter(
+    (tab) => !tab.visibleFor || tab.visibleFor.includes(tur),
+  );
+}
 
 export interface PiyasaSubTabItem {
   id: PiyasaSubTab;
