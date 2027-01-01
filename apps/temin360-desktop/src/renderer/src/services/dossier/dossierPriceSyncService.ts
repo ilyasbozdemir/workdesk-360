@@ -3,9 +3,11 @@ import {
   PRICING_BASIS_LOWEST,
   PRICING_BASIS_AVERAGE,
   evaluateDossierPricing,
-  normalizePricingBasis
+  evaluateWinnerDecision,
+  normalizePricingBasis,
+  type PricingValidationIssue
 } from '@temin360/direct-procurement-core'
-import { resolveResenWinner, WinnerSyncDbExecutor } from './winnerSyncService'
+import { type WinnerSyncDbExecutor } from './winnerSyncService'
 import { recordDiagnosticEvent } from './dossierDiagnosticsService'
 import { calculateInvoiceFinancials } from '../../screens/mali-yonetim/utils/invoiceFinancials'
 
@@ -85,6 +87,11 @@ export interface CanonicalFirmaItem {
   kdv_dahil_teklif_toplami: number
   /** Bu firmanın kalem bazlı teklif sayısı */
   kalem_teklif_sayisi: number
+  /** Para birimi ve kur bilgileri (opsiyonel, geriye dönük uyumlu) */
+  para_birimi?: string
+  kur?: number
+  has_valid_exchange_rate?: boolean
+  teklif_toplami_try?: number
 }
 
 export interface CanonicalTeklifRow {
@@ -112,6 +119,11 @@ export interface CanonicalDossierPricingResult {
   kazananKdvDahilToplam: number | null
   isResenWinner: boolean
   resenReason: string
+  /** Eşit teklif veren diğer firmaların temin_firma_id listesi (varsa) */
+  tiedFirmaIds?: number[]
+  hasTie?: boolean
+  /** Core fiyatlandırma doğrulama uyarı ve hataları */
+  validationIssues?: PricingValidationIssue[]
   kalemler: CanonicalKalemItem[]
   firmalar: CanonicalFirmaItem[]
   teklifler: CanonicalTeklifRow[]
@@ -211,7 +223,7 @@ async function syncDossierBidTotals(params: {
       [dosyaId]
     ),
     executor.query(
-      'SELECT id FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND COALESCE(aktif_mi, 1) != 0 ORDER BY id ASC',
+      'SELECT id, para_birimi, kur FROM DATA_TeminFirma WHERE temin_dosya_id = ? AND COALESCE(aktif_mi, 1) != 0 ORDER BY id ASC',
       [dosyaId]
     ),
     executor.query(
@@ -237,13 +249,12 @@ async function syncDossierBidTotals(params: {
     latestBidsRecord[`${overrideBid.kalemId}_${overrideBid.teminFirmaId}`] = overrideBid.birimFiyat
   }
 
-  // Merkezi Kanonik Domain Fiyatlandırma Motoru (P2.3)
+  // Merkezi Kanonik Domain Fiyatlandırma Motoru (P0/P1 tek otorite)
   const pricingEval = evaluateDossierPricing({
     items,
     firms,
     bids: latestBidsRecord,
-    hesaplamaEsasi,
-    invalidQuantityFallback: 0
+    hesaplamaEsasi
   })
 
   let targetFirmaToplam = 0
@@ -253,27 +264,28 @@ async function syncDossierBidTotals(params: {
     const evFirm = pricingEval.firms[i]
     const fTot = evFirm ? evFirm.calculatedTotal : 0
     const fTotKurusVal = evFirm ? evFirm.calculatedTotalKurus : 0
+    const fTotTryKurusVal =
+      evFirm && evFirm.hasValidExchangeRate && evFirm.calculatedTotalTryKurus > 0
+        ? evFirm.calculatedTotalTryKurus
+        : null
 
     if (onlyFirmaId === undefined || f.id === onlyFirmaId) {
       if (f.id === onlyFirmaId) {
         targetFirmaToplam = fTot
       }
       const fTotKurus = fTot > 0 ? fTotKurusVal : null
+      const fTotTryKurus = fTotKurus !== null ? fTotTryKurusVal : null
       await executor.run(
         `UPDATE DATA_TeminFirma
          SET teklif_toplami_kurus = ?,
-             teklif_toplami_try_kurus = CASE
-               WHEN ? IS NULL THEN NULL
-               WHEN COALESCE(para_birimi, 'TRY') = 'TRY' THEN ?
-               ELSE ROUND(? * COALESCE(kur, 1))
-             END,
+             teklif_toplami_try_kurus = ?,
              teklif_durumu = CASE
                WHEN teklif_durumu = 'Kazandı' THEN 'Kazandı'
                WHEN ? > 0 THEN 'Teklif Verdi'
                ELSE 'Davet Edildi'
              END
          WHERE id = ?`,
-        [fTotKurus, fTotKurus, fTotKurus, fTotKurus, fTot, f.id]
+        [fTotKurus, fTotTryKurus, fTot, f.id]
       )
     }
   }
@@ -627,26 +639,37 @@ export async function fetchCanonicalDossierPricing(
     })
   }
 
-  // Firma bazlı toplamları hesapla
-  const firmalar: CanonicalFirmaItem[] = uniqueRawFirms.map((f: any) => {
-    const tfId = Number(f.temin_firma_id || f.id)
-    let calcDec = new Decimal(0)
-    let kalemTeklifSayisi = 0
-
-    for (const item of rawItems) {
-      const kId = Number(item.id)
-      const p = bidsMap[`${kId}_${tfId}`] || 0
-      if (p > 0) {
-        kalemTeklifSayisi++
-        const m = new Decimal(Number(item.miktar) || 1)
-        calcDec = calcDec.plus(m.times(p))
+  // Merkezi Kanonik Domain Fiyatlandırma Motoru (P0/P1 tek otorite)
+  const pricingEval = evaluateDossierPricing({
+    items: rawItems.map((k: any) => ({ id: Number(k.id), miktar: k.miktar })),
+    firms: uniqueRawFirms.map((f: any) => {
+      const tfId = Number(f.temin_firma_id || f.id)
+      return {
+        id: tfId,
+        firma_id: f.master_firma_id || f.firma_id ? Number(f.master_firma_id || f.firma_id) : null,
+        master_firma_id: f.master_firma_id || f.firma_id ? Number(f.master_firma_id || f.firma_id) : null,
+        unvan: f.resolved_unvan || f.unvan || 'İstekli Firma',
+        vergi_no: f.resolved_vergi_no || f.vergi_no || '',
+        teklif_toplami_kurus: f.teklif_toplami_kurus,
+        teklif_toplami_try_kurus: f.teklif_toplami_try_kurus,
+        teklif_toplami: f.teklif_toplami,
+        para_birimi: f.para_birimi,
+        kur: f.kur,
+        teklif_durumu: f.teklif_durumu,
+        kazandi_mi: Number(f.kazandi_mi || f.kazanan_mi) === 1 ? 1 : 0
       }
-    }
+    }),
+    bids: bidsMap,
+    hesaplamaEsasi
+  })
 
-    const calcTotal = calcDec.toDecimalPlaces(2).toNumber()
-    const storedTotal = Number(f.teklif_toplami) || 0
-    // Kalem bazlı teklif girilmişse her zaman kalem bazlı gerçek toplam esas alınır; yoksa kayıtlı teklif_toplami korunur
-    const effectiveTotal = calcTotal > 0 ? calcTotal : storedTotal
+  // Firma bazlı özetleri Core değerlendirmesinden derle
+  const firmalar: CanonicalFirmaItem[] = uniqueRawFirms.map((f: any, idx: number) => {
+    const tfId = Number(f.temin_firma_id || f.id)
+    const evFirm = pricingEval.firms[idx]
+    const effectiveTotal = evFirm ? evFirm.effectiveTotal : 0
+    const effectiveTotalTry = evFirm ? evFirm.effectiveTotalTry : 0
+    const kalemTeklifSayisi = evFirm ? evFirm.quotedItemCount : 0
     const kdvDahil = new Decimal(effectiveTotal)
       .times(new Decimal(100 + dosyaKdv).div(100))
       .toDecimalPlaces(2)
@@ -673,55 +696,65 @@ export async function fetchCanonicalDossierPricing(
       toplam_teklif_tutari: effectiveTotal,
       calculated_teklif: effectiveTotal,
       kdv_dahil_teklif_toplami: kdvDahil,
-      kalem_teklif_sayisi: kalemTeklifSayisi
+      kalem_teklif_sayisi: kalemTeklifSayisi,
+      para_birimi: evFirm?.currency,
+      kur: evFirm?.exchangeRate,
+      has_valid_exchange_rate: evFirm?.hasValidExchangeRate,
+      teklif_toplami_try: effectiveTotalTry
     }
   })
 
-  // Kazanan firmayı belirle (Explicit -> Re'sen)
-  let kazananFirma: CanonicalFirmaItem | null =
-    firmalar.find(
-      (f) =>
-        dosya.firma_id &&
-        (f.master_firma_id === Number(dosya.firma_id) ||
-          f.temin_firma_id === Number(dosya.firma_id))
-    ) ||
-    firmalar.find((f) => f.kazandi_mi === 1) ||
-    null
+  // Kazanan firmayı Core evaluateWinnerDecision ile belirle (salt okunur — DB yazma YOK)
+  const snapshotHints: Array<{ firmaId?: number | string | null; unvan?: string | null }> = []
+  const hasExplicitWinner =
+    Boolean(dosya.firma_id && firmalar.some((f) => f.master_firma_id === Number(dosya.firma_id) || f.temin_firma_id === Number(dosya.firma_id))) ||
+    firmalar.some((f) => f.kazandi_mi === 1)
 
-  let isResenWinner = false
-  let resenReason = ''
-
-  if (!kazananFirma && firmalar.length > 0) {
+  if (!hasExplicitWinner && firmalar.length > 0) {
     try {
-      const resen = await resolveResenWinner(dosyaId, executor, true)
-      if (resen.winner) {
-        kazananFirma =
-          firmalar.find(
-            (f) =>
-              f.temin_firma_id === resen.winner!.temin_firma_id ||
-              (resen.winner!.master_firma_id &&
-                f.master_firma_id === resen.winner!.master_firma_id)
-          ) || null
-        if (kazananFirma) {
-          kazananFirma.kazandi_mi = 1
+      const snapRes = await executor.query(
+        `SELECT sablon_kodu, veri_json 
+         FROM DATA_TeminBelgeSnapshot 
+         WHERE dosya_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
+         ORDER BY updated_at DESC`,
+        [dosyaId]
+      )
+      if (snapRes?.success && Array.isArray(snapRes.data)) {
+        for (const s of snapRes.data) {
+          if (!s.veri_json) continue
+          try {
+            const parsed = typeof s.veri_json === 'string' ? JSON.parse(s.veri_json) : s.veri_json
+            const targetFirmaId = parsed.kazananFirmaId || parsed.yukleniciFirmaId || parsed.firma_id || parsed.firmaId
+            const targetUnvan = parsed.kazananFirmaUnvan || parsed.yukleniciFirma || parsed.kazananFirma || parsed.firmaAdi
+            if (targetFirmaId || targetUnvan) {
+              snapshotHints.push({ firmaId: targetFirmaId, unvan: targetUnvan })
+            }
+          } catch {
+            // ignore parse error
+          }
         }
-        isResenWinner = resen.isResen
-        resenReason = resen.reason
       }
     } catch {
-      // Fallback: en düşük teklif veren firmayı seç
-      const withBids = firmalar.filter((f) => f.teklif_toplami > 0)
-      if (withBids.length > 0) {
-        kazananFirma = [...withBids].sort((a, b) => a.teklif_toplami - b.teklif_toplami)[0]
-        isResenWinner = true
-        resenReason = 'LOWEST_BID'
-      } else if (firmalar.length === 1) {
-        kazananFirma = firmalar[0]
-        isResenWinner = true
-        resenReason = 'SINGLE_FIRM'
-      }
+      // ignore snapshot read errors
     }
   }
+
+  const winnerDecision = evaluateWinnerDecision({
+    evaluatedFirms: pricingEval.firms,
+    dosyaFirmaId: dosya.firma_id ? Number(dosya.firma_id) : null,
+    snapshotHints
+  })
+
+  let kazananFirma: CanonicalFirmaItem | null = winnerDecision.winner
+    ? firmalar.find((f) => f.temin_firma_id === winnerDecision.winner!.firmaId) || null
+    : null
+  if (kazananFirma) {
+    kazananFirma.kazandi_mi = 1
+  }
+  const isResenWinner = winnerDecision.isResen
+  const resenReason = winnerDecision.reason
+  const tiedFirmaIds = winnerDecision.tiedFirmaIds
+  const hasTie = winnerDecision.hasTie
 
   const isLowestBasis =
     hesaplamaEsasi.toLowerCase().includes('en düşük') ||
@@ -737,29 +770,22 @@ export async function fetchCanonicalDossierPricing(
 
   const kalemler: CanonicalKalemItem[] = rawItems.map((k: any, idx: number) => {
     const kId = Number(k.id)
-    const miktar = Number(k.miktar) > 0 ? Number(k.miktar) : 1
+    const evItem = pricingEval.items[idx]
+    const miktar = evItem ? evItem.miktar : 0
     const kdvOrani =
       k.kdv_orani !== undefined && k.kdv_orani !== null && Number.isFinite(Number(k.kdv_orani))
         ? Number(k.kdv_orani)
         : dosyaKdv
 
     const firmaFiyatlari: Record<number, number> = {}
-    let minBid = Infinity
-    let sumBidDec = new Decimal(0)
-    let bidCount = 0
-
     for (const f of firmalar) {
       const p = bidsMap[`${kId}_${f.temin_firma_id}`] || 0
       if (p > 0) {
         firmaFiyatlari[f.temin_firma_id] = p
-        if (p < minBid) minBid = p
-        sumBidDec = sumBidDec.plus(p)
-        bidCount++
       }
     }
 
-    const avgBid = bidCount > 0 ? sumBidDec.div(bidCount).toDecimalPlaces(2).toNumber() : 0
-    const lowestBid = minBid === Infinity ? 0 : minBid
+    const lowestBid = evItem?.lowestUnitPrice ?? 0
 
     // Kazanan firmanın bu kaleme verdiği birim fiyat
     let winnerUnitBid =
@@ -772,15 +798,17 @@ export async function fetchCanonicalDossierPricing(
       k.birim_fiyat || k.tahmini_birim_fiyat || k.yaklasik_maliyet_birim || 0
     )
 
-    let ymBirim = isLowestBasis ? lowestBid : avgBid
+    let ymBirim = evItem?.selectedUnitPrice ?? 0
+    let ymToplam = evItem?.selectedLineTotal ?? 0
     if (ymBirim <= 0) {
       if (itemStoredPrice > 0) {
         ymBirim = itemStoredPrice
-      } else if (rawItems.length === 1 && storedDosyaYm > 0) {
+      } else if (rawItems.length === 1 && storedDosyaYm > 0 && miktar > 0) {
         ymBirim = new Decimal(storedDosyaYm).div(miktar).toDecimalPlaces(2).toNumber()
       } else if (totalQuantityAllItems > 0 && storedDosyaYm > 0) {
         ymBirim = new Decimal(storedDosyaYm).div(totalQuantityAllItems).toDecimalPlaces(2).toNumber()
       }
+      ymToplam = new Decimal(miktar).times(ymBirim).toDecimalPlaces(2).toNumber()
     }
 
     if (winnerUnitBid <= 0) {
@@ -789,7 +817,8 @@ export async function fetchCanonicalDossierPricing(
       } else if (
         rawItems.length === 1 &&
         kazananFirma &&
-        kazananFirma.teklif_toplami > 0
+        kazananFirma.teklif_toplami > 0 &&
+        miktar > 0
       ) {
         winnerUnitBid = new Decimal(kazananFirma.teklif_toplami)
           .div(miktar)
@@ -799,8 +828,6 @@ export async function fetchCanonicalDossierPricing(
         winnerUnitBid = ymBirim
       }
     }
-
-    const ymToplam = new Decimal(miktar).times(ymBirim).toDecimalPlaces(2).toNumber()
     const kazananKalemToplam = new Decimal(miktar)
       .times(winnerUnitBid)
       .toDecimalPlaces(2)
@@ -876,38 +903,31 @@ export async function fetchCanonicalDossierPricing(
   }
 
   const computedWinnerTotal = computedWinnerSumDec.toDecimalPlaces(2).toNumber()
+  const kazananEvFirm = kazananFirma
+    ? pricingEval.firms.find((ef) => ef.firmaId === kazananFirma!.temin_firma_id)
+    : undefined
   const kazananTeklifToplami =
-    kazananFirma && kazananFirma.teklif_toplami > 0
-      ? kazananFirma.teklif_toplami
-      : computedWinnerTotal > 0
-        ? computedWinnerTotal
-        : storedDosyaYm > 0 && kazananFirma
-          ? storedDosyaYm
-          : null
+    kazananEvFirm && kazananEvFirm.hasValidExchangeRate && kazananEvFirm.effectiveTotalTry > 0
+      ? kazananEvFirm.effectiveTotalTry
+      : kazananFirma && kazananFirma.teklif_toplami > 0
+        ? kazananFirma.teklif_toplami
+        : computedWinnerTotal > 0
+          ? computedWinnerTotal
+          : storedDosyaYm > 0 && kazananFirma
+            ? storedDosyaYm
+            : null
 
   const computedYmTotal = computedYmSumDec.toDecimalPlaces(2).toNumber()
   const toplamYaklasikMaliyet =
-    isLowestBasis && kazananTeklifToplami !== null && kazananTeklifToplami > 0
-      ? kazananTeklifToplami
-      : computedYmTotal > 0
-        ? computedYmTotal
-        : storedDosyaYm
+    pricingEval.approximateCost.computedTotal > 0
+      ? pricingEval.approximateCost.computedTotal
+      : isLowestBasis && kazananTeklifToplami !== null && kazananTeklifToplami > 0
+        ? kazananTeklifToplami
+        : computedYmTotal > 0
+          ? computedYmTotal
+          : storedDosyaYm
 
-  if (
-    isLowestBasis &&
-    kazananTeklifToplami !== null &&
-    kazananTeklifToplami > 0 &&
-    storedDosyaYm !== kazananTeklifToplami
-  ) {
-    try {
-      await executor.run(
-        'UPDATE DATA_TeminDosyasi SET yaklasik_maliyet = ? WHERE id = ?',
-        [kazananTeklifToplami, dosyaId]
-      )
-    } catch (_e) {
-      /* noop */
-    }
-  }
+  // P1: fetchCanonicalDossierPricing %100 salt okunurdur; DB'ye gizli UPDATE yapılmaz.
 
   const kazananKdvTutari =
     kazananTeklifToplami !== null
@@ -941,6 +961,9 @@ export async function fetchCanonicalDossierPricing(
     kazananKdvDahilToplam,
     isResenWinner,
     resenReason,
+    tiedFirmaIds,
+    hasTie,
+    validationIssues: pricingEval.validationIssues,
     kalemler,
     firmalar,
     teklifler,
