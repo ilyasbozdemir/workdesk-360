@@ -19,12 +19,56 @@ const PricingDecimal = Decimal.clone({
 
 export const PRICING_BASIS_AVERAGE = "Ortalama fiyat esasına göre" as const;
 export const PRICING_BASIS_LOWEST = "En Düşük fiyat esasına göre" as const;
+export const PRICING_BASIS_MEDIAN = "Medyan fiyat esasına göre" as const;
 
 export type CanonicalPricingBasis =
   | typeof PRICING_BASIS_AVERAGE
-  | typeof PRICING_BASIS_LOWEST;
+  | typeof PRICING_BASIS_LOWEST
+  | typeof PRICING_BASIS_MEDIAN;
 
-export type PricingBasisCode = "ortalama" | "en_dusuk";
+export type PricingBasisCode = "ortalama" | "en_dusuk" | "medyan";
+
+/**
+ * Yuvarlama politikası:
+ * - `line_total` (varsayılan, önerilen): Ara birim fiyat (ortalama / medyan / kur çevrimi) yüksek
+ *   hassasiyette (`Decimal` 50 basamak) korunur; yalnızca satır toplamı 2 ondalığa (`ROUND_HALF_UP`)
+ *   yuvarlanır.
+ * - `unit_price` (eski uyumluluk): Ortalama / medyan birim fiyat önce 2 ondalığa yuvarlanır, sonra
+ *   miktarla çarpılır.
+ */
+export type RoundingPolicy = "line_total" | "unit_price";
+
+export type QuantityValidationStatus =
+  | "valid"
+  | "null"
+  | "empty"
+  | "zero"
+  | "negative"
+  | "invalid";
+
+export interface ValidatedQuantityResult {
+  status: QuantityValidationStatus;
+  value: number;
+  raw: unknown;
+  isValid: boolean;
+}
+
+export type PricingValidationIssueCode =
+  | "INVALID_QUANTITY_NULL"
+  | "INVALID_QUANTITY_EMPTY"
+  | "INVALID_QUANTITY_ZERO"
+  | "INVALID_QUANTITY_NEGATIVE"
+  | "INVALID_QUANTITY_FORMAT"
+  | "INVALID_EXCHANGE_RATE";
+
+export interface PricingValidationIssue {
+  code: PricingValidationIssueCode;
+  severity: "warning" | "error";
+  entityType: "item" | "firm" | "bid";
+  entityId: number;
+  message: string;
+  rawValue?: unknown;
+}
 
 export interface PricingMatrixItemLike {
   id: number;
@@ -40,6 +84,9 @@ export interface PricingMatrixFirmLike {
   vergi_no?: string | null;
   teklif_toplami?: number | null;
   teklif_toplami_kurus?: number | null;
+  teklif_toplami_try_kurus?: number | null;
+  para_birimi?: string | null;
+  kur?: number | string | null;
   kazandi_mi?: boolean | number | null;
   teklif_durumu?: string | null;
   kalem_sayisi?: number | null;
@@ -62,15 +109,17 @@ export interface DossierPricingInput {
   firms: readonly PricingMatrixFirmLike[];
   /** `kalemId_firmaId` (veya `kalemId_masterFirmaId`) -> birim fiyat (TL) */
   bids: Record<string, number>;
-  /** `Ortalama fiyat esasına göre` (varsayılan) | `En Düşük fiyat esasına göre` */
+  /** `Ortalama fiyat esasına göre` (varsayılan) | `En Düşük fiyat esasına göre` | `Medyan fiyat esasına göre` */
   hesaplamaEsasi?: unknown;
+  /** Yuvarlama politikası (varsayılan: `line_total` — ara hassasiyeti korur) */
+  roundingPolicy?: RoundingPolicy;
   /** Dosyada halihazırda kayıtlı yaklaşık maliyet (TL) */
   storedApproximateCost?: number | null;
   /** true ise ve storedApproximateCost > 0 ise effectiveTotal olarak kayıtlı tutarı korur */
   preferStoredApproximateCost?: boolean;
   /** Açıkça seçilmiş kazanan firma ID (temin_firma_id veya master firma_id) */
   manualWinnerFirmaId?: number | null;
-  /** Geçersiz/0 miktar geldiğinde kullanılacak varsayılan miktar (varsayılan: 1; sync için 0 geçilebilir) */
+  /** Geçersiz/0 miktar geldiğinde kullanılacak varsayılan miktar (varsayılan: 0 — sessizce 1 yapmaz) */
   invalidQuantityFallback?: number;
   /** Dışarıdan sağlanmış en düşük firma toplamı (varsa en_dusuk esas kısa devresi için) */
   lowestBidFirmTotalOverride?: number | null;
@@ -79,6 +128,7 @@ export interface DossierPricingInput {
 export interface EvaluatedPricingItem {
   kalemId: number;
   miktar: number;
+  quantityStatus: QuantityValidationStatus;
   validBidCount: number;
   lowestUnitPrice: number | null;
   lowestUnitPriceKurus: number | null;
@@ -87,12 +137,22 @@ export interface EvaluatedPricingItem {
   lowestTiedFirmaIds: number[];
   averageUnitPrice: number | null;
   averageUnitPriceKurus: number | null;
+  /** Yuvarlanmamış yüksek hassasiyetli ortalama birim fiyat (string, Decimal) */
+  exactAverageUnitPrice: string | null;
+  medianUnitPrice: number | null;
+  medianUnitPriceKurus: number | null;
+  /** Yuvarlanmamış yüksek hassasiyetli medyan birim fiyat (string, Decimal) */
+  exactMedianUnitPrice: string | null;
   selectedUnitPrice: number | null;
   selectedUnitPriceKurus: number | null;
+  /** Yuvarlanmamış yüksek hassasiyetli seçili birim fiyat (string, Decimal) */
+  exactSelectedUnitPrice: string | null;
   lowestLineTotal: number;
   lowestLineTotalKurus: number;
   averageLineTotal: number;
   averageLineTotalKurus: number;
+  medianLineTotal: number;
+  medianLineTotalKurus: number;
   selectedLineTotal: number;
   selectedLineTotalKurus: number;
 }
@@ -102,13 +162,20 @@ export interface EvaluatedPricingFirm {
   masterFirmaId: number | null;
   unvan: string;
   vergiNo: string;
+  currency: string;
+  exchangeRate: number;
+  hasValidExchangeRate: boolean;
   kazandiMi: boolean;
   calculatedTotal: number;
   calculatedTotalKurus: number;
+  calculatedTotalTry: number;
+  calculatedTotalTryKurus: number;
   storedTotal: number;
   storedTotalKurus: number;
   effectiveTotal: number;
   effectiveTotalKurus: number;
+  effectiveTotalTry: number;
+  effectiveTotalTryKurus: number;
   quotedItemCount: number;
   isComplete: boolean;
 }
@@ -137,6 +204,7 @@ export interface EvaluatedWinnerResult {
 export interface DossierPricingEvaluation {
   pricingBasis: PricingBasisCode;
   canonicalBasisLabel: CanonicalPricingBasis;
+  roundingPolicy: RoundingPolicy;
   items: EvaluatedPricingItem[];
   firms: EvaluatedPricingFirm[];
   approximateCost: {
@@ -144,6 +212,8 @@ export interface DossierPricingEvaluation {
     itemLowestSumKurus: number;
     itemAverageSum: number;
     itemAverageSumKurus: number;
+    itemMedianSum: number;
+    itemMedianSumKurus: number;
     computedTotal: number;
     computedTotalKurus: number;
     effectiveTotal: number;
@@ -152,6 +222,7 @@ export interface DossierPricingEvaluation {
   lowestFirm: EvaluatedLowestFirm | null;
   winner: EvaluatedWinnerResult;
   quotingFirmCount: number;
+  validationIssues: PricingValidationIssue[];
 }
 
 /**
@@ -190,23 +261,73 @@ export function centsToTlExact(kurus: number | bigint | null | undefined): numbe
 }
 
 /**
+ * Miktar değerini doğrular; `null`, boş metin, `0`, negatif ve geçersiz biçimleri birbirinden ayırır.
+ */
+export function validatePricingQuantity(
+  rawQty: number | string | null | undefined,
+  invalidFallback = 0,
+): ValidatedQuantityResult {
+  if (rawQty === null || rawQty === undefined) {
+    return { status: "null", value: invalidFallback, raw: rawQty, isValid: false };
+  }
+  if (typeof rawQty === "string" && rawQty.trim() === "") {
+    return { status: "empty", value: invalidFallback, raw: rawQty, isValid: false };
+  }
+  const num =
+    typeof rawQty === "number"
+      ? rawQty
+      : Number(String(rawQty).trim().replace(",", "."));
+  if (!Number.isFinite(num)) {
+    return { status: "invalid", value: invalidFallback, raw: rawQty, isValid: false };
+  }
+  if (num === 0) {
+    return { status: "zero", value: invalidFallback, raw: rawQty, isValid: false };
+  }
+  if (num < 0) {
+    return { status: "negative", value: invalidFallback, raw: rawQty, isValid: false };
+  }
+  return {
+    status: "valid",
+    value: new PricingDecimal(num).toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toNumber(),
+    raw: rawQty,
+    isValid: true,
+  };
+}
+
+/**
  * Miktar değerini NUMERIC(18,4) hassasiyetinde güvenli biçimde çözer.
  */
 export function resolvePricingQuantity(
   rawQty: number | string | null | undefined,
   invalidFallback = 1,
 ): number {
-  if (rawQty === null || rawQty === undefined || rawQty === "") {
-    return invalidFallback;
+  return validatePricingQuantity(rawQty, invalidFallback).value;
+}
+
+function normalizeFirmCurrency(rawCurrency: unknown): string {
+  const s = String(rawCurrency ?? "").trim().toUpperCase();
+  if (!s || s === "TL" || s === "₺" || s === "TRY") return "TRY";
+  return s;
+}
+
+function resolveFirmExchangeRate(
+  currency: string,
+  rawRate: number | string | null | undefined,
+): { rate: number; rateDec: Decimal | null; isValid: boolean } {
+  if (currency === "TRY") {
+    return { rate: 1, rateDec: new PricingDecimal(1), isValid: true };
+  }
+  if (rawRate === null || rawRate === undefined || String(rawRate).trim() === "") {
+    return { rate: 0, rateDec: null, isValid: false };
   }
   const num =
-    typeof rawQty === "number"
-      ? rawQty
-      : Number(String(rawQty).trim().replace(",", "."));
+    typeof rawRate === "number"
+      ? rawRate
+      : Number(String(rawRate).trim().replace(",", "."));
   if (!Number.isFinite(num) || num <= 0) {
-    return invalidFallback;
+    return { rate: 0, rateDec: null, isValid: false };
   }
-  return new PricingDecimal(num).toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toNumber();
+  return { rate: num, rateDec: new PricingDecimal(num), isValid: true };
 }
 
 function toSafePositiveDecimal(value: unknown): Decimal | null {
@@ -225,6 +346,9 @@ export function normalizePricingBasis(val: unknown): CanonicalPricingBasis {
   const str = String(val).trim().toLowerCase();
   if (str.includes("düşük") || str.includes("dusuk")) {
     return PRICING_BASIS_LOWEST;
+  }
+  if (str.includes("medyan") || str.includes("ortanca")) {
+    return PRICING_BASIS_MEDIAN;
   }
   return PRICING_BASIS_AVERAGE;
 }
@@ -371,31 +495,84 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
     firms,
     bids,
     hesaplamaEsasi,
+    roundingPolicy = "line_total",
     storedApproximateCost,
     preferStoredApproximateCost = false,
     manualWinnerFirmaId = null,
-    invalidQuantityFallback = 1,
+    invalidQuantityFallback = 0,
     lowestBidFirmTotalOverride = null,
   } = input;
 
   const canonicalBasisLabel = normalizePricingBasis(hesaplamaEsasi);
   const isLowest = canonicalBasisLabel === PRICING_BASIS_LOWEST;
-  const pricingBasis: PricingBasisCode = isLowest ? "en_dusuk" : "ortalama";
+  const isMedian = canonicalBasisLabel === PRICING_BASIS_MEDIAN;
+  const pricingBasis: PricingBasisCode = isLowest
+    ? "en_dusuk"
+    : isMedian
+      ? "medyan"
+      : "ortalama";
 
-  // 1. Firma bazlı toplamları Decimal hassasiyetiyle hesapla
-  const firmAccumulators = firms.map((firm) => ({
-    firm,
-    calcSum: new PricingDecimal(0),
-    quotedItemCount: 0,
-  }));
+  const validationIssues: PricingValidationIssue[] = [];
 
-  // 2. Kalem bazlı minimum, ortalama ve satır toplamlarını hesapla
+  // 1. Firma bazlı para birimi, kur doğrulaması ve toplam biriktiricileri hazırla
+  const firmAccumulators = firms.map((firm) => {
+    const currency = normalizeFirmCurrency(firm.para_birimi);
+    const rateInfo = resolveFirmExchangeRate(currency, firm.kur);
+    if (!rateInfo.isValid) {
+      validationIssues.push({
+        code: "INVALID_EXCHANGE_RATE",
+        severity: "error",
+        entityType: "firm",
+        entityId: firm.id,
+        message: `${String(firm.unvan ?? `Firma #${firm.id}`).trim()} (${currency}) için geçerli döviz kuru bulunamadı.`,
+        rawValue: firm.kur,
+      });
+    }
+    return {
+      firm,
+      currency,
+      exchangeRate: rateInfo.rate,
+      exchangeRateDec: rateInfo.rateDec,
+      hasValidExchangeRate: rateInfo.isValid,
+      calcSumOrig: new PricingDecimal(0),
+      calcSumTry: new PricingDecimal(0),
+      quotedItemCount: 0,
+    };
+  });
+
+  // 2. Kalem bazlı minimum, ortalama, medyan ve satır toplamlarını TRY bazında yüksek hassasiyetle hesapla
   const evaluatedItems: EvaluatedPricingItem[] = [];
   let itemLowestSumDec = new PricingDecimal(0);
   let itemAverageSumDec = new PricingDecimal(0);
+  let itemMedianSumDec = new PricingDecimal(0);
 
   for (const item of items) {
-    const miktar = resolvePricingQuantity(item.miktar, invalidQuantityFallback);
+    const qtyValidation = validatePricingQuantity(item.miktar, invalidQuantityFallback);
+    if (!qtyValidation.isValid) {
+      const codeMap: Record<Exclude<QuantityValidationStatus, "valid">, PricingValidationIssueCode> = {
+        null: "INVALID_QUANTITY_NULL",
+        empty: "INVALID_QUANTITY_EMPTY",
+        zero: "INVALID_QUANTITY_ZERO",
+        negative: "INVALID_QUANTITY_NEGATIVE",
+        invalid: "INVALID_QUANTITY_FORMAT",
+      };
+      const labelMap: Record<Exclude<QuantityValidationStatus, "valid">, string> = {
+        null: "null/tanımsız",
+        empty: "boş metin",
+        zero: "sıfır (0)",
+        negative: "negatif",
+        invalid: "geçersiz sayı biçimi",
+      };
+      validationIssues.push({
+        code: codeMap[qtyValidation.status as Exclude<QuantityValidationStatus, "valid">],
+        severity: qtyValidation.status === "negative" || qtyValidation.status === "invalid" ? "error" : "warning",
+        entityType: "item",
+        entityId: item.id,
+        message: `Kalem #${item.id} miktarı ${labelMap[qtyValidation.status as Exclude<QuantityValidationStatus, "valid">]}.`,
+        rawValue: item.miktar,
+      });
+    }
+    const miktar = qtyValidation.value;
     const miktarDec = new PricingDecimal(miktar);
 
     let minDec: Decimal | null = null;
@@ -406,103 +583,182 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
     const validEntries: Array<{ firmaId: number; priceDec: Decimal }> = [];
 
     for (const acc of firmAccumulators) {
-      const priceDec = toSafePositiveDecimal(resolveMatrixBidPrice(bids, item.id, acc.firm));
-      if (!priceDec) continue;
+      const origPriceDec = toSafePositiveDecimal(resolveMatrixBidPrice(bids, item.id, acc.firm));
+      if (!origPriceDec) continue;
 
-      validBidCount += 1;
-      sumDec = sumDec.plus(priceDec);
-      validEntries.push({ firmaId: acc.firm.id, priceDec });
-
-      acc.calcSum = acc.calcSum.plus(priceDec.mul(miktarDec));
+      acc.calcSumOrig = acc.calcSumOrig.plus(origPriceDec.mul(miktarDec));
       acc.quotedItemCount += 1;
 
-      if (!minDec || priceDec.lt(minDec)) {
-        minDec = priceDec;
+      // Geçersiz/eksik kura sahip dövizli teklifler TRY karşılaştırmasına DAHİL EDİLMEZ
+      if (!acc.hasValidExchangeRate || !acc.exchangeRateDec) continue;
+
+      const tryPriceDec = origPriceDec.mul(acc.exchangeRateDec);
+      validBidCount += 1;
+      sumDec = sumDec.plus(tryPriceDec);
+      validEntries.push({ firmaId: acc.firm.id, priceDec: tryPriceDec });
+      acc.calcSumTry = acc.calcSumTry.plus(tryPriceDec.mul(miktarDec));
+
+      if (!minDec || tryPriceDec.lt(minDec)) {
+        minDec = tryPriceDec;
         minFirmaId = acc.firm.id;
         minFirmaAdi = String(acc.firm.unvan ?? "").trim();
       }
     }
 
+    const minRoundedDec = minDec ? minDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP) : null;
     const lowestTiedFirmaIds =
       minDec && minFirmaId !== null
         ? validEntries
-            .filter((e) => e.firmaId !== minFirmaId && e.priceDec.eq(minDec!))
+            .filter(
+              (e) =>
+                e.firmaId !== minFirmaId &&
+                (roundingPolicy === "line_total"
+                  ? e.priceDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).eq(minRoundedDec!)
+                  : e.priceDec.eq(minDec!)),
+            )
             .map((e) => e.firmaId)
         : [];
 
-    const avgDec =
-      validBidCount > 0
-        ? sumDec.div(validBidCount).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-        : null;
+    const avgExactDec = validBidCount > 0 ? sumDec.div(validBidCount) : null;
+    const avgRoundedDec = avgExactDec
+      ? avgExactDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      : null;
+
+    let medianExactDec: Decimal | null = null;
+    if (validEntries.length > 0) {
+      const sortedPrices = validEntries.map((e) => e.priceDec).sort((a, b) => a.cmp(b));
+      const mid = Math.floor(sortedPrices.length / 2);
+      medianExactDec =
+        sortedPrices.length % 2 === 1
+          ? sortedPrices[mid]!
+          : sortedPrices[mid - 1]!.plus(sortedPrices[mid]!).div(2);
+    }
+    const medianRoundedDec = medianExactDec
+      ? medianExactDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      : null;
+
+    const avgUnitForLine = roundingPolicy === "unit_price" ? avgRoundedDec : avgExactDec;
+    const medianUnitForLine = roundingPolicy === "unit_price" ? medianRoundedDec : medianExactDec;
 
     const lowestLineDec = minDec
       ? minDec.mul(miktarDec).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
       : new PricingDecimal(0);
-    const avgLineDec = avgDec
-      ? avgDec.mul(miktarDec).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+    const avgLineDec = avgUnitForLine
+      ? avgUnitForLine.mul(miktarDec).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      : new PricingDecimal(0);
+    const medianLineDec = medianUnitForLine
+      ? medianUnitForLine.mul(miktarDec).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
       : new PricingDecimal(0);
 
-    const selectedUnitDec = isLowest ? minDec : avgDec;
-    const selectedLineDec = isLowest ? lowestLineDec : avgLineDec;
+    const selectedUnitRoundedDec = isLowest
+      ? minRoundedDec
+      : isMedian
+        ? medianRoundedDec
+        : avgRoundedDec;
+    const selectedUnitExactDec = isLowest
+      ? minDec
+      : isMedian
+        ? medianExactDec
+        : avgExactDec;
+    const selectedLineDec = isLowest
+      ? lowestLineDec
+      : isMedian
+        ? medianLineDec
+        : avgLineDec;
 
     itemLowestSumDec = itemLowestSumDec.plus(lowestLineDec);
     itemAverageSumDec = itemAverageSumDec.plus(avgLineDec);
+    itemMedianSumDec = itemMedianSumDec.plus(medianLineDec);
 
     evaluatedItems.push({
       kalemId: item.id,
       miktar,
+      quantityStatus: qtyValidation.status,
       validBidCount,
-      lowestUnitPrice: minDec ? minDec.toNumber() : null,
-      lowestUnitPriceKurus: minDec ? tlToCentsExact(minDec.toNumber()) : null,
+      lowestUnitPrice: minRoundedDec ? minRoundedDec.toNumber() : null,
+      lowestUnitPriceKurus: minRoundedDec ? tlToCentsExact(minRoundedDec.toNumber()) : null,
       lowestFirmaId: minFirmaId,
       lowestFirmaAdi: minFirmaAdi,
       lowestTiedFirmaIds,
-      averageUnitPrice: avgDec ? avgDec.toNumber() : null,
-      averageUnitPriceKurus: avgDec ? tlToCentsExact(avgDec.toNumber()) : null,
-      selectedUnitPrice: selectedUnitDec ? selectedUnitDec.toNumber() : null,
-      selectedUnitPriceKurus: selectedUnitDec ? tlToCentsExact(selectedUnitDec.toNumber()) : null,
+      averageUnitPrice: avgRoundedDec ? avgRoundedDec.toNumber() : null,
+      averageUnitPriceKurus: avgRoundedDec ? tlToCentsExact(avgRoundedDec.toNumber()) : null,
+      exactAverageUnitPrice: avgExactDec ? avgExactDec.toString() : null,
+      medianUnitPrice: medianRoundedDec ? medianRoundedDec.toNumber() : null,
+      medianUnitPriceKurus: medianRoundedDec ? tlToCentsExact(medianRoundedDec.toNumber()) : null,
+      exactMedianUnitPrice: medianExactDec ? medianExactDec.toString() : null,
+      selectedUnitPrice: selectedUnitRoundedDec ? selectedUnitRoundedDec.toNumber() : null,
+      selectedUnitPriceKurus: selectedUnitRoundedDec ? tlToCentsExact(selectedUnitRoundedDec.toNumber()) : null,
+      exactSelectedUnitPrice: selectedUnitExactDec ? selectedUnitExactDec.toString() : null,
       lowestLineTotal: lowestLineDec.toNumber(),
       lowestLineTotalKurus: tlToCentsExact(lowestLineDec.toNumber()),
       averageLineTotal: avgLineDec.toNumber(),
       averageLineTotalKurus: tlToCentsExact(avgLineDec.toNumber()),
+      medianLineTotal: medianLineDec.toNumber(),
+      medianLineTotalKurus: tlToCentsExact(medianLineDec.toNumber()),
       selectedLineTotal: selectedLineDec.toNumber(),
       selectedLineTotalKurus: tlToCentsExact(selectedLineDec.toNumber()),
     });
   }
 
-  // 3. Firma özetlerini derle
+  // 3. Firma özetlerini derle (hem orijinal para birimi hem TRY kuruş)
   const totalItemCount = items.length;
-  const evaluatedFirms: EvaluatedPricingFirm[] = firmAccumulators.map(({ firm, calcSum, quotedItemCount }) => {
-    const calculatedDec = calcSum.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-    const storedDec = resolveStoredFirmTotalDec(firm);
-    const effectiveDec = calculatedDec.gt(0) ? calculatedDec : storedDec;
-    const isExplicitKazandi =
-      firm.teklif_durumu === "Kazandı" ||
-      firm.kazandi_mi === true ||
-      firm.kazandi_mi === 1;
+  const evaluatedFirms: EvaluatedPricingFirm[] = firmAccumulators.map(
+    ({ firm, currency, exchangeRate, exchangeRateDec, hasValidExchangeRate, calcSumOrig, calcSumTry, quotedItemCount }) => {
+      const calculatedOrigDec = calcSumOrig.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      const calculatedTryDec = hasValidExchangeRate
+        ? calcSumTry.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        : new PricingDecimal(0);
+      const storedOrigDec = resolveStoredFirmTotalDec(firm);
+      const storedTryKurusRaw = firm.teklif_toplami_try_kurus;
+      const storedTryDec =
+        storedTryKurusRaw !== null &&
+        storedTryKurusRaw !== undefined &&
+        Number.isFinite(Number(storedTryKurusRaw)) &&
+        Number(storedTryKurusRaw) > 0
+          ? new PricingDecimal(Math.round(Number(storedTryKurusRaw))).div(100)
+          : hasValidExchangeRate && exchangeRateDec
+            ? storedOrigDec.mul(exchangeRateDec).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+            : new PricingDecimal(0);
 
-    return {
-      firmaId: firm.id,
-      masterFirmaId: firm.firma_id ?? firm.master_firma_id ?? null,
-      unvan: String(firm.unvan ?? "").trim(),
-      vergiNo: String(firm.vergi_no ?? "").trim(),
-      kazandiMi: isExplicitKazandi,
-      calculatedTotal: calculatedDec.toNumber(),
-      calculatedTotalKurus: tlToCentsExact(calculatedDec.toNumber()),
-      storedTotal: storedDec.toNumber(),
-      storedTotalKurus: tlToCentsExact(storedDec.toNumber()),
-      effectiveTotal: effectiveDec.toNumber(),
-      effectiveTotalKurus: tlToCentsExact(effectiveDec.toNumber()),
-      quotedItemCount,
-      isComplete: totalItemCount > 0 && quotedItemCount === totalItemCount,
-    };
-  });
+      const effectiveOrigDec = calculatedOrigDec.gt(0) ? calculatedOrigDec : storedOrigDec;
+      const effectiveTryDec = calculatedTryDec.gt(0) ? calculatedTryDec : storedTryDec;
+      const isExplicitKazandi =
+        firm.teklif_durumu === "Kazandı" ||
+        firm.kazandi_mi === true ||
+        firm.kazandi_mi === 1;
 
-  // 4. En düşük teklif veren firma (strict < -> ilk firma kazanır; eşitlikler tiedFirmaIds'de)
-  const quotingFirms = evaluatedFirms.filter((f) => f.effectiveTotalKurus > 0);
+      return {
+        firmaId: firm.id,
+        masterFirmaId: firm.firma_id ?? firm.master_firma_id ?? null,
+        unvan: String(firm.unvan ?? "").trim(),
+        vergiNo: String(firm.vergi_no ?? "").trim(),
+        currency,
+        exchangeRate,
+        hasValidExchangeRate,
+        kazandiMi: isExplicitKazandi,
+        calculatedTotal: calculatedOrigDec.toNumber(),
+        calculatedTotalKurus: tlToCentsExact(calculatedOrigDec.toNumber()),
+        calculatedTotalTry: calculatedTryDec.toNumber(),
+        calculatedTotalTryKurus: tlToCentsExact(calculatedTryDec.toNumber()),
+        storedTotal: storedOrigDec.toNumber(),
+        storedTotalKurus: tlToCentsExact(storedOrigDec.toNumber()),
+        effectiveTotal: effectiveOrigDec.toNumber(),
+        effectiveTotalKurus: tlToCentsExact(effectiveOrigDec.toNumber()),
+        effectiveTotalTry: effectiveTryDec.toNumber(),
+        effectiveTotalTryKurus: tlToCentsExact(effectiveTryDec.toNumber()),
+        quotedItemCount,
+        isComplete: totalItemCount > 0 && quotedItemCount === totalItemCount,
+      };
+    },
+  );
+
+  // 4. En düşük teklif veren firma (geçerli kur + TRY kuruş bazında; strict < -> ilk firma kazanır; eşitlikler tiedFirmaIds'de)
+  const quotingFirms = evaluatedFirms.filter(
+    (f) => f.hasValidExchangeRate && f.effectiveTotalTryKurus > 0,
+  );
   let lowestFirmObj: EvaluatedPricingFirm | null = null;
   for (const f of quotingFirms) {
-    if (!lowestFirmObj || f.effectiveTotalKurus < lowestFirmObj.effectiveTotalKurus) {
+    if (!lowestFirmObj || f.effectiveTotalTryKurus < lowestFirmObj.effectiveTotalTryKurus) {
       lowestFirmObj = f;
     }
   }
@@ -512,7 +768,7 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
         .filter(
           (f) =>
             f.firmaId !== lowestFirmObj!.firmaId &&
-            f.effectiveTotalKurus === lowestFirmObj!.effectiveTotalKurus,
+            f.effectiveTotalTryKurus === lowestFirmObj!.effectiveTotalTryKurus,
         )
         .map((f) => f.firmaId)
     : [];
@@ -523,8 +779,8 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
         masterFirmaId: lowestFirmObj.masterFirmaId,
         unvan: lowestFirmObj.unvan,
         vergiNo: lowestFirmObj.vergiNo,
-        total: lowestFirmObj.effectiveTotal,
-        totalKurus: lowestFirmObj.effectiveTotalKurus,
+        total: lowestFirmObj.effectiveTotalTry,
+        totalKurus: lowestFirmObj.effectiveTotalTryKurus,
         tiedFirmaIds: lowestTiedFirmaIds,
       }
     : null;
@@ -547,8 +803,8 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
         masterFirmaId: explicitWinner.masterFirmaId,
         unvan: explicitWinner.unvan,
         vergiNo: explicitWinner.vergiNo,
-        total: explicitWinner.effectiveTotal,
-        totalKurus: explicitWinner.effectiveTotalKurus,
+        total: explicitWinner.effectiveTotalTry,
+        totalKurus: explicitWinner.effectiveTotalTryKurus,
         source: "explicit",
         tiedFirmaIds: [],
       }
@@ -574,12 +830,10 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
           tiedFirmaIds: [],
         };
 
-  // 6. Yaklaşık maliyet toplamı
-  // En Düşük Fiyat Esası: geçerli en düşük firma toplamı varsa doğrudan onu esas alır;
-  // aksi halde kalem bazlı en düşük satır toplamlarını toplar.
-  // Ortalama Fiyat Esası: kalem bazlı ortalama satır toplamlarını toplar.
+  // 6. Yaklaşık maliyet toplamı (TRY bazında)
   const itemLowestSumRounded = itemLowestSumDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
   const itemAverageSumRounded = itemAverageSumDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  const itemMedianSumRounded = itemMedianSumDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
   const overrideLowestDec = toSafePositiveDecimal(lowestBidFirmTotalOverride);
   let computedTotalDec: Decimal;
@@ -591,6 +845,8 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
     } else {
       computedTotalDec = itemLowestSumRounded;
     }
+  } else if (isMedian) {
+    computedTotalDec = itemMedianSumRounded;
   } else {
     computedTotalDec = itemAverageSumRounded;
   }
@@ -604,6 +860,7 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
   return {
     pricingBasis,
     canonicalBasisLabel,
+    roundingPolicy,
     items: evaluatedItems,
     firms: evaluatedFirms,
     approximateCost: {
@@ -611,6 +868,8 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
       itemLowestSumKurus: tlToCentsExact(itemLowestSumRounded.toNumber()),
       itemAverageSum: itemAverageSumRounded.toNumber(),
       itemAverageSumKurus: tlToCentsExact(itemAverageSumRounded.toNumber()),
+      itemMedianSum: itemMedianSumRounded.toNumber(),
+      itemMedianSumKurus: tlToCentsExact(itemMedianSumRounded.toNumber()),
       computedTotal: computedTotalDec.toNumber(),
       computedTotalKurus: tlToCentsExact(computedTotalDec.toNumber()),
       effectiveTotal: effectiveTotalDec.toNumber(),
@@ -619,6 +878,7 @@ export function evaluateDossierPricing(input: DossierPricingInput): DossierPrici
     lowestFirm,
     winner,
     quotingFirmCount: quotingFirms.length,
+    validationIssues,
   };
 }
 
@@ -634,9 +894,11 @@ export function calculateMatrixEstimatedCost(params: {
   bids: Record<string, number>;
   hesaplamaEsasi: unknown;
   lowestBidFirmTotal?: number | null;
+  roundingPolicy?: RoundingPolicy;
 }): number {
-  const { items, firms, bids, hesaplamaEsasi, lowestBidFirmTotal } = params;
-  const isLowest = isLowestPriceBasis(hesaplamaEsasi);
+  const { items, firms, bids, hesaplamaEsasi, lowestBidFirmTotal, roundingPolicy } = params;
+  const canonicalBasis = normalizePricingBasis(hesaplamaEsasi);
+  const isLowest = canonicalBasis === PRICING_BASIS_LOWEST;
   if (isLowest && lowestBidFirmTotal && Number.isFinite(lowestBidFirmTotal) && lowestBidFirmTotal > 0) {
     return roundCurrency(lowestBidFirmTotal);
   }
@@ -646,10 +908,11 @@ export function calculateMatrixEstimatedCost(params: {
     bids,
     hesaplamaEsasi,
     lowestBidFirmTotalOverride: lowestBidFirmTotal,
+    roundingPolicy,
   });
-  return isLowest
-    ? evaluation.approximateCost.itemLowestSum
-    : evaluation.approximateCost.itemAverageSum;
+  if (isLowest) return evaluation.approximateCost.itemLowestSum;
+  if (canonicalBasis === PRICING_BASIS_MEDIAN) return evaluation.approximateCost.itemMedianSum;
+  return evaluation.approximateCost.itemAverageSum;
 }
 
 /**
@@ -669,3 +932,11 @@ export function isSameProcurementFirm(
   const nameB = firmB.unvan?.trim().toLocaleLowerCase("tr-TR");
   return Boolean(nameA && nameB && nameA === nameB);
 }
+
+export {
+  evaluateWinnerDecision,
+  type WinnerDecisionInput,
+  type WinnerDecisionReason,
+  type WinnerDecisionResult,
+  type WinnerSnapshotHint,
+} from "./WinnerDecisionEvaluator";
