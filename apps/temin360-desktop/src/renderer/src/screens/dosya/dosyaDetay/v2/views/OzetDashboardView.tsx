@@ -7,6 +7,7 @@ import {
   Calculator,
   CheckCircle2,
   ClipboardCheck,
+  ExternalLink,
   FileCheck2,
   FileText,
   FolderOpen,
@@ -25,6 +26,7 @@ import { DosyaProgressChecklistCard } from "../components/DosyaProgressChecklist
 import { parseSablonTercihleri } from "../../../../system/takip/components/dossierProgress";
 import type { Doc } from "../../merkez/types";
 import { APP_ROUTES } from "../../../../../constants/routeConstants";
+import { useTabStore } from "../../../../../store/tabStore";
 import { cn } from "../../../../../utils/cn";
 import { formatTRY } from "../../../../../utils/formatters";
 import type {
@@ -135,6 +137,7 @@ export function OzetDashboardView({
   onOpenDenetim,
 }: OzetDashboardViewProps): React.JSX.Element {
   const navigate = useNavigate();
+  const addTab = useTabStore((s) => s.addTab);
   const { summary, isLoading: summaryLoading } = useActiveDosyaSummary(
     dosyaId ?? null,
     idareAdi,
@@ -454,6 +457,18 @@ export function OzetDashboardView({
                 <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300">
                   Adım {Math.min(Math.max(effectiveStage, 1), 4)} / 4
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addTab(APP_ROUTES.DOSYA_KAPATMA_MERKEZI);
+                    void navigate({ to: APP_ROUTES.DOSYA_KAPATMA_MERKEZI });
+                  }}
+                  title="Dosya Kapatma & EKAP Hazırlık Merkezini aç"
+                  className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50/80 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 cursor-pointer transition-colors"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  <span>Kapatma Merkezi</span>
+                </button>
               </div>
             </div>
 

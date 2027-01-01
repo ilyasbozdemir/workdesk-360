@@ -1,13 +1,17 @@
-import React from 'react'
-import { useDosyaKapatmaMerkeziScreen } from './index.hooks'
-import { ClosingHeaderCard } from './components/ClosingHeaderCard'
-import { ClosingStatusBanner } from './components/ClosingStatusBanner'
-import { ClosingKpiCards } from './components/ClosingKpiCards'
-import { ClosingToolbar } from './components/ClosingToolbar'
-import { ClosingBulkBar } from './components/ClosingBulkBar'
-import { ClosingEmptyState, ClosingLoadingState } from './components/ClosingEmptyAndLoading'
-import { ClosingViewProvider } from './components/ClosingViewProvider'
-import { EkapEditorModal } from './components/EkapEditorModal'
+import React from "react";
+import { useDosyaKapatmaMerkeziScreen } from "./index.hooks";
+import { ClosingHeaderCard } from "./components/ClosingHeaderCard";
+import { ClosingStatusBanner } from "./components/ClosingStatusBanner";
+import { ClosingKpiCards } from "./components/ClosingKpiCards";
+import { ClosingToolbar } from "./components/ClosingToolbar";
+import { ClosingBulkBar } from "./components/ClosingBulkBar";
+import {
+  ClosingEmptyState,
+  ClosingLoadingState,
+} from "./components/ClosingEmptyAndLoading";
+import { ClosingViewProvider } from "./components/ClosingViewProvider";
+import { EkapEditorModal } from "./components/EkapEditorModal";
+
 export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
   const {
     loading,
@@ -52,8 +56,8 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     closeEkapEditor,
     saveEkapInfo,
     toggleSelectAll,
-    clearSelection
-  } = useDosyaKapatmaMerkeziScreen()
+    clearSelection,
+  } = useDosyaKapatmaMerkeziScreen();
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-412.5 mx-auto pb-12 text-slate-800 dark:text-slate-100">
@@ -77,7 +81,11 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
         onDismissStatus={() => setStatusMessage(null)}
       />
 
-      <ClosingKpiCards stats={stats} activeTab={activeTab} onSelectTab={setActiveTab} />
+      <ClosingKpiCards
+        stats={stats}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+      />
 
       <ClosingToolbar
         filterTabs={filterTabs}
@@ -108,19 +116,19 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
       />
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-        {loading ? (
-          <ClosingLoadingState viewMode={viewMode} />
-        ) : sortedItems.length === 0 ? (
-          <ClosingEmptyState
-            hasActiveFilter={hasActiveFilter}
-            onClearFilters={() => {
-              setActiveTab('all')
-              setSearchTerm('')
-            }}
-          />
-        ) : (
-          <ClosingViewProvider viewMode={viewMode} viewProps={viewProps} />
-        )}
+        {loading
+          ? <ClosingLoadingState viewMode={viewMode} />
+          : sortedItems.length === 0
+          ? (
+            <ClosingEmptyState
+              hasActiveFilter={hasActiveFilter}
+              onClearFilters={() => {
+                setActiveTab("all");
+                setSearchTerm("");
+              }}
+            />
+          )
+          : <ClosingViewProvider viewMode={viewMode} viewProps={viewProps} />}
       </div>
 
       <EkapEditorModal
@@ -134,5 +142,5 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
         onSave={() => void saveEkapInfo()}
       />
     </div>
-  )
+  );
 }
