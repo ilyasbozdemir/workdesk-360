@@ -47,6 +47,8 @@ export * from "./domain/winner/WinnerSelectionStrategy";
 export * from "./domain/services/DeductionCalculator";
 export * from "./domain/services/TaxDeductionSummary";
 export * from "./domain/services/Md22dLimitPolicy";
+export * from "./domain/tax/kdvTevkifat";
+export * from "./domain/inventory/tifEligibility";
 export * from "./domain/rules/priceDifferenceRuleEngine";
 export * from "./domain/calendar";
 export * from "./domain/supplier/firmValidation";

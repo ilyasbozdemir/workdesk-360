@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Modal } from './Modal'
 import { Button } from './Button'
 import { Input } from './Input'
+import { validateTifEligibility } from '@temin360/direct-procurement-core'
 import { useAmbarHooks } from '../../screens/ambar/index.hooks'
 import {
   PackageCheck,
@@ -21,6 +22,7 @@ import {
 export interface TifModalItem {
   temin_kalem_id?: number
   kalem_adi: string
+  tipi?: string
   miktar: number
   olcu_birimi?: string
   birim_fiyat?: number
@@ -33,6 +35,7 @@ interface TifOlusturModalProps {
   teminDosyaId: number
   dosyaNo?: string
   dosyaAdi?: string
+  alimTuru?: string
   initialKalemler?: TifModalItem[]
   onSuccess?: (tifId: number) => void
 }
@@ -43,6 +46,7 @@ export const TifOlusturModal: React.FC<TifOlusturModalProps> = ({
   teminDosyaId,
   dosyaNo = '',
   dosyaAdi = '',
+  alimTuru,
   initialKalemler = [],
   onSuccess
 }) => {
@@ -97,20 +101,22 @@ export const TifOlusturModal: React.FC<TifOlusturModalProps> = ({
                 res.data.map((k: any) => ({
                   temin_kalem_id: k.id,
                   kalem_adi: k.kalem_adi || k.malzeme_adi || k.ad || '',
+                  tipi: k.tipi || '',
                   miktar: Number(k.miktar) || 1,
                   olcu_birimi: k.olcu_birimi || k.birim || 'Adet',
                   birim_fiyat: Number(k.birim_fiyat) || Number(k.yaklasik_maliyet) || 0,
-                  tasinir_kodu: k.tasinir_kodu || '150.01.01'
+                  tasinir_kodu: k.tasinir_kodu || ''
                 }))
               )
             } else {
               setKalemler([
                 {
                   kalem_adi: '',
+                  tipi: 'Mal',
                   miktar: 1,
                   olcu_birimi: 'Adet',
                   birim_fiyat: 0,
-                  tasinir_kodu: '150.01.01'
+                  tasinir_kodu: ''
                 }
               ])
             }
@@ -119,10 +125,11 @@ export const TifOlusturModal: React.FC<TifOlusturModalProps> = ({
             setKalemler([
               {
                 kalem_adi: '',
+                tipi: 'Mal',
                 miktar: 1,
                 olcu_birimi: 'Adet',
                 birim_fiyat: 0,
-                tasinir_kodu: '150.01.01'
+                tasinir_kodu: ''
               }
             ])
           })
@@ -143,10 +150,11 @@ export const TifOlusturModal: React.FC<TifOlusturModalProps> = ({
       ...prev,
       {
         kalem_adi: '',
+        tipi: 'Mal',
         miktar: 1,
         olcu_birimi: 'Adet',
         birim_fiyat: 0,
-        tasinir_kodu: '150.01.01'
+        tasinir_kodu: ''
       }
     ])
   }
@@ -176,11 +184,16 @@ export const TifOlusturModal: React.FC<TifOlusturModalProps> = ({
       setErrorMessage('Lütfen Fiş No belirtiniz.')
       return
     }
-    const validItems = kalemler.filter((k) => k.kalem_adi.trim())
-    if (validItems.length === 0) {
-      setErrorMessage('En az bir geçerli malzeme kalemi bulunmalıdır.')
+    const eligibility = validateTifEligibility({
+      procurementType: alimTuru,
+      ambarId: selectedAmbarId,
+      items: kalemler
+    })
+    if (!eligibility.eligible) {
+      setErrorMessage(eligibility.summary || 'TİF oluşturma kurallarına uygun olmayan satırlar var.')
       return
     }
+    const validItems = kalemler.filter((k) => k.kalem_adi.trim())
 
     try {
       setIsSubmitting(true)
