@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { validateTifEligibility } from '@temin360/direct-procurement-core'
 import {
   InventoryService,
   IPC_INVENTORY_CHANNELS,
@@ -35,7 +36,9 @@ export function createMainInventoryRuntime(
 ): MainInventoryRuntime {
   const sqlExecutor = new MainSqlExecutor(workspace)
   const repository = new SqliteInventoryRepository(sqlExecutor)
-  const service = new InventoryService(repository)
+  const service = new InventoryService(repository, {
+    tifEligibilityGuard: validateTifEligibility
+  })
   return { sqlExecutor, repository, service }
 }
 

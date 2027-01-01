@@ -210,9 +210,44 @@ export class SqliteInventoryRepository implements IInventoryRepository {
     return await this.sqlExecutor.query<TifKayit>(sql, params)
   }
 
+  async getDosyaProcurementType(teminDosyaId: number): Promise<string | null> {
+    const rows = await this.sqlExecutor.query<{ tur: string | null }>(
+      'SELECT tur FROM DATA_TeminDosyasi WHERE id = ? LIMIT 1',
+      [teminDosyaId]
+    )
+    if (rows.length === 0) return null
+    return rows[0].tur ?? 'mal'
+  }
+
+  async getKalemTipi(teminKalemId: number): Promise<string | null> {
+    const rows = await this.sqlExecutor.query<{ tipi: string | null }>(
+      'SELECT tipi FROM DATA_TeminKalem WHERE id = ? LIMIT 1',
+      [teminKalemId]
+    )
+    if (rows.length === 0) return null
+    return rows[0].tipi ?? null
+  }
+
   async createTif(input: CreateTifInput): Promise<{ tifId: number | null }> {
     const fisTuru = input.fis_turu || 'giris'
     const durum = input.durum || 'onaylandi'
+    const kalemler = Array.isArray(input.kalemler) ? input.kalemler : []
+    if (kalemler.length === 0) {
+      throw new Error('TİF için en az bir malzeme kalemi bulunmalıdır.')
+    }
+    for (let i = 0; i < kalemler.length; i++) {
+      const item = kalemler[i]
+      if (!item?.kalem_adi || !String(item.kalem_adi).trim()) {
+        throw new Error(`${i + 1}. satırda malzeme adı boş bırakılamaz.`)
+      }
+      const qty = Number(item.miktar)
+      if (!Number.isFinite(qty) || qty <= 0) {
+        throw new Error(`${i + 1}. satırda miktar 0'dan büyük olmalıdır.`)
+      }
+      if (!item.tasinir_kodu || !String(item.tasinir_kodu).trim()) {
+        throw new Error(`${i + 1}. satırda taşınır kodu eksiktir.`)
+      }
+    }
 
     const statements: InventorySqlStatement[] = [
       {
@@ -231,7 +266,6 @@ export class SqliteInventoryRepository implements IInventoryRepository {
       }
     ]
 
-    const kalemler = Array.isArray(input.kalemler) ? input.kalemler : []
     const stokState = new Map<
       string,
       { id?: number; toplam_miktar: number; birim_fiyat: number; existsInDb: boolean; insertedInTx: boolean }

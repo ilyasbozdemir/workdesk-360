@@ -285,10 +285,17 @@ export function calculateKdvTevkifat(params: KdvTevkifatHesaplaParams): KdvTevki
     }
   }
 
-  const matchedRule =
-    (ruleId && KDV_TEVKIFAT_CATALOG.find((r) => r.id === ruleId)) ||
-    KDV_TEVKIFAT_CATALOG.find((r) => r.pay === tevkifatPay && r.payda === tevkifatPayda) ||
-    KDV_TEVKIFAT_CATALOG[0]
+  const matchedRule = ruleId
+    ? KDV_TEVKIFAT_CATALOG.find((r) => r.id === ruleId)
+    : KDV_TEVKIFAT_CATALOG.find((r) => r.pay === tevkifatPay && r.payda === tevkifatPayda)
+
+  if (!matchedRule) {
+    throw new RangeError(
+      ruleId
+        ? `Bilinmeyen KDV tevkifat kuralı: "${ruleId}"`
+        : `Geçersiz veya desteklenmeyen KDV tevkifat oranı: "${tevkifatPay}/${tevkifatPayda}". Geçerli bir ruleId belirtiniz.`
+    )
+  }
 
   const evaluation = evaluateKdvTevkifat({
     amount: Money.fromDecimal(tutar, 'yariYukari'),
