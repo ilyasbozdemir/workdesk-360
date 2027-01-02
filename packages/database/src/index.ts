@@ -20,109 +20,109 @@ import type { LogicalIndex } from "./schema/types";
 // ============================================================================
 // 1. KURUM, TEŞKİLAT VE PERSONEL TANIMLARI
 // ============================================================================
-import { TANIM_Kurum } from "./tables/TANIM_Kurum";
-import { TANIM_Birim } from "./tables/TANIM_Birim";
-import { TANIM_Personel } from "./tables/TANIM_Personel";
-import { TANIM_PersonelUnvanGecmisi } from "./tables/TANIM_PersonelUnvanGecmisi";
-import { TANIM_Roller } from "./tables/TANIM_Roller";
+import { TANIM_Kurum } from "./tables/tanim-kurum.table";
+import { TANIM_Birim } from "./tables/tanim-birim.table";
+import { TANIM_Personel } from "./tables/tanim-personel.table";
+import { TANIM_PersonelUnvanGecmisi } from "./tables/tanim-personel-unvan-gecmisi.table";
+import { TANIM_Roller } from "./tables/tanim-roller.table";
 
 // ============================================================================
 // 2. MEVZUAT, SÜREÇ AŞAMALARI VE LİMİTLER
 // ============================================================================
-import { TANIM_Mevzuat } from "./tables/TANIM_Mevzuat";
-import { TANIM_Asama } from "./tables/TANIM_Asama";
-import { TANIM_AlimTuru } from "./tables/TANIM_AlimTuru";
-import { TANIM_KikLimitDonemleri } from "./tables/TANIM_KikLimitDonemleri";
-import { TANIM_SurecTaslak } from "./tables/TANIM_SurecTaslak";
+import { TANIM_Mevzuat } from "./tables/tanim-mevzuat.table";
+import { TANIM_Asama } from "./tables/tanim-asama.table";
+import { TANIM_AlimTuru } from "./tables/tanim-alim-turu.table";
+import { TANIM_KikLimitDonemleri } from "./tables/tanim-kik-limit-donemleri.table";
+import { TANIM_SurecTaslak } from "./tables/tanim-surec-taslak.table";
 
 // ============================================================================
 // 3. FİRMA VE TEDARİKÇİ YÖNETİMİ
 // ============================================================================
-import { TANIM_Firma } from "./tables/TANIM_Firma";
-import { TANIM_FirmaKisi } from "./tables/TANIM_FirmaKisi";
-import { TANIM_FirmaBankaHesabi } from "./tables/TANIM_FirmaBankaHesabi";
-import { TANIM_FirmaIletisimNotu } from "./tables/TANIM_FirmaIletisimNotu";
+import { TANIM_Firma } from "./tables/tanim-firma.table";
+import { TANIM_FirmaKisi } from "./tables/tanim-firma-kisi.table";
+import { TANIM_FirmaBankaHesabi } from "./tables/tanim-firma-banka-hesabi.table";
+import { TANIM_FirmaIletisimNotu } from "./tables/tanim-firma-iletisim-notu.table";
 import { ensureFirmaSchemaObjects } from "./migrations/schema-v53-firma-expansion";
 
 // ============================================================================
 // 4. MALZEME, POZ, TAŞINIR VE BÜTÇE KODLARI
 // ============================================================================
-import { TANIM_Kalem } from "./tables/TANIM_Kalem";
-import { TANIM_Poz } from "./tables/TANIM_Poz";
-import { TANIM_OlcuBirimi } from "./tables/TANIM_OlcuBirimi";
-import { TANIM_BirimDonusum } from "./tables/TANIM_BirimDonusum";
-import { TANIM_TasinirKod } from "./tables/TANIM_TasinirKod";
-import { TANIM_OkasKod } from "./tables/TANIM_OkasKod";
-import { TANIM_ButceKod } from "./tables/TANIM_ButceKod";
-import { TANIM_ButceOdenek } from "./tables/TANIM_ButceOdenek";
-import { TANIM_KodSozlugu } from "./tables/TANIM_KodSozlugu";
-import { TANIM_Proje } from "./tables/TANIM_Proje";
+import { TANIM_Kalem } from "./tables/tanim-kalem.table";
+import { TANIM_Poz } from "./tables/tanim-poz.table";
+import { TANIM_OlcuBirimi } from "./tables/tanim-olcu-birimi.table";
+import { TANIM_BirimDonusum } from "./tables/tanim-birim-donusum.table";
+import { TANIM_TasinirKod } from "./tables/tanim-tasinir-kod.table";
+import { TANIM_OkasKod } from "./tables/tanim-okas-kod.table";
+import { TANIM_ButceKod } from "./tables/tanim-butce-kod.table";
+import { TANIM_ButceOdenek } from "./tables/tanim-butce-odenek.table";
+import { TANIM_KodSozlugu } from "./tables/tanim-kod-sozlugu.table";
+import { TANIM_Proje } from "./tables/tanim-proje.table";
 
 // ============================================================================
 // 5. KOMİSYON VE HEYET TANIMLARI
 // ============================================================================
-import { TANIM_KomisyonGorevi } from "./tables/TANIM_KomisyonGorevi";
-import { TANIM_Komisyon } from "./tables/TANIM_Komisyon";
-import { TANIM_KomisyonUye } from "./tables/TANIM_KomisyonUye";
-import { TANIM_Komisyon_Sablon } from "./tables/TANIM_Komisyon_Sablon";
+import { TANIM_KomisyonGorevi } from "./tables/tanim-komisyon-gorevi.table";
+import { TANIM_Komisyon } from "./tables/tanim-komisyon.table";
+import { TANIM_KomisyonUye } from "./tables/tanim-komisyon-uye.table";
+import { TANIM_Komisyon_Sablon } from "./tables/tanim-komisyon-sablon.table";
 
 // ============================================================================
 // 6. AMBAR VE DEPO YÖNETİMİ TANIMLARI
 // ============================================================================
-import { TANIM_Ambar } from "./tables/TANIM_Ambar";
+import { TANIM_Ambar } from "./tables/tanim-ambar.table";
 
 // ============================================================================
 // 7. ŞABLON VE YER TUTUCU (PLACEHOLDER) TANIMLARI
 // ============================================================================
-import { TANIM_Sablon } from "./tables/TANIM_Sablon";
-import { TANIM_Placeholder } from "./tables/TANIM_Placeholder";
-import { TANIM_AlimTuru_Sablon } from "./tables/TANIM_AlimTuru_Sablon";
-import { SABLON_Placeholder } from "./tables/SABLON_Placeholder";
+import { TANIM_Sablon } from "./tables/tanim-sablon.table";
+import { TANIM_Placeholder } from "./tables/tanim-placeholder.table";
+import { TANIM_AlimTuru_Sablon } from "./tables/tanim-alim-turu-sablon.table";
+import { SABLON_Placeholder } from "./tables/sablon-placeholder.table";
 
 // ============================================================================
 // 8. TEMİN DOSYASI VE İHALE SÜREÇ VERİLERİ (DATA_)
 // ============================================================================
-import { DATA_TeminDosyasi } from "./tables/DATA_TeminDosyasi";
-import { DATA_TeminKalem } from "./tables/DATA_TeminKalem";
-import { DATA_TeminFirma } from "./tables/DATA_TeminFirma";
-import { DATA_TeminKalemTeklif } from "./tables/DATA_TeminKalemTeklif";
-import { DATA_TeminKomisyon } from "./tables/DATA_TeminKomisyon";
-import { DATA_TeminBelge } from "./tables/DATA_TeminBelge";
-import { DATA_DosyaSablonVeri } from "./tables/DATA_DosyaSablonVeri";
-import { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
-import { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
-import { DATA_DosyaRevizyon } from "./tables/DATA_DosyaRevizyon";
-import { DATA_SablonDogrulama } from "./tables/DATA_SablonDogrulama";
+import { DATA_TeminDosyasi } from "./tables/data-temin-dosyasi.table";
+import { DATA_TeminKalem } from "./tables/data-temin-kalem.table";
+import { DATA_TeminFirma } from "./tables/data-temin-firma.table";
+import { DATA_TeminKalemTeklif } from "./tables/data-temin-kalem-teklif.table";
+import { DATA_TeminKomisyon } from "./tables/data-temin-komisyon.table";
+import { DATA_TeminBelge } from "./tables/data-temin-belge.table";
+import { DATA_DosyaSablonVeri } from "./tables/data-dosya-sablon-veri.table";
+import { DATA_TeminBelgeSnapshot } from "./tables/data-temin-belge-snapshot.table";
+import { DATA_TeminBelgeRevizyon } from "./tables/data-temin-belge-revizyon.table";
+import { DATA_DosyaRevizyon } from "./tables/data-dosya-revizyon.table";
+import { DATA_SablonDogrulama } from "./tables/data-sablon-dogrulama.table";
 import { ensureDocumentInstanceSchemaObjects } from "./migrations/schema-v54-document-instance";
 import { ensureSablonDogrulamaSchemaObjects } from "./migrations/schema-v55-sablon-dogrulama";
 import { ensureFieldEncryptionSchemaObjects } from "./migrations/schema-v57-field-encryption";
-import { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
-import { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
-import { DATA_IhaleDosyasi } from "./tables/DATA_IhaleDosyasi";
-import { DATA_IhaleKalem } from "./tables/DATA_IhaleKalem";
-import { DATA_IhaleFirma } from "./tables/DATA_IhaleFirma";
+import { DATA_IhtiyacRaporu } from "./tables/data-ihtiyac-raporu.table";
+import { DATA_IhtiyacRaporuKalem } from "./tables/data-ihtiyac-raporu-kalem.table";
+import { DATA_IhaleDosyasi } from "./tables/data-ihale-dosyasi.table";
+import { DATA_IhaleKalem } from "./tables/data-ihale-kalem.table";
+import { DATA_IhaleFirma } from "./tables/data-ihale-firma.table";
 
 // ============================================================================
 // 9. TAŞINIR (TİF) VE AMBAR STOK HAREKETLERİ (DATA_)
 // ============================================================================
-import { DATA_TIF } from "./tables/DATA_TIF";
-import { DATA_TIF_Kalem } from "./tables/DATA_TIF_Kalem";
-import { DATA_AmbarStok } from "./tables/DATA_AmbarStok";
-import { DATA_AmbarHareket } from "./tables/DATA_AmbarHareket";
+import { DATA_TIF } from "./tables/data-tif.table";
+import { DATA_TIF_Kalem } from "./tables/data-tif-kalem.table";
+import { DATA_AmbarStok } from "./tables/data-ambar-stok.table";
+import { DATA_AmbarHareket } from "./tables/data-ambar-hareket.table";
 
 // ============================================================================
 // 10. GÖREVLER, NOTLAR VE SERBEST KÜTÜPHANE VERİLERİ (DATA_)
 // ============================================================================
-import { DATA_NotVeGorev } from "./tables/DATA_NotVeGorev";
-import { DATA_KutuphaneGrup } from "./tables/DATA_KutuphaneGrup";
-import { DATA_KutuphaneBelge } from "./tables/DATA_KutuphaneBelge";
-import { DATA_KutuphaneBelgeSurum } from "./tables/DATA_KutuphaneBelgeSurum";
-import { DATA_KutuphaneYerTutucu } from "./tables/DATA_KutuphaneYerTutucu";
+import { DATA_NotVeGorev } from "./tables/data-not-ve-gorev.table";
+import { DATA_KutuphaneGrup } from "./tables/data-kutuphane-grup.table";
+import { DATA_KutuphaneBelge } from "./tables/data-kutuphane-belge.table";
+import { DATA_KutuphaneBelgeSurum } from "./tables/data-kutuphane-belge-surum.table";
+import { DATA_KutuphaneYerTutucu } from "./tables/data-kutuphane-yer-tutucu.table";
 
 // ============================================================================
 // 11. SİSTEM DENETİM VE GÜNLÜK KAYITLARI (LOG_)
 // ============================================================================
-import { LOG_SystemLog } from "./tables/LOG_SystemLog";
+import { LOG_SystemLog } from "./tables/log-system-log.table";
 
 import {
   CURRENT_SCHEMA_VERSION,
@@ -1169,16 +1169,16 @@ export function ensureIhaleCompatibilityViews(
 }
 
 export { CURRENT_SCHEMA_VERSION, getAppSchemaMax, runMigrations };
-export { TANIM_Placeholder } from "./tables/TANIM_Placeholder";
-export { TANIM_OlcuBirimi } from "./tables/TANIM_OlcuBirimi";
-export { TANIM_BirimDonusum } from "./tables/TANIM_BirimDonusum";
-export { DATA_KutuphaneGrup } from "./tables/DATA_KutuphaneGrup";
-export { DATA_KutuphaneBelge } from "./tables/DATA_KutuphaneBelge";
-export { DATA_KutuphaneBelgeSurum } from "./tables/DATA_KutuphaneBelgeSurum";
-export { DATA_KutuphaneYerTutucu } from "./tables/DATA_KutuphaneYerTutucu";
-export { DATA_TeminBelgeSnapshot } from "./tables/DATA_TeminBelgeSnapshot";
-export { DATA_TeminBelgeRevizyon } from "./tables/DATA_TeminBelgeRevizyon";
-export { DATA_SablonDogrulama } from "./tables/DATA_SablonDogrulama";
+export { TANIM_Placeholder } from "./tables/tanim-placeholder.table";
+export { TANIM_OlcuBirimi } from "./tables/tanim-olcu-birimi.table";
+export { TANIM_BirimDonusum } from "./tables/tanim-birim-donusum.table";
+export { DATA_KutuphaneGrup } from "./tables/data-kutuphane-grup.table";
+export { DATA_KutuphaneBelge } from "./tables/data-kutuphane-belge.table";
+export { DATA_KutuphaneBelgeSurum } from "./tables/data-kutuphane-belge-surum.table";
+export { DATA_KutuphaneYerTutucu } from "./tables/data-kutuphane-yer-tutucu.table";
+export { DATA_TeminBelgeSnapshot } from "./tables/data-temin-belge-snapshot.table";
+export { DATA_TeminBelgeRevizyon } from "./tables/data-temin-belge-revizyon.table";
+export { DATA_SablonDogrulama } from "./tables/data-sablon-dogrulama.table";
 export {
   ensureSablonDogrulamaSchemaObjects,
   runV55SablonDogrulamaMigration,
@@ -1192,19 +1192,19 @@ export {
   ensureDocumentInstanceSchemaObjects,
   runV54DocumentInstanceMigration,
 } from "./migrations/schema-v54-document-instance";
-export { DATA_IhtiyacRaporu } from "./tables/DATA_IhtiyacRaporu";
-export { DATA_IhtiyacRaporuKalem } from "./tables/DATA_IhtiyacRaporuKalem";
-export { TANIM_Firma } from "./tables/TANIM_Firma";
-export { TANIM_FirmaKisi } from "./tables/TANIM_FirmaKisi";
-export { TANIM_FirmaBankaHesabi } from "./tables/TANIM_FirmaBankaHesabi";
-export { TANIM_FirmaIletisimNotu } from "./tables/TANIM_FirmaIletisimNotu";
+export { DATA_IhtiyacRaporu } from "./tables/data-ihtiyac-raporu.table";
+export { DATA_IhtiyacRaporuKalem } from "./tables/data-ihtiyac-raporu-kalem.table";
+export { TANIM_Firma } from "./tables/tanim-firma.table";
+export { TANIM_FirmaKisi } from "./tables/tanim-firma-kisi.table";
+export { TANIM_FirmaBankaHesabi } from "./tables/tanim-firma-banka-hesabi.table";
+export { TANIM_FirmaIletisimNotu } from "./tables/tanim-firma-iletisim-notu.table";
 export {
   ensureFirmaSchemaObjects,
   isValidTurkishIban,
   normalizeIban,
   runV53FirmaExpansionMigration,
 } from "./migrations/schema-v53-firma-expansion";
-export { faturalar } from "./tables/faturalar";
+export { faturalar } from "./tables/faturalar.table";
 export {
   createKyselyClient,
   type CreateKyselyOptions,

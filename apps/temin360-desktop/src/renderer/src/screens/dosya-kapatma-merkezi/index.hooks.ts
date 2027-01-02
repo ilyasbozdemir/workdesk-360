@@ -445,6 +445,78 @@ export function useDosyaKapatmaMerkeziScreen() {
     setSelectedIds([]);
   }, []);
 
+  const selectableIds = useMemo(
+    () => sortedItems.map((item) => item.id),
+    [sortedItems],
+  );
+
+  const selectedOpenCount = useMemo(
+    () =>
+      sortedItems.filter((item) => selectedIds.includes(item.id) && !item.isLocked)
+        .length,
+    [sortedItems, selectedIds],
+  );
+
+  const selectedLockedCount = useMemo(
+    () =>
+      sortedItems.filter((item) => selectedIds.includes(item.id) && item.isLocked)
+        .length,
+    [sortedItems, selectedIds],
+  );
+
+  const selectedInViewCount = useMemo(
+    () => selectableIds.filter((id) => selectedIds.includes(id)).length,
+    [selectableIds, selectedIds],
+  );
+
+  const allSelectedInView =
+    selectableIds.length > 0 && selectedInViewCount === selectableIds.length;
+  const someSelectedInView =
+    selectedInViewCount > 0 && selectedInViewCount < selectableIds.length;
+
+  const hasActiveFilter = activeTab !== "all" || searchTerm.trim().length > 0;
+
+  const viewProps = useMemo(
+    () => ({
+      items: sortedItems,
+      printMap,
+      selectedIds,
+      selectableIds,
+      allSelectedInView,
+      someSelectedInView,
+      busyId,
+      sortKey,
+      sortDir,
+      onSortChange: handleSortChange,
+      onToggleSelect: toggleSelect,
+      onToggleSelectAll: toggleSelectAll,
+      onOpenDossier: handleOpenDossier,
+      onOpenPrintCenter: handleOpenPrintCenter,
+      onEditEkap: openEkapEditor,
+      onToggleLock: (item: DossierClosingItem) => void handleToggleLock(item),
+      onCloseAndLock: (item: DossierClosingItem) => void handleCloseAndLock(item),
+    }),
+    [
+      sortedItems,
+      printMap,
+      selectedIds,
+      selectableIds,
+      allSelectedInView,
+      someSelectedInView,
+      busyId,
+      sortKey,
+      sortDir,
+      handleSortChange,
+      toggleSelect,
+      toggleSelectAll,
+      handleOpenDossier,
+      handleOpenPrintCenter,
+      openEkapEditor,
+      handleToggleLock,
+      handleCloseAndLock,
+    ],
+  );
+
   return {
     loading,
     busyId,
@@ -477,6 +549,13 @@ export function useDosyaKapatmaMerkeziScreen() {
     filteredItems,
     sortedItems,
     filterTabs,
+    selectableIds,
+    selectedOpenCount,
+    selectedLockedCount,
+    allSelectedInView,
+    someSelectedInView,
+    hasActiveFilter,
+    viewProps,
     loadDossiers,
     handleNormalizeTeminNos,
     handleOpenDossier,

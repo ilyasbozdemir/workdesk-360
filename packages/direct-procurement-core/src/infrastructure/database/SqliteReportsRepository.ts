@@ -198,7 +198,14 @@ export class SqliteReportsRepository {
           const harcamalar = await this.sqlExecutor.query<{ kod: string; toplam: number }>(
             `SELECT
               COALESCE(d.odenek_kalemi, d.odenek_tertibi, '03.2.1.01') as kod,
-              SUM(COALESCE((SELECT SUM(miktar * birim_fiyat) FROM DATA_TeminKalem WHERE (temin_dosya_id = d.id OR dosya_id = d.id)), 0)) as toplam
+              SUM(COALESCE(
+                (SELECT ROUND(tf.teklif_toplami_try_kurus / 100.0, 2)
+                 FROM DATA_TeminFirma tf
+                 WHERE tf.temin_dosya_id = d.id AND tf.teklif_durumu = 'Kazandı' AND COALESCE(tf.teklif_toplami_try_kurus, 0) > 0
+                 LIMIT 1),
+                d.yaklasik_maliyet,
+                0
+              )) as toplam
              FROM DATA_TeminDosyasi d
              WHERE (d.is_deleted = 0 OR d.is_deleted IS NULL)
                AND (d.butce_yili = ? OR d.tarih LIKE ?)

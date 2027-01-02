@@ -9,10 +9,11 @@ import { NeedItem } from "../../domain/file/NeedItem";
 import { DIRECT_PROCUREMENT_PROFILE } from "../../domain/profile/profiles";
 import { DomainError } from "@worksuite-360/core";
 import { lineTotal } from "../../domain/numeric";
+import { tlToCentsExact } from "../../domain/pricing/DossierPricingEvaluator";
 import { TeminPreferencesStore } from "./TeminPreferencesStore";
 import type { ItemRef } from "./mappers/AcceptanceJsonMapper";
 
-const toMoney = (tl: number): Money => Money.fromCents(Math.round(tl * 100));
+const toMoney = (tl: number): Money => Money.fromCents(tlToCentsExact(tl));
 const toTL = (m: Money): number => m.toCentsNumber() / 100;
 
 /**
@@ -175,7 +176,7 @@ export class SqliteFileRepository implements FileRepository {
       }
     }
     for (const [bidderId, total] of perBidder) {
-      const kurus = Math.round(toTL(total) * 100);
+      const kurus = total.toCentsNumber();
       tx.push({
         sql:
           "UPDATE DATA_TeminFirma SET teklif_toplami_kurus = ?, teklif_toplami_try_kurus = CASE WHEN COALESCE(para_birimi, 'TRY') = 'TRY' THEN ? ELSE ROUND(? * COALESCE(kur, 1)) END, teklif_durumu = CASE WHEN teklif_durumu = 'Kazandı' THEN 'Kazandı' ELSE 'Teklif Verdi' END WHERE id = ? AND temin_dosya_id = ?",

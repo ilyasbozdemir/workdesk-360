@@ -158,11 +158,7 @@ export function registerRemoteSyncIpcHandlers(): void {
     ) => {
       validateIpcSender(event, 'app:send-bug-report')
       try {
-        const host = getSmtpSetting('smtpHost', 'smtp_host')
-        const portStr = getSmtpSetting('smtpPort', 'smtp_port')
-        const user = getSmtpSetting('smtpUser', 'smtp_user')
-        const pass = getSmtpSetting('smtpPass', 'smtp_pass')
-        const secureStr = getSmtpSetting('smtpSecure', 'smtp_secure')
+        const smtp = getSmtpProfileConfig('default')
 
         const devEmail = 'bozdemir.ib70@gmail.com'
         const recipients = [devEmail]
@@ -225,25 +221,20 @@ export function registerRemoteSyncIpcHandlers(): void {
         `
 
         // Eğer SMTP yapılandırılmışsa, e-posta gönder
-        if (host && user && pass) {
-          const port = parseInt(portStr) || 587
-          const userSecure = secureStr === 'true'
-          const actualSecure =
-            port === 465 ? true : port === 587 || port === 25 || port === 2525 ? false : userSecure
-
+        if (smtp.host && smtp.user && smtp.pass) {
           const transporter = nodemailer.createTransport({
-            host: host,
-            port: port,
-            secure: actualSecure,
-            auth: { user, pass }
+            host: smtp.host,
+            port: smtp.port,
+            secure: smtp.secure,
+            auth: { user: smtp.user, pass: smtp.pass }
           })
 
           await transporter.sendMail({
-            from: `"TEMİN 360 Kullanıcı Bildirimi" <${user}>`,
-            replyTo: report.contactEmail || user,
+            from: `"TEMİN 360 Kullanıcı Bildirimi" <${smtp.user}>`,
+            replyTo: report.contactEmail || smtp.user,
             to: recipients.join(', '),
             subject: `[TEMİN 360 ${report.category || 'Öneri / Bildirim'}] ${report.title}`,
-            text: `TEMİN 360 Kullanıcı Bildirimi\n\nGönderen Hesap: ${report.contactEmail || user}\nKategori: ${report.category}\nBaşlık: ${report.title}\n\nMesaj / Öneri:\n${report.description}`,
+            text: `TEMİN 360 Kullanıcı Bildirimi\n\nGönderen Hesap: ${report.contactEmail || smtp.user}\nKategori: ${report.category}\nBaşlık: ${report.title}\n\nMesaj / Öneri:\n${report.description}`,
             html: formattedHtml
           })
 

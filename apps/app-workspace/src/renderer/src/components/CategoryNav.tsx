@@ -34,19 +34,24 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
   plannedCount
 }) => {
   return (
-    <div className="space-y-4 mb-6">
-      {/* State Filter Buttons */}
+    <div className="space-y-3">
+      {/* Segmented State Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div
+          style={{
+            backgroundColor: 'var(--theme-bg-200)',
+            borderColor: 'var(--theme-border-100)'
+          }}
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border shadow-2xs"
+        >
           <button
             onClick={() => onSelectState('all')}
             style={{
               backgroundColor:
-                selectedState === 'all' ? 'var(--theme-primary)' : 'var(--theme-bg-200)',
-              color: selectedState === 'all' ? '#ffffff' : 'var(--theme-text-100)',
-              borderColor: 'var(--theme-border-100)'
+                selectedState === 'all' ? 'var(--theme-primary)' : 'transparent',
+              color: selectedState === 'all' ? '#ffffff' : 'var(--theme-text-200)'
             }}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors shadow-sm"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
           >
             Tümü ({totalCount})
           </button>
@@ -56,19 +61,15 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
               backgroundColor:
                 selectedState === 'installed'
                   ? 'var(--theme-badge-installed-bg)'
-                  : 'var(--theme-bg-200)',
+                  : 'transparent',
               color:
                 selectedState === 'installed'
                   ? 'var(--theme-badge-installed-text)'
-                  : 'var(--theme-text-100)',
-              borderColor:
-                selectedState === 'installed'
-                  ? 'var(--theme-badge-installed-border)'
-                  : 'var(--theme-border-100)'
+                  : 'var(--theme-text-200)'
             }}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors shadow-sm flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Yüklü / Hazır ({installedCount})
           </button>
           <button
@@ -77,26 +78,22 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
               backgroundColor:
                 selectedState === 'planned'
                   ? 'var(--theme-badge-planned-bg)'
-                  : 'var(--theme-bg-200)',
+                  : 'transparent',
               color:
                 selectedState === 'planned'
                   ? 'var(--theme-badge-planned-text)'
-                  : 'var(--theme-text-100)',
-              borderColor:
-                selectedState === 'planned'
-                  ? 'var(--theme-badge-planned-border)'
-                  : 'var(--theme-border-100)'
+                  : 'var(--theme-text-200)'
             }}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors shadow-sm flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5"
           >
-            <span className="w-2 h-2 rounded-full bg-sky-500" />
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
             Geliştirilmekte / Planlanan ({plannedCount})
           </button>
         </div>
       </div>
 
       {/* Category Pills Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
         {CATEGORIES.map((cat) => {
           const isActive = selectedCategory === cat.id
           return (
@@ -104,11 +101,11 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
               key={cat.id}
               onClick={() => onSelectCategory(cat.id)}
               style={{
-                backgroundColor: isActive ? 'var(--theme-bg-300)' : 'transparent',
-                color: isActive ? 'var(--theme-text-100)' : 'var(--theme-text-200)',
-                borderColor: isActive ? 'var(--theme-primary)' : 'var(--theme-border-100)'
+                backgroundColor: isActive ? 'var(--theme-text-100)' : 'var(--theme-bg-200)',
+                color: isActive ? 'var(--theme-bg-200)' : 'var(--theme-text-200)',
+                borderColor: isActive ? 'var(--theme-text-100)' : 'var(--theme-border-100)'
               }}
-              className="px-3 py-1 rounded-full text-xs whitespace-nowrap border transition-all font-medium hover:border-sky-500"
+              className="px-3 py-1.5 rounded-full text-[11px] whitespace-nowrap border transition-all font-medium hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-sky-400"
             >
               {cat.label}
             </button>

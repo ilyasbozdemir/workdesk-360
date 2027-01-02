@@ -1,14 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   Lock,
   LockOpen,
   Save,
   ShieldCheck,
 } from "lucide-react";
+import { APP_ROUTES } from "../../../../../constants/routeConstants";
+import { useTabStore } from "../../../../../store/tabStore";
 import { getProcurementClient } from "../../../../../services/procurement/procurementClient";
 import { formatTRY } from "../../../../../utils/formatters";
 import { AktarimDurumBadge } from "../../../../dosyalar/components/Badges";
@@ -45,6 +49,14 @@ export function EksiklerTabView({
   onSelectTab,
   onOpenPiyasaSection,
 }: EksiklerTabViewProps): React.JSX.Element {
+  const navigate = useNavigate();
+  const addTab = useTabStore((s) => s.addTab);
+
+  const handleOpenClosingCenter = (): void => {
+    addTab(APP_ROUTES.DOSYA_KAPATMA_MERKEZI);
+    void navigate({ to: APP_ROUTES.DOSYA_KAPATMA_MERKEZI });
+  };
+
   const analysis = useMemo(() => {
     if (!activeDosya) return null;
     return analyzeClosingDossier(activeDosya, new Date());
@@ -333,35 +345,47 @@ export function EksiklerTabView({
           </div>
         </div>
 
-        {analysis.isLocked ? (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            disabled={busyClosing || !dosyaId}
-            onClick={() => void handleToggleLock()}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-xs font-bold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            onClick={handleOpenClosingCenter}
+            title="Dosya Kapatma & EKAP Hazırlık Merkezini aç"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-white hover:bg-indigo-50 dark:bg-slate-900 dark:hover:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
-            {busyClosing ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <LockOpen className="w-3.5 h-3.5" />
-            )}
-            <span>Kilidi Aç</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Kapatma Merkezi</span>
           </button>
-        ) : (
-          <button
-            type="button"
-            disabled={busyClosing || !dosyaId}
-            onClick={() => void handleCloseAndLock()}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-bold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-          >
-            {busyClosing ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Lock className="w-3.5 h-3.5" />
-            )}
-            <span>Kapat &amp; Kilitle</span>
-          </button>
-        )}
+
+          {analysis.isLocked ? (
+            <button
+              type="button"
+              disabled={busyClosing || !dosyaId}
+              onClick={() => void handleToggleLock()}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-xs font-bold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              {busyClosing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <LockOpen className="w-3.5 h-3.5" />
+              )}
+              <span>Kilidi Aç</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busyClosing || !dosyaId}
+              onClick={() => void handleCloseAndLock()}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-bold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              {busyClosing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Lock className="w-3.5 h-3.5" />
+              )}
+              <span>Kapat &amp; Kilitle</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {actionMsg && (

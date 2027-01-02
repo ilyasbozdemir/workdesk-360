@@ -113,7 +113,7 @@ describe("hbsDataProjector", () => {
   });
 
   it("reconcileDataWithHeader boş alanları tamamlar ve dosyaTarihi biçimini TR olarak eşitler", () => {
-    const reconciled = reconcileDataWithHeader(
+    const reconciled = reconcileDataWithHeader<Record<string, unknown>>(
       {
         birimId: null,
         butceYili: null,

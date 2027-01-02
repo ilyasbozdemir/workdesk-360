@@ -50,6 +50,10 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
     "@dt/database": "workspace:*",
+    "@ibozdemirdev/finance-math": "workspace:*",
+    "@ibozdemirdev/formula-engine": "workspace:*",
+    "@ibozdemirdev/sqlite-app-kit": "workspace:*",
+    "@ibozdemirdev/tr-utils": "workspace:*",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@google/genai": "^2.8.0",
@@ -78,6 +82,7 @@
     "@worksuite-360/export": "workspace:*",
     "@worksuite-360/telemetry-node": "workspace:*",
     "@worksuite-360/telemetry-client": "workspace:*",
+    "@worksuite-360/ui": "workspace:*",
     "@temin360/template-platform": "workspace:*",
     "adm-zip": "^0.5.17",
     "better-sqlite3": "^12.10.0",

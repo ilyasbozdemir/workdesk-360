@@ -246,6 +246,8 @@ describe('Faz 1.2: winnerSyncService (Kazanan Firma Senkronizasyonu & Güvenlik)
             { temin_firma_id: 20, master_firma_id: 200, unvan: 'Örnek Firma B', kazandi_mi: 0, teklif_toplami: 5000 }
           ]
         })
+        // items
+        .mockResolvedValueOnce({ success: true, data: [] })
         // bids
         .mockResolvedValueOnce({ success: true, data: [] })
         // snapshot
@@ -286,6 +288,8 @@ describe('Faz 1.2: winnerSyncService (Kazanan Firma Senkronizasyonu & Güvenlik)
             { temin_firma_id: 20, master_firma_id: 200, unvan: 'En Ucuz Firma', kazandi_mi: 0, teklif_toplami: 3500 }
           ]
         })
+        // items
+        .mockResolvedValueOnce({ success: true, data: [] })
         // bids
         .mockResolvedValueOnce({ success: true, data: [] })
         // snapshot (yok)
@@ -318,6 +322,8 @@ describe('Faz 1.2: winnerSyncService (Kazanan Firma Senkronizasyonu & Güvenlik)
             { temin_firma_id: 15, master_firma_id: 150, unvan: 'Tek İstekli Ltd.', kazandi_mi: 0, teklif_toplami: 0 }
           ]
         })
+        // items
+        .mockResolvedValueOnce({ success: true, data: [] })
         // bids
         .mockResolvedValueOnce({ success: true, data: [] })
         // snapshot (yok)

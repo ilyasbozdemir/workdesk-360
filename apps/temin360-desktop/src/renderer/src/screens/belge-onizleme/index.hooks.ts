@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import {
   type DocumentPreviewTab,
   type DocumentSource,
@@ -17,7 +17,10 @@ import {
 
 /** editorState ve auto-resolved persistentDocumentId'yi dışarıda bırakarak
  *  tab kimlik ve görünüm parmak izini üretir. */
-function selectTabIdentityFingerprint(tabs: DocumentPreviewTab[], activeTabId: string | null): string {
+function selectTabIdentityFingerprint(
+  tabs: DocumentPreviewTab[],
+  activeTabId: string | null
+): string {
   return (
     tabs
       .map(
@@ -46,8 +49,8 @@ export interface UseBelgeOnizlemeScreenResult {
 export function useBelgeOnizlemeScreen(): UseBelgeOnizlemeScreenResult {
   // tabs'i doğrudan izleme! editorState her formData değişiminde yeni obje alır;
   // fingerprint selector sadece kimlik alanları değişince yeni değer döndürür.
-  const tabIdentityFingerprint = useGlobalDocumentPreviewStore(
-    (s) => selectTabIdentityFingerprint(s.tabs, s.activeTabId)
+  const tabIdentityFingerprint = useGlobalDocumentPreviewStore((s) =>
+    selectTabIdentityFingerprint(s.tabs, s.activeTabId)
   )
   const activeTabId = useGlobalDocumentPreviewStore((s) => s.activeTabId)
   const isBalloon = useGlobalDocumentPreviewStore((s) => s.isBalloon)
@@ -57,15 +60,12 @@ export function useBelgeOnizlemeScreen(): UseBelgeOnizlemeScreenResult {
   const openDocument = useGlobalDocumentPreviewStore((s) => s.openDocument)
   const closeDocument = useGlobalDocumentPreviewStore((s) => s.closeDocument)
 
-  // tabs referansını fingerprint değişince store'dan anlık oku ve sabit tut —
+  // tabs referansını yalnızca fingerprint değiştiğinde store'dan anlık oku —
   // editorState güncellemelerinde ne abonelik tetiklenir ne yeni dizi referansı gelir.
-  const tabsRef = useRef<DocumentPreviewTab[]>(useGlobalDocumentPreviewStore.getState().tabs)
-  const prevFingerprintRef = useRef(tabIdentityFingerprint)
-  if (prevFingerprintRef.current !== tabIdentityFingerprint) {
-    prevFingerprintRef.current = tabIdentityFingerprint
-    tabsRef.current = useGlobalDocumentPreviewStore.getState().tabs
-  }
-  const stableTabs = tabsRef.current
+  const stableTabs = useMemo(() => {
+    void tabIdentityFingerprint
+    return useGlobalDocumentPreviewStore.getState().tabs
+  }, [tabIdentityFingerprint])
   const activeTabPath = useTabStore((s) => s.activeTabPath)
   const closeAppTab = useTabStore((s) => s.closeTab)
   const storeActiveDosyaId = useWorkspaceStore((s) => s.activeDosyaId)
@@ -105,10 +105,10 @@ export function useBelgeOnizlemeScreen(): UseBelgeOnizlemeScreenResult {
   const handleSwitchTab = useCallback(
     (tabId: string): void => {
       switchTab(tabId)
-      const target = stableTabs.find((t) => t.tabId === tabId)
+      const target = useGlobalDocumentPreviewStore.getState().tabs.find((t) => t.tabId === tabId)
       syncBelgeOnizlemeTabLabel(activeTabPath, target)
     },
-    [switchTab, stableTabs, activeTabPath]
+    [switchTab, activeTabPath]
   )
 
   const handleCloseInnerTab = useCallback(

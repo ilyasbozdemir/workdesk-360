@@ -1,5 +1,5 @@
-import React, { lazy, useEffect, useState } from "react";
-import { Info } from "lucide-react";
+import React, { lazy, useEffect, useMemo, useState } from "react";
+import { DesktopFooter, type DesktopFooterMetaItem } from "@worksuite-360/ui";
 import packageJson from "../../../../../package.json";
 import { useWorkspaceStore } from "../../store/workspaceStore";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -68,87 +68,44 @@ export function Footer(): React.JSX.Element {
     };
   }, []);
 
+  const metaItems = useMemo<DesktopFooterMetaItem[]>(() => {
+    const items: DesktopFooterMetaItem[] = [];
+    if (activeDosyaId && eButceKodu) {
+      items.push({ label: "Bütçe", value: eButceKodu, mono: true });
+    } else if (!activeDosyaId && activeMeta?.updated_at) {
+      items.push({
+        label: "Son Güncelleme",
+        value: new Date(activeMeta.updated_at).toLocaleString("tr-TR"),
+      });
+    }
+    return items;
+  }, [activeDosyaId, eButceKodu, activeMeta?.updated_at]);
+
   return (
-    <footer className="h-8 shrink-0 bg-slate-100 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800/80 px-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 select-none z-40">
-      <div className="flex items-center space-x-2">
-        {fileName && (
-          <button
-            type="button"
-            onClick={() => addTab("/dosya/veritabani")}
-            title="Veritabanı & Dosya Bilgileri"
-            className="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[200px] hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer hover:underline"
-          >
-            📄 {fileName}
-          </button>
-        )}
-        {activeDosyaId && (
-          <>
-            <span className="w-px h-3 bg-slate-300 dark:bg-slate-750"></span>
-            {institutionName && (
-              <span className="truncate max-w-[150px]" title={institutionName}>
-                🏢 {institutionName}
-              </span>
-            )}
-            {eButceKodu && (
-              <>
-                <span className="w-px h-3 bg-slate-300 dark:bg-slate-750">
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="font-bold text-[9px] uppercase text-slate-450 dark:text-slate-500 tracking-wider">
-                    Bütçe:
-                  </span>
-                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-305">
-                    {eButceKodu}
-                  </span>
-                </span>
-              </>
-            )}
-          </>
-        )}
-        {!activeDosyaId && activeMeta?.updated_at && (
-          <>
-            <span className="w-px h-3 bg-slate-300 dark:bg-slate-705"></span>
-            <span className="text-slate-650 dark:text-slate-400">
-              Son Güncelleme:{" "}
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                {new Date(activeMeta.updated_at).toLocaleString("tr-TR")}
-              </span>
-            </span>
-          </>
-        )}
-      </div>
-
-      <div className="flex items-center justify-center">
-        <GoogleDriveFooterWidget />
-      </div>
-
-      <div className="flex items-center space-x-2">
-        {/* Birleşik Ağ & Bulut İşlemleri */}
-        <SyncPopover
-          placement="footer"
-          localIp={localIp}
-          onOpenNetworkSync={() => setShowNetwork(true)}
-        />
-
-        {/* Hakkında & Sürüm Bilgisi */}
-        <button
-          type="button"
-          onClick={() => setShowAbout(true)}
-          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer hover:bg-slate-200/80 dark:hover:bg-slate-800"
-          title={`Hakkında & Lisans (v${appVersion})`}
-        >
-          <Info className="w-3.5 h-3.5" />
-          <span>Hakkında</span>
-          <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
-            v{appVersion}
-          </span>
-        </button>
-      </div>
+    <>
+      <DesktopFooter
+        fileName={fileName || undefined}
+        fileTitle="Veritabanı & Dosya Bilgileri"
+        onFileClick={fileName ? () => addTab("/dosya/veritabani") : undefined}
+        institutionName={activeDosyaId ? institutionName || undefined : undefined}
+        metaItems={metaItems}
+        center={<GoogleDriveFooterWidget />}
+        right={
+          <SyncPopover
+            placement="footer"
+            localIp={localIp}
+            onOpenNetworkSync={() => setShowNetwork(true)}
+          />
+        }
+        version={appVersion}
+        aboutLabel="Hakkında"
+        onAboutClick={() => setShowAbout(true)}
+      />
 
       <AboutModal isOpen={showAbout} onClose={() => setShowAbout(false)} />
-      {showNetwork && <NetworkSyncModal
-        onClose={() => setShowNetwork(false)}
-      />}
-    </footer>
+      {showNetwork && (
+        <NetworkSyncModal onClose={() => setShowNetwork(false)} />
+      )}
+    </>
   );
 }

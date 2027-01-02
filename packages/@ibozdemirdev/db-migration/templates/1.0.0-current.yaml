@@ -1,0 +1,25 @@
+app: 1.0.0-current
+suite: my-suite
+apps:
+  my-desktop-app: 1.0.0-beta.1
+schema_min: 1
+schema_max: 2
+release_date: "2026-01-01"
+changes:
+  - schema: 1
+    type: init
+    description: "Initial schema tables"
+    tables_added:
+      - users
+    raw_sql:
+      - "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL);"
+  - schema: 2
+    type: update
+    description: "Add email column to users"
+    columns_added:
+      - table: users
+        column: email
+        sqlType: TEXT
+        defaultValue: ""
+    raw_sql:
+      - "ALTER TABLE users ADD COLUMN email TEXT DEFAULT '';"

@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react'
 import { Calculator, FilePlus2, CheckCircle2, AlertCircle } from 'lucide-react'
-import { formatKurus, tlToKurus, type PlanTipi } from '../../../shared/types'
+import { formatKurus, type PlanTipi } from '../../../shared/types'
+import {
+  calculateTaxDeductionSummary,
+  parseTurkishMoney
+} from '@temin360/direct-procurement-core'
 
 interface Props {
   planTipi: PlanTipi
@@ -17,15 +21,23 @@ export const TaxDeductionsScreen: React.FC<Props> = ({ planTipi, onCreatedDraft 
   const [status, setStatus] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
 
   const calc = useMemo(() => {
-    const matrah = tlToKurus(brutInput)
-    const kdv = Math.round((matrah * kdvOran) / 100)
-    const brut = matrah + kdv
-    const damga = damgaAktif ? Math.round(matrah * 0.00948) : 0
-    const kararPulu = kararPuluAktif ? Math.round(matrah * 0.00569) : 0
-    const tevkifat = tevkifatPay > 0 ? Math.round((kdv * tevkifatPay) / 10) : 0
-    const toplamKesinti = damga + kararPulu + tevkifat
-    const netOdenecek = brut - toplamKesinti
-    return { matrah, kdv, brut, damga, kararPulu, tevkifat, toplamKesinti, netOdenecek }
+    const summary = calculateTaxDeductionSummary({
+      matrah: parseTurkishMoney(brutInput),
+      kdvOrani: kdvOran,
+      tevkifatPay,
+      odemeDamgaVergisiUygula: damgaAktif,
+      kararPuluUygula: kararPuluAktif
+    })
+    return {
+      matrah: summary.matrah.toCentsNumber(),
+      kdv: summary.kdv.toCentsNumber(),
+      brut: summary.brut.toCentsNumber(),
+      damga: summary.odemeDamgaVergisi.toCentsNumber(),
+      kararPulu: summary.kararPulu.toCentsNumber(),
+      tevkifat: summary.tevkifEdilenKdv.toCentsNumber(),
+      toplamKesinti: summary.toplamKesinti.toCentsNumber(),
+      netOdenecek: summary.netOdenecek.toCentsNumber()
+    }
   }, [brutInput, kdvOran, tevkifatPay, damgaAktif, kararPuluAktif])
 
   const handleCreateOebDraft = async () => {

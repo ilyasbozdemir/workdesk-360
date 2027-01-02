@@ -207,6 +207,7 @@ const allowedChannels = new Set([
   // Shell
   'shell:openExternal',
   'shell:openPath',
+  'shell:showItemInFolder',
   'open-external-url',
   'open-external',
   // MinIO / Storage

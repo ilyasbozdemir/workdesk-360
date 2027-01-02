@@ -12,6 +12,7 @@ import {
   EksiklerTabView,
   OzetDashboardView,
   SurecTabView,
+  TasinirAmbarTabView,
   TekliflerTabView,
 } from "./views";
 import { ButceSorgusuTakipCard } from "../../sub-screens/DosyaAsamalari/HazirlikVeIhtiyac/components/ButceSorgusuTakipCard";
@@ -163,6 +164,16 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
     komisyon: () => (
       <DosyaDetayKomisyonPanel dosyaId={dosyaId} onOpenDoc={onOpenDoc} />
     ),
+    tasinir: () => (
+      <TasinirAmbarTabView
+        dosyaId={dosyaId}
+        dosyaNo={dosyaNo}
+        baslik={baslik}
+        kalemler={kalemler}
+        docs={docs}
+        onOpenDoc={onOpenDoc}
+      />
+    ),
     notlar: () => (
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {notlarSlot || (
@@ -236,6 +247,7 @@ export function DosyaDetayV2(props: DosyaDetayV2Props): React.JSX.Element {
         <V2TabBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          tur={tur}
           missingCount={missingCount}
         />
 

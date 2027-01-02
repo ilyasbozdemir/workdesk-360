@@ -1,26 +1,30 @@
 import React from "react";
 import { cn } from "../../../../../utils/cn";
-import { V2_TABS } from "../index.constants";
+import { getVisibleV2Tabs, type DosyaAlimTuru } from "../index.constants";
 import type { V2Tab } from "../index.types";
 
 export interface V2TabBarProps {
   activeTab: V2Tab;
   onSelectTab: (tab: V2Tab) => void;
+  tur: DosyaAlimTuru;
   missingCount?: number;
 }
 
 export function V2TabBar({
   activeTab,
   onSelectTab,
+  tur,
   missingCount = 0,
 }: V2TabBarProps): React.JSX.Element {
+  const visibleTabs = getVisibleV2Tabs(tur);
+
   return (
     <div className="w-full min-w-0 overflow-hidden border-b border-slate-200 dark:border-slate-800">
       <nav
         aria-label="Dosya sekmeleri"
         className="flex flex-nowrap items-center gap-0.5 sm:gap-1 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-mandatory pb-px pt-2 [scrollbar-width:thin]"
       >
-        {V2_TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const TabIcon = tab.icon;
           const isActive = activeTab === tab.id;
           return (

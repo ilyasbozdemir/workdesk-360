@@ -14,8 +14,12 @@ const schemaPath = path.join(rootDir, "packages/database/src/kysely/schema.ts");
 
 const tableFiles = fs
   .readdirSync(tablesDir)
-  .filter((f) => f.endsWith(".ts") && f !== "templateVariables.ts")
-  .map((f) => f.replace(/\.ts$/, ""));
+  .filter((f) => f.endsWith(".table.ts"))
+  .map((f) => {
+    const content = fs.readFileSync(path.join(tablesDir, f), "utf8");
+    const match = content.match(/name:\s*['"]([a-zA-Z0-9_]+)['"]/);
+    return match ? match[1] : f.replace(/\.table\.ts$/, "");
+  });
 
 const schemaContent = fs.readFileSync(schemaPath, "utf8");
 const missingInKysely = tableFiles.filter(

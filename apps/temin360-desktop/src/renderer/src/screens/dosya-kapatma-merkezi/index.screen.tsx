@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { useDosyaKapatmaMerkeziScreen } from "./index.hooks";
 import { ClosingHeaderCard } from "./components/ClosingHeaderCard";
 import { ClosingStatusBanner } from "./components/ClosingStatusBanner";
@@ -40,78 +40,24 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
     setEkapSentInput,
     closingInfo,
     timingBadge,
-    printMap,
     stats,
     sortedItems,
     filterTabs,
+    selectableIds,
+    selectedOpenCount,
+    selectedLockedCount,
+    allSelectedInView,
+    hasActiveFilter,
+    viewProps,
     loadDossiers,
     handleNormalizeTeminNos,
-    handleOpenDossier,
-    handleOpenPrintCenter,
-    handleToggleLock,
-    handleCloseAndLock,
     handleBulkCloseAndLock,
     handleBulkUnlock,
-    openEkapEditor,
     closeEkapEditor,
     saveEkapInfo,
-    toggleSelect,
     toggleSelectAll,
     clearSelection,
   } = useDosyaKapatmaMerkeziScreen();
-
-  const selectableIds = useMemo(
-    () => sortedItems.map((item) => item.id),
-    [sortedItems],
-  );
-
-  const selectedOpenCount = useMemo(
-    () =>
-      sortedItems.filter((item) => selectedIds.includes(item.id) && !item.isLocked)
-        .length,
-    [sortedItems, selectedIds],
-  );
-
-  const selectedLockedCount = useMemo(
-    () =>
-      sortedItems.filter((item) => selectedIds.includes(item.id) && item.isLocked)
-        .length,
-    [sortedItems, selectedIds],
-  );
-
-  const selectedInViewCount = useMemo(
-    () => selectableIds.filter((id) => selectedIds.includes(id)).length,
-    [selectableIds, selectedIds],
-  );
-
-  const allSelectedInView =
-    selectableIds.length > 0 && selectedInViewCount === selectableIds.length;
-  const someSelectedInView =
-    selectedInViewCount > 0 && selectedInViewCount < selectableIds.length;
-
-  const hasActiveFilter = activeTab !== "all" || searchTerm.trim().length > 0;
-
-  const viewProps = {
-    items: sortedItems,
-    printMap,
-    selectedIds,
-    selectableIds,
-    allSelectedInView,
-    someSelectedInView,
-    busyId,
-    sortKey,
-    sortDir,
-    onSortChange: handleSortChange,
-    onToggleSelect: toggleSelect,
-    onToggleSelectAll: toggleSelectAll,
-    onOpenDossier: handleOpenDossier,
-    onOpenPrintCenter: handleOpenPrintCenter,
-    onEditEkap: openEkapEditor,
-    onToggleLock: (item: Parameters<typeof handleToggleLock>[0]) =>
-      void handleToggleLock(item),
-    onCloseAndLock: (item: Parameters<typeof handleCloseAndLock>[0]) =>
-      void handleCloseAndLock(item),
-  };
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-412.5 mx-auto pb-12 text-slate-800 dark:text-slate-100">
@@ -170,19 +116,19 @@ export default function DosyaKapatmaMerkeziScreen(): React.JSX.Element {
       />
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-        {loading ? (
-          <ClosingLoadingState viewMode={viewMode} />
-        ) : sortedItems.length === 0 ? (
-          <ClosingEmptyState
-            hasActiveFilter={hasActiveFilter}
-            onClearFilters={() => {
-              setActiveTab("all");
-              setSearchTerm("");
-            }}
-          />
-        ) : (
-          <ClosingViewProvider viewMode={viewMode} viewProps={viewProps} />
-        )}
+        {loading
+          ? <ClosingLoadingState viewMode={viewMode} />
+          : sortedItems.length === 0
+          ? (
+            <ClosingEmptyState
+              hasActiveFilter={hasActiveFilter}
+              onClearFilters={() => {
+                setActiveTab("all");
+                setSearchTerm("");
+              }}
+            />
+          )
+          : <ClosingViewProvider viewMode={viewMode} viewProps={viewProps} />}
       </div>
 
       <EkapEditorModal

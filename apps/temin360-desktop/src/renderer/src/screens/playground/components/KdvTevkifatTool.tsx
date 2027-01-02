@@ -9,20 +9,22 @@ import { formatTL as formatCurrency } from '@renderer/utils/formatters'
 export function KdvTevkifatTool(): React.JSX.Element {
   const [kdvTutarInput, setKdvTutarInput] = useState<string>('100000')
   const [kdvOrani, setKdvOrani] = useState<number>(20)
-  const [selectedTevkifatKod, setSelectedTevkifatKod] = useState<string>('5/10')
+  const [selectedTevkifatKod, setSelectedTevkifatKod] = useState<string>('yemek_servis')
   const [tutarTuru, setTutarTuru] = useState<'HARIC' | 'DAHIL'>('HARIC')
 
   const kdvTevkifatSonuc = useMemo(() => {
     const tutar = parseFloat(kdvTutarInput.replace(',', '.')) || 0
     const secilenTevkifat =
-      TEVKIFAT_ORANLARI.find((t) => t.kod === selectedTevkifatKod) || TEVKIFAT_ORANLARI[0]
+      TEVKIFAT_ORANLARI.find((t) => t.id === selectedTevkifatKod || t.kod === selectedTevkifatKod) ||
+      TEVKIFAT_ORANLARI[0]
 
     return calculateKdvTevkifat({
       tutar,
       kdvOrani,
       tevkifatPay: secilenTevkifat.pay,
       tevkifatPayda: secilenTevkifat.payda,
-      tutarTuru
+      tutarTuru,
+      ruleId: secilenTevkifat.id
     })
   }, [kdvTutarInput, kdvOrani, selectedTevkifatKod, tutarTuru])
 
@@ -112,7 +114,7 @@ export function KdvTevkifatTool(): React.JSX.Element {
             className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
           >
             {TEVKIFAT_ORANLARI.map((item) => (
-              <option key={item.kod} value={item.kod}>
+              <option key={item.id ?? item.kod} value={item.id ?? item.kod}>
                 {item.ad} — ({item.aciklama})
               </option>
             ))}

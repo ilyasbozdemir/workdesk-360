@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "packages/@ibozdemirdev/*"
 
 allowBuilds:
   '@google/genai': true

@@ -2,7 +2,6 @@ import { DirectProcurementFile } from "../../domain/file/DirectProcurementFile";
 import type {
   EventPublisher,
   FileRepository,
-  RateProvider,
 } from "../ports";
 import { DomainError } from "@worksuite-360/core";
 

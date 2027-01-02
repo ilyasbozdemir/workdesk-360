@@ -60,8 +60,6 @@ import type {
     ProcurementFileDto,
     UpdateProcurementFileDto,
 } from "../dto/procurement-file/ProcurementFileDto";
-import type { ProcurementFileListMapper } from "../../presentation/mappers/ProcurementFileListMapper";
-import type { ProcurementFileDetailMapper } from "../../presentation/mappers/ProcurementFileDetailMapper";
 import type { ProcurementFileListItemView } from "../../presentation/view-models/ProcurementFileListViewModel";
 import type { ProcurementFileDetailView } from "../../presentation/view-models/ProcurementFileDetailViewModel";
 import type {
@@ -226,7 +224,7 @@ export class DirectProcurementFacade {
     /**
      * Alım türüne göre mevzuatça zorunlu kabul belgelerini listeler.
      */
-    getRequiredAcceptanceDocuments(fileId: number, procurementType: any) {
+    getRequiredAcceptanceDocuments(_fileId: number, procurementType: any) {
         return this.deps.complianceService.getRequiredAcceptanceDocuments(procurementType);
     }
 

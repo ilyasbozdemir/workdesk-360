@@ -375,11 +375,6 @@ export class SqliteProcurementFileRepository implements IProcurementFileReposito
         }
     }
 
-    private async hasDurumColumn(): Promise<boolean> {
-        const cols = await this.getTableColumns("DATA_TeminDosyasi");
-        return cols.has("durum");
-    }
-
     private async getSelectQueryConfig(): Promise<{
         columns: string;
         hasDurum: boolean;

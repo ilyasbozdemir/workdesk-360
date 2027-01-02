@@ -195,6 +195,7 @@ export function KabulVeOdeme({ embedded = false }: KabulVeOdemeProps = {}): Reac
         teminDosyaId={activeDosyaId || 0}
         dosyaNo={dosyaContext?.dosya_no}
         dosyaAdi={dosyaContext?.dosya_adi}
+        alimTuru={alimTuru}
       />
 
       <KomisyonAtamaModal

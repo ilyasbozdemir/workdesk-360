@@ -674,6 +674,7 @@ export class SqliteHomeRepository {
         const hasFirmaTeklifVerdiMi = firmaCols.has("teklif_verdi_mi");
         const hasFirmaTeklifToplami = firmaCols.has("teklif_toplami");
         const hasFirmaTeklifToplamiKurus = firmaCols.has("teklif_toplami_kurus");
+        const hasFirmaTeklifToplamiTryKurus = firmaCols.has("teklif_toplami_try_kurus");
         const hasFirmaTeklifDurumu = firmaCols.has("teklif_durumu");
         const hasFirmaKazananMi = firmaCols.has("kazanan_mi");
         const hasFirmaKazandiMi = firmaCols.has("kazandi_mi");
@@ -689,13 +690,8 @@ export class SqliteHomeRepository {
             ? "EXISTS (SELECT 1 FROM DATA_TeminKalemTeklif tkt WHERE tkt.temin_firma_id = tf.id AND tkt.birim_fiyat > 0)"
             : "1=0";
 
-        const kalemTeklifSumExpr = hasKalemTeklifSupport
-            ? tables.has("data_teminkalem") &&
-              kalemCols.has("miktar") &&
-              kalemTeklifCols.has("temin_kalem_id")
-                ? "(SELECT SUM(tkt2.birim_fiyat * COALESCE(tk2.miktar, 1)) FROM DATA_TeminKalemTeklif tkt2 LEFT JOIN DATA_TeminKalem tk2 ON tkt2.temin_kalem_id = tk2.id WHERE tkt2.temin_firma_id = tf.id)"
-                : "(SELECT SUM(tkt2.birim_fiyat) FROM DATA_TeminKalemTeklif tkt2 WHERE tkt2.temin_firma_id = tf.id)"
-            : "NULL";
+        // P1: SQL içinde ham float SUM(birim_fiyat * miktar) hesaplaması kaldırıldı.
+        // Kanonik TRY toplamı `teklif_toplami_try_kurus` (yoksa TRY `teklif_toplami_kurus`) üzerinden okunur.
 
         let firmaJoin = "";
         let toplamTeklifExpr = "0 as toplam_teklif_sayisi";
@@ -733,15 +729,17 @@ export class SqliteHomeRepository {
             gecerliTeklifExpr = `SUM(CASE WHEN tf.id IS NOT NULL AND ${validPriceCond} THEN 1 ELSE 0 END) as gecerli_teklif_sayisi`;
 
             const enDusukCases: string[] = [];
+            if (hasFirmaTeklifToplamiTryKurus) {
+                enDusukCases.push(
+                    "WHEN COALESCE(tf.teklif_toplami_try_kurus, 0) > 0 THEN ROUND(tf.teklif_toplami_try_kurus / 100.0, 2)",
+                );
+            }
             if (hasFirmaTeklifToplamiKurus) {
                 enDusukCases.push(
-                    "WHEN COALESCE(tf.teklif_toplami_kurus, 0) > 0 THEN ROUND(tf.teklif_toplami_kurus / 100.0, 2)",
+                    "WHEN COALESCE(tf.teklif_toplami_kurus, 0) > 0 AND COALESCE(tf.para_birimi, 'TRY') = 'TRY' THEN ROUND(tf.teklif_toplami_kurus / 100.0, 2)",
                 );
             } else if (hasFirmaTeklifToplami) {
                 enDusukCases.push("WHEN COALESCE(tf.teklif_toplami, 0) > 0 THEN tf.teklif_toplami");
-            }
-            if (hasKalemTeklifSupport) {
-                enDusukCases.push(`WHEN ${kalemTeklifExistsCond} THEN ${kalemTeklifSumExpr}`);
             }
             enDusukTeklifExpr =
                 enDusukCases.length > 0
