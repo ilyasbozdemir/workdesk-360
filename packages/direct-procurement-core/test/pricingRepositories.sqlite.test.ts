@@ -7,15 +7,18 @@ import { SqliteReportsRepository } from "../src/infrastructure/database/SqliteRe
 
 function createExecutor(db: Database.Database): SqlExecutor {
   return {
-    async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+    async query<T = Record<string, unknown>>(
+      sql: string,
+      params: readonly unknown[] = [],
+    ): Promise<T[]> {
       return db.prepare(sql).all(...params) as T[];
     },
-    async run(sql: string, params: unknown[] = []) {
+    async execute(sql: string, params: readonly unknown[] = []) {
       const info = db.prepare(sql).run(...params);
-      return { changes: info.changes, lastInsertRowid: info.lastInsertRowid };
+      return { changes: info.changes };
     },
-    async transaction(statements: SqlStatement[]) {
-      const runTx = db.transaction((stmts: SqlStatement[]) => {
+    async transaction(statements: readonly SqlStatement[]) {
+      const runTx = db.transaction((stmts: readonly SqlStatement[]) => {
         for (const s of stmts) {
           db.prepare(s.sql).run(...(s.params ?? []));
         }
