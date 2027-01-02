@@ -12,3 +12,5 @@ export { TekliflerTabView } from "./TekliflerTabView";
 export type { TekliflerTabViewProps } from "./TekliflerTabView";
 export { EksiklerTabView } from "./EksiklerTabView";
 export type { EksiklerTabViewProps } from "./EksiklerTabView";
+export { TasinirAmbarTabView } from "./TasinirAmbarTabView";
+export type { TasinirAmbarTabViewProps } from "./TasinirAmbarTabView";

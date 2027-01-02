@@ -178,7 +178,7 @@ export const App: React.FC = () => {
         />
 
         {/* Ana İçerik Alanı (Bağımsız Kayan Alan) */}
-        <main className="flex-1 h-full overflow-y-auto px-5 py-6 space-y-6 custom-scrollbar min-h-0">
+        <main className="workspace-canvas flex-1 h-full overflow-y-auto px-5 sm:px-6 py-5 space-y-5 custom-scrollbar min-h-0">
           {/* Bildirim / Toast */}
           {launchNotification && (
             <div
@@ -268,7 +268,7 @@ export const App: React.FC = () => {
 
           {/* Uygulama Kartları Grid */}
           {filteredApps.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 pb-4">
               {filteredApps.map((manifest) => (
                 <AppCard
                   key={manifest.id}

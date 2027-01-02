@@ -633,15 +633,10 @@ export function registerDbSettingsHandlers(): void {
           return { success: false, error: 'Geçerli bir alıcı e-posta adresi belirtin.' }
         }
 
-        const host = String(getSetting('smtpHost') || getSetting('smtp_host') || '').trim()
-        const port = Number(getSetting('smtpPort') || getSetting('smtp_port') || 587)
-        const user = String(getSetting('smtpUser') || getSetting('smtp_user') || '').trim()
-        const pass = String(getSetting('smtpPass') || getSetting('smtp_pass') || '')
-        const secureRaw = String(getSetting('smtpSecure') || getSetting('smtp_secure') || 'false')
-        const secure = secureRaw === 'true' || port === 465
+        const smtp = getSmtpProfileConfig('default')
         const kurumAdi = String(getSetting('institutionName') || getSetting('kurumAdi') || 'TEMİN 360')
 
-        if (!host || !user || !pass) {
+        if (!smtp.host || !smtp.user || !smtp.pass) {
           return {
             success: false,
             error:
@@ -697,14 +692,14 @@ export function registerDbSettingsHandlers(): void {
 
         const nodemailer = await import('nodemailer')
         const transporter = nodemailer.createTransport({
-          host,
-          port,
-          secure,
-          auth: { user, pass }
+          host: smtp.host,
+          port: smtp.port,
+          secure: smtp.secure,
+          auth: { user: smtp.user, pass: smtp.pass }
         })
 
         const info = await transporter.sendMail({
-          from: `"${kurumAdi}" <${user}>`,
+          from: `"${kurumAdi}" <${smtp.user}>`,
           to,
           subject: payload.subject || 'TEMİN 360 — Resmî Evrak Dağıtımı',
           html: payload.html,

@@ -217,13 +217,14 @@ describe('Ambar IPC Handlers (Real SQLite + In-Memory IPC)', () => {
           miktar: 2,
           olcu_birimi: 'Adet',
           birim_fiyat: 500,
-          tasinir_kodu: ''
+          tasinir_kodu: '150.03.01'
         },
         {
           kalem_adi: 'Kalem Seti',
           miktar: 10,
           olcu_birimi: 'Paket',
-          birim_fiyat: 100
+          birim_fiyat: 100,
+          tasinir_kodu: '150.01.01'
         }
       ]
     })
@@ -298,8 +299,8 @@ describe('Ambar IPC Handlers (Real SQLite + In-Memory IPC)', () => {
       fis_tarihi: '2026-12-27',
       fis_turu: 'giris',
       kalemler: [
-        { kalem_adi: 'Geçerli Kalem', miktar: 5, birim_fiyat: 10 },
-        { kalem_adi: 'PATLAYAN_KALEM', miktar: 3, birim_fiyat: 20 }
+        { kalem_adi: 'Geçerli Kalem', miktar: 5, birim_fiyat: 10, tasinir_kodu: '150.01.01' },
+        { kalem_adi: 'PATLAYAN_KALEM', miktar: 3, birim_fiyat: 20, tasinir_kodu: '150.01.02' }
       ]
     })
 
@@ -382,5 +383,127 @@ describe('Ambar IPC Handlers (Real SQLite + In-Memory IPC)', () => {
         })
       ).success
     ).toBe(false)
+  })
+
+  it('P0.1: Doğrudan IPC üzerinden hizmet, lisans ve yapım işi TİF girişimini engeller', async () => {
+    const ambar = await bridge.invoke<{ lastInsertRowid: number }>(IPC_AMBAR_CHANNELS.CREATE, {
+      ambar_adi: 'Güvenlik Test Ambarı'
+    })
+    const ambarId = ambar.data!.lastInsertRowid
+
+    db.prepare(`INSERT INTO DATA_TeminDosyasi (id, konu, tur) VALUES (10, 'Temizlik Hizmeti', 'hizmet')`).run()
+    db.prepare(`INSERT INTO DATA_TeminDosyasi (id, konu, tur) VALUES (11, 'Bina Onarım', 'yapim_isi')`).run()
+    db.prepare(`INSERT INTO DATA_TeminDosyasi (id, konu, tur) VALUES (12, 'Mal Dosyası', 'mal')`).run()
+    db.prepare(
+      `INSERT INTO DATA_TeminKalem (id, temin_dosya_id, kalem_adi, tipi, miktar, tasinir_kodu) VALUES (101, 12, 'Yıllık Yazılım Lisansı', 'Lisans', 1, '260.01')`
+    ).run()
+
+    const hizmetRes = await bridge.invoke(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+      temin_dosya_id: 10,
+      ambar_id: ambarId,
+      fis_no: 'TIF-H',
+      fis_tarihi: '2027-01-01',
+      fis_turu: 'giris',
+      kalemler: [{ kalem_adi: 'Temizlik', miktar: 1, tasinir_kodu: '150.01.01' }]
+    })
+    expect(hizmetRes.success).toBe(false)
+
+    const yapimRes = await bridge.invoke(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+      temin_dosya_id: 11,
+      ambar_id: ambarId,
+      fis_no: 'TIF-Y',
+      fis_tarihi: '2027-01-01',
+      fis_turu: 'giris',
+      kalemler: [{ kalem_adi: 'Çatı Tamiri', miktar: 1, tasinir_kodu: '258.01' }]
+    })
+    expect(yapimRes.success).toBe(false)
+
+    const lisansKalemRes = await bridge.invoke(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+      temin_dosya_id: 12,
+      ambar_id: ambarId,
+      fis_no: 'TIF-L',
+      fis_tarihi: '2027-01-01',
+      fis_turu: 'giris',
+      kalemler: [{ temin_kalem_id: 101, kalem_adi: 'Yıllık Yazılım Lisansı', miktar: 1, tasinir_kodu: '260.01' }]
+    })
+    expect(lisansKalemRes.success).toBe(false)
+
+    expect((db.prepare('SELECT COUNT(*) as c FROM DATA_TIF').get() as { c: number }).c).toBe(0)
+  })
+
+  it('P0.1: Boş taşınır kodu, boş ambar, sıfır/negatif miktar ve kısmen geçersiz kalem listesini reddeder', async () => {
+    const ambar = await bridge.invoke<{ lastInsertRowid: number }>(IPC_AMBAR_CHANNELS.CREATE, {
+      ambar_adi: 'Kontrol Ambarı'
+    })
+    const ambarId = ambar.data!.lastInsertRowid
+
+    expect(
+      (
+        await bridge.invoke(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+          temin_dosya_id: 1,
+          ambar_id: ambarId,
+          fis_no: 'TIF-BOS',
+          fis_tarihi: '2027-01-01',
+          fis_turu: 'giris',
+          kalemler: [{ kalem_adi: 'Kağıt', miktar: 5, tasinir_kodu: '   ' }]
+        })
+      ).success
+    ).toBe(false)
+
+    expect(
+      (
+        await bridge.invoke(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+          temin_dosya_id: 1,
+          ambar_id: 0,
+          fis_no: 'TIF-AMBAR',
+          fis_tarihi: '2027-01-01',
+          fis_turu: 'giris',
+          kalemler: [{ kalem_adi: 'Kağıt', miktar: 5, tasinir_kodu: '150.01.01' }]
+        })
+      ).success
+    ).toBe(false)
+
+    expect(
+      (
+        await bridge.invoke(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+          temin_dosya_id: 1,
+          ambar_id: ambarId,
+          fis_no: 'TIF-MIKTAR',
+          fis_tarihi: '2027-01-01',
+          fis_turu: 'giris',
+          kalemler: [{ kalem_adi: 'Kağıt', miktar: 0, tasinir_kodu: '150.01.01' }]
+        })
+      ).success
+    ).toBe(false)
+
+    // Birden fazla kalemden yalnızca biri geçersiz
+    expect(
+      (
+        await bridge.invoke(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+          temin_dosya_id: 1,
+          ambar_id: ambarId,
+          fis_no: 'TIF-KARMA',
+          fis_tarihi: '2027-01-01',
+          fis_turu: 'giris',
+          kalemler: [
+            { kalem_adi: 'Geçerli Kağıt', miktar: 5, tasinir_kodu: '150.01.01' },
+            { kalem_adi: 'Kodsuz Kalem', miktar: 2, tasinir_kodu: '' }
+          ]
+        })
+      ).success
+    ).toBe(false)
+
+    // Geçerli mal alımında TİF oluşturulabilmeli
+    const validRes = await bridge.invoke<{ tifId: number }>(IPC_AMBAR_CHANNELS.CREATE_TIF, {
+      temin_dosya_id: 1,
+      ambar_id: ambarId,
+      fis_no: 'TIF-OK',
+      fis_tarihi: '2027-01-01',
+      fis_turu: 'giris',
+      kalemler: [{ kalem_adi: 'Geçerli Kağıt', miktar: 5, tasinir_kodu: '150.01.01' }]
+    })
+    expect(validRes.success).toBe(true)
+    expect(validRes.data!.tifId).toBeGreaterThan(0)
+    expect((db.prepare('SELECT COUNT(*) as c FROM DATA_TIF').get() as { c: number }).c).toBe(1)
   })
 })

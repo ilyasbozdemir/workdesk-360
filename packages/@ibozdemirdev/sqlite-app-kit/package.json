@@ -1,0 +1,43 @@
+{
+  "name": "@ibozdemirdev/sqlite-app-kit",
+  "version": "1.0.0",
+  "description": "Domain-agnostic SQLite project file lifecycle (create/open/backup/migrate), declarative schema sync, YAML->TS manifest compiler, and SemVer release kit.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "check:schema": "node cli/check-schema.mjs",
+    "fix:schema": "node cli/check-schema.mjs --fix",
+    "manifest:sync": "node cli/sync-manifests.mjs",
+    "manifest:check": "node cli/sync-manifests.mjs --check",
+    "release": "node cli/release.mjs",
+    "release:dry": "node cli/release.mjs --rc --patch --dry-run",
+    "test": "node --test tests/kit.smoke.test.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0"
+  },
+  "peerDependencies": {
+    "better-sqlite3": ">=9.0.0"
+  },
+  "peerDependenciesMeta": {
+    "better-sqlite3": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

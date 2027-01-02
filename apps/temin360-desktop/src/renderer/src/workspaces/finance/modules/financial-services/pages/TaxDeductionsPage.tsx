@@ -16,6 +16,10 @@ import {
   isDogrudanTeminDosyasi
 } from '@renderer/services/dossier/dossierPriceSyncService'
 import { useAppEventListener } from '@renderer/utils/appEvents'
+import {
+  calculateTaxDeductionSummary,
+  parseTurkishMoney
+} from '@temin360/direct-procurement-core'
 
 export const TaxDeductionsPage: React.FC = () => {
   const { activeDosyaId } = useWorkspaceStore()
@@ -107,37 +111,28 @@ export const TaxDeductionsPage: React.FC = () => {
     ? activeDosyaInfo.isDogrudanTemin
     : manualProcessType === 'dogrudan_temin'
 
-  // Hesaplamalar (KDV hariç matrah üzerinden)
-  const kdvTutari = Number(((brutTutar * kdvOrani) / 100).toFixed(2))
-  const tevkifEdilenKdv = Number(((kdvTutari * tevkifatOrani) / 10).toFixed(2))
-  const yukleniciyeOdenenKdv = Number((kdvTutari - tevkifEdilenKdv).toFixed(2))
-
-  // 1) Ödeme Emri / Fatura Damga Vergisi (488 S.K. IV/1-a - Binde 9,48)
-  const damgaVergisiOrani = 0.00948
-  const odemeDamgaVergisi = odemeDamgaVergisiUygula
-    ? Number((brutTutar * damgaVergisiOrani).toFixed(2))
-    : 0
-
-  // 2) Sözleşme Damga Vergisi (488 S.K. I/A-1 - Binde 9,48) — Dosyanın sözleşme durumuna (sozlesme_yapilacak_mi) doğrudan bağlıdır
+  // Hesaplamalar (Money / bigint kuruş, ROUND_HALF_UP — IEEE-754 float hatasız)
   const effectiveSozlesmeVar = activeDosyaInfo
     ? activeDosyaInfo.sozlesmeYapilacakMi && sozlesmeVarMi
     : sozlesmeVarMi
-  const sozlesmeDamgaVergisi = effectiveSozlesmeVar
-    ? Number((brutTutar * damgaVergisiOrani).toFixed(2))
-    : 0
-
-  // 3) İhale Karar Pulu (488 S.K. II/2 - Binde 5,69) — Doğrudan Teminde uygulanmaz
-  const kararPuluOrani = 0.00569
   const effectiveKararPuluVar = !isDogrudanTemin && kararPuluHesaplansinMi
-  const kararPulu = effectiveKararPuluVar
-    ? Number((brutTutar * kararPuluOrani).toFixed(2))
-    : 0
 
-  const toplamDamgaVergisi = Number((odemeDamgaVergisi + sozlesmeDamgaVergisi).toFixed(2))
-  const toplamKesinti = Number((toplamDamgaVergisi + kararPulu + tevkifEdilenKdv).toFixed(2))
-  const toplamAlacakliyaOdenecek = Number(
-    (brutTutar + yukleniciyeOdenenKdv - toplamDamgaVergisi - kararPulu).toFixed(2)
-  )
+  const taxSummary = calculateTaxDeductionSummary({
+    matrah: parseTurkishMoney(brutTutar),
+    kdvOrani,
+    tevkifatPay: tevkifatOrani,
+    odemeDamgaVergisiUygula,
+    sozlesmeDamgaVergisiUygula: effectiveSozlesmeVar,
+    kararPuluUygula: effectiveKararPuluVar
+  })
+
+  const kdvTutari = taxSummary.kdv.toDecimal().toNumber()
+  const tevkifEdilenKdv = taxSummary.tevkifEdilenKdv.toDecimal().toNumber()
+  const odemeDamgaVergisi = taxSummary.odemeDamgaVergisi.toDecimal().toNumber()
+  const sozlesmeDamgaVergisi = taxSummary.sozlesmeDamgaVergisi.toDecimal().toNumber()
+  const kararPulu = taxSummary.kararPulu.toDecimal().toNumber()
+  const toplamKesinti = taxSummary.toplamKesinti.toDecimal().toNumber()
+  const toplamAlacakliyaOdenecek = taxSummary.netOdenecek.toDecimal().toNumber()
 
   return (
     <div className="space-y-6">

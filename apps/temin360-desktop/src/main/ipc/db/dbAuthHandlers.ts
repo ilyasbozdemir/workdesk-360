@@ -4,7 +4,7 @@ import path from 'path'
 import child_process from 'child_process'
 import crypto from 'crypto'
 import { workspaceManager } from '../../database/workspace'
-import { getSetting } from '../../utils/settingsHelper'
+import { getSetting, getSmtpProfileConfig } from '../../utils/settingsHelper'
 import { readLocalProfile } from '../../utils/localProfile'
 import { hashPassword, verifyPassword, isHashedPassword } from './authCrypto'
 import { initSessionContext } from '@dt/database'
@@ -932,11 +932,7 @@ export function registerDbAuthHandlers(): void {
         return { success: false, error: `Yeni kod istemek için ${wait} sn bekleyin.` }
       }
 
-      const smtpHost = getSetting('smtpHost') || getSetting('smtp_host')
-      const smtpPort = parseInt(getSetting('smtpPort') || getSetting('smtp_port') || '587', 10)
-      const smtpUser = getSetting('smtpUser') || getSetting('smtp_user')
-      const smtpPass = getSetting('smtpPass') || getSetting('smtp_pass')
-      const smtpSecure = getSetting('smtpSecure') === 'true' || getSetting('smtp_secure') === 'true'
+      const smtp = getSmtpProfileConfig('default')
 
       const registered = getRegisteredEmails()
       if (registered.length === 0) {
@@ -946,7 +942,7 @@ export function registerDbAuthHandlers(): void {
             'Kayıtlı bir kurtarma e-posta adresi tanımlı değil. Ayarlardan kurum e-postasını tanımlayın.'
         }
       }
-      if (!smtpHost || !smtpUser || !smtpPass) {
+      if (!smtp.host || !smtp.user || !smtp.pass) {
         return {
           success: false,
           error: 'SMTP sunucusu yapılandırılmamış; kurtarma kodu gönderilemiyor.'
@@ -970,30 +966,29 @@ export function registerDbAuthHandlers(): void {
         lastSentAt: now
       }
 
-      const actualSecure =
-        smtpPort === 465
-          ? true
-          : smtpPort === 587 || smtpPort === 25 || smtpPort === 2525
-            ? false
-            : smtpSecure
-
       try {
         const nodemailer = await import('nodemailer')
         const transporter = nodemailer.createTransport({
-          host: smtpHost,
-          port: smtpPort,
-          secure: actualSecure,
-          auth: { user: smtpUser, pass: smtpPass }
+          host: smtp.host,
+          port: smtp.port,
+          secure: smtp.secure,
+          auth: { user: smtp.user, pass: smtp.pass }
         })
         const institution = getSetting('institutionName') || 'TEMİN 360 Kurumu'
+        const safeInstitution = institution
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;')
         await transporter.sendMail({
-          from: `"${institution} (TEMİN 360)" <${smtpUser}>`,
+          from: `"${institution} (TEMİN 360)" <${smtp.user}>`,
           to: email,
           subject: '[TEMİN 360] Parola Sıfırlama Kodu',
           html: `
               <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
                 <h2 style="color: #1e293b; margin-top: 0;">TEMİN 360 Güvenlik Doğrulaması</h2>
-                <p style="color: #475569; font-size: 14px;"><strong>${institution}</strong> çalışma dosyası için parola sıfırlama talebinde bulunuldu.</p>
+                <p style="color: #475569; font-size: 14px;"><strong>${safeInstitution}</strong> çalışma dosyası için parola sıfırlama talebinde bulunuldu.</p>
                 <div style="background: #f1f5f9; padding: 18px; border-radius: 8px; text-align: center; margin: 20px 0;">
                   <span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #2563eb;">${code}</span>
                 </div>

@@ -24,6 +24,7 @@
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
+    "@temin360/direct-procurement-core": "workspace:*",
     "@worksuite-360/contracts": "workspace:*",
     "better-sqlite3": "^12.10.0",
     "clsx": "^2.1.1",

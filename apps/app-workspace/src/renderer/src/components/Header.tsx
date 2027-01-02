@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   LayoutGrid,
   Moon,
@@ -13,9 +13,13 @@ import {
   Building2,
   HelpCircle,
   ExternalLink,
-  ChevronDown
+  ChevronDown,
+  RefreshCw,
+  Download,
+  CheckCircle2
 } from 'lucide-react'
 import { KAMU_360_MODULES, KamuModuleKey } from '../kamuModules.js'
+import type { UpdaterStatusPayload } from '../../../preload/index.d.js'
 
 interface HeaderProps {
   searchQuery: string
@@ -39,17 +43,54 @@ export const Header: React.FC<HeaderProps> = ({
   const isElectron = typeof window !== 'undefined' && !!window.workspaceAPI
   const [showModuleMenu, setShowModuleMenu] = useState(false)
   const [isMaximized, setIsMaximized] = useState(false)
+  const [updaterState, setUpdaterState] = useState<UpdaterStatusPayload>({ status: 'idle' })
+  const moduleMenuRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const currentModule = KAMU_360_MODULES[activeModuleKey]
 
   useEffect(() => {
     if (window.workspaceAPI?.isMaximized) {
       window.workspaceAPI.isMaximized().then(setIsMaximized).catch(() => {})
     }
-    if (window.workspaceAPI?.onMaximizeChange) {
-      return window.workspaceAPI.onMaximizeChange(setIsMaximized)
+    const unsubMax = window.workspaceAPI?.onMaximizeChange?.(setIsMaximized)
+    const unsubUpdater = window.workspaceAPI?.onUpdaterStatus?.((payload) => {
+      setUpdaterState(payload)
+    })
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        searchInputRef.current?.select()
+      }
     }
-    return undefined
+    const handleClickOutside = (e: MouseEvent) => {
+      if (moduleMenuRef.current && !moduleMenuRef.current.contains(e.target as Node)) {
+        setShowModuleMenu(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      unsubMax?.()
+      unsubUpdater?.()
+      window.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
   }, [])
+
+  const handleUpdateClick = () => {
+    if (updaterState.status === 'downloaded') {
+      window.workspaceAPI?.quitAndInstallUpdate?.()
+      return
+    }
+    if (updaterState.status === 'checking' || updaterState.status === 'downloading') {
+      return
+    }
+    setUpdaterState({ status: 'checking' })
+    window.workspaceAPI?.checkForUpdates?.().catch(() => {
+      setUpdaterState({ status: 'error', error: 'Güncelleme kontrol edilemedi.' })
+    })
+  }
 
   const handleMinimize = () => {
     window.workspaceAPI?.minimizeWindow()
@@ -123,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Hızlı Modül Açılır Menüsü */}
-          <div className="relative ml-2">
+          <div className="relative ml-2" ref={moduleMenuRef}>
             <button
               onClick={() => setShowModuleMenu((prev) => !prev)}
               style={{
@@ -189,21 +230,52 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative w-full sm:w-56 md:w-64">
             <Search
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2"
+              className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               style={{ color: 'var(--theme-text-200)' }}
             />
             <input
+              ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && searchQuery) {
+                  onSearchChange('')
+                }
+              }}
               placeholder="Uygulama, kanun veya modül ara..."
               style={{
                 backgroundColor: 'var(--theme-bg-100)',
                 color: 'var(--theme-text-100)',
                 borderColor: 'var(--theme-border-100)'
               }}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border focus:outline-none focus:ring-1.5 focus:ring-blue-500 transition-all"
+              className="w-full pl-8 pr-12 py-1.5 text-xs rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all"
             />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onSearchChange('')
+                  searchInputRef.current?.focus()
+                }}
+                style={{ color: 'var(--theme-text-200)' }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+                title="Aramayı temizle (Esc)"
+              >
+                <X size={13} />
+              </button>
+            ) : (
+              <kbd
+                style={{
+                  backgroundColor: 'var(--theme-bg-200)',
+                  borderColor: 'var(--theme-border-100)',
+                  color: 'var(--theme-text-200)'
+                }}
+                className="hidden sm:inline-flex items-center absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[9px] font-semibold rounded border pointer-events-none"
+              >
+                Ctrl+K
+              </kbd>
+            )}
           </div>
 
           {/* Kamu 360 Web Portali Dış Bağlantı */}
@@ -222,6 +294,57 @@ export const Header: React.FC<HeaderProps> = ({
             <ExternalLink size={14} />
             <span className="text-[11px] font-medium">kamu360</span>
           </a>
+
+          {/* Güncelleme Kontrol Butonu (Electron Auto-Updater) */}
+          {isElectron && (
+            <button
+              onClick={handleUpdateClick}
+              style={{
+                backgroundColor:
+                  updaterState.status === 'downloaded' ? '#059669' : 'var(--theme-bg-100)',
+                color:
+                  updaterState.status === 'downloaded'
+                    ? '#ffffff'
+                    : updaterState.status === 'error'
+                      ? '#e11d48'
+                      : 'var(--theme-text-200)',
+                borderColor:
+                  updaterState.status === 'downloaded' ? '#059669' : 'var(--theme-border-100)'
+              }}
+              className="p-1.5 rounded-lg border hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-1 text-[11px] font-medium"
+              title={
+                updaterState.status === 'downloaded'
+                  ? `Yeni sürüm (${updaterState.version ?? ''}) hazır — yeniden başlatıp kurmak için tıklayın`
+                  : updaterState.status === 'downloading'
+                    ? `Güncelleme indiriliyor (%${updaterState.percent ?? 0})`
+                    : updaterState.status === 'checking'
+                      ? 'Güncellemeler kontrol ediliyor...'
+                      : updaterState.status === 'not-available'
+                        ? `En güncel sürümde${updaterState.version ? ` (v${updaterState.version})` : ''}`
+                        : updaterState.status === 'error'
+                          ? `Güncelleme hatası: ${updaterState.error ?? ''}`
+                          : 'Güncellemeleri kontrol et'
+              }
+            >
+              {updaterState.status === 'downloaded' ? (
+                <>
+                  <Download size={13} />
+                  <span className="hidden xl:inline">Güncelle ({updaterState.version})</span>
+                </>
+              ) : updaterState.status === 'downloading' ? (
+                <>
+                  <RefreshCw size={13} className="animate-spin text-blue-500" />
+                  <span className="hidden xl:inline">%{updaterState.percent ?? 0}</span>
+                </>
+              ) : updaterState.status === 'checking' ? (
+                <RefreshCw size={13} className="animate-spin text-blue-500" />
+              ) : updaterState.status === 'not-available' ? (
+                <CheckCircle2 size={13} className="text-emerald-500" />
+              ) : (
+                <RefreshCw size={13} />
+              )}
+            </button>
+          )}
 
           {/* Tema Butonu */}
           <button

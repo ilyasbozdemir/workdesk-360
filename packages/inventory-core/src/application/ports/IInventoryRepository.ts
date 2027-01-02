@@ -13,6 +13,8 @@ export interface IInventoryRepository {
   createHareket(input: CreateHareketInput): Promise<{ lastInsertRowid: number | null }>
 
   listTifler(teminDosyaId?: number): Promise<TifKayit[]>
+  getDosyaProcurementType?(teminDosyaId: number): Promise<string | null>
+  getKalemTipi?(teminKalemId: number): Promise<string | null>
   createTif(input: CreateTifInput): Promise<{ tifId: number | null }>
   deleteTif(tifId: number): Promise<{ deleted: true }>
   updateTifDurum(id: number, durum: TifDurum): Promise<{ updated: true }>

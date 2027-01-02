@@ -62,6 +62,7 @@ export type V2Tab =
   | "malzeme"
   | "piyasa"
   | "komisyon"
+  | "tasinir"
   | "notlar"
   | "belgeler"
   | "eksikler"

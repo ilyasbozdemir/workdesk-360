@@ -28,7 +28,6 @@ export class DocumentTemplateAdapter {
      */
     async compileTemplateHtml(options: RenderTemplateOptions): Promise<RenderedDocumentOutput> {
         const title = options.title ?? `Belge_${options.templateId}`;
-        const serialized = JSON.stringify(options.data, null, 2);
 
         // Standart A4 Document Engine HTML iskeleti
         const html = `<!DOCTYPE html>

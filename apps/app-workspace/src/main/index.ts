@@ -4,6 +4,7 @@ import { spawn, execFileSync } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import fs from 'fs'
 import { resolveKnownApp, isWorkspaceAppId, isTrustedDevPackage } from './appAllowlist'
+import { registerUpdaterIpcHandlers } from './updater'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -400,6 +401,7 @@ app.whenReady().then(() => {
   })
 
   registerIpcHandlers()
+  registerUpdaterIpcHandlers()
   createWindow()
 
   app.on('activate', function () {

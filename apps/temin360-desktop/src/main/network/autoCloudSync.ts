@@ -90,8 +90,12 @@ export async function performAutoCloudSync(): Promise<void> {
           workspaceManager.markSynced('email')
         }
       }
-    } catch {
+    } catch (mailErr) {
       // Non-blocking mail fail-safe
+      console.warn(
+        '[AutoCloudSync] Kapanış e-posta yedeği gönderilemedi:',
+        mailErr instanceof Error ? mailErr.message : 'SMTP_ERROR'
+      )
     }
 
     // 3. Otomatik Google Drive Bulut Yedeklemesi (Dosyada güncelleme varsa son 7 sürümü saklar ve eskileri temizler)
@@ -156,10 +160,10 @@ export async function performAutoCloudSync(): Promise<void> {
             .replace(/^Bearer\s+/i, '')
             .replace(/[\r\n\s]+/g, '')
 
-          // Find or create TEMIN_360_YEDEKLER folder
+          // Find or create TEMIN_360_YEDEKLER folder (eski Türkçe isimli klasörü de tanı)
           const folderName = 'TEMIN_360_YEDEKLER'
           const folderQuery = encodeURIComponent(
-            `mimeType = 'application/vnd.google-apps.folder' and name = '${folderName}' and trashed = false`
+            `mimeType = 'application/vnd.google-apps.folder' and (name = 'TEMIN_360_YEDEKLER' or name = 'TEMIN_360_YEDEKLERİ') and trashed = false`
           )
           let folderId = ''
           const searchRes = await fetch(
@@ -350,20 +354,28 @@ export async function performAutoCloudSync(): Promise<void> {
                   Buffer.from(`\r\n--${manifestBoundary}--`, 'utf-8')
                 ])
 
-                const manifestRes = await fetch(
-                  'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
-                  {
-                    method: 'POST',
-                    headers: {
-                      Authorization: `Bearer ${cleanToken}`,
-                      'Content-Type': `multipart/related; boundary=${manifestBoundary}`
-                    },
-                    body: manifestMultipart
-                  }
-                )
+                let manifestRes: Response | null = null
+                try {
+                  manifestRes = await fetch(
+                    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+                    {
+                      method: 'POST',
+                      headers: {
+                        Authorization: `Bearer ${cleanToken}`,
+                        'Content-Type': `multipart/related; boundary=${manifestBoundary}`
+                      },
+                      body: manifestMultipart
+                    }
+                  )
+                } catch (manifestErr) {
+                  console.warn(
+                    '[AutoCloudSync] Manifest yükleme isteği başarısız:',
+                    manifestErr instanceof Error ? manifestErr.message : String(manifestErr)
+                  )
+                }
 
-                // 4. Her iki dosya da başarıyla yüklendiğinde yedeklemeyi başarılı say
-                if (manifestRes.ok && db) {
+                // 4. Her iki dosya da başarıyla yüklendiğinde yedeklemeyi başarılı say; aksi halde yetim .temin'i geri sil
+                if (manifestRes?.ok && db) {
                   try {
                     db.prepare(
                       `INSERT INTO LOG_YedekGecmisi (hedef, dosya_adi, gdrive_file_id, boyut_bytes, surum_no, tarih, aciklama)
@@ -425,66 +437,143 @@ export async function performAutoCloudSync(): Promise<void> {
                   }
                 } else {
                   console.warn(
-                    '[AutoCloudSync] Kısmi Başarısızlık: .temin yüklendi ancak manifest yüklenemedi.'
+                    '[AutoCloudSync] Kısmi Başarısızlık: .temin yüklendi ancak manifest yüklenemedi; yetim .temin temizleniyor.'
                   )
+                  await fetch(
+                    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(uploadedFile.id)}`,
+                    {
+                      method: 'DELETE',
+                      headers: { Authorization: `Bearer ${cleanToken}` }
+                    }
+                  ).catch(() => {})
                 }
               }
             }
 
             // Prune: keep last 7 versions of THIS project (.temin ve .json eşlerini temizle)
             const qList = encodeURIComponent(`'${folderId}' in parents and trashed = false`)
-            const listRes = await fetch(
-              `https://www.googleapis.com/drive/v3/files?q=${qList}&fields=files(id,name,modifiedTime,createdTime)&orderBy=modifiedTime%20desc`,
-              {
-                headers: { Authorization: `Bearer ${cleanToken}` }
+            const allFiles: Array<{
+              id: string
+              name?: string
+              appProperties?: Record<string, string>
+            }> = []
+            let pageToken: string | undefined = undefined
+            let page = 0
+            let listOk = true
+            do {
+              page++
+              const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''
+              const listRes = await fetch(
+                `https://www.googleapis.com/drive/v3/files?q=${qList}&pageSize=200&fields=nextPageToken,files(id,name,modifiedTime,createdTime,appProperties)&orderBy=modifiedTime%20desc${pageParam}`,
+                {
+                  headers: { Authorization: `Bearer ${cleanToken}` }
+                }
+              )
+              if (!listRes.ok) {
+                listOk = false
+                break
               }
-            )
-            if (listRes.ok) {
               const lData = (await listRes.json()) as {
-                files?: Array<{ id: string; name?: string }>
+                nextPageToken?: string
+                files?: Array<{
+                  id: string
+                  name?: string
+                  appProperties?: Record<string, string>
+                }>
               }
-              const allFiles = lData.files || []
+              if (Array.isArray(lData.files)) {
+                allFiles.push(...lData.files)
+              }
+              pageToken = lData.nextPageToken
+            } while (pageToken && page < 5)
+
+            if (listOk) {
               const cleanRoot = rawBase.trim().toLowerCase()
               const escaped = cleanRoot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
               const teminPattern = new RegExp(
-                `^${escaped}(?:[-_.](\\d{4}[-_.]\\d{2}[-_.]\\d{2}(?:[-_.T]\\d{2}[-_.]\\d{2}(?:[-_.]\\d{2})?)?|_surum\\s*#?\\d+)?\\.temin$`,
+                `^${escaped}(?:[-_.]\\d{4}[-_.]\\d{2}[-_.]\\d{2}(?:[-_.T]\\d{2}[-_.]\\d{2}(?:[-_.]\\d{2})?)?|_surum\\s*#?\\d+)?\\.temin$`,
                 'i'
               )
 
+              const liveTeminIds = new Set(
+                allFiles
+                  .filter((f) => f.name?.toLowerCase().endsWith('.temin'))
+                  .map((f) => f.id)
+              )
               const projectTeminFiles = allFiles.filter((f) =>
                 f.name ? teminPattern.test(f.name.trim().toLowerCase()) : false
               )
 
+              const deletedTeminIds = new Set<string>()
               if (projectTeminFiles.length > 7) {
                 const toDelTemin = projectTeminFiles.slice(7)
                 for (const f of toDelTemin) {
                   // .temin dosyasını sil
-                  await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
-                    method: 'DELETE',
-                    headers: { Authorization: `Bearer ${cleanToken}` }
-                  }).catch(() => {})
+                  const delRes = await fetch(
+                    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}`,
+                    {
+                      method: 'DELETE',
+                      headers: { Authorization: `Bearer ${cleanToken}` }
+                    }
+                  ).catch(() => null)
+                  if (delRes && (delRes.ok || delRes.status === 404)) {
+                    deletedTeminIds.add(f.id)
+                  }
 
-                  // Eşleşen .json manifest dosyasını da sil
+                  // Eşleşen .json manifest dosyalarını hem targetFileId hem dosya adına göre sil
                   const matchingJsonName = (f.name || '')
                     .replace(/\.temin$/i, '.json')
                     .toLowerCase()
-                  const matchingJson = allFiles.find(
-                    (jf) => (jf.name || '').trim().toLowerCase() === matchingJsonName
-                  )
-                  if (matchingJson) {
-                    await fetch(`https://www.googleapis.com/drive/v3/files/${matchingJson.id}`, {
+                  const matchingJsons = allFiles.filter((jf) => {
+                    if (!jf.name?.toLowerCase().endsWith('.json')) return false
+                    return (
+                      jf.appProperties?.targetFileId === f.id ||
+                      jf.name.trim().toLowerCase() === matchingJsonName
+                    )
+                  })
+                  for (const matchingJson of matchingJsons) {
+                    await fetch(
+                      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(matchingJson.id)}`,
+                      {
+                        method: 'DELETE',
+                        headers: { Authorization: `Bearer ${cleanToken}` }
+                      }
+                    ).catch(() => {})
+                  }
+                }
+              }
+
+              // Liste eksiksizse hedef .temin dosyası artık bulunmayan yetim .json manifestleri temizle
+              if (!pageToken) {
+                const remainingLiveIds = new Set(
+                  Array.from(liveTeminIds).filter((id) => !deletedTeminIds.has(id))
+                )
+                const orphanJsons = allFiles.filter((jf) => {
+                  if (!jf.name?.toLowerCase().endsWith('.json')) return false
+                  const targetId = jf.appProperties?.targetFileId
+                  if (!targetId || remainingLiveIds.has(targetId)) return false
+                  return jf.name.trim().toLowerCase().startsWith(cleanRoot)
+                })
+                for (const orphan of orphanJsons) {
+                  await fetch(
+                    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(orphan.id)}`,
+                    {
                       method: 'DELETE',
                       headers: { Authorization: `Bearer ${cleanToken}` }
-                    }).catch(() => {})
-                  }
+                    }
+                  ).catch(() => {})
                 }
               }
             }
           }
         }
       }
-    } catch {
+    } catch (gdriveErr) {
       // Non-blocking gdrive fail-safe
+      console.warn(
+        '[AutoCloudSync] Kapanış Google Drive yedeklemesi sırasında hata:',
+        gdriveErr instanceof Error ? gdriveErr.message : String(gdriveErr)
+      )
     }
 
     // Kapanışta bu cihazın aktiflik kaydını zarifçe çevrimdışı işaretle

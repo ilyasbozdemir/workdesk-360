@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   PRICING_BASIS_LOWEST,
   PRICING_BASIS_AVERAGE,
+  PRICING_BASIS_MEDIAN,
   calculateMatrixEstimatedCost,
   evaluateDossierPricing,
+  evaluateWinnerDecision,
   findLowestBidFirm,
   findLowestTotalMatrixFirm,
   getAverageMatrixBid,
@@ -14,6 +16,7 @@ import {
   resolvePricingQuantity,
   roundCurrency,
   tlToCentsExact,
+  validatePricingQuantity,
 } from "../../../src/index";
 
 describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", () => {
@@ -254,6 +257,183 @@ describe("P2.3 Merkezi Domain Fiyatlandırma Motoru (evaluateDossierPricing)", (
       const lowest = findLowestTotalMatrixFirm(firms);
       expect(lowest.firmaId).toBe(2);
       expect(lowest.total).toBe(118000.5);
+    });
+  });
+
+  describe("P0 Tek Hesaplama Otoritesi: Medyan, Ara Hassasiyet, Miktar Doğrulama, Döviz ve Kazanan Kararı", () => {
+    it("10,00 / 10,00 / 10,01 x 1.000: varsayılan `line_total` politikası ara hassasiyeti korur (10.003,33 TL)", () => {
+      const input = {
+        items: [{ id: 1, miktar: 1000 }],
+        firms: [
+          { id: 1, unvan: "A" },
+          { id: 2, unvan: "B" },
+          { id: 3, unvan: "C" },
+        ],
+        bids: { "1_1": 10.0, "1_2": 10.0, "1_3": 10.01 },
+        hesaplamaEsasi: PRICING_BASIS_AVERAGE,
+      };
+
+      const lineTotalEval = evaluateDossierPricing(input);
+      expect(lineTotalEval.roundingPolicy).toBe("line_total");
+      expect(lineTotalEval.items[0].averageUnitPrice).toBe(10);
+      expect(lineTotalEval.items[0].exactAverageUnitPrice?.startsWith("10.003333")).toBe(true);
+      expect(lineTotalEval.approximateCost.computedTotal).toBe(10003.33);
+      expect(lineTotalEval.approximateCost.computedTotalKurus).toBe(1000333);
+
+      // Eski `unit_price` politikası açıkça istenirse önceki davranış korunur
+      const unitPriceEval = evaluateDossierPricing({
+        ...input,
+        roundingPolicy: "unit_price",
+      });
+      expect(unitPriceEval.approximateCost.computedTotal).toBe(10000);
+    });
+
+    it("Medyan esası tek ve çift sayıda teklifte doğru ara hassasiyetle hesaplanır", () => {
+      expect(normalizePricingBasis("medyan")).toBe(PRICING_BASIS_MEDIAN);
+
+      const oddEval = evaluateDossierPricing({
+        items: [{ id: 1, miktar: 2 }],
+        firms: [
+          { id: 1, unvan: "A" },
+          { id: 2, unvan: "B" },
+          { id: 3, unvan: "C" },
+        ],
+        bids: { "1_1": 100, "1_2": 120, "1_3": 500 },
+        hesaplamaEsasi: PRICING_BASIS_MEDIAN,
+      });
+      expect(oddEval.pricingBasis).toBe("medyan");
+      expect(oddEval.items[0].medianUnitPrice).toBe(120);
+      expect(oddEval.approximateCost.computedTotal).toBe(240);
+
+      // Çift sayıda teklif: (10.00 + 10.01) / 2 = 10.005 -> x 1000 = 10.005,00 TL
+      const evenEval = evaluateDossierPricing({
+        items: [{ id: 1, miktar: 1000 }],
+        firms: [
+          { id: 1, unvan: "A" },
+          { id: 2, unvan: "B" },
+        ],
+        bids: { "1_1": 10.0, "1_2": 10.01 },
+        hesaplamaEsasi: PRICING_BASIS_MEDIAN,
+      });
+      expect(evenEval.items[0].exactMedianUnitPrice).toBe("10.005");
+      expect(evenEval.approximateCost.computedTotal).toBe(10005);
+    });
+
+    it("null, boş, sıfır ve negatif miktarları birbirinden ayırır ve sessizce 1 yapmaz", () => {
+      expect(validatePricingQuantity(null).status).toBe("null");
+      expect(validatePricingQuantity("").status).toBe("empty");
+      expect(validatePricingQuantity(0).status).toBe("zero");
+      expect(validatePricingQuantity(-3).status).toBe("negative");
+      expect(validatePricingQuantity("abc").status).toBe("invalid");
+      expect(validatePricingQuantity(2.55).status).toBe("valid");
+
+      const res = evaluateDossierPricing({
+        items: [
+          { id: 1, miktar: null },
+          { id: 2, miktar: "" },
+          { id: 3, miktar: 0 },
+          { id: 4, miktar: -5 },
+        ],
+        firms: [{ id: 10, unvan: "Firma A" }],
+        bids: { "1_10": 100, "2_10": 200, "3_10": 300, "4_10": 400 },
+      });
+
+      expect(res.firms[0].calculatedTotal).toBe(0);
+      expect(res.validationIssues.map((i) => i.code)).toEqual([
+        "INVALID_QUANTITY_NULL",
+        "INVALID_QUANTITY_EMPTY",
+        "INVALID_QUANTITY_ZERO",
+        "INVALID_QUANTITY_NEGATIVE",
+      ]);
+      expect(res.validationIssues[3].severity).toBe("error");
+    });
+
+    it("dövizli teklifleri TRY kur üzerinden karşılaştırır; geçersiz kurlu firmayı kazanan yapmaz", () => {
+      // Geçerli kur: 100 USD x 35 = 3.500 TL > 2.000 TL (TRY firması kazanmalı)
+      const validFx = evaluateDossierPricing({
+        items: [{ id: 1, miktar: 1 }],
+        firms: [
+          { id: 1, unvan: "USD Firma", para_birimi: "USD", kur: 35 },
+          { id: 2, unvan: "TRY Firma", para_birimi: "TRY", kur: 1 },
+        ],
+        bids: { "1_1": 100, "1_2": 2000 },
+        hesaplamaEsasi: PRICING_BASIS_LOWEST,
+      });
+      expect(validFx.firms[0].effectiveTotal).toBe(100);
+      expect(validFx.firms[0].effectiveTotalTry).toBe(3500);
+      expect(validFx.winner.firmaId).toBe(2);
+      expect(validFx.winner.total).toBe(2000);
+      expect(validFx.approximateCost.computedTotal).toBe(2000);
+
+      // Eksik/0 kur: USD Firma karşılaştırmadan dışlanır ve hata uyarısı üretilir
+      const missingRate = evaluateDossierPricing({
+        items: [{ id: 1, miktar: 1 }],
+        firms: [
+          { id: 1, unvan: "USD Eksik Kur", para_birimi: "USD", kur: 0 },
+          { id: 2, unvan: "TRY Firma", para_birimi: "TRY" },
+        ],
+        bids: { "1_1": 100, "1_2": 2000 },
+        hesaplamaEsasi: PRICING_BASIS_LOWEST,
+      });
+      expect(missingRate.firms[0].hasValidExchangeRate).toBe(false);
+      expect(missingRate.winner.firmaId).toBe(2);
+      expect(missingRate.validationIssues.some((i) => i.code === "INVALID_EXCHANGE_RATE")).toBe(true);
+    });
+
+    it("ondalıklı miktar (2.55 x 10.15 + 1.3333 x 30.00) kesin sonuç verir", () => {
+      const res = evaluateDossierPricing({
+        items: [
+          { id: 1, miktar: 2.55 },
+          { id: 2, miktar: 1.3333 },
+        ],
+        firms: [
+          { id: 1, unvan: "Firma A" },
+          { id: 2, unvan: "Firma B" },
+        ],
+        bids: { "1_1": 10.15, "1_2": 10.2, "2_1": 30.0, "2_2": 30.05 },
+        hesaplamaEsasi: PRICING_BASIS_AVERAGE,
+      });
+      expect(res.firms[0].calculatedTotal).toBe(65.88);
+      // exact avg: 10.175*2.55 = 25.94625 -> 25.95; 30.025*1.3333 = 40.0323325 -> 40.03; toplam = 65.98
+      expect(res.approximateCost.computedTotal).toBe(65.98);
+    });
+
+    it("evaluateWinnerDecision öncelik sırasını ve eşitlik bilgisini (tiedFirmaIds) korur", () => {
+      // Yakın teklifler: 10.004 vs 10.001 -> kuruş bazında ikisi de 10,00 TL -> eşitlik!
+      const evalRes = evaluateDossierPricing({
+        items: [{ id: 1, miktar: 1 }],
+        firms: [
+          { id: 1, unvan: "Firma A" },
+          { id: 2, unvan: "Firma B" },
+        ],
+        bids: { "1_1": 10.004, "1_2": 10.001 },
+      });
+
+      const decision = evaluateWinnerDecision({
+        evaluatedFirms: evalRes.firms,
+      });
+      expect(decision.reason).toBe("LOWEST_BID");
+      expect(decision.winner?.firmaId).toBe(1);
+      expect(decision.hasTie).toBe(true);
+      expect(decision.tiedFirmaIds).toEqual([2]);
+
+      // Snapshot koruması
+      const snapDecision = evaluateWinnerDecision({
+        evaluatedFirms: evalRes.firms,
+        snapshotHints: [{ unvan: "firma b" }],
+      });
+      expect(snapDecision.reason).toBe("SNAPSHOT_PROTECTED");
+      expect(snapDecision.winner?.firmaId).toBe(2);
+
+      // Açık seçim snapshot'tan öncelikli
+      const explicitDecision = evaluateWinnerDecision({
+        evaluatedFirms: evalRes.firms,
+        dosyaFirmaId: 1,
+        snapshotHints: [{ firmaId: 2 }],
+      });
+      expect(explicitDecision.reason).toBe("EXPLICIT");
+      expect(explicitDecision.isResen).toBe(false);
+      expect(explicitDecision.winner?.firmaId).toBe(1);
     });
   });
 });

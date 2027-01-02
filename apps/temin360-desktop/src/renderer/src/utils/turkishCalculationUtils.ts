@@ -1,4 +1,9 @@
 import Decimal from 'decimal.js'
+import {
+  evaluateKdvTevkifat,
+  KDV_TEVKIFAT_CATALOG,
+  Money
+} from '@temin360/direct-procurement-core'
 
 /**
  * Turkish Number and Tender Calculation Utilities
@@ -222,71 +227,30 @@ export function calculateFiyatFarki(params: FiyatFarkiHesaplaParams): FiyatFarki
  * KDV ve Tevkifat Hesaplama
  */
 export interface TevkifatSecenegi {
+  id?: string
   kod: string
   ad: string
   pay: number
   payda: number
   aciklama: string
+  tebligBolumu?: string
+  gecerlilikBaslangic?: string
 }
 
-export const TEVKIFAT_ORANLARI: TevkifatSecenegi[] = [
-  {
-    kod: '0/10',
-    ad: 'Tevkifatsız (0/10)',
-    pay: 0,
-    payda: 10,
-    aciklama: 'Normal alımlar ve tevkifata tabi olmayan işlemler'
-  },
-  {
-    kod: '2/10',
-    ad: '2/10 Tevkifat',
-    pay: 2,
-    payda: 10,
-    aciklama: 'Et ve et ürünleri, pamuk, tiftik vb.'
-  },
-  {
-    kod: '3/10',
-    ad: '3/10 Tevkifat',
-    pay: 3,
-    payda: 10,
-    aciklama: 'Yapım işleri ile bu işlerle birlikte ifa edilen mühendislik/mimarlık hizmetleri'
-  },
-  {
-    kod: '4/10',
-    ad: '4/10 Tevkifat',
-    pay: 4,
-    payda: 10,
-    aciklama: 'Yemek servis ve organizasyon hizmetleri'
-  },
-  {
-    kod: '5/10',
-    ad: '5/10 Tevkifat',
-    pay: 5,
-    payda: 10,
-    aciklama: 'Servis taşımacılığı, baskı-basım, makine-teçhizat bakım ve onarım hizmetleri'
-  },
-  {
-    kod: '7/10',
-    ad: '7/10 Tevkifat',
-    pay: 7,
-    payda: 10,
-    aciklama: 'Özel güvenlik ve koruma hizmetleri'
-  },
-  {
-    kod: '9/10',
-    ad: '9/10 Tevkifat',
-    pay: 9,
-    payda: 10,
-    aciklama: 'Temizlik, çevre ve bahçe bakım, işgücü temin hizmetleri'
-  },
-  {
-    kod: '10/10',
-    ad: '10/10 Tam Tevkifat',
-    pay: 10,
-    payda: 10,
-    aciklama: 'KDV’nin tamamının idare tarafından kesilerek beyan edilmesi'
-  }
-]
+/**
+ * Tek doğruluk kaynağı `@temin360/direct-procurement-core` içindeki
+ * `KDV_TEVKIFAT_CATALOG` listesidir.
+ */
+export const TEVKIFAT_ORANLARI: TevkifatSecenegi[] = KDV_TEVKIFAT_CATALOG.map((rule) => ({
+  id: rule.id,
+  kod: rule.kod,
+  ad: rule.ad,
+  pay: rule.pay,
+  payda: rule.payda,
+  aciklama: rule.aciklama,
+  tebligBolumu: rule.tebligBolumu,
+  gecerlilikBaslangic: rule.gecerlilikBaslangic
+}))
 
 export interface KdvTevkifatHesaplaParams {
   tutar: number
@@ -294,6 +258,8 @@ export interface KdvTevkifatHesaplaParams {
   tevkifatPay: number // örn: 5
   tevkifatPayda: number // örn: 10
   tutarTuru: 'HARIC' | 'DAHIL'
+  ruleId?: string
+  invoiceDate?: string
 }
 
 export interface KdvTevkifatSonuc {
@@ -306,7 +272,7 @@ export interface KdvTevkifatSonuc {
 }
 
 export function calculateKdvTevkifat(params: KdvTevkifatHesaplaParams): KdvTevkifatSonuc {
-  const { tutar, kdvOrani, tevkifatPay, tevkifatPayda, tutarTuru } = params
+  const { tutar, kdvOrani, tevkifatPay, tevkifatPayda, tutarTuru, ruleId, invoiceDate } = params
 
   if (tutar <= 0) {
     return {
@@ -319,31 +285,33 @@ export function calculateKdvTevkifat(params: KdvTevkifatHesaplaParams): KdvTevki
     }
   }
 
-  let matrah = 0
-  let hesaplananKdv = 0
+  const matchedRule = ruleId
+    ? KDV_TEVKIFAT_CATALOG.find((r) => r.id === ruleId)
+    : KDV_TEVKIFAT_CATALOG.find((r) => r.pay === tevkifatPay && r.payda === tevkifatPayda)
 
-  if (tutarTuru === 'HARIC') {
-    matrah = tutar
-    hesaplananKdv = matrah * (kdvOrani / 100)
-  } else {
-    // Dahil
-    matrah = tutar / (1 + kdvOrani / 100)
-    hesaplananKdv = tutar - matrah
+  if (!matchedRule) {
+    throw new RangeError(
+      ruleId
+        ? `Bilinmeyen KDV tevkifat kuralı: "${ruleId}"`
+        : `Geçersiz veya desteklenmeyen KDV tevkifat oranı: "${tevkifatPay}/${tevkifatPayda}". Geçerli bir ruleId belirtiniz.`
+    )
   }
 
-  const tevkifatOrani = tevkifatPayda > 0 ? tevkifatPay / tevkifatPayda : 0
-  const tevkifEdilenKdv = hesaplananKdv * tevkifatOrani
-  const saticiyaOdenecekKdv = hesaplananKdv - tevkifEdilenKdv
-  const saticiyaOdenecekToplam = matrah + saticiyaOdenecekKdv
-  const genelToplam = matrah + hesaplananKdv
+  const evaluation = evaluateKdvTevkifat({
+    amount: Money.fromDecimal(tutar, 'yariYukari'),
+    basis: tutarTuru,
+    kdvOrani,
+    ruleId: matchedRule.id,
+    invoiceDate
+  })
 
   return {
-    matrah,
-    hesaplananKdv,
-    tevkifEdilenKdv,
-    saticiyaOdenecekKdv,
-    saticiyaOdenecekToplam,
-    genelToplam
+    matrah: evaluation.matrah.toDecimal().toNumber(),
+    hesaplananKdv: evaluation.hesaplananKdv.toDecimal().toNumber(),
+    tevkifEdilenKdv: evaluation.tevkifEdilenKdv.toDecimal().toNumber(),
+    saticiyaOdenecekKdv: evaluation.saticiyaOdenecekKdv.toDecimal().toNumber(),
+    saticiyaOdenecekToplam: evaluation.saticiyaOdenecekToplam.toDecimal().toNumber(),
+    genelToplam: evaluation.genelToplam.toDecimal().toNumber()
   }
 }
 

@@ -1,0 +1,19 @@
+{
+  "name": "@ibozdemirdev/gdrive-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone Google Drive multi-device backup conflict evaluator, manifest summarizer, token refresh helper, and backup version utilities.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

@@ -1,5 +1,5 @@
 import { ipcMain, BrowserWindow, shell } from 'electron'
-import { extname, isAbsolute, join, resolve } from 'path'
+import { dirname, extname, isAbsolute, join, resolve } from 'path'
 import fs from 'fs'
 import { is } from '@electron-toolkit/utils'
 import { validateIpcSender } from './utils/senderGuard'
@@ -131,6 +131,37 @@ export function registerWindowIpcHandlers(options: WindowIpcOptions): void {
       return check.reason || 'Güvenlik nedeniyle bu yol açılamadı.'
     }
     return shell.openPath(check.resolved)
+  })
+
+  ipcMain.handle('shell:showItemInFolder', async (event, targetPath: string) => {
+    validateIpcSender(event, 'shell:showItemInFolder')
+    if (!targetPath || typeof targetPath !== 'string') {
+      return { success: false, error: 'Geçersiz dosya yolu.' }
+    }
+    const trimmed = targetPath.trim()
+    if (!trimmed || trimmed.includes('\0')) {
+      return { success: false, error: 'Geçersiz dosya yolu karakteri.' }
+    }
+    if (/^(\\\\|\/\/)/.test(trimmed)) {
+      return { success: false, error: 'Uzak ağ (UNC) yolları açılamaz.' }
+    }
+    if (!isAbsolute(trimmed)) {
+      return { success: false, error: 'Yalnızca mutlak (absolute) dosya yollarına izin verilir.' }
+    }
+    const resolved = resolve(trimmed)
+    if (fs.existsSync(resolved)) {
+      shell.showItemInFolder(resolved)
+      return { success: true }
+    }
+    const parentDir = dirname(resolved)
+    if (fs.existsSync(parentDir)) {
+      const openErr = await shell.openPath(parentDir)
+      if (openErr) {
+        return { success: false, error: openErr }
+      }
+      return { success: true, openedParentOnly: true }
+    }
+    return { success: false, error: 'Dosya ve bulunduğu klasör bulunamadı.' }
   })
 
   // Find in page

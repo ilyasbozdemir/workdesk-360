@@ -1,0 +1,17 @@
+app: 1.0.0-current
+schema_min: 1
+schema_max: 1
+release_date: "2027-01-01"
+changes:
+  - schema: 1
+    type: create
+    description: "Başlangıç proje tabloları."
+    tables_added:
+      - projects
+    raw_sql:
+      - |
+        CREATE TABLE IF NOT EXISTS projects (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );

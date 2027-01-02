@@ -1,0 +1,52 @@
+# Merkezi Sürüm ve Release Politikası (SemVer)
+# Başka bir projeye taşırken yalnızca varsayılan kanalı, tagPrefix'i ve meta metinlerini özelleştirin.
+
+versioning:
+  scheme: semver
+
+  # Desteklenen kanallar (öncelik sırasıyla: alpha < beta < rc < stable)
+  channels:
+    - alpha
+    - beta
+    - rc
+    - stable
+
+  channelOrder:
+    alpha: 1
+    beta: 2
+    rc: 3
+    stable: 4
+
+  defaultChannel: rc
+  tagPrefix: 'v'
+
+  prerelease:
+    allowAutoUpdate: true
+    allowChannelUpgrade: true
+    allowChannelDowngrade: false
+
+  channelMeta:
+    alpha:
+      name: 'Alpha'
+      label: 'Geliştirici / Alpha Sürümü'
+      header: '🚀 **{appName} {tag} (Alpha)**'
+      description: 'Geliştirme aşamasındaki deneysel sürümdür.'
+      isPrerelease: true
+    beta:
+      name: 'Beta'
+      label: 'Erken Erişim (Beta)'
+      header: '🚀 **{appName} {tag} (Beta)**'
+      description: 'Bu sürümdeki en son değişiklikler ve geliştirmeler aşağıda listelenmiştir.'
+      isPrerelease: true
+    rc:
+      name: 'Release Candidate'
+      label: 'Sürüm Adayı (RC)'
+      header: '🎯 **{appName} {tag} (Release Candidate)**'
+      description: 'Kararlı sürüm öncesi test ve doğrulama sürümüdür.'
+      isPrerelease: true
+    stable:
+      name: 'Stable'
+      label: 'Kararlı Sürüm'
+      header: '✨ **{appName} {tag} (Kararlı Sürüm)**'
+      description: 'Kararlı üretim sürümüdür.'
+      isPrerelease: false

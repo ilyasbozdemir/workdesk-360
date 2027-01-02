@@ -356,7 +356,7 @@ async function pruneOldBackups(
         const escaped = cleanRoot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         try {
           const pattern = new RegExp(
-            `^${escaped}(?:(?:[-_.](?:\\d{4}[-_.]\\d{2}[-_.]\\d{2}(?:[-_.T]\\d{2}[-_.]\\d{2}(?:[-_.]\\d{2})?)?)|_surum\\s*#?\\d+)?\\.temin$`,
+            `^${escaped}(?:[-_.]\\d{4}[-_.]\\d{2}[-_.]\\d{2}(?:[-_.T]\\d{2}[-_.]\\d{2}(?:[-_.]\\d{2})?)?|_surum\\s*#?\\d+)?\\.temin$`,
             'i'
           )
           teminFiles = teminFiles.filter((f) => pattern.test(f.name.trim().toLowerCase()))
